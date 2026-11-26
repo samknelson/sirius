@@ -37,11 +37,11 @@ export const contributions: ComponentContributions = {
     active: { type: "prefix", value: "/edls" }, testId: "nav-edls",
     gate: { allOf: [{ component: "edls" }, { anyOf: [{ policy: "staff" }, { policy: "edls.any" }] }] },
     children: [
-      { id: "edls-sheets", label: "Sheets", icon: "FileSpreadsheet", href: "/edls/sheets", testId: "menu-edls-sheets", gate: { policy: "edls.any" }, children: [
-        { id: "edls-sheets-list", label: "Sheets", icon: "FileSpreadsheet", href: "/edls/sheets", testId: "menu-edls-sheets-list", gate: { policy: "edls.any" } },
+      { id: "edls-sheets", label: "Sheets", icon: "FileSpreadsheet", href: "/edls/sheets", testId: "menu-edls-sheets", gate: { policy: "edls.any" } },
+      { id: "edls-workers", label: "Workers", icon: "Users", href: "/edls/workers", testId: "menu-edls-workers", gate: { policy: "edls.any" }, children: [
+        { id: "edls-workers-list", label: "Workers", icon: "Users", href: "/edls/workers", testId: "menu-edls-workers-list", gate: { policy: "edls.any" } },
         { id: "edls-assignments", label: "Assignments", icon: "List", href: "/edls/assignments", testId: "menu-edls-assignments", gate: { allOf: [{ component: "edls" }, { policy: "edls.coordinator" }] } },
       ] },
-      { id: "edls-workers", label: "Workers", icon: "Users", href: "/edls/workers", testId: "menu-edls-workers", gate: { policy: "edls.any" } },
       { id: "edls-reports", label: "Reports", icon: "FileText", href: "/reports/edls", testId: "menu-edls-reports", gate: { policy: "edls.reader" } },
     ],
   } }],

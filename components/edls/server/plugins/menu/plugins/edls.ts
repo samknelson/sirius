@@ -10,8 +10,8 @@ import {
  * The `edls` menu plugin: an EDLS-focused navigation for deployments where
  * daily labor sheets are the primary activity. It promotes the EDLS links
  * (Sheets, Absences, Crew Leads) to top level and keeps the Users and
- * Configuration entries from the default menu. Workers is a direct link to
- * the workers list (no dropdown). Item gates are identical to the default
+ * Configuration entries from the default menu. Workers includes the
+ * workers list and Assignments submenu. Item gates are identical to the default
  * plugin, so nobody sees a link they couldn't see before.
  */
 function buildEdlsMenuTree(): MenuItemDef[] {
