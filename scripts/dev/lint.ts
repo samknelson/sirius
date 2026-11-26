@@ -40,6 +40,11 @@ interface Rule {
 
 const RULES: Rule[] = [
   {
+    id: "docker-build-variants",
+    script: "scripts/dev/check-docker-build-variants.ts",
+    summary: "Docker recipes match universal and variant ignores preserve the full baseline",
+  },
+  {
     id: "env-registry",
     script: "scripts/dev/check-env-registry.ts",
     summary: "every environment variable is read through the registry",

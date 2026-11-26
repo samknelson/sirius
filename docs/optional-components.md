@@ -207,6 +207,10 @@ database-push escape hatch.
 
 ## Retained ownership and removal
 
+Deployment builds can omit source before discovery using Dockerfile-specific
+ignore files. See [Docker build variants](docker-build-variants.md) for exact
+root-context commands, approved exclusions and copy maintenance.
+
 Under the serialized schema bring-up lock, the application records each
 installed optional component's definition and **exact** table names in the
 `component_ownership` variable, keyed by component ID. Entries for absent

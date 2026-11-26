@@ -9,12 +9,14 @@
 #                 bundle, then prunes dev dependencies.
 #   2. runtime  — a lean image with only production node_modules + dist/.
 #
-# IMPORTANT: this build intentionally does NOT run `npm run build` directly,
-# because that script begins with `npm run db:push`, which contacts a live
-# database and is forbidden in production. Instead we run the Vite + esbuild
-# steps on their own. Database schema is applied automatically by the
-# migration runner when the server starts (it also refuses to boot if the DB
-# is out of sync), so no database is needed at build time.
+# docker/Dockerfile.universal is authoritative. This file and the other named
+# variants are ordinary, byte-identical copies; see docs/docker-build-variants.md.
+# The selected Dockerfile's ignore file filters source BEFORE COPY and discovery.
+#
+# This database-free build runs Vite (which regenerates component discovery)
+# followed by esbuild, matching package.json's build instructions. It never
+# runs db:push. Database migrations and drift validation happen at server
+# startup, not while building the image.
 #
 # ----------------------------------------------------------------------------
 # BUILD
@@ -101,7 +103,8 @@ RUN npm ci \
     && test -x node_modules/.bin/esbuild
 
 # Copy the rest of the source needed to build (client, server, shared,
-# scripts, and the build config files). See .dockerignore for exclusions.
+# scripts, and the build config files). The selected Dockerfile's adjacent
+# .dockerignore replaces the root baseline; root/default builds use .dockerignore.
 COPY . .
 
 # Publishable Clerk key is compiled into the client bundle at build time.
@@ -110,8 +113,8 @@ ENV VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY}
 ENV NODE_ENV=production
 
 # Build the client (-> dist/public) and the server bundle (-> dist/*.js).
-# Mirrors the second and third steps of the package.json "build" script,
-# deliberately skipping the leading `npm run db:push`.
+# Vite regenerates discovery from the filtered source before either compiler
+# consumes generated imports. No database connection or schema push is needed.
 #
 # The heap ceiling is pinned rather than inherited: Node's default is derived
 # from the machine's memory, so the same build succeeds on a laptop and dies
