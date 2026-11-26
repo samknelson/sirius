@@ -36,3 +36,9 @@ Lazy-import failures can name a healthy page when its optimized dependencies are
 **Why:** A running development server returned the dashboard module successfully while React dependency URLs returned 504; its on-disk dependency cache was absent.
 
 **How to apply:** Inspect failed dependency requests through the proxy before changing the named page. Do not remove Vite's dependency cache while the server is running.
+
+Public development modules must not renew authenticated application sessions.
+
+**Why:** Browsers send the same session cookie with hundreds of Vite module requests. Treating every module as account activity serialized database session writes and flooded session-save events; the history listener itself was not recursive.
+
+**How to apply:** Keep public GET/HEAD module serving before session/Passport work but after inbound maintenance guards. Limit this to development's reserved asset namespaces; never infer public access from a filename extension or bypass authentication for API routes, documents, or write methods.

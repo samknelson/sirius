@@ -19,6 +19,7 @@ import { observeSuccessfulSignIns } from "./sign-in-events";
 import { createDeviceCookieMiddleware } from "./device-cookie";
 import { endSessionSocketAuthority } from "./socket-authority";
 import { withRequestAccounts, currentSessionAccounts } from "./account-authority";
+import { developmentAssets } from "../development-assets";
 
 const getStorage = () => require("../storage").storage;
 
@@ -103,6 +104,11 @@ export async function setupAuth(app: Express): Promise<void> {
   const config = getAuthConfig();
 
   app.set("trust proxy", 1);
+  // Installed after the inbound/maintenance guards, but before all auth and
+  // device-cookie work. setupVite attaches the handler before boot is ready.
+  if (getEnvironmentVariable("NODE_ENV") === "development") {
+    app.use(developmentAssets.middleware);
+  }
   app.use(captureRequestIpContext);
   app.use(createDeviceCookieMiddleware());
   app.use(getSession());

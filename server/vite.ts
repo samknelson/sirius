@@ -6,6 +6,7 @@ import { nanoid } from "nanoid";
 import { componentDocumentPolicy } from "./services/component/document-policy";
 import { redactSensitiveUrlQuery } from "./utils/redact-url-query";
 import { classifySystemServicePath } from "@shared/system-service-roles";
+import { developmentAssets } from "./development-assets";
 
 /** Install only after API routes and their guards, before any frontend handler. */
 function installUnmatchedApiHandler(app: Express) {
@@ -76,6 +77,7 @@ export async function setupVite(app: Express, server: Server) {
     appType: "custom",
   });
 
+  developmentAssets.attach((req, res, next) => vite.middlewares(req, res, next));
   app.use(vite.middlewares);
   app.use("*", async (req, res, next) => {
     const url = req.originalUrl;
