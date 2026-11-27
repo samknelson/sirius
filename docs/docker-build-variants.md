@@ -9,6 +9,7 @@ docker build -f docker/Dockerfile.universal -t sirius:universal .
 docker build -f docker/Dockerfile.freeman -t sirius:freeman .
 docker build -f docker/Dockerfile.bao -t sirius:bao .
 docker build -f docker/Dockerfile.t631 -t sirius:t631 .
+docker build -f docker/Docker.gbhet-legal -t sirius:gbhet-legal .
 # Default-root compatibility; retains all components:
 docker build -t sirius:latest .
 ```
@@ -20,7 +21,7 @@ as build arguments. The build needs no database.
 ## What differs
 
 `docker/Dockerfile.universal` is the authoritative production recipe. Freeman,
-BAO, T631 and the root `Dockerfile` are **byte-identical ordinary-file copies**.
+BAO, T631, GBHET Legal and the root `Dockerfile` are **byte-identical ordinary-file copies**.
 They preserve the Node/npm pins, two-stage compilation, production dependency
 pruning, non-root runtime user and role-aware health check.
 
@@ -30,13 +31,15 @@ not extend or merge with it. Every companion therefore contains the entire
 root baseline, including secret files, local state, tooling and build output.
 The baseline also excludes Docker tooling from ordinary source copies.
 Default-root builds use `.dockerignore` directly, without a root companion.
+This also applies to the deliberately named `Docker.gbhet-legal`: Docker selects
+`docker/Docker.gbhet-legal.dockerignore`, not a `Dockerfile.*` companion.
 
 **BAO and T631 are initially equivalent to universal**, with no additional
 component exclusions. Their names are selection entry points, not new
 deployment configurations. Universal and default-root builds retain the full
 component set.
 
-Only Freeman appends these four approved rules:
+Freeman appends these four approved rules:
 
 ```text
 components/grievance*
@@ -48,6 +51,23 @@ components/worker.login
 Today they remove `grievance`, `grievance.contract`, `grievance.settlement`,
 `system.sftp.client`, `trust.providers.edi` and `worker.login`. Globs also match
 future directories with these names; review new components accordingly.
+
+GBHET Legal instead appends exactly these six directory exclusions, without
+Freeman's unrelated grievance, SFTP, EDI or worker-login exclusions:
+
+```text
+components/sitespecific.freeman
+components/sitespecific.freeman.authorization
+components/sitespecific.freeman.edls_migrate
+components/sitespecific.t631
+components/sitespecific.t631.client
+components/sitespecific.t631.interviews
+```
+
+This explicit list covers all current `sitespecific.*` directories. It does
+**not** automatically exclude future site-specific components; review and
+update the approved list deliberately when adding one.
+
 Nothing automatically removes dependents or relaxes dependency validation.
 A retained component with a missing prerequisite must still fail discovery.
 
@@ -76,7 +96,7 @@ with:
   file: docker/Dockerfile.freeman
 ```
 
-Choose `docker/Dockerfile.bao`, `docker/Dockerfile.t631`, or
+Choose `docker/Dockerfile.bao`, `docker/Dockerfile.t631`, `docker/Docker.gbhet-legal`, or
 `docker/Dockerfile.universal` similarly. Keep the step's existing tags, build
 arguments, cache and push settings. A shell-based build uses the corresponding
 `-f` argument above. These instructions do not create or edit deployment-branch
@@ -91,6 +111,7 @@ cp docker/Dockerfile.universal Dockerfile
 for variant in freeman bao t631; do
   cp docker/Dockerfile.universal "docker/Dockerfile.$variant"
 done
+cp docker/Dockerfile.universal docker/Docker.gbhet-legal
 ```
 
 Edit `.dockerignore` for shared exclusions, then refresh every companion:
@@ -99,6 +120,7 @@ Edit `.dockerignore` for shared exclusions, then refresh every companion:
 for variant in universal freeman bao t631; do
   cp .dockerignore "docker/Dockerfile.$variant.dockerignore"
 done
+cp .dockerignore docker/Docker.gbhet-legal.dockerignore
 cat >> docker/Dockerfile.freeman.dockerignore <<'EOF'
 
 # Freeman-only source exclusions (review changes explicitly)
@@ -106,6 +128,16 @@ components/grievance*
 components/*sftp*
 components/*edi*
 components/worker.login
+EOF
+cat >> docker/Docker.gbhet-legal.dockerignore <<'EOF'
+
+# GBHET Legal source exclusions (review changes explicitly)
+components/sitespecific.freeman
+components/sitespecific.freeman.authorization
+components/sitespecific.freeman.edls_migrate
+components/sitespecific.t631
+components/sitespecific.t631.client
+components/sitespecific.t631.interviews
 EOF
 npx tsx scripts/dev/lint.ts docker-build-variants
 ```
@@ -115,19 +147,52 @@ ordinary files, exact recipe bytes and complete baseline-plus-approved-suffix
 bytes, so missing rules, negations, reordered overrides and unapproved
 exclusions cannot silently weaken a companion.
 
-For a cutover, build universal and Freeman with the root context and inspect
-the builder's filtered `components/` and regenerated discovery modules, as well
+For a cutover, build universal and the selected filtered variant with the root
+context and inspect the builder's filtered `components/` and regenerated discovery modules, as well
 as compiler inputs. Exercise the equivalent entry points through Docker's
 cache rather than repeating identical expensive compilation. Smoke-test
 Freeman against a disposable isolated database with representative retained
 ownership, tables, settings and unavailable authentication selections; never
 use shared production data or disable drift validation to make it pass.
 
-## Cutover verification — 2026-11-26
+## GBHET Legal build verification — 2026-11-27
+
+The exact root-context command
+`docker build -f docker/Docker.gbhet-legal -t sirius:gbhet-legal .`
+succeeded with Docker Engine 27.5.1 and the pinned Node/npm versions.
+Inspection of the builder target confirmed:
+
+- All six explicitly excluded directories were absent; 31 component directories
+  remained, including grievance, SFTP, EDI and worker login.
+- All 13 regenerated discovery bridges were free of the excluded components,
+  despite their imports being present in the original checkout.
+- A separate esbuild compiler-input inspection counted 1,380 input modules,
+  with zero from the excluded components. The 296 emitted server JavaScript
+  files had no source sections from those components.
+- Baseline secret/local-state/Docker-tooling exclusions remained effective.
+  The runtime still selected user `node`, the production entry point and the
+  role-aware health check.
+
+The focused architecture check passed for all six recipes and five companions.
+Temporary mutation fixtures confirmed rejection of a missing or symlink recipe,
+recipe drift, a missing companion, missing baseline or approved exclusion
+rules, extra exclusions and negation overrides for the exact new filenames.
+A separate filtered-discovery fixture confirmed that a retained component
+depending on an excluded prerequisite still fails discovery.
+
+Existing recipes and ignore files were unchanged; this verification did not
+rebuild the other variants or run a database/runtime cutover. No images were
+pushed, and no deployments, authentication behavior or persisted data changed.
+These were one-time checks, not a permanent build matrix.
+Completion validation also exposed 75 existing lockfile download URLs pointing
+at an internal package proxy. Only those URL prefixes were restored to
+`https://registry.npmjs.org/`; package versions and integrity hashes were unchanged.
+
+## Original variant cutover verification — 2026-11-26
 
 One-time verification used Docker Engine 27.5.1 with the repository root as
-context and the pinned Node 24.22.3 / npm 11.19.1 image. All five build commands
-above succeeded. BAO, T631, universal and default-root produced the same image
+context and the pinned Node 24.22.3 / npm 11.19.1 image. All five original build
+commands (before GBHET Legal was added) succeeded. BAO, T631, universal and default-root produced the same image
 ID; their equivalent compilation layers were cached. No images were pushed.
 
 | Observed build output | Universal | Freeman |

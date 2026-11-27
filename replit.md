@@ -22,9 +22,11 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     alongside it.
 
 -   **Docker variants:** `docker/Dockerfile.universal` is authoritative;
-    Freeman, BAO, T631 and root recipes are identical ordinary-file copies.
+    Freeman, BAO, T631, GBHET Legal and root recipes are identical ordinary-file copies.
     Each named recipe's ignore file contains the whole root baseline.
-    Only Freeman adds component exclusions; BAO/T631 initially match universal.
+    Freeman and GBHET Legal add their own approved component exclusions;
+    GBHET Legal uses the exact name `docker/Docker.gbhet-legal`.
+    BAO/T631 initially match universal.
     See `docs/docker-build-variants.md`. The existing architecture-lint gate's
     `docker-build-variants` rule enforces copy/ignore consistency.
 
