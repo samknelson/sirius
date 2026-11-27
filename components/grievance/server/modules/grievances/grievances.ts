@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { storage } from "../../../../../server/storage";
@@ -161,7 +162,7 @@ export function registerGrievanceRoutes(
       const fresh = await storage.grievances.getWithDetails(created.id);
       res.status(201).json(fresh);
     } catch (error: any) {
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Grievance ID already in use" });
       }
       console.error("Failed to create grievance:", error);
@@ -266,7 +267,7 @@ export function registerGrievanceRoutes(
       const fresh = await storage.grievances.getWithDetails(req.params.id);
       res.json(fresh);
     } catch (error: any) {
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Grievance ID already in use" });
       }
       console.error("Failed to update grievance:", error);
@@ -357,19 +358,19 @@ export function registerGrievanceRoutes(
       });
       res.status(201).json(created);
     } catch (error: any) {
-      if (error?.code === "23503") {
+      if (getDatabaseError(error)?.code === "23503") {
         return res.status(400).json({ message: "Unknown status" });
       }
       if (
-        error?.code === "23505" &&
-        error?.constraint === "grievance_status_history_grievance_date_unique"
+        getDatabaseError(error)?.code === "23505" &&
+        getDatabaseError(error)?.constraint === "grievance_status_history_grievance_date_unique"
       ) {
         return res.status(409).json({ message: "An entry with that date already exists for this grievance" });
       }
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "The status history changed concurrently. Please try again." });
       }
-      if (error?.code === "23514") {
+      if (getDatabaseError(error)?.code === "23514") {
         return res.status(400).json({ message: "The date cannot be in the future" });
       }
       console.error("Failed to add grievance status history entry:", error);
@@ -396,19 +397,19 @@ export function registerGrievanceRoutes(
       }
       res.json(updated);
     } catch (error: any) {
-      if (error?.code === "23503") {
+      if (getDatabaseError(error)?.code === "23503") {
         return res.status(400).json({ message: "Unknown status" });
       }
       if (
-        error?.code === "23505" &&
-        error?.constraint === "grievance_status_history_grievance_date_unique"
+        getDatabaseError(error)?.code === "23505" &&
+        getDatabaseError(error)?.constraint === "grievance_status_history_grievance_date_unique"
       ) {
         return res.status(409).json({ message: "An entry with that date already exists for this grievance" });
       }
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "The status history changed concurrently. Please try again." });
       }
-      if (error?.code === "23514") {
+      if (getDatabaseError(error)?.code === "23514") {
         return res.status(400).json({ message: "The date cannot be in the future" });
       }
       console.error("Failed to update grievance status history entry:", error);
@@ -487,7 +488,7 @@ export function registerGrievanceRoutes(
       const workers = await storage.grievances.listWorkers(req.params.id);
       res.status(201).json(workers);
     } catch (error: any) {
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Worker is already linked to this grievance" });
       }
       console.error("Failed to link worker to grievance:", error);
@@ -569,7 +570,7 @@ export function registerGrievanceRoutes(
       const employers = await storage.grievances.listEmployers(req.params.id);
       res.status(201).json(employers);
     } catch (error: any) {
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Employer is already linked to this grievance" });
       }
       console.error("Failed to link employer to grievance:", error);
@@ -628,12 +629,12 @@ export function registerGrievanceRoutes(
       const usersList = await storage.grievances.listUsers(req.params.id);
       res.status(201).json(usersList);
     } catch (error: any) {
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res
           .status(409)
           .json({ message: "This user already holds that role on this grievance" });
       }
-      if (error?.code === "23503") {
+      if (getDatabaseError(error)?.code === "23503") {
         return res
           .status(409)
           .json({ message: "The selected user or role no longer exists" });
@@ -685,12 +686,12 @@ export function registerGrievanceRoutes(
       const usersList = await storage.grievances.listUsers(req.params.id);
       res.json(usersList);
     } catch (error: any) {
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res
           .status(409)
           .json({ message: "This user already holds that role on this grievance" });
       }
-      if (error?.code === "23503") {
+      if (getDatabaseError(error)?.code === "23503") {
         return res
           .status(409)
           .json({ message: "The selected role no longer exists" });

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express } from "express";
 import { storage } from "../../storage";
 import { createUnifiedOptionsStorage } from "../../storage/unified-options";
@@ -105,10 +106,10 @@ export function registerWorkerIdsRoutes(
       console.error("Error creating worker ID");
       
       // Check for unique constraint violation
-      if ((error.cause ?? error).code === '23505' && (error.cause ?? error).constraint === 'worker_ids_worker_id_type_id_unique') {
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_worker_id_type_id_unique') {
         return res.status(409).json({ message: "This worker already has an ID of this type. Edit or delete the existing ID first." });
       }
-      if ((error.cause ?? error).code === '23505' && (error.cause ?? error).constraint === 'worker_ids_type_id_value_unique') {
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_type_id_value_unique') {
         return res.status(409).json({ 
           message: "This ID value already exists for this type. Worker IDs must be unique." 
         });
@@ -189,10 +190,10 @@ export function registerWorkerIdsRoutes(
       console.error("Error updating worker ID");
       
       // Check for unique constraint violation
-      if ((error.cause ?? error).code === '23505' && (error.cause ?? error).constraint === 'worker_ids_worker_id_type_id_unique') {
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_worker_id_type_id_unique') {
         return res.status(409).json({ message: "This worker already has an ID of this type. Edit or delete the existing ID first." });
       }
-      if ((error.cause ?? error).code === '23505' && (error.cause ?? error).constraint === 'worker_ids_type_id_value_unique') {
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_type_id_value_unique') {
         return res.status(409).json({ 
           message: "This ID value already exists for this type. Worker IDs must be unique." 
         });

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireComponent } from "../../../../../../server/modules/components";
 import { storage } from "../../../../../../server/storage/index";
@@ -102,7 +103,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A benefit schedule for this year already exists" });
       }
       console.error("Failed to create pension benefit schedule:", error);
@@ -126,7 +127,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A benefit schedule for this year already exists" });
       }
       console.error("Failed to update pension benefit schedule:", error);
@@ -214,7 +215,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "An accrual tier with this year and min hours already exists" });
       }
       console.error("Failed to create pension accrual tier:", error);
@@ -238,7 +239,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "An accrual tier with this year and min hours already exists" });
       }
       console.error("Failed to update pension accrual tier:", error);
@@ -311,7 +312,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "An annual summary for this worker and year already exists" });
       }
       console.error("Failed to upsert pension annual summary:", error);
@@ -384,7 +385,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A share value for this effective date already exists" });
       }
       console.error("Failed to create pension share value:", error);
@@ -408,7 +409,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A share value for this effective date already exists" });
       }
       console.error("Failed to update pension share value:", error);
@@ -499,7 +500,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A plan year configuration for this year already exists" });
       }
       console.error("Failed to create pension plan year:", error);
@@ -523,7 +524,7 @@ export function registerGbhetPensionRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A plan year configuration for this year already exists" });
       }
       console.error("Failed to update pension plan year:", error);

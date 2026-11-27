@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express } from "express";
 import { z } from "zod";
 import { storage } from "../../storage";
@@ -114,12 +115,12 @@ export function registerDispatchJobEmployerContactsRoutes(
         const association = await storage.dispatchJobEmployerContacts.create(job.id, contactId);
         res.status(201).json(association);
       } catch (error: any) {
-        if (error?.code === "23505") {
+        if (getDatabaseError(error)?.code === "23505") {
           return res
             .status(409)
             .json({ message: "This contact is already associated with the job" });
         }
-        if (error?.code === "23503") {
+        if (getDatabaseError(error)?.code === "23503") {
           return res.status(400).json({ message: "Contact not found" });
         }
         console.error("Failed to associate employer contact with job:", error);

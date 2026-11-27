@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 /**
  * Verify task: T631 interviews CRUD storage, events, worker-attributed
  * logging, denorm plugin facts, and the eligibility condition.
@@ -83,7 +84,7 @@ async function main() {
     const created = await storage.t631Interviews.create({ workerId, jobId: jobA, status: "offered", data: { note: FIXTURE_TAG } });
     check("create returns row", created.workerId === workerId && created.jobId === jobA && created.status === "offered");
 
-    const dup = await storage.t631Interviews.create({ workerId, jobId: jobA, status: "offered", data: null }).then(() => true).catch((e: any) => e?.code === "23505" ? false : Promise.reject(e));
+    const dup = await storage.t631Interviews.create({ workerId, jobId: jobA, status: "offered", data: null }).then(() => true).catch((e: any) => getDatabaseError(e)?.code === "23505" ? false : Promise.reject(e));
     check("unique (job, worker) enforced", dup === false);
 
     const second = await storage.t631Interviews.create({ workerId, jobId: jobB, status: "passed", data: null });

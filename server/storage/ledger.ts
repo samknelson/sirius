@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import { logger } from "../logger";
@@ -2176,7 +2177,7 @@ export function createLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchA
           .returning();
         return { kind: "created", assignment };
       } catch (insertErr) {
-        const code = (insertErr as { code?: string } | null)?.code;
+        const code = getDatabaseError(insertErr)?.code;
         if (code === "23505") {
           const [existingAssignment] = await client
             .select()

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from "../storage";
 import { runInTransaction } from "../storage/transaction-context";
 import { storageLogger, logger } from "../logger";
@@ -63,7 +64,7 @@ export async function maybeProvisionUser(
       return { user, identity };
     });
   } catch (error: any) {
-    if (error?.code !== "23505" && error?.cause?.code !== "23505") throw error;
+    if (getDatabaseError(error)?.code !== "23505") throw error;
     // Lost the race. If the winner linked this exact provider identity,
     // continue with it; otherwise refuse (fresh transaction, per tx-race rule).
     const identity = await storage.authIdentities.getByProviderAndExternalId(
@@ -197,7 +198,7 @@ export async function reconcileMappedRoles(
       await storage.users.assignRoleToUser({ userId: user.id, roleId });
     } catch (error: any) {
       // Concurrent login already granted it; treat as held-and-managed.
-      if (error?.code !== "23505") throw error;
+      if (getDatabaseError(error)?.code !== "23505") throw error;
     }
     nextManaged.add(roleId);
     granted.push(roleId);

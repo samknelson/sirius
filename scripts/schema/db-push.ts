@@ -40,6 +40,7 @@
  *     npx tsx scripts/oneoffs/repair-dropped-fks.ts --apply  # re-add FKs
  */
 import { spawn } from "node:child_process";
+import { getDatabaseError } from "@shared/utils/database-error";
 import { writeFileSync, unlinkSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import * as fullSchema from "../../shared/schema";
@@ -50,10 +51,6 @@ import { getEnvironmentVariable, getRawProcessEnv } from "../../server/config/en
 const RUNTIME_SCHEMA_FILE = resolve(process.cwd(), ".drizzle-runtime-schema.ts");
 const RUNTIME_CONFIG_FILE = resolve(process.cwd(), ".drizzle-runtime.json");
 const POSTGRES_TABLE_MISSING = "42P01";
-
-interface PgError extends Error {
-  code?: string;
-}
 
 /**
  * Minimal query surface shared by the Neon serverless Pool and pg.Pool —
@@ -77,7 +74,7 @@ async function getDisabledComponentTables(pool: QueryablePool): Promise<string[]
       }
     }
   } catch (err) {
-    if ((err as PgError).code !== POSTGRES_TABLE_MISSING) throw err;
+    if (getDatabaseError(err)?.code !== POSTGRES_TABLE_MISSING) throw err;
   }
 
   const disabledComponents = getSchemaManagingComponents().filter(c => {

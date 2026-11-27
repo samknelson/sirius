@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { AsyncLocalStorage } from 'async_hooks';
 import { db, pool } from './db';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -111,15 +112,9 @@ export class TransactionInterrupted extends Error {
 }
 
 function isDatabaseInterruption(error: unknown): boolean {
-  const seen = new Set<unknown>();
-  while (error && typeof error === "object" && !seen.has(error)) {
-    seen.add(error);
-    const value = error as { code?: string; cause?: unknown };
-    if (value.code === "57014" || value.code === "25P03" ||
-        value.code?.startsWith("08") || /^57P0[123]$/.test(value.code ?? "")) return true;
-    error = value.cause;
-  }
-  return false;
+  const code = getDatabaseError(error)?.code;
+  return code === "57014" || code === "25P03" ||
+    code?.startsWith("08") === true || /^57P0[123]$/.test(code ?? "");
 }
 
 // Opt-in business transactions, not the short semaphore coordination deadline.

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express } from "express";
 import type { WorkerWshStorage } from "../storage/worker-wsh";
 
@@ -36,7 +37,7 @@ export function registerWorkerWshRoutes(
       res.status(201).json(wshEntry);
     } catch (error: any) {
       console.error("Failed to create worker work status history:", error);
-      if (error.message?.includes("duplicate key") || error.code === "23505") {
+      if (error.message?.includes("duplicate key") || getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Work status history entry already exists" });
       }
       res.status(500).json({ message: "Failed to create worker work status history" });
@@ -62,7 +63,7 @@ export function registerWorkerWshRoutes(
       res.json(updated);
     } catch (error: any) {
       console.error("Failed to update worker work status history:", error);
-      if (error.message?.includes("duplicate key") || error.code === "23505") {
+      if (error.message?.includes("duplicate key") || getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Work status history entry already exists" });
       }
       res.status(500).json({ message: "Failed to update worker work status history" });

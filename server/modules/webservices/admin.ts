@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { storage } from "../../storage";
@@ -358,7 +359,7 @@ export function registerWebServiceAdminRoutes(
       res.status(201).json(rule);
     } catch (error: any) {
       console.error("Failed to create WS IP rule:", error);
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "IP rule already exists for this client" });
       }
       res.status(500).json({ message: "Failed to create IP rule" });

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
 import { getClient, onAfterCommit } from '../transaction-context';
 import { employers, type Employer, type InsertEmployer } from "@shared/schema";
@@ -118,7 +119,7 @@ export function createEmployerStorage(): EmployerStorage {
           .returning();
         return newEmployer;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("An employer with this ID already exists");
         }
         throw error;
@@ -136,7 +137,7 @@ export function createEmployerStorage(): EmployerStorage {
           .returning();
         return updatedEmployer || undefined;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("An employer with this ID already exists");
         }
         throw error;

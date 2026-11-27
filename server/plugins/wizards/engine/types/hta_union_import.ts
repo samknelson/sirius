@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { FeedWizard, FeedField, ValidationError, ProcessResults } from '../feed.js';
 import { WizardStatus, WizardStep, LaunchArgument } from '../base.js';
 import { storage } from '../../../../storage/index.js';
@@ -557,7 +558,7 @@ export class HtaUnionImportWizard extends FeedWizard {
         data: { source: 'hta_union_import' }
       });
     } catch (err: any) {
-      if (err?.message?.includes('duplicate') || err?.code === '23505') {
+      if (err?.message?.includes('duplicate') || getDatabaseError(err)?.code === '23505') {
         // ignore
       } else {
         throw err;

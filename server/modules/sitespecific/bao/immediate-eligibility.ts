@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireComponent } from "../../components";
 import { storage } from "../../../storage";
@@ -72,7 +73,7 @@ export function registerBaoImmediateEligibilityRoutes(
         if (error.name === "ZodError") {
           return res.status(400).json({ message: "Invalid data", errors: error.errors });
         }
-        if (error.code === "23505") {
+        if (getDatabaseError(error)?.code === "23505") {
           return res
             .status(409)
             .json({ message: "Immediate eligibility already exists for this employer" });

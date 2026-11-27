@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response } from "express";
 import { storage } from "../../../../../server/storage";
 import { createUnifiedOptionsStorage } from "../../../../../server/storage/unified-options";
@@ -68,7 +69,7 @@ export function registerWorkerSkillsRoutes(
         return res.status(400).json({ error: "Invalid data", details: error.errors });
       }
       if (error instanceof Error) {
-        if (error.message.includes('duplicate key') || error.message.includes('unique constraint')) {
+        if (getDatabaseError(error)?.code === '23505' || error.message.includes('duplicate key') || error.message.includes('unique constraint')) {
           return res.status(409).json({ error: "This skill is already assigned to this worker" });
         }
         console.error("Error creating worker skill:", error.message);

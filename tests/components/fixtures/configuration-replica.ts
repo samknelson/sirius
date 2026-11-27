@@ -7,6 +7,7 @@ import { ConfigurationCoherency } from "../../../server/services/configuration-c
 import { readConfigurationRevisions, readConfigurationSnapshot } from "../../../server/storage/configuration-revisions";
 import { runOutsideTransaction, runInTransaction, getClient } from "../../../server/storage/transaction-context";
 import { sql } from "drizzle-orm";
+import { getDatabaseError } from "@shared/utils/database-error";
 
 const namespace = process.argv[2];
 if (!/^config_test_[a-f0-9]+$/.test(namespace)) throw new Error("Expected an isolated configuration test schema");
@@ -64,7 +65,11 @@ process.on("message", async (message: { id: number; command: string }) => {
     response ??= await state();
     process.send?.({ id: message.id, response });
   } catch (error) {
-    process.send?.({ id: message.id, error: error instanceof Error ? error.message : String(error) });
+    process.send?.({
+      id: message.id,
+      error: error instanceof Error ? error.message : String(error),
+      databaseError: getDatabaseError(error),
+    });
   }
 });
 process.send?.({ ready: true });

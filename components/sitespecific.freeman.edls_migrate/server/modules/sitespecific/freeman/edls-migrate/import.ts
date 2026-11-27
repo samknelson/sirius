@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 // Owner-approved exception: this migration has already run and may retain
 // direct SQL indefinitely until the component is eventually discarded.
 // Do not refactor it for storage encapsulation or impose a cleanup deadline.
@@ -296,11 +297,9 @@ function safeCanonicalSaveDiagnostic(error: unknown): SafeFailureDiagnostic {
     };
   }
 
-  const databaseError = chain.find((item) =>
-    typeof item.code === "string" && /^[0-9A-Z]{5}$/.test(item.code)
-  );
+  const databaseError = getDatabaseError(error);
   if (databaseError) {
-    const causeCode = databaseError.code as string;
+    const causeCode = databaseError.code;
     const constraint = safeDatabaseIdentifier(databaseError.constraint);
     const table = safeDatabaseIdentifier(databaseError.table);
     const column = safeDatabaseIdentifier(databaseError.column);

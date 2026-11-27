@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import {
@@ -108,7 +109,7 @@ function validationMessage(
 }
 
 function isSiriusIdConflict(error: unknown): boolean {
-  const pg = error as { code?: string; constraint?: string };
+  const pg = getDatabaseError(error);
   return (
     pg?.code === "23505" &&
     pg.constraint === "letter_templates_sirius_id_unique"

@@ -11,15 +11,17 @@ import { getEntityFileContext } from "../services/entity-files/registry";
 import { checkContributedOptionsDelete, validateContributedOptionsData } from "./options-contributions";
 import { storage } from "../storage";
 import type { OptionsTypeConfig } from "./options-registry";
+import { getDatabaseError, type DatabaseErrorInfo } from "@shared/utils/database-error";
 
 /**
  * Map a caught database error to a clear, user-facing message (or null if
  * unrecognized).
  */
-export function optionDbErrorMessage(error: any): { status: number; message: string } | null {
+export function optionDbErrorMessage(error: unknown): { status: number; message: string } | null {
+  const dbError = getDatabaseError(error);
   // Unique violation — name the offending field when the constraint tells us.
-  if (error?.code === "23505") {
-    const field = humanizeConstraintColumn(error);
+  if (dbError?.code === "23505") {
+    const field = humanizeConstraintColumn(dbError);
     return {
       status: 400,
       message: field
@@ -28,22 +30,22 @@ export function optionDbErrorMessage(error: any): { status: number; message: str
     };
   }
   // Not-null violation — name the missing column.
-  if (error?.code === "23502") {
-    const column = error?.column ? String(error.column) : null;
+  if (dbError?.code === "23502") {
+    const column = dbError.column || null;
     return {
       status: 400,
       message: column ? `${column.replace(/_/g, " ")} is required` : "A required field is missing",
     };
   }
   // FK violation on insert/update — referenced record doesn't exist.
-  if (error?.code === "23503") {
+  if (dbError?.code === "23503") {
     return { status: 400, message: "A referenced record does not exist" };
   }
   return null;
 }
 
-function humanizeConstraintColumn(error: any): string | null {
-  const constraint = error?.constraint ? String(error.constraint) : "";
+function humanizeConstraintColumn(error: DatabaseErrorInfo): string | null {
+  const constraint = error.constraint ?? "";
   if (constraint.includes("sirius_id")) return "Sirius ID";
   if (constraint.includes("name")) return "name";
   if (constraint.includes("code")) return "code";

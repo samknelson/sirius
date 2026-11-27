@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
 import { getClient } from '../transaction-context';
 import { trustBenefits, optionsTrustBenefitType, type TrustBenefit, type InsertTrustBenefit } from "@shared/schema";
@@ -89,7 +90,7 @@ export function createTrustBenefitStorage(): TrustBenefitStorage {
           .returning();
         return newBenefit;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("A trust benefit with this ID already exists");
         }
         throw error;
@@ -107,7 +108,7 @@ export function createTrustBenefitStorage(): TrustBenefitStorage {
           .returning();
         return updatedBenefit || undefined;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("A trust benefit with this ID already exists");
         }
         throw error;

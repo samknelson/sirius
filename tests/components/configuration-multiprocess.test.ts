@@ -23,7 +23,9 @@ function command(child: ChildProcess, name: string): Promise<any> {
       if (result.id !== id) return;
       clearTimeout(timer);
       child.off("message", listener);
-      result.error ? reject(new Error(result.error)) : resolve(result.response);
+      result.error
+        ? reject(Object.assign(new Error(result.error), { databaseError: result.databaseError }))
+        : resolve(result.response);
     }
     child.on("message", listener);
     child.send({ id, command: name });
@@ -152,14 +154,14 @@ it("propagates maintenance both ways and allows only the sanctioned escape write
   await writer.query(`UPDATE variables SET value='"maintenance"' WHERE name='system_mode'`);
   expect((await command(replicas[0], "poll")).maintenance).toBe(true);
   expect((await command(replicas[1], "poll")).maintenance).toBe(true);
-  await expect(command(replicas[0], "ambient")).rejects.toThrow(/read-only/);
+  await expect(command(replicas[0], "ambient")).rejects.toMatchObject({ databaseError: { code: "25006" } });
   expect((await command(replicas[0], "escape")).maintenance).toBe(false);
   expect((await command(replicas[1], "poll")).maintenance).toBe(false);
 });
 
 it("bounds stalled reads and recovers on the next healthy request", async () => {
   const started = Date.now();
-  await expect(command(replicas[0], "timeout")).rejects.toThrow(/statement timeout|timed out/);
+  await expect(command(replicas[0], "timeout")).rejects.toMatchObject({ databaseError: { code: "57014" } });
   expect(Date.now() - started).toBeLessThan(5_000);
   expect((await command(replicas[0], "poll")).maintenance).toBe(false);
 });

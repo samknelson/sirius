@@ -1,15 +1,17 @@
 ---
-name: drizzle-orm 0.45 error wrapping
-description: Why the drizzle-orm upgrade past 0.39 is deferred and what it must include.
+name: Database error inspection policy
+description: Explicit inspection rather than error mutation; business decisions stay with callers.
 ---
-drizzle-orm >=0.44 wraps driver errors in DrizzleQueryError: `.code`/`.constraint`/`.detail`
-move to `.cause`, and the message becomes "Failed query: … params: …" (parameter values,
-possibly SSNs, land in logged/returned text).
+Inspect database diagnostics explicitly through a shared interface; do not mutate
+errors or add compatibility properties to keep old direct-property checks working.
+Constraint-specific messages, refusal status codes and retry decisions belong to
+the business caller, not the inspection helper.
 
-**Why:** ~100 sites check `err.code === '23505'` (409 mapping, race retries) directly; on 0.45
-they silently stop matching. When merging a feature branch (which had upgraded for a
-security advisory) the owner chose to keep 0.39 rather than take that risk inside the merge.
+**Why:** The owner explicitly chose caller migration over a compatibility layer
+after Drizzle's query wrappers hid SQLSTATE and constraints under nested causes.
+Direct checks silently stopped matching across unrelated business flows.
 
-**How to apply:** the upgrade is its own change: one central unwrap (expose cause's code/
-constraint/detail) plus parameter-free messages, THEN bump. Main's session-revocation and
-cardcheck-storage-events tests fail on 0.45 and are a quick canary.
+**How to apply:** Future driver/ORM changes should adjust the shared inspection
+contract and verify actual wrapped failures, without changing business decisions.
+Do not automatically add message cleaning or log redaction to an ORM upgrade:
+the owner explicitly excluded that work from this upgrade.

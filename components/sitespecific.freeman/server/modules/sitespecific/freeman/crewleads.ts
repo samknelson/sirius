@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireComponent } from "../../../../../../server/modules/components";
 import { storage } from "../../../../../../server/storage";
@@ -84,7 +85,7 @@ export function registerFreemanCrewleadsRoutes(
         if (error?.name === "ZodError") {
           return res.status(400).json({ message: "Invalid data", errors: error.errors });
         }
-        if (error?.code === "23505") {
+        if (getDatabaseError(error)?.code === "23505") {
           return res
             .status(409)
             .json({ message: "A crew lead with this Sirius ID already exists" });
@@ -106,7 +107,7 @@ export function registerFreemanCrewleadsRoutes(
       if (error?.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res
           .status(409)
           .json({ message: "A crew lead with this Sirius ID already exists" });

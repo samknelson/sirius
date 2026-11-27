@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express } from "express";
 import { storage } from "../storage";
 import { insertCardcheckDefinitionSchema } from "@shared/schema";
@@ -47,7 +48,7 @@ export function registerCardcheckDefinitionsRoutes(
       const definition = await storage.cardcheckDefinitions.createCardcheckDefinition(parsed.data);
       res.status(201).json(definition);
     } catch (error: any) {
-      if (error.code === '23505') {
+      if (getDatabaseError(error)?.code === '23505') {
         return res.status(400).json({ message: "A cardcheck definition with this Sirius ID already exists" });
       }
       res.status(500).json({ message: "Failed to create cardcheck definition" });
@@ -79,7 +80,7 @@ export function registerCardcheckDefinitionsRoutes(
       
       res.json(updatedDefinition);
     } catch (error: any) {
-      if (error.code === '23505') {
+      if (getDatabaseError(error)?.code === '23505') {
         return res.status(400).json({ message: "A cardcheck definition with this Sirius ID already exists" });
       }
       res.status(500).json({ message: "Failed to update cardcheck definition" });

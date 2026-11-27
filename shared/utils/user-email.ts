@@ -1,13 +1,14 @@
+import { getDatabaseError } from "./database-error";
+
 /** Trim for storage/display; the database folds case for identity comparisons. */
 export function normalizeUserEmail(email: string): string {
   return email.trim();
 }
 
 export function isUserEmailConflict(error: unknown): boolean {
-  const e = error as { code?: string; constraint?: string; cause?: unknown } | null;
-  return !!e && ((e.code === "23505"
-    && ["users_email_unique", "users_email_normalized_unique"].includes(e.constraint || ""))
-    || (!!e.cause && e.cause !== error && isUserEmailConflict(e.cause)));
+  const e = getDatabaseError(error);
+  return e?.code === "23505"
+    && ["users_email_unique", "users_email_normalized_unique"].includes(e.constraint || "");
 }
 
 /** No arbitrary winner may be used for login, linking, or role assignment. */

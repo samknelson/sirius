@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getDatabaseError } from "./database-error";
 
 export const contactEmailInput = z.string().trim()
   .pipe(z.union([z.string().email(), z.literal("")])).nullable()
@@ -10,8 +11,7 @@ export function normalizeContactEmail(email: string | null | undefined): string 
 }
 
 export function isContactEmailConflict(error: unknown): boolean {
-  const e = error as { code?: string; constraint?: string; cause?: unknown } | null;
-  return !!e && ((e.code === "23505"
-    && ["contacts_email_unique", "contacts_email_normalized_unique"].includes(e.constraint || ""))
-    || (!!e.cause && e.cause !== error && isContactEmailConflict(e.cause)));
+  const e = getDatabaseError(error);
+  return e?.code === "23505"
+    && ["contacts_email_unique", "contacts_email_normalized_unique"].includes(e.constraint || "");
 }

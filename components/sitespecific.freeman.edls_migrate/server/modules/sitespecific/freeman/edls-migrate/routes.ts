@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 /**
  * Admin routes for staging Freeman's legacy EDLS data.
  *
@@ -248,16 +249,7 @@ export function registerFreemanEdlsMigrateRoutes(
 }
 
 function isDatabaseError(error: unknown): boolean {
-  let current = error;
-  const seen = new Set<unknown>();
-  for (let depth = 0; current && typeof current === "object" && depth < 8; depth++) {
-    if (seen.has(current)) break;
-    seen.add(current);
-    const value = current as { code?: unknown; cause?: unknown };
-    if (typeof value.code === "string" && /^[0-9A-Z]{5}$/.test(value.code)) return true;
-    current = value.cause;
-  }
-  return false;
+  return getDatabaseError(error) !== undefined;
 }
 
 function oneBatchFailure(error: unknown): {

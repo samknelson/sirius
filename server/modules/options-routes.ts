@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { getOptionsType, getOptionsStorage } from "./options-registry";
 import { requireAccess } from "../services/access-policy-evaluator";
@@ -502,7 +503,7 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
       // FK RESTRICT violation: the option is still referenced by another
       // row (e.g. a department assigned to a dispatch job).
       // Surface a clear 409 instead of an opaque 500.
-      if (error?.code === "23503") {
+      if (getDatabaseError(error)?.code === "23503") {
         return res.status(409).json({ message: optionInUseDeleteMessage(config?.name) });
       }
       res.status(500).json({ message: `Failed to delete option` });

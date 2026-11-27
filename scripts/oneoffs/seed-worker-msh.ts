@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from '../../server/storage/database';
 import { db } from '../../server/storage/db';
 import { workers, optionsWorkerMs, optionsIndustry } from '../../shared/schema';
@@ -118,7 +119,7 @@ async function seedWorkerMsh() {
         
         statusDistribution[memberStatus.name] = (statusDistribution[memberStatus.name] || 0) + 1;
       } catch (error: any) {
-        if (error.message?.includes('duplicate') || error.code === '23505') {
+        if (error.message?.includes('duplicate') || getDatabaseError(error)?.code === '23505') {
           continue;
         }
         console.error(`Error creating entry for worker ${worker.id}:`, error.message);

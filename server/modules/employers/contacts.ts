@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { isUserEmailConflict } from "@shared/utils/user-email";
 import { storage } from "../../storage";
@@ -289,7 +290,7 @@ export function registerEmployerContactRoutes(
       if (error?.message === "This contact is already linked to this employer") {
         return res.status(409).json({ message: error.message });
       }
-      if (error?.code === '23505' && error?.constraint === 'contacts_email_unique') {
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'contacts_email_unique') {
         return res.status(409).json({ message: "A contact with this email already exists." });
       }
       res.status(500).json({ message: "Failed to create employer contact" });

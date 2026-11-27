@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express } from "express";
 import { EdlsWorkerQueryUnavailableError } from "../../storage/edls/worker-query-plan";
 import { storage } from "../../../../../server/storage";
@@ -599,7 +600,7 @@ export function registerEdlsSheetsRoutes(
         res.status(400).json({ message: firstError?.message || "Validation failed" });
         return;
       }
-      if (error?.code === '23505') {
+      if (getDatabaseError(error)?.code === '23505') {
         res.status(400).json({ message: "Worker is already assigned on this date" });
         return;
       }

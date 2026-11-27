@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response } from "express";
 import { insertWorkerDispatchDepartmentSchema } from "@shared/schema";
 import { WorkerDispatchDepartmentModeError } from "../../storage/dispatch/worker-departments";
@@ -71,7 +72,7 @@ export function registerWorkerDispatchDepartmentRoutes(app: Express) {
       if (error instanceof WorkerDispatchDepartmentModeError) {
         return res.status(409).json({ error: error.message });
       }
-      if (error?.code === '23505') {
+      if (getDatabaseError(error)?.code === '23505') {
         return res.status(409).json({ error: "This department is already in the worker's preferences" });
       }
       console.error("Error creating worker department preference:", error);

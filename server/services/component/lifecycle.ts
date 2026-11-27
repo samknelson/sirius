@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from "../../storage";
 import { tableExists, tableHasRows } from "../../storage/utils";
 import { storageLogger } from "../../logger";
@@ -772,7 +773,7 @@ export async function reconcileComponentPluginConfigs(
           // reconcile. `siriusId` is unique, so the loser sees 23505 — which
           // means the row it wanted now exists. Adopt it rather than aborting
           // the boot; the winner created exactly the row we were about to.
-          if (error?.code !== "23505") throw error;
+          if (getDatabaseError(error)?.code !== "23505") throw error;
           const created = await storage.pluginConfigs.findBySiriusId(managed.siriusId);
           if (!created) throw error;
           if (!created.enabled) {

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireComponent } from "../../components";
 import { storage } from "../../../storage";
@@ -64,7 +65,7 @@ export function registerBtuTerritoriesRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A territory with this Sirius ID already exists" });
       }
       console.error("Failed to create BTU territory:", error);
@@ -90,7 +91,7 @@ export function registerBtuTerritoriesRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A territory with this Sirius ID already exists" });
       }
       console.error("Failed to update BTU territory:", error);

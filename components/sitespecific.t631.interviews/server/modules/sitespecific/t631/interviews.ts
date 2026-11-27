@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 import { requireComponent } from "../../../../../../server/modules/components";
@@ -101,12 +102,12 @@ export function registerT631InterviewsRoutes(
         if (error?.name === "ZodError") {
           return res.status(400).json({ message: "Invalid data", errors: error.errors });
         }
-        if (error?.code === "23505") {
+        if (getDatabaseError(error)?.code === "23505") {
           return res
             .status(409)
             .json({ message: "This worker already has an interview for this job" });
         }
-        if (error?.code === "23503") {
+        if (getDatabaseError(error)?.code === "23503") {
           return res
             .status(400)
             .json({ message: "Worker or dispatch job does not exist" });
@@ -402,12 +403,12 @@ export function registerT631InterviewsRoutes(
         if (error?.name === "ZodError") {
           return res.status(400).json({ message: "Invalid data", errors: error.errors });
         }
-        if (error?.code === "23505") {
+        if (getDatabaseError(error)?.code === "23505") {
           return res
             .status(409)
             .json({ message: "This worker already has an interview for this job" });
         }
-        if (error?.code === "23503") {
+        if (getDatabaseError(error)?.code === "23503") {
           return res.status(400).json({ message: "Worker does not exist" });
         }
         console.error("Failed to create T631 interview offer:", error);

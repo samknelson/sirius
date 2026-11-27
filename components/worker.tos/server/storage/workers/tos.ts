@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { getClient } from '../../../../../server/storage/transaction-context';
 import {
   workerTos,
@@ -231,7 +232,7 @@ export function createWorkerTosStorage(): WorkerTosStorage {
         const [created] = await client.insert(workerTos).values(input).returning();
         return created;
       } catch (err) {
-        if (err instanceof Error && (err.message.includes('worker_tos_one_active_per_worker_idx') || err.message.includes('duplicate key'))) {
+        if (getDatabaseError(err)?.code === '23505' || (err instanceof Error && (err.message.includes('worker_tos_one_active_per_worker_idx') || err.message.includes('duplicate key')))) {
           throw new WorkerTosConflictError('This worker already has an active absence');
         }
         throw err;
@@ -269,7 +270,7 @@ export function createWorkerTosStorage(): WorkerTosStorage {
           .returning();
         return updated;
       } catch (err) {
-        if (err instanceof Error && (err.message.includes('worker_tos_one_active_per_worker_idx') || err.message.includes('duplicate key'))) {
+        if (getDatabaseError(err)?.code === '23505' || (err instanceof Error && (err.message.includes('worker_tos_one_active_per_worker_idx') || err.message.includes('duplicate key')))) {
           throw new WorkerTosConflictError('This worker already has an active absence');
         }
         throw err;

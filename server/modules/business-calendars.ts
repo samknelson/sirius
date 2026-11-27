@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response } from "express";
 import { IStorage } from "../storage";
 import {
@@ -72,7 +73,7 @@ export function registerBusinessCalendarRoutes(
         try {
           await storage.variables.create({ name: DEFAULT_CALENDAR_VARIABLE, value: validated.calendarId });
         } catch (createError: any) {
-          if (createError?.code !== "23505") throw createError;
+          if (getDatabaseError(createError)?.code !== "23505") throw createError;
           const raced = await storage.variables.getByName(DEFAULT_CALENDAR_VARIABLE);
           if (raced) await storage.variables.update(raced.id, { value: validated.calendarId });
         }
@@ -239,7 +240,7 @@ export function registerBusinessCalendarRoutes(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(400).json({ message: "That day is already a closed day for this calendar" });
       }
       res.status(500).json({ message: error.message || "Failed to add closed day" });
@@ -340,7 +341,7 @@ export function registerBusinessCalendarRoutes(
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
-      if (error?.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(400).json({ message: "That day is already a forced-open day for this calendar" });
       }
       res.status(500).json({ message: error.message || "Failed to add open day" });

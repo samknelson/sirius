@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { storage } from "../../../../../server/storage";
 import { z } from "zod";
@@ -96,7 +97,7 @@ export function registerWorkerCertificationsRoutes(
       res.status(201).json(certification);
     } catch (error) {
       if (error instanceof Error) {
-        if (error.message.includes('duplicate key') || error.message.includes('unique constraint')) {
+        if (getDatabaseError(error)?.code === '23505' || error.message.includes('duplicate key') || error.message.includes('unique constraint')) {
           return res.status(409).json({ error: "This certification is already assigned to this worker" });
         }
         console.error("Error creating worker certification:", error.message);

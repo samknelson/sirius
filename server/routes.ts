@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { contactEmailInput } from "@shared/utils/contact-email";
 import { componentStartups } from "./generated/component-startups";
 import { respondContactEmailError } from "./services/contact-email-access";
@@ -1461,7 +1462,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       res.status(201).json(wmb);
     } catch (error: any) {
       console.error("Failed to create worker benefit:", error);
-      if (error.message?.includes("duplicate key") || error.code === "23505") {
+      if (error.message?.includes("duplicate key") || getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({
           message: "This benefit entry already exists for this worker, employer, and month/year",
         });

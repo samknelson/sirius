@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
 import { getClient, onAfterCommit } from '../transaction-context';
 import { trustProviders, InsertTrustProvider, TrustProvider } from "@shared/schema";
@@ -76,7 +77,7 @@ function createTrustProviderStorageInternal(): TrustProviderStorage {
           .returning();
         return newProvider;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("A trust provider with this ID already exists");
         }
         throw error;
@@ -94,7 +95,7 @@ function createTrustProviderStorageInternal(): TrustProviderStorage {
           .returning();
         return updatedProvider || undefined;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("A trust provider with this ID already exists");
         }
         throw error;

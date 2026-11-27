@@ -100,7 +100,10 @@ describe("cardcheck storage after-commit notifications", () => {
 
   it("suppresses failed writes and changes rolled back by an outer importer transaction", async () => {
     state.failWrite = true;
-    await expect(storage.updateCardcheck("card", { status: "revoked" })).rejects.toThrow("write failed");
+    // Drizzle preserves the driver failure as the query error's cause.
+    await expect(storage.updateCardcheck("card", { status: "revoked" })).rejects.toMatchObject({
+      cause: { message: "write failed" },
+    });
     state.failWrite = false;
     await expect(runInTransaction(async () => {
       await storage.updateCardcheck("card", { status: "revoked" });

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
 import { componentPluginConfigSubsidiaries } from "../../generated/component-storage";
 import type { ComponentPluginConfigSubsidiaryRows, ComponentSubsidiarySearchParams } from "./plugin-configs-subsidiary";
@@ -61,12 +62,10 @@ export class SingletonViolationError extends Error {
  * unrelated unique conflict (e.g. `sirius_id`) as a singleton conflict.
  */
 function isUniqueViolation(err: unknown, constraint: string): boolean {
+  const dbError = getDatabaseError(err);
   return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: string }).code === "23505" &&
-    (err as { constraint?: string }).constraint === constraint
+    dbError?.code === "23505" &&
+    dbError.constraint === constraint
   );
 }
 
