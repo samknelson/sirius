@@ -1,6 +1,11 @@
 # Deployment Docker build variants
 
+For browser-backed BTU card-check PDFs, see the separate
+[opt-in derived PDF image](docker-pdf.md). Standard recipes below stay browser-free.
+
 Run builds from the repository root; the final `.` is the build context.
+Do not use `docker/` as the context. All `COPY` source paths and ignore
+patterns are relative to the repository root, not to the Dockerfile directory.
 
 ```sh
 docker build -f docker/Dockerfile.universal -t sirius:universal .

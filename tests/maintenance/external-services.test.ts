@@ -39,6 +39,7 @@ const fixture = vi.hoisted(() => ({
   getVariable: vi.fn(),
   httpFetch: vi.fn(),
   launch: vi.fn(),
+  getEnvironmentVariable: vi.fn(),
   forbiddenDatabase: vi.fn(() => { throw new Error("Database access forbidden in maintenance tests"); }),
 }));
 
@@ -79,8 +80,7 @@ vi.mock("../../server/logger", () => ({
 vi.mock("../../server/config/env-registry", () => ({
   registerEnvironmentVariable: vi.fn(),
   registerEnvironmentVariables: vi.fn(),
-  getEnvironmentVariable: (name: string) =>
-    name === "MAINTENANCE_TEST_CREDENTIAL" ? "SG.fixture-never-sent" : undefined,
+  getEnvironmentVariable: fixture.getEnvironmentVariable,
 }));
 vi.mock("../../server/plugins/_core/gating", () => ({
   isPluginComponentEnabledAsync: async () => true,
@@ -250,6 +250,8 @@ let networkAttempts: string[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fixture.getEnvironmentVariable.mockImplementation((name: string) =>
+    name === "MAINTENANCE_TEST_CREDENTIAL" ? "SG.fixture-never-sent" : undefined);
   fixture.cacheRead.mockReset().mockResolvedValue(undefined);
   fixture.cacheWriteSuccess.mockResolvedValue(undefined);
   fixture.cacheWriteFailure.mockResolvedValue(undefined);
@@ -289,6 +291,42 @@ afterEach(() => {
     vi.unstubAllGlobals();
     setMaintenanceActive(false);
   }
+});
+
+describe("BTU browser executable selection", () => {
+  // A bad precedence rule silently breaks existing hosts or the opt-in image.
+  // Reuse the blocked vendor/browser harness; no real credentials are read.
+  it.each([
+    ["explicit connection path wins", "/explicit/chrome", "/image/chrome", "/explicit/chrome"],
+    ["environment supplies an omitted path", undefined, "/image/chrome", "/image/chrome"],
+    ["whitespace path uses the environment", "  ", " /image/chrome ", "/image/chrome"],
+    ["missing paths refuse before launch", "", undefined, undefined],
+  ])("%s", async (_name, configured, environment, expected) => {
+    fixture.getEnvironmentVariable.mockImplementation((name: string) =>
+      name === "PUPPETEER_EXECUTABLE_PATH" ? environment :
+        name === "MAINTENANCE_TEST_CREDENTIAL" ? "SG.fixture-never-sent" : undefined);
+    const config = connection(BTU_CARDCHECK_PLUGIN_ID);
+    config.data = { ...(config.data as Record<string, unknown>), chromiumPath: configured };
+    fixture.getByPlugin.mockResolvedValue([config]);
+    fixture.getConfig.mockResolvedValue(config);
+    const run = () => wcRequest({
+      vendor: { pluginId: BTU_CARDCHECK_PLUGIN_ID },
+      operation: "sitespecific.btu.cardcheck.login",
+      args: undefined,
+    });
+    if (expected) {
+      await run();
+      expect(fixture.launch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        executablePath: expected,
+        headless: true,
+      }));
+    } else {
+      expect(await run()).toMatchObject({
+        error: expect.stringContaining("Chromium Path (or PUPPETEER_EXECUTABLE_PATH)"),
+      });
+      expect(fixture.launch).not.toHaveBeenCalled();
+    }
+  });
 });
 
 describe("the refusal itself", () => {

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { PDFDocument } from "pdf-lib";
-import { registerEnvironmentVariables } from "../../../config/env-registry";
+import { getEnvironmentVariable, registerEnvironmentVariables } from "../../../config/env-registry";
 import { logger } from "../../../logger";
 import { registerWcVendorPlugin } from "../registry";
 import type { WcVendorContext } from "../types";
@@ -33,6 +33,13 @@ declare module "../types" {
 }
 
 registerEnvironmentVariables([
+  {
+    name: "PUPPETEER_EXECUTABLE_PATH",
+    description: "Default Chromium executable for browser-backed PDFs; an explicit BTU connection Chromium Path takes precedence.",
+    secret: false,
+    category: "sitespecific.btu",
+    changeTakesEffect: "immediate",
+  },
   {
     name: "BTU_SCRAPER_USERNAME",
     description: "Legacy login username for the BTU card-check scraper.",
@@ -73,11 +80,13 @@ function connectionSettings(ctx: WcVendorContext): BtuConnectionSettings {
       : {};
   const siteUrl = typeof data.siteUrl === "string" ? data.siteUrl.trim() : "";
   const username = typeof data.username === "string" ? data.username.trim() : "";
-  const chromiumPath =
+  const configuredChromiumPath =
     typeof data.chromiumPath === "string" ? data.chromiumPath.trim() : "";
+  const chromiumPath = configuredChromiumPath ||
+    getEnvironmentVariable("PUPPETEER_EXECUTABLE_PATH")?.trim() || "";
   if (!siteUrl || !username || !chromiumPath) {
     throw new Error(
-      "The BTU card-check connection requires Site URL, Username, and Chromium Path.",
+      "The BTU card-check connection requires Site URL, Username, and Chromium Path (or PUPPETEER_EXECUTABLE_PATH).",
     );
   }
   return { siteUrl: siteUrl.replace(/\/+$/, ""), username, chromiumPath };
@@ -307,7 +316,7 @@ registerWcVendorPlugin({
   configFields: [
     { name: "siteUrl", label: "Site URL", type: "string", required: true },
     { name: "username", label: "Username", type: "string", required: true },
-    { name: "chromiumPath", label: "Chromium Path", type: "string", required: true },
+    { name: "chromiumPath", label: "Chromium Path (optional environment override)", type: "string", required: false },
   ],
   validateConfig: (data) => {
     try {
