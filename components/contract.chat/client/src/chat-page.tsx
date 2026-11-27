@@ -14,6 +14,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AnswerMarkdown } from "./answer-markdown";
 import type { ChatContext } from "../../shared/experience";
 import { providerWindow } from "../../shared/experience";
 import type { ContractChatAnswer, ContractChatCatalogEntry } from "../../shared/types";
@@ -180,7 +181,7 @@ function AnswerCard({ answer }: { answer: ContractChatAnswer }) {
         </span>
         <span className="text-xs text-muted-foreground">{answer.contractName} · {contractStatus(answer.contractStatus)}</span>
       </div>
-      {answer.answer && <p className="whitespace-pre-wrap leading-7 text-foreground">{answer.answer}</p>}
+      {answer.answer && <AnswerMarkdown>{answer.answer}</AnswerMarkdown>}
       {answer.error?.message && <p className="text-sm text-muted-foreground">{answer.error.message}</p>}
       {answer.notice && (
         <div className="rounded-lg border border-amber-300/70 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
