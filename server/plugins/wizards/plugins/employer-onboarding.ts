@@ -250,7 +250,7 @@ async function createEmployerFromWizard(
  * and contacts (dispatcher `submit` steps), then a `run` step creates the
  * employer + contacts + promoted users + ledger links, and finally a
  * read-only review. The initial-worker-load hand-off spawns a child
- * `gbhet_legal_workers_monthly` wizard via the generic create route — the
+ * component-provided worker-import wizard via the generic create route — the
  * `worker_load` step also accepts a `submit` that records the child
  * wizard id, so nothing here needs a wizard-specific route. Plugin-level
  * `staff` gating preserves the one explicit gate the legacy process route
@@ -330,7 +330,7 @@ export const employerOnboardingPlugin: WizardPlugin = {
       id: "worker_load",
       name: "Worker Load",
       description:
-        "Create the employer and load initial workers via GBHET Legal wizard",
+        "Create the employer and optionally load initial workers",
       kind: "run",
       component: "WorkerLoadStep",
       getState: (wizard) => {

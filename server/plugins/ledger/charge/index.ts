@@ -135,11 +135,6 @@ export function registerChargePluginKind(): void {
 
 // Import and register all plugins
 // import "./plugins/hourFixed"; // Temporarily disabled - no charge plugins active
-// import "./plugins/gbhetLegalHourly"; // Replaced by gbhetLegalBenefit
-import "./plugins/gbhetLegalBenefit";
-import "./plugins/gbheHourlyCharge";
-import "./plugins/gbhetPensionSlaHourly";
 import "./plugins/paymentSimpleAllocation";
 import "./plugins/btuDuesAllocation";
-import "./plugins/gbheLocal26DuesAllocation";
 import "./plugins/sitespecific-bao-echp";

@@ -639,6 +639,7 @@ export function readComponentDeveloperChecks(root = resolve(import.meta.dirname,
   const result = {
     provenanceColumns: {} as Record<string, string>,
     storageEncapsulationBaseline: {} as Record<string, string>,
+    dockerBuildVariants: [] as { path: string; suffix: string; rules: string }[],
     readOnlyFlagExemptFiles: [] as string[],
   };
   for (const component of discoverOptionalComponents(root)) {
@@ -654,6 +655,13 @@ export function readComponentDeveloperChecks(root = resolve(import.meta.dirname,
       }
       return relative(root, absolute).split(sep).join("/");
     };
+    for (const variant of declaration.dockerBuildVariants ?? []) {
+      if (!variant || typeof variant.path !== "string" ||
+          typeof variant.suffix !== "string" || typeof variant.rules !== "string") {
+        throw new Error(`Invalid Docker build variant in '${component.id}'`);
+      }
+      result.dockerBuildVariants.push({ ...variant, path: localFile(variant.path) });
+    }
     for (const key of ["provenanceColumns", "storageEncapsulationBaseline"] as const) {
       const values = declaration[key] ?? {};
       if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error(`Invalid '${key}' declaration`);

@@ -101,7 +101,6 @@ its own rows from this table and from the allowlist.
 | `sitespecific_btu_csg` | `created_at`, `updated_at` | Retire BTU Table Timestamps |
 | `sitespecific_btu_political_officials` | `created_at`, `updated_at` | Retire BTU Table Timestamps |
 | `sitespecific_btu_political_worker_reps` | `created_at` | Retire BTU Table Timestamps |
-| `wizard_work_location_mappings` | `created_at`, `updated_at` | Retire Work-Location Mapping Timestamps (arrived with the GBHET Legal merge) |
 
 The process-table entries in the KEEP table below are intentionally not
 record-history columns. They are local facts owned by their process rows, and

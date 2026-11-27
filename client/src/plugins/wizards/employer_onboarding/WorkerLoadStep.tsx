@@ -1,3 +1,4 @@
+import { ComponentSlot } from "@/lib/component-contributions";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -31,26 +32,11 @@ import {
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
 
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 /**
  * Worker-load step: creates the employer through the fixed dispatcher
  * `run` route (the long-running orchestration runs in the background; we
  * poll the wizard load route for the resulting `employerId`), then spawns
- * a child GBHET Legal Workers wizard through the generic create route and
+ * an optional component-provided worker import through the generic create route and
  * records its id through the dispatcher `submit` route — no wizard-
  * specific endpoints.
  */
@@ -58,11 +44,7 @@ export function WorkerLoadStep({ wizardId, step, data }: WizardStepComponentProp
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [isStarting, setIsStarting] = useState(false);
-  const [selectedMonth, setSelectedMonth] = useState<string>("");
-  const [selectedYear, setSelectedYear] = useState<string>("");
 
-  const currentYear = new Date().getFullYear();
-  const availableYears = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
 
   const { data: liveWizard } = useQuery<any>({
     queryKey: [`/api/wizards/${wizardId}`],
@@ -84,11 +66,6 @@ export function WorkerLoadStep({ wizardId, step, data }: WizardStepComponentProp
     }
   }, [isStarting, employerId, runFailed]);
 
-  const { data: childWizard } = useQuery<any>({
-    queryKey: [`/api/wizards/${childWizardId}`],
-    enabled: !!childWizardId,
-  });
-
   const processMutation = useMutation({
     mutationFn: async () =>
       apiRequest("POST", `/api/wizards/${wizardId}/dispatch/${step.id}/run`, {}),
@@ -102,41 +79,6 @@ export function WorkerLoadStep({ wizardId, step, data }: WizardStepComponentProp
         description: error.message,
         variant: "destructive",
       });
-    },
-  });
-
-  const createChildWizardMutation = useMutation({
-    mutationFn: async () => {
-      const month = parseInt(selectedMonth, 10);
-      const year = parseInt(selectedYear, 10);
-      if (!month || !year) {
-        throw new Error("Please select a month and year");
-      }
-      const created: any = await apiRequest("POST", "/api/wizards", {
-        type: "gbhet_legal_workers_monthly",
-        status: "draft",
-        entityId: employerId,
-        data: {
-          launchArguments: { year, month },
-          mode: "create",
-        },
-      });
-      await apiRequest(
-        "POST",
-        `/api/wizards/${wizardId}/dispatch/${step.id}/submit`,
-        { input: { childWizardId: created.id } },
-      );
-      return created;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}`] });
-      toast({
-        title: "Worker Import Wizard Created",
-        description: "You can now load workers for this employer",
-      });
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -279,92 +221,7 @@ export function WorkerLoadStep({ wizardId, step, data }: WizardStepComponentProp
           </AlertDescription>
         </Alert>
 
-        <div className="border rounded-lg p-4 space-y-4">
-          <h3 className="font-medium">Initial Worker Import</h3>
-          <p className="text-sm text-muted-foreground">
-            Use the GBHET Legal Workers wizard to load an initial set of workers for
-            this employer. This step is optional - you can skip it and load workers
-            later.
-          </p>
-
-          {childWizardId ? (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Badge
-                  variant={childWizard?.status === "completed" ? "default" : "secondary"}
-                >
-                  {childWizard?.status || "Loading..."}
-                </Badge>
-                <span className="text-sm">Worker Import Wizard</span>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => setLocation(`/wizards/${childWizardId}`)}
-              >
-                <ExternalLink size={16} className="mr-2" />
-                {childWizard?.status === "completed"
-                  ? "View Completed Import"
-                  : "Continue Worker Import"}
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-end gap-4">
-                <div className="space-y-2">
-                  <Label>Month</Label>
-                  <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                    <SelectTrigger className="w-[160px]">
-                      <SelectValue placeholder="Select month" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MONTH_NAMES.map((name, i) => (
-                        <SelectItem key={i + 1} value={String(i + 1)}>
-                          {name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Year</Label>
-                  <Select value={selectedYear} onValueChange={setSelectedYear}>
-                    <SelectTrigger className="w-[120px]">
-                      <SelectValue placeholder="Select year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableYears.map((y) => (
-                        <SelectItem key={y} value={String(y)}>
-                          {y}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <Button
-                onClick={() => createChildWizardMutation.mutate()}
-                disabled={
-                  createChildWizardMutation.isPending ||
-                  !selectedMonth ||
-                  !selectedYear
-                }
-                variant="outline"
-              >
-                {createChildWizardMutation.isPending ? (
-                  <>
-                    <Loader2 size={16} className="mr-2 animate-spin" />
-                    Creating...
-                  </>
-                ) : (
-                  <>
-                    <Upload size={16} className="mr-2" />
-                    Launch Worker Import Wizard
-                  </>
-                )}
-              </Button>
-            </div>
-          )}
-        </div>
+        <ComponentSlot name="employer-onboarding.worker-import" props={{ wizardId, step, data, employerId, childWizardId }} />
       </CardContent>
     </Card>
   );

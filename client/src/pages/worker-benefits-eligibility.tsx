@@ -1,3 +1,4 @@
+import { ComponentWrappers } from "@/lib/component-contributions";
 import { formatEmployerLabel, sortEmployerOptions } from "@/lib/employer-options";
 import { pluginManifestQueryKey, pluginSearch } from "@/plugins/_core";
 import { useState, useEffect } from "react";
@@ -286,17 +287,14 @@ function WorkerBenefitsEligibilityContent() {
     return status?.name || statusId;
   };
 
-  const formatRuleDescription = (rule: EligibilityRule): string => {
+  const formatRuleDescription = (rule: EligibilityRule) => {
     if (rule.pluginKey === "work-status") {
       const allowedStatuses = (rule.config.allowedStatusIds as string[]) || [];
       const statusNames = allowedStatuses.map(getStatusName);
       return `Allowed work statuses: ${statusNames.length > 0 ? statusNames.join(", ") : "none configured"}`;
     }
-    if (rule.pluginKey === "gbhet-legal") {
-      const monthsOffset = (rule.config.monthsOffset as number) || 4;
-      return `Requires nonzero hours ${monthsOffset} months prior`;
-    }
-    return JSON.stringify(rule.config);
+
+    return <ComponentWrappers name="benefit-eligibility.rule-description" props={{ rule }}>{JSON.stringify(rule.config)}</ComponentWrappers>;
   };
 
   const currentYear = new Date().getFullYear();

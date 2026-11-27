@@ -17,7 +17,7 @@ import type { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 import { StatementPicker, type StatementSelection } from "@/components/ledger/StatementPicker";
 import { dateToYmd } from "@shared/utils/date";
-import { paymentStatuses, paymentStatusLabel } from "@shared/legal-payment";
+import { paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
 
 type PaymentCategory = "financial" | "adjustment";
 

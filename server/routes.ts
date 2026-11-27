@@ -109,7 +109,6 @@ import { registerWorkerTrustElectionsRoutes } from "./modules/trust/elections";
 import { registerTrustBenefitEligibilityExemptionsRoutes } from "./modules/trust/eligibility-exemptions";
 import { requireComponent } from "./modules/components";
 import { registerBtuCsgRoutes } from "./modules/sitespecific/btu/csg";
-import { registerGbhetPensionRoutes } from "./modules/sitespecific/gbhet/pension";
 import { registerBtuTerritoriesRoutes } from "./modules/sitespecific/btu/territories";
 import { registerBtuSchoolRoutes } from "./modules/sitespecific/btu/school";
 import { registerBaoImmediateEligibilityRoutes } from "./modules/sitespecific/bao/immediate-eligibility";
@@ -1554,7 +1553,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
 
   // Register HTA routes
-  registerGbhetPensionRoutes(app, requireAuth, requirePermission);
 
   // Register generic snapshots routes
   registerSnapshotsRoutes(app, requireAuth);

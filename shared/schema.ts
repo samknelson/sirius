@@ -957,28 +957,6 @@ export const wizardEmploymentStatusMappings = pgTable("wizard_employment_status_
   }).onDelete("cascade"),
 ]);
 
-export const wizardWorkLocationMappings = pgTable("wizard_work_location_mappings", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  employerId: varchar("employer_id").notNull(),
-  sourceLocation: text("source_location").notNull(),
-  targetEmployerId: varchar("target_employer_id").notNull(),
-  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
-  updatedAt: timestamp("updated_at").default(sql`now()`).notNull(),
-}, (table) => [
-  foreignKey({
-    name: "wizard_work_location_mappings_employer_id_fkey",
-    columns: [table.employerId],
-    foreignColumns: [employers.id],
-  }).onDelete("cascade"),
-  foreignKey({
-    name: "wizard_work_location_mappings_target_employer_id_fkey",
-    columns: [table.targetEmployerId],
-    foreignColumns: [employers.id],
-  }).onDelete("cascade"),
-  unique("idx_wizard_wlm_employer_source").on(table.employerId, table.sourceLocation),
-  index("idx_wizard_wlm_employer").on(table.employerId),
-]);
-
 export const wizardReportData = pgTable("wizard_report_data", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   wizardId: varchar("wizard_id").notNull().references(() => wizards.id, { onDelete: 'cascade' }),
@@ -1278,8 +1256,6 @@ export {
   type InsertBtuPoliticalDistrictCache,
 } from "./schema/sitespecific/btu/political-schema";
 
-export * from "./schema/sitespecific/gbhet-pension/schema";
-export * from "./schema/sitespecific/gbhet-shifts/schema";
 
 export * from "./schema/sitespecific/bao/schema";
 
@@ -1756,8 +1732,6 @@ export type WizardEmploymentStatusMapping = typeof wizardEmploymentStatusMapping
 export type InsertWizardReportData = z.infer<typeof insertWizardReportDataSchema>;
 export type WizardReportData = typeof wizardReportData.$inferSelect;
 
-export type WizardWorkLocationMapping = typeof wizardWorkLocationMappings.$inferSelect;
-export type InsertWizardWorkLocationMapping = typeof wizardWorkLocationMappings.$inferInsert;
 
 export const wizardStepProgressSchema = z.object({
   status: z.enum(['pending', 'in_progress', 'completed']),

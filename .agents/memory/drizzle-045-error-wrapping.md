@@ -7,7 +7,7 @@ move to `.cause`, and the message becomes "Failed query: … params: …" (param
 possibly SSNs, land in logged/returned text).
 
 **Why:** ~100 sites check `err.code === '23505'` (409 mapping, race retries) directly; on 0.45
-they silently stop matching. When merging the GBHET Legal branch (which had upgraded for a
+they silently stop matching. When merging a feature branch (which had upgraded for a
 security advisory) the owner chose to keep 0.39 rather than take that risk inside the merge.
 
 **How to apply:** the upgrade is its own change: one central unwrap (expose cause's code/

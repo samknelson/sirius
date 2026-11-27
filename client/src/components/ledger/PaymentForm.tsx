@@ -19,7 +19,7 @@ import { Plus } from "lucide-react";
 import { type StatementSelection } from "@/components/ledger/StatementPicker";
 import { ParticipantAllocationBox, type ParticipantBoxState } from "@/components/ledger/ParticipantAllocationBox";
 import { isValidYmd, ymdToDateForPicker, dateToYmd } from "@shared/utils/date";
-import { paymentStatuses, paymentStatusLabel } from "@shared/legal-payment";
+import { paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
 
 const EMPTY_PARTICIPANT_BOX: ParticipantBoxState = {
   eaId: "",

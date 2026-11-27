@@ -16,7 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { stringify } from "csv-stringify/browser/esm/sync";
 import { formatAmount } from "@shared/currency";
 import { isValidYmd, ymdToDateForPicker } from "@shared/utils/date";
-import { paymentStatuses, paymentStatusLabel } from "@shared/legal-payment";
+import { paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",

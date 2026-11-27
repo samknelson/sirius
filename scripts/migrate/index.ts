@@ -150,12 +150,9 @@ import "./core/1127_processes";
 import "./core/1128_semaphores";
 import "./core/1129_dashboard_refresh";
 import "./core/1130_cardcheck_status_notifier";
-// GBHET Legal branch work, renumbered from its colliding 1111–1115 (see
-// helpers/gbhet-lineage-bridge.ts, invoked by 1116, for databases stamped by
-// that branch).
-import "./core/1131_create_wizard_work_location_mappings";
+// Renumbered work from a colliding migration lineage. Migration 1116 repairs
+// its core prerequisites independently of optional component installation.
 import "./core/1132_worker_hours_worker_id_idx";
-import "./core/1133_complete_processed_gbhet_legal_wizards";
 import "./core/1134_retire_legacy_ban_cron_configs";
 import "./core/1135_legal_payment_upload_link";
 import "./baseline/sirius-dev-20260518";

@@ -135,7 +135,7 @@ export async function findTaxIdentityConflicts(reader: TaxIdentityReader, rows: 
   const taxPayroll = new Map<string, Array<{ index: number; target: string }>>();
   for (const [index, row] of rows.entries()) {
     try {
-      // Local26 may identify by Person Number alone, but a supplied placeholder
+      // A caller may identify by payroll number alone, but a supplied placeholder
       // may never silently fall back to payroll.
       const supplied = row.ssn != null && String(row.ssn).trim() !== "";
       const resolution = supplied ? await resolveTaxIdentity(reader, row.ssn) : null;

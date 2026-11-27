@@ -5,7 +5,7 @@ import { ReportEdlsScheduledTooSoon } from "../engine/types/report_edls_schedule
 
 /**
  * EDLS Scheduled Too Soon report as a wizard plugin: a three-step
- * settings → run → results flow modeled on the GBHET compliance pilot.
+ * settings → run → results flow modeled on the initial compliance report.
  * The read query lives in the engine class and uses the read-only DB
  * escape hatch, so this plugin declares `needsReadOnlyDb: true`.
  */

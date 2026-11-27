@@ -13,6 +13,9 @@ export * from "./../../components/grievance.contract/shared/schema/grievance/con
 export * from "./../../components/grievance.settlement/shared/schema/grievance/settlement-schema";
 export * from "./../../components/sitespecific.freeman/shared/schema/sitespecific/freeman/schema";
 export * from "./../../components/sitespecific.freeman.edls_migrate/shared/schema/sitespecific/freeman/edls-migrate-schema";
+export * from "./../../components/sitespecific.gbhet.pension/shared/schema/sitespecific/gbhet-pension/schema";
+export * from "./../../components/sitespecific.gbhet.shifts/shared/schema/sitespecific/gbhet-shifts/schema";
+export * from "./../../components/sitespecific.gbhet.shifts/shared/schema/work-location-mappings";
 export * from "./../../components/sitespecific.t631.interviews/shared/schema/sitespecific/t631/interviews-schema";
 export * from "./../../components/system.session_history/shared/schema/system/session-history-schema";
 export * from "./../../components/system.sftp.client/shared/schema/system/sftp-client-schema";

@@ -10,19 +10,6 @@ import type { CardcheckStatusChangePayload } from "@shared/cardcheck-notificatio
 
 export const EVENT_BUS_MAX_EMIT_DEPTH = 100;
 
-/** Committed Legal terminal snapshot. Never contains uploaded rows, SSNs or
- * contact destinations. Null submitter is meaningful for older drafts. */
-export interface LegalUploadCompletedPayload {
-  uploadId: string;
-  uploadType: string;
-  employerId: string;
-  submitter: { userId: string; contactId: string | null } | null;
-  period: { year: number; month: number };
-  outcome: "completed" | "completed_with_errors" | "failed";
-  totals: import("../plugins/wizards/gbhet-legal-completion").LegalActualTotals;
-  invoices: import("../plugins/wizards/gbhet-legal-completion").LegalInvoiceDestination[];
-  resultsPath: string;
-}
 
 export class EventBusEmitDepthExceededError extends Error {
   readonly depth: number;
@@ -78,9 +65,6 @@ export enum EventType {
   AUTH_SIGN_IN_AFTER = "auth.sign-in.after",
   SESSION_TOUCH_AFTER = "session.touch.after",
   SESSION_DELETE_AFTER = "session.delete.after",
-  /** Legal processing terminal status, results and step progress have committed;
-   * all awaited charge work has returned. Best effort, not restart recovery. */
-  GBHET_LEGAL_UPLOAD_COMPLETED_AFTER = "sitespecific.gbhet.legal.upload.complete.after",
   HOURS_SAVED = "hours.saved",
   PAYMENT_SAVED = "payment.saved",
   WMB_SAVED = "wmb.saved",
@@ -469,7 +453,6 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.SESSION_SAVE_AFTER]: SessionSaveAfterPayload;
   [EventType.SESSION_TOUCH_AFTER]: SessionTransitionPayload;
   [EventType.SESSION_DELETE_AFTER]: SessionDeleteAfterPayload;
-  [EventType.GBHET_LEGAL_UPLOAD_COMPLETED_AFTER]: LegalUploadCompletedPayload;
   [EventType.HOURS_SAVED]: HoursSavedPayload;
   [EventType.PAYMENT_SAVED]: PaymentSavedPayload;
   [EventType.WMB_SAVED]: WmbSavedPayload;

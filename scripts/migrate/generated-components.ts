@@ -52,6 +52,8 @@ import "./../../components/grievance.settlement/scripts/migrate/components/griev
 import "./../../components/sitespecific.freeman/scripts/migrate/core/1024_drop_freeman_crewleads";
 import "./../../components/sitespecific.freeman/scripts/migrate/components/sitespecific.freeman/001_create_crewleads";
 import "./../../components/sitespecific.freeman.edls_migrate/scripts/migrate/components/sitespecific.freeman.edls_migrate/001_create_staging";
+import "./../../components/sitespecific.gbhet.legal/scripts/migrate/core/1133_complete_processed_gbhet_legal_wizards";
+import "./../../components/sitespecific.gbhet.shifts/scripts/migrate/core/1131_create_wizard_work_location_mappings";
 import "./../../components/sitespecific.t631.interviews/scripts/migrate/components/sitespecific.t631.interviews/001_create_job_interviews";
 import "./../../components/system.session_history/scripts/migrate/components/system.session_history/001_create_session_history";
 import "./../../components/system.session_history/scripts/migrate/components/system.session_history/002_add_device_id";

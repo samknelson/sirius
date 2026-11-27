@@ -13,7 +13,6 @@ vi.mock("../../server/storage/unified-options", () => ({
 }));
 import { ALTERNATE_TAX_ID } from "../../shared/utils/worker-tax-identity";
 import { HtaUnionImportWizard } from "../../server/plugins/wizards/engine/types/hta_union_import";
-import { GbheLocal26HourlyWizard } from "../../server/plugins/wizards/engine/types/gbhe_local26_hourly";
 
 beforeEach(() => {
   state.charges.mockReset().mockResolvedValue({ executed: [] });
@@ -34,11 +33,10 @@ beforeEach(() => {
     },
     pluginConfigs: { search: async () => [] },
     wizardEmploymentStatusMappings: { getByEmployer: async () => [] },
-    wizardWorkLocationMappings: { getByEmployer: async () => [] },
   });
 });
 
-describe("HTA and Local26 share tax identity decisions", () => {
+describe("HTA tax identity decisions", () => {
   it("HTA update validation accepts alternate matches but refuses placeholders and unmatched values", async () => {
     const feed = new HtaUnionImportWizard();
     const row = { ssn: "000-12-3456", firstName: "Existing", lastName: "Worker", employerName: "Employer" };
@@ -50,46 +48,5 @@ describe("HTA and Local26 share tax identity decisions", () => {
     const raw = { ...row, ssn: "A00123" };
     expect(await feed.validateRow(raw, 0, "create")).toEqual([]);
     expect(raw.ssn).toBe("A00123");
-  });
-  it("Local26 retains payroll-only matches and refuses contradictory tax assertions up front", async () => {
-    const feed = new GbheLocal26HourlyWizard();
-    const base: any = { fullName: "Existing Worker", employeeStatus: "Active", weeks: [], personNumber: "001", ssn: null };
-    const parsed = { rows: [base], weeks: [], fileRates: {}, formatId: "generic" } as any;
-    vi.spyOn(feed, "loadParsedFile").mockResolvedValue(parsed);
-    const employers = [{ id: "employer", name: "Employer" }];
-    expect((await feed.validateLocal26("upload", employers)).invalidRows).toBe(0);
-    base.ssn = "000-12-3456";
-    expect((await feed.validateLocal26("upload", employers)).invalidRows).toBe(0);
-    base.ssn = "234567891";
-    expect((await feed.validateLocal26("upload", employers)).errors.some(error => error.message.includes("disagree"))).toBe(true);
-    base.ssn = "unknown";
-    expect((await feed.validateLocal26("upload", employers)).errors.some(error => error.message.includes("placeholder"))).toBe(true);
-    expect(state.storage.wizards.update).toHaveBeenCalled(); // Existing correction surface, not a new queue.
-  });
-  it("Local26 writes hours and dues for a normalized match to a legacy dashed SSN", async () => {
-    const feed = new GbheLocal26HourlyWizard();
-    const worker = { id: "existing", contactId: "contact", ssn: "123-45-6789" };
-    state.storage.workers.getWorkerBySSN = async (value: string) => value === "123456789" ? worker : undefined;
-    state.storage.workers.getWorker = async () => worker;
-    const wizard = { entityId: "employer", data: {
-      launchArguments: { year: 2026, month: 11 }, weekDates: { 1: "2026-11-06" },
-      validationResults: { invalidRows: 0 },
-    } };
-    state.storage.wizards.getById = async () => wizard;
-    state.storage.bargainingUnits = { getAllBargainingUnits: async () => [] };
-    state.storage.gbhetShifts = { tableExists: async () => false };
-    state.storage.workerHours = { upsertWorkerHours: vi.fn() };
-    state.storage.pluginConfigs.search = async () => [{ subsidiary: { account: "dues-account" } }];
-    const row = {
-      ssn: "123456789", personNumber: "001", fullName: "Existing Worker", employeeStatus: "Active", shiftCount: null,
-      weeks: [{ week: 1, hours: 8, dues: 12, grossPay: null, training: null, housing: null, legal: null, pension: null }],
-    };
-    vi.spyOn(feed, "loadParsedFile").mockResolvedValue({ rows: [row], weeks: [], fileRates: {}, formatId: "generic" } as any);
-    expect((await feed.validateLocal26("upload", [{ id: "employer", name: "Employer" }])).invalidRows).toBe(0);
-    const result = await feed.processLocal26("upload", [{ id: "employer", name: "Employer" }]);
-    expect(result).toMatchObject({ failureCount: 0, createdCount: 0, updatedCount: 1, hoursWritten: 1, duesEventsEmitted: 1 });
-    expect(state.storage.workerHours.upsertWorkerHours).toHaveBeenCalledWith(expect.objectContaining({ workerId: "existing", hours: 8 }));
-    expect(state.charges).toHaveBeenCalledWith(expect.objectContaining({ workerId: "existing", amount: "12.00" }));
-    expect(worker.ssn).toBe("123-45-6789");
   });
 });

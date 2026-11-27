@@ -25,9 +25,32 @@ const MIGRATIONS_VARIABLE_NAME = "migrations_version";
 
 let registeredMigrations: Migration[] = [];
 const componentMigrations = new Map<string, Migration[]>();
+const migrationExtensions = new Map<number, Map<string, () => Promise<void>>>();
+
+/**
+ * Component-owned work within an existing historical core upgrade. Extensions
+ * finish before that core version is stamped, so failures remain retryable and
+ * later consumers never observe only the host half of a mixed migration.
+ * These are installed-source repairs, not enabled-component behavior.
+ */
+export function registerMigrationExtension(version: number, id: string, up: () => Promise<void>): void {
+  if (!Number.isSafeInteger(version) || version < 1 || !id || typeof up !== "function") {
+    throw new Error("Invalid core migration extension");
+  }
+  const extensions = migrationExtensions.get(version) ?? new Map();
+  if (extensions.has(id)) throw new Error(`Duplicate migration extension '${id}'`);
+  extensions.set(id, up);
+  migrationExtensions.set(version, extensions);
+}
 
 export function registerMigration(migration: Migration): void {
-  registeredMigrations.push(migration);
+  registeredMigrations.push({
+    ...migration,
+    up: async () => {
+      await migration.up();
+      for (const up of migrationExtensions.get(migration.version)?.values() ?? []) await up();
+    },
+  });
   registeredMigrations.sort((a, b) => a.version - b.version);
 }
 

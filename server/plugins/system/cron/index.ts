@@ -117,8 +117,6 @@ import "./plugins/logCleanup";
 import "./plugins/memberStatusScan";
 import "./plugins/dispatchJobPoll";
 import "./plugins/bulkDeliver";
-import "./plugins/gbhetPensionSlaReconcile";
-import "./plugins/gbhetPensionSharesReconcile";
 import "./plugins/denormBackfill";
 import "./plugins/denormStale";
 import "./plugins/ebsPump";

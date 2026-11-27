@@ -9,7 +9,7 @@ import { LedgerTransactionsView } from "@/components/ledger/LedgerTransactionsVi
 import { formatAmount } from "@shared/currency";
 import { isValidYmd, ymdToDateForPicker } from "@shared/utils/date";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EMPLOYER_SUBMITTED, paymentStatusLabel } from "@shared/legal-payment";
+import { EMPLOYER_SUBMITTED, paymentStatusLabel } from "@shared/ledger-payment";
 import { Link } from "wouter";
 
 const MONTH_NAMES = [

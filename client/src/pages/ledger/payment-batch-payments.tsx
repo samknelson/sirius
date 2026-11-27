@@ -4,7 +4,7 @@ import { PaymentBatchLayout, usePaymentBatchLayout } from "@/components/layouts/
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { paymentStatusLabel } from "@shared/legal-payment";
+import { paymentStatusLabel } from "@shared/ledger-payment";
 import {
   AlertDialog,
   AlertDialogAction,

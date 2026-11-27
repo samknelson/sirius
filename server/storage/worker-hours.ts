@@ -556,7 +556,7 @@ export function createWorkerHoursStorage(
         .values({
           ...data,
           // Default day 1 keeps the legacy monthly-granularity behavior;
-          // weekly importers (GBHE Local 26 Hourly) pass the week date's day.
+          // weekly importers pass the week date's day.
           day: data.day ?? 1,
         })
         .onConflictDoUpdate({

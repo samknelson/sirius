@@ -126,7 +126,6 @@ export function registerTrustEligibilityKind(): void {
 }
 
 import "./plugins/workStatus";
-// import "./plugins/gbhetLegal"; // Commented out - no longer needed
 import "./plugins/manual";
 import "./plugins/always";
 import "./plugins/ageout";

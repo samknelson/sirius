@@ -5,7 +5,7 @@ import {
   registerMigration,
   type Migration,
 } from "../../../server/services/boot/migration-runner";
-import { replayMainlineMigrationsOnGbhetLineage } from "../helpers/gbhet-lineage-bridge";
+import { repairCorePrerequisites } from "../helpers/repair-core-prerequisites";
 
 const OLD_PLUGIN_ID = "btu-cardcheck";
 const NEW_PLUGIN_ID = "sitespecific-btu-cardcheck";
@@ -52,9 +52,8 @@ export async function renameBtuCardcheckVendorConfigs(
 }
 
 async function up(): Promise<void> {
-  // A database stamped by the GBHET branch's own 1111–1115 has not run the
-  // mainline migrations this one depends on (the wc-vendors rename above all).
-  await replayMainlineMigrationsOnGbhetLineage();
+  // A reused numeric stamp does not establish the required core state.
+  await repairCorePrerequisites();
   const updated = await db.transaction(renameBtuCardcheckVendorConfigs);
   logger.info(`Renamed ${updated} BTU card-check WC vendor configuration(s)`, {
     service: "migration-1116",

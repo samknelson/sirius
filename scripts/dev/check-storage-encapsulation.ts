@@ -117,7 +117,6 @@ const READONLY_FLAG_EXEMPT_FILES = [
   'server/plugins/wizards/engine/types/report_workers_missing_ssn.ts',
   'server/plugins/wizards/engine/types/report_workers_invalid_ssn.ts',
   'server/plugins/wizards/engine/types/report_workers_duplicate_ssn.ts',
-  'server/plugins/wizards/engine/types/report_gbhet_legal_compliance.ts',
   'server/plugins/wizards/engine/types/report_employer_users.ts',
   'server/plugins/wizards/engine/types/report_btu_workers_invalid_cardcheck.ts',
   'server/plugins/wizards/engine/types/btu_dues_allocation.ts',

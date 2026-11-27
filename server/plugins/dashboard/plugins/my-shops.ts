@@ -4,6 +4,14 @@ import { isComponentEnabledSync } from "../../../services/component/cache";
 import type { DashboardPlugin } from "../types";
 import { wizardEmployerMonthly, wizards } from "@shared/schema";
 import { and, or, inArray, eq, desc } from "drizzle-orm";
+import { alterHooks } from "@shared/alter";
+
+/** Components may offer the upload kinds shown beside each employer. */
+export const myShopsUploadTypes = alterHooks.declareSync<string[], void>({
+  id: "dashboard.my-shops.upload-types",
+  description: "Upload types displayed by the My Shops dashboard",
+  semantics: "Add upload type IDs; this does not grant access to the uploads.",
+});
 
 interface LatestCompletedWizardForEmployer {
   employerId: string;
@@ -17,7 +25,7 @@ export const myShopsPlugin: DashboardPlugin = {
   id: "my-shops",
   name: "My Shops",
   description:
-    "Display employers the current user is a contact for, with latest GBHET legal wizard and ledger balances",
+    "Display employers the current user is a contact for, with latest uploads and ledger balances",
   needsReadOnlyDb: true,
 
   async content(ctx) {
@@ -75,11 +83,11 @@ export const myShopsPlugin: DashboardPlugin = {
         }
       }
     }
-    const gbhetLegalTypes = ["gbhet_legal_workers_monthly", "gbhet_legal_workers_corrections"];
+    const uploadTypes = alterHooks.runSync(myShopsUploadTypes, [], undefined);
 
     const latestWizards = await ctx.storage.readOnly.query(
       async (client): Promise<LatestCompletedWizardForEmployer[]> => {
-        if (activeIds.length === 0 || gbhetLegalTypes.length === 0) {
+        if (activeIds.length === 0 || uploadTypes.length === 0) {
           return [];
         }
         const rows = await client
@@ -96,7 +104,7 @@ export const myShopsPlugin: DashboardPlugin = {
             and(
               inArray(wizardEmployerMonthly.employerId, activeIds),
               or(eq(wizards.status, "complete"), eq(wizards.status, "completed")),
-              inArray(wizards.type, gbhetLegalTypes),
+              inArray(wizards.type, uploadTypes),
             ),
           )
           .orderBy(

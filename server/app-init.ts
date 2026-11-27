@@ -10,6 +10,7 @@ import "./modules/sitespecific/bao/echp-date";
 import "./services/record-go";
 import "./services/trust-relationships";
 import "./services/participant-worker-facts";
+import "./plugins/dashboard/plugins/my-shops";
 import type { Server } from "http";
 import { serveStatic } from "./vite";
 import { initializePermissions } from "@shared/permissions";

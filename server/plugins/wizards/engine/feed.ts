@@ -686,7 +686,7 @@ export abstract class FeedWizard extends BaseWizard {
             let benefitsSkipped = 0;
             let benefitsErrors: string[] = [];
 
-            // Process worker hours if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker hours if this wizard type supports it
             if (typeof (this as any).processWorkerHours === 'function') {
               try {
                 await (this as any).processWorkerHours(existingWorker.id, row, wizard);
@@ -696,7 +696,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker contact info if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker contact info if this wizard type supports it
             if (typeof (this as any).processWorkerContactInfo === 'function') {
               try {
                 await (this as any).processWorkerContactInfo(existingWorker.id, row);
@@ -706,7 +706,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker benefits if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker benefits if this wizard type supports it
             if (typeof (this as any).processWorkerBenefits === 'function') {
               try {
                 const benefitResult = await (this as any).processWorkerBenefits(existingWorker.id, row, wizard);
@@ -792,7 +792,7 @@ export abstract class FeedWizard extends BaseWizard {
             let benefitsSkipped = 0;
             let benefitsErrors: string[] = [];
 
-            // Process worker hours if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker hours if this wizard type supports it
             if (typeof (this as any).processWorkerHours === 'function') {
               try {
                 await (this as any).processWorkerHours(workerId, row, wizard);
@@ -802,7 +802,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker contact info if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker contact info if this wizard type supports it
             if (typeof (this as any).processWorkerContactInfo === 'function') {
               try {
                 await (this as any).processWorkerContactInfo(workerId, row);
@@ -812,7 +812,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker benefits if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker benefits if this wizard type supports it
             if (typeof (this as any).processWorkerBenefits === 'function') {
               try {
                 const benefitResult = await (this as any).processWorkerBenefits(workerId, row, wizard);

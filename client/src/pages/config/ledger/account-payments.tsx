@@ -15,7 +15,7 @@ import { Download, ArrowUpDown, Filter, X, Plus } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { stringify } from "csv-stringify/browser/esm/sync";
-import { paymentStatuses, paymentStatusLabel } from "@shared/legal-payment";
+import { paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
 
 const ITEMS_PER_PAGE = 100;
 

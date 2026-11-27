@@ -17,7 +17,6 @@ export { registerWizardDispatcherRoutes } from "./dispatcher";
 
 // Side-effect: register the bundled wizard plugins so they appear in the
 // registry as soon as this module is imported.
-import "./plugins/report-gbhet-legal-compliance";
 import "./plugins/report-workers-missing-ssn";
 import "./plugins/report-workers-invalid-ssn";
 import "./plugins/report-workers-duplicate-ssn";
@@ -30,8 +29,6 @@ import "./plugins/btu-cardcheck-import";
 import "./plugins/btu-cardcheck-sig-import";
 import "./plugins/btu-cardcheck-scrape-import";
 import "./plugins/sitespecific-hta-union-import";
-import "./plugins/gbhet-legal-workers";
-import "./plugins/gbhe-local26-hourly";
 import "./plugins/employer-onboarding";
 
 let kindRegistered = false;

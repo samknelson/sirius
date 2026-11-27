@@ -185,9 +185,7 @@
 - [Build memory headroom](build-memory-headroom.md) — measure process-tree RSS against publishing RAM; a smaller build-only heap can help, but too small fails compilation.
 - [Offline mailing completion](offline-mail-download-completion.md) — downloading the mailing CSV must mark the bulk message sent; no separate Mark Sent step.
 - [Colliding core migration histories](colliding-core-migration-histories.md) — when two branches stamp different work at one version, renumber one lineage and replay missing prerequisite work before its first consumer.
-- [Legal benefit uploads](gbhet-legal-benefit-uploads.md) — require an eligibility column and default to configured Legal benefit, never default blank eligibility cells or guess by name.
 - [Alternate tax identity policy](alternate-tax-id-policy.md) — shared placeholders require correction; unmatched does not prove new; no automatic SSN-to-alternate reconciliation.
 - [Payment reconciliation ownership](payment-reconciliation-ownership.md) — one billing owner per save; inline reconciliation and saved-event consumption must not execute the same payment twice.
 - Import cycles — [storage scripts](storage-import-init-cycle.md), [storage↔plugins](storage-plugins-circular-import.md): prefer pure leaf imports.
 - [drizzle-orm 0.45 error wrapping](drizzle-045-error-wrapping.md) — upgrade deferred: wrapped errors hide `.code` from ~100 checks and leak params into messages; needs a central unwrap first.
-- [GBHET removability scope](gbhet-removability-scope.md) — preserve umbrella plus Legal, Pension, and Shifts; all four may be removed together, with no site-specific coupling in retained code.

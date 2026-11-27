@@ -1,4 +1,4 @@
-#!/usr/bin/env npx tsx
+import { readComponentDeveloperChecks } from "../optional-components";
 /** Dockerfile-specific ignore files REPLACE, rather than extend, .dockerignore. */
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 
@@ -13,23 +13,12 @@ const freemanSuffix = [
   "components/worker.login",
   "",
 ].join("\n");
-const gbhetLegalSuffix = [
-  "",
-  "# GBHET Legal source exclusions (review changes explicitly)",
-  "components/sitespecific.freeman",
-  "components/sitespecific.freeman.authorization",
-  "components/sitespecific.freeman.edls_migrate",
-  "components/sitespecific.t631",
-  "components/sitespecific.t631.client",
-  "components/sitespecific.t631.interviews",
-  "",
-].join("\n");
 const variants = [
   { path: authoritative, suffix: "", rules: "" },
   { path: "docker/Dockerfile.freeman", suffix: freemanSuffix, rules: "four approved Freeman rules" },
   { path: "docker/Dockerfile.bao", suffix: "", rules: "" },
   { path: "docker/Dockerfile.t631", suffix: "", rules: "" },
-  { path: "docker/Docker.gbhet-legal", suffix: gbhetLegalSuffix, rules: "six approved GBHET Legal rules" },
+  ...readComponentDeveloperChecks().dockerBuildVariants,
 ];
 
 const errors: string[] = [];
@@ -79,4 +68,4 @@ if (errors.length) {
   console.error("[docker-build-variants] FAILED:\n" + errors.map(e => `  - ${e}`).join("\n"));
   process.exit(1);
 }
-console.log("[docker-build-variants] OK — six identical recipes; five complete baseline ignores; only Freeman and GBHET Legal exclude components.");
+console.log("[docker-build-variants] OK — all installed recipes match; all companion ignores include the complete baseline.");

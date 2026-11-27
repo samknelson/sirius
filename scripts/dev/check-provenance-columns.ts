@@ -160,8 +160,6 @@ const ALLOWLIST: Record<string, string> = {
   "wizard_report_data.created_at":
     "KEEP — bulk report output: the retention purge reads a row's age to decide " +
     "whether the run's output has expired, and it is the order the rows are read back in",
-  "wizard_work_location_mappings.created_at": "RETIRE — Retire Work-Location Mapping Timestamps (arrived with the GBHET Legal merge)",
-  "wizard_work_location_mappings.updated_at": "RETIRE — Retire Work-Location Mapping Timestamps (arrived with the GBHET Legal merge)",
   "sitespecific_btu_csg.created_at": "RETIRE — Retire BTU Table Timestamps",
   "sitespecific_btu_csg.updated_at": "RETIRE — Retire BTU Table Timestamps",
   "sitespecific_btu_political_officials.created_at": "RETIRE — Retire BTU Table Timestamps",

@@ -297,7 +297,7 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
             </div>
           )}
 
-          {/* Benefits + charges (GBHET) */}
+          {/* Benefits + charges */}
           {Array.isArray(r.benefitsSummary) && r.benefitsSummary.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-sm font-medium">Benefits Created</h3>

@@ -14,8 +14,8 @@ no-op when that sum already equals `expected`.
 **Why:** Comparing only the base entry's `amount` (which never changes) against
 the expected amount is wrong: after one adjustment the base no longer reflects
 the running balance. Editing hours 20→30→20 then leaves the net at price(30)
-instead of price(20), overcharging the worker. The existing
-`gbheHourlyCharge.ts` pattern (compare base-only) has this same latent bug.
+instead of price(20), overcharging the worker. Other plugins that still compare
+only the base entry can have the same latent bug.
 
 **How to apply:** In `execute`, load `storage.ledger.entries.getByReferenceAndConfig(hoursId, configId)`,
 sum amounts for the net total, and: if no charge expected → delete all those

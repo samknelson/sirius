@@ -58,10 +58,6 @@ import {
   wizardEmploymentStatusMappingLoggingConfig,
 } from "./wizard-employment-status-mappings";
 import {
-  createWizardWorkLocationMappingStorage,
-  type WizardWorkLocationMappingStorage,
-} from "./wizard-work-location-mappings";
-import {
   type FileStorage,
   createFileStorage,
   fileLoggingConfig,
@@ -131,8 +127,6 @@ import { type EventStorage, createEventStorage, eventLoggingConfig, type EventOc
 import { type DispatchJobStorage, createDispatchJobStorage, dispatchJobLoggingConfig } from "./dispatch/jobs";
 import { type DispatchJobGroupStorage, createDispatchJobGroupStorage, dispatchJobGroupLoggingConfig } from "./dispatch/job-groups";
 import { type FacilityStorage, createFacilityStorage, facilityLoggingConfig } from "./facility/facilities";
-import { type GbhetPensionStorage, createGbhetPensionStorage } from "./sitespecific/gbhet/pension";
-import { type GbhetShiftsStorage, createGbhetShiftsStorage } from "./sitespecific/gbhet/shifts";
 import { type DispatchStorage, createDispatchStorage, dispatchLoggingConfig } from "./dispatch/dispatches";
 import { type DispatchJobFacilityStorage, createDispatchJobFacilityStorage, dispatchJobFacilityLoggingConfig } from "./dispatch/facility";
 import { type BtuCsgStorage, createBtuCsgStorage, btuCsgLoggingConfig } from "./sitespecific/btu/csg";
@@ -196,7 +190,6 @@ export interface IStorage extends ComponentStorage {
   wizardFeedMappings: WizardFeedMappingStorage;
   wizardEmployerMonthly: WizardEmployerMonthlyStorage;
   wizardEmploymentStatusMappings: WizardEmploymentStatusMappingStorage;
-  wizardWorkLocationMappings: WizardWorkLocationMappingStorage;
   files: FileStorage;
   entityFiles: EntityFilesStorage;
   jobRuns: JobRunStorage;
@@ -268,8 +261,6 @@ export interface IStorage extends ComponentStorage {
   bulkParticipants: BulkParticipantStorage;
   bulkTokens: BulkTokensStorage;
   facilities: FacilityStorage;
-  gbhetPension: GbhetPensionStorage;
-  gbhetShifts: GbhetShiftsStorage;
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
   comm: CommStorage;
@@ -298,7 +289,6 @@ export class DatabaseStorage implements IStorage {
   wizardFeedMappings: WizardFeedMappingStorage;
   wizardEmployerMonthly: WizardEmployerMonthlyStorage;
   wizardEmploymentStatusMappings: WizardEmploymentStatusMappingStorage;
-  wizardWorkLocationMappings: WizardWorkLocationMappingStorage;
   files: FileStorage;
   entityFiles: EntityFilesStorage;
   jobRuns: JobRunStorage;
@@ -370,8 +360,6 @@ export class DatabaseStorage implements IStorage {
   bulkParticipants: BulkParticipantStorage;
   bulkTokens: BulkTokensStorage;
   facilities: FacilityStorage;
-  gbhetPension: GbhetPensionStorage;
-  gbhetShifts: GbhetShiftsStorage;
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
   comm: CommStorage;
@@ -453,7 +441,6 @@ export class DatabaseStorage implements IStorage {
       createWizardEmploymentStatusMappingStorage(),
       wizardEmploymentStatusMappingLoggingConfig,
     );
-    this.wizardWorkLocationMappings = createWizardWorkLocationMappingStorage();
     this.files = withStorageLogging(createFileStorage(), fileLoggingConfig);
     this.entityFiles = withStorageLogging(
       createEntityFilesStorage(),
@@ -619,8 +606,6 @@ export class DatabaseStorage implements IStorage {
     );
     this.bulkTokens = createBulkTokensStorage();
     this.facilities = withStorageLogging(createFacilityStorage(this.contacts), facilityLoggingConfig);
-    this.gbhetPension = createGbhetPensionStorage();
-    this.gbhetShifts = createGbhetShiftsStorage();
     this.contactLinks = createContactLinkStorage();
     this.commTags = withStorageLogging(
       createCommTagsStorage({

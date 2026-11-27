@@ -21,7 +21,7 @@ import { alias as pgAlias } from "drizzle-orm/pg-core";
 import { defineLoggingConfig, withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
 import { formatAmount, getCurrency } from "@shared/currency";
 import { dateToYmd, ymdToDateForPicker, isValidYmd } from "@shared/utils/date";
-import { EMPLOYER_SUBMITTED } from "@shared/legal-payment";
+import { EMPLOYER_SUBMITTED } from "@shared/ledger-payment";
 import { runInTransaction } from "./transaction-context";
 
 /**

@@ -22,10 +22,9 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     alongside it.
 
 -   **Docker variants:** `docker/Dockerfile.universal` is authoritative;
-    Freeman, BAO, T631, GBHET Legal and root recipes are identical ordinary-file copies.
+    Freeman, BAO, T631 and root recipes are identical ordinary-file copies.
     Each named recipe's ignore file contains the whole root baseline.
-    Freeman and GBHET Legal add their own approved component exclusions;
-    GBHET Legal uses the exact name `docker/Docker.gbhet-legal`.
+    Named and component-owned variants declare their approved source exclusions.
     BAO/T631 initially match universal.
     See `docs/docker-build-variants.md`. The existing architecture-lint gate's
     `docker-build-variants` rule enforces copy/ignore consistency.
@@ -168,7 +167,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     opposed to a plugin) is gated by the non-negotiable rule
     "A new plugin kind is a deliberate architectural decision" below.
 -   **Wizards**: `server/wizards/types/`, `client/src/components/wizards/steps/`
--   **Wizard Plugin Framework (spike)**: `server/plugins/wizards/` (sixth plugin kind on `server/plugins/_core/`; fixed dispatcher routes so adding a wizard adds zero routes), pilot at `server/plugins/wizards/plugins/report-gbhet-legal-compliance.ts`; client generic renderers `client/src/components/wizards/framework/`, escape-hatch component registry `client/src/plugins/wizards/`
+-   **Wizard Plugin Framework (spike)**: `server/plugins/wizards/` (sixth plugin kind on `server/plugins/_core/`; fixed dispatcher routes so adding a wizard adds zero routes), client generic renderers `client/src/components/wizards/framework/`, escape-hatch component registry `client/src/plugins/wizards/`
 -   **Dispatch System**: `server/modules/dispatch/`, `client/src/pages/dispatch/`
 -   **Ledger System**: `server/modules/ledger/`, `client/src/pages/ledger/`
 -   **File transfers and provider EDI**: `components/system.sftp.client/` and
@@ -270,7 +269,7 @@ landing on a deployment branch is what causes the recurring merge conflicts.
 -   **Wizard Access Control**: While `/wizards/:id` only requires authentication, the API endpoints enforce granular authorization.
 -   **T631 Facility Sync**: The `sitespecific-t631-facility-fetch` cron job is disabled by default and gated by the `sitespecific.t631.client` component. It only syncs `name` and `sirius_id` and does not delete local-only rows or write arbitrary `data` jsonb.
 -   **Component-owned plugin-config subsidiaries**: `plugin_configs_dispatch` (dispatch) and `plugin_configs_benefit_eligibility` (trust.benefits) are owned by their components' `schemaManifest` and created by schema-push on enable — they are NOT core tables. `plugin_configs_event_notifier` and the charge / dashboard / cron / wc_vendors subsidiaries stay core.
--   **Bulk component tables must exist in DEV when Publish targets a bulk-enabled production (GBHET Replit deployment)**: Replit's Publish flow diffs the dev database against prod and applies the difference. If prod has the `bulk` component enabled and dev lacks the `bulk_*` tables, Publish DROPS them from prod and prod crash-loops on the drift gate. After any dev DB reset in such a repl, re-run `npx tsx scripts/oneoffs/create-bulk-tables-dev.ts` before publishing.
+-   **Bulk component tables must exist in DEV when Publish targets a bulk-enabled production**: Replit's Publish flow diffs the dev database against prod and applies the difference. If prod has the `bulk` component enabled and dev lacks the `bulk_*` tables, Publish DROPS them from prod and prod crash-loops on the drift gate. After any dev DB reset in such a repl, re-run `npx tsx scripts/oneoffs/create-bulk-tables-dev.ts` before publishing.
 -   **A component becoming schema-managing while already enabled**: the startup component-migration runner self-heals. If an enabled component gains a `schemaManifest`/migrations but has no `component_schema_state_<id>` variable yet (that variable is normally created by the enable flow), the runner initializes it via `enableComponentSchema` (idempotent for an already-present, drift-free table) instead of hard-failing boot. This is what lets already-enabled deployments pick up a newly component-owned table without a per-deployment baseline.
 
 ## Always restart the `Start application` workflow after server-side or shared changes
@@ -874,7 +873,7 @@ plugin kind").
 # Where to read more
 
 -   **Architecture decisions** (YMD date convention, charge plugin
-    idempotency, VDB pension reconciliation, etc.) — `docs/architecture-decisions.md`
+    idempotency, reconciliation, etc.) — `docs/architecture-decisions.md`
 -   **System architecture & external dependencies** (full stack
     breakdown, system design choices, third-party libraries) —
     `docs/architecture.md`

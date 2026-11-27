@@ -25,7 +25,7 @@ export type BaseEligibilityConfig = z.infer<typeof baseEligibilityConfigSchema>;
  *
  * Each plugin must consciously choose which side it cares about:
  * - Plugins that care about the subscriber (cardcheck, work status,
- *   hours, manual, gbhet legal) read `subscriberWorker.id`.
+ *   hours, manual, specialized rules) read `subscriberWorker.id`.
  * - Plugins that care about the dependent (ageout reads birth date)
  *   read `dependentContact` and reference the dependent in their
  *   reasons when `relationship` is set.

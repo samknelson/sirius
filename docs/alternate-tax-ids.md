@@ -34,7 +34,7 @@ ID atomically when unmatched. Update-only imports report no match instead.
 An alternate-ID match never overwrites or clears an existing valid SSN.
 
 The same rules apply to shared SSN worker feeds, HTA, and Legal validation,
-preview and processing. Local26 also retains Person Number matching. A submitted
+preview and processing. Imports may also support payroll-number matching. A submitted
 placeholder never silently falls back to Person Number. Conflicting tax and
 payroll matches, or contradictory rows sharing an identity, require correction
 before those rows can write worker-dependent records.

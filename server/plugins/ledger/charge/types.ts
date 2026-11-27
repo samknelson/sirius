@@ -84,7 +84,7 @@ export interface DuesImportSavedContext {
   memo: string | null;
   /**
    * Statement date (YYYY-MM-DD) of the reporting week this dues row belongs
-   * to. Set by weekly-granular importers (e.g. GBHE Local 26 Hourly) that
+   * to. Set by weekly-granular importers that
    * emit one event per worker-week; weekly dues plugins require it.
    */
   weekYmd?: string;
