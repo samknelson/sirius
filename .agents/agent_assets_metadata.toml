@@ -112,6 +112,8 @@ mtime_ms = 1794398044975
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/3dbdde7e-0110-493b-957c-59a1ed593641/9cca4dae-35a6-4f28-9415-1de608e2afdf"
 storage_version_token = "1794398054562052"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
 id = "VzSJuf7rPOFZRNff6EQEn"
 uri = "file://exports/wizard-plugin-framework-spike.pdf"
 type = "pdf"
@@ -173,3 +175,17 @@ mtime_ms = 1795097847042
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/8cd9cc32-7be8-4fae-87cb-c25cecb315e5/93f3410e-a5ca-47f9-8af6-868ab79b43ff"
 storage_version_token = "1795097880707856"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "c5Qem_C2ybVkv1mxWq6wr"
+uri = "file://.local/reviews/gbhet-cross-site-review.md"
+type = "text"
+title = "Full GBHET cross-site review"
+description = "Complete report with the executive summary, cross-site changes, prioritized findings, source references, comparison commits, and verification limitations."
+logical_id = "22d2c544-9a40-43ae-b689-c8c31944ce52"
+content_hash = "sha256:94bfcb0eefaa2f768cb0d0608f4e86eab8a33ad6883f5ab7d13faf982ed47e28"
+size = 27140
+mtime_ms = 1795796054884
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/22d2c544-9a40-43ae-b689-c8c31944ce52/f4dde510-1de7-401c-afd4-7cea8ba24b6f"
+storage_version_token = "1795796244165203"
+content_type = "text/markdown"
