@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowUp, BookOpen, Check, FileText, Loader2, MessageSquareText, RotateCcw, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowUp, BookOpen, Check, ChevronDown, FileText, Loader2, MessageSquareText, RotateCcw, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ChatContext } from "../../shared/experience";
 import { providerWindow } from "../../shared/experience";
 import type { ContractChatAnswer, ContractChatCatalogEntry } from "../../shared/types";
@@ -68,6 +77,87 @@ async function responseError(response: Response): Promise<{ code: string; messag
 
 function contractStatus(status: ContractChatCatalogEntry["status"]): string {
   return status === "current" ? "Current" : status === "expired" ? "Expired" : "Reference document";
+}
+
+function ContractPicker({
+  contracts,
+  selected,
+  onSelect,
+}: {
+  contracts: ContractChatCatalogEntry[];
+  selected: ContractChatCatalogEntry | null;
+  onSelect: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const closePicker = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) setSearch("");
+  };
+
+  return (
+    <Popover open={open} onOpenChange={closePicker}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant={selected ? "outline" : "default"}
+          aria-label={selected ? `Selected agreement: ${selected.name}. Change agreement` : "Choose an agreement"}
+          aria-haspopup="listbox"
+          className={`h-auto min-h-11 justify-between gap-3 text-left ${selected ? "max-w-full" : "w-full"}`}
+        >
+          <span className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] opacity-70">
+              {selected ? "Agreement in this chat" : "Select an agreement"}
+            </span>
+            <span className="mt-0.5 block truncate text-sm font-semibold">
+              {selected?.name ?? "Search the agreement library"}
+            </span>
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(38rem,calc(100vw-2rem))] overflow-hidden p-0">
+        <Command>
+          <CommandInput
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Type an agreement name…"
+            aria-label="Search agreements"
+          />
+          <CommandList className="max-h-[min(60vh,28rem)] overscroll-contain">
+            <CommandEmpty>No agreements match “{search.trim()}”.</CommandEmpty>
+            <CommandGroup>
+              {contracts.map((contract) => (
+                <CommandItem
+                  key={contract.id}
+                  value={`${contract.name} ${contract.id} ${contractStatus(contract.status)}`}
+                  onSelect={() => {
+                    onSelect(contract.id);
+                    closePicker(false);
+                  }}
+                  className="items-start gap-3 px-3 py-3"
+                >
+                  {selected?.id === contract.id
+                    ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    : <span className="mt-0.5 h-4 w-4 shrink-0" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block whitespace-normal font-medium leading-5">{contract.name}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {contractStatus(contract.status)}{contract.termEnd ? ` · through ${contract.termEnd}` : ""}
+                    </span>
+                    {contract.notice && <span className="mt-1 block whitespace-normal text-xs leading-5 text-amber-900">{contract.notice}</span>}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+          <div className="border-t border-border/70 px-3 py-2 text-xs text-muted-foreground">
+            {contracts.length.toLocaleString()} {contracts.length === 1 ? "agreement" : "agreements"} · type to narrow the list
+          </div>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function AnswerCard({ answer }: { answer: ContractChatAnswer }) {
@@ -175,7 +265,6 @@ export default function ContractChatPage() {
   selectedIdRef.current = selectedId;
   const activeKeyRef = useRef(activeKey);
   activeKeyRef.current = activeKey;
-  const focusDeferredRef = useRef(false);
 
   const isCurrentAsk = (ticket: number, identityAtStart: string, contextAtStart: string, contractId: string) =>
     mountedRef.current &&
@@ -199,13 +288,8 @@ export default function ContractChatPage() {
     setContextState({ status: "loading" });
   }, []);
 
-  const fetchContext = useCallback(async (mode: "initial" | "focus" | "retry") => {
+  const fetchContext = useCallback(async (mode: "initial" | "retry") => {
     if (!identityRef.current || !authReady || !isAuthenticated) return;
-    if (mode === "focus" && busyRef.current) {
-      focusDeferredRef.current = true;
-      return;
-    }
-    if (mode === "focus") focusDeferredRef.current = false;
     const identityAtStart = identityRef.current;
     const ticket = ++requestRef.current;
     if (mode !== "initial") {
@@ -319,19 +403,6 @@ export default function ContractChatPage() {
   }, [authReady, fetchContext, identity, identityState, isAuthenticated]);
 
   useEffect(() => {
-    if (!authReady || !isAuthenticated) return;
-    const onFocus = () => {
-      if (busyRef.current) {
-        focusDeferredRef.current = true;
-        return;
-      }
-      void fetchContext("focus");
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [authReady, fetchContext, isAuthenticated]);
-
-  useEffect(() => {
     if (!activeKey || !selectedContract) {
       setMessages([]);
       return;
@@ -353,42 +424,26 @@ export default function ContractChatPage() {
 
   const selectContract = (id: string) => {
     if (id === selectedId) return;
-    const canceledPendingAsk = busyRef.current;
+    const destinationKey = usableState && identity
+      ? historyKey(identity, usableState.context, id)
+      : "";
+    // A contract switch is a fresh conversation, even when returning to a
+    // contract used earlier in this browser session.
+    if (activeKey) clearHistoryKey(activeKey);
+    if (destinationKey) clearHistoryKey(destinationKey);
     requestRef.current++;
     busyRef.current = false;
     setPending(false);
     setAskFailure("");
     setQuestion("");
     setMessages([]);
+    setStorageWarning(destinationKey ? historyStorageFailed(destinationKey) : false);
     selectedIdRef.current = id;
     setSelectedId(id);
-    if (focusDeferredRef.current) {
-      focusDeferredRef.current = false;
-      void fetchContext("focus");
-    } else if (canceledPendingAsk) {
-      focusDeferredRef.current = false;
-    }
-  };
-
-  const deselectContract = () => {
-    if (!selectedIdRef.current) return;
-    requestRef.current++;
-    busyRef.current = false;
-    setPending(false);
-    setAskFailure("");
-    setQuestion("");
-    setMessages([]);
-    selectedIdRef.current = "";
-    setSelectedId("");
-    if (focusDeferredRef.current) {
-      focusDeferredRef.current = false;
-      void fetchContext("focus");
-    }
   };
 
   const clearConversation = () => {
     if (!activeKey) return;
-    const canceledPendingAsk = busyRef.current;
     requestRef.current++;
     busyRef.current = false;
     setPending(false);
@@ -397,10 +452,6 @@ export default function ContractChatPage() {
     setQuestion("");
     setAskFailure("");
     setStorageWarning(historyStorageFailed(activeKey));
-    if (canceledPendingAsk && focusDeferredRef.current) {
-      focusDeferredRef.current = false;
-      void fetchContext("focus");
-    }
   };
 
   const canAsk = !!selectedContract && !!usableState && !pending && question.trim().length > 0 &&
@@ -481,16 +532,10 @@ export default function ContractChatPage() {
       if (mountedRef.current && ticket === requestRef.current) {
         busyRef.current = false;
         setPending(false);
-        if (focusDeferredRef.current) {
-          focusDeferredRef.current = false;
-          void fetchContext("focus");
-        }
       }
     }
   };
 
-  const catalog = usableState?.contracts ?? [];
-  const selectedDocumentCount = selectedContract?.documents.length ?? 0;
   const transcriptLabel = useMemo(() => selectedContract ? `Conversation about ${selectedContract.name}` : "Choose an agreement", [selectedContract]);
 
   if (!authReady || contextState.status === "loading" || identityChanged) return <LoadingLibrary />;
@@ -510,15 +555,6 @@ export default function ContractChatPage() {
               Ask a question in plain language. Answers point back to the agreement; they are not a replacement for reading it or getting union advice.
             </p>
           </div>
-          {usableState && (
-            <div className="flex items-center gap-3 self-start rounded-xl border border-border bg-background/75 px-4 py-3 md:self-auto">
-              <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><ShieldCheck className="h-4 w-4" /></span>
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-foreground">{usableState.providerName}</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">{usableState.external ? "External service" : "Union service"}</span>
-              </span>
-            </div>
-          )}
         </header>
 
         {contextState.status === "error" && (
@@ -535,57 +571,7 @@ export default function ContractChatPage() {
 
         {usableState && (
           <>
-            {usableState.external && (
-              <div className="mb-5 flex gap-3 rounded-xl border border-sky-300/70 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-950">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>
-                  The full conversation context you submit is sent to {usableState.providerName}, an external service.
-                  The provider applies its own retention policy; clearing this chat in Sirius does not erase copies held by the provider.
-                  Review your union’s privacy guidance before sharing personal details.
-                </p>
-              </div>
-            )}
-            <section className="grid gap-5 lg:grid-cols-[minmax(15rem,0.78fr)_minmax(0,1.7fr)]">
-              <Card className="h-fit overflow-hidden border-border/80 bg-background shadow-sm">
-                <div className="border-b border-border/80 px-5 py-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Agreement library</p>
-                  <h2 className="mt-2 font-display text-xl font-semibold">Choose a source</h2>
-                  <p className="mt-1 text-sm leading-5 text-muted-foreground">Select the agreement you want to ask about.</p>
-                </div>
-                {catalog.length ? (
-                  <div className="space-y-2 p-3" role="radiogroup" aria-label="Select agreement">
-                    {catalog.map((contract) => {
-                      const selected = contract.id === selectedId;
-                      return (
-                        <button key={contract.id} type="button" role="radio" aria-checked={selected}
-                          onClick={() => selectContract(contract.id)}
-                          className={`w-full rounded-xl border px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                            selected ? "border-primary/50 bg-primary/[0.07]" : "border-transparent hover:border-border hover:bg-muted/50"
-                          }`}>
-                          <span className="flex items-start justify-between gap-3">
-                            <span className="min-w-0">
-                              <span className="block font-medium leading-5 text-foreground">{contract.name}</span>
-                              <span className="mt-1.5 block text-xs text-muted-foreground">{contractStatus(contract.status)}{contract.termEnd ? ` · through ${contract.termEnd}` : ""}</span>
-                            </span>
-                            {selected && <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
-                          </span>
-                          {contract.notice && <span className="mt-2 block text-xs leading-5 text-amber-900">{contract.notice}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="px-5 py-8 text-center">
-                    <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-muted text-muted-foreground"><BookOpen className="h-5 w-5" /></span>
-                    <p className="mt-3 font-medium">No agreements are available</p>
-                    <p className="mt-1 text-sm leading-5 text-muted-foreground">Ask your union administrator to check the agreement library.</p>
-                  </div>
-                )}
-                <div className="border-t border-border/80 bg-muted/25 px-5 py-4">
-                  <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><FileText className="h-3.5 w-3.5" /> {selectedDocumentCount} source {selectedDocumentCount === 1 ? "document" : "documents"}</p>
-                </div>
-              </Card>
-
+            <section className="mx-auto max-w-5xl">
               <Card className="flex min-h-[35rem] flex-col overflow-hidden border-border/80 bg-background shadow-sm">
                 <div className="flex items-center justify-between gap-4 border-b border-border/80 px-5 py-4">
                   <div className="min-w-0">
@@ -593,11 +579,6 @@ export default function ContractChatPage() {
                     <h2 className="mt-1 truncate font-display text-lg font-semibold">{transcriptLabel}</h2>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    {selectedContract && (
-                      <Button type="button" variant="outline" size="sm" onClick={deselectContract}>
-                        Change agreement
-                      </Button>
-                    )}
                     <Button type="button" variant="ghost" size="sm" disabled={!selectedContract || !messages.length}
                       onClick={clearConversation} aria-label="Start a new conversation">
                       <Trash2 className="mr-2 h-4 w-4" /><span className="hidden sm:inline">{messages.length ? "New conversation" : "Clear conversation"}</span>
@@ -610,17 +591,31 @@ export default function ContractChatPage() {
                     <div className="max-w-sm">
                       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary"><MessageSquareText className="h-6 w-6" /></span>
                       <h3 className="mt-4 font-display text-xl font-semibold">Start with an agreement</h3>
-                      <p className="mt-2 text-sm leading-6 text-muted-foreground">Choose one from the library to begin. We’ll keep the conversation scoped to that source.</p>
+                      <p className="mt-2 text-sm leading-6 text-muted-foreground">Choose one agreement before asking. We’ll keep the conversation scoped to that source.</p>
+                      {usableState.contracts.length ? (
+                        <div className="mx-auto mt-5 w-full max-w-md text-left">
+                          <ContractPicker contracts={usableState.contracts} selected={null} onSelect={selectContract} />
+                          <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">Switching agreements starts a fresh conversation.</p>
+                        </div>
+                      ) : (
+                        <div className="mt-5 rounded-xl border border-border/80 bg-muted/35 px-5 py-4">
+                          <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-background text-muted-foreground"><BookOpen className="h-5 w-5" /></span>
+                          <p className="mt-3 font-medium">No agreements are available</p>
+                          <p className="mt-1 text-sm leading-5 text-muted-foreground">Ask your union administrator to check the agreement library.</p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-primary/[0.035] px-5 py-3">
-                      <p className="text-sm text-foreground">
-                        <span className="font-semibold">Currently selected:</span> {selectedContract.name}
-                        <span className="ml-2 text-xs text-muted-foreground">· {contractStatus(selectedContract.status)}</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground">Answers are scoped to this agreement.</p>
+                    <div className="flex flex-col gap-3 border-b border-border/70 bg-primary/[0.035] px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
+                      <div className="min-w-0 flex-1">
+                        <ContractPicker contracts={usableState.contracts} selected={selectedContract} onSelect={selectContract} />
+                      </div>
+                      <div className="sm:max-w-[14rem] sm:text-right">
+                        <p className="text-xs font-medium text-foreground">{contractStatus(selectedContract.status)} · {selectedContract.documents.length} source {selectedContract.documents.length === 1 ? "document" : "documents"}</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">Switching agreements clears this conversation and starts fresh.</p>
+                      </div>
                     </div>
                     {catalogReloadRequired && (
                       <Alert variant="destructive" role="alert" className="mx-4 mt-4 md:mx-5">

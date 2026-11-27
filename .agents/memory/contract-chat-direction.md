@@ -27,3 +27,27 @@ not gaps to fill with per-user contract mapping or permanent storage.
 **How to apply:** Preserve the thin provider-neutral boundary when extending chat.
 Any proposal to change access granularity, provider role mapping, or retention
 requires a new product decision rather than an implicit implementation choice.
+
+## Disclaimer ownership
+
+Contract Chat's disclaimer and privacy policy belong in the help system, not
+hard-coded provider/retention notices in the page.
+
+**Why:** The owner will draft and publish their own guidance through help.
+
+**How to apply:** Do not reintroduce the removed external-provider privacy banner.
+This presentation decision does not change data handling or retention.
+
+## Contract selection during a conversation
+
+Use a single-column chat with a searchable, collapsing contract picker. Load
+the catalog at entry and on explicit retry/reload, not on window focus. Changing
+to a different contract starts a fresh conversation, including switching back;
+opening/canceling the picker or reselecting the current contract preserves it.
+
+**Why:** The owner stated the catalog is too long for a sidebar and does not
+need to stay current during a chat; switching contracts should reset the chat.
+
+**How to apply:** Keep ask-time server access/context validation and identity
+isolation. Do not reintroduce background catalog refreshes or restore an older
+contract transcript after a deliberate switch.
