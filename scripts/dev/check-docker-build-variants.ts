@@ -11,13 +11,20 @@ const freemanSuffix = [
   "components/*sftp*",
   "components/*edi*",
   "components/worker.login",
+  "components/sitespecific.gbhet*",
+  "",
+].join("\n");
+const t631Suffix = [
+  "",
+  "# T631-only source exclusions (review changes explicitly)",
+  "components/sitespecific.gbhet*",
   "",
 ].join("\n");
 const variants = [
   { path: authoritative, suffix: "", rules: "" },
-  { path: "docker/Dockerfile.freeman", suffix: freemanSuffix, rules: "four approved Freeman rules" },
+  { path: "docker/Dockerfile.freeman", suffix: freemanSuffix, rules: "five approved Freeman rules" },
   { path: "docker/Dockerfile.bao", suffix: "", rules: "" },
-  { path: "docker/Dockerfile.t631", suffix: "", rules: "" },
+  { path: "docker/Dockerfile.t631", suffix: t631Suffix, rules: "one approved T631 rule" },
   ...readComponentDeveloperChecks().dockerBuildVariants,
 ];
 

@@ -44,3 +44,6 @@ Dockerfile
 *.log
 .drizzle-runtime.json
 .drizzle-runtime-schema.ts
+
+# T631-only source exclusions (review changes explicitly)
+components/sitespecific.gbhet*

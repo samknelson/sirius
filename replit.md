@@ -25,7 +25,8 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     Freeman, BAO, T631 and root recipes are identical ordinary-file copies.
     Each named recipe's ignore file contains the whole root baseline.
     Named and component-owned variants declare their approved source exclusions.
-    BAO/T631 initially match universal.
+    BAO matches universal; Freeman and T631 exclude `components/sitespecific.gbhet*`.
+    Freeman also retains its grievance, SFTP, EDI and worker-login exclusions.
     See `docs/docker-build-variants.md`. The existing architecture-lint gate's
     `docker-build-variants` rule enforces copy/ignore consistency.
 

@@ -50,3 +50,4 @@ components/grievance*
 components/*sftp*
 components/*edi*
 components/worker.login
+components/sitespecific.gbhet*
