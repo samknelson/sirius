@@ -70,6 +70,11 @@ const RULES: Rule[] = [
     summary: "no generated constraint name exceeds Postgres's 63-char limit",
   },
   {
+    id: "database-error-inspection",
+    script: "scripts/dev/check-database-error-inspection.ts",
+    summary: "PostgreSQL diagnostics come from the shared database-error inspector",
+  },
+  {
     id: "component-table-order",
     script: "scripts/dev/check-component-table-order.ts",
     summary: "component manifest tables sort into a valid FK creation order",

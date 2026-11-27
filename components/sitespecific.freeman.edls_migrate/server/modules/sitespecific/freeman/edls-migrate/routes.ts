@@ -345,10 +345,9 @@ function safeUnexpectedError(error: unknown): Record<string, unknown> {
   if (!(error instanceof Error)) return { valueType: typeof error };
   const value = error as Error & {
     code?: unknown;
-    constraint?: unknown;
-    table?: unknown;
     cause?: unknown;
   };
+  const databaseError = getDatabaseError(error);
   const safeIdentifier = (candidate: unknown) =>
     typeof candidate === "string" && /^[A-Za-z0-9_.-]{1,128}$/.test(candidate)
       ? candidate
@@ -356,9 +355,9 @@ function safeUnexpectedError(error: unknown): Record<string, unknown> {
   return {
     name: error.name,
     stackFrames: safeStackFrames(error),
-    code: safeIdentifier(value.code),
-    constraint: safeIdentifier(value.constraint),
-    table: safeIdentifier(value.table),
+    code: safeIdentifier(databaseError?.code ?? value.code),
+    constraint: safeIdentifier(databaseError?.constraint),
+    table: safeIdentifier(databaseError?.table),
     cause: value.cause instanceof Error
       ? {
         name: value.cause.name,

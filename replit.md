@@ -77,6 +77,12 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     A new repo-wide rule is added to the `RULES` table in that file — never
     as its own workflow.
 
+    `database-error-inspection` also scans production source in components and
+    maintained scripts: obtain PostgreSQL diagnostics with
+    `getDatabaseError` from `shared/utils/database-error.ts`, then compare the
+    returned SQLSTATE/constraint in the caller. Raw SQLSTATE checks and raw
+    PostgreSQL constraint reads fail the gate; filesystem/vendor codes do not.
+
 -   **Vitest is selective by default.** During development, run one subject
     or file (`npm test -- tests/<subject>`) or run `npm run test:affected`
     (optionally `-- <base-ref>`; default `origin/main`). The affected command
