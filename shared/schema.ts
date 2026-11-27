@@ -420,6 +420,7 @@ export const workerHours = pgTable("worker_hours", {
   // constraint comment): drizzle-kit push introspects constraint columns in
   // table order, so any other declared order false-positives on db-push runs.
   uniqueWorkerEmployerYearMonthDay: unique("worker_hours_worker_id_employer_id_year_month_day_unique").on(table.year, table.month, table.day, table.workerId, table.employerId),
+  workerIdIdx: index("worker_hours_worker_id_idx").on(table.workerId),
   fkEmploymentStatusId: foreignKey({
     name: "worker_hours_employment_status_id_options_employment_status_id_",
     columns: [table.employmentStatusId],
@@ -869,7 +870,7 @@ export const ledgerAccounts = pgTable("ledger_accounts", {
 
 export const ledgerPayments = pgTable("ledger_payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  status: text("status").notNull().$type<'draft' | 'canceled' | 'cleared' | 'error'>(),
+  status: text("status").notNull().$type<'draft' | 'employer_submitted' | 'canceled' | 'cleared' | 'error'>(),
   allocated: boolean("allocated").notNull().default(false),
   amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
   paymentType: varchar("payment_type").notNull().references(() => optionsLedgerPaymentType.id),
@@ -878,7 +879,11 @@ export const ledgerPayments = pgTable("ledger_payments", {
   dateReceived: timestamp("date_received"),
   dateCleared: timestamp("date_cleared"),
   memo: text("memo"),
-});
+  // Trusted, immutable source + retry identity; generic forms cannot author it.
+  uploadWizardId: varchar("upload_wizard_id"),
+}, (table) => [
+  unique("ledger_payment_upload_ea_unique").on(table.uploadWizardId, table.ledgerEaId),
+]);
 
 export const ledgerEa = pgTable("ledger_ea", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -950,6 +955,28 @@ export const wizardEmploymentStatusMappings = pgTable("wizard_employment_status_
     columns: [table.targetStatusId],
     foreignColumns: [optionsEmploymentStatus.id],
   }).onDelete("cascade"),
+]);
+
+export const wizardWorkLocationMappings = pgTable("wizard_work_location_mappings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employerId: varchar("employer_id").notNull(),
+  sourceLocation: text("source_location").notNull(),
+  targetEmployerId: varchar("target_employer_id").notNull(),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`now()`).notNull(),
+}, (table) => [
+  foreignKey({
+    name: "wizard_work_location_mappings_employer_id_fkey",
+    columns: [table.employerId],
+    foreignColumns: [employers.id],
+  }).onDelete("cascade"),
+  foreignKey({
+    name: "wizard_work_location_mappings_target_employer_id_fkey",
+    columns: [table.targetEmployerId],
+    foreignColumns: [employers.id],
+  }).onDelete("cascade"),
+  unique("idx_wizard_wlm_employer_source").on(table.employerId, table.sourceLocation),
+  index("idx_wizard_wlm_employer").on(table.employerId),
 ]);
 
 export const wizardReportData = pgTable("wizard_report_data", {
@@ -1252,6 +1279,7 @@ export {
 } from "./schema/sitespecific/btu/political-schema";
 
 export * from "./schema/sitespecific/gbhet-pension/schema";
+export * from "./schema/sitespecific/gbhet-shifts/schema";
 
 export * from "./schema/sitespecific/bao/schema";
 
@@ -1451,6 +1479,7 @@ export const insertLedgerAccountSchema = createInsertSchema(ledgerAccounts).omit
 
 export const insertLedgerPaymentSchema = createInsertSchema(ledgerPayments).omit({
   id: true,
+  uploadWizardId: true,
 });
 
 export const insertLedgerEaSchema = createInsertSchema(ledgerEa).omit({
@@ -1727,6 +1756,9 @@ export type WizardEmploymentStatusMapping = typeof wizardEmploymentStatusMapping
 export type InsertWizardReportData = z.infer<typeof insertWizardReportDataSchema>;
 export type WizardReportData = typeof wizardReportData.$inferSelect;
 
+export type WizardWorkLocationMapping = typeof wizardWorkLocationMappings.$inferSelect;
+export type InsertWizardWorkLocationMapping = typeof wizardWorkLocationMappings.$inferInsert;
+
 export const wizardStepProgressSchema = z.object({
   status: z.enum(['pending', 'in_progress', 'completed']),
   completedAt: z.string().optional(),
@@ -1751,7 +1783,10 @@ export type WizardStepProgress = z.infer<typeof wizardStepProgressSchema>;
 export type WizardStepStatus = z.infer<typeof wizardStepStatusSchema>;
 export type WizardData = z.infer<typeof wizardDataSchema>;
 
-export const insertFileSchema = createInsertSchema(files).omit({
+export const insertFileSchema = createInsertSchema(files, {
+  // Uploads must name their filesystem explicitly.
+  fileSystemId: z.string().min(1),
+}).omit({
   id: true,
   uploadedAt: true,
 });
@@ -2094,7 +2129,9 @@ export const pluginConfigsDashboard = pgTable("plugin_configs_dashboard", {
   refreshIntervalSeconds: integer("refresh_interval_seconds").notNull().default(30),
 });
 
-export const insertPluginConfigDashboardSchema = createInsertSchema(pluginConfigsDashboard);
+export const insertPluginConfigDashboardSchema = createInsertSchema(pluginConfigsDashboard, {
+  roles: z.array(z.string()),
+});
 export type InsertPluginConfigDashboard = z.infer<typeof insertPluginConfigDashboardSchema>;
 export type PluginConfigDashboard = typeof pluginConfigsDashboard.$inferSelect;
 

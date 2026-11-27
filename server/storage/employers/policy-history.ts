@@ -7,7 +7,7 @@ import {
   users,
   type EmployerPolicyHistory,
 } from "@shared/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../middleware/logging";
 import { parseYmdParts } from '@shared/utils/date';
 import { sortPolicyHistoryEntries } from './policy-history-order';
@@ -47,6 +47,12 @@ function personNameFrom(
 
 export interface EmployerPolicyHistoryStorage {
   getEmployerPolicyHistory(employerId: string): Promise<any[]>;
+  /**
+   * The current (as-of the given date) policy per employer: for each employer,
+   * the newest history row whose date is not after asOfDate. One row per
+   * employer. Read-only; used by the employers list enrichment.
+   */
+  getCurrentPolicyByEmployer(asOfDate: string): Promise<Array<{ employerId: string; policyId: string; policyName: string | null }>>;
   createEmployerPolicyHistory(data: { employerId: string; date: string; policyId: string; data?: any }): Promise<EmployerPolicyHistory>;
   updateEmployerPolicyHistory(id: string, data: { date?: string; policyId?: string; data?: any }): Promise<EmployerPolicyHistory | undefined>;
   deleteEmployerPolicyHistory(id: string): Promise<boolean>;
@@ -88,6 +94,27 @@ export function createEmployerPolicyHistoryStorage(
   }
 
   const storage: EmployerPolicyHistoryStorage = {
+    async getCurrentPolicyByEmployer(asOfDate: string): Promise<Array<{ employerId: string; policyId: string; policyName: string | null }>> {
+      const client = getClient();
+      // DISTINCT ON picks the single newest eligible history row per employer.
+      // Match the history-page ordering: missing provenance sorts first, as
+      // an entry's metadata can be written just after its transaction commits.
+      const result = await client.execute(sql`
+        SELECT DISTINCT ON (eph.employer_id)
+          eph.employer_id AS "employerId",
+          eph.policy_id AS "policyId",
+          p.name AS "policyName"
+        FROM employer_policy_history eph
+        LEFT JOIN policies p ON p.id = eph.policy_id
+        LEFT JOIN entity_metadata em
+          ON em.entity_id = eph.id
+         AND em.context_id = ${TABLE_NAME}
+        WHERE eph.date <= ${asOfDate}
+        ORDER BY eph.employer_id, eph.date DESC, em.created_date DESC NULLS FIRST, eph.id DESC
+      `);
+      return result.rows as Array<{ employerId: string; policyId: string; policyName: string | null }>;
+    },
+
     async getEmployerPolicyHistory(employerId: string): Promise<any[]> {
       const client = getClient();
       const results = await client

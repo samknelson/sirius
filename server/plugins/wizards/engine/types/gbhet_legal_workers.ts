@@ -1,42 +1,19 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import { FeedWizard, FeedField, ValidationError, type ValidationResults, type ProcessResults, type SsnWarning } from '../feed.js';
+import { FeedWizard, FeedField, ValidationError, type ValidationResults, type ProcessResults } from '../feed.js';
 import { WizardStatus, WizardStep, LaunchArgument } from '../base.js';
 import { storage } from '../../../../storage/index.js';
 import { createUnifiedOptionsStorage } from '../../../../storage/unified-options.js';
+import { assertGbhetBenefitConfiguration } from "../../gbhet-legal-benefits";
+import { defaultBlankHours } from "../blank-hours";
+import { legalEligible, legalBenefitMonth, forecastLegalUpload } from "../../gbhet-legal-forecast";
+import { resolveLegalActuals } from "../../gbhet-legal-completion";
+import { captureChargeFailures } from "../../../ledger/charge/execution-observer";
+import { measureLegalPopulation } from "../../gbhet-legal-population";
+import type { LegalPopulation } from "@shared/legal-payment";
+import { mergeEnabledChargeConfigs, toChargeConfig } from "../../../ledger/charge/charge-config-resolution";
+import { legalBenefitPrice } from "../../../ledger/charge/gbhet-legal-pricing";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
-
-/**
- * Preprocess SSN value to normalize format
- * - Removes all non-digit characters
- * - Prepends zeros if needed to make it 9 digits
- * - Formats as XXX-XX-XXXX
- * - Returns null if the result doesn't look like a valid SSN
- */
-function preprocessSSN(value: any): string | null {
-  if (value === null || value === undefined || value === '') {
-    return null;
-  }
-
-  // Convert to string and remove all non-digit characters
-  const digitsOnly = String(value).replace(/\D/g, '');
-  
-  // If empty after removing non-digits, return null
-  if (digitsOnly.length === 0) {
-    return null;
-  }
-  
-  // If more than 9 digits, it's invalid
-  if (digitsOnly.length > 9) {
-    return null;
-  }
-  
-  // Prepend zeros to make it 9 digits
-  const paddedSSN = digitsOnly.padStart(9, '0');
-  
-  // Format as XXX-XX-XXXX
-  return `${paddedSSN.substring(0, 3)}-${paddedSSN.substring(3, 5)}-${paddedSSN.substring(5, 9)}`;
-}
 
 /**
  * Normalize a string for comparison (case-insensitive, whitespace removed)
@@ -50,13 +27,41 @@ interface RunContext {
   mappings: Array<{ sourceStatus: string; targetStatusId: string }> | null;
   unmappedValues: Set<string>;
   unmappedOnlyRows: Set<number>;
-  ssnWarnings: SsnWarning[];
+  createdWorkerIds?: Set<string>;
+  grantedWorkerIds?: Set<string>;
+  createdWmbIds?: Set<string>;
+  actualWorkers?: Map<number, string>;
+  contactFailures?: Set<string>;
+  benefitFailures?: Set<string>;
+  unpriceableGrants?: number | null;
 }
 
 const runContextStorage = new AsyncLocalStorage<RunContext>();
 
 export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   entityType = 'employer';
+  protected async workerCreated(workerId: string) {
+    runContextStorage.getStore()?.createdWorkerIds?.add(workerId);
+  }
+  protected async workerResolved(rowIndex: number, workerId: string) {
+    runContextStorage.getStore()?.actualWorkers?.set(rowIndex, workerId);
+  }
+  protected async validateNewWorkerRow(row: Record<string, any>, rowIndex: number): Promise<ValidationError[]> {
+    const fields = { addressLine1: "Address 1", city: "City", state: "State", postalCode: "Postal Code" };
+    return Object.entries(fields)
+      .filter(([field]) => !String(row[field] ?? "").trim())
+      .map(([field, name]) => ({ rowIndex, field, message: `${name} is required when creating a new worker` }));
+  }
+
+  async assertForecastRows(wizard: { entityId: string | null; data: unknown }, rows: Record<string, any>[]) {
+    const ctx: RunContext = { employerId: wizard.entityId || "", mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set() };
+    await runContextStorage.run(ctx, async () => {
+      for (let index = 0; index < rows.length; index++) {
+        const errors = await this.validateRow({ ...rows[index] }, index, (wizard.data as any)?.mode || "create");
+        if (errors.length) throw new Error("Upload data or employment status mappings changed. Run validation again.");
+      }
+    });
+  }
   
 
   /**
@@ -164,13 +169,13 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
         description: 'Worker gender (optional)',
         displayOrder: 10
       },
-      // Optional address fields
+      // Conditionally required for genuinely new workers, not existing-worker upserts.
       { 
         id: 'addressLine1', 
         name: 'Address 1', 
         type: 'string', 
         required: false,
-        description: 'Street address line 1 (optional)',
+        description: 'Street address line 1 (required for new workers)',
         displayOrder: 11
       },
       { 
@@ -186,7 +191,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
         name: 'City', 
         type: 'string', 
         required: false,
-        description: 'City (optional)',
+        description: 'City (required for new workers)',
         displayOrder: 13
       },
       { 
@@ -194,7 +199,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
         name: 'State', 
         type: 'string', 
         required: false,
-        description: 'State (optional)',
+        description: 'State (required for new workers)',
         displayOrder: 14
       },
       { 
@@ -202,7 +207,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
         name: 'Postal Code', 
         type: 'string', 
         required: false,
-        description: 'Postal/ZIP code (optional)',
+        description: 'Postal/ZIP code (required for new workers)',
         displayOrder: 15
       },
       // Benefit eligibility fields - can be mapped to file columns to create WMB records
@@ -260,7 +265,9 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       { id: 'map', name: 'Map', description: 'Map fields to schema' },
       { id: 'benefits', name: 'Benefits', description: 'Configure benefit eligibility fields' },
       { id: 'validate', name: 'Validate', description: 'Validate data integrity' },
+      { id: 'preview', name: 'Preview', description: 'Estimate new workers, grants and charges' },
       { id: 'process', name: 'Process', description: 'Process and transform data' },
+      { id: 'confirmation', name: 'Confirmation and Payment', description: 'Review actual results and tell us how you will pay' },
       { id: 'review', name: 'Review', description: 'Review results' }
     ];
   }
@@ -457,7 +464,9 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
     onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void
   ): Promise<ValidationResults> {
     const wizard = await storage.wizards.getById(wizardId);
-    const ctx: RunContext = { employerId: wizard?.entityId || '', mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set(), ssnWarnings: [] };
+    if (!wizard) throw new Error('Wizard not found');
+    await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
+    const ctx: RunContext = { employerId: wizard?.entityId || '', mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set() };
 
     return runContextStorage.run(ctx, async () => {
       const results = await super.validateFeedData(wizardId, batchSize, onProgress);
@@ -481,14 +490,6 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
           }
         }
 
-        needsResave = true;
-      }
-
-      // Bad-format SSN errors were demoted to warnings in validateRow (removed
-      // from the row's blocking errors), so those rows already count as valid.
-      // Surface the collected warnings on the results for the UI.
-      if (ctx.ssnWarnings.length > 0) {
-        results.ssnWarnings = ctx.ssnWarnings;
         needsResave = true;
       }
 
@@ -522,45 +523,75 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
     }) => void
   ): Promise<ProcessResults> {
     const wizard = await storage.wizards.getById(wizardId);
-    const ctx: RunContext = { employerId: wizard?.entityId || '', mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set(), ssnWarnings: [] };
-    return runContextStorage.run(ctx, () => super.processFeedData(wizardId, batchSize, onProgress));
+    if (!wizard) throw new Error('Wizard not found');
+    await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
+    const forecast = await forecastLegalUpload(this, wizard);
+    if ((wizard.data as any)?.legalPreviewApproval !== forecast.fingerprint) {
+      throw new Error("Review and approve the current Legal estimate before processing.");
+    }
+    const ctx: RunContext = { employerId: wizard?.entityId || '', mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set() };
+    ctx.createdWorkerIds = new Set();
+    ctx.grantedWorkerIds = new Set();
+    ctx.createdWmbIds = new Set();
+    ctx.actualWorkers = new Map();
+    ctx.contactFailures = new Set();
+    ctx.benefitFailures = new Set();
+    ctx.unpriceableGrants = 0;
+    const successfulRows = new Set<number>();
+    let measurement: Awaited<ReturnType<typeof measureLegalPopulation>> | null = null;
+    let populationError: string | null = null;
+    try { measurement = await measureLegalPopulation(wizard, await this.readMappedRows(wizard)); }
+    catch { populationError = "Pre-import population/contact measurements are unavailable."; }
+    // Reconciled surviving keyed charges report their delta, not their full
+    // amount a second time. This snapshot is private to this execution.
+    const priorCharges = new Map<string, string>();
+    let priorChargesUnavailable = false;
+    try {
+      for (const ea of await storage.ledger.ea.getByEntity("employer", wizard.entityId!)) {
+        for (const entry of await storage.ledger.entries.getByEaId(ea.id)) priorCharges.set(entry.id, entry.amount);
+      }
+    } catch { priorChargesUnavailable = true; }
+    const billing = { failures: 0 };
+    let processedRows = 0, failedRows = 0;
+    return runContextStorage.run(ctx, () => captureChargeFailures(billing, async () => {
+      try {
+        return await super.processFeedData(wizardId, batchSize, progress => {
+          processedRows = progress.processed;
+          failedRows = progress.failureCount;
+          if (progress.currentRow?.status === "success") successfulRows.add(progress.currentRow.index);
+          return onProgress?.(progress);
+        });
+      } finally {
+        // Even an aborted run can have committed workers/grants. Publish its
+        // actual partial work, never the pre-run estimate as an actual total.
+        let population: LegalPopulation | null = null;
+        try {
+          population = await measurement?.finish(successfulRows, ctx.actualWorkers!, ctx.contactFailures!,
+            ctx.benefitFailures!, ctx.createdWorkerIds!) ?? null;
+        } catch { populationError = "Final worker benefit populations are unavailable."; }
+        const completion = await resolveLegalActuals(wizard.entityId!, [...ctx.createdWmbIds!], {
+          newWorkers: ctx.createdWorkerIds!.size,
+          workersWithNewGrants: ctx.grantedWorkerIds!.size,
+          newGrants: ctx.createdWmbIds!.size,
+          processedRows, failedRows,
+          chargeFailures: billing.failures,
+          unpriceableGrants: ctx.unpriceableGrants!,
+        }, priorChargesUnavailable ? null : priorCharges);
+        const fresh = await storage.wizards.getById(wizardId);
+        await storage.wizards.update(wizardId, { data: { ...(fresh?.data as any),
+          legalCompletion: { ...completion, version: 2, population, populationError } } });
+      }
+    }));
   }
 
   async validateRow(row: Record<string, any>, rowIndex: number, mode: 'create' | 'update'): Promise<ValidationError[]> {
-    // Preprocess SSN if present
-    if (row.ssn !== undefined && row.ssn !== null) {
-      const preprocessed = preprocessSSN(row.ssn);
-      
-      // If preprocessing fails (returns null), keep original value so parent validation catches it
-      if (preprocessed !== null) {
-        row.ssn = preprocessed;
-      }
-    }
-
     // Treat a blank "Number of Hours" as 0 so it passes the required-field
     // check; it is recorded as zero hours during processing.
-    if (row.numberOfHours === undefined || row.numberOfHours === null || row.numberOfHours === '') {
-      row.numberOfHours = 0;
-    }
+    row.numberOfHours = defaultBlankHours(row.numberOfHours);
     
     // Call parent validation to get standard field validation errors
     const errors = await super.validateRow(row, rowIndex, mode);
 
-    // Demote bad-format SSN errors to warnings so they don't block the file.
-    // A completely missing SSN ("SSN is required") stays a blocking error.
-    const ssnCtx = runContextStorage.getStore();
-    let hasSsnWarning = false;
-    for (let i = errors.length - 1; i >= 0; i--) {
-      const e = errors[i];
-      if (e.field === 'ssn' && e.message !== 'SSN is required') {
-        hasSsnWarning = true;
-        if (ssnCtx) {
-          ssnCtx.ssnWarnings.push({ rowIndex, value: e.value, message: e.message });
-        }
-        errors.splice(i, 1);
-      }
-    }
-    
     if (row.employmentStatus !== undefined && row.employmentStatus !== null && row.employmentStatus !== '') {
       const employmentStatusOptions = await this.getEmploymentStatusOptions();
       const normalizedInput = normalizeForComparison(String(row.employmentStatus));
@@ -604,26 +635,6 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       }
     }
     
-    // For update mode, verify that a worker with the given SSN exists
-    if (mode === 'update') {
-      const ssn = row.ssn;
-      
-      // Only check if SSN is present and passed format validation. A bad-format
-      // SSN was demoted to a warning above, so skip the existence check for it.
-      if (ssn && !hasSsnWarning && !errors.some(e => e.field === 'ssn')) {
-        const existingWorker = await storage.workers.getWorkerBySSN(ssn);
-        
-        if (!existingWorker) {
-          errors.push({
-            rowIndex,
-            field: 'ssn',
-            message: 'Worker with this SSN does not exist',
-            value: ssn
-          });
-        }
-      }
-    }
-    
     const ctx = runContextStorage.getStore();
     if (ctx && errors.length > 0) {
       const hasUnmapped = errors.some(e => e.message === 'unmapped_employment_status');
@@ -642,18 +653,13 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
    */
   protected async processWorkerHours(workerId: string, row: Record<string, any>, wizard: any): Promise<void> {
 
-    const rawHours = row.numberOfHours;
+    const rawHours = defaultBlankHours(row.numberOfHours);
     const employmentStatusValue = row.employmentStatus;
 
-    // A blank/missing hours value is treated as 0 (recorded as a zero-hour
-    // entry) rather than being skipped.
-    const isBlankHours = rawHours === undefined || rawHours === null || rawHours === '';
-
-    // Parse hours as number
-    const hours = isBlankHours
-      ? 0
-      : (typeof rawHours === 'number' ? rawHours : parseFloat(String(rawHours)));
-    if (!isBlankHours && !isFinite(hours)) {
+    // Apply the same blank-cell default even when processing re-reads the file
+    // or this hook is invoked without the validation step's mutated row.
+    const hours = typeof rawHours === 'number' ? rawHours : parseFloat(String(rawHours));
+    if (!isFinite(hours)) {
       throw new Error(`Invalid hours value: ${rawHours}`);
     }
 
@@ -739,6 +745,15 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
    * Handles email, phone number, gender, and address fields
    */
   protected async processWorkerContactInfo(workerId: string, row: Record<string, any>): Promise<void> {
+    try {
+      await this.applyWorkerContactInfo(workerId, row);
+    } catch (error) {
+      runContextStorage.getStore()?.contactFailures?.add(workerId);
+      throw error;
+    }
+  }
+
+  private async applyWorkerContactInfo(workerId: string, row: Record<string, any>): Promise<void> {
     // Get the worker to find its contact ID
     const worker = await storage.workers.getWorker(workerId);
     if (!worker) {
@@ -808,29 +823,41 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
     // Only process address if at least street (addressLine1) and city are provided
     // These are minimum required fields for a valid address
     if (addressLine1 && city && state && postalCode) {
-      // Check if contact already has addresses
+      const incoming = {
+        street: addressLine1,
+        city,
+        state,
+        postalCode,
+        country: 'US', // Default to US
+      };
+      // Address records are immutable (street/city/state/postalCode/country
+      // can never be edited in place — see storage.contacts.addresses
+      // .updateContactPostal). So: if the contact already has this exact
+      // address, do nothing; otherwise create a NEW address record.
       const existingAddresses = await storage.contacts.addresses.getContactPostalByContact(contactId);
-      
-      if (existingAddresses.length > 0) {
-        // Update the primary address
-        const primaryAddress = existingAddresses.find((a: { isPrimary: boolean }) => a.isPrimary) || existingAddresses[0];
-        await storage.contacts.addresses.updateContactPostal(primaryAddress.id, {
-          street: addressLine1,
-          city,
-          state,
-          postalCode,
-          country: 'US' // Default to US
-        });
-      } else {
-        // Create a new primary address
+      const norm = (v: string | null | undefined) => (v ?? '').trim().toUpperCase();
+      const alreadyPresent = existingAddresses.some(
+        (a: { street: string; city: string; state: string; postalCode: string; country: string; isActive: boolean }) =>
+          a.isActive &&
+          norm(a.street) === norm(incoming.street) &&
+          norm(a.city) === norm(incoming.city) &&
+          norm(a.state) === norm(incoming.state) &&
+          norm(a.postalCode) === norm(incoming.postalCode) &&
+          norm(a.country) === norm(incoming.country),
+      );
+
+      if (!alreadyPresent) {
+        // Never steal primary from a worker-reported address (mirrors the
+        // guard enforced by updateContactPostal for primary changes).
+        const currentPrimary = existingAddresses.find(
+          (a: { isPrimary: boolean; isActive: boolean }) => a.isPrimary && a.isActive,
+        );
+        const makePrimary = !currentPrimary || currentPrimary.source !== 'worker_self';
         await storage.contacts.addresses.createContactPostal({
           contactId,
-          street: addressLine1,
-          city,
-          state,
-          postalCode,
-          country: 'US', // Default to US
-          isPrimary: true
+          ...incoming,
+          source: 'employer_feed',
+          isPrimary: makePrimary,
         });
       }
     }
@@ -842,24 +869,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
    * Falsy: No, N, 0, False, empty, null, undefined
    */
   protected isBenefitEligible(value: any): boolean {
-    if (value === null || value === undefined) {
-      return false;
-    }
-    
-    const strValue = String(value).toLowerCase().trim();
-    
-    // Explicit falsy values
-    if (strValue === '' || strValue === '0' || strValue === 'no' || strValue === 'n' || strValue === 'false') {
-      return false;
-    }
-    
-    // Explicit truthy values
-    if (strValue === '1' || strValue === 'yes' || strValue === 'y' || strValue === 'x' || strValue === 'true') {
-      return true;
-    }
-    
-    // Any other non-empty value is considered truthy
-    return strValue.length > 0;
+    return legalEligible(value);
   }
 
   /**
@@ -867,15 +877,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
    * e.g., January 2025 upload -> April 2025 WMB
    */
   protected calculateBenefitMonth(uploadYear: number, uploadMonth: number): { year: number; month: number } {
-    let targetMonth = uploadMonth + 3;
-    let targetYear = uploadYear;
-    
-    if (targetMonth > 12) {
-      targetMonth -= 12;
-      targetYear += 1;
-    }
-    
-    return { year: targetYear, month: targetMonth };
+    return legalBenefitMonth(uploadYear, uploadMonth);
   }
 
   /**
@@ -944,6 +946,23 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
               employerId,
               benefitId
             });
+            const run = runContextStorage.getStore();
+            run?.createdWmbIds?.add(wmb.id);
+            run?.grantedWorkerIds?.add(workerId);
+            // Observe pricing of actual grants without changing grant behavior.
+            if (run && run.unpriceableGrants !== null) {
+              try {
+                const [globals, overrides] = await Promise.all([
+                  storage.pluginConfigs.search("charge", { pluginId: "gbhet-legal-benefit", enabled: true, scope: "global", employerId: null }),
+                  storage.pluginConfigs.search("charge", { pluginId: "gbhet-legal-benefit", enabled: true, scope: "employer", employerId }),
+                ]);
+                const configs = mergeEnabledChargeConfigs(globals.map(toChargeConfig), overrides.map(toChargeConfig))
+                  .filter(config => (config.settings as any)?.benefitId === benefitId);
+                if (!configs.length || configs.some(config => !config.account || !legalBenefitPrice(config.settings, targetYear, targetMonth))) {
+                  run.unpriceableGrants = (run.unpriceableGrants ?? 0) + 1;
+                }
+              } catch { run.unpriceableGrants = null; }
+            }
             result.created++;
             result.createdBenefits.push({
               benefitId,
@@ -952,6 +971,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
             });
           }
         } catch (error) {
+          runContextStorage.getStore()?.benefitFailures?.add(workerId);
           result.errors.push(`Failed to create WMB for benefit ${benefitId}: ${error instanceof Error ? error.message : String(error)}`);
         }
       }

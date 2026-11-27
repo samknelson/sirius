@@ -368,3 +368,4 @@ import "./plugins/cardcheck-status-notifier";
 import "./plugins/wc-usage-alert";
 import "./plugins/ws-usage-client-alert";
 import "./plugins/ws-usage-plugin-alert";
+import "./plugins/gbhet-legal-upload-completion";

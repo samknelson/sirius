@@ -6,10 +6,22 @@ import { requireAccess, checkAccessInline } from "../../services/access-policy-e
 import { requireComponent } from "../components";
 import { executeChargePlugins, TriggerType, PaymentSavedContext, LedgerNotification } from "../../plugins/ledger/charge";
 import { logger } from "../../logger";
-import { eventBus, EventType } from "../../services/event-bus";
+import { eventBus, EventType, type PaymentSavedPayload } from "../../services/event-bus";
 import { isValidYmd, ymdToDateForPicker, dateToYmd } from "@shared/utils/date";
+import { onAfterCommit, runOutsideTransaction } from "../../storage/transaction-context";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
+
+function publishReconciledPayment(payload: PaymentSavedPayload) {
+  onAfterCommit(() => runOutsideTransaction(() => {
+    void eventBus.emit(EventType.PAYMENT_SAVED, { ...payload, chargesHandled: true }).catch(error => {
+      logger.error("Failed to emit committed PAYMENT_SAVED event", {
+        service: "ledger-payments", paymentId: payload.paymentId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+  }));
+}
 
 export async function enrichWithAllocatedEntities(
   payments: LedgerPaymentWithEntity[]
@@ -217,7 +229,30 @@ async function checkPaymentEaAccessInline(req: Request, res: Response, ea: { ent
   return true;
 }
 
-export async function triggerPaymentChargePlugins(payment: LedgerPayment): Promise<LedgerNotification[]> {
+export interface ChargePluginFailure {
+  pluginId?: string;
+  error: string;
+}
+
+function collectExecutionFailures(
+  result: Awaited<ReturnType<typeof executeChargePlugins>>,
+  failures?: ChargePluginFailure[]
+): void {
+  if (!failures) return;
+  for (const summary of result.executed) {
+    if (!summary.success) {
+      failures.push({ pluginId: summary.pluginId, error: summary.error || summary.message || "Plugin execution failed" });
+    }
+  }
+  if (result.entryCreationError) {
+    failures.push({ error: `Ledger entry creation failed: ${result.entryCreationError}` });
+  }
+}
+
+export async function triggerPaymentChargePlugins(
+  payment: LedgerPayment,
+  failures?: ChargePluginFailure[]
+): Promise<LedgerNotification[]> {
   try {
     const allNotifications: LedgerNotification[] = [];
     const details = (payment.details || {}) as Record<string, unknown>;
@@ -234,6 +269,7 @@ export async function triggerPaymentChargePlugins(payment: LedgerPayment): Promi
             paymentId: payment.id,
             ledgerEaId: alloc.eaId,
           });
+          failures?.push({ error: `Allocation EA not found: ${alloc.eaId}` });
           continue;
         }
 
@@ -254,21 +290,14 @@ export async function triggerPaymentChargePlugins(payment: LedgerPayment): Promi
           allocationStatementYmd: alloc.statementYmd,
         };
 
-        eventBus.emit(EventType.PAYMENT_SAVED, payload).catch(err => {
-          logger.error("Failed to emit PAYMENT_SAVED event for allocation", {
-            service: "ledger-payments",
-            paymentId: payment.id,
-            ledgerEaId: alloc.eaId,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        });
-
         const context: PaymentSavedContext = {
           trigger: TriggerType.PAYMENT_SAVED,
           ...payload,
         };
 
         const result = await executeChargePlugins(context);
+        publishReconciledPayment(payload);
+        collectExecutionFailures(result, failures);
         allNotifications.push(...result.notifications);
       }
 
@@ -312,6 +341,7 @@ export async function triggerPaymentChargePlugins(payment: LedgerPayment): Promi
         paymentId: payment.id,
         ledgerEaId: payment.ledgerEaId,
       });
+      failures?.push({ error: `EA not found: ${payment.ledgerEaId}` });
       return [];
     }
 
@@ -329,20 +359,14 @@ export async function triggerPaymentChargePlugins(payment: LedgerPayment): Promi
       paymentTypeId: payment.paymentType,
     };
 
-    eventBus.emit(EventType.PAYMENT_SAVED, payload).catch(err => {
-      logger.error("Failed to emit PAYMENT_SAVED event", {
-        service: "ledger-payments",
-        paymentId: payment.id,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    });
-
     const context: PaymentSavedContext = {
       trigger: TriggerType.PAYMENT_SAVED,
       ...payload,
     };
 
     const result = await executeChargePlugins(context);
+    publishReconciledPayment(payload);
+    collectExecutionFailures(result, failures);
     return result.notifications;
   } catch (error) {
     logger.error("Failed to execute charge plugins for payment", {
@@ -350,11 +374,23 @@ export async function triggerPaymentChargePlugins(payment: LedgerPayment): Promi
       paymentId: payment.id,
       error: error instanceof Error ? error.message : String(error),
     });
+    failures?.push({ error: error instanceof Error ? error.message : String(error) });
     return [];
   }
 }
 
 export function registerLedgerPaymentRoutes(app: Express) {
+  app.get("/api/ledger/payments/employer-review", requireComponent("ledger"), requireAccess("staff"), async (req, res) => {
+    try {
+      const limit = Number(req.query.limit ?? 25), offset = Number(req.query.offset ?? 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+        return res.status(400).json({ message: "Use a limit from 1 to 100 and a nonnegative offset." });
+      }
+      res.json(await storage.ledger.payments.getEmployerReview(limit, offset));
+    } catch {
+      res.status(500).json({ message: "Could not load employer payments awaiting review." });
+    }
+  });
   // GET /api/ledger/payment-types - Get all payment types (available to all authenticated users for dropdowns)
   app.get("/api/ledger/payment-types", requireComponent("ledger"), requireAccess('authenticated'), async (req, res) => {
     try {
@@ -366,6 +402,91 @@ export function registerLedgerPaymentRoutes(app: Express) {
   });
 
   // GET /api/ledger/payments/ea/:eaId - Get all payments for a specific EA entry
+  // POST /api/ledger/payments/resave-charge-entries - Re-run charge plugins for all payments (admin only).
+  // Used to backfill missing ledger entries for payments saved while the allocation
+  // plugin/component was off. Must be registered before /api/ledger/payments/:id routes.
+  app.post("/api/ledger/payments/resave-charge-entries", requireComponent("ledger"), requireAccess('admin'), async (req, res) => {
+    try {
+      const dryRun = req.body?.dryRun === true;
+      const payments = await storage.ledger.payments.getAll();
+
+      let withEntries = 0;
+      let withoutEntries = 0;
+      let clearedWithoutEntries = 0;
+      let processed = 0;
+      let deletedEntries = 0;
+      const errors: Array<{ paymentId: string; error: string }> = [];
+
+      for (const payment of payments) {
+        try {
+          const entries = await storage.ledger.entries.getByReference("payment", payment.id);
+          // Only entries created by a charge plugin count — unrelated ledger rows
+          // referencing the payment do not mean the plugin ran.
+          const pluginEntries = entries.filter(e => e.chargePlugin);
+          if (pluginEntries.length > 0) withEntries++;
+          else {
+            withoutEntries++;
+            if (payment.status === "cleared") clearedWithoutEntries++;
+          }
+
+          if (!dryRun) {
+            // Wipe ALL existing payment-linked ledger entries first, then rebuild
+            // from scratch. This clears duplicates left behind when plugin key
+            // logic changes (e.g. the entry-date change) — key-based replacement
+            // alone can't find and remove entries created under old keys.
+            deletedEntries += await storage.ledger.entries.deleteByReference("payment", payment.id);
+            const failures: ChargePluginFailure[] = [];
+            await triggerPaymentChargePlugins(payment, failures);
+            if (failures.length > 0) {
+              for (const f of failures) {
+                errors.push({
+                  paymentId: payment.id,
+                  error: f.pluginId ? `${f.pluginId}: ${f.error}` : f.error,
+                });
+              }
+            } else {
+              processed++;
+            }
+          }
+        } catch (err) {
+          errors.push({
+            paymentId: payment.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+        if (errors.length >= 100) break;
+      }
+
+      logger.info("Payment charge-entry resave completed", {
+        service: "ledger-payments",
+        dryRun,
+        totalPayments: payments.length,
+        withEntries,
+        withoutEntries,
+        deletedEntries,
+        processed,
+        errorCount: errors.length,
+      });
+
+      res.json({
+        dryRun,
+        totalPayments: payments.length,
+        paymentsWithEntriesBefore: withEntries,
+        paymentsWithoutEntriesBefore: withoutEntries,
+        clearedPaymentsWithoutEntriesBefore: clearedWithoutEntries,
+        deletedEntries,
+        processed,
+        errors,
+      });
+    } catch (error) {
+      logger.error("Failed to resave payment charge entries", {
+        service: "ledger-payments",
+        error: error instanceof Error ? error.message : String(error),
+      });
+      res.status(500).json({ message: "Failed to resave payment charge entries" });
+    }
+  });
+
   app.get("/api/ledger/payments/ea/:eaId", requireComponent("ledger"), requireAccess('authenticated'), async (req, res) => {
     try {
       const { eaId } = req.params;
@@ -505,56 +626,44 @@ export function registerLedgerPaymentRoutes(app: Express) {
   app.put("/api/ledger/payments/:id", requireComponent("ledger"), requireAccess('staff'), async (req, res) => {
     try {
       const { id } = req.params;
-      
-      const existingPayment = await storage.ledger.payments.get(id);
-      if (!existingPayment) {
-        res.status(404).json({ message: "Payment not found" });
-        return;
-      }
-      
-      const rawBody = req.body;
+      const result = await storage.ledger.payments.withLocked(id, async () => {
+        const existingPayment = await storage.ledger.payments.get(id);
+        if (!existingPayment) {
+          return { status: 404, body: { message: "Payment not found" } };
+        }
+        const rawBody = req.body;
+        const processedBody = {
+          ...rawBody,
+          dateReceived: rawBody.dateReceived ? new Date(rawBody.dateReceived) : rawBody.dateReceived,
+          dateCleared: rawBody.dateCleared ? new Date(rawBody.dateCleared) : rawBody.dateCleared,
+        };
+        const validatedData = insertLedgerPaymentSchema.partial().parse(processedBody);
 
-      const processedBody = {
-        ...rawBody,
-        dateReceived: rawBody.dateReceived ? new Date(rawBody.dateReceived) : undefined,
-        dateCleared: rawBody.dateCleared ? new Date(rawBody.dateCleared) : undefined,
-      };
-      
-      const validatedData = insertLedgerPaymentSchema.partial().parse(processedBody);
+        const effectiveAmount = validatedData.amount ?? existingPayment.amount;
+        const effectiveDetails = validatedData.details !== undefined
+          ? validatedData.details as Record<string, unknown> | null
+          : existingPayment.details as Record<string, unknown> | null;
+        const allocValidation = validateProposedAllocation(effectiveDetails, effectiveAmount);
+        if (!allocValidation.valid) {
+          return { status: 400, body: { message: allocValidation.error } };
+        }
 
-      const effectiveAmount = validatedData.amount ?? existingPayment.amount;
-      const effectiveDetails = validatedData.details !== undefined
-        ? validatedData.details as Record<string, unknown> | null
-        : existingPayment.details as Record<string, unknown> | null;
-      const allocValidation = validateProposedAllocation(effectiveDetails, effectiveAmount);
-      if (!allocValidation.valid) {
-        res.status(400).json({ message: allocValidation.error });
-        return;
-      }
-
-      if (allocValidation.allocations) {
-        for (const alloc of allocValidation.allocations) {
-          const allocEa = await storage.ledger.ea.get(alloc.eaId);
-          if (!allocEa) {
-            res.status(400).json({ message: `Allocation references non-existent EA: ${alloc.eaId}` });
-            return;
+        if (allocValidation.allocations) {
+          for (const alloc of allocValidation.allocations) {
+            const allocEa = await storage.ledger.ea.get(alloc.eaId);
+            if (!allocEa) {
+              return { status: 400, body: { message: `Allocation references non-existent EA: ${alloc.eaId}` } };
+            }
           }
         }
-      }
-      
-      const payment = await storage.ledger.payments.update(id, validatedData);
-      
-      if (!payment) {
-        res.status(404).json({ message: "Payment not found" });
-        return;
-      }
-      
-      const notifications = await triggerPaymentChargePlugins(payment);
-      
-      res.json({
-        ...payment,
-        ledgerNotifications: notifications,
+        const payment = await storage.ledger.payments.update(id, validatedData);
+        if (!payment) {
+          return { status: 404, body: { message: "Payment not found" } };
+        }
+        const notifications = await triggerPaymentChargePlugins(payment);
+        return { status: 200, body: { ...payment, ledgerNotifications: notifications } };
       });
+      res.status(result.status).json(result.body);
     } catch (error) {
       console.error("Error updating payment:", error);
       if (error instanceof Error && error.name === "ZodError") {

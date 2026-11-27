@@ -10,6 +10,8 @@ import type {
   WizardUpdateContext,
   WizardUpdateResult,
 } from "../types";
+import { reconcileInheritedColumnMapping } from "./feed-mapping";
+import { missingMappingGroups, type RequiredFieldGroup } from "../../../../shared/feed-mapping-requirements";
 
 /**
  * Shared Upload → Map → Validate → Process → Results step builders for the
@@ -145,6 +147,23 @@ export function buildUploadStep(
       const { dbUser } = await getEffectiveUser(session, user);
       if (!dbUser) throw new Error("User not found");
 
+      const rows = parseFileToRows(file.buffer, file.mimetype);
+      const existingData = (ctx.wizard.data as any) || {};
+      const isInitialUpload = !existingData.uploadedFileId;
+      const inheritedMapping =
+        isInitialUpload &&
+        existingData.columnMapping &&
+        Object.keys(existingData.columnMapping).length > 0
+          ? reconcileInheritedColumnMapping(
+              existingData.columnMapping,
+              Array.isArray(existingData.inheritedColumnHeaders)
+                ? existingData.inheritedColumnHeaders
+                : undefined,
+              rows,
+              existingData.hasHeaders ?? true,
+            )
+          : {};
+
       const customPath = `wizards/${ctx.wizardId}/${Date.now()}_${file.originalname}`;
       const uploadResult = await fileSystemService.upload({
         fileName: file.originalname,
@@ -167,13 +186,19 @@ export function buildUploadStep(
         fileSystemId: "private",
       });
 
-      const rows = parseFileToRows(file.buffer, file.mimetype);
       return {
         data: {
           fileName: file.originalname,
           columnCount: rows[0]?.length ?? 0,
           previewRows: rows.slice(0, 6),
           totalRows: rows.length,
+          ...(isInitialUpload && Object.keys(inheritedMapping).length > 0
+            ? {
+                columnMapping: inheritedMapping,
+                hasHeaders: existingData.hasHeaders ?? true,
+              }
+            : {}),
+          inheritedColumnHeaders: null,
         },
       };
     },
@@ -185,6 +210,7 @@ export function buildMapStep(
   feed: FeedWizard,
   name = "Map Columns",
   description = "Map file columns to fields",
+  requiredFieldGroups: RequiredFieldGroup[] = [],
 ): WizardStepHandler {
   return {
     id: "map",
@@ -201,7 +227,8 @@ export function buildMapStep(
       const mode = data.mode || "create";
       const mapped = mappedFieldIds(mapping);
       const required = requiredFieldIds(feed.getFields?.() ?? [], mode);
-      const complete = required.every((id) => mapped.has(id));
+      const complete = required.every((id) => mapped.has(id)) &&
+        missingMappingGroups(mapping, requiredFieldGroups).length === 0;
       if (complete) return "completed";
       return wizard.currentStep === "map" ? "in_progress" : "pending";
     },
@@ -215,6 +242,7 @@ export function buildMapStep(
         columnMapping: data.columnMapping ?? {},
         mode: data.mode ?? "create",
         hasHeaders: data.hasHeaders ?? true,
+        ...(requiredFieldGroups.length ? { requiredFieldGroups } : {}),
       };
     },
     submit: (ctx: WizardStepContext) => {
@@ -248,6 +276,8 @@ export function buildMapStep(
           `Required fields are not mapped: ${missing.join(", ")}.`,
         );
       }
+      const missingGroups = missingMappingGroups(columnMapping, requiredFieldGroups);
+      if (missingGroups.length) throw new Error(missingGroups.map(group => group.message).join(" "));
       return {
         data: {
           columnMapping,
@@ -357,14 +387,22 @@ export function buildProcessStep(
     component,
     getState: runStepState("process"),
     run: async (ctx: WizardStepContext) => {
-      await feed.processFeedData(ctx.wizardId, 100, (p) => {
+      const results = await feed.processFeedData(ctx.wizardId, 100, (p) => {
         const pct =
           p.total > 0
             ? Math.min(99, Math.round((p.processed / p.total) * 100))
             : 0;
-        void ctx.reportProgress(pct);
+        return ctx.reportProgress(pct);
       });
-      // processResults + wizard status persisted by the base method.
+      // processFeedData persists processResults, while the dispatcher owns
+      // top-level wizard status changes through WizardStepResult. Returning
+      // the status here prevents successfully processed feed wizards from
+      // remaining listed as drafts after they advance to Review, while
+      // preserving the failure-aware status used by feed implementations.
+      return {
+        status:
+          results.failureCount > 0 ? "completed_with_errors" : "completed",
+      };
     },
     getData: (ctx: WizardStepContext) => {
       const data = (ctx.wizard.data as any) || {};

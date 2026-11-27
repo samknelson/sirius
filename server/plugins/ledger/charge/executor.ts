@@ -24,6 +24,8 @@ export interface ChargePluginExecutionResult {
   executed: PluginExecutionSummary[];
   totalTransactions: LedgerTransaction[];
   notifications: LedgerNotification[];
+  /** Set when the ledger-entry write for the produced transactions failed (soft-fail). */
+  entryCreationError?: string;
 }
 
 /**
@@ -130,6 +132,7 @@ export async function executeChargePlugins(
   }
 
   // Create ledger entries for all transactions (soft-fail - don't throw on error)
+  let entryCreationError: string | undefined;
   if (totalTransactions.length > 0) {
     logger.info("About to create ledger entries for transactions", {
       service: "charge-plugin-executor",
@@ -143,13 +146,15 @@ export async function executeChargePlugins(
       })),
     });
     try {
-      await createLedgerEntries(totalTransactions);
+      const failedWrites = await createLedgerEntries(totalTransactions);
+      if (failedWrites) entryCreationError = `${failedWrites} ledger entries could not be created`;
       logger.info("Completed ledger entry creation for charge plugin transactions", {
         service: "charge-plugin-executor",
         count: totalTransactions.length,
       });
     } catch (error) {
       // Log error but don't throw - plugin failures should not block core functionality
+      entryCreationError = error instanceof Error ? error.message : String(error);
       logger.error("Error during ledger entry creation for charge plugin transactions", {
         service: "charge-plugin-executor",
         error: error instanceof Error ? error.message : String(error),
@@ -170,13 +175,15 @@ export async function executeChargePlugins(
     executed,
     totalTransactions,
     notifications,
+    entryCreationError,
   };
 }
 
 /**
  * Create ledger entries for transactions
  */
-async function createLedgerEntries(transactions: LedgerTransaction[]): Promise<void> {
+async function createLedgerEntries(transactions: LedgerTransaction[]): Promise<number> {
+  let failures = 0;
   for (const transaction of transactions) {
     try {
       // Find or create EA entry for this entity-account pair using storage layer
@@ -194,6 +201,7 @@ async function createLedgerEntries(transactions: LedgerTransaction[]): Promise<v
         eaId: ea.id,
         referenceType: transaction.referenceType || "charge_plugin",
         referenceId: transaction.referenceId,
+        date: transaction.transactionDate,
         statementYmd: transaction.statementYmd || dateToYmd(transaction.transactionDate),
         memo: transaction.memo !== undefined ? transaction.memo : transaction.description,
         data: transaction.metadata,
@@ -207,6 +215,7 @@ async function createLedgerEntries(transactions: LedgerTransaction[]): Promise<v
       });
 
     } catch (error) {
+      failures++;
       // Log error but don't throw - we want to continue processing other transactions
       logger.error("Failed to create ledger entry", {
         service: "charge-plugin-executor",
@@ -216,6 +225,7 @@ async function createLedgerEntries(transactions: LedgerTransaction[]): Promise<v
       // Don't throw - just log and continue
     }
   }
+  return failures;
 }
 
 /**

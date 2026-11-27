@@ -556,6 +556,7 @@ async function dispatchForConfig(
             blankFields: composed.blankRequired,
             source: `event-notifier:${plugin.id}`,
             tagIds,
+            sendKey: plugin.getSendKey?.(ctx, recipient, medium),
           });
         }
       } else if (plugin.getMessage) {

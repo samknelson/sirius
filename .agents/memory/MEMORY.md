@@ -170,3 +170,23 @@
 - [Plugin metadata projection](plugin-metadata-projection.md) — compound component requirements must survive both registry availability and serialized manifest adapters.
 - [Isolated source verification](isolated-source-verification.md) — temporary lint copies need their own initialized Git snapshot; inherited or unborn repositories invalidate the check.
 - [Component dependency declaration](component-dependency-declaration.md) — one top-level dependsOnComponents; hierarchy ≠ dependency; FK/raw SQL linted, Drizzle imports audit-only.
+- [Worker Comms Compliance purpose](worker-comms-compliance-purpose.md) — tagged-comm distribution tracking over multi-select worker populations, with new/existing bulk-message handoff.
+- [Bulk enqueue choices](bulk-enqueue-modal-choices.md) — all enqueue modals offer new/existing messages and optional templates; preserve a compliance message's captured report.
+- [Email consent placement](email-consent-placement.md) — manage saved-address opt-in from contact/worker Email tabs as well as Email Comms, with existing staff permissions.
+- [Compliance letter parity](compliance-letter-parity.md) — owner confirmed letter tokens must match the report's current rules, without adding due-date or aging logic.
+- White 500 on a page load — [sendFile/Set-Cookie race](spa-sendfile-headers-race.md) (guard headersSent) and its [sign-in symptom](signin-internal-server-error.md) (stale cookie; clear or incognito).
+- [Charge plugin stale-entry replacement](charge-plugin-stale-entry-replacement.md) — replace corrected entries via in-place UPDATE (executor insert is soft-fail); periodic idempotency key = config+worker+period, never wizard/row.
+- [Data-writing migrations must be shape-aware](data-migrations-shape-aware.md) — publish diff creates tables at FINAL shape; old INSERT backfills must probe columns and branch, else prod boot crash-loops.
+- [Publish diff drops dev-absent tables](publish-diff-drops-dev-absent-tables.md) — prod-only component tables must exist (empty) in dev or every Publish drops them from prod; one-shot migrations can't re-heal.
+- [Publish-diff CASCADE ordering](publish-diff-cascade-ordering.md) — publish SQL can DROP TABLE CASCADE before its FK's DROP CONSTRAINT → rollback loop; fix via two-step publish. Also: number new core migrations ABOVE migrations_version (baselines jump it).
+- [Policy fallback loader silent deny](policy-fallback-loader-silent-deny.md) — wrong optional-chained storage method in policy-context fallback map → "not found" 403 only for non-staff (admins bypass); download anchors save the JSON error as a file.
+- [Enabling a component in dev](component-enable-table-first.md) — create its tables via DDL first, then flip the `components` variable; drift gate refuses boot on missing component tables.
+- [Template Studio topics](template-studio-topics.md) — editor ownership, context/root declarations, real-record preview gates, seed supply, and existing library reuse.
+- [Build memory headroom](build-memory-headroom.md) — measure process-tree RSS against publishing RAM; a smaller build-only heap can help, but too small fails compilation.
+- [Offline mailing completion](offline-mail-download-completion.md) — downloading the mailing CSV must mark the bulk message sent; no separate Mark Sent step.
+- [Colliding core migration histories](colliding-core-migration-histories.md) — when two branches stamp different work at one version, renumber one lineage and replay missing prerequisite work before its first consumer.
+- [Legal benefit uploads](gbhet-legal-benefit-uploads.md) — require an eligibility column and default to configured Legal benefit, never default blank eligibility cells or guess by name.
+- [Alternate tax identity policy](alternate-tax-id-policy.md) — shared placeholders require correction; unmatched does not prove new; no automatic SSN-to-alternate reconciliation.
+- [Payment reconciliation ownership](payment-reconciliation-ownership.md) — one billing owner per save; inline reconciliation and saved-event consumption must not execute the same payment twice.
+- Import cycles — [storage scripts](storage-import-init-cycle.md), [storage↔plugins](storage-plugins-circular-import.md): prefer pure leaf imports.
+- [drizzle-orm 0.45 error wrapping](drizzle-045-error-wrapping.md) — upgrade deferred: wrapped errors hide `.code` from ~100 checks and leak params into messages; needs a central unwrap first.

@@ -200,8 +200,23 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
       );
 
       app.use(async (req, _res, next) => {
-        // The error page must remain reachable even with a valid Clerk cookie.
-        if (req.path === "/auth-error") return next();
+        // Only resolve/mutate the session for API requests. This middleware
+        // calls req.login()/req.logout(), which issue an async Set-Cookie via
+        // express-session. On document/static responses (the SPA shell served
+        // by the static/Vite handlers) that Set-Cookie races send()'s async fs.stat and
+        // throws ERR_HTTP_HEADERS_SENT from inside send's own stream, which
+        // Express surfaces to the user as a white "Internal Server Error" page
+        // on the login screen. The HTML shell needs no server-side session:
+        // Clerk's browser SDK handles auth and every protected read flows
+        // through /api/*, where the session is resolved on JSON responses that
+        // don't race static file sends. Skipping non-/api requests removes the race at
+        // its source rather than merely containing it downstream.
+        if (!req.path.startsWith("/api")) {
+          return next();
+        }
+
+        // (The /auth-error page is a document request, so the skip above
+        // already keeps it reachable even with a valid Clerk cookie.)
         // Passport may have rejected this serialized account before Clerk runs.
         // That is session restoration, not a fresh verified account refusal.
         const restoringApplicationSession = !!(req.session as any)?.passport?.user;
@@ -397,10 +412,9 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
 
           const contact = await storage.contacts.getContact(worker.contactId);
           if (!contact) {
-            logger.warn("Worker pre-verification failed: contact not found", {
-              workerId: worker.id,
-              contactId: worker.contactId,
-            });
+            // Do not log identifiers derived from the SSN lookup — keeps any
+            // SSN-tainted dataflow out of the logs entirely.
+            logger.warn("Worker pre-verification failed: contact not found");
             return res.status(404).json({
               message: "We could not verify your identity. Please contact your administrator.",
             });
@@ -412,7 +426,6 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
 
           if (!fnMatch || !lnMatch || !dobMatch) {
             logger.info("Worker pre-verification failed: field mismatch", {
-              workerId: worker.id,
               fnMatch,
               lnMatch,
               dobMatch,
@@ -428,9 +441,7 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
           if (existingIdentities) {
             const identities = await storage.authIdentities.getByUserId(existingIdentities.id);
             if (identities.some((i) => i.providerType === "clerk")) {
-              logger.info("Worker pre-verification blocked: already registered", {
-                workerId: worker.id,
-              });
+              logger.info("Worker pre-verification blocked: already registered");
               return res.status(409).json({
                 message: "This worker already has an account. Please use the Sign In button instead.",
               });
@@ -450,9 +461,7 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
             });
           });
 
-          logger.info("Worker pre-verification successful", {
-            workerId: worker.id,
-          });
+          logger.info("Worker pre-verification successful");
 
           res.json({
             success: true,
@@ -460,7 +469,11 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
             workerName: `${contact.given || ""} ${contact.family || ""}`.trim(),
           });
         } catch (error) {
-          logger.error("Worker pre-verification error", { error });
+          // Log only the error message — never the raw error/request objects,
+          // which could carry PII (SSN, DOB) from the verification payload.
+          logger.error("Worker pre-verification error", {
+            error: error instanceof Error ? error.message : String(error),
+          });
           res.status(500).json({ message: "An unexpected error occurred. Please try again." });
         }
       });
@@ -541,7 +554,6 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
                       verifiedAt: Date.now(),
                     };
                     logger.info("Inline re-verification successful", {
-                      workerId: worker.id,
                       clerkUserId: auth.userId,
                     });
                   } else {
@@ -740,7 +752,11 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
             },
           });
         } catch (error) {
-          logger.error("Worker registration completion error", { error });
+          // Log only the error message — never the raw error/request objects,
+          // which could carry PII (SSN, DOB) from the verification payload.
+          logger.error("Worker registration completion error", {
+            error: error instanceof Error ? error.message : String(error),
+          });
           if (isUserEmailConflict(error)) {
             return res.status(409).json({ message: "A user account with this email already exists. Please restart sign-in." });
           }

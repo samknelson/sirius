@@ -259,10 +259,16 @@ landing on a deployment branch is what causes the recurring merge conflicts.
 
 ## Gotchas
 
+- **Tax identifiers in worker uploads:** use the shared classifier/resolver on the
+  original SSN-column text, never the lossy SSN parser first. See
+  `docs/alternate-tax-ids.md` for normalization, placeholder rules and the
+  existing validation/IDs-editor correction workflow.
+
 -   **Facility Contact Sync**: Renaming a facility must go through `storage.facilities.updateContactName` to keep the facility and its associated contact in sync.
 -   **Wizard Access Control**: While `/wizards/:id` only requires authentication, the API endpoints enforce granular authorization.
 -   **T631 Facility Sync**: The `sitespecific-t631-facility-fetch` cron job is disabled by default and gated by the `sitespecific.t631.client` component. It only syncs `name` and `sirius_id` and does not delete local-only rows or write arbitrary `data` jsonb.
 -   **Component-owned plugin-config subsidiaries**: `plugin_configs_dispatch` (dispatch) and `plugin_configs_benefit_eligibility` (trust.benefits) are owned by their components' `schemaManifest` and created by schema-push on enable — they are NOT core tables. `plugin_configs_event_notifier` and the charge / dashboard / cron / wc_vendors subsidiaries stay core.
+-   **Bulk component tables must exist in DEV when Publish targets a bulk-enabled production (GBHET Replit deployment)**: Replit's Publish flow diffs the dev database against prod and applies the difference. If prod has the `bulk` component enabled and dev lacks the `bulk_*` tables, Publish DROPS them from prod and prod crash-loops on the drift gate. After any dev DB reset in such a repl, re-run `npx tsx scripts/oneoffs/create-bulk-tables-dev.ts` before publishing.
 -   **A component becoming schema-managing while already enabled**: the startup component-migration runner self-heals. If an enabled component gains a `schemaManifest`/migrations but has no `component_schema_state_<id>` variable yet (that variable is normally created by the enable flow), the runner initializes it via `enableComponentSchema` (idempotent for an already-present, drift-free table) instead of hard-failing boot. This is what lets already-enabled deployments pick up a newly component-owned table without a per-deployment baseline.
 
 ## Always restart the `Start application` workflow after server-side or shared changes
@@ -734,6 +740,25 @@ nested `max-w-7xl` is harmless inside the layout's container). New config
 pages can simply render their content directly and rely on the layout for
 width.
 
+# Security: accepted residual risks (Aug 2026 scan remediation)
+
+-   **`xlsx` (SheetJS)** — high advisories (prototype pollution, ReDoS)
+    with **no fixed version published**. Retained with mitigations:
+    spreadsheets are only parsed from staff-authenticated wizard/import
+    uploads (never anonymous input) and all upload routes enforce multer
+    file-size limits. Revisit if a fixed release or drop-in maintained
+    fork appears; replacing with `exceljs` would touch all wizard
+    import/export paths.
+-   **`vite`/`esbuild` (dev tooling)** — moderate advisory on the dev
+    server only; not part of the production bundle. The Vite 5→6 major
+    upgrade is deferred.
+-   **SAST `fs-express` flags on `server/services/quickstart.ts`** —
+    verified false positives: every user-supplied quickstart name goes
+    through `resolveQuickstartPath()` (strict `[a-zA-Z0-9_-]` allowlist
+    plus a post-resolve containment check inside `QUICKSTARTS_DIR`).
+-   Remaining `npm audit` moderates are transitive
+    (officeparser→file-type, @google-cloud/storage→uuid,
+    drizzle-kit→esbuild-kit) with no non-breaking fix path.
 ## A new plugin kind is a deliberate architectural decision
 
 A **plugin kind** is a category of pluggable implementation registered
@@ -844,7 +869,6 @@ kind):
 The step-by-step procedure, once the decision has been made and signed
 off, is in `server/plugins/_core/README.md` ("Introducing a brand-new
 plugin kind").
-
 # Where to read more
 
 -   **Architecture decisions** (YMD date convention, charge plugin

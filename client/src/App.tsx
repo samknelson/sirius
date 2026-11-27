@@ -50,6 +50,7 @@ const Reports = lazy(() => import("@/pages/reports"));
 const ReportType = lazy(() => import("@/pages/report-type"));
 const ContactExport = lazy(() => import("@/pages/contact-export"));
 const Workers = lazy(() => import("@/pages/workers"));
+const WorkerCommsCompliance = lazy(() => import("@/pages/worker-comms-compliance"));
 const WorkersAdd = lazy(() => import("@/pages/workers-add"));
 const WorkerView = lazy(() => import("@/pages/worker-view"));
 const WorkerName = lazy(() => import("@/pages/worker-name"));
@@ -328,6 +329,7 @@ const PaymentBatchDetailsPage = lazy(() => import("@/pages/ledger/payment-batch-
 const PaymentBatchEditPage = lazy(() => import("@/pages/ledger/payment-batch-edit"));
 const PaymentBatchPaymentsPage = lazy(() => import("@/pages/ledger/payment-batch-payments"));
 const PaymentBatchLogsPage = lazy(() => import("@/pages/ledger/payment-batch-logs"));
+const EmployerPaymentReviewPage = lazy(() => import("@/pages/ledger/employer-payment-review"));
 const SiteInformation = lazy(() => import("@/pages/site-information"));
 const TerminologyConfigPage = lazy(() => import("@/pages/config/terminology"));
 const PolicyView = lazy(() => import("@/pages/policy-view"));
@@ -474,6 +476,14 @@ function Router() {
         <ProtectedRoute permission="staff">
           <AuthenticatedLayout>
             <WorkersAdd />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/workers/comms-compliance">
+        <ProtectedRoute permission="staff" component="worker.comms_compliance">
+          <AuthenticatedLayout>
+            <WorkerCommsCompliance />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1296,6 +1306,14 @@ function Router() {
         <ProtectedRoute policy="staff" component="ledger">
           <AuthenticatedLayout>
             <PaymentView />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/ledger/employer-payment-review">
+        <ProtectedRoute policy="staff" component="ledger">
+          <AuthenticatedLayout>
+            <EmployerPaymentReviewPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

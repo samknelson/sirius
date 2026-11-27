@@ -9,6 +9,8 @@ import {
 } from "../../../shared/schema/bulk/schema";
 import { runInTransaction } from "../../storage/transaction-context";
 import { createBulkParticipantStorage } from "../../storage/bulk/participants";
+import { enqueueBulkRecipients } from "./enqueue-recipients";
+import { applyEnqueueTemplates, resolveEnqueueTemplates, BulkEnqueueError } from "../../services/bulk-enqueue-templates";
 import { deliverToContact, deliverToParticipant, resolveAddressForMedium } from "./deliver";
 import { storageLogger } from "../../logger";
 import { resolveContactLinks, resolveContactLinksForMany } from "../contact-links";
@@ -30,6 +32,8 @@ import "./token-roots";
 import { tokenContextRootNames } from "../../plugins/tokens/contexts";
 import { BULK_MESSAGE_TOKEN_CONTEXT } from "@shared/token-contexts";
 import { sanitizeAuthoredFields } from "../../delivery/sanitize-authored-fields";
+import { downloadMailCsv, MailCsvError } from "./mail-csv";
+import { assertWorkerCommsSelection, WorkerCommsError } from "../../services/worker-comms-compliance";
 
 /**
  * How many of a message's sends the studio previews against.
@@ -84,6 +88,37 @@ export function registerBulkMessageRoutes(
 ) {
   const rawParticipantStorage = createBulkParticipantStorage();
 
+  app.post("/api/bulk-messages/:id/mail-csv", requireAuth, requireAccess('bulk.edit'), async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const { getEffectiveUser } = await import("../masquerade");
+      const { dbUser } = await getEffectiveUser(req.session ?? {}, req.user);
+      if (!dbUser?.id) return res.status(401).json({ message: "User not authenticated" });
+      const mode = req.body?.mode === undefined ? "outstanding" : req.body.mode;
+      if (mode !== "outstanding" && mode !== "all") {
+        return res.status(400).json({ message: "Invalid mailing download mode. Choose outstanding or all." });
+      }
+      const output = await downloadMailCsv(storage, req.params.id, dbUser.id, mode);
+      if (output.noFile) return res.json({
+        noFile: true, message: output.message, recipientCount: 0,
+        blockedCount: output.blockedCount, missingAddressCount: output.missingAddressCount,
+      });
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      // Do not interpolate user-controlled message names into headers.
+      res.setHeader("Content-Disposition", 'attachment; filename="bulk-mail.csv"');
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("X-Recipient-Count", String(output.recipientCount));
+      res.setHeader("X-Missing-Address-Count", String(output.missingAddressCount));
+      res.setHeader("X-Blocked-Recipient-Count", String(output.blockedCount));
+      res.send(output.content);
+    } catch (error) {
+      const status = error instanceof MailCsvError ? error.status : 500;
+      res.status(status).json({
+        message: error instanceof MailCsvError ? error.message : "Unable to prepare the mailing CSV. Please try again.",
+      });
+    }
+  });
+
   app.get("/api/bulk-messages", requireAuth, requireAccess('bulk.edit'), async (req, res) => {
     try {
       const status = req.query.status as string | undefined;
@@ -122,11 +157,16 @@ export function registerBulkMessageRoutes(
       if (!Array.isArray(contactIds) || contactIds.length === 0 || !contactIds.every(c => typeof c === 'string' && c.length > 0)) {
         return res.status(400).json({ message: "contactIds must be a non-empty array of strings" });
       }
+      const existingMessageId: unknown = body.bulkMessageId;
+      if (existingMessageId !== undefined &&
+          (typeof existingMessageId !== 'string' || !existingMessageId.trim())) {
+        return res.status(400).json({ message: "bulkMessageId must be a non-empty string" });
+      }
 
       const requestedMedium = Array.isArray(body.medium) && body.medium.length > 0 ? body.medium : ['email'];
       const allowedMedia = ['sms', 'email', 'inapp', 'postal'];
       const filteredMedium = Array.from(new Set((requestedMedium as unknown[]).filter(m => typeof m === 'string' && allowedMedia.includes(m)))) as string[];
-      if (filteredMedium.length === 0) {
+      if (existingMessageId === undefined && filteredMedium.length === 0) {
         return res.status(400).json({ message: "At least one valid medium is required" });
       }
 
@@ -137,6 +177,19 @@ export function registerBulkMessageRoutes(
       const finalName = requestedName ?? autoName;
 
       const uniqueIds = Array.from(new Set(contactIds as string[]));
+      if (body.templateIds && Object.keys(body.templateIds).length) {
+        const { getEffectiveUser } = await import("../masquerade");
+        const { checkAccess } = await import("../../services/access-policy-evaluator");
+        const { dbUser } = await getEffectiveUser(req.session ?? {}, req.user);
+        if (!dbUser || !(await checkAccess("staff", dbUser)).granted) {
+          return res.status(403).json({ message: "Staff access is required to use letter templates" });
+        }
+      }
+      if ("reportSelection" in body) {
+        const { getEffectiveUser } = await import("../masquerade");
+        const { dbUser } = await getEffectiveUser(req.session ?? {}, req.user);
+        await assertWorkerCommsSelection(storage, dbUser, body.reportSelection, uniqueIds);
+      }
       const existingIds = await storage.contacts.getExistingIds(uniqueIds);
       const validContactIds = new Set(existingIds);
       const missingCount = uniqueIds.length - validContactIds.size;
@@ -146,6 +199,28 @@ export function registerBulkMessageRoutes(
           message: `${missingCount} of ${uniqueIds.length} supplied contactIds do not resolve to real contacts`,
           unresolvedContactIds: unresolvedIds.slice(0, 50),
           unresolvedCount: missingCount,
+        });
+      }
+
+      if (typeof existingMessageId === 'string') {
+        const result = await runInTransaction(async () => {
+          const bulkMessage = await storage.bulkMessages.getByIdForUpdate(existingMessageId);
+          if (!bulkMessage) return undefined;
+          const report = (bulkMessage.data as { complianceReport?: { employerByContact?: Record<string, string> } } | null)?.complianceReport;
+          if (report && uniqueIds.some(id => !report.employerByContact?.[id])) {
+            throw new BulkEnqueueError("Add new employer-report recipients from the Employer Compliance report so their letters have the correct context.", 409);
+          }
+          const templates = await resolveEnqueueTemplates(storage, body.templateIds, bulkMessage.medium);
+          await applyEnqueueTemplates(storage, bulkMessage, templates);
+          const counts = await enqueueBulkRecipients(rawParticipantStorage, bulkMessage, uniqueIds);
+          return { bulkMessage, ...counts };
+        });
+        if (!result) return res.status(404).json({ message: "Bulk message not found" });
+        return res.status(201).json({
+          ...result,
+          recipientsRequested: uniqueIds.length,
+          recipientsResolved: validContactIds.size,
+          recipientsMissing: missingCount,
         });
       }
 
@@ -159,7 +234,9 @@ export function registerBulkMessageRoutes(
       }
 
       const { created, participantsCreated } = await runInTransaction(async () => {
+        const templates = await resolveEnqueueTemplates(storage, body.templateIds, parsed.data.medium);
         const draft = await storage.bulkMessages.create(parsed.data);
+        await applyEnqueueTemplates(storage, draft, templates);
         let count = 0;
         // Iterate the original deduped order so participant insert order matches
         // the recipient order the caller supplied.
@@ -184,7 +261,9 @@ export function registerBulkMessageRoutes(
         recipientsMissing: missingCount,
       });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Failed to create bulk message from recipients";
+      if (error instanceof BulkEnqueueError) return res.status(error.status).json({ message: error.message });
+      if (error instanceof WorkerCommsError) return res.status(error.status).json({ message: error.message });
+      const message = error instanceof Error ? error.message : "Failed to enqueue bulk message recipients";
       return res.status(500).json({ message });
     }
   });
@@ -800,6 +879,9 @@ export function registerBulkMessageRoutes(
       if (inapp) templates.push(inapp.title || "", inapp.body || "", inapp.linkLabel || "");
       const postal = await storage.bulkMessagesPostal.getByBulkId(bulk.id);
       if (postal) templates.push(postal.description || "");
+      if (postal && typeof (postal.data as { body?: unknown } | null)?.body === "string") {
+        templates.push((postal.data as { body: string }).body);
+      }
 
       // Only cover expressions that parse + validate against the roots
       // bulk's context declares — the same list the editor offered;

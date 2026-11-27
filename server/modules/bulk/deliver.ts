@@ -105,7 +105,7 @@ export async function resolveAddress(
   return resolveAddressForMedium(storage, bulkMessage.medium[0], contactId);
 }
 
-async function resolveTagIdsForMedium(
+export async function resolveTagIdsForMedium(
   storage: IStorage,
   bulkData: unknown,
   medium: string,
@@ -136,10 +136,17 @@ export async function deliverToContact(
     return { success: false, error: "Bulk message not found", errorCode: "NOT_FOUND" };
   }
 
-  const tagIds = await resolveTagIdsForMedium(storage, bulkMessage.data, medium);
   const bulkData = (bulkMessage.data ?? {}) as Record<string, unknown>;
   const offline = bulkData.offline === true;
-  const seeds = bulkSendSeeds({ id: participantId, contactId, medium });
+  if (offline && medium === "postal") {
+    return {
+      success: false,
+      error: "Offline postal delivery uses Download mail CSV on the Deliver tab.",
+      errorCode: "MAIL_CSV_REQUIRED",
+    };
+  }
+  const tagIds = await resolveTagIdsForMedium(storage, bulkMessage.data, medium);
+  const seeds = bulkSendSeeds({ id: participantId, messageId, contactId, medium });
 
   switch (medium) {
     case "email":
@@ -179,6 +186,11 @@ export async function deliverToParticipant(
     userId,
     participantId,
   });
+
+  // An offline mailing export is not a failed individual send attempt.
+  if (result.errorCode === "MAIL_CSV_REQUIRED") {
+    return { ...result, participantId, alreadySent: false };
+  }
 
   if (result.commId) {
     await rawParticipantStorage.update(participantId, {

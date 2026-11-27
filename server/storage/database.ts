@@ -3,6 +3,7 @@ import { type VariableStorage, createVariableStorage, variableLoggingConfig } fr
 import { type SnapshotsStorage, createSnapshotsStorage, snapshotsLoggingConfig } from "./system/snapshots";
 import { type UserStorage, createUserStorage, userLoggingConfig } from "./users";
 import { type WorkerStorage, createWorkerStorage, workerLoggingConfig } from "./workers";
+import { createWorkerCommsComplianceStorage, type WorkerCommsComplianceStorage } from "./worker-comms-compliance";
 import { type EmployerStorage, createEmployerStorage, employerLoggingConfig } from "./employers/employers";
 import { type ContactsStorage, createContactsStorage, type AddressStorage, type PhoneNumberStorage, contactLoggingConfig, addressLoggingConfig, phoneNumberLoggingConfig } from "./contacts";
 import { type TrustBenefitStorage, createTrustBenefitStorage, trustBenefitLoggingConfig } from "./trust/benefits";
@@ -56,6 +57,10 @@ import {
   createWizardEmploymentStatusMappingStorage,
   wizardEmploymentStatusMappingLoggingConfig,
 } from "./wizard-employment-status-mappings";
+import {
+  createWizardWorkLocationMappingStorage,
+  type WizardWorkLocationMappingStorage,
+} from "./wizard-work-location-mappings";
 import {
   type FileStorage,
   createFileStorage,
@@ -127,6 +132,7 @@ import { type DispatchJobStorage, createDispatchJobStorage, dispatchJobLoggingCo
 import { type DispatchJobGroupStorage, createDispatchJobGroupStorage, dispatchJobGroupLoggingConfig } from "./dispatch/job-groups";
 import { type FacilityStorage, createFacilityStorage, facilityLoggingConfig } from "./facility/facilities";
 import { type GbhetPensionStorage, createGbhetPensionStorage } from "./sitespecific/gbhet/pension";
+import { type GbhetShiftsStorage, createGbhetShiftsStorage } from "./sitespecific/gbhet/shifts";
 import { type DispatchStorage, createDispatchStorage, dispatchLoggingConfig } from "./dispatch/dispatches";
 import { type DispatchJobFacilityStorage, createDispatchJobFacilityStorage, dispatchJobFacilityLoggingConfig } from "./dispatch/facility";
 import { type BtuCsgStorage, createBtuCsgStorage, btuCsgLoggingConfig } from "./sitespecific/btu/csg";
@@ -172,6 +178,7 @@ import { type LetterTemplateStorage, createLetterTemplateStorage, letterTemplate
 export interface IStorage extends ComponentStorage {
   memberStatusScan: MemberStatusScanStorage;
   processes: ProcessesStorage;
+  workerCommsCompliance: WorkerCommsComplianceStorage;
   variables: VariableStorage;
   users: UserStorage;
   workers: WorkerStorage;
@@ -189,6 +196,7 @@ export interface IStorage extends ComponentStorage {
   wizardFeedMappings: WizardFeedMappingStorage;
   wizardEmployerMonthly: WizardEmployerMonthlyStorage;
   wizardEmploymentStatusMappings: WizardEmploymentStatusMappingStorage;
+  wizardWorkLocationMappings: WizardWorkLocationMappingStorage;
   files: FileStorage;
   entityFiles: EntityFilesStorage;
   jobRuns: JobRunStorage;
@@ -261,6 +269,7 @@ export interface IStorage extends ComponentStorage {
   bulkTokens: BulkTokensStorage;
   facilities: FacilityStorage;
   gbhetPension: GbhetPensionStorage;
+  gbhetShifts: GbhetShiftsStorage;
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
   comm: CommStorage;
@@ -271,6 +280,7 @@ export interface DatabaseStorage extends ComponentStorage {}
 export class DatabaseStorage implements IStorage {
   memberStatusScan: MemberStatusScanStorage;
   processes: ProcessesStorage;
+  workerCommsCompliance: WorkerCommsComplianceStorage;
   variables: VariableStorage;
   users: UserStorage;
   workers: WorkerStorage;
@@ -288,6 +298,7 @@ export class DatabaseStorage implements IStorage {
   wizardFeedMappings: WizardFeedMappingStorage;
   wizardEmployerMonthly: WizardEmployerMonthlyStorage;
   wizardEmploymentStatusMappings: WizardEmploymentStatusMappingStorage;
+  wizardWorkLocationMappings: WizardWorkLocationMappingStorage;
   files: FileStorage;
   entityFiles: EntityFilesStorage;
   jobRuns: JobRunStorage;
@@ -360,6 +371,7 @@ export class DatabaseStorage implements IStorage {
   bulkTokens: BulkTokensStorage;
   facilities: FacilityStorage;
   gbhetPension: GbhetPensionStorage;
+  gbhetShifts: GbhetShiftsStorage;
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
   comm: CommStorage;
@@ -369,6 +381,7 @@ export class DatabaseStorage implements IStorage {
     this.memberStatusScan = createMemberStatusScanStorage();
     Object.assign(this, createComponentStorage());
     this.processes = createProcessesStorage();
+    this.workerCommsCompliance = createWorkerCommsComplianceStorage();
     this.variables = withStorageLogging(
       createVariableStorage(),
       variableLoggingConfig,
@@ -440,6 +453,7 @@ export class DatabaseStorage implements IStorage {
       createWizardEmploymentStatusMappingStorage(),
       wizardEmploymentStatusMappingLoggingConfig,
     );
+    this.wizardWorkLocationMappings = createWizardWorkLocationMappingStorage();
     this.files = withStorageLogging(createFileStorage(), fileLoggingConfig);
     this.entityFiles = withStorageLogging(
       createEntityFilesStorage(),
@@ -606,6 +620,7 @@ export class DatabaseStorage implements IStorage {
     this.bulkTokens = createBulkTokensStorage();
     this.facilities = withStorageLogging(createFacilityStorage(this.contacts), facilityLoggingConfig);
     this.gbhetPension = createGbhetPensionStorage();
+    this.gbhetShifts = createGbhetShiftsStorage();
     this.contactLinks = createContactLinkStorage();
     this.commTags = withStorageLogging(
       createCommTagsStorage({

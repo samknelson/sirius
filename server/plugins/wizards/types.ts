@@ -65,6 +65,8 @@ export interface WizardStepContext {
 }
 
 export interface WizardStepResult {
+  /** A successful run may open its next registered step without rerunning it. */
+  nextStep?: string;
   /**
    * Shallow-merged into the TOP LEVEL of `wizard.data` by the dispatcher.
    * Bulk row output must NOT go here — write it to `wizard_report_data`
@@ -82,6 +84,8 @@ export interface WizardStepResult {
  * plus this declaration alone.
  */
 export interface WizardStepHandler {
+  /** Serialize this step's submit and result persistence against the wizard row. */
+  serializeSubmit?: boolean;
   id: string;
   name: string;
   description?: string;
@@ -116,6 +120,13 @@ export interface WizardStepHandler {
   run?: (
     ctx: WizardStepContext,
   ) => Promise<WizardStepResult | void> | WizardStepResult | void;
+  /** Synchronous refusal BEFORE acknowledging a background run. */
+  beforeRun?: (ctx: WizardStepContext) => Promise<void>;
+  /** Optional terminal wizard status for a thrown run. */
+  failureStatus?: string;
+  /** Best-effort hook AFTER terminal status/progress/results have committed.
+   * Exceptions are logged separately and never change the run's outcome. */
+  afterRunPersisted?: (wizard: Wizard, outcome: "completed" | "failed") => Promise<void>;
   /**
    * Generic computed step output, read via GET .../dispatch/:stepId/data
    * and exported via .../export. When present the dispatcher calls it and
@@ -132,7 +143,7 @@ export interface WizardStepHandler {
    * Server-computed completion state, derived from the wizard row. When
    * omitted, the dispatcher derives a default from progress + currentStep.
    */
-  getState?: (wizard: Wizard) => WizardStepState;
+  getState?: (wizard: Wizard) => WizardStepState | Promise<WizardStepState>;
 }
 
 /**
@@ -236,6 +247,8 @@ export interface WizardPlugin extends BasePluginMetadata {
   prepareUpdate?: (
     ctx: WizardUpdateContext,
   ) => Promise<WizardUpdateResult> | WizardUpdateResult;
+  /** Restrict top-level PATCH fields for plugins with server-owned lifecycle. */
+  allowedRecordUpdates?: string[];
   steps: WizardStepHandler[];
 }
 

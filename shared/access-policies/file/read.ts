@@ -65,8 +65,14 @@ const policy = definePolicy({
         : { granted: false, reason: `No view access to ${contextId} files` };
     }
 
+    // Legacy uploads may store either a user id or a contact id.
+    // Check these only AFTER the entity-files authority above.
+    const uploadedBy = (file as any).uploadedBy;
+    if (uploadedBy && uploadedBy === ctx.user.id) {
+      return { granted: true, reason: 'File uploader' };
+    }
     const userContact = await ctx.getUserContact();
-    if (userContact && (file as any).uploadedBy === userContact.id) {
+    if (userContact && uploadedBy === userContact.id) {
       return { granted: true, reason: 'File uploader' };
     }
     

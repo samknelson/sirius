@@ -6,6 +6,7 @@ import { createServer, type Server } from "http";
 import { stringify } from "csv-stringify/sync";
 import multer from "multer";
 import { sql } from "drizzle-orm";
+import { ALTERNATE_TAX_ID } from "@shared/utils/worker-tax-identity";
 import { storage } from "./storage";
 import { pickFirstByAccountOrder, toChargeConfig } from "./plugins/ledger/charge/charge-config-resolution";
 import { insertWorkerSchema, type WorkerId, type ContactPostal, type PhoneNumber } from "@shared/schema";
@@ -78,7 +79,8 @@ import { registerBusinessCalendarRoutes } from "./modules/business-calendars";
 import { registerHelpRoutes } from "./modules/helps";
 import { registerBulkMessageRoutes } from "./modules/bulk/messages";
 import { registerEmployerComplianceRoutes } from "./modules/employer-compliance";
-import { registerEmployerRoutes } from "./modules/employers/employers";
+import { registerWorkerCommsComplianceRoutes } from "./modules/worker-comms-compliance";
+import { registerEmployerRoutes, registerEmployerLookupRoutes, registerEmployerCountsRoute } from "./modules/employers/employers";
 import { registerEmployerPolicyHistoryRoutes } from "./modules/employers/policy-history";
 import { registerWorkerBenefitsScanRoutes } from "./modules/worker-benefits-scan";
 import { registerWmbScanQueueRoutes } from "./modules/wmb-scan-queue";
@@ -486,6 +488,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Register employer compliance dashboard routes
   registerEmployerComplianceRoutes(app, requireAuth);
+  registerWorkerCommsComplianceRoutes(app, requireAuth);
 
   // Register worker steward assignments routes
 
@@ -540,7 +543,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // listing and the "all matching IDs" endpoint route through this single helper
   // so the two query interpretations cannot drift.
   const parseWorkersWithDetailsFilters = (query: Request['query']) => {
-    const search = typeof query.search === 'string' ? query.search : undefined;
+    const nameIdSearch = typeof query.nameIdSearch === 'string' ? query.nameIdSearch : undefined;
+    const contactSearch = typeof query.contactSearch === 'string' ? query.contactSearch : undefined;
     const sortOrderParam = query.sortOrder as string;
     const sortOrder: 'asc' | 'desc' = sortOrderParam === 'desc' ? 'desc' : 'asc';
     const sortByParam = query.sortBy as string;
@@ -562,7 +566,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     const representativeId = typeof query.representativeId === 'string' && query.representativeId !== 'all' ? query.representativeId : undefined;
 
     return {
-      search,
+      nameIdSearch,
+      contactSearch,
       sortOrder,
       sortBy,
       employerId,
@@ -643,7 +648,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // GET /api/workers/export - Export workers to CSV with filters
   app.get("/api/workers/export", requireAuth, requirePermission("staff"), async (req, res) => {
     try {
-      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const nameIdSearch = typeof req.query.nameIdSearch === 'string' ? req.query.nameIdSearch : undefined;
+      const contactSearch = typeof req.query.contactSearch === 'string' ? req.query.contactSearch : undefined;
       const sortOrderParam = req.query.sortOrder as string;
       const sortOrder = sortOrderParam === 'desc' ? 'desc' : 'asc';
       
@@ -662,7 +668,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       
       // Get all workers matching filters
       const workers = await storage.workers.getWorkersForExport({
-        search,
+        nameIdSearch,
+        contactSearch,
         sortOrder,
         employerId,
         employerTypeId,
@@ -810,6 +817,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     try {
       const file = (req as any).file;
       const typeId = typeof req.body.typeId === "string" ? req.body.typeId : null;
+      if (typeId === ALTERNATE_TAX_ID) return res.status(400).json({ message: "Alternate Tax IDs are not available for contact exports. Use another worker ID type." });
 
       if (!file) {
         return res.status(400).json({ message: "No file uploaded" });
@@ -1190,102 +1198,21 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerWorkerDeleteRoute(app, requireAuth, requirePermissionOrAdmin);
 
   // Employer routes (protected with authentication and permissions)
-  
-  // GET /api/my-employers - Get employers associated with current user's contact
-  // Returns employers where the user's contact is linked as an employer contact
-  // No permission required beyond auth - users only see their own associated employers
-  app.get("/api/my-employers", requireAuth, async (req, res) => {
-    try {
-      // Use getEffectiveUser to support masquerade
-      const user = (req as any).user;
-      const session = req.session as any;
-      const { dbUser } = await getEffectiveUser(session, user);
-      
-      if (!dbUser?.email) {
-        res.json([]);
-        return;
-      }
-      
-      // Find the contact matching the effective user's email
-      const contact = await storage.contacts?.getContactByEmail?.(dbUser.email);
-      if (!contact) {
-        res.json([]);
-        return;
-      }
-      
-      // Find all employer contacts for this contact
-      const employerContactRecords = await storage.employerContacts.listByContactId(contact.id);
-      
-      // Get unique employer IDs
-      const employerIds = Array.from(new Set(employerContactRecords.map(ec => ec.employerId)));
-      
-      // Fetch employer details
-      const employers = await Promise.all(
-        employerIds.map(id => storage.employers.getEmployer(id))
-      );
-      
-      // Filter out nulls and inactive employers, return minimal data
-      const activeEmployers = employers
-        .filter((emp): emp is NonNullable<typeof emp> => emp !== null && emp !== undefined && emp.isActive)
-        .map(emp => ({ id: emp.id, name: emp.name }));
-      
-      res.json(activeEmployers);
-    } catch (error) {
-      console.error("Failed to fetch user employers:", error);
-      res.status(500).json({ message: "Failed to fetch user employers" });
-    }
-  });
 
-  // GET /api/employers/lookup - Get employer names for dropdowns (all authenticated users)
-  // Returns minimal data (id + name) for use in dropdowns throughout the app
-  app.get("/api/employers/lookup", requireAuth, async (req, res) => {
-    try {
-      const allEmployers = await storage.employers.getAllEmployers();
-      // Return only active employers with minimal fields (id + name)
-      const lookup = allEmployers
-        .filter(emp => emp.isActive)
-        .map(emp => ({ id: emp.id, name: emp.name }));
-      res.json(lookup);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch employer lookup" });
-    }
-  });
+  // GET /api/my-employers and GET /api/employers/lookup - Handlers live in
+  // server/modules/employers/employers.ts; they enrich rows with companyName when
+  // the employer.company component is enabled. Must be registered HERE, before the
+  // legacy /api/employers/:id below, or Express captures "lookup" as :id.
+  registerEmployerLookupRoutes(app, requireAuth);
 
   // GET /api/employers - Handler moved to server/modules/employers.ts
   // (the modular handler additionally enriches each row with companyId/companyName
   // when the employer.company component is enabled)
 
-  // GET /api/employers/counts - Must be registered BEFORE /api/employers/:id so it
-  // isn't matched as :id="counts". Returns worker counts per employer and (when the
-  // trust.benefits component is enabled) latest-period worker counts per employer x benefit.
-  app.get("/api/employers/counts", requireAuth, requireAccess('staff'), async (_req, res) => {
-    try {
-      const { isComponentEnabled } = await import("./modules/components");
-
-      const workerCountRows = await storage.workerHours.getDistinctWorkerCountsByEmployer();
-      const workerCounts: Record<string, number> = {};
-      for (const row of workerCountRows) {
-        workerCounts[row.employerId] = row.workerCount;
-      }
-
-      const trustBenefitsEnabled = await isComponentEnabled("trust.benefits");
-      let benefitCounts: Record<string, Record<string, number>> | undefined;
-
-      if (trustBenefitsEnabled) {
-        const benefitCountRows = await storage.trust.wmb.getActiveBenefitWorkerCountsByEmployerLatestPeriod();
-        benefitCounts = {};
-        for (const row of benefitCountRows) {
-          if (!benefitCounts[row.employerId]) benefitCounts[row.employerId] = {};
-          benefitCounts[row.employerId][row.benefitId] = row.workerCount;
-        }
-      }
-
-      res.json({ workerCounts, benefitCounts });
-    } catch (error) {
-      console.error("Failed to fetch employer counts:", error);
-      res.status(500).json({ message: "Failed to fetch employer counts" });
-    }
-  });
+  // GET /api/employers/counts - modular handler lives in
+  // server/modules/employers/employers.ts; must be registered BEFORE the
+  // legacy /api/employers/:id below, or Express captures "counts" as :id.
+  registerEmployerCountsRoute(app, requireAuth, requireAccess);
 
   // GET /api/employers/contact-indicators - Must be registered BEFORE /api/employers/:id
   // so it isn't matched as :id="contact-indicators". Returns one indicator per contact

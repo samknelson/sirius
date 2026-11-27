@@ -1,7 +1,7 @@
 import { componentBrowserContributions } from "../generated/component-contributions";
 import { 
   Users, MapPin, Phone, Globe, List, UserCog, Puzzle, Package, Heart, BookOpen, 
-  Activity, Wallet, Settings, Key, KeyRound, FileText,
+  Activity, Wallet, Settings, Key, KeyRound, FileText, CreditCard,
   Building2, Clock, Zap, Server, MessageSquare, Calendar, GraduationCap, Truck, Network, School, Tag, RefreshCw, Radio, HelpCircle, FolderOpen, NotebookPen, Terminal, Power, Cloud, History, type LucideIcon
 } from "lucide-react";
 import type { ResolvedCatalogEntry } from "@shared/catalog";
@@ -141,6 +141,7 @@ export const configSections: NavSection[] = [
     icon: Wallet,
     items: [
       bespokeOptionsNavItem({ path: "/config/ledger/payment-types", optionsType: "ledger-payment-type", icon: Wallet, testId: "nav-ledger-payment-types", policy: "staff", requiresComponent: "ledger" }),
+      { path: "/ledger/employer-payment-review", label: "Employer Payment Review", icon: CreditCard, testId: "nav-ledger-employer-payment-review", policy: "staff", requiresComponent: "ledger" },
       { path: "/config/ledger/settings", label: "Settings", icon: Settings, testId: "nav-ledger-settings", permission: "admin" },
     ],
   },

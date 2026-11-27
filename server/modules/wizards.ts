@@ -9,6 +9,7 @@ import { enforcePluginGating } from "../plugins/_core";
 import { createUnifiedOptionsStorage } from "../storage/unified-options.js";
 import { fileSystemService } from "../services/files/index.js";
 import { validateAgainstSchema } from "../utils/json-schema-validator";
+import { previewCancellation, executeCancellation } from "./wizard-cancellation";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -248,7 +249,7 @@ export function registerWizardRoutes(
       // client can render steps generically and poll progress off this
       // same load route (no bespoke poll route).
       if (plugin) {
-        const manifest = wizardPluginRegistry.computeManifest(plugin, wizard);
+        const manifest = await wizardPluginRegistry.computeManifest(plugin, wizard);
         return res.json({ ...wizard, manifest });
       }
 
@@ -380,6 +381,19 @@ export function registerWizardRoutes(
       }
 
       const validatedData = insertWizardSchema.partial().parse(req.body);
+      const recordPlugin = wizardPluginRegistry.get(existing.type);
+      if (validatedData.type && validatedData.type !== existing.type &&
+          wizardPluginRegistry.get(validatedData.type)?.allowedRecordUpdates) {
+        return res.status(400).json({ message: "This upload type must be created through its own submission flow." });
+      }
+      if (recordPlugin?.allowedRecordUpdates) {
+        const forbidden = Object.keys(validatedData).filter(key => !recordPlugin.allowedRecordUpdates!.includes(key));
+        if (forbidden.length) return res.status(400).json({ message: `These upload fields are server-managed: ${forbidden.join(", ")}` });
+        if ("data" in validatedData &&
+            (!validatedData.data || typeof validatedData.data !== "object" || Array.isArray(validatedData.data))) {
+          return res.status(400).json({ message: "Upload settings must be an object." });
+        }
+      }
       
       if (validatedData.type) {
         if (!wizardPluginRegistry.get(validatedData.type)) {
@@ -496,6 +510,38 @@ export function registerWizardRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete wizard" });
+    }
+  });
+
+  // Admin-only: preview what cancelling a completed monthly wizard run would
+  // remove (hours rows, benefit rows, and the ledger charges tied to them).
+  app.get("/api/wizards/:id/cancellation-preview", requireAccess('admin'), async (req, res) => {
+    try {
+      const { preview, error } = await previewCancellation(req.params.id);
+      if (error) {
+        return res.status(error.status).json({ message: error.message });
+      }
+      res.json(preview);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to preview cancellation" });
+    }
+  });
+
+  // Admin-only: cancel a completed monthly wizard run. Deletes the hours and
+  // benefit rows the run wrote for its employer + period; the existing delete
+  // paths re-run the charge plugins, which reverse the ledger charges. Worker
+  // records are kept. The wizard is marked status=cancelled and cannot be
+  // cancelled twice.
+  app.post("/api/wizards/:id/cancel", requireAccess('admin'), async (req, res) => {
+    try {
+      const ctx = await buildContext(req as any);
+      const { result, error } = await executeCancellation(req.params.id, ctx.user?.id);
+      if (error) {
+        return res.status(error.status).json({ message: error.message });
+      }
+      res.json(result);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to cancel wizard run" });
     }
   });
 

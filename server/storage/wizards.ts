@@ -4,6 +4,16 @@ import { wizards, wizardReportData, wizardEmployerMonthly, type Wizard, type Ins
 import { eq, and, desc, or } from "drizzle-orm";
 import { type StorageLoggingConfig } from "./middleware/logging";
 import { db } from './db';
+
+// NOTE: Do NOT statically import from ../plugins/wizards here. The wizard
+// plugin registry (and the plugins it loads) import back into the storage
+// layer, and that circular import makes the esbuild production bundle fail
+// at boot ("Class extends value undefined"). Resolve the registry lazily
+// inside the async logging callbacks instead.
+async function getWizardDisplayName(type: string | undefined | null): Promise<string | undefined> {
+  const { wizardPluginRegistry } = await import("../plugins/wizards/registry");
+  return type ? wizardPluginRegistry.get(type)?.name : undefined;
+}
 import { runInTransaction } from './transaction-context';
 
 /**
@@ -11,19 +21,6 @@ import { runInTransaction } from './transaction-context';
  */
 export const validate = createNoopValidator<InsertWizard, Wizard>();
 
-/**
- * The wizard plugin registry, reached lazily. Importing it at the top of this
- * file points storage back up at the plugin layer and closes a module-init
- * cycle (`plugins/_core/registry` → gating → component cache → storage →
- * here → `plugins/wizards` → `_core` barrel, whose registry is still
- * initializing). Node's ESM loader survives it; Vite's SSR transform, used by
- * the test runner, resolves the half-built barrel to `undefined`. The only
- * uses are inside async log-description callbacks, so deferring costs nothing.
- */
-async function wizardRegistry() {
-  const { wizardPluginRegistry } = await import("../plugins/wizards");
-  return wizardPluginRegistry;
-}
 
 export interface MonthlyWizardCreateParams {
   wizard: InsertWizard;
@@ -33,6 +30,7 @@ export interface MonthlyWizardCreateParams {
 }
 
 export interface WizardStorage {
+  withLocked<T>(id: string, callback: (wizard: Wizard) => Promise<T>): Promise<T>;
   list(filters?: { type?: string; status?: string; entityId?: string }): Promise<Wizard[]>;
   listAll(): Promise<Pick<Wizard, 'id' | 'type' | 'data'>[]>;
   getById(id: string): Promise<Wizard | undefined>;
@@ -60,6 +58,13 @@ export interface WizardStorage {
 
 export function createWizardStorage(): WizardStorage {
   return {
+    async withLocked<T>(id: string, callback: (wizard: Wizard) => Promise<T>): Promise<T> {
+      return runInTransaction(async () => {
+        const [wizard] = await getClient().select().from(wizards).where(eq(wizards.id, id)).for("update");
+        if (!wizard) throw new Error("Upload not found");
+        return callback(wizard);
+      });
+    },
     async list(filters?: { type?: string; status?: string; entityId?: string }): Promise<Wizard[]> {
       const client = getClient();
       const conditions = [];
@@ -163,7 +168,7 @@ export function createWizardStorage(): WizardStorage {
             eq(wizardEmployerMonthly.year, year),
             eq(wizardEmployerMonthly.month, month),
             eq(wizards.type, type),
-            or(eq(wizards.status, 'completed'), eq(wizards.status, 'complete'))
+            or(eq(wizards.status, 'completed'), eq(wizards.status, 'completed_with_errors'), eq(wizards.status, 'complete'))
           )
         );
       return row?.wizard;
@@ -274,8 +279,7 @@ export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
       },
       getDescription: async (args, result) => {
         const wizard = result;
-        const wizardType = (await wizardRegistry()).get(wizard?.type);
-        const displayName = wizardType?.name || wizard?.type || 'Unknown wizard';
+        const displayName = (await getWizardDisplayName(wizard?.type)) || wizard?.type || 'Unknown wizard';
         const date = wizard?.date ? new Date(wizard.date).toISOString() : 'unknown date';
         return `${displayName}, ${date}`;
       },
@@ -291,8 +295,7 @@ export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
       },
       getDescription: async (args, result, beforeState) => {
         const wizard = result ?? beforeState;
-        const wizardType = (await wizardRegistry()).get(wizard?.type);
-        const displayName = wizardType?.name || wizard?.type || 'Unknown wizard';
+        const displayName = (await getWizardDisplayName(wizard?.type)) || wizard?.type || 'Unknown wizard';
         const date = wizard?.date ? new Date(wizard.date).toISOString() : 'unknown date';
         return `${displayName}, ${date}`;
       },
@@ -311,8 +314,7 @@ export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
       },
       getDescription: async (args, result, beforeState) => {
         const wizard = beforeState;
-        const wizardType = (await wizardRegistry()).get(wizard?.type);
-        const displayName = wizardType?.name || wizard?.type || 'Unknown wizard';
+        const displayName = (await getWizardDisplayName(wizard?.type)) || wizard?.type || 'Unknown wizard';
         const date = wizard?.date ? new Date(wizard.date).toISOString() : 'unknown date';
         return `${displayName}, ${date}`;
       },

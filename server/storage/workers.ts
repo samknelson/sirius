@@ -142,7 +142,8 @@ export interface PaginatedWorkersResult {
 }
 
 export interface WorkersExportParams {
-  search?: string;
+  nameIdSearch?: string;
+  contactSearch?: string;
   sortOrder?: 'asc' | 'desc';
   employerId?: string;
   employerTypeId?: string;
@@ -157,7 +158,8 @@ export interface WorkersExportParams {
 export interface WorkersPaginationParams {
   page?: number;
   pageSize?: number;
-  search?: string;
+  nameIdSearch?: string;
+  contactSearch?: string;
   sortField?: 'name' | 'email';
   sortBy?: 'lastName' | 'firstName' | 'employer';
   sortOrder?: 'asc' | 'desc';
@@ -269,18 +271,21 @@ export interface WorkerStorage {
   getMemberStatusCodesByIndustry(industryId: string, workerIdsList: string[]): Promise<Array<{ workerId: string; code: string }>>;
 }
 
-interface InternalSearchParams {
-  search?: string;
+export interface InternalSearchParams {
+  nameIdSearch?: string;
+  contactSearch?: string;
   sortOrder?: 'asc' | 'desc';
   sortBy?: 'lastName' | 'firstName' | 'employer';
   employerId?: string;
   employerTypeId?: string;
   bargainingUnitId?: string;
   benefitId?: string;
+  benefitIds?: string[];
   contactStatus?: string;
   hasMultipleEmployers?: boolean;
   jobTitle?: string;
   memberStatusId?: string;
+  memberStatusIds?: string[];
   representativeId?: string;
   page?: number;
   pageSize?: number;
@@ -321,11 +326,10 @@ function _buildContactStatusCondition(contactStatus: string | undefined) {
   }
 }
 
-async function _searchWorkers(params: InternalSearchParams): Promise<InternalSearchResult> {
-  const client = getClient();
-  const search = params.search?.trim() ?? '';
-  const sortOrder = params.sortOrder ?? 'asc';
-  const sortBy = params.sortBy ?? 'lastName';
+import { buildNameIdSearchCondition, buildContactSearchCondition } from "./worker-search-conditions";
+
+/** Shared population predicate, against workers w / contacts c. */
+export function buildWorkerPopulationCondition(params: InternalSearchParams, benefitWindow?: { fromMonth: string | null; throughMonth: string | null }) {
   const { employerId, employerTypeId, bargainingUnitId, benefitId, contactStatus, hasMultipleEmployers, jobTitle, memberStatusId, representativeId } = params;
 
   const now = new Date();
@@ -336,54 +340,9 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
   const bargainingUnitsEnabled = isComponentEnabledSync('bargainingunits');
   const politicalEnabled = isComponentEnabledSync('sitespecific.btu.political');
 
-  const searchCondition = (() => {
-    if (!search) return sql``;
-    const terms = search.toLowerCase().split(/\s+/).filter(t => t.length > 0);
-    if (terms.length === 0) return sql``;
-    const termConditions = terms.map(term => {
-      const pattern = `%${term}%`;
-      const digitsOnly = term.replace(/\D/g, '');
-      const phonePattern = digitsOnly.length >= 3 ? `%${digitsOnly}%` : null;
-      return sql`(
-        LOWER(c.display_name) LIKE ${pattern}
-        OR LOWER(c.email) LIKE ${pattern}
-        OR LOWER(c.given) LIKE ${pattern}
-        OR LOWER(c.family) LIKE ${pattern}
-        OR EXISTS (
-          SELECT 1 FROM worker_ids wid
-          INNER JOIN options_worker_id_type widt ON wid.type_id = widt.id
-          WHERE wid.worker_id = w.id
-            AND (widt.data->>'showOnLists')::boolean = true
-            AND LOWER(wid.value) LIKE ${pattern}
-        )
-        OR EXISTS (
-          SELECT 1 FROM contact_phone cp
-          WHERE cp.contact_id = c.id
-            AND cp.is_active = true
-            AND (
-              LOWER(cp.phone_number) LIKE ${pattern}
-              ${phonePattern ? sql`OR REGEXP_REPLACE(cp.phone_number, '[^0-9]', '', 'g') LIKE ${phonePattern}` : sql``}
-            )
-        )
-        OR EXISTS (
-          SELECT 1 FROM contact_postal cpo
-          WHERE cpo.contact_id = c.id
-            AND cpo.is_active = true
-            AND (
-              LOWER(cpo.street) LIKE ${pattern}
-              OR LOWER(cpo.city) LIKE ${pattern}
-              OR LOWER(cpo.state) LIKE ${pattern}
-              OR cpo.postal_code LIKE ${pattern}
-            )
-        )
-      )`;
-    });
-    let combined = termConditions[0];
-    for (let i = 1; i < termConditions.length; i++) {
-      combined = sql`${combined} AND ${termConditions[i]}`;
-    }
-    return sql`AND (${combined})`;
-  })();
+  const nameIdSearchCondition = buildNameIdSearchCondition(params.nameIdSearch);
+  const contactSearchCondition = buildContactSearchCondition(params.contactSearch);
+  const searchCondition = sql`${nameIdSearchCondition} ${contactSearchCondition}`;
 
   const employerCondition = employerId 
     ? sql`AND EXISTS (
@@ -405,13 +364,16 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
     ? sql`AND w.bargaining_unit_id = ${bargainingUnitId}`
     : sql``;
 
-  const benefitCondition = (benefitId && benefitsEnabled)
+  const selectedBenefits = params.benefitIds?.length ? params.benefitIds : benefitId ? [benefitId] : [];
+  const benefitCondition = (selectedBenefits.length && benefitsEnabled)
     ? sql`AND EXISTS (
         SELECT 1 FROM trust_wmb wmb
         WHERE wmb.worker_id = w.id
-        AND wmb.benefit_id = ${benefitId}
-        AND wmb.month = ${currentMonth}
-        AND wmb.year = ${currentYear}
+        AND wmb.benefit_id IN (${sql.join(selectedBenefits.map(id => sql`${id}`), sql`, `)})
+        ${benefitWindow ? sql`
+          ${benefitWindow.fromMonth ? sql`AND (wmb.year, wmb.month) >= (${Number(benefitWindow.fromMonth.slice(0, 4))}, ${Number(benefitWindow.fromMonth.slice(5, 7))})` : sql``}
+          ${benefitWindow.throughMonth ? sql`AND (wmb.year, wmb.month) <= (${Number(benefitWindow.throughMonth.slice(0, 4))}, ${Number(benefitWindow.throughMonth.slice(5, 7))})` : sql``}
+        ` : sql`AND wmb.month = ${currentMonth} AND wmb.year = ${currentYear}`}
       )`
     : sql``;
 
@@ -429,10 +391,13 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       )`
     : sql``;
 
-  const memberStatusCondition = memberStatusId
-    ? memberStatusId === 'none'
-      ? sql`AND NOT EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id)`
-      : sql`AND EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id AND wmd.ms_id = ${memberStatusId})`
+  const selectedStatuses = params.memberStatusIds?.length ? params.memberStatusIds : memberStatusId ? [memberStatusId] : [];
+  const memberStatusCondition = selectedStatuses.length
+    ? sql`AND (
+      ${selectedStatuses.includes('none') ? sql`NOT EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id)` : sql`false`}
+      OR EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id
+        AND wmd.ms_id IN (${sql.join(selectedStatuses.map(id => sql`${id}`), sql`, `)}))
+    )`
     : sql``;
 
   const representativeCondition = (representativeId && politicalEnabled)
@@ -443,7 +408,19 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       )`
     : sql``;
 
-  const allConditions = sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${benefitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${memberStatusCondition} ${representativeCondition}`;
+  return sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${benefitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${memberStatusCondition} ${representativeCondition}`;
+}
+
+async function _searchWorkers(params: InternalSearchParams): Promise<InternalSearchResult> {
+  const client = getClient();
+  const sortOrder = params.sortOrder ?? 'asc';
+  const sortBy = params.sortBy ?? 'lastName';
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+  const benefitsEnabled = isComponentEnabledSync('trust.benefits');
+  const bargainingUnitsEnabled = isComponentEnabledSync('bargainingunits');
+  const allConditions = buildWorkerPopulationCondition(params);
 
   const isPaginated = params.page !== undefined && params.pageSize !== undefined;
   let total: number | undefined;
@@ -699,7 +676,8 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       const pageSize = params.pageSize ?? 50;
 
       const { rows, total } = await _searchWorkers({
-        search: params.search,
+        nameIdSearch: params.nameIdSearch,
+        contactSearch: params.contactSearch,
         sortOrder: params.sortOrder,
         sortBy: params.sortBy,
         employerId: params.employerId,
@@ -726,7 +704,8 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
 
     async getWorkersForExport(params: WorkersExportParams): Promise<WorkerWithDetails[]> {
       const { rows } = await _searchWorkers({
-        search: params.search,
+        nameIdSearch: params.nameIdSearch,
+        contactSearch: params.contactSearch,
         sortOrder: params.sortOrder,
         employerId: params.employerId,
         employerTypeId: params.employerTypeId,
@@ -742,7 +721,8 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
 
     async getAllMatchingContactIds(params: Omit<WorkersPaginationParams, 'page' | 'pageSize' | 'sortField'>): Promise<string[]> {
       const { rows } = await _searchWorkers({
-        search: params.search,
+        nameIdSearch: params.nameIdSearch,
+        contactSearch: params.contactSearch,
         sortOrder: params.sortOrder,
         sortBy: params.sortBy,
         employerId: params.employerId,

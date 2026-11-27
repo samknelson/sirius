@@ -112,3 +112,64 @@ mtime_ms = 1794398044975
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/3dbdde7e-0110-493b-957c-59a1ed593641/9cca4dae-35a6-4f28-9415-1de608e2afdf"
 storage_version_token = "1794398054562052"
 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+id = "VzSJuf7rPOFZRNff6EQEn"
+uri = "file://exports/wizard-plugin-framework-spike.pdf"
+type = "pdf"
+title = "Wizard plugin framework spike — plan"
+logical_id = "bd4c7cd6-99d3-4a45-8dba-86abab81899c"
+
+[[outputs]]
+id = "ZE_-V80Z_YTxIXNtoQVJw"
+uri = "file://attached_assets/statement-period-letter-template.html"
+type = "html"
+title = "Corrected statement letter HTML"
+description = "All 11 token expressions validated against the real Bulk message vocabulary, including employer name and recipient address fields. Set the saved template’s Token contexts to Bulk message before using this report-linked version."
+logical_id = "be2110fe-f4ea-4624-ab08-20f5e91df1f9"
+content_hash = "sha256:f8ae778629d846daf420944982e43bdfc4301a392500bdb62fe5026c43c875b6"
+size = 6463
+mtime_ms = 1791906782659
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/be2110fe-f4ea-4624-ab08-20f5e91df1f9/654e23b1-f0db-42f2-8fca-d4020d9f22f7"
+storage_version_token = "1791907106943804"
+content_type = "text/html"
+
+[[outputs]]
+id = "A4C4YnvTvOIQxqiCI6rjW"
+uri = "file://generated-artifacts/worker-comms-compliance-1140796ab763.zip"
+type = "unspecified"
+title = "Worker Comms Compliance — Source & Merge Guide"
+description = "Merge-ready source package: 22 feature/integration files, scoped Git patch, original shared-file baselines, tests, compatibility tools, and step-by-step instructions. Includes benefit-history filters; excludes application data and credentials."
+logical_id = "4d20973a-b62b-48f1-a3b6-c87a0dead40f"
+content_hash = "sha256:e1452a5c4955c5815c68f6c73d7a896b0d7f782662f37af9eb168bec3ed57735"
+size = 248999
+mtime_ms = 1792165809469
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/4d20973a-b62b-48f1-a3b6-c87a0dead40f/f10755fe-1909-46d3-a1c2-de8c24223e4e"
+storage_version_token = "1792165904597889"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "k_h2K2wCh3gBPmwlLSQn8"
+uri = "file://generated-artifacts/employer-manual/legal-upload-employer-guide-draft.docx"
+type = "word_document"
+title = "Employer Training Manual — Updated Editable Word Draft"
+description = "Editable version of the updated illustrated employer manual, including the Someone else will pay workflow."
+logical_id = "566acead-808a-4c3a-9de1-16dd57f5e6b5"
+content_hash = "sha256:c98e8c049c03bd4c634f1eb02c5f44d46c29ae8d6096e39777cb8b94aa6c57a6"
+size = 1491104
+mtime_ms = 1795097840530
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/566acead-808a-4c3a-9de1-16dd57f5e6b5/19d27c70-64d0-4cd7-8ebe-72452aa494a9"
+storage_version_token = "1795097881369810"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "wSQDa34egXEGeUHlrpykI"
+uri = "file://generated-artifacts/employer-manual/legal-upload-employer-guide-draft.pdf"
+type = "pdf"
+title = "Employer Training Manual — Updated PDF Draft"
+description = "Updated November 19: includes payment choices, selecting or entering another payer, optional contact saving, email opt-in, notification status and numbered screenshots."
+logical_id = "8cd9cc32-7be8-4fae-87cb-c25cecb315e5"
+content_hash = "sha256:b80e9d42171be53d5ddfe34e296e26e906fc3e81d6dc3f9883b5c1bdd51f3904"
+size = 1476540
+mtime_ms = 1795097847042
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/8cd9cc32-7be8-4fae-87cb-c25cecb315e5/93f3410e-a5ca-47f9-8af6-868ab79b43ff"
+storage_version_token = "1795097880707856"
+content_type = "application/pdf"

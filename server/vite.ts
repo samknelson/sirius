@@ -1,10 +1,9 @@
-import express, { type Express } from "express";
+import express, { type Express, type NextFunction, type Response } from "express";
 import fs from "fs";
 import path from "path";
 import { type Server } from "http";
 import { nanoid } from "nanoid";
 import { componentDocumentPolicy } from "./services/component/document-policy";
-import { redactSensitiveUrlQuery } from "./utils/redact-url-query";
 import { classifySystemServicePath } from "@shared/system-service-roles";
 import { developmentAssets } from "./development-assets";
 
@@ -31,6 +30,31 @@ export function log(message: string, source = "express") {
   });
 
   console.log(`${formattedTime} [${source}] ${message}`);
+}
+
+/** Finish the dev SPA response without setting headers after an async transform. */
+export async function sendDevHtml(
+  res: Response,
+  next: NextFunction,
+  render: () => Promise<string>,
+  fixStacktrace: (error: Error) => void,
+): Promise<void> {
+  if (res.headersSent || res.writableEnded) return;
+
+  // Session middleware can flush headers during render. Set the HTML headers
+  // before the first await; after that, only the body needs to be written.
+  res.status(200).type("html");
+  try {
+    const page = await render();
+    if (!res.writableEnded) res.end(page);
+  } catch (error) {
+    fixStacktrace(error as Error);
+    if (res.headersSent) {
+      if (!res.writableEnded) res.end();
+      return;
+    }
+    next(error);
+  }
 }
 
 export async function setupVite(app: Express, server: Server) {
@@ -81,8 +105,7 @@ export async function setupVite(app: Express, server: Server) {
   app.use(vite.middlewares);
   app.use("*", async (req, res, next) => {
     const url = req.originalUrl;
-
-    try {
+    await sendDevHtml(res, next, async () => {
       const clientTemplate = path.resolve(
         import.meta.dirname,
         "..",
@@ -96,12 +119,8 @@ export async function setupVite(app: Express, server: Server) {
         `src="/src/main.tsx"`,
         `src="/src/main.tsx?v=${nanoid()}"`,
       );
-      const page = await vite.transformIndexHtml(url, template);
-      res.status(200).set({ "Content-Type": "text/html" }).end(page);
-    } catch (e) {
-      vite.ssrFixStacktrace(e as Error);
-      next(e);
-    }
+      return vite.transformIndexHtml(url, template);
+    }, (error) => vite.ssrFixStacktrace(error));
   });
 }
 
@@ -116,37 +135,43 @@ export function serveStatic(app: Express) {
   }
 
   installUnmatchedApiHandler(app);
-  app.use(express.static(distPath));
+  // `index: false` is critical. By default express.static serves index.html
+  // for `GET /` (and any directory) through the `send` library — the exact racy
+  // async-fs path described below. The login screen IS `/`, so with the default
+  // index option the shell is served by express.static and NEVER reaches the
+  // synchronous buffer handler further down, which is why the white "Internal
+  // Server Error" persisted even after the catch-all stopped using sendFile.
+  // Turning off the automatic index makes every HTML-shell request fall through
+  // to the safe synchronous handler below; express.static now only serves real,
+  // named asset files (JS/CSS/images).
+  app.use(express.static(distPath, { index: false }));
 
-  // fall through to index.html if the file doesn't exist
+  // Preload the SPA shell ONCE at boot so the catch-all can serve it with a
+  // synchronous res.send(buffer) instead of res.sendFile.
+  //
+  // Why this matters (the white "Internal Server Error" on the login screen):
+  // res.sendFile() / express.static stream the file via the `send` library,
+  // which sets the response headers (Content-Type, ETag, ...) from INSIDE an
+  // async fs.stat callback. On an authenticated request the session/auth layer
+  // flushes an async Set-Cookie; if those headers land first, send's later
+  // setHeader call throws ERR_HTTP_HEADERS_SENT *synchronously inside the native
+  // fs callback*. That throw cannot be caught by the Express error handler or by
+  // sendFile's own error callback, so Express renders it as a plain white
+  // "Internal Server Error" page. Serving a preloaded buffer sets all headers
+  // synchronously in one tick (guarded by headersSent), leaving no async fs
+  // window for the Set-Cookie to race into — it removes the crash at its source.
   const indexHtml = path.resolve(distPath, "index.html");
-  app.use("*", (req, res) => {
-    // An async Set-Cookie (session persistence on an authenticated request)
-    // can flush the response headers while res.sendFile() is still doing its
-    // async fs.stat. When send() then goes to write headers it throws
-    // ERR_HTTP_HEADERS_SENT from inside its own stream — bypassing the Express
-    // error handler and surfacing to the user as a white "Internal Server
-    // Error" page. Guard before sending, and pass a callback so any streaming
-    // error is handled cleanly instead of crashing the response.
+  if (!fs.existsSync(indexHtml)) {
+    throw new Error(
+      `Could not find ${indexHtml}, make sure to build the client first`,
+    );
+  }
+  const indexHtmlBuffer = fs.readFileSync(indexHtml);
+
+  app.use("*", (_req, res) => {
     if (res.headersSent) {
       return;
     }
-    res.sendFile(indexHtml, (err) => {
-      if (!err) return;
-      const code = (err as NodeJS.ErrnoException & { status?: number }).code;
-      log(
-        `index.html send failed: ${req.method} ${redactSensitiveUrlQuery(req.originalUrl)} headersSent=${res.headersSent} code=${code ?? "unknown"}`,
-        "static",
-      );
-      if (res.headersSent) {
-        try {
-          res.end();
-        } catch {
-          // socket already torn down — nothing more to do
-        }
-      } else {
-        res.status((err as NodeJS.ErrnoException & { status?: number }).status ?? 500).end();
-      }
-    });
+    res.type("html").send(indexHtmlBuffer);
   });
 }

@@ -141,4 +141,5 @@ import "./plugins/gbheHourlyCharge";
 import "./plugins/gbhetPensionSlaHourly";
 import "./plugins/paymentSimpleAllocation";
 import "./plugins/btuDuesAllocation";
+import "./plugins/gbheLocal26DuesAllocation";
 import "./plugins/sitespecific-bao-echp";
