@@ -546,15 +546,9 @@ export default function ContractChatPage() {
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-7 md:px-8 md:pt-10">
         <header className="mb-7 flex flex-col justify-between gap-5 border-b border-border/80 pb-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
-            <p className="mb-3 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-              <span className="h-2 w-2 rounded-full bg-primary" /> Sirius · Agreement guide
-            </p>
             <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-[2.65rem]">
               Know what the agreement says.
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground md:text-base">
-              Ask a question in plain language. Answers point back to the agreement; they are not a replacement for reading it or getting union advice.
-            </p>
           </div>
         </header>
 
