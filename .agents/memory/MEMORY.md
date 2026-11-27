@@ -190,3 +190,4 @@
 - [Payment reconciliation ownership](payment-reconciliation-ownership.md) — one billing owner per save; inline reconciliation and saved-event consumption must not execute the same payment twice.
 - Import cycles — [storage scripts](storage-import-init-cycle.md), [storage↔plugins](storage-plugins-circular-import.md): prefer pure leaf imports.
 - [drizzle-orm 0.45 error wrapping](drizzle-045-error-wrapping.md) — upgrade deferred: wrapped errors hide `.code` from ~100 checks and leak params into messages; needs a central unwrap first.
+- [GBHET removability scope](gbhet-removability-scope.md) — preserve umbrella plus Legal, Pension, and Shifts; all four may be removed together, with no site-specific coupling in retained code.
