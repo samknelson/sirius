@@ -1,4 +1,3 @@
-import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import { logger } from "../logger";
@@ -2170,25 +2169,26 @@ export function createLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchA
 
     async assignPayment(batchId: string, paymentId: string): Promise<AssignPaymentResult> {
       const client = getClient();
-      try {
-        const [assignment] = await client
-          .insert(ledgerPaymentBatchAssignments)
-          .values({ batchId, paymentId })
-          .returning();
+      const [assignment] = await client
+        .insert(ledgerPaymentBatchAssignments)
+        .values({ batchId, paymentId })
+        // A caught unique violation would still abort the caller's transaction.
+        .onConflictDoNothing({ target: ledgerPaymentBatchAssignments.paymentId })
+        .returning();
+      if (assignment) {
         return { kind: "created", assignment };
-      } catch (insertErr) {
-        const code = getDatabaseError(insertErr)?.code;
-        if (code === "23505") {
-          const [existingAssignment] = await client
-            .select()
-            .from(ledgerPaymentBatchAssignments)
-            .where(eq(ledgerPaymentBatchAssignments.paymentId, paymentId));
-          if (existingAssignment) {
-            return { kind: "conflict", assignment: existingAssignment };
-          }
-        }
-        throw insertErr;
       }
+
+      // Keep this a separate statement: at READ COMMITTED it gets a fresh
+      // snapshot and can see the concurrent winner the insert waited for.
+      const [existingAssignment] = await client
+        .select()
+        .from(ledgerPaymentBatchAssignments)
+        .where(eq(ledgerPaymentBatchAssignments.paymentId, paymentId));
+      if (existingAssignment) {
+        return { kind: "conflict", assignment: existingAssignment };
+      }
+      throw new Error("Conflicting payment batch assignment no longer exists");
     },
 
     async unassign(batchId: string, paymentId: string): Promise<boolean> {
