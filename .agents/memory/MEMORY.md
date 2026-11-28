@@ -1,3 +1,4 @@
+- [Working review documents](working-review-documents.md) — cleanup reports stay outside Git; deliver full text and never equate isolated scratch files with main-workspace delivery.
 - [Component-owned guidance](component-owned-guidance.md) — feature-specific decisions move with their removable owner; read its local memory before editing.
 - [Contract Chat direction](contract-chat-direction.md) — thin vendor-neutral wrapper for contract-specific chat; Foray is the first provider, not the only intended one.
 - [Build tool peer resolution](build-tool-peer-resolution.md) — coordinated peer upgrades, stale lockfile conflicts, and clean-install verification during package security-block recovery.
