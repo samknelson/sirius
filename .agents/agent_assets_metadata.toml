@@ -189,3 +189,17 @@ mtime_ms = 1795796054884
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/22d2c544-9a40-43ae-b689-c8c31944ce52/f4dde510-1de7-401c-afd4-7cea8ba24b6f"
 storage_version_token = "1795796244165203"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "YcbySZmVq8EzYioVGLZnI"
+uri = "file://scratch/reviews/gbhet-cross-site-review.md"
+type = "text"
+title = "Full GBHET cross-site review — recreated report"
+description = "Complete report comparing main immediately before the November 27 GBHET merge with the November 28 starting HEAD. Includes three shared-code risks, architectural and storage changes, source references, and verification limitations."
+logical_id = "a987f309-9d54-4c7c-a9fa-3c84c669ab69"
+content_hash = "sha256:8017f47de381837afb9f388aeb77653ea6c59ed6f3634959c3741fc6fb49b2d2"
+size = 24244
+mtime_ms = 1795867518034
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/a987f309-9d54-4c7c-a9fa-3c84c669ab69/04fa1b96-62d4-418b-bf66-d77ed503816f"
+storage_version_token = "1795867565258453"
+content_type = "text/markdown"

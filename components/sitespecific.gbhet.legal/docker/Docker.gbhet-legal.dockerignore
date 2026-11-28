@@ -26,6 +26,7 @@ generated-icon.png
 
 # Large / non-build assets and generated material
 attached_assets
+/scratch/
 /generated-artifacts/
 /exports/
 /screenshots/

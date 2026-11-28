@@ -161,6 +161,18 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     output path, including on failure. Temporary storage is not durable
     archival storage. Do not recreate root `generated-artifacts/`, `exports/`,
     or `screenshots/`.
+-   **Retained working documents**: user-requested cleanup reviews and other
+    non-product working documents belong in visible `scratch/` (reviews in
+    `scratch/reviews/`), excluded from Git, publishing and Docker contexts.
+    This is an explicit exception to the disposable-output rule above.
+    Post-merge setup creates the directory without clearing its contents.
+    It is local working storage, not a backup or protection from environment
+    loss. Never import application code/assets from it or force-add its
+    contents to Git, including encoded or embedded copies. Ignored files in
+    an isolated task workspace do not automatically transfer to the main
+    workspace on merge: name the workspace actually verified, deliver the
+    complete review report in the final response plus an attachment, and
+    never claim a main-workspace copy exists without reading it there.
 -   **Maintained documentation and assets**: deliberately retained documentation
     belongs in `docs/`; application assets belong in the source locations
     above. These are maintained inputs, not disposable output.

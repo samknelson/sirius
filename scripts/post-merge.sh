@@ -11,6 +11,10 @@
 # Idempotent and non-interactive. Stdin is closed by the runner.
 set -euo pipefail
 
+# Retained local working documents, not tracked or transferred by Git.
+# Directory creation is safe to repeat and must never clear existing contents.
+mkdir -p scratch/reviews
+
 # Serialize dependency replacement across setup invocations.
 mkdir -p .cache
 exec 9>.cache/post-merge-install.lock
