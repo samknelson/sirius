@@ -12,7 +12,7 @@ vi.mock("../../server/storage/system/entity-metadata", () => ({
 import { contacts, workers } from "../../shared/schema";
 import { ALTERNATE_TAX_ID } from "../../shared/utils/worker-tax-identity";
 import { db } from "../../server/storage/db";
-import { ensureAlternateTaxIdType } from "../../server/storage/workers/tax-identity";
+import alternateTaxIdTypeMigration from "../../scripts/migrate/core/1136_alternate_tax_id_type";
 import { createWorkerIdStorage, workerIdLoggingConfig } from "../../server/storage/workers/ids";
 import { withStorageLogging } from "../../server/storage/middleware/logging";
 import { redactSensitiveData } from "../../server/utils/response-redaction";
@@ -21,7 +21,7 @@ import * as XLSX from "xlsx";
 const canary = `T${randomUUID()}`, secondCanary = `T${randomUUID()}`;
 let contactId: string, workerId: string;
 beforeAll(async () => {
-  await ensureAlternateTaxIdType();
+  await alternateTaxIdTypeMigration.up();
   const [contact] = await db.insert(contacts).values({ displayName: "Tax identity privacy test" }).returning();
   contactId = contact.id;
   const [worker] = await db.insert(workers).values({ contactId }).returning();

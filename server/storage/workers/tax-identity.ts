@@ -1,11 +1,11 @@
-import { eq, or, sql } from "drizzle-orm";
-import { optionsWorkerIdType, type Worker } from "@shared/schema";
-import { ALTERNATE_TAX_ID, ALTERNATE_TAX_NAME, classifyTaxIdentity, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
+import { sql } from "drizzle-orm";
+import { type Worker } from "@shared/schema";
+import { ALTERNATE_TAX_ID, classifyTaxIdentity, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
 import { getClient, runInTransaction, runWithTransaction } from "../transaction-context";
 import { setTimeout } from "node:timers/promises";
 import { validateSSN } from "@shared/utils/ssn";
 
-/** Bounded waits: neither an import nor startup should hang behind a claimant. */
+/** Bounded waits: an import should not hang behind another claimant. */
 async function lockIdentity(key: string): Promise<void> {
   for (let attempt = 0; attempt < 50; attempt++) {
     const result = await getClient().execute(sql`SELECT pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) AS acquired`);
@@ -13,28 +13,6 @@ async function lockIdentity(key: string): Promise<void> {
     await setTimeout(100);
   }
   throw new TaxIdentityReviewError("Another import is using this identity. Wait briefly, then validate and retry.");
-}
-
-/** Provision under the startup bring-up lock; unique id/key handles other boots.
- * A same-name unrelated type is not silently adopted (values could mean anything).
- */
-export async function ensureAlternateTaxIdType(): Promise<void> {
-  await runInTransaction(async () => {
-    const client = getClient();
-    await lockIdentity("alternate-tax-type");
-    const candidates = await client.select().from(optionsWorkerIdType).where(or(
-      eq(optionsWorkerIdType.id, ALTERNATE_TAX_ID),
-      eq(optionsWorkerIdType.siriusId, ALTERNATE_TAX_ID),
-      sql`lower(trim(${optionsWorkerIdType.name})) = lower(${ALTERNATE_TAX_NAME})`,
-    ));
-    if (candidates.some(row => row.id !== ALTERNATE_TAX_ID || row.siriusId !== ALTERNATE_TAX_ID
-      || row.name !== ALTERNATE_TAX_NAME || row.validator != null)) {
-      throw new Error("Alternate Tax ID type conflicts with an existing definition. Resolve worker ID type configuration before startup.");
-    }
-    await client.insert(optionsWorkerIdType).values({
-      id: ALTERNATE_TAX_ID, siriusId: ALTERNATE_TAX_ID, name: ALTERNATE_TAX_NAME, data: { showOnLists: false },
-    }).onConflictDoNothing();
-  });
 }
 
 export interface TaxIdentityReader {

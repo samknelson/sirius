@@ -1,8 +1,8 @@
 import { createNoopValidator } from '../utils/validation';
 import { getClient, runInTransaction } from '../transaction-context';
-import { ALTERNATE_TAX_ID, normalizeAlternateTaxId, redactTaxIdRecord, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
+import { ALTERNATE_TAX_ID, ALTERNATE_TAX_NAME, normalizeAlternateTaxId, redactTaxIdRecord, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
 import { workers, workerIds, optionsWorkerIdType, type WorkerId, type InsertWorkerId } from "@shared/schema";
-import { eq, and, inArray, ne, sql } from "drizzle-orm";
+import { eq, and, inArray, ne, isNull, sql } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../middleware/logging";
 import { identityRead, invalidateIdentityReads, lockWorkerIdentities, withLockedIdentityReads } from "./identity-read-scope";
 
@@ -10,6 +10,22 @@ import { identityRead, invalidateIdentityReads, lockWorkerIdentities, withLocked
  * Stub validator - add validation logic here when needed
  */
 export const validate = createNoopValidator();
+
+/** Read-only feature prerequisite. Missing reference data is never repaired
+ * during a request or boot; provisioning belongs to core migration 1136.
+ */
+async function requireAlternateTaxIdType(): Promise<void> {
+  const rows = await identityRead(["alternate-tax-id-type"], () => getClient()
+    .select({ id: optionsWorkerIdType.id }).from(optionsWorkerIdType).where(and(
+      eq(optionsWorkerIdType.id, ALTERNATE_TAX_ID),
+      eq(optionsWorkerIdType.siriusId, ALTERNATE_TAX_ID),
+      eq(optionsWorkerIdType.name, ALTERNATE_TAX_NAME),
+      isNull(optionsWorkerIdType.validator),
+    )));
+  if (rows.length === 0) {
+    throw new TaxIdentityReviewError("Alternate Tax ID configuration is missing or invalid. Ask an administrator to apply database migrations or correct the worker ID type before retrying.");
+  }
+}
 
 /** Escape a literal string for safe embedding in a Postgres regex. */
 function escapeRegex(value: string): string {
@@ -82,10 +98,12 @@ export function createWorkerIdStorage(): WorkerIdStorage {
       if (data.typeId === ALTERNATE_TAX_ID) data.value = normalizeAlternateTaxId(data.value);
       try {
         return await runInTransaction(async () => {
+          if (data.typeId === ALTERNATE_TAX_ID) await requireAlternateTaxIdType();
           const [workerId] = await getClient().insert(workerIds).values(data).returning();
           return workerId;
         });
       } catch (error) {
+        if (error instanceof TaxIdentityReviewError) throw error;
         if (data.typeId === ALTERNATE_TAX_ID) throw new TaxIdentityReviewError("Alternate Tax ID could not be saved. It may already belong to another worker; review IDs before retrying.");
         throw error;
       }
@@ -105,10 +123,12 @@ export function createWorkerIdStorage(): WorkerIdStorage {
       if (sensitive) data.value = normalizeAlternateTaxId(data.value ?? current.value);
       try {
         return await runInTransaction(async () => {
+          if (sensitive) await requireAlternateTaxIdType();
           const [workerId] = await getClient().update(workerIds).set(data).where(eq(workerIds.id, id)).returning();
           return workerId || undefined;
         });
       } catch (error) {
+        if (error instanceof TaxIdentityReviewError) throw error;
         if (sensitive) throw new TaxIdentityReviewError("Alternate Tax ID could not be saved. Review conflicting worker IDs before retrying.");
         throw error;
       }
@@ -143,7 +163,10 @@ export function createWorkerIdStorage(): WorkerIdStorage {
     },
 
     async getWorkerIdByTypeAndValue(typeId: string, value: string): Promise<WorkerId | undefined> {
-      if (typeId === ALTERNATE_TAX_ID) value = normalizeAlternateTaxId(value);
+      if (typeId === ALTERNATE_TAX_ID) {
+        value = normalizeAlternateTaxId(value);
+        await requireAlternateTaxIdType();
+      }
       const client = getClient();
       const [row] = await identityRead(["holder", typeId, value], async () => client
         .select()

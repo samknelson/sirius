@@ -155,6 +155,7 @@ import "./core/1130_cardcheck_status_notifier";
 import "./core/1132_worker_hours_worker_id_idx";
 import "./core/1134_retire_legacy_ban_cron_configs";
 import "./core/1135_legal_payment_upload_link";
+import "./core/1136_alternate_tax_id_type";
 import "./baseline/sirius-dev-20260518";
 import "./baseline/sirius-dev-20260524";
 import "./baseline/sirius-dev-20260704";

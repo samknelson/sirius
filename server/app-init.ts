@@ -576,9 +576,6 @@ export async function bootstrapApp(
   });
   logger.info("Singleton plugin configs bootstrapped", { source: "startup" });
 
-  const { ensureAlternateTaxIdType } = await import("./storage/workers/tax-identity");
-  await ensureAlternateTaxIdType();
-
   // Guarantee the admin account described by LOCAL_AUTH_EMAIL /
   // LOCAL_AUTH_PASSWORD_HASH exists, is active, can administer and carries
   // that password (no-op when either is unset). Must run after migrations and

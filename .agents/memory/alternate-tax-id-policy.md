@@ -1,6 +1,6 @@
 ---
 name: Alternate tax identity policy
-description: Owner-confirmed review and correction boundaries for SSN-column imports.
+description: Owner-confirmed identity review boundaries and reference-data lifecycle.
 ---
 
 Shared placeholders require review through the existing import correction
@@ -15,3 +15,15 @@ name-only matching or automatic reconciliation between an unrelated new SSN and
 an alternate-only record. Corrected SSNs belong on the worker staff identified;
 retaining that worker's alternate ID is intentional. Historical bulk conversion
 and the configurable ratings lookup are outside this matching policy.
+
+System-defined alternate-tax-ID reference data belongs to the normal database
+upgrade lifecycle, not an unconditional startup provisioner or a request-time
+self-heal.
+
+**Why:** The owner rejected a feature-specific startup/maintenance exception:
+configuration needed by alternate-ID operations must not become a recurring
+prerequisite for unrelated application features.
+
+**How to apply:** Provision through migrations. At feature use, missing or
+invalid configuration should produce a clear, read-only refusal; do not
+silently recreate it or restore the special boot call.

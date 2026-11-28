@@ -6,7 +6,8 @@ import { ALTERNATE_TAX_ID } from "../../shared/utils/worker-tax-identity";
 import { db } from "../../server/storage/db";
 import { getClient, runInTransaction } from "../../server/storage/transaction-context";
 import { createWorkerIdStorage } from "../../server/storage/workers/ids";
-import { claimTaxWorker, ensureAlternateTaxIdType, type TaxIdentityWriter } from "../../server/storage/workers/tax-identity";
+import { claimTaxWorker, type TaxIdentityWriter } from "../../server/storage/workers/tax-identity";
+import alternateTaxIdTypeMigration from "../../scripts/migrate/core/1136_alternate_tax_id_type";
 
 // Real Postgres constraints + savepoints exercise the rollback/concurrent-claim
 // invariant, not a mocked implementation of transaction behaviour.
@@ -25,7 +26,7 @@ const reader: TaxIdentityWriter = {
   workerIds: ids,
 };
 const value = `T${randomUUID()}`;
-beforeAll(ensureAlternateTaxIdType);
+beforeAll(() => alternateTaxIdTypeMigration.up());
 afterAll(async () => { await db.delete(contacts).where(like(contacts.displayName, `${prefix}%`)); });
 describe("atomic alternate identity persistence", () => {
   it("concurrent claims create one worker/contact and reimports find it", async () => {
