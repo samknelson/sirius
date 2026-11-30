@@ -91,6 +91,10 @@ function ContractPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const sortedContracts = useMemo(
+    () => [...contracts].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+    [contracts],
+  );
   const closePicker = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) setSearch("");
@@ -128,7 +132,7 @@ function ContractPicker({
           <CommandList className="max-h-[min(60vh,28rem)] overscroll-contain">
             <CommandEmpty>No agreements match “{search.trim()}”.</CommandEmpty>
             <CommandGroup>
-              {contracts.map((contract) => (
+              {sortedContracts.map((contract) => (
                 <CommandItem
                   key={contract.id}
                   value={`${contract.name} ${contract.id} ${contractStatus(contract.status)}`}
@@ -570,8 +574,7 @@ export default function ContractChatPage() {
               <Card className="flex min-h-[35rem] flex-col overflow-hidden border-border/80 bg-background shadow-sm">
                 <div className="flex items-center justify-between gap-4 border-b border-border/80 px-5 py-4">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Sirius chat</p>
-                    <h2 className="mt-1 truncate font-display text-lg font-semibold">{transcriptLabel}</h2>
+                    <h2 className="truncate font-display text-lg font-semibold">{transcriptLabel}</h2>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <Button type="button" variant="ghost" size="sm" disabled={!selectedContract || !messages.length}
