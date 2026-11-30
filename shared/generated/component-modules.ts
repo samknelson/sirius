@@ -6,4 +6,5 @@ export * from "./../../components/dispatch.dnc/shared/access-policies/worker/dis
 export * from "./../../components/edls/shared/schema/edls/schema";
 export * from "./../../components/sitespecific.freeman/shared/freemanCrewleadsTransfer";
 export * from "./../../components/sitespecific.t631.interviews/shared/access-policies/sitespecific/t631/job-interviews";
+export * from "./../../components/trust.providers.login/shared/access-policies/trust/provider/manage";
 export {};

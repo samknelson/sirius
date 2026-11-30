@@ -293,23 +293,6 @@ export const componentRegistry: ComponentDefinition[] = [
     }
   },
   {
-    id: "employer.login",
-    name: "Employer Login",
-    description: "Ability for employers to log in",
-    enabledByDefault: false,
-    category: "authentication",
-    permissions: [
-      {
-        key: "employer",
-        description: "Employer level access"
-      },
-      {
-        key: "employer.manage",
-        description: "Manage user accounts for employer contacts"
-      }
-    ]
-  },
-  {
     id: "employer.company",
     name: "Employer Companies",
     description: "Allows related employers to be grouped together in companies",
@@ -321,27 +304,6 @@ export const componentRegistry: ComponentDefinition[] = [
       schemaPath: "./shared/schema/employer/company-schema.ts",
       tables: ["companies", "employer_companies"]
     }
-  },
-  {
-    id: "trust.providers.login",
-    name: "Trust Provider Login",
-    description: "Ability for trust provider contacts to log in",
-    enabledByDefault: false,
-    category: "authentication",
-    permissions: [
-      {
-        key: "trust.provider",
-        description: "Provider level access"
-      },
-      {
-        key: "trust.provider.manage",
-        description: "Manage provider user accounts"
-      },
-      {
-        key: "trust.provider.ledger",
-        description: "Access to provider ledger functionality for provider users"
-      }
-    ]
   },
   {
     id: "trust.providers",
@@ -557,7 +519,7 @@ export function getComponentsByCategory(category: string): ComponentDefinition[]
  * dependencies are declared in `dependsOnComponents` (docs/component-dependencies.md).
  *
  * Get the parent component ID from a component ID
- * For example: "trust.providers.login" -> "trust.providers"
+ * For example: "worker.skills" -> "worker"
  *              "ledger.stripe" -> "ledger"
  *              "ledger" -> null
  */
@@ -612,7 +574,7 @@ export function getSchemaManagingComponents(): ComponentDefinition[] {
 /**
  * Get all descendant component IDs for a component
  * For example: "dispatch" -> ["dispatch.dnc", "dispatch.hfe", "dispatch.status"]
- *              "trust" -> ["trust.providers", "trust.providers.login", ...]
+ *              "dispatch" -> ["dispatch.asi", "dispatch.dnc", ...]
  */
 export function getDescendantComponentIds(componentId: string): string[] {
   const prefix = componentId + '.';

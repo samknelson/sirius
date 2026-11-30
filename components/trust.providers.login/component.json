@@ -1,0 +1,5 @@
+{
+  "definition": "shared/component.ts",
+  "shared": ["shared/access-policies/trust/provider/manage.ts"],
+  "startup": "server/startup.ts"
+}

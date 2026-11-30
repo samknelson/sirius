@@ -9,7 +9,6 @@ import './core/authenticated';
 import './core/admin';
 import './core/staff';
 import './core/masquerade';
-import './trust/provider/manage';
 
 import './ledger/stripe-employer';
 import './ledger/ea/view';

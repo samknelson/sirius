@@ -317,6 +317,14 @@ other.
 
 ## Worker components
 
+Employer Login and Trust Provider Login follow the same shared-authentication
+boundary as Worker Login. Their removable directories own the existing switches
+and permission declarations, not the shared authentication providers or existing
+account links. Trust Provider Login also owns its component-gated account
+management policy; missing policy authority refuses access. Shared staff employer
+management remains available independently. Removing these directories preserves
+saved switches, users, role assignments and contact links.
+
 `worker.login`, `worker.skills`, `worker.certifications`, `worker.badges`,
 `worker.ratings`, `worker.relations`, `worker.steward`, `worker.tos` and
 `worker.aat` use normal manifest composition, including browser contributions.

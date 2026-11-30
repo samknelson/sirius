@@ -38,3 +38,13 @@ These are harness/dependency interoperability failures, not removal defects.
 with `createRequire(import.meta.url)` in the disposable fixture harness.
 Import the application's schema normally through the ESM/TypeScript loader;
 keep this workaround out of application startup and production code.
+
+Disposable local PostgreSQL fixtures need an explicit writable socket directory
+and a connection URL with `sslmode=disable`.
+
+**Why:** This container lacks PostgreSQL's default `/run/postgresql` socket
+directory, and production-mode connections otherwise request TLS that the
+synthetic local server does not provide.
+
+**How to apply:** Pass the fixture directory as PostgreSQL's socket directory
+and explicitly disable TLS only on its loopback-only synthetic connection.
