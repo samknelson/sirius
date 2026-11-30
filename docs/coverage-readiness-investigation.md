@@ -782,3 +782,36 @@ refused rows elsewhere in the feed and are not this refusal.
 **Staging remains unresolved:** the remaining refusal is the October
 source-authority decision (plus any in-window non-November and
 contradicted-inference cases), not a processing or invalidation defect.
+
+#### Bounded November rescan and the former-recipient handoff defect, 2026-11-30
+
+The operator confirmed October's removals are authoritative and approved a
+November re-evaluation limited to the affected families. A read-only check
+found 13 open queue jobs, all `processing` monthly-batch jobs claimed
+2026-11-20/21 with no result (abandoned claims; none in affected families,
+including relationship links). The queue never reclaims an abandoned
+`processing` job; this does not block the check and is a separate defect.
+
+The operator queued the 92 November scan owners through the normal
+per-worker queue endpoint and processed them (finished 16:25:50 UTC):
+68 succeeded, 21 failed with "No policy found for worker" (dependents' own
+rows, scanned through their subscriber) and 3 failed creating November
+coverage that already existed under another relationship (the coverage
+uniqueness key excludes the source relationship). At **16:32:01 UTC**
+November `termination-coverage-missing` fell **383 → 166** (87 → 34 people);
+other months unchanged; no denorm rows pending.
+
+**Demonstrated defect:** a rescan overwrites the queue row's previous
+result, but the termination handoff covered only people named by the NEW
+result. A dependent the subscriber's new scan no longer names (no longer
+selected) — or anyone named by a result replaced by an outright failure,
+which recorded no handoff at all — kept termination events derived from
+evidence that no longer exists. The completion path now also marks the
+termination producer stale for everyone the replaced result named, in the
+same transaction, including on failure (if that handoff cannot be written
+the failure is still recorded and the lost handoff logged). Regression tests
+fail without the change.
+
+Recovery for the 34: deploy, then a bounded termination-only recompute of
+the people with November missing-coverage issues (the producer then reads
+current scan results), after which changed events invalidate their spans.
