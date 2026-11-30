@@ -815,3 +815,40 @@ fail without the change.
 Recovery for the 34: deploy, then a bounded termination-only recompute of
 the people with November missing-coverage issues (the producer then reads
 current scan results), after which changed events invalidate their spans.
+
+#### Second fix verified; remaining blocker is stale historical inferred endings, 2026-11-30
+
+After deploying `25e22ecc0` (successful 16:42:44 UTC) the operator marked
+the terminate rows of the 34 November-issue people stale and recomputed
+terminate then spans. At **16:50:03 UTC** November missing-coverage fell
+**166 → 57** (34 → 14 people); nothing pending.
+
+A coverage check finished **16:51:25 UTC** (11/30 8:51:25 AM operator
+time) and still refused, naming exactly **7** November endings for the
+EDI benefit (list cap is 21, so this is the whole in-scope set; other
+months and the 8 contradicted endings are outside this feed's window or
+role scope).
+
+Read-only evidence for those 7: every event has provenance
+`coverage_inferred`; each person has September coverage and no October
+coverage; where a November scan exists (4 of 7) it is this morning's
+successful manual rescan with a refused start and
+`previousMonthBenefitIds` without the benefit. These are historical
+inferences made when October coverage still existed; the confirmed October
+correction removed October, so the inferred ending is now one month late.
+Scans correctly never delete inferred endings; their only maintainer is the
+S1 daily sync's historical WMB event phase (production profile, enabled,
+cutoff = current LA month), which removes inferences no longer supported by
+stored coverage.
+
+`s1_staging.runs`: the newest run is **837**, finished
+**2026-11-02 13:07 UTC** (event phase pass, cutoff 2026-11, 6,370
+terminations created). **No sync run has been recorded since November 2**,
+so the reconciler has not seen the October correction.
+
+**Staging remains unresolved.** Required operator action (needs separate
+authorization): either a successful daily S1 sync, or the bounded
+reconciler `scripts/oneoffs/backfill-wmb-events.ts --cutoff=2026-11
+--benefit=<EDI benefit> --worker=<id>` (preview first, then `--live`) for
+the 7 people, followed by a span recompute and a fresh coverage check. Why
+the daily sync stopped after November 2 is a separate incident.
