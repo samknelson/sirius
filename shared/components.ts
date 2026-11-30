@@ -293,13 +293,6 @@ export const componentRegistry: ComponentDefinition[] = [
     }
   },
   {
-    id: "sitespecific.hta",
-    name: "HTA Customization",
-    description: "Custom functionality for Hospitality Training Academy",
-    enabledByDefault: false,
-    category: "site-specific"
-  },
-  {
     id: "employer.login",
     name: "Employer Login",
     description: "Ability for employers to log in",

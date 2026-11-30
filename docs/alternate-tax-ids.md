@@ -33,7 +33,7 @@ Create/upsert imports create a contact, a worker with **no SSN**, and the altern
 ID atomically when unmatched. Update-only imports report no match instead.
 An alternate-ID match never overwrites or clears an existing valid SSN.
 
-The same rules apply to shared SSN worker feeds, HTA, and Legal validation,
+The same rules apply to shared SSN worker feeds and component-owned validation,
 preview and processing. Imports may also support payroll-number matching. A submitted
 placeholder never silently falls back to Person Number. Conflicting tax and
 payroll matches, or contradictory rows sharing an identity, require correction

@@ -1,8 +1,8 @@
 import { getDatabaseError } from "@shared/utils/database-error";
-import { FeedWizard, FeedField, ValidationError, ProcessResults } from '../feed.js';
-import { WizardStatus, WizardStep, LaunchArgument } from '../base.js';
-import { storage } from '../../../../storage/index.js';
-import { createUnifiedOptionsStorage } from '../../../../storage/unified-options.js';
+import { FeedWizard, FeedField, ValidationError, ProcessResults } from '../../../../../../../server/plugins/wizards/engine/feed.js';
+import { WizardStatus, WizardStep, LaunchArgument } from '../../../../../../../server/plugins/wizards/engine/base.js';
+import { storage } from '../../../../../../../server/storage/index.js';
+import { createUnifiedOptionsStorage } from '../../../../../../../server/storage/unified-options.js';
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
 

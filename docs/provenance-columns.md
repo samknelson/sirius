@@ -131,7 +131,7 @@ are listed here so the inventory is complete.
 | `user_roles` | `assigned_at` | Join table with no record id of its own, so provenance cannot key it at all. | yes |
 | `role_permissions` | `assigned_at` | Join table with no record id of its own. | yes |
 | `worker_wsh`, `worker_msh` | `date` | The status's EFFECTIVE date — which day the worker held that status — not when the row was written. | no |
-| `worker_wsh` | `created_at` | Tie-break ordering key. Nothing stops a worker holding two work-status entries for one effective date, and the entry made LAST is the current status — read by `getCurrentWorkStatusId` and the HTA inactivity scan, and through them by the `worker_ws` denorm and dispatch eligibility. See the note below. | yes |
+| `worker_wsh` | `created_at` | Tie-break ordering key. Nothing stops a worker holding two work-status entries for one effective date, and the entry made LAST is the current status — read by `getCurrentWorkStatusId` and import inactivity scans, and through them by the `worker_ws` denorm and dispatch eligibility. See the note below. | yes |
 | `employer_policy_history` | `date` | The policy assignment's effective date. | no |
 | `wizards` | `date` | The run's business date. | no |
 | `wizard_report_data` | `created_at` | Bulk output of a report run, one row per result row. The data-retention purge reads a row's age to decide whether the run's output has outlived its wizard's retention setting, and it is the order the rows are read back in (the results table and the EDI file both). Same call as `ebs_status`. | yes |

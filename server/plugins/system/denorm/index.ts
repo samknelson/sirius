@@ -119,7 +119,6 @@ import "./plugins/trustWmbTerminate";
 import "./plugins/dispatch/accepted";
 // Auto Sign-In: sets workers back to Available when their accepted primary
 // dispatch ends (gated by the dispatch.asi component).
-import "./plugins/dispatch/hta-home-employer";
 import "./plugins/dispatch/primary-unavailable";
 import "./plugins/dispatch/status";
 import "./plugins/dispatch/ws";

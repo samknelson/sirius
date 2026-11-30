@@ -1,13 +1,13 @@
-import { registerWizardPlugin } from "../registry";
-import type { WizardPlugin, WizardStepContext } from "../types";
+import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
+import type { WizardPlugin, WizardStepContext } from "../../../../../../server/plugins/wizards/types";
 import {
   HtaUnionImportWizard,
   type HtaInactivityScanSummary,
 } from "../engine/types/hta_union_import";
-import { storage } from "../../../storage";
-import { createUnifiedOptionsStorage } from "../../../storage/unified-options";
-import { isComponentEnabled } from "../../../modules/components";
-import { logger } from "../../../logger";
+import { storage } from "../../../../../../server/storage";
+import { createUnifiedOptionsStorage } from "../../../../../../server/storage/unified-options";
+import { isComponentEnabled } from "../../../../../../server/modules/components";
+import { logger } from "../../../../../../server/logger";
 import {
   buildUploadStep,
   buildMapStep,
@@ -15,7 +15,7 @@ import {
   buildProcessStep,
   buildFeedResultsStep,
   prepareFeedDataUpdate,
-} from "./feed-steps";
+} from "../../../../../../server/plugins/wizards/plugins/feed-steps";
 
 const HTA_COMPONENT = "sitespecific.hta";
 const unifiedOptionsStorage = createUnifiedOptionsStorage();

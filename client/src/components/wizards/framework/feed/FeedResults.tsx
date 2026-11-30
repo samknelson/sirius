@@ -321,7 +321,7 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
             </Alert>
           )}
 
-          {/* Inactivity scan (HTA) */}
+          {/* Inactivity scan */}
           {r.inactivityScan?.ran && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Stat label="Scanned" value={r.inactivityScan.scanned} />

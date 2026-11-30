@@ -1,6 +1,13 @@
 import { componentContributions } from "@shared/generated/component-contributions";
 import { registerMenuPlugin } from "../registry";
 import type { MenuItemDef } from "../types";
+import { alterHooks } from "@shared/alter";
+
+export const defaultMenuTreeHook = alterHooks.declareSync<MenuItemDef[], Record<string, never>>({
+  id: "menu.default-tree",
+  description: "Alter the assembled default menu tree",
+  semantics: "Components may adjust menu presentation and gates; this does not grant route authority.",
+});
 
 /**
  * The `default` menu plugin: a declarative port of the header navigation
@@ -134,7 +141,6 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-btu-worker-import",
           gate: {
             anyOf: [
-              { allOf: [{ policy: "staff" }, { component: "sitespecific.hta" }] },
               { allOf: [{ component: "sitespecific.btu" }, { permission: "admin" }] },
             ],
           },
@@ -148,7 +154,6 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-btu-dues-allocation",
           gate: {
             anyOf: [
-              { allOf: [{ policy: "staff" }, { component: "sitespecific.hta" }] },
               { allOf: [{ component: "sitespecific.btu" }, { permission: "admin" }] },
             ],
           },
@@ -508,5 +513,5 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
       const index = before ? children.findIndex(n => n.id === before) : -1;
       children.splice(index < 0 ? children.length : index, 0, node);
     }
-    return tree;
+    return alterHooks.runSync(defaultMenuTreeHook, tree, {});
 }

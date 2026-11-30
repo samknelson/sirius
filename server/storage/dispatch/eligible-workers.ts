@@ -750,7 +750,7 @@ export function createDispatchEligibleWorkersStorage(): DispatchEligibleWorkersS
           continue;
         }
 
-        // A plugin may contribute several conditions (e.g. hta-home-employer).
+        // A plugin may contribute several conditions.
         // The query path ANDs them together, so a worker passes the plugin only
         // when every condition passes; surface the first failing one.
         const checkResults: Array<{ condition: EligibilityCondition; passed: boolean; explanation: string }> = [];

@@ -77,6 +77,9 @@ import "./../../components/sitespecific.gbhet.pension/server/plugins/ledger/char
 import "./../../components/sitespecific.gbhet.shifts/server/plugins/wizards/plugins/gbhe-local26-hourly";
 import "./../../components/sitespecific.gbhet.shifts/server/plugins/ledger/charge/plugins/gbheLocal26DuesAllocation";
 import "./../../components/sitespecific.gbhet.shifts/server/plugins/ledger/charge/plugins/gbheHourlyCharge";
+import "./../../components/sitespecific.hta/server/plugins/wizards/plugins/sitespecific-hta-union-import";
+import "./../../components/sitespecific.hta/server/plugins/system/denorm/plugins/dispatch/hta-home-employer";
+import "./../../components/sitespecific.hta/server/plugins/dispatch/eligibility/plugins/hta-home-employer";
 import "./../../components/sitespecific.t631/server/plugins/menu/plugins/t631";
 import "./../../components/sitespecific.t631.client/server/plugins/wc-vendors/plugins/sitespecific-t631";
 import "./../../components/sitespecific.t631.client/server/plugins/system/status/plugins/sitespecific-t631-client";

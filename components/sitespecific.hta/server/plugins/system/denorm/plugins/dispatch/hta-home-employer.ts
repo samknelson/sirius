@@ -1,16 +1,16 @@
-import { registerDenormPlugin } from "../../registry";
-import type { DenormPlugin } from "../../types";
-import { EventType } from "../../../../../services/event-bus";
-import { createVariableStorage } from "../../../../../storage/system/variables";
-import { createEmployerCompanyStorage } from "../../../../../storage/employers/companies";
-import { createWorkerHoursStorage } from "../../../../../storage/worker-hours";
+import { registerDenormPlugin } from "../../../../../../../../server/plugins/system/denorm/registry";
+import type { DenormPlugin } from "../../../../../../../../server/plugins/system/denorm/types";
+import { EventType } from "../../../../../../../../server/services/event-bus";
+import { createVariableStorage } from "../../../../../../../../server/storage/system/variables";
+import { createEmployerCompanyStorage } from "../../../../../../../../server/storage/employers/companies";
+import { createWorkerHoursStorage } from "../../../../../../../../server/storage/worker-hours";
 import {
   type DispatchEligDenormPayload,
   type DispatchEligEntry,
   dispatchEligBackfill,
   dispatchEligFindWidows,
   writeDispatchElig,
-} from "./_shared";
+} from "../../../../../../../../server/plugins/system/denorm/plugins/dispatch/_shared";
 
 const HTA_HOME_EMPLOYER_CATEGORY = "sitespecific:hta:home-employer";
 const HTA_HOME_COMPANY_CATEGORY = "sitespecific:hta:home-company";

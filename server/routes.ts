@@ -1553,8 +1553,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   }
 
 
-  // Register HTA routes
-
   // Register generic snapshots routes
   registerSnapshotsRoutes(app, requireAuth);
 

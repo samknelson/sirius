@@ -1,6 +1,6 @@
-import { registerDispatchEligPlugin } from "../registry";
-import { logger } from "../../../../logger";
-import type { DispatchEligPlugin, EligibilityCondition, EligibilityQueryContext } from "../registry";
+import { registerDispatchEligPlugin } from "../../../../../../../server/plugins/dispatch/eligibility/registry";
+import { logger } from "../../../../../../../server/logger";
+import type { DispatchEligPlugin, EligibilityCondition, EligibilityQueryContext } from "../../../../../../../server/plugins/dispatch/eligibility/registry";
 import { toYmd, isValidYmd, parseYmdParts } from "@shared/utils/date";
 
 const HTA_HOME_EMPLOYER_CATEGORY = "sitespecific:hta:home-employer";

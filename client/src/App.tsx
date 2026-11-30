@@ -239,7 +239,6 @@ const DispatchJobTypeEligibilityPluginsPage = lazy(() => import("@/pages/config/
 const DispatchJobTypeRunSettingsPage = lazy(() => import("@/pages/config/dispatch-job-type-run-settings"));
 const DispatchSeniorityResetConfigPage = lazy(() => import("@/pages/config/dispatch-seniority-reset"));
 const DispatchBackfillPage = lazy(() => import("@/pages/config/dispatch-backfill"));
-const HtaHomeEmploymentStatusesPage = lazy(() => import("@/pages/config/hta-home-employment-statuses"));
 const BaoMemberStatusThresholdsPage = lazy(() => import("@/pages/config/trust/sitespecific/bao/thresholds"));
 const WsServicesPage = lazy(() => import("@/pages/config/ws/services"));
 const WsStatsPage = lazy(() => import("@/pages/admin/ws-stats"));
@@ -2408,16 +2407,6 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <DispatchBackfillPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/hta/home-employment-statuses">
-        <ProtectedRoute policy="staff" component="sitespecific.hta">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <HtaHomeEmploymentStatusesPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>

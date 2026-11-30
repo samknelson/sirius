@@ -713,7 +713,7 @@ export const workerWsh = pgTable("worker_wsh", {
    * (worker_id, date), so a worker can hold two work-status entries for the
    * same effective date — a same-day correction. Which of the two is the
    * worker's CURRENT work status is decided by this column: the entry made
-   * last wins (`getCurrentWorkStatusId`, the HTA inactivity scan). That answer
+   * last wins (`getCurrentWorkStatusId`, import inactivity scans). That answer
    * feeds the `worker_ws` denorm and, through it, dispatch eligibility, so the
    * ordering key has to be something the mutation itself writes — provenance
    * is maintained best-effort and off the caller's transaction, and a lost

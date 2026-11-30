@@ -24,3 +24,17 @@ it makes every child architecture check fail before application code executes.
 **How to apply:** Supply only the minimal tool environment and synthetic runtime
 configuration. A missing tool environment is not evidence of a source-removal
 failure.
+
+For synthetic-schema fixtures, the installed drizzle-kit API needs its
+CommonJS entry point under Node 24; do not assume its ESM wrapper works.
+Its CLI's config evaluator also cannot safely evaluate the application's
+discovery imports that use `import.meta.dirname`.
+
+**Why:** The API ESM wrapper performs unsupported dynamic `require("fs")`,
+while CLI config evaluation can erase `import.meta` through CJS conversion.
+These are harness/dependency interoperability failures, not removal defects.
+
+**How to apply:** Inspect the installed API declarations and load that API
+with `createRequire(import.meta.url)` in the disposable fixture harness.
+Import the application's schema normally through the ESM/TypeScript loader;
+keep this workaround out of application startup and production code.
