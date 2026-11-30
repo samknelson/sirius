@@ -181,5 +181,52 @@ try {
     await drainStorageSideEffects();
     const { pool } = await import("../../../server/storage/db"); await pool.end();
     console.log("synthetic staff/member download routes passed");
+  } else if (process.argv[2] === "wizard-access") {
+    // Historical upload files: staff download through the real generic route
+    // and file.read policy; the wizard check itself must not refuse history.
+    await import("../../../shared/access-policies/loader");
+    const { storage } = await import("../../../server/storage/database");
+    const { registerFileRoutes } = await import("../../../server/modules/files");
+    const { registerEntityFileContexts } = await import("../../../server/modules/entity-files-contexts");
+    const { wireEntityFilesFileReadAccess } = await import("../../../server/services/entity-files/file-read-access");
+    const { initAccessControl, registerEntityLoader } = await import("../../../server/services/access-policy-evaluator");
+    const { isComponentEnabled } = await import("../../../server/modules/components");
+    const { wizardPluginRegistry } = await import("../../../server/plugins/wizards/registry");
+    const express = (await import("express")).default;
+    // Synthetic stand-in for the real upload plugin: staff-gated, no steps run.
+    wizardPluginRegistry.register({ id: "bao_monthly_hours", name: "Synthetic upload", description: "",
+      requiredPolicy: "staff", steps: [] } as any);
+    registerEntityFileContexts(); wireEntityFilesFileReadAccess();
+    initAccessControl({
+      getUserPermissions: async id => id === "synthetic-staff" ? ["staff"] : [],
+      hasPermission: async (id, key) => id === "synthetic-staff" && key === "staff",
+      getUser: async () => undefined,
+    }, storage, isComponentEnabled);
+    registerEntityLoader("file", async id => await storage.files.getById(id) ?? null);
+    const app = express();
+    app.use((req, _res, next) => {
+      const id = req.headers["x-synthetic-actor"] === "staff" ? "synthetic-staff" : "member-a";
+      (req as any).user = { claims: { sub: id }, dbUser: { id, email: `${id}@example.test`, isActive: true } };
+      next();
+    });
+    registerFileRoutes(app, (_req, _res, next) => next(), () => (_req, _res, next) => next());
+    const server = app.listen(0, "127.0.0.1");
+    await new Promise<void>(resolve => server.once("listening", resolve));
+    try {
+      const address = server.address() as { port: number };
+      const fileRows = (await client.query("SELECT id FROM files WHERE entity_type='entity-files:wizard'")).rows;
+      assert.ok(fileRows.length >= 4);
+      for (const file of fileRows) {
+        const url = `http://127.0.0.1:${address.port}/api/files/${file.id}/download`;
+        const member = await fetch(url, { headers: { "x-synthetic-actor": "member" } });
+        assert.equal(member.status, 403); await member.text();
+        const staff = await fetch(url, { headers: { "x-synthetic-actor": "staff" } });
+        assert.equal(staff.status, 200); assert.equal(await staff.text(), "synthetic");
+      }
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+    const { drainStorageSideEffects } = await import("../../../server/storage/drain-storage-side-effects");
+    await drainStorageSideEffects();
+    const { pool } = await import("../../../server/storage/db"); await pool.end();
+    console.log("synthetic historical wizard file downloads passed");
   } else throw new Error("fixture_command_refused");
 } finally { await client.end(); }

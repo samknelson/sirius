@@ -25,13 +25,14 @@ import { ensureRawFileTable } from "./lib/file-staging";
 import { loadFileSource } from "./lib/file-source";
 import { ensureFileTypes } from "./lib/file-options";
 import { LocalArchive, S3Archive, archiveKey } from "./lib/file-archive";
-import { D7_CATEGORIES, type Candidate, type FileContext } from "./lib/file-candidates";
+import { D7_CATEGORIES, feedSourceKind, type Candidate, type FileContext } from "./lib/file-candidates";
+import { historicalEmployerUpload } from "../../shared/historical-employer-upload";
 import { makeProgressLogger } from "./lib/progress";
 import { fileLoaderLock } from "./lib/file-loader-lock";
 
 const LOADER = "s1-files";
-const LOGIC_VERSION = 1;
-const contexts: FileContext[] = ["worker", "employer", "ledger_payment"];
+const LOGIC_VERSION = 2;
+const contexts: FileContext[] = ["worker", "employer", "ledger_payment", "wizard"];
 const loaderLock = fileLoaderLock(pool);
 function parseArgs(argv: string[]) {
   const flags = new Set(["--dry-run", "--migration-mode", "--force-reconcile"]);
@@ -122,13 +123,27 @@ async function main() {
   const totals = { archive_only: 0, bytes_pending: 0, limited: 0, archiveHeads: 0, archiveGets: 0, metadataUpdates: 0 };
   const categoryCounts = Object.fromEntries(D7_CATEGORIES.map(c => [c, 0]));
   const contextCounts: Record<string, number> = {}; const typeCounts: Record<string, number> = {};
+  // Employer-upload (wizard) reporting: counts, fids and nids only, never names.
+  const archiveOnlyFeedNoWizard: Record<string, number> = {};
+  let sameFileOnWizard = 0;
+  const bytesToCopy: Record<string, number> = {};
+  const wizardExtensionCounts: Record<string, number> = {};
+  const wizardBySource = Object.fromEntries((["original", "correction"] as const).map(k =>
+    [k, { files: 0, typeCounts: {} as Record<string, number>, bytesToCopy: 0 }]));
+  const extensionOf = (name: string) => /\.([a-z0-9]{1,10})$/i.exec(name)?.[1].toLowerCase() ?? "(none)";
   const progress = makeProgressLogger(LOADER, source.candidates.length);
   let verifyFailures = 0; let newWrites = 0;
   const scope = <T>(fn: () => Promise<T>) => args.migration
     ? withChargePluginsSuppressed(() => withNotificationsSuppressed(fn)) : withNotificationsSuppressed(fn);
+  // Same lock the app's wizard attachment lifecycle takes, so a loader write
+  // cannot interleave with a wizard delete. Inside an outer transaction the
+  // xact lock is held until that transaction ends.
+  const withWizardLock = <T>(context: string | null | undefined, id: string, fn: () => Promise<T>) =>
+    context === "wizard" ? storage.advisoryLock.withTransactionLock(`wizard-attachments:${id}`, fn) : fn();
   const remove = async (target: Target) => {
     if (target.attachment_id && target.context_id && target.entity_id) await scope(() =>
-      storage.entityFiles.deleteWithFile(target.context_id!, target.entity_id!, target.attachment_id!));
+      withWizardLock(target.context_id, target.entity_id!, () =>
+        storage.entityFiles.deleteWithFile(target.context_id!, target.entity_id!, target.attachment_id!)));
     else throw new Error("target_incomplete");
   };
   const reject = (reason: string, c: Candidate) => {
@@ -139,9 +154,16 @@ async function main() {
     for (const c of source.candidates) {
       loaderLock.check();
       progress.add(1);
-      if (c.archiveOnly) { totals.archive_only++; continue; }
+      if (c.archiveOnly) {
+        totals.archive_only++;
+        if (c.feedNoWizard) archiveOnlyFeedNoWizard[c.feedType ?? "?"] = (archiveOnlyFeedNoWizard[c.feedType ?? "?"] ?? 0) + 1;
+        continue;
+      }
+      if (c.sameFileOnWizard) { sameFileOnWizard++; continue; }
       if (c.context) contextCounts[c.context] = (contextCounts[c.context] ?? 0) + 1;
       if (c.typeKey) typeCounts[c.typeKey] = (typeCounts[c.typeKey] ?? 0) + 1;
+      const split = c.context === "wizard" ? wizardBySource[feedSourceKind(c.feedType)] : undefined;
+      if (split) { split.files++; if (c.typeKey) split.typeCounts[c.typeKey] = (split.typeCounts[c.typeKey] ?? 0) + 1; }
       if (c.typeKey === "note-attachment") categoryCounts[c.category]++;
       if (c.reason) { reject(c.reason, c); continue; }
       if (!c.context || !c.ownerId || !c.typeKey) { reject("owner_unresolved", c); continue; }
@@ -149,9 +171,12 @@ async function main() {
       if (!raw) { reject("file_row_missing", c); continue; }
       if (!Number.isSafeInteger(raw.timestamp) || raw.timestamp < 0 || raw.timestamp > 4102444800) { reject("timestamp_invalid", c); continue; }
       const config = configs.get(c.context)!;
+      if (c.context === "wizard") { const ext = extensionOf(raw.filename); wizardExtensionCounts[ext] = (wizardExtensionCounts[ext] ?? 0) + 1; }
       if (!isExtensionAllowed(raw.filename, config.allowed)) { reject("extension_disallowed", c); continue; }
       const name = (c.title || raw.filename).slice(0, 255);
-      const data = { s1Fid: c.fid, s1SourceNid: c.sourceNid, s1NoteId: source.notes.get(c.sourceNid)?.s2Id ?? null,
+      const data = c.context === "wizard" ? { s1Fid: c.fid, s1SourceNid: c.sourceNid, s1FeedNid: c.feedNid,
+        s1Role: c.feedRole, ...(c.feedRole === "prior" ? { s1LogCategory: c.category } : {}), s1SourceType: c.feedType }
+      : { s1Fid: c.fid, s1SourceNid: c.sourceNid, s1NoteId: source.notes.get(c.sourceNid)?.s2Id ?? null,
         ...(c.materialType !== undefined ? { s1MaterialType: c.materialType, s1MaterialSummary: c.summary } : {}),
         ...(c.relationshipNid ? { s1RelationshipNid: c.relationshipNid } : {}),
         ...(c.wizardStatus !== undefined ? { s1WizardStatus: c.wizardStatus } : {}) };
@@ -209,6 +234,10 @@ async function main() {
         }
         if (size > args.max) { reject("too_large", c); continue; }
         expectedSize = size;
+        if (!target || moved) {
+          bytesToCopy[c.context] = (bytesToCopy[c.context] ?? 0) + size;
+          if (split) split.bytesToCopy += size;
+        }
         if (size !== raw.filesize) findings.push({ kind: "size_differs", entity: "file", s1Id: c.fid, detail: { stagedSize: raw.filesize, objectSize: size } });
         if ((!target || moved) && newWrites >= args.limit) { totals.limited++; continue; }
         if (args.dry) { if (target) summary.updated++; else summary.created++; continue; }
@@ -229,8 +258,13 @@ async function main() {
           reject("upload_failed", c); continue;
         }
         try {
-          const created = await scope(() => runInTransaction(async () => {
+          const created = await scope(() => runInTransaction(() => withWizardLock(c.context, c.ownerId!, async () => {
             if (moved && target) await remove(target);
+            if (c.context === "wizard") {
+              // Rechecked under the lock: only the named feed's live historical wizard.
+              const wizard = await storage.wizards.getById(c.ownerId!);
+              if (!wizard || wizard.status === "deleting" || historicalEmployerUpload(wizard.data)?.feedNid !== c.feedNid) throw new Error("wizard_owner_changed");
+            }
             const record = await storage.entityFiles.createWithFile(c.context!, c.ownerId!, {
               fileName: raw.filename, storagePath: path, mimeType: raw.filemime.toLowerCase(), size: bytes.length,
               uploadedBy: source.uploader(raw.uid), entityType: `entity-files:${c.context}`, entityId: c.ownerId!,
@@ -241,7 +275,7 @@ async function main() {
             await getClient().execute(sql`UPDATE files SET uploaded_at=to_timestamp(${raw.timestamp}) AT TIME ZONE 'UTC' WHERE id=${record.file.id}`);
             await storage.entityFiles.update(c.context!, c.ownerId!, record.id, { data });
             return record;
-          }));
+          })));
           target = { file_id: created.file.id, attachment_id: created.id, context_id: c.context, entity_id: c.ownerId, fid: String(c.fid) };
           if (moved) await deleteMapping("file", c.fid);
           await putMapping("file", c.fid, created.file.id, { stub: false, loader: LOADER });
@@ -264,14 +298,14 @@ async function main() {
           const dateMatches = rows<{ ok: boolean }>(await db.execute(sql`SELECT uploaded_at =
             (to_timestamp(${raw.timestamp}) AT TIME ZONE 'UTC') AS ok FROM files WHERE id=${previous.file.id}`))[0]?.ok;
           if (attachmentChanged || fileChanged || !dateMatches) {
-            await scope(() => runInTransaction(async () => {
+            await scope(() => runInTransaction(() => withWizardLock(c.context, c.ownerId!, async () => {
               if (attachmentChanged) await storage.entityFiles.update(c.context!, c.ownerId!, target!.attachment_id!, { name, typeId: typeIds.get(c.typeKey!), data });
               if (fileChanged) await storage.files.update(previous.file.id, {
                 fileName: raw.filename, mimeType: raw.filemime.toLowerCase(), uploadedBy: source.uploader(raw.uid), metadata,
               });
               if (!dateMatches) await getClient().execute(sql`UPDATE files SET uploaded_at =
                 to_timestamp(${raw.timestamp}) AT TIME ZONE 'UTC' WHERE id=${previous.file.id}`);
-            }));
+            })));
             summary.updated++; totals.metadataUpdates++;
           } else summary.unchanged++;
         } catch { reject("update_failed", c); continue; }
@@ -311,7 +345,9 @@ async function main() {
   const result = buildLoaderResult({ loader: LOADER, logicVersion: LOGIC_VERSION, dryRun: args.dry,
     forceReconcile: args.force, summary, rejects, allowedRejects: args.rejects, verifyFailures,
     findings, allowedFindings: args.findings,
-    detail: { ...totals, fileTypesToCreate, contextCounts, typeCounts, categoryCounts, missingFiles: missing, rejectSamples: rejects.samples } });
+    detail: { ...totals, fileTypesToCreate, contextCounts, typeCounts, categoryCounts,
+      archive_only_feed_no_wizard: { total: Object.values(archiveOnlyFeedNoWizard).reduce((a, b) => a + b, 0), byFeedType: archiveOnlyFeedNoWizard },
+      same_file_on_wizard: sameFileOnWizard, bytesToCopy, wizardExtensionCounts, wizardBySource, missingFiles: missing, rejectSamples: rejects.samples } });
   emitLoaderResult(result);
   if (args.missingList) await writeFile(args.missingList, JSON.stringify(missing), { mode: 0o600 });
   if (!args.dry) await recordRun(start, { loader: LOADER }, result as unknown as Record<string, unknown>);

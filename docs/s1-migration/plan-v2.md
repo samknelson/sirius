@@ -17,7 +17,7 @@ All eight decisions (D1 to D8) were made on 2026-11-21. This plan is final and r
 
 This plan supersedes T10 in `03-transformations.md`, and closes Q38 in `05-open-questions.md` and N22 in `06-strategy-revision.md`.
 
-**Out of scope:** importing contract PDFs as S2 contracts (T23), importing employer upload history as S2 wizards, and any change to how S2 stores or serves files.
+**Out of scope:** importing contract PDFs as S2 contracts (T23) and any change to how S2 stores or serves files. Employer upload history is no longer out of scope: `load-employer-wizards.ts` holds it as read-only historical wizards, and (operator ruling 2026-11-30) this loader attaches the S1 upload files to those wizards. No wizard, step or processing is created.
 
 ## Decisions needed
 
@@ -78,10 +78,11 @@ Every S1 file field gets a disposition. File counts are from the S1 prod count p
 | `grievance_shop.field_grievance_attachments` | 203 | Migrate | Employer | Employer Document |
 | `sirius_log` with a `grievance_shop` owner (36 comment, 2 material) | 38 | Migrate | Employer | Employer Document |
 | `sirius_log` with a `sirius_payment` owner | 52 | Migrate | Payment (`ledger_payment`) | Payment Document |
-| `sirius_feed` attachments | 4,876 (+5 with no `file_managed` row) | Archive only | None | None |
-| `sirius_log` category `feed:prior` | 3,489 | Archive only | None | None |
+| `sirius_feed` attachments | 4,876 (+5 with no `file_managed` row) | Migrate, wizard (archive-only when the feed has no historical wizard) | Historical upload wizard (`wizard`) | Employer Upload File |
+| `sirius_log` category `feed:prior` | 3,489 | Migrate, wizard (archive-only when the feed has no historical wizard) | Historical upload wizard (`wizard`) | Employer Upload Prior File |
 | `sirius_log` category `auditlog` | 57 | Archive only | None | None |
-| `sirius_log` with a `sirius_payperiod` or `sirius_feed` owner | 12 | Archive only | None | None |
+| `sirius_log` with a `sirius_payperiod` owner | part of 12 | Archive only | None | None |
+| other `sirius_log` (not `auditlog`) with a `sirius_feed` owner | part of 12 | Migrate, wizard | Historical upload wizard (`wizard`) | Employer Upload Prior File |
 | `sirius_log` with a dispatch owner | 1 | Archive only | None | None |
 | `sirius_log` material with only other-bundle handlers | 3 | Reject `owner_unresolved` | None | None |
 | Any in-scope row whose bytes are not in the archive (382 are `temporary://`) | about 440 | Reject `bytes_missing` | None | None |
@@ -127,7 +128,7 @@ Rulings carried over from the handoff:
 - A material's title is in `json.material.title` (and the node title). Its document-type term name is in `field_sirius_type`, and its summary in `field_sirius_summary`. Editing a material can swap its file for a new `fid`.
 - **Worker merge** (`sirius_worker.merge.inc`) re-points `field_sirius_log_handler` with raw SQL, writes a log (category `sirius_worker`, type `merge`, handler = surviving worker, JSON = the merged-away worker node) and then deletes the merged-away worker. The re-pointed logs are not re-saved, so their `changed` timestamp does not move.
 - `sirius_dispatch` nodes are not staged, so a dispatch handler cannot be looked up in `s1_staging.records`.
-- 3,015 files are on both a `sirius_feed` and its `feed:prior` log. Both are archive-only.
+- 3,015 files are on both a `sirius_feed` and its `feed:prior` log. The feed node's candidate wins and the log's is counted as `same_file_on_wizard` (not a reject).
 - `grievance_shop` is the employer bundle.
 - Uploader (`file_managed.uid`) on private files: 18,666 active users, 741 blocked, 14 deleted, and 418 system or anonymous.
 
@@ -308,14 +309,16 @@ One candidate is one (`fid`, owner) pair, derived fresh on each run.
 1. Staged `sirius_worker`, or a `sirius_contact` that resolves to exactly one worker: resolve **exactly as `resolveHandlers` in `load-log-notes.ts` does** (id_map `worker`, else id_map `contact` and then the worker with that `contact_id`). If a contact resolves to more than one worker, the result is `worker_ambiguous`.
 2. Staged `sirius_payment` → id_map `payment`. Before writing, confirm the S2 id with the `ledger_payment` context's `entityExists`.
 3. Staged `grievance_shop` → id_map `employer`.
-4. Staged `sirius_payperiod` or `sirius_feed` → archive-only.
+4. Staged `sirius_payperiod` → archive-only. Staged `sirius_feed` → its historical wizard, found only through a non-stub id_map `s1_employer_wizard` row (loader `s1-employer-wizards`) **and** a `wizards` row with that id whose `data.historicalEmployerUpload.feedNid` equals the feed nid; otherwise the feed has no wizard.
 5. Not in `s1_staging.records` at all → `handler_unstaged`. This is the dispatch case; it counts as archive-only when the category is `auditlog`, and in every other case too (1 file in prod today).
 
 **Rules.** Apply in order and stop at the first match:
 
 | # | Condition | Result |
 | --- | --- | --- |
-| 1 | Category is `feed:prior` or `auditlog` | Skip, count `archive_only` |
+| 0 | Source is a `sirius_feed` node's own `field_sirius_attachments` | Wizard, Employer Upload File; feed without a wizard → `archive_only` + `archive_only_feed_no_wizard` (by feed type) |
+| 1 | Category is `auditlog` | Skip, count `archive_only` |
+| 1a | Category is `feed:prior` (checked after handler resolution) | Feed handler with a wizard → Wizard, Employer Upload Prior File; feed without a wizard → `archive_only` + `archive_only_feed_no_wizard`; any other handler → `archive_only` |
 | 2 | A handler resolves to a worker, category `material` | Worker, Member Document |
 | 3 | A handler resolves to a worker, category starts with `trust:election_wizard` | Worker, Election Document |
 | 4 | Category starts with `trust:election_wizard`, no worker handler, JSON `worker_nid` resolves (D4 guard, 0 today) | Worker, Election Document |
@@ -323,12 +326,15 @@ One candidate is one (`fid`, owner) pair, derived fresh on each run.
 | 6 | A handler resolves to a worker, any other category | Reject `category_unruled` |
 | 7 | A handler is a `sirius_payment` | Payment, Payment Document |
 | 8 | A handler is a `grievance_shop` | Employer, Employer Document |
-| 9 | A handler is a payperiod or feed, or the only handlers are unstaged (dispatch) | Skip, count `archive_only` |
+| 8a | A handler is a feed (any other non-audit category) | Wizard, Employer Upload Prior File (or archive-only without a wizard, as 1a) |
+| 9 | A handler is a payperiod, or the only handlers are unstaged (dispatch) | Skip, count `archive_only` |
 | 10 | No handler, or only handlers of other bundles | Reject `owner_unresolved` |
 
 The D7 allow-list, matched after normalization: `comment`, `call from member`, `office visit`, `call to member`, `issue reported for member`, `letter`, `helpline call from member`, `worker:member_status`, `onsite visit`, `smf:notes`, `email from member`. Keep it as one constant in the loader, so adding a category is a one-line, reviewed change that bumps the logic version.
 
-If the same `fid` appears on two in-scope owners, the lowest source nid wins and the others reject as `duplicate_fid`.
+If the same `fid` appears on two in-scope owners, the lowest source nid wins and the others reject as `duplicate_fid`. Exception: a `fid` on a feed node and on a log of the **same** feed is one file; the feed node's candidate wins and the log's is counted as `same_file_on_wizard`. The same `fid` on two different feeds is still `duplicate_fid`. A log handled by two different feeds rejects as `feed_ambiguous`.
+
+Corrections uploads are their own `sirius_feed` nodes (type `sirius_smf_feed_ehrs_correction`) with their own historical wizards; their files attach to the correction's wizard by the same feed-nid rule, never to the original month's wizard. Wizard attachment `data` is `{ s1Fid, s1SourceNid, s1FeedNid, s1Role: "current" | "prior", s1LogCategory? (prior only), s1SourceType }` and is part of the fingerprint. Wizard writes take the app's `wizard-attachments:<wizardId>` advisory lock inside the transaction and use the generic `createWithFile`, never `createWizardAttachmentRecord`; the wizard row and its `data` are never touched.
 
 For election files, also capture `relationship_nid` (from the wizard JSON's `fid` map) and the wizard status (`field_sirius_type`, for example `draft`). For materials, capture the title, document-type name and summary (D2).
 
@@ -343,7 +349,7 @@ For election files, also capture `relationship_nid` (from the wizard JSON's `fid
 
 ### B5. Write to S2
 
-At startup, resolve all three areas with `resolveUsableContextConfig` and exit before any write if one is unusable. Ensure the six file types (B7) as well.
+At startup, resolve all four areas (`worker`, `employer`, `ledger_payment`, `wizard`) with `resolveUsableContextConfig` and exit before any write if one is unusable. Ensure the eight file types (B7) as well.
 
 For each new candidate:
 
@@ -379,6 +385,8 @@ Ensure these idempotently, keyed by `sirius_id`. Follow `ensureNoteOptions` in `
 | Employer Contract | `s1-file-employer-contract` | `["employer"]` |
 | Employer Document | `s1-file-employer-document` | `["employer"]` |
 | Payment Document | `s1-file-payment-document` | `["ledger_payment"]` |
+| Employer Upload File | `s1-file-employer-upload-file` | `["wizard"]` |
+| Employer Upload Prior File | `s1-file-employer-upload-prior-file` | `["wizard"]` |
 
 Uploader: map `file_managed.uid` through id_map `user`, ignoring stubs and mappings to missing users, as `loadCreatorContext` does. If unmapped, use `system:s1-migration` (D8). The original `uid` is always in `files.metadata`.
 

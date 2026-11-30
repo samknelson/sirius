@@ -42,7 +42,7 @@ try {
   const q = (sql, values) => client.query(sql, values);
   await q("INSERT INTO variables(name,value) VALUES ('system_mode','\"maintenance\"'),('components','{\"ledger\":true}')");
   await q("INSERT INTO variables(name,value) VALUES ('entity_files_config',$1::jsonb)", [JSON.stringify(
-    Object.fromEntries(["worker", "employer", "ledger_payment"].map(c => [c, { file_system: "private", directory: `${c}/:entity-id` }]))
+    Object.fromEntries(["worker", "employer", "ledger_payment", "wizard"].map(c => [c, { file_system: "private", directory: `${c}/:entity-id` }]))
   )]);
   await q("INSERT INTO contacts(id,display_name) VALUES ('contact-a','Synthetic A'),('contact-b','Synthetic B')");
   await q("INSERT INTO workers(id,contact_id,sirius_id) VALUES ('worker-a','contact-a','1'),('worker-b','contact-b','4')");
@@ -91,7 +91,7 @@ try {
   };
   const emptySnapshot = await snapshot();
   let r = await run(["--dry-run"]);
-  assert.equal(r.detail.fileTypesToCreate, 6);
+  assert.equal(r.detail.fileTypesToCreate, 8);
   assert.equal(r.detail.archiveHeads, 6);
   assert.equal(r.detail.archiveGets, 0);
   assert.equal(await snapshot(), emptySnapshot);
@@ -306,6 +306,96 @@ try {
   r = await run(["--allow-findings", `${allowed},sweep_over_limit`]); assert.equal(r.summary.deleted, 51);
   assert.equal(await readFile(`${root}/archive/private/CANARY_URI_100`, "utf8"), "synthetic");
   assert.equal((await q("SELECT count(*)::int AS n FROM winston_logs WHERE message LIKE '%CANARY_%' OR meta::text LIKE '%CANARY_%'")).rows[0].n, 0);
+  // Employer upload files attach to existing historical wizards (original and
+  // its correction under one parent), read-only and without touching wizards.
+  const history = (feedNid, sourceType) => JSON.stringify({ historicalEmployerUpload: { kind: "s1-employer-upload",
+    version: 1, feedNid, parentNid: 3900, employerNid: 2, sourceType, sourceStatus: "complete", createdEpoch: 1600000000,
+    changedEpoch: null, year: 2020, month: 9, postComplete: true, reviewComplete: true, fileAvailable: false } });
+  await q(`INSERT INTO wizards(id,type,status,entity_id,data) VALUES
+    ('s1-employer-upload-3000','bao_monthly_hours','completed','employer-a',$1::jsonb),
+    ('s1-employer-upload-3001','bao_monthly_hours','completed','employer-a',$2::jsonb),
+    ('s1-employer-upload-3002','bao_monthly_hours','completed','employer-a',$3::jsonb)`,
+    [history(3000, "sirius_smf_feed_ehrs"), history(3001, "sirius_smf_feed_ehrs_correction"), history(9999, "sirius_smf_feed_ehrs")]);
+  // 3002's id_map row points at a wizard naming another feed: no wizard. 3003 has no id_map row.
+  await q(`INSERT INTO s1_staging.id_map(entity,s1_id,s2_id,stub,loader) VALUES
+    ('s1_employer_wizard',3000,'s1-employer-upload-3000',false,'s1-employer-wizards'),
+    ('s1_employer_wizard',3001,'s1-employer-upload-3001',false,'s1-employer-wizards'),
+    ('s1_employer_wizard',3002,'s1-employer-upload-3002',false,'s1-employer-wizards')`);
+  const rawFile = async (fid) => {
+    await q(`INSERT INTO s1_staging.raw_file_managed(fid,uid,filename,uri,filemime,filesize,status,timestamp,content_hash)
+      VALUES($1,8,'CANARY_FILENAME_UPLOAD.csv',$2,'text/csv',9,1,1600000000,$3)`, [fid, `private://CANARY_URI_${fid}`, `hash-${fid}`]);
+    await writeFile(`${root}/archive/private/CANARY_URI_${fid}`, "synthetic");
+  };
+  for (const fid of [300, 301, 302, 303, 310, 311, 312, 320]) await rawFile(fid);
+  await q("UPDATE s1_staging.file_inventory_evidence SET row_count=(SELECT count(*) FROM s1_staging.raw_file_managed)");
+  const feedNode = (nid, type, fid) => q("INSERT INTO s1_staging.records(bundle,nid,fields) VALUES('sirius_feed',$1,$2::jsonb)",
+    [nid, JSON.stringify({ field_sirius_type: type, field_sirius_attachments: [{ fid }],
+      field_sirius_json: "CANARY_FEED_PAYLOAD_NOT_READ" })]);
+  await feedNode(3000, "sirius_smf_feed_ehrs", 300);
+  await feedNode(3001, "sirius_smf_feed_ehrs_correction", 301);
+  await feedNode(3002, "sirius_smf_feed_ehrs", 302);
+  await feedNode(3003, "complete", 303);
+  const feedLogNode = (nid, category, handler, fid) => q("INSERT INTO s1_staging.records(bundle,nid,fields) VALUES('sirius_log',$1,$2::jsonb)",
+    [nid, JSON.stringify({ field_sirius_category: category, field_sirius_log_handler: [handler], field_sirius_attachments: [{ fid }] })]);
+  await feedLogNode(3100, "feed:prior", 3000, 310);
+  await feedLogNode(3101, "feed:prior", 3000, 300); // Same fid as the feed's own file.
+  await feedLogNode(3102, "feed:prior", 3001, 311);
+  await feedLogNode(3103, "auditlog", 3000, 312);
+  // An unusable wizard area stops the loader before any write.
+  const configRow = (await q("SELECT value FROM variables WHERE name='entity_files_config'")).rows[0].value;
+  const { wizard: _wizardArea, ...withoutWizard } = configRow;
+  await q("UPDATE variables SET value=$1::jsonb WHERE name='entity_files_config'", [JSON.stringify(withoutWizard)]);
+  const unusableSnapshot = await snapshot();
+  await refuse([]);
+  assert.equal(await snapshot(), unusableSnapshot);
+  await q("UPDATE variables SET value=$1::jsonb WHERE name='entity_files_config'", [JSON.stringify(configRow)]);
+  const wizardRows = async () => JSON.stringify((await q("SELECT * FROM wizards ORDER BY id")).rows);
+  const wizardsBefore = await wizardRows();
+  r = await run(["--dry-run"]);
+  assert.equal(r.detail.contextCounts.wizard, 4);
+  assert.equal(r.detail.same_file_on_wizard, 1);
+  assert.deepEqual(r.detail.archive_only_feed_no_wizard, { total: 2, byFeedType: { sirius_smf_feed_ehrs: 1, complete: 1 } });
+  assert.deepEqual(r.detail.wizardExtensionCounts, { csv: 4 });
+  assert.equal(r.detail.bytesToCopy.wizard, 36);
+  assert.deepEqual(r.detail.wizardBySource, {
+    original: { files: 2, typeCounts: { "employer-upload-file": 1, "employer-upload-prior-file": 1 }, bytesToCopy: 18 },
+    correction: { files: 2, typeCounts: { "employer-upload-file": 1, "employer-upload-prior-file": 1 }, bytesToCopy: 18 },
+  });
+  assert.equal(r.rejectGate.counts.duplicate_fid, undefined);
+  r = await run();
+  assert.equal(r.summary.created, 4); assert.equal(r.verify.failures, 0);
+  const attached = async () => (await q(`SELECT e.id,e.entity_id,e.data,t.name AS type,f.entity_type,f.uploaded_at,f.file_name
+    FROM entity_files e JOIN files f ON f.id=e.file_id LEFT JOIN options_file_type t ON t.id=e.type_id
+    WHERE e.context_id='wizard' ORDER BY (e.data->>'s1Fid')::int`)).rows;
+  let rows = await attached();
+  assert.deepEqual(rows.map(x => [x.data.s1Fid, x.entity_id, x.type, x.data.s1Role, x.data.s1SourceType]), [
+    [300, "s1-employer-upload-3000", "Employer Upload File", "current", "sirius_smf_feed_ehrs"],
+    [301, "s1-employer-upload-3001", "Employer Upload File", "current", "sirius_smf_feed_ehrs_correction"],
+    [310, "s1-employer-upload-3000", "Employer Upload Prior File", "prior", "sirius_smf_feed_ehrs"],
+    [311, "s1-employer-upload-3001", "Employer Upload Prior File", "prior", "sirius_smf_feed_ehrs_correction"],
+  ]);
+  assert.deepEqual(rows[2].data, { s1Fid: 310, s1SourceNid: 3100, s1FeedNid: 3000, s1Role: "prior",
+    s1LogCategory: "feed:prior", s1SourceType: "sirius_smf_feed_ehrs" });
+  for (const x of rows) {
+    assert.equal(x.entity_type, "entity-files:wizard");
+    assert.equal(new Date(x.uploaded_at).getTime(), 1600000000 * 1000);
+  }
+  assert.equal(await wizardRows(), wizardsBefore);
+  command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-fixture.ts", "wizard-access"]);
+  r = await run();
+  assert.equal(r.summary.created + r.summary.updated + r.summary.deleted, 0);
+  assert.equal(r.detail.archiveGets, 0);
+  // S1 replaces the feed's file: the old fid now survives only on its feed:prior log.
+  await q(`UPDATE s1_staging.records SET fields=jsonb_set(fields,'{field_sirius_attachments}','[{"fid":320}]') WHERE nid=3000`);
+  r = await run();
+  assert.equal(r.summary.created, 1); assert.equal(r.summary.updated, 1); assert.equal(r.detail.archiveGets, 1);
+  const moved = (await attached()).find(x => x.data.s1Fid === 300);
+  assert.equal(moved.id, rows[0].id);
+  assert.deepEqual([moved.entity_id, moved.type, moved.data.s1Role, moved.data.s1SourceNid],
+    ["s1-employer-upload-3000", "Employer Upload Prior File", "prior", 3101]);
+  assert.equal((await attached()).find(x => x.data.s1Fid === 320).data.s1Role, "current");
+  assert.equal(await wizardRows(), wizardsBefore);
+  r = await run(); assert.equal(r.summary.created + r.summary.updated + r.summary.deleted, 0);
   console.log("Starting 15-minute lock heartbeat acceptance test; backend termination and recovery passed.");
   r = await run(["--dry-run"], 0, "loader-lock-longevity");
   assert.equal(r.verify.failures, 0);

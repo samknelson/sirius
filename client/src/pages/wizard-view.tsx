@@ -18,7 +18,8 @@ import type { WizardData } from "@shared/schema";
 import type { ReportData } from "@shared/wizard-types";
 import { Wizard, WizardType } from "@/lib/wizard-types";
 import { Employer } from "@/lib/employer-types";
-import { historicalEmployerUpload, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
+import { historicalEmployerUpload, isHistoricalCorrection, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
+import { HistoricalUploadFiles, type HistoricalUploadFile } from "@/components/wizards/HistoricalUploadFiles";
 
 export default function WizardView() {
   const { id } = useParams<{ id: string }>();
@@ -51,9 +52,10 @@ export default function WizardView() {
     enabled: !!wizard?.entityId && wizardType?.entityType === 'employer',
   });
 
-  const { data: wizardFiles = [] } = useQuery<any[]>({
+  // Historical uploads list their migrated S1 files read-only too.
+  const { data: wizardFiles = [], isLoading: filesLoading, isError: filesError } = useQuery<any[]>({
     queryKey: ["/api/wizards", id, "files"],
-    enabled: !!wizard && !!id && !historicalEmployerUpload(wizard.data),
+    enabled: !!wizard && !!id,
   });
 
   const deleteWizardMutation = useMutation({
@@ -95,7 +97,11 @@ export default function WizardView() {
     return <div className="max-w-4xl mx-auto px-4 py-8">
       <Card>
         <CardHeader>
-          <CardTitle>Historical employer upload</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            Historical employer upload
+            {isHistoricalCorrection(history) &&
+              <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground font-normal" data-testid="badge-historical-correction">Correction</span>}
+          </CardTitle>
           <CardDescription>{HISTORICAL_UPLOAD_REFUSAL}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -108,7 +114,8 @@ export default function WizardView() {
             <dt>Source parent ID</dt><dd>{history.parentNid}</dd>
             <dt>Created</dt><dd>{format(new Date(wizard.date), "PPP p")}</dd>
           </dl>
-          <p>No file, completed S2 steps, or processing results were imported. The status preserves S1’s recorded outcome; it is not a new verification of the original file.</p>
+          <HistoricalUploadFiles files={wizardFiles as HistoricalUploadFile[]} isLoading={filesLoading} isError={filesError} />
+          <p>No completed S2 steps or processing results were imported. The status preserves S1’s recorded outcome; it is not a new verification of the original file.</p>
           {history.sourceStatus === "complete" && history.postComplete === false &&
             <p role="note">S1 recorded complete, but its saved Post flag was false. Both pieces of source evidence have been retained.</p>}
           <Link href={`/employers/${wizard.entityId}/wizards`}><Button variant="outline">Back to employer uploads</Button></Link>
