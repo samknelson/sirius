@@ -760,3 +760,25 @@ run, full rebuilds started, or carrier files generated/delivered. Signed-in UI
 and real-environment recovery cannot be verified without authorized access.
 Help was updated in the existing built-in denorm and EDI wizard guidance; no
 local help records were changed.
+
+#### Reader fix verified on staging, 2026-11-30 16:14 UTC
+
+After deployment of `a4b6d717e` (Staging success 2026-11-26 01:31:44 UTC),
+the operator marked the 46 span owners with unsupported/contradicted
+issues stale; the scheduled drain recomputed them before the manual action
+(which then found nothing). At **2026-11-30 16:14:25 UTC** (newest span
+compute 15:20:14, zero spans not OK): `unsupported-termination` **0**
+(was 130 November / 29 other). `contradicted-inference` is unchanged at
+**8** issues for **2** people (non-November); inference contradicted by a
+scan is a separate ownership question for the historical reconciler.
+`termination-coverage-missing` is unchanged: **383** November issues for
+**87** people and **438** other-month issues for **22** people.
+
+Only those three ending reasons refuse the check, and only for the EDI
+configuration's benefits and report window. `conflicting-coverage`,
+`subscriber-excluded` and `subscriber-missing` are handled as excluded or
+refused rows elsewhere in the feed and are not this refusal.
+
+**Staging remains unresolved:** the remaining refusal is the October
+source-authority decision (plus any in-window non-November and
+contradicted-inference cases), not a processing or invalidation defect.
