@@ -841,14 +841,19 @@ S1 daily sync's historical WMB event phase (production profile, enabled,
 cutoff = current LA month), which removes inferences no longer supported by
 stored coverage.
 
-`s1_staging.runs`: the newest run is **837**, finished
-**2026-11-02 13:07 UTC** (event phase pass, cutoff 2026-11, 6,370
-terminations created). **No sync run has been recorded since November 2**,
-so the reconciler has not seen the October correction.
+`s1_staging.runs` on the staging database: newest run **837**, finished
+**2026-11-02 13:07 UTC**. **Correction from the operator:** the daily S1
+sync and the `sirius-migration` ECS task target the **S2 production**
+database, never staging. Staging is periodically reset from S2 production
+and has not been reset for a long time, so these rows are a copy of
+production history from before the last reset, not a stopped staging sync.
+Nothing on staging maintains historical inferred endings between resets.
 
-**Staging remains unresolved.** Required operator action (needs separate
-authorization): either a successful daily S1 sync, or the bounded
-reconciler `scripts/oneoffs/backfill-wmb-events.ts --cutoff=2026-11
---benefit=<EDI benefit> --worker=<id>` (preview first, then `--live`) for
-the 7 people, followed by a span recompute and a fresh coverage check. Why
-the daily sync stopped after November 2 is a separate incident.
+**Staging remains unresolved.** The only reconciler for these endings
+(`scripts/oneoffs/backfill-wmb-events.ts`, also the sync's event phase) has
+no staging-targeted run path; running the migration task would write to
+production. Recovery options, each needing separate authorization: reset
+staging from S2 production (production has its own scan history and did not
+receive the staging October correction, so the result must be rechecked),
+or provide a staging-targeted way to run the bounded reconciler for the 7
+people, then recompute spans and run a fresh coverage check.
