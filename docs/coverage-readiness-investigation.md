@@ -857,3 +857,23 @@ staging from S2 production (production has its own scan history and did not
 receive the staging October correction, so the result must be rechecked),
 or provide a staging-targeted way to run the bounded reconciler for the 7
 people, then recompute spans and run a fresh coverage check.
+
+#### Recovery plan: reset staging from S2 production, 2026-11-30
+
+Read-only S2 production evidence (17:11:15 UTC): no recent ending issues;
+`trust-wmb-terminate` enabled; **no coverage-span config or rows** (prod
+code predates the span producer); **0** October/November scan results (prod
+runs no scans or cron); **242,156** terminate events, all
+`coverage_inferred`, rebuilt nightly from S1-loaded coverage. Prod carries
+the trust-provider-edi feed configs (BAO Health Net, Kaiser, and the SMF
+feeds).
+
+Expected after the operator-chosen reset: staging boot applies pending
+migrations and seeds the span config enabled; one span rebuild for the
+whole population drains through the bounded ten-minute ticks; endings are
+all S1-consistent inferences, so `termination-coverage-missing` cannot arise
+by construction and no October/November rescan is required for readiness.
+Operator must confirm outbound delivery cannot reach real people from the
+copied data before staging boots. Staging-only state (October correction,
+rescans, staging configs) is discarded. Recovery evidence still requires
+the post-reset Check coverage result.
