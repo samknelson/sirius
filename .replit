@@ -118,7 +118,7 @@ AUTH_DEFAULT_PROVIDER = "saml"
 AUTH_PROVIDER = "saml,local"
 PUBLIC_URL = "https://teamsters631.replit.app"
 SAML_CALLBACK_PATH = "/api/auth/saml/callback"
-SAML_ISSUER = "https://teamsters631.replit.app"
+SAML_ISSUER = "https://teamsters631.replit.app/"
 
 [[ports]]
 localPort = 5000
