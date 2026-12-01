@@ -546,21 +546,6 @@ function WorkerAssignmentModal({
   return <WorkerAssignmentDetailsDialog workerId={worker.id} queryUrl={`/api/edls/sheets/${sheet.id}/workers/${worker.id}/assignment-details`} open={open} onOpenChange={onOpenChange}><ComponentSlot name="edls.worker-details" props={{ workerId: worker.id }} /></WorkerAssignmentDetailsDialog>;
 }
 
-function StatusDots({ worker }: { worker: AvailableWorker }) {
-  const [modalOpen, setModalOpen] = useState(false);
-
-  return (
-    <>
-      <AssignmentStatusDotsButton priorStatus={worker.priorStatus} currentStatus={worker.currentStatus} nextStatus={worker.nextStatus} onClick={() => setModalOpen(true)} testId={`status-dots-${worker.id}`} />
-      <WorkerAssignmentModal 
-        worker={worker} 
-        open={modalOpen} 
-        onOpenChange={setModalOpen} 
-      />
-    </>
-  );
-}
-
 type AssignmentFilter = "all" | "include" | "exclude";
 
 function AvailableWorkersPanel() {
@@ -577,6 +562,7 @@ function AvailableWorkersPanel() {
   const [currentFilter, setCurrentFilter] = useState<AssignmentFilter>("all");
   const [nextFilter, setNextFilter] = useState<AssignmentFilter>("all");
   const [memberStatusFilter, setMemberStatusFilter] = useState<string>("all");
+  const [detailsWorker, setDetailsWorker] = useState<AvailableWorker | null>(null);
   
   const assignedWorkerIds = useMemo(() => 
     new Set(assignments.map(a => a.workerId)), 
@@ -766,7 +752,13 @@ function AvailableWorkersPanel() {
                     return (
                       <div
                         key={worker.id}
-                        onClick={() => handleWorkerClick(worker)}
+                        onClick={(event) => {
+                          // Only the row itself assigns: nested controls and
+                          // portaled dialogs must never trigger this action.
+                          const target = event.target as HTMLElement;
+                          if (!event.currentTarget.contains(target) || target.closest("button, a, input, select, textarea, [role='button']")) return;
+                          handleWorkerClick(worker);
+                        }}
                         className={`flex items-center gap-2 p-2 rounded-md ${
                           isAssigned 
                             ? "cursor-default opacity-70" 
@@ -774,7 +766,13 @@ function AvailableWorkersPanel() {
                         } ${isAssigning ? "pointer-events-none opacity-50" : ""}`}
                         data-testid={`worker-${worker.id}`}
                       >
-                        <StatusDots worker={worker} />
+                        <AssignmentStatusDotsButton
+                          priorStatus={worker.priorStatus}
+                          currentStatus={worker.currentStatus}
+                          nextStatus={worker.nextStatus}
+                          onClick={() => setDetailsWorker(worker)}
+                          testId={`status-dots-${worker.id}`}
+                        />
                         <ComponentSlot name="edls.assignments.value" props={{ workerId: worker.id, value: worker.ratingValue }} />
                         <span className="text-sm truncate">{formatWorkerName(worker)}</span>
                       </div>
@@ -784,6 +782,15 @@ function AvailableWorkersPanel() {
               </div>
             ))}
           </div>
+        )}
+        {detailsWorker && (
+          <WorkerAssignmentModal
+            worker={detailsWorker}
+            open
+            onOpenChange={(open) => {
+              if (!open) setDetailsWorker(null);
+            }}
+          />
         )}
       </CardContent>
     </Card>
