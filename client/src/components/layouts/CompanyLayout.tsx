@@ -122,7 +122,7 @@ export function CompanyLayout({ activeTab, children }: CompanyLayoutProps) {
         title={company.name}
         titleTestId={`text-company-name-${company.id}`}
         badges={<ComponentSlot name="company.header.badges" props={{ companyId: company.id, entityName: company.name }} />}
-        actions={<ComponentSlot<RecordActionsProps> name={RECORD_ACTIONS_SLOT} props={{ record: company, entityLabel: "Company" }} />}
+        actions={<ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: company, entityLabel: "Company" } satisfies RecordActionsProps} />}
         backLink={COMPANY_BACK_LINK}
         recordId={company.id}
       />

@@ -126,7 +126,7 @@ export function EmployerLayout({ activeTab, children }: EmployerLayoutProps) {
         title={employer.name}
         titleTestId={`text-employer-name-${employer.id}`}
         badges={<ComponentSlot name="employer.header.badges" props={{ employerId: employer.id, entityName: employer.name }} />}
-        actions={<ComponentSlot<RecordActionsProps> name={RECORD_ACTIONS_SLOT} props={{ record: employer, entityLabel: "Employer" }} />}
+        actions={<ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: employer, entityLabel: "Employer" } satisfies RecordActionsProps} />}
         backLink={EMPLOYER_BACK_LINK}
         recordId={employer.id}
       />

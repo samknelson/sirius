@@ -165,7 +165,7 @@ function EligibleWorkersContent() {
           </span>
         </CardTitle>
         <div className="flex items-center gap-2">
-          <ComponentSlot<EligibleWorkerActionsProps> name={ELIGIBLE_WORKER_ACTIONS_SLOT} props={{ jobId: id, query: buildFilterParams() }} />
+          <ComponentSlot name={ELIGIBLE_WORKER_ACTIONS_SLOT} props={{ jobId: id, query: buildFilterParams() } satisfies EligibleWorkerActionsProps} />
           <Button 
             variant="ghost" 
             size="icon" 

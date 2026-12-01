@@ -192,7 +192,7 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
               <ComponentSlot name="worker.header.badges" props={{ workerId: worker.id, entityName: contact?.displayName || `Worker ${worker.id.slice(0, 8)}` }} />
             </>
           }
-          actions={<ComponentSlot<RecordActionsProps> name={RECORD_ACTIONS_SLOT} props={{ record: worker, entityLabel: "Worker" }} />}
+          actions={<ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: worker, entityLabel: "Worker" } satisfies RecordActionsProps} />}
           backLink={WORKER_BACK_LINK}
           recordId={worker.id}
         />

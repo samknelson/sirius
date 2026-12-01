@@ -22,6 +22,14 @@ prop instead — e.g. annotate `renderSummary={(config: ChargePluginConfigRow<My
 TypeScript infers the component's generic from the typed callback parameter, so type
 safety is preserved.
 
+For plain object props without a callback, use `props={{ ... } satisfies PropsType}`
+and let the component infer its generic. The development metadata transform can
+insert `data-replit-metadata` and `data-component-name` between the component name
+and its generic argument; the later Oxc parser then rejects the generated JSX.
+Checking only the parent page's response is insufficient: its imported layout
+may be the module whose transform fails. Verify JavaScript content types, not
+just HTTP 200, because an HTML fallback is not a successful module response.
+
 **How to apply:** when a dev-server crash loop appears right after a merge/feature,
 grep for `<Identifier<` in the changed `.tsx` files. To verify a fix actually lands
 in the running server, request the module through Vite directly

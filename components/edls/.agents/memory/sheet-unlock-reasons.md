@@ -14,3 +14,9 @@ invariant or as a reason to make sheet storage responsible for notes.
 **How to apply:** Preserve a completed status change if the subsequent note
 write fails and tell the person that the note was not saved. The workflow is
 optional, controlled by a configured note type for unlocking sheets.
+
+The sheet Notes tab must be a thin wrapper around the shared entity-notes panel,
+following the worker/employer tabs, not a separately built notes interface.
+
+**Why:** The owner explicitly clarified that this should reuse the existing notes
+tabs rather than introduce another implementation of notes.
