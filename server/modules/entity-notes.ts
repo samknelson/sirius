@@ -14,6 +14,7 @@ import { catalogViewerForCatalog } from "../services/catalog-viewer";
 import { ENTITY_NOTE_AREAS_CATALOG } from "../services/entity-notes/catalog";
 import { getEntityNotesContextConfig } from "../services/entity-notes/config";
 import { logger } from "../logger";
+import { checkEntityNoteType as checkNoteType } from "../services/entity-notes/validation";
 
 type AuthMiddleware = (req: Request, res: Response, next: () => void) => void;
 
@@ -78,38 +79,13 @@ async function resolveContextAndAuthorize(
 }
 
 /**
- * Validate that a note type exists and applies to the given context. The
- * dropdown already filters by record type, but a hand-made request must not be
- * able to pair a type with a record type it does not declare.
- */
-async function checkNoteType(
-  typeId: string,
-  context: EntityNoteContext,
-): Promise<{ status: number; message: string } | null> {
-  const optionsStorage = (await import("./options-registry")).getOptionsStorage();
-  const noteType = await optionsStorage.get("note-type", typeId);
-  if (!noteType) {
-    return { status: 400, message: "Unknown note type" };
-  }
-  const contextIds = (noteType.data as { contextIds?: unknown } | null)?.contextIds;
-  const applies = Array.isArray(contextIds) && contextIds.includes(context.id);
-  if (!applies) {
-    return {
-      status: 400,
-      message: `Note type "${noteType.name}" does not apply to ${context.recordLabel} records`,
-    };
-  }
-  return null;
-}
-
-/**
  * Generic entity notes routes.
  *
  * Which record types can carry notes is a code registration
  * (server/services/entity-notes/registry.ts); WHETHER an area carries them is
  * operator configuration in the `entity_notes_config` variable. Access is the
- * context's own callback — staff-only for every area today, reads included,
- * since notes are internal commentary a worker must not see about themselves.
+ * context's own callback. Core personnel areas remain staff-only, reads
+ * included; component-owned areas declare their own record-scoped policies.
  */
 export function registerEntityNotesRoutes(app: Express, requireAuth: AuthMiddleware) {
   // Admin metadata for the config page: registered contexts and whether notes

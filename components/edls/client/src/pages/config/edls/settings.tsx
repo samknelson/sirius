@@ -17,6 +17,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { Role } from "@/lib/entity-types";
+import { DEFAULT_EDLS_SETTINGS, parseEdlsSettings, type EdlsSettings } from "../../../../../shared/settings";
 
 const VARIABLE_NAME = "edls_settings";
 
@@ -30,23 +31,20 @@ interface WorkerIdTypeOption {
   name: string;
 }
 
-interface EdlsSettings {
-  supervisor_role: string | null;
-  employer: string | null;
-  worker_id_type: string | null;
+interface NoteTypeOption {
+  id: string;
+  name: string;
+  data: { contextIds?: string[] } | null;
 }
 
-const DEFAULT_SETTINGS: EdlsSettings = {
-  supervisor_role: null,
-  employer: null,
-  worker_id_type: null,
-};
+const DEFAULT_SETTINGS = DEFAULT_EDLS_SETTINGS;
 
 export default function EdlsSettingsPage() {
   usePageTitle("EDLS Settings");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [settings, setSettings] = useState<EdlsSettings>(DEFAULT_SETTINGS);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
   const { data: roles = [], isLoading: rolesLoading } = useQuery<Role[]>({
     queryKey: ["/api/admin/roles"],
@@ -60,46 +58,41 @@ export default function EdlsSettingsPage() {
     queryKey: ["/api/options/worker-id-type"],
   });
 
-  const { data: settingsVariable, isLoading: variableLoading } = useQuery<Variable | null>({
+  const noteTypesQuery = useQuery<NoteTypeOption[]>({ queryKey: ["/api/options/note-type"] });
+  const notesContextsQuery = useQuery<{ contexts: { id: string; enabled: boolean }[] }>({
+    queryKey: ["/api/entity-notes/contexts"],
+    staleTime: 0,
+  });
+  const noteTypes = (noteTypesQuery.data ?? []).filter(type => type.data?.contextIds?.includes("edls_sheet"));
+  const notesEnabled = notesContextsQuery.data?.contexts.some(context => context.id === "edls_sheet" && context.enabled);
+  const selectedNoteTypeUnavailable = !!settings.unlock_reason_note_type
+    && !noteTypes.some(type => type.id === settings.unlock_reason_note_type);
+
+  const { data: settingsVariable, isLoading: variableLoading, isError: variableError } = useQuery<Variable | null>({
     queryKey: ["/api/variables/by-name", VARIABLE_NAME],
     queryFn: async () => {
-      try {
-        const response = await fetch(`/api/variables/by-name/${VARIABLE_NAME}`);
-        if (response.status === 404) {
-          return null;
-        }
-        if (!response.ok) {
-          throw new Error("Failed to fetch EDLS settings variable");
-        }
-        return response.json();
-      } catch {
-        return null;
+      const response = await fetch(`/api/variables/by-name/${VARIABLE_NAME}`);
+      if (response.status === 404) return null;
+      if (!response.ok) {
+        throw new Error("Failed to fetch EDLS settings variable");
       }
+      return response.json();
     },
   });
 
   useEffect(() => {
-    if (settingsVariable?.value) {
-      try {
-        const parsed = typeof settingsVariable.value === 'string' 
-          ? JSON.parse(settingsVariable.value) 
-          : settingsVariable.value;
-        setSettings({
-          supervisor_role: typeof parsed.supervisor_role === 'string' ? parsed.supervisor_role : null,
-          employer: typeof parsed.employer === 'string' ? parsed.employer : null,
-          worker_id_type: typeof parsed.worker_id_type === 'string' ? parsed.worker_id_type : null,
-        });
-      } catch {
-        setSettings(DEFAULT_SETTINGS);
-      }
-    } else {
-      setSettings(DEFAULT_SETTINGS);
+    try {
+      setSettings(parseEdlsSettings(settingsVariable?.value));
+      setSettingsError(null);
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Invalid EDLS settings.");
     }
   }, [settingsVariable]);
 
   const saveMutation = useMutation({
     mutationFn: async (newSettings: EdlsSettings) => {
-      const jsonValue = JSON.stringify(newSettings);
+      const previous = typeof settingsVariable?.value === "string" ? JSON.parse(settingsVariable.value) : settingsVariable?.value;
+      const jsonValue = JSON.stringify({ ...previous, ...newSettings });
       if (settingsVariable) {
         return apiRequest("PUT", `/api/variables/${settingsVariable.id}`, {
           value: jsonValue,
@@ -113,6 +106,8 @@ export default function EdlsSettingsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/variables/by-name", VARIABLE_NAME] });
+      queryClient.invalidateQueries({ predicate: ({ queryKey }) =>
+        queryKey[0] === "/api/edls/sheets" && queryKey[2] === "unlock-reason" });
       toast({
         title: "Success",
         description: "EDLS settings have been saved.",
@@ -132,26 +127,16 @@ export default function EdlsSettingsPage() {
   };
 
   const getCurrentSettings = (): EdlsSettings => {
-    if (settingsVariable?.value) {
-      try {
-        const parsed = typeof settingsVariable.value === 'string'
-          ? JSON.parse(settingsVariable.value)
-          : settingsVariable.value;
-        return {
-          supervisor_role: typeof parsed.supervisor_role === 'string' ? parsed.supervisor_role : null,
-          employer: typeof parsed.employer === 'string' ? parsed.employer : null,
-          worker_id_type: typeof parsed.worker_id_type === 'string' ? parsed.worker_id_type : null,
-        };
-      } catch {
-        return DEFAULT_SETTINGS;
-      }
+    try {
+      return parseEdlsSettings(settingsVariable?.value);
+    } catch {
+      return DEFAULT_SETTINGS;
     }
-    return DEFAULT_SETTINGS;
   };
 
   const hasChanges = JSON.stringify(settings) !== JSON.stringify(getCurrentSettings());
 
-  const isLoading = rolesLoading || employersLoading || workerIdTypesLoading || variableLoading;
+  const isLoading = rolesLoading || employersLoading || workerIdTypesLoading || variableLoading || noteTypesQuery.isLoading || notesContextsQuery.isLoading;
 
   if (isLoading) {
     return (
@@ -162,6 +147,8 @@ export default function EdlsSettingsPage() {
   }
 
   const selectedRole = roles.find(r => r.id === settings.supervisor_role);
+  const noteConfigurationInvalid = !!settings.unlock_reason_note_type && (!notesEnabled || selectedNoteTypeUnavailable);
+  const loadFailed = variableError || noteTypesQuery.isError || notesContextsQuery.isError;
 
   return (
     <div className="space-y-6">
@@ -185,6 +172,9 @@ export default function EdlsSettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          {(loadFailed || settingsError) && <p role="alert" className="text-sm text-destructive">
+            {settingsError || "Unable to load EDLS settings or note configuration. Reload before saving."}
+          </p>}
           <div className="space-y-2">
             <Label htmlFor="supervisor-role">Supervisor Role</Label>
             <Select
@@ -247,10 +237,38 @@ export default function EdlsSettingsPage() {
             </Select>
           </div>
 
+          <div className="space-y-2">
+            <Label htmlFor="unlock-reason-note-type">Unlock reason note type</Label>
+            <Select
+              value={settings.unlock_reason_note_type || "__none__"}
+              onValueChange={value => setSettings({ ...settings, unlock_reason_note_type: value === "__none__" ? null : value })}
+            >
+              <SelectTrigger id="unlock-reason-note-type" data-testid="select-unlock-reason-note-type">
+                <SelectValue placeholder="No reason required" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">No reason required</SelectItem>
+                {selectedNoteTypeUnavailable && <SelectItem value={settings.unlock_reason_note_type!} disabled>
+                  Unavailable note type ({settings.unlock_reason_note_type})
+                </SelectItem>}
+                {noteTypes.map(type => <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">
+              When selected, a reason is required when changing a Scheduled sheet to another status.
+              The reason is saved as a note of this type. Enable EDLS Sheets under Config → Entity Notes first.
+            </p>
+            {noteConfigurationInvalid && <p role="alert" className="text-sm text-destructive">
+              {selectedNoteTypeUnavailable
+                ? "The saved note type is missing or does not apply to EDLS Sheets. Choose another type or clear the setting."
+                : "Notes are not enabled for EDLS Sheets. Enable that notes area, or clear this setting."}
+            </p>}
+          </div>
+
           <div className="flex justify-end">
             <Button
               onClick={handleSave}
-              disabled={!hasChanges || saveMutation.isPending}
+              disabled={!hasChanges || saveMutation.isPending || loadFailed || !!settingsError || noteConfigurationInvalid}
               data-testid="button-save-edls-settings"
             >
               {saveMutation.isPending ? (

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueries } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Settings, Trash2, Lock, Unlock, Copy, Bell, BellOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -29,6 +31,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest, queryClient, getApiErrorMessage } from "@/lib/queryClient";
 import type { EdlsSheetStatus } from "@shared/schema";
+import type { SheetUnlockReasonConfig } from "../../../../shared/settings";
 
 const statusOptions: { value: EdlsSheetStatus; label: string; description: string }[] = [
   { value: "draft", label: "Draft", description: "Sheet is in draft mode and can be freely edited" },
@@ -61,12 +64,28 @@ function EdlsSheetManageContent() {
   const [showTrashConfirm, setShowTrashConfirm] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<EdlsSheetStatus | "">("");
   const [copyTargetDate, setCopyTargetDate] = useState("");
+  const [showUnlockReason, setShowUnlockReason] = useState(false);
+  const [unlockReason, setUnlockReason] = useState("");
+  const [unsavedReason, setUnsavedReason] = useState<{ reason: string; warning: string } | null>(null);
 
   const currentStatus = (sheet.status as EdlsSheetStatus) || "draft";
   const currentStatusOption = statusOptions.find(s => s.value === currentStatus);
   const sheetData = (sheet.data as Record<string, any>) || {};
   const hasTrashLock = !!sheetData.trashLock;
   const notificationsEnabled = !!sheet.notificationsEnabled;
+  const unlockConfig = useQuery<SheetUnlockReasonConfig>({
+    queryKey: ["/api/edls/sheets", sheetId, "unlock-reason", { viewerId: user?.id }],
+    queryFn: () => apiRequest("GET", `/api/edls/sheets/${sheetId}/unlock-reason`),
+    enabled: !!user && currentStatus === "lock",
+    staleTime: 0,
+    retry: false,
+  });
+  const unlockConfigError = currentStatus === "lock"
+    ? unlockConfig.isError
+      ? getApiErrorMessage(unlockConfig.error, "Unable to load the unlock reason configuration.")
+      : unlockConfig.data?.error
+    : null;
+  const unlockConfigPending = currentStatus === "lock" && unlockConfig.isPending;
 
   const statusAccess = useQueries({
     queries: statusOptions.map(({ value }) => ({
@@ -113,12 +132,26 @@ function EdlsSheetManageContent() {
 
   const setStatusMutation = useMutation({
     mutationFn: async (newStatus: EdlsSheetStatus) => {
-      return apiRequest("PATCH", `/api/edls/sheets/${sheetId}/status`, { status: newStatus });
+      return apiRequest("PATCH", `/api/edls/sheets/${sheetId}/status`, {
+        status: newStatus,
+        ...(currentStatus === "lock" && newStatus !== "lock" ? { reason: unlockReason.trim() || undefined } : {}),
+      }) as Promise<{ unlockNoteSaved?: boolean; unlockNoteWarning?: string }>;
     },
-    onSuccess: async (_data, newStatus) => {
+    onSuccess: async (data, newStatus) => {
+      setShowUnlockReason(false);
+      if (data.unlockNoteSaved === false) {
+        setUnsavedReason({
+          reason: unlockReason,
+          warning: data.unlockNoteWarning || "The sheet status changed, but the unlock reason note was not saved.",
+        });
+      } else {
+        setUnlockReason("");
+        setUnsavedReason(null);
+      }
       // Status changes alter both the sheet tabs and cached page/action guards.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["/api/edls/sheets", sheetId] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/entity-notes", "edls_sheet", sheetId] }),
         queryClient.invalidateQueries({ queryKey: ["/api/access/tabs", "edls_sheet", sheetId] }),
         queryClient.invalidateQueries({
           predicate: ({ queryKey }) => {
@@ -142,8 +175,11 @@ function EdlsSheetManageContent() {
       setPendingStatus("");
       const statusLabel = statusOptions.find(s => s.value === newStatus)?.label;
       toast({
-        title: "Status Updated",
-        description: `Sheet status has been changed to ${statusLabel}`,
+        title: data.unlockNoteSaved === false ? "Status changed; note not saved" : "Status Updated",
+        description: data.unlockNoteSaved === false
+          ? "Keep the reason shown on this page and add it from the Notes tab."
+          : `Sheet status has been changed to ${statusLabel}`,
+        ...(data.unlockNoteSaved === false ? { variant: "destructive" as const } : {}),
       });
     },
     onError: (error: any) => {
@@ -257,7 +293,12 @@ function EdlsSheetManageContent() {
   };
 
   const handleSubmitStatus = () => {
-    if (!selectedStatus) return;
+    if (!selectedStatus || setStatusMutation.isPending || unlockConfigPending || unlockConfigError) return;
+
+    if (currentStatus === "lock" && unlockConfig.data?.required) {
+      setShowUnlockReason(true);
+      return;
+    }
 
     if (selectedStatus === "trash") {
       setShowTrashConfirm(true);
@@ -283,6 +324,17 @@ function EdlsSheetManageContent() {
 
   return (
     <div className="space-y-6">
+      {unsavedReason && <Card>
+        <CardHeader>
+          <CardTitle>Status changed; note not saved</CardTitle>
+          <CardDescription role="alert">{unsavedReason.warning}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <Label htmlFor="unsaved-unlock-reason">Unsaved unlock reason</Label>
+          <Textarea id="unsaved-unlock-reason" value={unsavedReason.reason} readOnly />
+          <a className="text-sm underline" href={`/edls/sheet/${sheetId}/notes`}>Open this sheet’s Notes tab</a>
+        </CardContent>
+      </Card>}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -341,12 +393,14 @@ function EdlsSheetManageContent() {
               </Select>
               <Button
                 onClick={handleSubmitStatus}
-                disabled={isPending || !selectedStatus}
+                disabled={isPending || !selectedStatus || unlockConfigPending || !!unlockConfigError}
                 data-testid="button-submit-status"
               >
                 {setStatusMutation.isPending ? "Submitting..." : "Submit"}
               </Button>
             </div>
+            {unlockConfigPending && <p className="text-sm text-muted-foreground">Checking unlock reason settings...</p>}
+            {unlockConfigError && <p role="alert" className="text-sm text-destructive">{unlockConfigError}</p>}
             {isCheckingStatuses ? (
               <p className="text-sm text-muted-foreground">Checking available statuses...</p>
             ) : statusCheckFailed ? (
@@ -444,6 +498,45 @@ function EdlsSheetManageContent() {
           </div>
         </CardContent>
       </Card>}
+
+      <Dialog open={showUnlockReason} onOpenChange={open => {
+        if (!setStatusMutation.isPending) setShowUnlockReason(open);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reason for unlocking sheet</DialogTitle>
+            <DialogDescription>
+              Changing this sheet from Scheduled to {statusOptions.find(status => status.value === selectedStatus)?.label || "another status"} requires a reason.
+              It will be saved as a note on the sheet.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="unlock-reason">Reason</Label>
+            <Textarea
+              id="unlock-reason"
+              required
+              value={unlockReason}
+              onChange={event => setUnlockReason(event.target.value)}
+              disabled={setStatusMutation.isPending}
+              data-testid="input-unlock-reason"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUnlockReason(false)} disabled={setStatusMutation.isPending}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedStatus && currentStatus === "lock" && unlockReason.trim()) setStatusMutation.mutate(selectedStatus);
+              }}
+              disabled={setStatusMutation.isPending || !unlockReason.trim() || !selectedStatus || currentStatus !== "lock" || !!unlockConfigError}
+              data-testid="button-confirm-unlock"
+            >
+              {setStatusMutation.isPending ? "Unlocking..." : "Unlock sheet"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={showTrashConfirm} onOpenChange={setShowTrashConfirm}>
         <AlertDialogContent>

@@ -16,6 +16,7 @@ import { registerEdlsAssignmentExplorerRoutes } from "./modules/edls/assignment-
 import { registerEdlsTasksRoutes } from "./modules/edls/tasks";
 import { registerWorkerEdlsRoutes } from "./modules/edls/workers";
 import { registerEdlsLogsRoutes } from "./modules/edls/logs";
+import { registerEdlsSheetNotes } from "./notes";
 import "../shared/access-policies/edls/any";
 import "../shared/access-policies/edls/reader";
 import "../shared/access-policies/edls/coordinator";
@@ -29,6 +30,7 @@ import "../shared/access-policies/edls/sheet/manage-view";
 import "../shared/access-policies/edls/sheet/set-status";
 
 export function register(): void {
+  registerEdlsSheetNotes();
   registerEdlsCommViewAlter();
   registerEntityLoader("edls_sheet", async (id, injectedStorage) =>
     isComponentEnabledSync("edls") ? await injectedStorage.edlsSheets.get(id) ?? null : null);

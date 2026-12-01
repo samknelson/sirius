@@ -10,6 +10,9 @@ import { getSupervisorContext, validateSupervisorForSave, getEdlsSettings } from
 import { isComponentEnabledSync } from "../../../../../server/services/component/cache";
 import { getEffectiveUser } from "../../../../../server/modules/masquerade";
 import { calendarDateSchema } from "@shared/calendar-date";
+import { EDLS_SHEET_NOTES_CONTEXT, getSheetUnlockReasonConfig } from "../../notes";
+import { getEntityNoteContext } from "../../../../../server/services/entity-notes/registry";
+import { cleanUpNotesForDeletedRecord } from "../../../../../server/services/entity-notes/delete-cleanup";
 
 const crewInputSchema = insertEdlsCrewsSchema.omit({ sheetId: true });
 
@@ -461,6 +464,7 @@ export function registerEdlsSheetsRoutes(
       }
       
       await storage.edlsSheets.delete(id);
+      await cleanUpNotesForDeletedRecord(EDLS_SHEET_NOTES_CONTEXT, id);
       res.status(204).send();
     } catch (error: any) {
       if (error?.name === 'DomainValidationError') {
@@ -705,6 +709,7 @@ export function registerEdlsSheetsRoutes(
 
   const setStatusSchema = z.object({
     status: z.enum(edlsSheetStatusEnum),
+    reason: z.string().trim().optional(),
   });
 
   const trashLockSchema = z.object({
@@ -791,6 +796,21 @@ export function registerEdlsSheetsRoutes(
     }
   );
 
+  app.get(
+    "/api/edls/sheets/:id/unlock-reason",
+    requireAuth,
+    edlsComponent,
+    requireAccess("edls.sheet.view", req => req.params.id),
+    async (_req, res) => {
+      try {
+        res.json(await getSheetUnlockReasonConfig());
+      } catch (error) {
+        console.error("Failed to load sheet unlock reason configuration:", error);
+        res.status(500).json({ message: "Unable to load the unlock reason configuration. Please check EDLS Settings." });
+      }
+    },
+  );
+
   app.patch(
     "/api/edls/sheets/:id/status",
     requireAuth,
@@ -815,7 +835,60 @@ export function registerEdlsSheetsRoutes(
           return;
         }
         
+        let unlockNote: { typeId: string; userId: string; reason: string } | undefined;
+        if (existingSheet.status === "lock" && parsed.data.status !== "lock") {
+          const config = await getSheetUnlockReasonConfig();
+          if (config.error) {
+            res.status(400).json({ message: config.error });
+            return;
+          }
+          if (config.required && config.noteTypeId) {
+            if (!parsed.data.reason) {
+              res.status(400).json({ message: "A reason is required to unlock this sheet." });
+              return;
+            }
+            const context = getEntityNoteContext(EDLS_SHEET_NOTES_CONTEXT)!;
+            if (!(await context.checkAccess("manage", id, req))) {
+              res.status(403).json({ message: "Insufficient permissions to record an unlock reason." });
+              return;
+            }
+            const { dbUser } = await getEffectiveUser(req.session as any, (req as any).user);
+            if (!dbUser) {
+              res.status(401).json({ message: "User not found" });
+              return;
+            }
+            unlockNote = { typeId: config.noteTypeId, userId: dbUser.id, reason: parsed.data.reason };
+          }
+        }
         const updatedSheet = await storage.edlsSheets.update(id, { status: parsed.data.status });
+        if (!updatedSheet) {
+          res.status(404).json({ message: "Sheet not found" });
+          return;
+        }
+        if (unlockNote) {
+          // Advisory: the sheet update has completed; a failed note must not
+          // turn this into an apparent failed status change or replay that write.
+          try {
+            await storage.entityNotes.create({
+              contextId: EDLS_SHEET_NOTES_CONTEXT,
+              entityId: id,
+              typeId: unlockNote.typeId,
+              userId: unlockNote.userId,
+              subject: "Sheet unlocked",
+              body: unlockNote.reason,
+              data: null,
+            });
+            res.json({ ...updatedSheet, unlockNoteSaved: true });
+          } catch (error) {
+            console.error("Sheet status changed but unlock note could not be saved:", error);
+            res.json({
+              ...updatedSheet,
+              unlockNoteSaved: false,
+              unlockNoteWarning: "The sheet status changed, but the unlock reason note was not saved. Copy the reason below and add it from the Notes tab.",
+            });
+          }
+          return;
+        }
         res.json(updatedSheet);
       } catch (error) {
         console.error("Failed to update sheet status:", error);

@@ -58,6 +58,9 @@ interface NotesPanelProps {
   contextId: string;
   /** Id of the record the notes hang off. */
   entityId: string;
+  /** Contexts with separate view/manage policies hide unavailable controls. */
+  canManage?: boolean;
+  description?: string;
 }
 
 function formatTimestamp(value: string): string {
@@ -70,12 +73,12 @@ function formatTimestamp(value: string): string {
  *
  * The only thing that varies per record is the `contextId` / `entityId` pair:
  * the note-type dropdown filters itself to the types that declare this
- * context, and every mutation posts the pair back. Staff-only — the tab itself
- * is gated, and the API refuses non-staff regardless. The tab is hidden
+ * context, and every mutation posts the pair back. The context's own access
+ * callback authorizes each API operation. The tab is hidden
  * entirely where an operator has not switched notes on, so this panel does not
  * render there at all.
  */
-export default function EntityNotesPanel({ contextId, entityId }: NotesPanelProps) {
+export default function EntityNotesPanel({ contextId, entityId, canManage = true, description = "Staff-only notes on this record." }: NotesPanelProps) {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<NoteRow | null>(null);
@@ -221,12 +224,12 @@ export default function EntityNotesPanel({ contextId, entityId }: NotesPanelProp
               <NotebookPen className="h-5 w-5" />
               Notes
             </CardTitle>
-            <CardDescription>Staff-only notes on this record.</CardDescription>
+            <CardDescription>{description}</CardDescription>
           </div>
-          <Button onClick={openAddDialog} disabled={noTypesConfigured} data-testid="button-add-note">
+          {canManage && <Button onClick={openAddDialog} disabled={noTypesConfigured} data-testid="button-add-note">
             <Plus className="h-4 w-4 mr-2" />
             Add Note
-          </Button>
+          </Button>}
         </CardHeader>
         <CardContent>
           {isError && <p role="alert" className="mb-4 text-destructive">Failed to load notes.</p>}
@@ -289,7 +292,7 @@ export default function EntityNotesPanel({ contextId, entityId }: NotesPanelProp
                         {note.authorName ? ` · ${note.authorName}` : ""}
                       </p>
                     </div>
-                    <div className="flex gap-1">
+                    {canManage && <div className="flex gap-1">
                       <Button
                         variant="ghost"
                         size="icon"
@@ -306,7 +309,7 @@ export default function EntityNotesPanel({ contextId, entityId }: NotesPanelProp
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                   {note.body && (
                     <p className="text-sm whitespace-pre-wrap" data-testid={`text-note-body-${note.id}`}>

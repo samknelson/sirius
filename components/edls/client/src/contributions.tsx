@@ -12,6 +12,7 @@ export const contributions: ComponentBrowserContributions = {
     { path: "/edls/sheet/:id/next-assignments", page: route("NextRoute"), layout: "bare" },
     { path: "/edls/sheet/:id/assignments", page: route("AssignRoute"), layout: "bare" },
     { path: "/edls/sheet/:id/manage", page: route("ManageRoute"), layout: "bare" },
+    { path: "/edls/sheet/:id/notes", page: route("NotesRoute"), layout: "bare" },
     { path: "/edls/sheet/:id/edit", page: route("EditRoute"), layout: "bare" },
     { path: "/edls/sheet/:id/logs", page: route("LogsRoute"), layout: "bare" },
     { path: "/edls/sheet/:id/logs/snapshots", page: route("SnapshotsRoute"), layout: "bare" },
