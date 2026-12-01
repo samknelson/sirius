@@ -1,8 +1,8 @@
-import { desc } from "drizzle-orm";
+import { asc, desc } from "drizzle-orm";
 import { edlsSheets } from "@shared/schema";
 
 export function getEdlsSheetsPageOrder() {
-  // Offset pagination requires a unique final key. Dates are intentionally not
-  // unique, so the ID tie-breaker prevents rows moving between page requests.
-  return [desc(edlsSheets.ymd), desc(edlsSheets.id)];
+  // The title is the job number. Keep dates newest-first within each job,
+  // with a unique final key so tied rows cannot move between page requests.
+  return [asc(edlsSheets.title), desc(edlsSheets.ymd), desc(edlsSheets.id)];
 }

@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import { getEdlsSheetsPageOrder } from "../../server/storage/edls/sheets-page-order";
 
 describe("EDLS sheets storage pagination", () => {
-  it("uses a unique tie-breaker so same-date sheets cannot move across page boundaries", () => {
+  it("sorts by job number first with a unique tie-breaker for matching jobs and dates", () => {
     const order = getEdlsSheetsPageOrder();
     const statement = new PgDialect().sqlToQuery(
       sql`select id from edls_sheets order by ${sql.join(order, sql`, `)}`,
     ).sql.toLowerCase();
 
     expect(statement).toContain(
-      'order by "edls_sheets"."ymd" desc, "edls_sheets"."id" desc',
+      'order by "edls_sheets"."title" asc, "edls_sheets"."ymd" desc, "edls_sheets"."id" desc',
     );
 
     const sameDateIds = Array.from({ length: 201 }, (_, index) =>
