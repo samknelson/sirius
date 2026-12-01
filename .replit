@@ -84,10 +84,11 @@ DEFAULT_OBJECT_STORAGE_BUCKET_ID = "replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe3
 PUBLIC_OBJECT_SEARCH_PATHS = "/replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca/public"
 PRIVATE_OBJECT_DIR = "/replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca/.private"
 FILESYSTEMS = "{\"legacy\":{\"name\":\"Legacy\",\"access\":\"private\",\"provider\":\"replit\",\"provider_settings\":{\"bucket_id_secret\":\"DEFAULT_OBJECT_STORAGE_BUCKET_ID\"},\"description\":\"Replit object storage bucket carried over from before multi-filesystem support; holds previously uploaded files.\"},\"public\":{\"name\":\"Public\",\"access\":\"public\",\"provider\":\"local\",\"provider_settings\":{\"base_path\":\"/home/runner/workspace/.data/files/public\"},\"description\":\"Local disk filesystem for publicly accessible files (dev workspace .data/files/public).\"},\"private\":{\"name\":\"Private\",\"access\":\"private\",\"provider\":\"local\",\"provider_settings\":{\"base_path\":\"/home/runner/workspace/.data/files/private\"},\"description\":\"Local disk filesystem for private files (dev workspace .data/files/private).\"}}"
+AUTH_PROVIDER = "replit,local,saml"
+SAML_ISSUER = "https://6df5f98a-763b-4214-8d4b-274c33305989-00-3p2k00jwx19el.kirk.replit.dev"
 
 [userenv.shared]
 SAML_ENTRY_POINT = "https://dispatch.teamsters631.com/sirius/idp/sso"
-SAML_ISSUER = "https://6df5f98a-763b-4214-8d4b-274c33305989-00-3p2k00jwx19el.kirk.replit.dev"
 SAML_CERT = """
 -----BEGIN CERTIFICATE-----
 MIIDkzCCAnugAwIBAgIEPXCdxzANBgkqhkiG9w0BAQsFADBhMSMwIQYDVQQDDBpT
@@ -111,7 +112,13 @@ ge2hzPQ6paHSA/2XvPANdDEREsDmH/EN0WhsMc+z6CrSBjIHEcm+a2j4rbSVB6g4
 Ra6kik66EBYNTGFNGuYETvoZ/ow8FTdUTYzfR97Q3HsmjgcILn4AoRWYDJ8/ppvU
 kT3l5RQpTw==
 -----END CERTIFICATE-----"""
-AUTH_PROVIDER = "replit,local,saml"
+
+[userenv.production]
+AUTH_DEFAULT_PROVIDER = "saml"
+AUTH_PROVIDER = "saml,local"
+PUBLIC_URL = "https://teamsters631.replit.app"
+SAML_CALLBACK_PATH = "/api/auth/saml/callback"
+SAML_ISSUER = "https://teamsters631.replit.app"
 
 [[ports]]
 localPort = 5000
