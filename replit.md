@@ -23,10 +23,13 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 -   **Docker variants:** `docker/Dockerfile.universal` is authoritative;
     Freeman, BAO, T631 and root recipes are identical ordinary-file copies.
-    Each named recipe's ignore file contains the whole root baseline.
+     Each named recipe's ignore file contains the whole root baseline.
+     The default root build is always identical to Universal, including ignores.
     Named and component-owned variants declare their approved source exclusions.
     BAO matches universal; Freeman and T631 exclude `components/sitespecific.gbhet*`.
-    Freeman also retains its grievance, SFTP, EDI and worker-login exclusions.
+     Universal and the identical default root build retain HTA; other builds
+     exclude it. Freeman also excludes grievance, SFTP, EDI, worker-login,
+     employer-login, trust and Contract Chat source.
     See `docs/docker-build-variants.md`. The existing architecture-lint gate's
     `docker-build-variants` rule enforces copy/ignore consistency.
 

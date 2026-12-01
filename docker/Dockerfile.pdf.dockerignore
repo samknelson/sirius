@@ -3,3 +3,7 @@
 **
 !docker/
 !docker/pdf-smoke.mjs
+
+# Explicit global exclusions (already covered by the allowlist above)
+components/sitespecific/hta
+components/sitespecific.hta

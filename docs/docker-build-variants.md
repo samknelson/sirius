@@ -15,9 +15,11 @@ docker build -f docker/Dockerfile.t631 -t sirius:t631 .
 docker build -t sirius:latest .
 ```
 
-The universal recipe is authoritative. Named recipes and the root Dockerfile are identical ordinary-file copies. Docker selects the adjacent `<recipe>.dockerignore`, which replaces rather than extends the root baseline. Every companion must include the complete baseline and only its approved exclusions. Never pass database or vendor secrets as build arguments.
+The universal recipe is authoritative. Named recipes and the root Dockerfile are identical ordinary-file copies. Docker selects the adjacent `<recipe>.dockerignore`, which replaces rather than extends the root baseline. Every application companion must include the complete baseline and only its approved exclusions. The default root build is always identical to Universal, including its ignore rules. Never pass database or vendor secrets as build arguments.
 
-Freeman excludes `components/grievance*`, `components/*sftp*`, `components/*edi*`, `components/worker.login`, and `components/sitespecific.gbhet*`. T631 excludes only `components/sitespecific.gbhet*`. Universal, default-root, and BAO builds add no component exclusions.
+Universal and the identical default root build retain HTA. Freeman, BAO, T631, and component-owned builds exclude both `components/sitespecific/hta` and the current component directory `components/sitespecific.hta`. The shared variant checker appends these HTA exclusions before each non-Universal variant's own declared exclusions. The derived PDF build also excludes HTA through its fixture-only allowlist and explicit rules.
+
+In addition, Freeman excludes `components/grievance*`, `components/*sftp*`, `components/*edi*`, `components/worker.login`, `components/sitespecific.gbhet*`, `components/employer.login`, `components/trust*`, and `components/contract.chat*`. T631 additionally excludes `components/sitespecific.gbhet*`. Universal and default-root add no component exclusions; BAO adds none beyond HTA.
 
 The repository-root-relative `components/sitespecific.gbhet*` rule excludes all four extracted component directories: `sitespecific.gbhet`, `sitespecific.gbhet.legal`, `sitespecific.gbhet.pension`, and `sitespecific.gbhet.shifts`. It also excludes future directories with the same prefix; review additions deliberately. It does not match Freeman, T631, or unrelated components. Source exclusions happen before `COPY`, discovery, and compilation; dependency validation is never relaxed. Each companion must retain the complete root baseline as well as its approved rules.
 

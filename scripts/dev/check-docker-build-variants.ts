@@ -3,6 +3,14 @@ import { readComponentDeveloperChecks } from "../optional-components";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 
 const authoritative = "docker/Dockerfile.universal";
+// Root/default and Universal are identical; other application variants omit HTA.
+const htaSuffix = [
+  "",
+  "# HTA is retained by Universal and the identical default root build only",
+  "components/sitespecific/hta",
+  "components/sitespecific.hta",
+  "",
+].join("\n");
 // Keep this short, explicit list in sync with the operator documentation.
 const freemanSuffix = [
   "",
@@ -12,6 +20,9 @@ const freemanSuffix = [
   "components/*edi*",
   "components/worker.login",
   "components/sitespecific.gbhet*",
+  "components/employer.login",
+  "components/trust*",
+  "components/contract.chat*",
   "",
 ].join("\n");
 const t631Suffix = [
@@ -22,10 +33,12 @@ const t631Suffix = [
 ].join("\n");
 const variants = [
   { path: authoritative, suffix: "", rules: "" },
-  { path: "docker/Dockerfile.freeman", suffix: freemanSuffix, rules: "five approved Freeman rules" },
-  { path: "docker/Dockerfile.bao", suffix: "", rules: "" },
-  { path: "docker/Dockerfile.t631", suffix: t631Suffix, rules: "one approved T631 rule" },
-  ...readComponentDeveloperChecks().dockerBuildVariants,
+  { path: "docker/Dockerfile.freeman", suffix: htaSuffix + freemanSuffix, rules: "HTA exclusions and eight approved Freeman rules" },
+  { path: "docker/Dockerfile.bao", suffix: htaSuffix, rules: "HTA exclusions" },
+  { path: "docker/Dockerfile.t631", suffix: htaSuffix + t631Suffix, rules: "HTA exclusions and one approved T631 rule" },
+  ...readComponentDeveloperChecks().dockerBuildVariants.map(variant => ({
+    ...variant, suffix: htaSuffix + variant.suffix, rules: `HTA exclusions and ${variant.rules}`,
+  })),
 ];
 
 const errors: string[] = [];

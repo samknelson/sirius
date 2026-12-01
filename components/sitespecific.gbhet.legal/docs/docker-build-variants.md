@@ -34,25 +34,36 @@ Default-root builds use `.dockerignore` directly, without a root companion.
 This also applies to the deliberately named `Docker.gbhet-legal`: Docker selects
 `components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal.dockerignore`, not a `Dockerfile.*` companion.
 
-**BAO and T631 are initially equivalent to universal**, with no additional
-component exclusions. Their names are selection entry points, not new
-deployment configurations. Universal and default-root builds retain the full
-component set.
+Universal and default-root builds are always identical and retain HTA.
+Every other application variant first appends these shared exclusions:
 
-Freeman appends these four approved rules:
+```text
+components/sitespecific/hta
+components/sitespecific.hta
+```
+
+BAO has no further exclusions. T631 additionally excludes
+`components/sitespecific.gbhet*`. These names are selection entry points,
+not new deployment configurations.
+
+Freeman additionally appends these approved rules:
 
 ```text
 components/grievance*
 components/*sftp*
 components/*edi*
 components/worker.login
+components/sitespecific.gbhet*
+components/employer.login
+components/trust*
+components/contract.chat*
 ```
 
-Today they remove `grievance`, `grievance.contract`, `grievance.settlement`,
-`system.sftp.client`, `trust.providers.edi` and `worker.login`. Globs also match
-future directories with these names; review new components accordingly.
+These remove the corresponding component families as well as SFTP, EDI,
+worker login and employer login. Globs also match future directories with
+these prefixes; review new components accordingly.
 
-GBHET Legal instead appends exactly these six directory exclusions, without
+GBHET Legal appends these six directory exclusions after the shared HTA rules, without
 Freeman's unrelated grievance, SFTP, EDI or worker-login exclusions:
 
 ```text
@@ -64,7 +75,7 @@ components/sitespecific.t631.client
 components/sitespecific.t631.interviews
 ```
 
-This explicit list covers all current `sitespecific.*` directories. It does
+This explicit list selects the other sites' directories. It does
 **not** automatically exclude future site-specific components; review and
 update the approved list deliberately when adding one.
 
@@ -121,6 +132,14 @@ for variant in universal freeman bao t631; do
   cp .dockerignore "docker/Dockerfile.$variant.dockerignore"
 done
 cp .dockerignore components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal.dockerignore
+for ignore in docker/Dockerfile.{freeman,bao,t631}.dockerignore components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal.dockerignore; do
+  cat >> "$ignore" <<'EOF'
+
+# HTA is retained by Universal and the identical default root build only
+components/sitespecific/hta
+components/sitespecific.hta
+EOF
+done
 cat >> docker/Dockerfile.freeman.dockerignore <<'EOF'
 
 # Freeman-only source exclusions (review changes explicitly)
@@ -128,6 +147,15 @@ components/grievance*
 components/*sftp*
 components/*edi*
 components/worker.login
+components/sitespecific.gbhet*
+components/employer.login
+components/trust*
+components/contract.chat*
+EOF
+cat >> docker/Dockerfile.t631.dockerignore <<'EOF'
+
+# T631-only source exclusions (review changes explicitly)
+components/sitespecific.gbhet*
 EOF
 cat >> components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal.dockerignore <<'EOF'
 
