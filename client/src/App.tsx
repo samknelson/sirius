@@ -127,6 +127,7 @@ const WorkerBenefitsHistory = lazy(() => import("@/pages/worker-benefits-history
 const WorkerBenefitsEligibility = lazy(() => import("@/pages/worker-benefits-eligibility"));
 const WorkerBenefitsExemptions = lazy(() => import("@/pages/worker-benefits-exemptions"));
 const BaoExemptions = lazy(() => import("@/pages/workers-bao-exemptions"));
+const BaoCareIncentives = lazy(() => import("@/pages/workers-bao-care-incentives"));
 const WorkerBenefitsScan = lazy(() => import("@/pages/worker-benefits-scan"));
 const WorkerCurrentEmployment = lazy(() => import("@/pages/worker-current-employment"));
 const WorkerEmploymentHistory = lazy(() => import("@/pages/worker-employment-history"));
@@ -735,6 +736,14 @@ function Router() {
         <ProtectedRoute policy="staff" componentAll={["sitespecific.bao", "trust.benefits.eligibility.exemptions"]}>
           <AuthenticatedLayout>
             <BaoExemptions />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/workers/bao-care-incentives">
+        <ProtectedRoute policy="staff" component="sitespecific.bao">
+          <AuthenticatedLayout>
+            <BaoCareIncentives />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

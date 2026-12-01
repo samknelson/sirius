@@ -105,6 +105,15 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           },
         },
         {
+          id: "bao-care-incentives",
+          label: "BAO Care Incentives",
+          icon: "Upload",
+          href: "/workers/bao-care-incentives",
+          active: { type: "includes", value: "/bao-care-incentives" },
+          testId: "menu-bao-care-incentives",
+          gate: { allOf: [{ policy: "staff" }, { component: "sitespecific.bao" }] },
+        },
+        {
           id: "worker-comms-compliance",
           label: "Comms Compliance",
           icon: "ClipboardCheck",
