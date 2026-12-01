@@ -24,6 +24,7 @@ const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       "Require a reason / note before unlocking a sheet.",
       "Keep sheet search filters when returning or refreshing, add a Search button, and hide Edit for Scheduled sheets.",
       "Refactor to exclude unreferenced code from Docker build",
+      "Fixed bug on the assign workers page: clicking three-dots also assigned worker.",
     ],
   },
   {
