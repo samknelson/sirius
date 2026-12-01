@@ -121,7 +121,7 @@ export function FeedUpload({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Accepted formats: CSV, XLSX (max 50MB)
+          Accepted formats: CSV, XLS, XLSX (max {data?.uploadMaxMb ?? 50}MB)
         </p>
 
         {currentFileName && (

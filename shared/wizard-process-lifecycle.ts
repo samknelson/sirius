@@ -1,6 +1,6 @@
 /** A side-effecting upload's record is reconciliation evidence, not a draft. */
 export function isBaoProcessAdmitted(wizard: { type: string; data?: unknown }): boolean {
-  if (wizard.type !== "bao_monthly_hours") return false;
+  if (!["bao_monthly_hours", "bao_exemptions"].includes(wizard.type)) return false;
   const data = wizard.data as { progress?: { process?: { status?: string; protocol?: string } } } | null;
   return Boolean(data?.progress?.process?.status ||
     data?.progress?.process?.protocol === "bao-process-v1" ||

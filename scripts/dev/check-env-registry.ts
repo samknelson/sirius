@@ -47,6 +47,10 @@ const EXEMPT_FILES = new Set<string>([
   // Plain-node .mjs profiler run outside tsx: cannot import the TypeScript
   // registry. Reads only its own S1URL / S1_PROFILE_OUT operator inputs.
   "scripts/oneoffs/s1-profile.mjs",
+  // Plain-node isolated rehearsal cannot import the TypeScript registry.
+  // Its only inherited value is PATH for child executables; DB/AWS inputs
+  // are deliberately not inherited into its synthetic cluster.
+  "scripts/s1-migration/dev/rehearse-files.mjs",
 ]);
 
 const SCANNED_PREFIXES = ["server/", "shared/", "scripts/"];

@@ -1,7 +1,9 @@
 import { getClient, runInTransaction, onAfterCommit } from '../transaction-context';
 import { eventBus, EventType } from '../../services/event-bus';
-import { trustBenefitEligibilityExemptions, workers, trustBenefits, createTrustBenefitEligibilityExemptionRequestSchema, updateTrustBenefitEligibilityExemptionRequestSchema, trustBenefitEligibilityExemptionDataFor, readTrustBenefitEligibilityExemptionSource, type TrustBenefitEligibilityExemption, type TrustBenefitEligibilityExemptionSource, type TrustBenefitEligibilityExemptionView } from '@shared/schema';
-import { eq, and, asc, desc, isNull, sql, type SQL } from 'drizzle-orm';
+import { trustBenefitEligibilityExemptions, workers, workerIds, trustBenefits, createTrustBenefitEligibilityExemptionRequestSchema, updateTrustBenefitEligibilityExemptionRequestSchema, trustBenefitEligibilityExemptionDataFor, readTrustBenefitEligibilityExemptionSource, type TrustBenefitEligibilityExemption, type TrustBenefitEligibilityExemptionSource, type TrustBenefitEligibilityExemptionView } from '@shared/schema';
+import { isCalendarYmd } from '@shared/bao-exemptions';
+import { eq, and, asc, desc, sql, type SQL } from 'drizzle-orm';
+import { exemptionCoversRequest } from '@shared/trust-exemption-grant';
 import { defineLoggingConfig } from '../middleware/logging';
 
 export interface TrustBenefitEligibilityExemptionSearchParams {
@@ -28,6 +30,10 @@ export interface GrantOpenEndedExemptionInput {
   source: TrustBenefitEligibilityExemptionSource;
 }
 
+export interface GrantExemptionInput extends GrantOpenEndedExemptionInput {
+  endYmd?: string | null;
+}
+
 export interface GrantOpenEndedExemptionResult {
   exemption: TrustBenefitEligibilityExemptionView;
   /**
@@ -45,6 +51,9 @@ export interface GrantOpenEndedExemptionResult {
  * raw jsonb to a caller.
  */
 export interface TrustBenefitEligibilityExemptionsStorage {
+  /** Exact, case-sensitive identifiers. Never search, prefix-match or pad. */
+  resolveWorkerIdentifier(kind: string, value: string): Promise<string[]>;
+  grant(input: GrantExemptionInput): Promise<GrantOpenEndedExemptionResult>;
   search(params: TrustBenefitEligibilityExemptionSearchParams): Promise<TrustBenefitEligibilityExemptionView[]>;
   getById(id: string): Promise<TrustBenefitEligibilityExemptionView | undefined>;
   listByWorker(workerId: string): Promise<TrustBenefitEligibilityExemptionView[]>;
@@ -171,6 +180,14 @@ export const trustBenefitEligibilityExemptionsLoggingConfig =
           }`;
         },
       },
+      grant: {
+        getEntityId: (_args, result: GrantOpenEndedExemptionResult | undefined) => result?.exemption.id || 'new exemption',
+        getHostEntityId: (args) => (args[0] as GrantExemptionInput).subscriberWorkerId,
+        after: async (_args, result: GrantOpenEndedExemptionResult | undefined) =>
+          ({ exemption: result?.exemption, created: result?.created }),
+        getDescription: async (_args, result: GrantOpenEndedExemptionResult | undefined) =>
+          `${result?.created ? 'Granted' : 'Reused'} eligibility exemption for ${await describeExemption(result?.exemption.subscriberWorkerId, result?.exemption.startYmd)}`,
+      },
     },
   });
 
@@ -212,6 +229,23 @@ export async function assertBenefitExists(benefitId: string): Promise<void> {
 
 export function createTrustBenefitEligibilityExemptionsStorage(): TrustBenefitEligibilityExemptionsStorage {
   const storage: TrustBenefitEligibilityExemptionsStorage = {
+    async resolveWorkerIdentifier(kind, value) {
+      if (!value) return [];
+      const client = getClient();
+      if (kind.startsWith('id-type:')) {
+        const rows = await client.select({ id: workers.id }).from(workerIds)
+          .innerJoin(workers, eq(workerIds.workerId, workers.id))
+          .where(and(eq(workerIds.typeId, kind.slice(8)), eq(workerIds.value, value))).limit(2);
+        return [...new Set(rows.map(row => row.id))];
+      }
+      if (!['ssn', 'uuid', 'sirius'].includes(kind)) throw new Error('Unknown worker identifier type');
+      // SSN punctuation may be removed, but never invent missing digits.
+      if (kind === 'ssn' && !/^(\d{9}|\d{3}-\d{2}-\d{4})$/.test(value)) return [];
+      const column = kind === 'uuid' ? workers.id : kind === 'ssn' ? workers.ssn : workers.siriusId;
+      const rows = await client.select({ id: workers.id }).from(workers)
+        .where(eq(column, kind === 'ssn' ? value.replace(/-/g, '') : value)).limit(2);
+      return rows.map(row => row.id);
+    },
     async search(params): Promise<TrustBenefitEligibilityExemptionView[]> {
       const client = getClient();
       const conds: SQL[] = [];
@@ -331,6 +365,10 @@ export function createTrustBenefitEligibilityExemptionsStorage(): TrustBenefitEl
     },
 
     async grantOpenEnded(input) {
+      return storage.grant({ ...input, endYmd: null });
+    },
+
+    async grant(input) {
       const eligibilityPlugins = normalizePluginSet(input.eligibilityPlugins);
       if (eligibilityPlugins.length === 0) {
         throw new TrustBenefitEligibilityExemptionValidationError(
@@ -338,8 +376,11 @@ export function createTrustBenefitEligibilityExemptionsStorage(): TrustBenefitEl
           'At least one eligibility check is required',
         );
       }
-      if (!YMD_PATTERN.test(input.startYmd)) {
+      if (!isCalendarYmd(input.startYmd)) {
         throw new TrustBenefitEligibilityExemptionValidationError('startYmd', 'startYmd must be YYYY-MM-DD');
+      }
+      if (input.endYmd && (!isCalendarYmd(input.endYmd) || input.endYmd <= input.startYmd)) {
+        throw new TrustBenefitEligibilityExemptionValidationError('endYmd', 'endYmd must be a real date strictly after startYmd');
       }
       return await runInTransaction(async () => {
         const client = getClient();
@@ -351,21 +392,15 @@ export function createTrustBenefitEligibilityExemptionsStorage(): TrustBenefitEl
         await assertWorkerExists(input.subscriberWorkerId);
         await assertBenefitExists(input.benefitId);
 
-        const open = await client
+        const candidates = await client
           .select()
           .from(trustBenefitEligibilityExemptions)
           .where(and(
             eq(trustBenefitEligibilityExemptions.subscriberWorkerId, input.subscriberWorkerId),
             eq(trustBenefitEligibilityExemptions.benefitId, input.benefitId),
-            isNull(trustBenefitEligibilityExemptions.endYmd),
           ))
           .orderBy(asc(trustBenefitEligibilityExemptions.startYmd));
-        // An open-ended exemption waiving exactly these checks from a day no
-        // later than the requested one already covers the request forever:
-        // granting again would only duplicate it.
-        const covering = open.find((row) =>
-          samePluginSet(row.eligibilityPlugins, eligibilityPlugins) && row.startYmd <= input.startYmd,
-        );
+        const covering = candidates.find(row => exemptionCoversRequest(row, { ...input, eligibilityPlugins }));
         if (covering) return { exemption: toView(covering), created: false };
 
         const [created] = await client
@@ -375,7 +410,7 @@ export function createTrustBenefitEligibilityExemptionsStorage(): TrustBenefitEl
             benefitId: input.benefitId,
             eligibilityPlugins,
             startYmd: input.startYmd,
-            endYmd: null,
+            endYmd: input.endYmd ?? null,
             description: input.description,
             data: trustBenefitEligibilityExemptionDataFor(input.source),
           })

@@ -14,6 +14,7 @@ import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp,
 import { workerPaymentMethodsHelp } from "./worker-payment-methods";
 import { baoCobraHelp } from "./bao-cobra";
 import { benefitsWorkflowHelp } from "./benefits-workflows";
+import { baoExemptionsHelp } from "./bao-exemptions";
 import { financeUploadHelp } from "./finance-uploads";
 import { messagingConfigurationHelp } from "./messaging-configuration";
 import { workerRecordHelp } from "./worker-records";
@@ -67,6 +68,7 @@ const entries: SystemHelpEntry[] = [
   composeMessageDefaultsHelp,
   baoCobraHelp,
   ...benefitsWorkflowHelp,
+  baoExemptionsHelp,
   ...financeUploadHelp,
   ...messagingConfigurationHelp,
   ...workerRecordHelp,

@@ -47,10 +47,17 @@ function ediMutationAllowed() {
       AND coalesce(${wizards.data} #>> '{progress,coverage,runId}', '') <> '')))`;
 }
 function processDeletionAllowed() {
-  return sql`${historicalMutationAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} = 'bao_monthly_hours' AND (
+  return sql`${historicalMutationAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_exemptions') AND (
     coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''
     OR coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1'
     OR coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults'))`;
+}
+
+/** Exemption inputs freeze on Process admission, including failed attempts. */
+function exemptionsMutationAllowed() {
+  return sql`NOT (${wizards.type} = 'bao_exemptions' AND (
+    coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
+    OR coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''))`;
 }
 
 export interface MonthlyWizardCreateParams {
@@ -61,6 +68,7 @@ export interface MonthlyWizardCreateParams {
 }
 
 export interface WizardStorage {
+  withOwnedRun<T>(id: string, step: string, runId: string, work: () => Promise<T>): Promise<T>;
   list(filters?: { type?: string; status?: string; entityId?: string }): Promise<Wizard[]>;
   listAll(): Promise<Pick<Wizard, 'id' | 'type' | 'data'>[]>;
   /** Progress polling excludes EDI review payloads at the database boundary. */
@@ -105,6 +113,16 @@ export interface WizardStorage {
 
 export function createWizardStorage(): WizardStorage {
   return {
+    async withOwnedRun(id, step, runId, work) {
+      return runInTransaction(async () => {
+        const [row] = await getClient().select().from(wizards).where(eq(wizards.id, id)).for('update');
+        const progress = (row?.data as any)?.progress?.[step];
+        if (!row || row.type !== 'bao_exemptions' || progress?.status !== 'in_progress' || progress.runId !== runId) {
+          throw new Error('This run no longer owns the wizard');
+        }
+        return work();
+      });
+    },
     async list(filters?: { type?: string; status?: string; entityId?: string }): Promise<Wizard[]> {
       const client = getClient();
       const conditions = [];
@@ -241,6 +259,7 @@ export function createWizardStorage(): WizardStorage {
           historicalMutationAllowed(),
           expectedData !== undefined ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
           updates.data !== undefined ? ediMutationAllowed() : undefined,
+          updates.data !== undefined ? exemptionsMutationAllowed() : undefined,
           // A type-only PATCH must not turn admitted BAO evidence into an
           // unprotected wizard. This is checked against the stored row.
           updates.type !== undefined
@@ -271,6 +290,7 @@ export function createWizardStorage(): WizardStorage {
       const [wizard] = await getClient().update(wizards)
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
         .where(and(eq(wizards.id, id), historicalMutationAllowed(), ne(wizards.status, "deleting"),
+          exemptionsMutationAllowed(),
           sql`NOT (${wizards.type} = 'bao_monthly_hours'
             AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')`,
           !(activeStep && runId) ? ediMutationAllowed() : undefined,
@@ -304,6 +324,10 @@ export function createWizardStorage(): WizardStorage {
         ...(wizardStatus ? { status: wizardStatus } : {}),
       })
         .where(and(eq(wizards.id, id), historicalMutationAllowed(), ne(wizards.status, "deleting"),
+          start ? sql`NOT (${wizards.type} = 'bao_exemptions' AND (
+            coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
+            OR coalesce(${wizards.data} #>> '{progress,process,status}', '') = 'in_progress'
+            OR (${step} <> 'process' AND coalesce(${wizards.data} #>> '{progress,process,status}', '') <> '')))` : undefined,
           start && expectedData !== undefined
             ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
           start && expectedType ? eq(wizards.type, expectedType) : undefined,

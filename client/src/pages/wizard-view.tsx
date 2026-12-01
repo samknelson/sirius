@@ -1,4 +1,5 @@
 import { useParams, useLocation, Link } from "wouter";
+import { useEffect } from "react";
 import { isEnrollmentWizard } from "@shared/enrollment-wizards";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
@@ -22,7 +23,7 @@ import { historicalEmployerUpload, HISTORICAL_UPLOAD_REFUSAL } from "@shared/his
 
 export default function WizardView() {
   const { id } = useParams<{ id: string }>();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
 
   const { data: wizard, isLoading: wizardLoading, error: wizardError } = useQuery<Wizard>({
@@ -38,6 +39,11 @@ export default function WizardView() {
   });
 
   const manifest = (wizard as any)?.manifest as WizardManifest | undefined;
+  useEffect(() => {
+    if (wizard?.type === "bao_exemptions" && location === `/wizards/${id}`) {
+      setLocation(`/wizards/bao-exemptions/${id}`, { replace: true });
+    }
+  }, [wizard?.type, id, location, setLocation]);
 
   const { data: allWizardTypes } = useQuery<WizardType[]>({
     queryKey: ["/api/wizard-types"],

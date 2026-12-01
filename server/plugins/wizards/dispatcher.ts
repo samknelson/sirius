@@ -235,7 +235,7 @@ export function registerWizardDispatcherRoutes(
         const ctx = buildStepContext(loaded.wizard, step.id, input, req);
         const out = await step.submit(ctx);
         const updated = await persistStepResult(loaded.wizard.id, loaded.plugin.id, step.id, out,
-          loaded.plugin.id === "trust_provider_edi" ? loaded.wizard.data : undefined);
+          ["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id) ? loaded.wizard.data : undefined);
         if (!updated) return res.status(409).json({ message: "The wizard changed or generation is active. Reload before saving." });
         res.json(updated);
       } catch (error) {
@@ -300,7 +300,9 @@ export function registerWizardDispatcherRoutes(
         }
         const ctx = buildStepContext(loaded.wizard, step.id, {}, req, file);
         const out = await step.submit(ctx);
-        const updated = await persistStepResult(loaded.wizard.id, loaded.plugin.id, step.id, out);
+        const updated = await persistStepResult(loaded.wizard.id, loaded.plugin.id, step.id, out,
+          loaded.plugin.id === "bao_exemptions" ? loaded.wizard.data : undefined);
+        if (!updated) return res.status(409).json({ message: "The wizard changed. Reload before uploading again." });
         res.json(updated);
       } catch (error) {
         logger.error("Wizard dispatch upload failed", {
@@ -397,8 +399,10 @@ export function registerWizardDispatcherRoutes(
         failedAt: null,
         startedAt: new Date().toISOString(),
         heartbeatAt: new Date().toISOString(),
-      }, true, {}, undefined, undefined, loaded.plugin.id, step.retrySafe ? "safe-retry" : "initial",
-      loaded.plugin.id === "trust_provider_edi" ? loaded.wizard.data : undefined));
+      }, true, loaded.plugin.id === "bao_exemptions" && step.id === "validate"
+        ? { validationSnapshot: null, confirmedSnapshot: null } : {},
+      undefined, undefined, loaded.plugin.id, step.retrySafe ? "safe-retry" : "initial",
+      ["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id) ? loaded.wizard.data : undefined));
       } catch {
         return res.status(503).json({ message: "Run admission could not be confirmed. Refresh status before retrying." });
       }
@@ -488,7 +492,7 @@ export function registerWizardDispatcherRoutes(
         if (step.getData) {
           const ctx = buildStepContext(loaded.wizard, step.id, {}, req);
           const payload = await step.getData(ctx);
-          if (loaded.plugin.id === "trust_provider_edi") res.setHeader("Cache-Control", "private, no-store");
+          if (["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id)) res.setHeader("Cache-Control", "private, no-store");
           return res.json(payload);
         }
         if (step.kind !== "results") {
@@ -660,7 +664,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: next.id,
-            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || plugin.id === "trust_provider_edi" ? {} : { data }),
+            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || ["trust_provider_edi", "bao_exemptions"].includes(plugin.id) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }
@@ -683,7 +687,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: prev.id,
-            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || plugin.id === "trust_provider_edi" ? {} : { data }),
+            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || ["trust_provider_edi", "bao_exemptions"].includes(plugin.id) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }

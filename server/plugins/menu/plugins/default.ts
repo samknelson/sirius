@@ -90,6 +90,21 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-workers-list",
         },
         {
+          id: "bao-exemptions",
+          label: "BAO Exemptions",
+          icon: "Upload",
+          href: "/workers/bao-exemptions",
+          active: { type: "includes", value: "/bao-exemptions" },
+          testId: "menu-bao-exemptions",
+          gate: {
+            allOf: [
+              { policy: "staff" },
+              { component: "sitespecific.bao" },
+              { component: "trust.benefits.eligibility.exemptions" },
+            ],
+          },
+        },
+        {
           id: "worker-comms-compliance",
           label: "Comms Compliance",
           icon: "ClipboardCheck",
