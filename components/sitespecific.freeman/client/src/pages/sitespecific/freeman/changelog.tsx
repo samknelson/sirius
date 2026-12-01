@@ -22,6 +22,7 @@ const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     version: "1.0.2",
     changes: [
       "Require a reason / note before unlocking a sheet.",
+      "Keep sheet search filters when returning or refreshing, add a Search button, and hide Edit for Scheduled sheets.",
     ],
   },
   {

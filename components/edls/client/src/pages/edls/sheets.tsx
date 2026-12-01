@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { addDays, startOfDay } from "date-fns";
 import { formatLocalFields } from "@/lib/date-format";
 import { formatYmd } from "@shared/utils/date";
@@ -39,6 +39,7 @@ import { queryClient, apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { EdlsSheetForm, type SheetFormData } from "../../components/edls/EdlsSheetForm";
 import type { EdlsSheet } from "@shared/schema";
 import { cn } from "@/lib/utils";
+import { readSheetSearch, writeSheetSearch, validateSheetSearch, sheetCalendarDate, type DateFilterType, type SheetSearch } from "./sheets-search";
 import {
   buildSheetsQueryString,
   EDLS_SHEETS_PAGE_SIZE,
@@ -105,8 +106,6 @@ interface PaginatedEdlsSheets {
   limit: number;
 }
 
-type DateFilterType = "all" | "today" | "tomorrow" | "day2" | "day3" | "day4" | "day5" | "day6" | "other" | "range";
-
 function getDateFilterOptions(): Array<{ value: DateFilterType; label: string; date?: Date }> {
   const today = startOfDay(new Date());
   const options: Array<{ value: DateFilterType; label: string; date?: Date }> = [
@@ -133,26 +132,32 @@ function getDateFilterOptions(): Array<{ value: DateFilterType; label: string; d
 }
 
 export default function EdlsSheetsPage() {
+  const search = useSearch();
+  const [location, navigate] = useLocation();
+  const parsed = useMemo(() => readSheetSearch(search), [search]);
+  const canonical = writeSheetSearch(parsed.value, search);
+  useEffect(() => {
+    if (!parsed.error && canonical !== search) navigate(`${location}?${canonical}`, { replace: true });
+  }, [canonical, search, parsed.error, location, navigate]);
+  return <SheetsSearchResults key={canonical} applied={parsed.value} urlError={parsed.error} search={search} />;
+}
+
+function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSearch; urlError?: string; search: string }) {
+  const [location, navigate] = useLocation();
   const { toast } = useToast();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [dateFilterType, setDateFilterType] = useState<DateFilterType>("today");
-  const [otherDate, setOtherDate] = useState<Date | undefined>(undefined);
-  const [rangeFromDate, setRangeFromDate] = useState<Date | undefined>(undefined);
-  const [rangeToDate, setRangeToDate] = useState<Date | undefined>(undefined);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [eventFilter, setEventFilter] = useState<string>("all");
-  const [showStatusFilter, setShowStatusFilter] = useState<string>("all");
-  const [departmentFilter, setDepartmentFilter] = useState<string>("all");
-  const [jobNumberFilter, setJobNumberFilter] = useState<string>("");
-  const [debouncedJobNumber, setDebouncedJobNumber] = useState<string>("");
-  const [page, setPage] = useState(0);
-
-  // Settle the typing before refetching, so a job number is not one request per
-  // keystroke.
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedJobNumber(jobNumberFilter.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [jobNumberFilter]);
+  const [dateFilterType, setDateFilterType] = useState<DateFilterType>(applied.dateFilter);
+  const [otherDate, setOtherDate] = useState(() => sheetCalendarDate(applied.dateFrom));
+  const [rangeFromDate, setRangeFromDate] = useState(() => sheetCalendarDate(applied.dateFrom));
+  const [rangeToDate, setRangeToDate] = useState(() => sheetCalendarDate(applied.dateTo));
+  const [statusFilter, setStatusFilter] = useState(applied.status ?? "all");
+  const [eventFilter, setEventFilter] = useState(applied.jobGroupId ?? "all");
+  const [showStatusFilter, setShowStatusFilter] = useState(applied.showStatusId ?? "all");
+  const [departmentFilter, setDepartmentFilter] = useState(applied.departmentId ?? "all");
+  const [jobNumberFilter, setJobNumberFilter] = useState(applied.title ?? "");
+  const [validationError, setValidationError] = useState<string>();
+  const page = applied.page;
+  const setPage = (next: number, replace = false) => navigate(`${location}?${writeSheetSearch({ ...applied, page: next }, search)}`, { replace });
 
   /*
    * The Facility filter was removed from this screen. The sheets API still
@@ -230,7 +235,7 @@ export default function EdlsSheetsPage() {
     return undefined;
   }, [dateFrom, dateTo]);
 
-  const { data: eventOptions = [] } = useQuery<JobGroupOption[]>({
+  const { data: eventOptions = [], isPending: eventsPending, isError: eventsError } = useQuery<JobGroupOption[]>({
     queryKey: ["/api/edls/job-group-options", eventOptionsDate],
     queryFn: async () => {
       if (!eventOptionsDate) return [];
@@ -241,60 +246,58 @@ export default function EdlsSheetsPage() {
     enabled: !!eventOptionsDate,
   });
 
-  useEffect(() => {
-    if (eventFilter !== "all" && !eventOptions.some(o => o.id === eventFilter)) {
-      setEventFilter("all");
-    }
-  }, [eventFilter, eventOptions]);
-
-  const activeEventFilter = eventFilter !== "all" && eventOptions.some(o => o.id === eventFilter) ? eventFilter : "all";
+  const missingEvent = eventFilter !== "all" && !eventOptions.some(o => o.id === eventFilter);
 
   const { data: showStatusOptions = [] } = useQuery<ShowStatusOption[]>({
     queryKey: ["/api/options/edls-show-status"],
   });
 
-  const filterKey = [
-    dateFrom,
-    dateTo,
-    statusFilter,
-    activeEventFilter,
-    showStatusFilter,
-    departmentFilter,
-    debouncedJobNumber,
-  ].join("|");
-
-  useEffect(() => {
-    setPage(0);
-  }, [filterKey]);
-
-  const queryString = buildSheetsQueryString(page, {
+  const draft: SheetSearch = {
+    dateFilter: dateFilterType,
     dateFrom,
     dateTo,
     status: statusFilter !== "all" ? statusFilter : undefined,
-    jobGroupId: activeEventFilter !== "all" ? activeEventFilter : undefined,
+    jobGroupId: eventFilter !== "all" ? eventFilter : undefined,
     showStatusId: showStatusFilter !== "all" ? showStatusFilter : undefined,
     departmentId: departmentFilter !== "all" ? departmentFilter : undefined,
-    title: debouncedJobNumber || undefined,
+    title: jobNumberFilter.trim() || undefined,
+    page: 0,
+  };
+  const unapplied = writeSheetSearch({ ...draft, page }, "") !== writeSheetSearch(applied, "");
+  const queryString = buildSheetsQueryString(page, {
+    dateFrom: applied.dateFrom, dateTo: applied.dateTo, status: applied.status,
+    jobGroupId: applied.jobGroupId, showStatusId: applied.showStatusId,
+    departmentId: applied.departmentId, title: applied.title,
   });
   
-  const { data: sheetsData, isLoading, isFetching, isPlaceholderData } = useQuery<PaginatedEdlsSheets>({
-    queryKey: ["/api/edls/sheets", { page, dateFrom, dateTo, status: statusFilter, jobGroupId: activeEventFilter, showStatusId: showStatusFilter, departmentId: departmentFilter, title: debouncedJobNumber }],
+  const { data: sheetsData, isLoading, isFetching, isPlaceholderData, isError, refetch } = useQuery<PaginatedEdlsSheets>({
+    queryKey: ["/api/edls/sheets", queryString],
+    enabled: !urlError,
     queryFn: async () => {
       const res = await fetch(`/api/edls/sheets?${queryString}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch sheets");
       return res.json();
     },
-    // Changing a filter must not tear the page down and rebuild it: the whole
-    // card (filters included) is replaced by a skeleton while `isLoading`, and
-    // that would take the focus out of the job-number box mid-typing.
+    // Draft controls never affect this key. Background refreshes can retain
+    // results while the separate loading/error feedback describes their state.
     placeholderData: keepPreviousData,
   });
 
+  const submitSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    const error = validateSheetSearch(draft);
+    if (error) { setValidationError(error); return; }
+    setValidationError(undefined);
+    const next = writeSheetSearch(draft, search);
+    if (!urlError && next === writeSheetSearch(applied, search)) void refetch();
+    else navigate(`${location}?${next}`);
+  };
+
   useEffect(() => {
-    if (!sheetsData || isPlaceholderData) return;
+    if (!sheetsData || isPlaceholderData || isError || isFetching || urlError) return;
     const validPage = getValidSheetsPage(page, sheetsData.total);
-    if (page !== validPage) setPage(validPage);
-  }, [sheetsData, isPlaceholderData, page]);
+    if (page !== validPage) setPage(validPage, true);
+  }, [sheetsData, isPlaceholderData, page, isError, isFetching, urlError]);
 
   const createMutation = useMutation({
     mutationFn: async (data: SheetFormData) => {
@@ -321,34 +324,14 @@ export default function EdlsSheetsPage() {
     createMutation.mutate(data);
   };
 
-  if (isLoading) {
-    return (
-      <div className="container mx-auto py-8">
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-72 mt-2" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-64 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   const sheets = sheetsData?.data || [];
   const total = sheetsData?.total ?? 0;
   const pagination = getSheetsPaginationSummary(page, EDLS_SHEETS_PAGE_SIZE, total, sheets.length);
-  const canGoPrevious = page > 0 && !isFetching;
-  const canGoNext = pagination.totalPages > 0 && page + 1 < pagination.totalPages && !isFetching;
+  const canGoPrevious = page > 0 && !isFetching && !isError && !urlError;
+  const canGoNext = pagination.totalPages > 0 && page + 1 < pagination.totalPages && !isFetching && !isError && !urlError;
   const anyFilterActive =
-    dateFilterType !== "all" ||
-    statusFilter !== "all" ||
-    activeEventFilter !== "all" ||
-    showStatusFilter !== "all" ||
-    departmentFilter !== "all" ||
-    debouncedJobNumber !== "";
+    applied.dateFilter !== "all" || !!applied.status || !!applied.jobGroupId ||
+    !!applied.showStatusId || !!applied.departmentId || !!applied.title;
 
   return (
     <div className="container mx-auto py-8">
@@ -387,7 +370,8 @@ export default function EdlsSheetsPage() {
           </Dialog>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-wrap items-end gap-4 mb-4">
+          <form onSubmit={submitSearch} className="mb-4" aria-label="Sheet search">
+          <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
                 <CalendarDays className="h-4 w-4" />
@@ -441,13 +425,14 @@ export default function EdlsSheetsPage() {
               <Select
                 value={eventFilter}
                 onValueChange={setEventFilter}
-                disabled={!eventOptionsDate || eventOptions.length === 0}
+                disabled={eventFilter === "all" && (!eventOptionsDate || eventOptions.length === 0)}
               >
                 <SelectTrigger className="w-[220px]" data-testid="select-event-filter">
                   <SelectValue placeholder={!eventOptionsDate ? "Select a date first" : "All Events"} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all" data-testid="option-event-all">All Events</SelectItem>
+                  {missingEvent && <SelectItem value={eventFilter} disabled>Selected event ({eventsPending && eventOptionsDate ? "loading…" : "unavailable"})</SelectItem>}
                   {eventOptions.map((option) => (
                     <SelectItem key={option.id} value={option.id} data-testid={`option-event-${option.id}`}>
                       {option.name}
@@ -608,6 +593,7 @@ export default function EdlsSheetsPage() {
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      type="button"
                       variant="outline"
                       className={cn(
                         "w-[200px] justify-start text-left font-normal",
@@ -638,6 +624,7 @@ export default function EdlsSheetsPage() {
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
+                        type="button"
                         variant="outline"
                         className={cn(
                           "w-[200px] justify-start text-left font-normal",
@@ -664,6 +651,7 @@ export default function EdlsSheetsPage() {
                   <Popover>
                     <PopoverTrigger asChild>
                       <Button
+                        type="button"
                         variant="outline"
                         className={cn(
                           "w-[200px] justify-start text-left font-normal",
@@ -687,11 +675,21 @@ export default function EdlsSheetsPage() {
                 </div>
               </>
             )}
+            <Button type="submit" disabled={isFetching} data-testid="button-search-sheets">
+              {isFetching ? "Searching…" : "Search"}
+            </Button>
           </div>
+          <p className="mt-2 text-sm text-muted-foreground" role="status">
+            {unapplied ? "Filters changed. Click Search to update the results." : "Filters are applied when you click Search."}
+          </p>
+          {eventsError && <p className="mt-2 text-sm text-destructive" role="alert">Event choices could not be loaded. Your selected event has been retained.</p>}
+          {missingEvent && (!eventsPending || !eventOptionsDate) && !eventsError && <p className="mt-2 text-sm text-muted-foreground">The selected event is unavailable for these dates. Clear it with All Events or choose another; it will not be removed automatically.</p>}
+          {(validationError || urlError) && <p className="mt-2 text-sm text-destructive" role="alert">{validationError || urlError}</p>}
+          </form>
           
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground" data-testid="text-sheets-result-count">
-              {total === 0
+            <p aria-live="polite" className="text-sm text-muted-foreground" data-testid="text-sheets-result-count">
+              {isFetching ? "Searching sheets…" : isError || urlError ? "Results unavailable." : total === 0
                 ? "Showing 0 of 0 sheets"
                 : `Showing ${pagination.rangeStart}–${pagination.rangeEnd} of ${total.toLocaleString()} sheets`}
             </p>
@@ -700,7 +698,7 @@ export default function EdlsSheetsPage() {
                 variant="outline"
                 size="sm"
                 disabled={!canGoPrevious}
-                onClick={() => setPage(getPreviousSheetsPage)}
+                onClick={() => setPage(getPreviousSheetsPage(page))}
                 data-testid="button-sheets-previous"
               >
                 Previous
@@ -712,7 +710,7 @@ export default function EdlsSheetsPage() {
                 variant="outline"
                 size="sm"
                 disabled={!canGoNext}
-                onClick={() => setPage((current) => getNextSheetsPage(current, pagination.totalPages))}
+                onClick={() => setPage(getNextSheetsPage(page, pagination.totalPages))}
                 data-testid="button-sheets-next"
               >
                 Next
@@ -720,7 +718,12 @@ export default function EdlsSheetsPage() {
             </div>
           </div>
 
-          {sheets.length === 0 ? (
+          {urlError ? null : isError ? (
+            <div role="alert" className="py-8 text-center text-destructive">
+              <p>Sheets could not be loaded. Try searching again.</p>
+              <Button variant="outline" className="mt-3" onClick={() => void refetch()}>Retry search</Button>
+            </div>
+          ) : isLoading ? <Skeleton className="h-64 w-full" /> : sheets.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <FileSpreadsheet className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No sheets found.</p>
@@ -805,11 +808,11 @@ export default function EdlsSheetsPage() {
                             <Eye className="h-4 w-4" />
                           </Button>
                         </Link>
-                        <Link href={`/edls/sheet/${sheet.id}/edit`}>
+                        {sheet.status !== "lock" && <Link href={`/edls/sheet/${sheet.id}/edit`}>
                           <Button size="icon" variant="ghost" data-testid={`button-edit-${sheet.id}`} title="Edit">
                             <Pencil className="h-4 w-4" />
                           </Button>
-                        </Link>
+                        </Link>}
                         <Link href={`/edls/sheet/${sheet.id}/manage`}>
                           <Button size="icon" variant="ghost" data-testid={`button-manage-${sheet.id}`} title="Manage">
                             <Settings className="h-4 w-4" />
