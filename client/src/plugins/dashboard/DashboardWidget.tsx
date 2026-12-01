@@ -53,7 +53,12 @@ export function DashboardWidget(props: DashboardWidgetProps) {
 
   return (
     <DashboardConfigContext.Provider value={context}>
-      <section className="dashboard-widget min-w-0" aria-label={props.name} data-testid={`dashboard-widget-${props.configId}`}>
+      <section
+        className={`dashboard-widget min-w-0${settings.autoRefresh ? "" : " dashboard-widget--transparent"}`}
+        role="region"
+        aria-label={props.name}
+        data-testid={`dashboard-widget-${props.configId}`}
+      >
         {settings.autoRefresh && (
           <div className="mb-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="widget-refresh-controls">
             <span title="Time of the last successful content fetch, not the time an underlying scan ran.">

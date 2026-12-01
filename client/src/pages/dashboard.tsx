@@ -254,7 +254,7 @@ export default function Dashboard({ targetUserId }: DashboardProps = {}) {
             )}
 
             {fullWidthItems.length > 0 && (
-              <div className="space-y-6 mb-6">{fullWidthItems.map(renderItem)}</div>
+              <div className="mb-6 flex flex-col gap-6">{fullWidthItems.map(renderItem)}</div>
             )}
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {gridItems.map(renderItem)}
