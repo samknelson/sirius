@@ -243,6 +243,7 @@ export interface WorkerStorage {
   getWorkerDisplayName(id: string | undefined | null): Promise<string>;
   getWorkerDisplayNames(ids: string[]): Promise<Map<string, string>>;
   getWorkerBySSN(ssn: string): Promise<Worker | undefined>;
+  getWorkerIdsBySiriusId(siriusId: string): Promise<string[]>;
   /**
    * Bulk variant of `getWorkerBySSN`: resolve many SSNs in ONE query.
    * Returns a map keyed by the normalized 9-digit SSN. SSNs that fail to
@@ -1345,6 +1346,15 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         .where(sql`regexp_replace(${workers.ssn}, '[^0-9]', '', 'g') = ${normalizedSSN}`);
       
       return worker ? stripWorkerData(worker) : undefined;
+    },
+
+    async getWorkerIdsBySiriusId(siriusId: string): Promise<string[]> {
+      const client = getClient();
+      const rows = await client
+        .select({ id: workers.id })
+        .from(workers)
+        .where(eq(workers.siriusId, siriusId));
+      return rows.map(row => row.id);
     },
 
     async getWorkersBySSNs(ssns: string[]): Promise<Map<string, Worker>> {

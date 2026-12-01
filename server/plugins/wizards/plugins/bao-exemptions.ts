@@ -223,7 +223,7 @@ for (const step of baoExemptionsPlugin.steps.filter(step => ["validate", "confir
   step.exportFile = async ctx => {
     const payload = await step.getData!(ctx);
     return {
-      content: stringify(payload.records ?? [], {
+      content: stringify((Array.isArray(payload.records) ? payload.records : []) as Record<string, unknown>[], {
         header: true, columns: columns.map(c => ({ key: c.id, header: c.header })), escape_formulas: true,
       }),
       filename: `bao-exemptions-${ctx.wizardId}-${step.id}.csv`, mimeType: "text/csv; charset=utf-8",

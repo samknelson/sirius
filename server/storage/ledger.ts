@@ -276,7 +276,7 @@ export interface LedgerAccountStorage {
   create(account: InsertLedgerAccount): Promise<LedgerAccount>;
   update(id: string, account: UpdateLedgerAccount): Promise<LedgerAccount | undefined>;
   delete(id: string): Promise<boolean>;
-  getParticipants(accountId: string, limit: number, offset: number): Promise<{ data: AccountParticipant[]; total: number }>;
+  getParticipants(accountId: string, limit: number, offset: number, workersNonzero?: boolean): Promise<{ data: AccountParticipant[]; total: number }>;
 }
 
 export interface LedgerPaymentBatchStorage {
@@ -404,7 +404,7 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
       return result.rowCount ? result.rowCount > 0 : false;
     },
 
-    async getParticipants(accountId: string, limit: number, offset: number): Promise<{ data: AccountParticipant[]; total: number }> {
+    async getParticipants(accountId: string, limit: number, offset: number, workersNonzero = false): Promise<{ data: AccountParticipant[]; total: number }> {
       const client = getClient();
       // First, get all participants with aggregated data (no pagination yet)
       const allParticipants = await client
@@ -419,7 +419,11 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
         })
         .from(ledgerEa)
         .innerJoin(ledger, eq(ledger.eaId, ledgerEa.id))
-        .where(eq(ledgerEa.accountId, accountId))
+        .where(and(
+          eq(ledgerEa.accountId, accountId),
+          ...(workersNonzero ? [eq(ledgerEa.entityType, "worker")] : []),
+        ))
+        .having(workersNonzero ? sqlRaw`SUM(${ledger.amount}) <> 0::numeric` : undefined)
         .groupBy(ledgerEa.id, ledgerEa.entityType, ledgerEa.entityId);
 
       const total = allParticipants.length;

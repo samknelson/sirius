@@ -208,7 +208,8 @@ export function registerLedgerAccountRoutes(app: Express) {
       const limit = parseInt(req.query.limit as string) || 20;
       const offset = parseInt(req.query.offset as string) || 0;
 
-      const result = await storage.ledger.accounts.getParticipants(id, limit, offset);
+      const workersNonzero = req.query.workersNonzero === "true";
+      const result = await storage.ledger.accounts.getParticipants(id, limit, offset, workersNonzero);
       res.json(result);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch account participants" });

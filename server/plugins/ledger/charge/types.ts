@@ -9,6 +9,7 @@ export enum TriggerType {
   PARTICIPANT_SAVED = "participant_saved",
   CRON = "cron",
   DUES_IMPORT_SAVED = "dues_import_saved",
+  CARE_INCENTIVE_SAVED = "care_incentive_saved",
 }
 
 export interface HoursSavedContext {
@@ -99,7 +100,17 @@ export interface DuesImportSavedContext {
   memo: string | null;
 }
 
-export type PluginContext = HoursSavedContext | PaymentSavedContext | WmbSavedContext | ParticipantSavedContext | CronContext | DuesImportSavedContext;
+export interface CareIncentiveSavedContext {
+  trigger: TriggerType.CARE_INCENTIVE_SAVED;
+  workerId: string;
+  serviceDate: Date;
+  accountId: string;
+  reportName: string;
+  wizardId: string;
+  rowIndex: number;
+}
+
+export type PluginContext = HoursSavedContext | PaymentSavedContext | WmbSavedContext | ParticipantSavedContext | CronContext | DuesImportSavedContext | CareIncentiveSavedContext;
 
 export interface LedgerTransaction {
   chargePlugin: string;

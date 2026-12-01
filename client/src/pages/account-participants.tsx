@@ -3,12 +3,14 @@ import { useWorkerEntityDisplay } from "@/privacy/MaskMode";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useSearch, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Download, ExternalLink, Loader2 } from "lucide-react";
+import { AlertCircle, Download, ExternalLink, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { stringify } from "csv-stringify/browser/esm/sync";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 interface AccountParticipant {
   eaId: string;
@@ -27,16 +29,25 @@ function AccountParticipantsContent() {
   const { id } = useParams<{ id: string }>();
   const entityDisplay = useWorkerEntityDisplay();
   const { toast } = useToast();
+  const search = useSearch();
+  const [, setLocation] = useLocation();
+  const workersNonzero = new URLSearchParams(search).get("workersNonzero") === "1";
   const [page, setPage] = useState(0);
 
-  const { data: result, isLoading } = useQuery<{ data: AccountParticipant[]; total: number }>({
-    queryKey: [`/api/ledger/accounts/${id}/participants`, page],
+  const { data: result, isLoading, isError, error, refetch } = useQuery<{ data: AccountParticipant[]; total: number }>({
+    queryKey: [`/api/ledger/accounts/${id}/participants`, page, workersNonzero],
     queryFn: async () => {
+      const params = new URLSearchParams({
+        limit: String(ITEMS_PER_PAGE),
+        offset: String(page * ITEMS_PER_PAGE),
+      });
+      if (workersNonzero) params.set("workersNonzero", "true");
       const response = await fetch(
-        `/api/ledger/accounts/${id}/participants?limit=${ITEMS_PER_PAGE}&offset=${page * ITEMS_PER_PAGE}`
+        `/api/ledger/accounts/${id}/participants?${params.toString()}`
       );
       if (!response.ok) {
-        throw new Error("Failed to fetch participants");
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message || body?.error || `Failed to fetch participants (${response.status})`);
       }
       return response.json();
     },
@@ -122,6 +133,14 @@ function AccountParticipantsContent() {
     });
   };
 
+  const toggleWorkersNonzero = (enabled: boolean) => {
+    setPage(0);
+    const params = new URLSearchParams(search);
+    if (enabled) params.set("workersNonzero", "1");
+    else params.delete("workersNonzero");
+    setLocation(`${window.location.pathname}${params.size ? `?${params.toString()}` : ""}`);
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -132,6 +151,14 @@ function AccountParticipantsContent() {
               Entities associated with this account ({total} total)
             </CardDescription>
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={workersNonzero}
+              onCheckedChange={(checked) => toggleWorkersNonzero(checked === true)}
+              data-testid="checkbox-workers-nonzero"
+            />
+            <span>Workers with nonzero balances</span>
+          </label>
           <Button
             onClick={exportToCSV}
             variant="outline"
@@ -145,7 +172,16 @@ function AccountParticipantsContent() {
         </div>
       </CardHeader>
       <CardContent>
-        {isLoading ? (
+        {isError ? (
+          <Alert variant="destructive" role="alert">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Could not load participants</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{error instanceof Error ? error.message : "The participants endpoint returned an error."}</span>
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>Retry</Button>
+            </AlertDescription>
+          </Alert>
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>

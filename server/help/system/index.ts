@@ -30,6 +30,7 @@ import { reportTypeHelp } from "./report-types";
 import { maskModeHelp } from "./mask-mode";
 import { denormStatusHelp, denormRelationshipsHelp } from "./denorm";
 import { postalAddressLinesHelp } from "./postal-address-lines";
+import { baoCareIncentivesHelp } from "./bao-care-incentives";
 
 /**
  * A "system" help entry ships as source code and is always present,
@@ -49,6 +50,7 @@ export type HelpWithSource = Help & { source: "system" | "config" };
 
 const entries: SystemHelpEntry[] = [
   postalAddressLinesHelp,
+  baoCareIncentivesHelp,
   richEditorFormattingHelp,
   maskModeHelp,
   workerPaymentChooserHelp,

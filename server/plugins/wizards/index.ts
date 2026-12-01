@@ -37,6 +37,7 @@ import "./plugins/hta-union-import";
 import "./plugins/gbhet-legal-workers";
 import "./plugins/bao-monthly-hours";
 import "./plugins/bao-exemptions";
+import "./plugins/bao-care-incentives";
 import "./plugins/report-bao-dc-net-grants";
 import "./plugins/report-bao-dc-upload-review";
 import "./plugins/employer-onboarding";
