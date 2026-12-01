@@ -1,5 +1,5 @@
 import { registerMenuPlugin } from "../../../../../../server/plugins/menu/registry";
-import { buildConfigMenuItem } from "../../../../../../server/plugins/menu/plugins/default";
+import { buildConfigMenuItem, buildUsersMenuItem } from "../../../../../../server/plugins/menu/plugins/default";
 import type { MenuItemDef } from "../../../../../../server/plugins/menu/types";
 
 /**
@@ -14,15 +14,6 @@ function buildT631MenuTree(): MenuItemDef[] {
       icon: "Home",
       href: "/",
       testId: "nav-home",
-    },
-    {
-      id: "dispatch",
-      label: "Dispatch",
-      icon: "Briefcase",
-      href: "/dispatch/jobs",
-      active: { type: "prefix", value: "/dispatch" },
-      testId: "nav-dispatch",
-      gate: { allOf: [{ component: "dispatch" }, { policy: "staff" }] },
     },
     {
       id: "workers",
@@ -60,6 +51,7 @@ function buildT631MenuTree(): MenuItemDef[] {
       testId: "nav-contract-chat",
       gate: { allOf: [{ component: "contract.chat" }, { permission: "contract.chat" }] },
     },
+    buildUsersMenuItem(),
     { ...buildConfigMenuItem(), label: "Config" },
   ];
 }
@@ -68,7 +60,7 @@ registerMenuPlugin({
   metadata: {
     id: "t631",
     name: "T631",
-    description: "Direct links to Home, Dispatch, Workers, Employers, Grievances, Contract Chat, and Config.",
+    description: "Home, Workers, Employers, Grievances, Contract Chat, Users, and Config.",
     requiredComponent: "sitespecific.t631",
   },
   buildTree: buildT631MenuTree,
