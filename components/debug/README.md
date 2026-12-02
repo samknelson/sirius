@@ -8,6 +8,11 @@ restart to omit the feature; hot source removal is not supported.
 
 ## Access and behavior
 
+- Catalog viewers (`/config/catalogs` and `/config/catalogs/:catalogId`)
+  require enabled Debug and admin access. Their pages, routes and navigation
+  are owned here. The shared catalog framework and `/api/catalogs` endpoints
+  remain host-owned: ordinary configuration and Template Studio consume them
+  independently of Debug.
 - Event Bus (`/admin/debug/event-bus` and `/api/admin/debug/event-bus/*`)
   requires enabled Debug and admin access.
 - Worker/employer/company JSON actions require enabled Debug and permission
