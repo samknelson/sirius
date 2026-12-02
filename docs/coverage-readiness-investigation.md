@@ -1006,3 +1006,22 @@ subscriber coverage stops the check, excludes nobody, and requires record
 correction; denorm guidance says not to clear records for a failed check.
 Both remain accurate. No new user-facing recovery mechanism or help change
 is introduced by this investigation.
+
+#### Open subscriber record staged but not resolved, 2026-12-02
+
+At **2026-12-02 20:40:31 UTC**, the operator's targeted trace establishes
+that the identified open subscriber record is already staged (extracted
+November 30), active, beginning March 2024 with no end, but has no desired
+span. Worker and subscriber references are equal and mapped to the expected
+subscriber; the benefit, employer and election mappings also exist.
+
+The record additionally names a source contact relationship for which no
+relation mapping was returned. T17 selects the dependent branch whenever
+that reference is present and rejects an unmapped relation, before creating
+the desired span. Confirm the benefit source is staged (benefit resolution
+also depends on that) and inspect the referenced source relationship.
+T15 explicitly refuses owner-equals-alt relationships; a self reference is
+a candidate explanation, not yet observed fact. A deleted or genuinely
+unresolved dependent relation must not be converted to own coverage merely
+because worker and subscriber references agree. The next diagnostic
+compares relationship endpoints and import state across the three families.
