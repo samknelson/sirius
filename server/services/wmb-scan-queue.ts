@@ -81,6 +81,31 @@ export async function processNextQueueJob(
  * `claimJobById`), so success/failure recording, retries/failure counts and
  * event emission behave identically regardless of which path ran the job.
  */
+/**
+ * People named by the result this queue row held before it was requeued. A
+ * rescan overwrites that result; anyone it named but the new result no
+ * longer names (e.g. a dependent no longer selected, or a scan that now
+ * fails outright) would otherwise keep termination events derived from
+ * evidence that no longer exists.
+ */
+function formerScanRecipients(job: TrustWmbScanQueue): string[] {
+  const summary = job.resultSummary as { people?: unknown; actions?: unknown } | null | undefined;
+  const ids = new Set<string>();
+  for (const list of [summary?.people, summary?.actions])
+    if (Array.isArray(list)) for (const entry of list) {
+      const id = (entry as { workerId?: unknown } | null)?.workerId;
+      if (typeof id === "string" && id) ids.add(id);
+    }
+  if (summary) ids.add(job.workerId);
+  return [...ids];
+}
+
+async function terminateSeeds(workerIds: string[]) {
+  const seeds = await Promise.all([...new Set(workerIds)]
+    .map(id => getDenormStaleSeed("trust-wmb-terminate", id)));
+  return seeds.filter((seed): seed is NonNullable<typeof seed> => seed !== null);
+}
+
 export async function processClaimedJob(
   storage: IStorage,
   job: TrustWmbScanQueue,
@@ -131,8 +156,7 @@ export async function processClaimedJob(
       ...actions.flatMap(action => action.executionError ? [`${action.workerId}: ${action.executionError}`] : []),
     ];
     const success = errors.length === 0;
-    const seeds = await Promise.all([...new Set(people.map(p => p.workerId))]
-      .map(id => getDenormStaleSeed("trust-wmb-terminate", id)));
+    const seeds = await terminateSeeds([...people.map(p => p.workerId), ...formerScanRecipients(job)]);
 
     const jobResultInfo = await storage.wmbScanQueue.recordJobResult(
       job.id,
@@ -147,7 +171,7 @@ export async function processClaimedJob(
         errors,
       },
       errors.length ? errors.join("; ") : undefined,
-      seeds.filter((seed): seed is NonNullable<typeof seed> => seed !== null),
+      seeds,
     );
 
     logger.info(`Completed WMB scan job for worker ${job.workerId}`, {
@@ -199,12 +223,23 @@ export async function processClaimedJob(
       error: error.message,
     });
 
-    const jobResultInfo = await storage.wmbScanQueue.recordJobResult(
-      job.id,
-      false,
-      null,
-      error.message
-    );
+    // The failed attempt replaces this row's previous result, so whoever that
+    // result named must have their termination evidence recomputed too. If
+    // that handoff cannot be written, still record the failure (never leave
+    // the job in processing) and log the lost handoff.
+    let jobResultInfo;
+    try {
+      jobResultInfo = await storage.wmbScanQueue.recordJobResult(
+        job.id, false, null, error.message,
+        await terminateSeeds([job.workerId, ...formerScanRecipients(job)]),
+      );
+    } catch (handoffError) {
+      logger.error("Could not hand off termination recompute for failed WMB scan job", {
+        service: "wmb-scan-queue", jobId: job.id,
+        error: handoffError instanceof Error ? handoffError.message : String(handoffError),
+      });
+      jobResultInfo = await storage.wmbScanQueue.recordJobResult(job.id, false, null, error.message);
+    }
 
     if (jobResultInfo.scanCompleted && jobResultInfo.completedStatus) {
       setImmediate(() => emitScanCompletedEvent(jobResultInfo.completedStatus!));

@@ -351,6 +351,183 @@ The screenshot browser reported a local Vite hot-reload WebSocket connection
 failure; the proxied application boot-status and login requests succeeded.
 None of this development verification is staging recovery evidence.
 
+### Later October deletions confirmed at 19:55 UTC
+
+The operator's read-only summary at **2026-11-21 19:55:46.854792+00**
+returned all **21** previously-covered cases in one group: the latest
+terminal October scan succeeded, completed **after** the supporting November
+scan, and recorded deletion of the affected person's benefit. Combined with
+the earlier evidence (October present in the November snapshot, absent now),
+this supports later October source mutation as the explanation for this
+group's inconsistent November endings. It is not an unprocessed span row:
+the span computation correctly reported the resulting inconsistency.
+
+This does not establish when either job was originally enqueued, exclude
+intervening writes, or prove that October's eligibility decision was wrong.
+Do not relabel the November snapshot as a failed start: it really recorded
+previous coverage when evaluated. The local current-only correction
+deliberately retains these 21 events and the downstream refusal.
+
+Queue trace: bulk `enqueueMonth` inserts jobs without `scheduled_for`.
+`claimNextJob` orders by `scheduled_for ASC NULLS LAST, id ASC`, not coverage
+year/month; `SKIP LOCKED` prevents duplicate claims, not cross-month
+dependency violations. `claimJobById` also has no predecessor-month guard.
+These paths permit interleaved month evaluation, but the supplied aggregate
+does not distinguish overlapping batches from a deliberately later October
+correction. A global queue redesign, chronological claim guard, automatic
+rescan cascade or synthetic event retirement is therefore not justified by
+this evidence alone.
+
+The required recovery for this group is an operator-approved correction
+based on authoritative source history, not deletion of offending events.
+If October's corrected grants are accepted as authoritative, any proposed
+November re-evaluation must first verify those grants are committed and that
+earlier work for the affected families is settled; preserve the existing
+snapshots before an explicitly bounded chronological rescan. Such scans can
+cause billing or notifications and remain **unauthorized** here. Changed
+eligibility decisions must use the existing queue-completion and
+ownership-aware denorm paths. The seven inferred endings still need their
+own source-history classification; a successful scan is not their authority.
+
+An empty monthly queue is not itself the EDI readiness condition. Ongoing
+scans can legitimately change sources and invalidate whole-population
+readiness; pausing the producer only isolates this behavior. Recovery still
+requires approved handling of the paused batch, a fresh successful
+coverage-only check and observation across the relevant producer/drain
+cycle, without generating or delivering a carrier file.
+
+### Seven inferred endings: October deletion evidence at 19:58 UTC
+
+At **2026-11-21 19:58:35.776705+00**, the operator's read-only aggregate
+returned all **seven** inferred-ending issues with both a retained successful
+October scan and an affected-person/benefit deletion recorded in such a
+scan. The earliest and latest retained deletion completion values were
+`2026-11-21 04:56:41.73` and `2026-11-21 09:59:35.182`.
+These are the supplied naive timestamp values, not independently verified
+UTC instants. The query exposes no event-creation time, so it cannot date the
+inference relative to those deletions or exclude intervening writes.
+
+The classification now accounts for the **60** observed November issues:
+32 scan candidates with explicitly absent scan-time prior-month coverage,
+21 with scan-time prior coverage and later October deletion, and seven
+inferred endings whose missing October support also has retained scan
+deletion evidence. It does not establish that any October eligibility
+decision was correct or incorrect. There is no justification for inventing
+October grants or deleting all November endings to obtain a passing check.
+
+#### Recovery decision and scope, not a write authorization
+
+Before proposing eligibility re-evaluation, the operator must decide whether
+October's deletion decisions are authoritative. If they are unexpected,
+review the corresponding eligibility decisions and source inputs first;
+do not restore grants simply because an old ending needs them.
+
+If October's corrected coverage is accepted, prepare a preserved-snapshot,
+bounded recovery preview in three separate ownership groups:
+
+1. The 32 proven current-only candidates: after independently verified
+   rollout of the producer correction, recompute only the affected
+   termination owners and drain their resulting span work. No new
+   eligibility decision is needed for this correction.
+2. The 21 subsequent-deletion cases: settle earlier work for the affected
+   families, preserve the old summaries, and separately authorize any
+   November eligibility re-evaluation. It can change grants, billing and
+   notifications and must use normal queue completion. Do not rewrite the
+   old snapshot as though October had been absent at scan time.
+3. The seven inferred cases: review a worker/benefit-bounded dry-run
+   reconciliation against accepted retained history and an explicitly
+   approved horizon, respecting historical source-completeness rules.
+   Only its owning reconciler may change inferred events; this must not
+   erase scan-confirmed terminations or broaden into a fleet migration.
+
+Static inspection found the historical reconciler's worker/benefit filters
+and dry-run support, but no verified registered operator action for this
+exact bounded repair. Do not substitute raw DELETEs or invoke internal
+helpers without the required operational gates. Likewise,
+`/api/wmb-scan/process-batch` processes the general queue, not a pinned
+incident cohort: its batch-size limit is not sufficient scoping while
+tens of thousands of unrelated jobs are pending.
+
+No new staging writes, scans, delivery or deployment are authorized by
+this evidence. Recovery remains blocked on the source-authority decision,
+verified rollout, a reviewed and explicitly authorized bounded execution
+path, and a fresh successful coverage-only check with subsequent
+producer/drain observation. The batch remains operator-paused unless
+reported otherwise.
+
+### Post-scan evidence at 2026-11-25 18:54 UTC and scan-reset handoff defect
+
+GitHub deployment records show `Staging` deployed `d63567789` (which
+contains the current-only producer correction) successfully at
+**2026-11-22 22:33 UTC**. The saved check finished **11/25 09:20:50**
+(display time) and listed 21 examples; the reader caps examples, so 21 is
+not the total. The operator's read-only totals at
+**2026-11-25 18:54:35.587+00** were **1,600** `termination-coverage-missing`,
+**159** `unsupported-termination` and **8** `contradicted-inference`
+issues across all months for the span configuration.
+
+November classification (benefit/month scoped, no identifiers):
+
+| Class | Snapshot prior month | Later October deletion | Terminate computed (naive) | Issues |
+| --- | --- | --- | --- | ---: |
+| Missing coverage, scan-backed | absent | no | 11/20 04:46 – 11/22 15:25 | 252 |
+| Missing coverage, scan-backed | present | yes | 11/20 09:12 – 11/23 15:22 | 326 |
+| Missing coverage, inferred | n/a | yes | 11/20 12:07 – 11/23 12:42 | 57 |
+| Unsupported, scan-backed | present | no | 11/21 14:00 – 11/23 15:30 | 129 |
+| Unsupported, scan-backed | present | yes | 11/21 22:36 | 1 |
+
+None had unfinished October/November scan work; all terminate rows were OK.
+
+* **252 absent-snapshot cases:** exactly what the deployed producer
+  correction excludes, but their terminate rows were last computed before
+  the 22:33 rollout. Nothing re-invalidates a producer when its code changes.
+  Recovery is a bounded terminate recompute of these owners (operator
+  authorization required), after which changed events invalidate spans.
+* **130 unsupported cases:** first hypothesised as a lost span recheck
+  after scan reset. That was **disproved**: after the authorized recompute
+  (below) these spans were recomputed with scan results present and stayed
+  unsupported, so that speculative change was withdrawn.
+* **326 + 57 later-October-deletion cases:** source-authority decision, as
+  before; no code change is justified.
+* The ~965 non-November and 8 contradicted-inference issues remain
+  unclassified.
+
+#### Authorized bounded recompute, 2026-11-26
+
+The operator marked terminate and span status rows stale only for workers
+with an ending-evidence issue (an earlier attempt ran on another database
+first; it marked rows for recalculation only). Terminate recomputed all
+119,941 (newest 01:04:37); spans then had 213 stale and were recomputed.
+At **01:17:13 UTC**: November missing-coverage **635 → 383** (exactly the
+absent-snapshot group cleared), other months **965 → 438**, unsupported
+unchanged at **130** November / **29** other, contradicted-inference **8**.
+
+#### Unsupported endings: producer/reader disagreement (fixed)
+
+Read-only classification of the 130: every span was recomputed that night
+and each worker had exactly one November scan of their own. For **111**,
+another owner's newest November scan named the worker and ended the
+benefit; for **128**, the worker's own scan mentioned the benefit. The
+terminate producer emits an ending when **any** newest-attempt action for
+the person ends the benefit (and no coverage remains), but the span reader
+took only the **first** scan in completion order with any matching action
+and labelled a non-ending mention as `contradicted`, which derivation
+reports as `unsupported-termination`. The reader now applies the producer's
+rule: confirmed if any newest-attempt scan for that month ends the benefit
+for the person; contradicted only if scans mention it and none end it.
+Ownerless actions still belong to the scan owner only. A regression test
+fails without the change. Recovery needs deployment, then a span-only
+bounded recompute of the issue workers.
+
+October reasons for the 383 remaining missing-coverage cases (aggregate):
+dependent no longer selected by a valid subscriber election (222 rule
+failures), no linked benefit in October (~330), active election not
+covering the benefit (~33), Health Net geography rule (~15+). These are
+ordinary eligibility rules; the operator has not yet decided whether
+October is authoritative.
+
+**Staging remains unresolved.**
+
 ### Initial access and deployment observations
 
 **Unresolved. No staging recovery is established.** The operator's latest
@@ -583,3 +760,58 @@ run, full rebuilds started, or carrier files generated/delivered. Signed-in UI
 and real-environment recovery cannot be verified without authorized access.
 Help was updated in the existing built-in denorm and EDI wizard guidance; no
 local help records were changed.
+
+#### Reader fix verified on staging, 2026-11-30 16:14 UTC
+
+After deployment of `a4b6d717e` (Staging success 2026-11-26 01:31:44 UTC),
+the operator marked the 46 span owners with unsupported/contradicted
+issues stale; the scheduled drain recomputed them before the manual action
+(which then found nothing). At **2026-11-30 16:14:25 UTC** (newest span
+compute 15:20:14, zero spans not OK): `unsupported-termination` **0**
+(was 130 November / 29 other). `contradicted-inference` is unchanged at
+**8** issues for **2** people (non-November); inference contradicted by a
+scan is a separate ownership question for the historical reconciler.
+`termination-coverage-missing` is unchanged: **383** November issues for
+**87** people and **438** other-month issues for **22** people.
+
+Only those three ending reasons refuse the check, and only for the EDI
+configuration's benefits and report window. `conflicting-coverage`,
+`subscriber-excluded` and `subscriber-missing` are handled as excluded or
+refused rows elsewhere in the feed and are not this refusal.
+
+**Staging remains unresolved:** the remaining refusal is the October
+source-authority decision (plus any in-window non-November and
+contradicted-inference cases), not a processing or invalidation defect.
+
+#### Bounded November rescan and the former-recipient handoff defect, 2026-11-30
+
+The operator confirmed October's removals are authoritative and approved a
+November re-evaluation limited to the affected families. A read-only check
+found 13 open queue jobs, all `processing` monthly-batch jobs claimed
+2026-11-20/21 with no result (abandoned claims; none in affected families,
+including relationship links). The queue never reclaims an abandoned
+`processing` job; this does not block the check and is a separate defect.
+
+The operator queued the 92 November scan owners through the normal
+per-worker queue endpoint and processed them (finished 16:25:50 UTC):
+68 succeeded, 21 failed with "No policy found for worker" (dependents' own
+rows, scanned through their subscriber) and 3 failed creating November
+coverage that already existed under another relationship (the coverage
+uniqueness key excludes the source relationship). At **16:32:01 UTC**
+November `termination-coverage-missing` fell **383 → 166** (87 → 34 people);
+other months unchanged; no denorm rows pending.
+
+**Demonstrated defect:** a rescan overwrites the queue row's previous
+result, but the termination handoff covered only people named by the NEW
+result. A dependent the subscriber's new scan no longer names (no longer
+selected) — or anyone named by a result replaced by an outright failure,
+which recorded no handoff at all — kept termination events derived from
+evidence that no longer exists. The completion path now also marks the
+termination producer stale for everyone the replaced result named, in the
+same transaction, including on failure (if that handoff cannot be written
+the failure is still recorded and the lost handoff logged). Regression tests
+fail without the change.
+
+Recovery for the 34: deploy, then a bounded termination-only recompute of
+the people with November missing-coverage issues (the producer then reads
+current scan results), after which changed events invalidate their spans.

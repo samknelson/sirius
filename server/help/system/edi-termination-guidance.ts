@@ -95,7 +95,11 @@ export const ediTerminationGuidance = `
   lacks coverage for the immediately preceding month. Ask an administrator to
   compare the original scan's previous-month evidence and the authoritative
   coverage history. A failed continuation can also delete current-month-only
-  coverage; that alone does not prove a previous-month ending. Do not add coverage,
+  coverage; that alone does not prove a previous-month ending. An
+  <strong>unsupported-termination</strong> issue means no current scan result for
+  that month ends the benefit for the person. A person scanned in the same month
+  by their own scan and by a subscriber's scan is supported when either result
+  ends the benefit. Do not add coverage,
   delete events, run scans or repeatedly recompute just to pass the check.
   Historical inferred events require their own source-history review. Any
   approved repair must preserve scan evidence and be followed by a fresh check;

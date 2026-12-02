@@ -258,6 +258,40 @@ describe("WMB terminate events — production queue completion path", () => {
     expect((await storage.denorm.get(dependentId, denormConfigId))?.status).toBe("ok");
     expect(await terminateEventsFor(month)).toHaveLength(0);
   });
+  it.each([
+    [2, "rescan no longer names the dependent"],
+    [1, "rescan fails outright"],
+  ] as const)("retires a former dependent's ending when the %s-month %s", async (month, _case) => {
+    const dependentEvents = async () => (await storage.trustWmbEvents.listByWorkerAndType(dependentId, "terminate"))
+      .filter(e => e.month === month && e.year === YEAR && e.benefitId === benefitId);
+    await storage.wmbScanQueue.enqueueWorker(workerId, month, YEAR, TRIGGER);
+    const first = await storage.wmbScanQueue.claimNextJob([TRIGGER]);
+    await processClaimedJob(storage, first!, undefined, {
+      runScan: async () => {
+        const base = scanResult(month, { eligible: false, action: "none" });
+        return { ...base, people: [
+          { workerId, name: "subscriber", role: "subscriber", relationType: null, previousMonthBenefitIds: [], actions: [] },
+          { workerId: dependentId, name: "dependent", role: "dependent", relationType: "child",
+            sourceRelationId: "former", previousMonthBenefitIds: [benefitId], actions: base.actions },
+        ] };
+      },
+    });
+    expect(await dependentEvents()).toHaveLength(1);
+
+    await storage.wmbScanQueue.enqueueWorker(workerId, month, YEAR, TRIGGER);
+    const again = await storage.wmbScanQueue.claimNextJob([TRIGGER]);
+    await processClaimedJob(storage, again!, undefined, {
+      runScan: async () => {
+        if (month === 1) throw new Error("No policy found for worker");
+        return { ...scanResult(month, { eligible: true, action: "keep" }), actions: [], people: [
+          { workerId, name: "subscriber", role: "subscriber", relationType: null, previousMonthBenefitIds: [], actions: [] },
+        ] };
+      },
+    });
+    expect((await storage.denorm.get(dependentId, denormConfigId))?.status).toBe("stale");
+    await recomputeStaleDenorm({ pluginId: "trust-wmb-terminate" });
+    expect(await dependentEvents()).toHaveLength(0);
+  });
   it("creates a terminate event for a failed continue with action 'none' (no coverage row to delete)", async () => {
     await runQueueJob(7, { eligible: false, action: "none" });
 

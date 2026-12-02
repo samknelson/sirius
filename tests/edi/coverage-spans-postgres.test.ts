@@ -227,6 +227,17 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     expect(await applyComputed(plugin, "config", "worker", facts, claim.generation, claim.claimToken)).toBe(false);
     const corrected = await createCoverageSpanSourceStorage().read("worker");
     expect(deriveCoverageSpans("worker", corrected.coverage, corrected.families, corrected.events).spans[0].ending).toBeNull();
+    // A newer scan by another owner that only mentions this person does not
+    // contradict the ending the producer emitted from their own scan.
+    await pool.query(`INSERT INTO trust_wmb_scan_queue VALUES ('subscriber-scan','subscriber',2026,4,'success',
+      now() + interval '1 minute',
+      '{"people":[{"workerId":"worker"}],"actions":[{"workerId":"worker","benefitId":"benefit","scanType":"start","eligible":false}]}')`);
+    expect((await createCoverageSpanSourceStorage().read("worker")).events)
+      .toMatchObject([{ decision: "confirmed", scanId: "scan" }]);
+    await pool.query(`UPDATE trust_wmb_scan_queue SET result_summary =
+      '{"actions":[{"benefitId":"benefit","scanType":"continue","eligible":true}]}' WHERE id = 'scan'`);
+    expect((await createCoverageSpanSourceStorage().read("worker")).events)
+      .toMatchObject([{ decision: "contradicted", scanId: "subscriber-scan" }]);
   });
   it("refuses apparently ready empty spans until upstream endings are complete and enabled", async () => {
     await status.insertStaleBatch([seed]);
