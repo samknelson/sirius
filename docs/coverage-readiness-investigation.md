@@ -907,3 +907,32 @@ Recovery requires deploying the fix and recomputing the terminate events
 Separate concern, not addressed here: whether the ledger-triggered
 whole-year rescans that removed every month of these dependents' coverage
 were intended.
+
+#### Subsequent refusal: six dependent report-month records, 2026-12-02
+
+The operator supplied a saved check displaying completion at
+`12/2/2026, 12:10:19 PM`. It refused six November person-months for
+`subscriber-missing`, rather than the seven missing-coverage endings.
+The displayed timestamp's timezone/revision correlation is not established
+by the pasted result alone; do not infer an exact post-deployment timeline.
+
+Operator-run read-only diagnostics show all six source relationships
+exist, have a start before November and no end. The six people belong to
+three subscribers. Four share one subscriber. For that subscriber and
+one other, there are no own or relation-sourced rows for the EDI benefit
+in September–December. The remaining subscriber has own September and
+October coverage, but no November coverage. Every dependent has
+September, October and November rows.
+
+The recent-scan diagnostic returned null for all six: there are no
+matching subscriber October/November jobs completed within its rolling
+three-day filter. This does NOT prove there are no older scans, active
+jobs, or migration-owned records. It does not support attributing these
+six records to the previously observed December 1 rescans.
+
+Next evidence needed is retained October/November scan history without
+the date cutoff, active job state and record-maintenance timestamps.
+No coverage correction, rescan, exclusion or gate change is authorized
+by these observations. The existing gate still refuses dependent-only
+carrier records; whether the underlying data or that carrier-specific
+model is wrong remains unproven. Staging recovery remains unresolved.
