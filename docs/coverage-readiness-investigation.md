@@ -939,3 +939,21 @@ this carrier. The carrier gate must remain intact. The cause of the
 inconsistent coverage records remains unproven; investigate older and
 unfinished jobs for both subscribers and dependents, without the earlier
 three-day completion filter. Staging recovery remains unresolved.
+
+Read-only observation at **2026-12-02 20:25:43 UTC**, covering all three
+subscribers and all six dependents: none has a retained October/November
+2026 queue job in any status. Five dependents have coverage for every
+month January–November, while their two subscribers have no 2026 coverage
+for this benefit. The sixth dependent has September–November coverage;
+their subscriber has July–October own coverage. Every returned coverage
+record has null created/modified metadata. Null history does not prove
+import ownership or an original creation time.
+
+The December 1 scan-order explanation is unsupported for this cohort.
+Next boundary to inspect: the retained S1 desired spans, their source
+coverage dates/status and consumed fingerprints, and the source-to-target
+worker/relationship mappings. The loader materializes dependent spans
+independently; it does not require an own subscriber span as a condition of
+import. This explains how such rows can be represented, not whether these
+specific records were imported incorrectly. No correction is demonstrated
+yet.
