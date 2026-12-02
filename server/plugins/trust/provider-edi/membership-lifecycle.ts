@@ -2,6 +2,28 @@ import type { TrustProviderEdiPlugin, TrustProviderEdiContext } from "./registry
 import { effectiveBenefitSiriusIds, resolveBenefitIds, ymdCompact } from "./base";
 import { loadTerminationCandidates, type TerminationCandidate } from "./termination-population";
 import { readTerminationPolicy, terminationProperties } from "./termination-policy";
+import { EDI_FAMILY_FIELD, type EdiFamilyIdentity, type EdiMemberFamilies } from "./family-order";
+
+/**
+ * Stamp each row with its family (subscriber, benefit, role, dependent) so the
+ * file can keep families together. Rows a carrier builds outside the shared
+ * member units carry no identity and keep their generation position.
+ */
+function stampFamilies(
+  rows: Array<Record<string, unknown>>, families: EdiMemberFamilies,
+  excluded: ReadonlySet<string>, termination: boolean,
+): Array<Record<string, unknown>> {
+  return rows.map(row => {
+    const family = families.get(String(row.pk ?? ""));
+    if (!family) return row;
+    const familyWmbId = String(row.pk).split(":")[0];
+    const identity: EdiFamilyIdentity = {
+      ...family, termination,
+      ...(family.role === "dependent" && excluded.has(familyWmbId) ? { subscriberOmitted: true } : {}),
+    };
+    return { ...row, [EDI_FAMILY_FIELD]: identity };
+  });
+}
 
 /**
  * Compose once at registration. The carrier still owns its layout and all
@@ -51,7 +73,14 @@ export function withMembershipLifecycle(plugin: TrustProviderEdiPlugin): TrustPr
       // Keep parameter validation even for active-only batches.
       if (!ctx.terminationPolicy) readTerminationPolicy(ctx.configData);
       const active = keys.filter(k => !k.startsWith("termination:"));
-      const rows = active.length ? await process(active, ctx) : [];
+      const activeFamilies: EdiMemberFamilies = new Map();
+      const omitted = new Set<string>();
+      const rows = active.length
+        ? stampFamilies(await process(active, {
+          ...ctx, memberFamilies: activeFamilies,
+          excludedMemberKeys: ctx.excludedMemberKeys ?? omitted,
+        }), activeFamilies, ctx.excludedMemberKeys ?? omitted, false)
+        : [];
       const termKeys = keys.filter(k => k.startsWith("termination:"));
       if (!termKeys.length) return rows;
       const terms = await population(ctx);
@@ -65,10 +94,11 @@ export function withMembershipLifecycle(plugin: TrustProviderEdiPlugin): TrustPr
       }
       for (const [end, candidates] of groups) {
         const excludedMemberKeys = new Set<string>();
-        const historical = await process(
+        const memberFamilies: EdiMemberFamilies = new Map();
+        const historical = stampFamilies(await process(
           [...new Set(candidates.map(c => c.familyWmbId))],
-          { ...ctx, input: { ...ctx.input, asOfDate: end }, excludedMemberKeys },
-        );
+          { ...ctx, input: { ...ctx.input, asOfDate: end }, excludedMemberKeys, memberFamilies },
+        ), memberFamilies, excludedMemberKeys, true);
         const byKey = new Map(historical.map(r => [String(r.pk), r]));
         for (const candidate of candidates) {
           if (excludedMemberKeys.has(candidate.rowKey)) continue;

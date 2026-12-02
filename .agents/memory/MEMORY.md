@@ -90,8 +90,7 @@
 - [Send-path credential minting](send-path-credential-minting.md) — notifier links keyed by a per-entity credential need get-or-create (never set), `{record,issued}` for honest audit, and a throwing second-component check in shouldDispatch.
 - [Vendor put on a shared framework by its registrar](framework-wrapping-at-registration.md) — strip the runnable half into a private map at registration (lint the accessor's importers); the lexical per-file lint goes blind, so check "only handlers reach the vendor" BACKWARDS.
 - [Remote schema bring-up](remote-schema-bringup.md) — shell-less target: env-var-only repairs, pure-leaf console report, fatal migration failures, drift↔migration match is textual + newest-first.
-- [Upstream merge playbook](upstream-merge-playbook.md) — renumber migrations above the fork counter, verify before committing; [looped assertions](loop-assertion-hides-later-failures.md) report only the first dead route.
-- [Migration version-counter collision](migration-version-collision.md) — merged low-version migrations are silently skipped after the shared counter; filenames and registration are both required.
+- Merges/migrations — [upstream playbook](upstream-merge-playbook.md) (renumber above fork counter; [looped assertions](loop-assertion-hides-later-failures.md)) + [version collisions](migration-version-collision.md) are silently skipped.
 - [Entity-files adapter fork extension](entity-files-adapter-fork-extension.md) — BAO DC/case documents retain adapter-backed lifecycle semantics while upstream uses shared entity_files.
 - [Notifier postal templates](notifier-postal-template-channel.md) — postal is a first-class token-template channel; preserve its HTML letter wrapping when adopting shared delivery shaping.
 - S1 — [loader mechanics](s1-loader-run-order.md) follows id-map dependencies; [SID authority](s1-sirius-id-authority.md) stays in writable S1, including shells.
@@ -104,7 +103,7 @@
 - [Storage audit sampling](storage-audit-sampling.md) — loader sampling may suppress audit hooks and rows, but successful mutations must still maintain complete entity metadata.
 - [Standalone storage shutdown](standalone-storage-shutdown.md) — migration scripts must drain deferred metadata and DB-backed logs before closing NeonPool, or shutdown can crash after successful work.
 - [Migration image storage budget](migration-image-storage-budget.md) — the migration target installs prod deps plus isolated tsx; never inherit the full web dev-dependency stage on constrained builders.
-- [Relaying a remote system's answer](relayed-remote-answer.md) — redact the credential out of RELAYED content (bodies/headers/errors), not just our own request; envelope flag decides success, never HTTP 200.
+- Vendor replies — [relayed answers](relayed-remote-answer.md) (envelope flag decides success) and [credential redaction](credential-redaction-in-vendor-replies.md) scrub what the REMOTE echoes back.
 - [Legacy raw-table reads](legacy-rawdata-table-reads.md) — a service that can't count/filter makes a refusal look like end-of-table; parse fail-closed, buffer the whole read before writing, and get field-table names from the field config, never by guessing.
 - [Bespoke feed wizard subclass](feed-wizard-bespoke-subclass.md) — base feed processing is SSN/worker-create only; override validate+process over ONE resolution routine; mapping orientation flips client↔server; audit user comes from the request ALS.
 - [Paid lookups must be storable first](paid-lookup-store-gate.md) — gate a billable call on `current_setting('transaction_read_only')` on the caller's OWN connection; a swallowed-error transport "answers" locally, detect by payload richness.
@@ -164,7 +163,6 @@
 - [Studio template library route](studio-template-library-route.md) — Template Studio reuses the staff CRUD list with medium/context filters; 401/403 hides Templates, never add a parallel studio route.
 - [A plugin kind id is stored data](plugin-kind-id-is-data.md) — the id IS the plugin_kind discriminator + subsidiary table name, so renaming one is a data migration; drift gate matches FK/PK/unique STRUCTURALLY, so declared names can be fiction.
 - [Component-neutral plugin kinds](component-neutral-plugin-kind.md) — un-gating moves the gate to each plugin; inheriting routes need an explicit one, and consumers must stop assuming the founding component's shape.
-- [Credential redaction in vendor replies](credential-redaction-in-vendor-replies.md) — scrub what the REMOTE says back (echo, headers, status line, escaped spellings); fragment masking IS a leak.
 - [Default connection + manual T631 cutover](default-connection-and-boot-seeding.md) — refuse ambiguous defaults; T631 has no legacy fallback, migration, startup blocker, or boot seed.
 - [WC vendor declaration contract](wc-vendor-declaration-contract.md) — operations are one typed map; credential secret-name requirements are framework-owned (`required`/`optional`/`none`).
 - [Permanent test cost](permanent-test-cost.md) — propose tests only when regression value clearly justifies maintaining and running them on every build; do not default to UI tests.
@@ -196,3 +194,4 @@
 - [JSON null progress](jsonb-progress-null.md) — SQL COALESCE preserves JSON null; object merges can become arrays and silently lose run ownership.
 - [Coverage span direction](coverage-span-direction.md) — maintained denorm spans supersede event-only feed reconstruction for both continuity and endings; Carelon staging is distinct from synthetic proof.
 - [S2 environment data flow](s2-environment-data-flow.md) — S1 sync/migration ECS task writes S2 PROD; bao-stg is only reset from prod, never synced.
+- [EDI family file order](edi-family-file-order.md) — rows ordered at readback by sequence + family identity (subscriber-first, terms inside); never add rows for orphan dependents.

@@ -22,6 +22,10 @@ interface DeliverStepData {
   rowCount?: number;
   terminationCounts?: { subscribers: number; dependents: number; inferred: number } | null;
   coverage?: EdiCoverageRunSummary | null;
+  familyWarnings?: {
+    count: number;
+    dependents: Array<{ dependentWorkerId: string | null; dependentName: string | null }>;
+  } | null;
   destinationId?: string | null;
   destinationName?: string | null;
   delivery?: {
@@ -160,6 +164,23 @@ function DeliverStepContent({ wizardId, step, generation }: Pick<WizardStepCompo
             {data.terminationCounts.inferred} ending(s) use retained coverage-inferred history,
             not a failed eligibility scan. Review that historical evidence before delivery.
           </p>}
+        </div>}
+        {!!data.familyWarnings?.count && <div className="text-sm" role="status" data-testid="edi-family-warnings">
+          <p className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            {data.familyWarnings.count} dependent(s) appear without a subscriber row in this file.
+          </p>
+          <p className="text-muted-foreground">
+            Each is kept with their own family, not mixed into another family. Review them before delivery.
+          </p>
+          <ul className="list-disc pl-6">
+            {data.familyWarnings.dependents.map((d, i) => (
+              <li key={`${d.dependentWorkerId ?? "unknown"}-${i}`}>{d.dependentName || "Unnamed dependent"}</li>
+            ))}
+            {data.familyWarnings.count > data.familyWarnings.dependents.length && (
+              <li>and {data.familyWarnings.count - data.familyWarnings.dependents.length} more</li>
+            )}
+          </ul>
         </div>}
         <GeneratedExclusions wizardId={wizardId} coverage={data.coverage} />
         <p className="text-sm text-muted-foreground">

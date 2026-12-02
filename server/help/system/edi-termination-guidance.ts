@@ -43,6 +43,17 @@ export const ediTerminationGuidance = `
   Review Results, then download the Provider file and Carrier-layout CSV before sending.
   Results show Termination role, Last covered date and Termination evidence. Deliver
   shows subscriber/dependent termination counts and warns about inferred history.</p>
+  <p><strong>Row order</strong>: each family is one contiguous block in the Provider file,
+  Results, the Carrier-layout CSV and the SFTP delivery: the subscriber's row first, then
+  each dependent's rows. Terminations sit inside their own family's block, after that
+  person's active row. A subscriber on more than one benefit in the file gets one
+  subscriber-first block per benefit. Generating the same settings again gives the same
+  order. A dependent with no subscriber row in the file (for example, an ended dependent
+  whose subscriber is not reported) stays with their own family, and Deliver names them
+  as a warning; the Express Scripts QMSCO-only feed omits subscribers on purpose and does
+  not warn. No subscriber row is added for them. Files generated before this ordering
+  keep their saved order until regenerated. Local 11 hours files list rows by year,
+  month, worker and employer.</p>
   <p>A missing monthly record alone never creates a termination. Retained termination
   events need last-covered evidence and the person's family for that last covered month.
   Coverage corrections and any later reinstatement suppress old endings. Conflicting

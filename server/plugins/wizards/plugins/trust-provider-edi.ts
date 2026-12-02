@@ -9,6 +9,10 @@ import {
 import { assembleEdiFileLines } from "../../trust/provider-edi/base";
 import { carrierLayoutCsv } from "../../trust/provider-edi/carrier-csv";
 import {
+  EDI_FAMILY_FIELD, EDI_SEQ_FIELD, familiesWithoutSubscriber, orderEdiFamilies,
+} from "../../trust/provider-edi/family-order";
+import { logger } from "../../../logger";
+import {
   effectiveRunTerminationPolicy, newRunTerminationPolicy, terminationPolicyFields,
   readTerminationPolicy,
 } from "../../trust/provider-edi/termination-policy";
@@ -90,8 +94,18 @@ async function completedRows(ctx: WizardStepContext) {
   }
   return rows;
 }
-/** The run's exclusion list is saved beside its rows; it is never a file row. */
-const fileRows = <T extends { pk: string }>(rows: T[]) => rows.filter(row => !row.pk.startsWith(COVERAGE_ENTRY_PK));
+/**
+ * The run's exclusion list is saved beside its rows; it is never a file row.
+ * File rows come back in file order: generation sequence, then each family
+ * kept together subscriber-first. Download, preview, QA CSV and SFTP all
+ * read through here, so they agree.
+ */
+const fileRows = <T extends { pk: string; data: unknown }>(rows: T[]) => orderEdiFamilies(
+  rows.filter(row => !row.pk.startsWith(COVERAGE_ENTRY_PK)),
+  row => (row.data ?? {}) as Record<string, unknown>,
+);
+/** Most family warnings saved with a run; the count is always complete. */
+const FAMILY_WARNING_LIMIT = 200;
 
 interface SelectedConfig {
   configId: string;
@@ -453,6 +467,8 @@ const runStep: WizardStepHandler = {
     let processed = 0;
     let saved = 0;
     const terminationCounts = { subscribers: 0, dependents: 0, inferred: 0 };
+    // Family identity only (small), to find dependents with no subscriber row.
+    const families: Array<Record<string, unknown>> = [];
     const started = performance.now();
     for (let i = 0; i < keys.length; i += BATCH) {
       const batch = keys.slice(i, i + BATCH);
@@ -461,8 +477,10 @@ const runStep: WizardStepHandler = {
       for (const row of rows) {
         const pk = String(row.pk ?? "");
         if (!pk) continue;
-        await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, row);
+        // Save order is not read order; the sequence number is.
+        await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, { ...row, [EDI_SEQ_FIELD]: saved });
         saved++;
+        if (row[EDI_FAMILY_FIELD]) families.push({ pk, [EDI_FAMILY_FIELD]: row[EDI_FAMILY_FIELD] });
         if (row.terminationRole === "subscriber") terminationCounts.subscribers++;
         if (row.terminationRole === "dependent") terminationCounts.dependents++;
         if (row.terminationEvidence === "coverage inferred") terminationCounts.inferred++;
@@ -476,6 +494,16 @@ const runStep: WizardStepHandler = {
       }
     }
     evidence?.budget.log("phase-end", "Generating file rows", { milliseconds: Math.round(performance.now() - started), rowsSaved: saved });
+
+    // QMSCO-only feeds omit subscribers on purpose; those are not warnings.
+    const orphans = familiesWithoutSubscriber(families);
+    if (orphans.length) logger.warn("EDI file has dependents without a subscriber row", {
+      service: "trust-provider-edi", wizardId: ctx.wizardId, count: orphans.length,
+    });
+    const familyWarnings = {
+      count: orphans.length,
+      dependents: orphans.slice(0, FAMILY_WARNING_LIMIT),
+    };
 
     let coverage: EdiCoverageRunSummary | null = null;
     if (evidence) {
@@ -498,6 +526,7 @@ const runStep: WizardStepHandler = {
           columns,
           primaryKeyField: "pk",
           terminationCounts,
+          familyWarnings,
           coverage,
           terminationPolicy: plugin.benefitSiriusIds?.length ? ediCtx.terminationPolicy : null,
           generationContext: {
@@ -529,7 +558,11 @@ const resultsStep: WizardStepHandler = {
     const rows = fileRows(await completedRows(ctx));
     return {
       reportMeta, columns: reportMeta.columns ?? [],
-      records: rows.map(row => row.data),
+      // Family identity and sequence are ordering internals, not preview data.
+      records: rows.map(row => {
+        const { [EDI_FAMILY_FIELD]: _family, [EDI_SEQ_FIELD]: _seq, ...record } = (row.data ?? {}) as Record<string, unknown>;
+        return record;
+      }),
       recordCount: reportMeta.recordCount ?? rows.length,
     };
   },
@@ -616,6 +649,7 @@ const deliverStep: WizardStepHandler = {
       filename: plugin.buildFilename(ediCtx),
       rowCount: data.reportMeta.recordCount,
       terminationCounts: data.reportMeta.terminationCounts ?? null,
+      familyWarnings: data.reportMeta.familyWarnings ?? null,
       // What this file leaves out, shown before anyone sends it.
       coverage: (data.reportMeta.coverage as EdiCoverageRunSummary | undefined) ?? null,
       destinationId: selected.sftpClientId,

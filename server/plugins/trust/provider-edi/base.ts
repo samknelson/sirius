@@ -21,6 +21,7 @@ import { assertUnambiguousMonth } from "./coverage-segments";
 import { coverageKey, retainCoverage } from "./coverage-conflicts";
 import { readSegmentStarts, requireSegmentStart } from "./coverage-starts";
 import { COVERAGE_LIMITS } from "./coverage-budget";
+import { recordMemberFamilies } from "./family-order";
 
 function boundedCoverageRows<T>(rows: T[]): T[] {
   if (rows.length > COVERAGE_LIMITS.rows) throw new Error("Coverage evidence exceeded its safe resource budget. No partial generation is available.");
@@ -382,6 +383,8 @@ export interface EdiDependent extends EdiPerson {
   coverageStartYmd: string;
   isCobra: boolean;
   relationId: string;
+  /** The dependent's own worker id. */
+  workerId?: string;
   /** Relation-type Sirius ID (e.g. SP/DP/C/QMSCO). */
   relationSiriusId: string | null;
 }
@@ -457,10 +460,14 @@ export async function buildMemberUnits(
   ctx: TrustProviderEdiContext,
 ): Promise<EdiMemberUnit[]> {
   return ctx.storage.readOnly.query(async (db) => {
+    // The lookup is unordered; restore the batch's key order so generation
+    // (and therefore family order in the file) is deterministic.
+    const keyOrder = new Map(keys.map((key, index) => [key, index]));
     const wmbRows = retainCoverage(await db
       .select()
       .from(trustWmb)
-      .where(inArray(trustWmb.id, keys)), ctx.coverageEvidence, r => r.id);
+      .where(inArray(trustWmb.id, keys)), ctx.coverageEvidence, r => r.id)
+      .sort((a, b) => (keyOrder.get(a.id) ?? 0) - (keyOrder.get(b.id) ?? 0));
 
     const workerIds = Array.from(new Set(wmbRows.map((r) => r.workerId)));
     const benefitIds = Array.from(new Set(wmbRows.map((r) => r.benefitId)));
@@ -609,7 +616,7 @@ export async function buildMemberUnits(
       const depKey = `${wmb.workerId}|${wmb.benefitId}|${wmb.year}-${wmb.month}`;
       const depRows = (depsBySubscriber.get(depKey) ?? [])
         .slice()
-        .sort((a, b) => (a.depWmbId < b.depWmbId ? -1 : 1));
+        .sort((a, b) => a.depWmbId.localeCompare(b.depWmbId) || String(a.relationId).localeCompare(String(b.relationId)));
       const dependents: EdiDependent[] = [];
       const seenDepWorkers = new Set<string>();
       for (const dep of depRows) {
@@ -625,6 +632,7 @@ export async function buildMemberUnits(
         dependents.push(normalizeEdiPerson({
           ...segmentFor(dep.depWmbId),
           relationId: dep.relationId!,
+          workerId: dep.depWorkerId,
           relationSiriusId: dep.relationSiriusId ?? null,
           ssn: dep.ssn,
           contactId: dep.contactId,
@@ -652,6 +660,7 @@ export async function buildMemberUnits(
         dependents,
       });
     }
+    recordMemberFamilies(units, ctx);
     return units;
   });
 }

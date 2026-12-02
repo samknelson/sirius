@@ -47,6 +47,11 @@ export interface TrustProviderEdiContext {
    * Missing rows not explicitly recorded here still fail reconstruction.
    */
   excludedMemberKeys?: Set<string>;
+  /**
+   * Filled by `buildMemberUnits`: family identity per member row key, so the
+   * lifecycle wrapper can stamp each row's family for file ordering.
+   */
+  memberFamilies?: import("./family-order").EdiMemberFamilies;
   storage: typeof storageType;
 }
 

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parse } from "csv-parse/sync";
 
+import { recordMemberFamilies, orderEdiFamilies } from "../../server/plugins/trust/provider-edi/family-order";
+
 const fixture = vi.hoisted(() => ({
   units: [] as any[], events: [] as any[], coverage: [] as any[], relations: [] as any[], contexts: [] as any[],
 }));
@@ -11,7 +13,9 @@ vi.mock("../../server/plugins/trust/provider-edi/base", async importOriginal => 
     resolveBenefitIds: async () => ["benefit"],
     buildMemberUnits: async (keys: string[], ctx: any) => {
       fixture.contexts.push(ctx);
-      return fixture.units.filter(u => keys.includes(u.wmb.id));
+      const units = fixture.units.filter(u => keys.includes(u.wmb.id));
+      recordMemberFamilies(units, ctx);
+      return units;
     },
   };
 });
@@ -137,7 +141,8 @@ describe("registered carrier lifecycle composition", () => {
           // existing encoder unchanged; only lifecycle dates/key/evidence differ.
           const original = historical.find(r => r.pk === (row.terminationRole === "subscriber" ? "history" : "history:relation"))!;
           expect(row).toEqual({
-            ...original, pk: row.pk, coverageStart: row.coverageStart, coverageEnd: "20261031",
+            ...original, ediFamily: { ...(original.ediFamily as object), termination: true },
+            pk: row.pk, coverageStart: row.coverageStart, coverageEnd: "20261031",
             terminationRole: row.terminationRole, terminationEnd: "2026-10-31", terminationEvidence: "coverage inferred",
           });
         }
@@ -228,7 +233,15 @@ describe("registered carrier lifecycle composition", () => {
     expect(persisted.filter(r => r.terminationRole).map(r => r.terminationRole)).toEqual(["dependent"]);
     expect(result?.data?.reportMeta).toMatchObject({
       recordCount: 3, terminationCounts: { subscribers: 0, dependents: 1, inferred: 1 },
+      // The ended dependent's subscriber is not on this file (subscriber
+      // terminations off): kept with its own family and named as a warning.
+      familyWarnings: { count: 1, dependents: [{ subscriberWorkerId: "history", dependentName: "Fixture Person" }] },
     });
+    expect(persisted.map(r => r.ediSeq)).toEqual([0, 1, 2]);
+    const ordered = orderEdiFamilies(persisted, r => r);
+    expect(ordered.map(r => [(r.ediFamily as any).subscriberWorkerId, (r.ediFamily as any).role])).toEqual([
+      ["active", "subscriber"], ["active", "dependent"], ["history", "dependent"],
+    ]);
     const params = trustProviderEdiWizardPlugin.steps.find(s => s.id === "params")!;
     expect(await params.submit!(runContext)).toMatchObject({ data: { reportMeta: null, delivery: null } });
   });
