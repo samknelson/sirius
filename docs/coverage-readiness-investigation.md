@@ -1049,3 +1049,23 @@ loading rather than editing coverage. If they do not exist, establish the
 source record's intended ownership before any approved routing-field
 correction. Do not globally turn dangling dependent references into own
 coverage or discard the relationship check.
+
+#### Fund statement and narrow loader correction (2026-12-02)
+
+The user confirmed both referenced relationships are absent from S1 and
+stated that the two open records are the subscribers' own coverage:
+subscriber and worker are the same contact, so no relationship is needed.
+T17 and the month-parity verifier now treat a record as own coverage when
+its relationship reference is **unmapped** and subscriber === worker
+(reported as `selfSpansIgnoringUnmappedRelation`). A mapped relationship
+still follows the dependent rules, and an unmapped reference with a
+different worker remains `relation_unmapped`. No logic-version bump is
+needed: rejected records re-resolve on every run.
+
+This is a source-loader change. It reaches staging only through the
+production S1 sync (staging is reset from production, never synced), so
+recovery still needs separately authorized deployment, sync and reset, or
+another approved path. It does not address the third subscriber: staging
+shows its named own record ending 2026-11-01, so under the 15th-of-month
+checkpoint October is its last covered month while a dependent remains
+open. That family is a separate, unresolved question.

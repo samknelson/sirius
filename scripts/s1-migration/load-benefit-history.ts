@@ -75,6 +75,11 @@
  *   - no relation → subscriber's own coverage: worker_id from
  *     field_sirius_trust_subscriber (fallback field_sirius_worker; if both
  *     are present and disagree, fatal reject — never guess).
+ *   - relation set but UNMAPPED while subscriber === worker → also the
+ *     subscriber's own coverage (fund statement 2026-12-02: a self record
+ *     needs no relationship; S1 leaves a dead ref on some). Counted as
+ *     `selfSpansIgnoringUnmappedRelation`. Worker != subscriber with an
+ *     unmapped ref stays `relation_unmapped`.
  *   - employer ← field_grievance_shop; when absent, falls back to the
  *     linked election's employer (field_sirius_trust_election → T16 map),
  *     then to S1 employer NID / S2 Sirius ID 15283150 (`UNKNOWN`).
@@ -449,6 +454,7 @@ async function main() {
   let employerFromElection = 0;
   let employerFromUnknown = 0;
   let dependentSpans = 0;
+  let selfSpansIgnoringUnmappedRelation = 0;
   let monthsExpanded = 0;
   let maxSpanMonths = 0;
   let pages = 0;
@@ -562,7 +568,15 @@ async function main() {
     const relNid = targetNidOf(f, "field_sirius_contact_relation");
     let workerId: string | null = null;
     let sourceRelationId: string | null = null;
-    if (relNid != null) {
+    // Self coverage carrying a dangling relationship ref: when the subscriber
+    // and the covered worker are the same contact, the span is the
+    // subscriber's own coverage and needs no relationship (fund statement
+    // 2026-12-02). Only an UNMAPPED ref falls back; a mapped ref keeps the
+    // dependent rules, and worker != subscriber stays relation_unmapped.
+    const selfWithDanglingRelation =
+      relNid != null && subNid != null && wNid != null && subNid === wNid && !relationMap.get(relNid)?.s2Id;
+    if (selfWithDanglingRelation) selfSpansIgnoringUnmappedRelation++;
+    if (relNid != null && !selfWithDanglingRelation) {
       const relId = relationMap.get(relNid)?.s2Id;
       if (!relId) {
         rejects.add("relation_unmapped", { nid, relationNid: relNid }, nid);
@@ -1336,6 +1350,7 @@ async function main() {
   report.openSpans = openSpans;
   report.openSpansStartingAfterHorizon = openAfterHorizon;
   report.dependentSpans = dependentSpans;
+  report.selfSpansIgnoringUnmappedRelation = selfSpansIgnoringUnmappedRelation;
   report.employerFromElection = employerFromElection;
   report.employerFromUnknown = employerFromUnknown;
   report.employerRefreshedFromElection = employerRefreshed;
