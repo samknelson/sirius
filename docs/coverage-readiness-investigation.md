@@ -957,3 +957,43 @@ independently; it does not require an own subscriber span as a condition of
 import. This explains how such rows can be represented, not whether these
 specific records were imported incorrectly. No correction is demonstrated
 yet.
+
+#### Retained source inconsistency established, 2026-12-02
+
+Operator-run read-only evidence at **2026-12-02 20:30:30 UTC** found
+retained desired spans and copied S1 records for all nine people. Every
+returned desired-span fingerprint matches its copied source record.
+Those records were extracted **2026-11-30 08:07:56 UTC**.
+
+Two subscribers' only retained own spans explicitly ended **2025-06-30**
+and are inactive. Their five dependent spans remain active with no end:
+three began March 2024 and two began July 2025. The third subscriber's
+nonempty own span ends **2026-11-01**, correctly materializing only
+July–October under the fifteenth-of-month rule; their dependent's active
+span begins September 2026 and remains open. Each source dependent span
+names the same source subscriber as its corresponding own span.
+Two additional same-day start/end source spans yield empty month ranges;
+they do not grant the missing November subscriber coverage.
+
+Thus the copied source records themselves assert dependent coverage after
+subscriber coverage ends. The independent span materialization preserves
+this inconsistency into the report month. Matching fingerprints explain
+why these records are unchanged on incremental import; there is no
+demonstrated stale-date conversion or cached-source mismatch here.
+This evidence concerns the source snapshot retained on staging, not live
+S1 today, and does not prove that no additional unmapped source span exists.
+
+The remaining blocker is authoritative source-owner review of the three
+families: establish whether subscriber coverage is missing or dependent
+coverage should end, with approved dates. No date can be inferred merely
+to satisfy the check. Any source correction, sync or staging refresh needs
+separate authorization; the production-targeted migration task is not a
+staging repair command. Recovery still requires an authorized fresh
+staging check after the approved correction reaches staging and downstream
+maintenance finishes, without file generation or delivery.
+
+Help review: existing built-in EDI guidance explicitly says missing
+subscriber coverage stops the check, excludes nobody, and requires record
+correction; denorm guidance says not to clear records for a failed check.
+Both remain accurate. No new user-facing recovery mechanism or help change
+is introduced by this investigation.
