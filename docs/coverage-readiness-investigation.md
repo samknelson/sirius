@@ -877,3 +877,33 @@ Operator must confirm outbound delivery cannot reach real people from the
 copied data before staging boots. Staging-only state (October correction,
 rescans, staging configs) is discarded. Recovery evidence still requires
 the post-reset Check coverage result.
+
+#### Post-reset failure: out-of-order scans, 2026-12-02
+
+Staging check (Carelon feed) at 2026-12-02 11:31:32 AM ET refused seven
+November `termination-coverage-missing` endings. All seven are dependents;
+the endings are scan-made (no provenance), not migration inferences. Each
+dependent now has no 2026 coverage at all.
+
+Read-only evidence: on 2026-12-01 a `ledger_entry_saved` trigger rescanned
+each subscriber for every month January–November 2026, completing in
+arbitrary order. Every month's scan removed the dependent's coverage
+("Dependent has none of the linked benefits", checked MLK/Health Net/
+Kaiser). In all seven cases the November scan read the dependent's October
+coverage before the October scan removed it (for one person the October
+scan finished 4 s earlier, after November had already read it). The
+terminate producer trusted November's snapshot of October indefinitely.
+
+Correction: the scan-results read that derives "covered in the previous
+month" now prefers the newest scan of the previous month that finished
+after this scan was picked (same person, benefit and source relation) over
+the snapshot. It remains scan evidence only; current coverage never
+rewrites scan history. Regression: both orders in
+`tests/wmb/wmb-terminate-events.test.ts` (fails without the fix).
+
+Recovery requires deploying the fix and recomputing the terminate events
+(their compute rule changed), then the coverage spans, then a fresh check.
+
+Separate concern, not addressed here: whether the ledger-triggered
+whole-year rescans that removed every month of these dependents' coverage
+were intended.

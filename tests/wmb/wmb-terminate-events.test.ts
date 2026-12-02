@@ -292,6 +292,34 @@ describe("WMB terminate events — production queue completion path", () => {
     await recomputeStaleDenorm({ pluginId: "trust-wmb-terminate" });
     expect(await dependentEvents()).toHaveLength(0);
   });
+  it.each([
+    { year: YEAR + 1, previousEligible: false, expected: 0, effect: "removes" },
+    { year: YEAR + 2, previousEligible: true, expected: 1, effect: "keeps" },
+  ])("a later scan of the previous month that $effect the dependent's coverage decides their ending",
+    async ({ year, previousEligible, expected }) => {
+      // Out-of-order batch: November finishes first while October still holds
+      // the dependent's coverage; October's own scan then decides that month.
+      const scan = async (month: number, previousMonthBenefitIds: string[], eligible: boolean) => {
+        await storage.wmbScanQueue.enqueueWorker(workerId, month, year, TRIGGER);
+        const job = await storage.wmbScanQueue.claimNextJob([TRIGGER]);
+        expect(job?.month).toBe(month);
+        const base = scanResult(month, { eligible, action: eligible ? "keep" : "delete" });
+        return processClaimedJob(storage, job!, undefined, {
+          runScan: async () => ({ ...base, year, people: [
+            { workerId, name: "subscriber", role: "subscriber", relationType: null, previousMonthBenefitIds: [], actions: [] },
+            { workerId: dependentId, name: "dependent", role: "dependent", relationType: "child",
+              sourceRelationId: "family", previousMonthBenefitIds, actions: base.actions },
+          ] }),
+        });
+      };
+      const novemberEndings = async () => (await storage.trustWmbEvents.listByWorkerAndType(dependentId, "terminate"))
+        .filter(e => e.year === year && e.month === 11 && e.benefitId === benefitId);
+      await scan(11, [benefitId], false);
+      expect(await novemberEndings()).toHaveLength(1);
+      await scan(10, [], previousEligible);
+      expect(await novemberEndings()).toHaveLength(expected);
+      expect((await storage.denorm.get(dependentId, denormConfigId))?.status).toBe("ok");
+    });
   it("creates a terminate event for a failed continue with action 'none' (no coverage row to delete)", async () => {
     await runQueueJob(7, { eligible: false, action: "none" });
 
