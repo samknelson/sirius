@@ -39,7 +39,7 @@ export function registerWizardRoutes(
   app.get("/api/wizard-types", requireAuth, async (req, res) => {
     try {
       const context = await buildContext(req as any);
-      const adminAccess = await checkAccess('admin', context.user);
+      const adminAccess = await checkAccess('staff', context.user);
 
       if (!adminAccess.granted) {
         const accessStorage = getAccessStorage();
@@ -113,7 +113,7 @@ export function registerWizardRoutes(
   app.get("/api/wizard-types/:typeName/launch-schema", requireAuth, async (req, res) => {
     try {
       const laCtx = await buildContext(req as any);
-      const laAdmin = await checkAccess('admin', laCtx.user);
+      const laAdmin = await checkAccess('staff', laCtx.user);
       if (!laAdmin.granted && !isEnrollmentWizard(req.params.typeName)) {
         if (!laCtx.user || !await getAccessStorage()!.hasPermission(laCtx.user.id, 'employer')) {
           res.status(403).json({ message: "Access denied" });
@@ -172,8 +172,14 @@ export function registerWizardRoutes(
       
       const context = await buildContext(req as any);
       const adminAccess = await checkAccess('admin', context.user);
+      const exemptionsListing = type === "bao_exemptions";
+      if (exemptionsListing) {
+        const plugin = wizardPluginRegistry.get("bao_exemptions");
+        const gate = plugin && await enforcePluginGating(wizardPluginRegistry.getMetadata(plugin), req as any);
+        if (!gate?.ok) return res.status(403).json({ message: "Access denied" });
+      }
 
-      if (!adminAccess.granted) {
+      if (!adminAccess.granted && !exemptionsListing) {
         if (!entityId) {
           res.status(403).json({ message: "Access denied" });
           return;
@@ -210,7 +216,7 @@ export function registerWizardRoutes(
       const wizards = await storage.wizards.list(filters);
       const visible = [];
       for (const wizard of wizards) {
-        if (!isEnrollmentWizard(wizard.type) ||
+        if ((!isEnrollmentWizard(wizard.type) && wizard.type !== "bao_exemptions") ||
             (await enforceWizardRecordAccess(wizard.id, req as any)).ok) {
           visible.push(wizard);
         }

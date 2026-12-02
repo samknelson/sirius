@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCandidates, mergeResolver, D7_CATEGORIES, type SourceNode, type Owner } from "../../scripts/s1-migration/lib/file-candidates";
+import { buildCandidates, mergeResolver, feedSourceKind, D7_CATEGORIES, type SourceNode, type Owner } from "../../scripts/s1-migration/lib/file-candidates";
 import { archiveKey, LocalArchive } from "../../scripts/s1-migration/lib/file-archive";
 
 const owner = (nid: number): Owner => nid === 1 ? { kind: "worker", id: "worker-a" }
@@ -17,7 +17,7 @@ const log = (category: string, handlers = [1], nid = 10): SourceNode => ({
   },
 });
 describe("file migration precedence", () => {
-  it("supports scalar contracts and all six types", () => {
+  it("supports scalar contracts and all six non-wizard types", () => {
     const shop: SourceNode = { nid: 2, bundle: "grievance_shop", title: "", fields: {
       field_grievance_contract: { fid: 20 }, field_grievance_attachments: [{ fid: 21 }],
     } };
@@ -90,6 +90,69 @@ describe("file migration precedence", () => {
     expect(resolver(99)).toBe(99); // Unknown from-nid cannot taint an arbitrary worker.
   });
 });
+// Feeds 500 (original) and 501 (its correction, same parent) have wizards;
+// 502 is a feed without one (unsupported type, no id_map row, or no wizard row
+// all reach the candidate builder the same way: a feed owner without an id).
+const feedOwner = (nid: number): Owner => nid === 500
+  ? { kind: "feed", context: "wizard", id: "s1-employer-upload-500", feedNid: 500, feedType: "sirius_smf_feed_ehrs" }
+  : nid === 501 ? { kind: "feed", context: "wizard", id: "s1-employer-upload-501", feedNid: 501, feedType: "sirius_smf_feed_ehrs_correction" }
+  : nid === 502 ? { kind: "feed", context: "wizard", feedNid: 502, feedType: "complete" }
+  : owner(nid);
+const feed = (nid: number, fids: number[]): SourceNode => ({ nid, bundle: "sirius_feed", title: null,
+  fields: { field_sirius_attachments: fids.map(fid => ({ fid })), field_sirius_type: { value: "x" } } });
+const feedLog = (category: string, handler: number, nid: number, fid = nid): SourceNode => {
+  const n = log(category, [handler], nid); n.fields.field_sirius_attachments = [{ fid }]; return n;
+};
+describe("employer upload files on historical wizards", () => {
+  it("attaches a feed's own file as its current file", () => {
+    expect(buildCandidates([feed(500, [9000])], feedOwner, n => n)[0]).toMatchObject({
+      context: "wizard", ownerId: "s1-employer-upload-500", typeKey: "employer-upload-file", feedRole: "current", feedNid: 500 });
+  });
+  it("attaches a feed:prior log on that feed as a prior file on the same wizard", () => {
+    expect(buildCandidates([feedLog("feed:prior", 500, 600)], feedOwner, n => n)[0]).toMatchObject({
+      context: "wizard", ownerId: "s1-employer-upload-500", typeKey: "employer-upload-prior-file", feedRole: "prior" });
+  });
+  it("attaches any other non-audit log handled by a feed as a prior file", () => {
+    expect(buildCandidates([feedLog("smf:ehrs", 500, 601)], feedOwner, n => n)[0]).toMatchObject({
+      context: "wizard", typeKey: "employer-upload-prior-file", category: "smf:ehrs" });
+  });
+  it("keeps one candidate when the same fid is on a feed and its feed:prior log", () => {
+    const result = buildCandidates([feed(500, [9000]), feedLog("feed:prior", 500, 600, 9000)], feedOwner, n => n);
+    expect(result.filter(c => !c.sameFileOnWizard && !c.archiveOnly && !c.reason)).toHaveLength(1);
+    expect(result.filter(c => c.sameFileOnWizard)).toHaveLength(1);
+    expect(result.some(c => c.reason === "duplicate_fid")).toBe(false);
+    expect(result.find(c => !c.sameFileOnWizard)).toMatchObject({ sourceNid: 500, feedRole: "current" });
+  });
+  it("archives files of a feed without a wizard and counts them as no-wizard", () => {
+    const result = buildCandidates([feed(502, [9100]), feedLog("feed:prior", 502, 602)], feedOwner, n => n);
+    for (const c of result) expect(c).toMatchObject({ archiveOnly: true, feedNoWizard: true, feedType: "complete" });
+  });
+  it("keeps auditlog and payperiod-owned logs archive-only", () => {
+    expect(buildCandidates([feedLog("auditlog", 500, 603)], feedOwner, n => n)[0]).toMatchObject({ archiveOnly: true });
+    expect(buildCandidates([feedLog("comment", 5, 604)], feedOwner, n => n)[0]).toMatchObject({ archiveOnly: true });
+    expect(buildCandidates([feedLog("feed:prior", 5, 605)], feedOwner, n => n)[0]).toMatchObject({ archiveOnly: true });
+    expect(buildCandidates([feedLog("auditlog", 503, 606)], feedOwner, n => n)[0].feedNoWizard).toBeUndefined();
+  });
+  it("rejects the same fid on two different feeds as duplicate_fid", () => {
+    const result = buildCandidates([feed(500, [9000]), feed(501, [9000])], feedOwner, n => n);
+    expect(result.map(c => c.reason)).toEqual([undefined, "duplicate_fid"]);
+  });
+  it("attaches a correction's files to its own wizard, never the original month's", () => {
+    const result = buildCandidates([feed(500, [9000]), feedLog("feed:prior", 500, 600),
+      feed(501, [9001]), feedLog("feed:prior", 501, 610)], feedOwner, n => n);
+    expect(result.map(c => [c.sourceNid, c.ownerId, c.typeKey, feedSourceKind(c.feedType)])).toEqual([
+      [500, "s1-employer-upload-500", "employer-upload-file", "original"],
+      [501, "s1-employer-upload-501", "employer-upload-file", "correction"],
+      [600, "s1-employer-upload-500", "employer-upload-prior-file", "original"],
+      [610, "s1-employer-upload-501", "employer-upload-prior-file", "correction"],
+    ]);
+  });
+  it("refuses a log handled by two different feeds", () => {
+    const n = log("feed:prior", [500, 501], 620);
+    expect(buildCandidates([n], feedOwner, n => n)[0].reason).toBe("feed_ambiguous");
+  });
+});
+
 describe("local archive containment", () => {
   it("rejects unsafe and nonprivate URI mappings", () => {
     for (const uri of ["temporary://file", "public://file", "private://../secret", "private:///file", "private://a\\b"]) expect(archiveKey(uri)).toBeNull();

@@ -93,6 +93,17 @@ export async function createWizardAttachmentRecord(input: {
   return attachment;
 }
 
+/**
+ * Migrated historical upload files are read-only: refuse every app-side change
+ * (rename, data, delete) to an attachment whose wizard is historical. Returns
+ * the refusal message, or null when the change may proceed.
+ */
+export async function historicalWizardAttachmentRefusal(wizardId: string | null | undefined): Promise<string | null> {
+  if (!wizardId) return null;
+  return historicalEmployerUpload((await storage.wizards.getById(wizardId))?.data)
+    ? HISTORICAL_UPLOAD_REFUSAL : null;
+}
+
 export async function listWizardAttachments(wizardId: string): Promise<File[]> {
   const [attached, legacy] = await Promise.all([
     storage.entityFiles.list(CONTEXT, wizardId),

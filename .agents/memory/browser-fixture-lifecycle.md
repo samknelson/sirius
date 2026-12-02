@@ -78,4 +78,4 @@ Allow controlled-input updates to commit before a fixture's programmatic mode-sw
 
 **Why:** Back-to-back Chromium text insertion and synthetic `.click()` calls intermittently switched a rich editor from source mode using the previous input value. Waiting only for unchanged surrounding fields did not establish input readiness.
 
-**How to apply:** After replacing controlled source text, allow an animation frame before the next synthetic action and keep exact content/history assertions. Production mode switches should read the latest textarea value rather than assuming a pending controlled render has committed.
+**How to apply:** After replacing controlled source text, allow an animation frame before the next synthetic action and keep exact content/history assertions. Production mode switches should read the latest textarea value rather than assuming a pending controlled render has committed. For checkbox-to-confirm and selection-to-save sequences, wait for the action button to become enabled before clicking; seeing the next step's heading does not prove its asynchronously loaded controls are ready.

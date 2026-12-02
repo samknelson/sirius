@@ -14,6 +14,7 @@ import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp,
 import { workerPaymentMethodsHelp } from "./worker-payment-methods";
 import { baoCobraHelp } from "./bao-cobra";
 import { benefitsWorkflowHelp } from "./benefits-workflows";
+import { baoExemptionsHelp } from "./bao-exemptions";
 import { financeUploadHelp } from "./finance-uploads";
 import { messagingConfigurationHelp } from "./messaging-configuration";
 import { workerRecordHelp } from "./worker-records";
@@ -29,6 +30,7 @@ import { reportTypeHelp } from "./report-types";
 import { maskModeHelp } from "./mask-mode";
 import { denormStatusHelp, denormRelationshipsHelp } from "./denorm";
 import { postalAddressLinesHelp } from "./postal-address-lines";
+import { baoCareIncentivesHelp } from "./bao-care-incentives";
 
 /**
  * A "system" help entry ships as source code and is always present,
@@ -48,6 +50,7 @@ export type HelpWithSource = Help & { source: "system" | "config" };
 
 const entries: SystemHelpEntry[] = [
   postalAddressLinesHelp,
+  baoCareIncentivesHelp,
   richEditorFormattingHelp,
   maskModeHelp,
   workerPaymentChooserHelp,
@@ -67,6 +70,7 @@ const entries: SystemHelpEntry[] = [
   composeMessageDefaultsHelp,
   baoCobraHelp,
   ...benefitsWorkflowHelp,
+  baoExemptionsHelp,
   ...financeUploadHelp,
   ...messagingConfigurationHelp,
   ...workerRecordHelp,

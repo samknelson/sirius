@@ -175,8 +175,8 @@ function ExemptionFormDialog({
         <div className="space-y-4">
           {mode === "edit" && exemption?.source && (
             <p className="text-sm text-muted-foreground" data-testid="text-exemption-source-note">
-              This exemption was granted by a {exemptionSourceLabel(exemption.source)}. Changing it here
-              does not change that case.
+              Source: {exemptionSourceLabel(exemption.source)}. Changing this exemption here
+              does not change its source record.
             </p>
           )}
           <div className="space-y-2">
@@ -342,9 +342,11 @@ function ExemptionsContent() {
         <div className="flex items-center justify-between gap-4">
           <CardTitle>Eligibility Exemptions</CardTitle>
           {canEdit && (
-            <Button onClick={openCreate} data-testid="button-create-exemption">
-              New Exemption
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={openCreate} data-testid="button-create-exemption">
+                New Exemption
+              </Button>
+            </div>
           )}
         </div>
         <CardDescription>
@@ -452,7 +454,7 @@ function ExemptionsContent() {
               This will permanently remove the eligibility exemption. This action cannot be undone.
               {deleteTarget?.source && (
                 <>
-                  {" "}The {exemptionSourceLabel(deleteTarget.source)} that granted it is not changed or reopened.
+                  {" "}Its source record ({exemptionSourceLabel(deleteTarget.source)}) is not changed or reopened.
                 </>
               )}
             </AlertDialogDescription>

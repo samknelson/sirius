@@ -94,7 +94,7 @@ async function main() {
     detail: { scanned, candidates, outOfScope, reasons, correspondence, missingSource,
       scope: limitIndex >= 0 ? "bounded-dry-run-no-deletion-check" : "all-staged-feeds",
       verification: dryRun ? "source-and-target-plan-only" : "transactional-target-correspondence",
-      historicalFiles: "unavailable", notificationsSent: 0, processedUploads: 0 },
+      historicalFiles: "attached-by-s1-files", notificationsSent: 0, processedUploads: 0 },
   });
   emitLoaderResult(result);
   phase = "retaining run report";

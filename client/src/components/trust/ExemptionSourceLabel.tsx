@@ -10,6 +10,8 @@ import {
 /** Human label per provenance kind, as staff know the originating record. */
 export function exemptionSourceLabel(source: TrustBenefitEligibilityExemptionSource): string {
   switch (source.kind) {
+    case "bao_exemptions":
+      return "BAO Exemptions";
     case TRUST_EXEMPTION_SOURCE_BAO_APPEAL:
       return "Benefit Appeal";
     case TRUST_EXEMPTION_SOURCE_S1_APPEAL_ELECTION:
@@ -39,6 +41,15 @@ export function ExemptionSourceLabel({
     componentConfigs.some((c) => c.componentId === componentId && c.enabled);
 
   switch (source.kind) {
+    case "bao_exemptions":
+      return (
+        <div className="flex flex-wrap items-center gap-2" data-testid={`source-exemption-${exemptionId}`}>
+          <Badge variant="secondary">BAO Exemptions</Badge>
+          {componentOn("sitespecific.bao") && componentOn("trust.benefits.eligibility.exemptions") && (
+            <Link href={`/wizards/bao-exemptions/${source.wizardId}`} className="text-sm underline underline-offset-4">View upload</Link>
+          )}
+        </div>
+      );
     case TRUST_EXEMPTION_SOURCE_BAO_APPEAL:
       return (
         <div className="flex flex-wrap items-center gap-2" data-testid={`source-exemption-${exemptionId}`}>

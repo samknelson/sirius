@@ -90,6 +90,30 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-workers-list",
         },
         {
+          id: "bao-exemptions",
+          label: "BAO Exemptions",
+          icon: "Upload",
+          href: "/workers/bao-exemptions",
+          active: { type: "includes", value: "/bao-exemptions" },
+          testId: "menu-bao-exemptions",
+          gate: {
+            allOf: [
+              { policy: "staff" },
+              { component: "sitespecific.bao" },
+              { component: "trust.benefits.eligibility.exemptions" },
+            ],
+          },
+        },
+        {
+          id: "bao-care-incentives",
+          label: "BAO Care Incentives",
+          icon: "Upload",
+          href: "/workers/bao-care-incentives",
+          active: { type: "includes", value: "/bao-care-incentives" },
+          testId: "menu-bao-care-incentives",
+          gate: { allOf: [{ policy: "staff" }, { component: "sitespecific.bao" }] },
+        },
+        {
           id: "worker-comms-compliance",
           label: "Comms Compliance",
           icon: "ClipboardCheck",

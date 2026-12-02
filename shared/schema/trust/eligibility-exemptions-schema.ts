@@ -61,6 +61,10 @@ export const TRUST_EXEMPTION_SOURCE_S1_APPEAL_ELECTION = "s1_appeal_election" as
 
 export const trustBenefitEligibilityExemptionSourceSchema = z.discriminatedUnion("kind", [
   z.object({
+    kind: z.literal("bao_exemptions"),
+    wizardId: z.string().uuid(),
+  }).strict(),
+  z.object({
     kind: z.literal(TRUST_EXEMPTION_SOURCE_BAO_APPEAL),
     /** `sitespecific_bao_cases.id` of the Benefit Appeal whose approval granted the exemption. */
     caseId: z.string().min(1),

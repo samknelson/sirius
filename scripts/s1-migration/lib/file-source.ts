@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "../../../server/storage/db";
 import { getAllMappings } from "./idmap";
-import { buildCandidates, mergeResolver, references, sourceJson, categoryOf, type SourceNode, type Owner } from "./file-candidates";
+import { buildCandidates, mergeResolver, references, sourceJson, categoryOf, text, type SourceNode, type Owner } from "./file-candidates";
+import { EMPLOYER_WIZARD_ENTITY, EMPLOYER_WIZARD_LOADER } from "./employer-wizards";
 import type { RawFile } from "./file-staging";
 
 export async function loadFileSource() {
@@ -16,6 +17,20 @@ export async function loadFileSource() {
        (${normalized(sql`COALESCE(${fieldText("field_sirius_log_category")},${fieldText("field_sirius_category")})`)}='sirius_worker'
         AND ${normalized(sql`COALESCE(${fieldText("field_sirius_log_type")},${fieldText("field_sirius_type")})`)}='merge')))
     ORDER BY nid`)).map(n => ({ ...n, nid: Number(n.nid) }));
+  // Feeds: only their upload-file field and type are needed (never the payload).
+  const feeds = rows<SourceNode>(await db.execute(sql`SELECT nid,bundle,NULL::text AS title,
+      jsonb_build_object('field_sirius_attachments', fields->'field_sirius_attachments',
+        'field_sirius_type', fields->'field_sirius_type') AS fields
+    FROM s1_staging.records WHERE bundle='sirius_feed' ORDER BY nid`)).map(n => ({ ...n, nid: Number(n.nid) }));
+  const feedTypes = new Map(feeds.map(f => [f.nid, text(f.fields.field_sirius_type) || "?"]));
+  nodes.push(...feeds);
+  // A feed has a wizard only through a non-stub employer-wizards id_map row AND
+  // a wizard row whose historical record names that same feed.
+  const wizardByFeed = new Map(rows<{ s1_id: string; id: string }>(await db.execute(sql`SELECT m.s1_id,w.id
+    FROM s1_staging.id_map m JOIN wizards w ON w.id=m.s2_id
+    WHERE m.entity=${EMPLOYER_WIZARD_ENTITY} AND NOT m.stub AND m.loader=${EMPLOYER_WIZARD_LOADER}
+      AND w.data->'historicalEmployerUpload'->>'kind'='s1-employer-upload'
+      AND w.data->'historicalEmployerUpload'->>'feedNid'=m.s1_id::text`)).map(r => [Number(r.s1_id), r.id]));
   const needed = new Set<number>();
   for (const node of nodes) {
     needed.add(node.nid);
@@ -64,7 +79,10 @@ export async function loadFileSource() {
       return { kind: "payment", context: "ledger_payment", id: id && paymentIds.has(id) ? id : undefined,
         reason: id && paymentIds.has(id) ? undefined : "payment_unmapped" };
     }
-    return { kind: !bundle ? "unstaged" : ["sirius_feed", "sirius_payperiod"].includes(bundle) ? "archive" : "other" };
+    if (bundle === "sirius_feed") {
+      return { kind: "feed", context: "wizard", id: wizardByFeed.get(nid), feedNid: nid, feedType: feedTypes.get(nid) ?? "?" };
+    }
+    return { kind: !bundle ? "unstaged" : bundle === "sirius_payperiod" ? "archive" : "other" };
   };
   const resolveMerge = mergeResolver(nodes);
   const candidates = buildCandidates(nodes, resolveOwner, resolveMerge);

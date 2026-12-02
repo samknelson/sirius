@@ -27,6 +27,37 @@ loader and fleet gates.
 - Source-only delivery to `bao-replit-main`; no image build/publication,
   ECS definition, schedule, or production database changes.
 
+## Employer upload files on historical wizards — 2026-11-30
+
+Operator ruling 2026-11-30: S1 employer upload files attach to the existing
+read-only historical wizards (`s1-employer-upload-<feed nid>`). Loader logic
+version 2.
+
+- **Prerequisite:** a usable private `wizard` Entity Files area, with the same
+  usability, private-filesystem and extension checks as the other areas. If it
+  is unusable the loader exits before any write (rehearsed: snapshot unchanged).
+- **Types:** Employer Upload File (feed's current file) and Employer Upload
+  Prior File (`feed:prior` or other non-audit feed-handled logs). A fresh
+  target now reports `fileTypesToCreate: 8`.
+- **New counts** (counts, fids and nids only, never file names):
+  `contextCounts.wizard`, the two type counts, `archive_only_feed_no_wizard`
+  (`total`, `byFeedType`), `same_file_on_wizard`, `bytesToCopy` per context,
+  `wizardExtensionCounts`, and `wizardBySource` (`original`/`correction`:
+  files, type counts, bytes).
+- **Local evidence:** `rehearse-files.mjs` attaches an original feed and its
+  correction (same parent) to their own wizards, counts a fid shared by a feed
+  and its `feed:prior` log once as `same_file_on_wizard`, keeps feeds without a
+  wizard (no id_map row; id_map row whose wizard names another feed) and
+  `auditlog` files archive-only, proves wizard rows are byte-identical, serves
+  downloads to staff and 403 to a non-staff user through the real generic
+  route, reruns with no writes or archive GETs, and moves a replaced file from
+  current to prior on the same attachment row. App tests
+  (`tests/wizards/historical-upload-files.test.ts`) cover listing, download,
+  409 on PATCH/DELETE through both routes, refused uploads and unchanged native
+  wizards.
+- `too_large` feed files and unlisted extensions are reported only; allowing
+  them is an operator decision.
+
 ## Local evidence
 
 Verified on 2026-11-21 without contacting a production database, archive,

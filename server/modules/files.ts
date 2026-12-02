@@ -292,6 +292,11 @@ export function registerFileRoutes(
         return res.status(404).json({ message: "File not found" });
       }
       if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
+      if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
+        const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = await historicalWizardAttachmentRefusal(existing.entityId);
+        if (refusal) return res.status(409).json({ message: refusal });
+      }
 
       // Only metadata is client-editable; fileSystemId/storagePath/status are
       // managed by the service layer and the consistency sweep.
@@ -329,6 +334,11 @@ export function registerFileRoutes(
         return res.status(404).json({ message: "File not found" });
       }
       if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
+      if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
+        const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = await historicalWizardAttachmentRefusal(existing.entityId);
+        if (refusal) return res.status(409).json({ message: refusal });
+      }
 
       // Delete ordering: remove the row FIRST, then the object. A failed
       // object delete leaves an orphan object (sweepable), never a row

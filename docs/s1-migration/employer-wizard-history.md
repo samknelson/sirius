@@ -35,10 +35,18 @@ the merged implementation before a meaningful importer rehearsal can occur.
 - Preserve the real supported S2 upload type, employer, reporting year/month,
   source chronology, and evidence-backed status.
 - Retain original source identity and original type/status values for traceability.
-- Historical file bytes are held in the S1 archive bucket and deliberately not imported into S2. Do not create attachments,
-  external retrieval links, completed steps, or processing results.
-- Opening history must explain file unavailability without changing its status.
-  Neither the UI nor server endpoints may resume, process, download, or rerun it.
+- Historical upload files are attached to these wizards by the separate
+  `s1-files` loader (operator ruling 2026-11-30; see `plan-v2.md` B3 and
+  `file-migration-verification.md`): the feed's current file as **Employer
+  Upload File**, files S1 logged as replaced (`feed:prior` or any other
+  non-audit log handled by the feed) as **Employer Upload Prior File**. A
+  correction's files attach to the correction's own wizard. This loader still
+  creates no attachments, external retrieval links, completed steps, or
+  processing results, and the files loader never touches the wizard row or its
+  `data` (the stored `fileAvailable: false` is deprecated and unused).
+- Opening history shows its migrated files read-only (view and download only)
+  without changing its status. Neither the UI nor server endpoints may resume,
+  process, rerun, or edit it, or upload, rename or delete its files.
 - Do not reprocess hours, generate financial records, or send upload-completion
   notifications. Native S2 uploads must retain their ordinary behavior.
 - CLI execution remains under the existing S1 Migration Oneoff ownership
@@ -535,7 +543,10 @@ Register the importer in the ordered sync, result, and verification contracts.
 - The historical view has no runnable controls; dispatcher routes refuse all
   historical actions. Ordinary mutation/progress/deletion predicates refuse
   imported records, normal create/update paths refuse marker injection, and
-  attachment creation/download paths refuse historical records.
+  attachment creation and the engine-only attachment getters refuse historical
+  records. Listing (`GET /api/wizards/:id/files`) and the generic
+  `/api/files/:id/download` serve migrated files; PATCH/DELETE through both
+  `/api/entity-files/wizard/...` and `/api/files/:id` return 409.
 - Missing-parent and missing-employer rejects remain counted under their
   original reasons; the original snapshot had 153. The separate malformed source type
   `complete` is not approved and fails explicitly if present. Thus the source
