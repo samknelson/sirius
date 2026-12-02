@@ -23,3 +23,17 @@ aggregate-safe snapshot after the loader's final sweep and recompute it at workf
 Use a deterministic digest of the complete business-key/value set plus counts; a plain count
 can be masked by unrelated replacement rows, and a desired-row count can become vacuous when
 unchanged records fast-skip.
+
+An imported desired-set cache is not a complete inventory of authoritative
+source records. Before diagnosing missing subscriber coverage as bad source
+data, inspect the reported open source record directly and trace extraction,
+mapping and resolution, including rejected or never-cached records.
+
+**Why:** An ended subscriber span and open dependent spans appeared to prove
+inconsistent source coverage, but the operator found a separate open subscriber
+span absent from the imported inventory. Matching fingerprints on the rows that
+did load established their consistency, not the completeness of the import.
+
+**How to apply:** Use positive source-record identity to investigate missing
+coverage. Never recommend ending dependent coverage from the accepted import
+cache alone.

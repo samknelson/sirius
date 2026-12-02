@@ -960,6 +960,15 @@ yet.
 
 #### Retained source inconsistency established, 2026-12-02
 
+**Subsequent correction:** the imported-span inventory below is incomplete
+as an inventory of authoritative S1 coverage. The operator found another
+open subscriber Carelon EAP record, beginning March 2024, absent from the
+returned desired spans, and confirmed that all three subscribers are covered
+in S1. The apparent source inconsistency is not established; tracing the
+missing open record through staging, mapping and loader resolution now
+takes priority. Do not end dependent coverage or alter source coverage on
+the basis of the earlier inventory.
+
 Operator-run read-only evidence at **2026-12-02 20:30:30 UTC** found
 retained desired spans and copied S1 records for all nine people. Every
 returned desired-span fingerprint matches its copied source record.
