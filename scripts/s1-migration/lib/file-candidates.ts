@@ -11,17 +11,30 @@ export const FILE_TYPES = [
   ["employer-contract", "Employer Contract", "employer"],
   ["employer-document", "Employer Document", "employer"],
   ["payment-document", "Payment Document", "ledger_payment"],
+  ["employer-upload-file", "Employer Upload File", "wizard"],
+  ["employer-upload-prior-file", "Employer Upload Prior File", "wizard"],
 ] as const;
-export type FileContext = "worker" | "employer" | "ledger_payment";
+export type FileContext = "worker" | "employer" | "ledger_payment" | "wizard";
+/** S1 feed type of an employer corrections upload (its own historical wizard). */
+export const CORRECTION_FEED_TYPE = "sirius_smf_feed_ehrs_correction";
+export const feedSourceKind = (feedType: string | undefined) =>
+  feedType === CORRECTION_FEED_TYPE ? "correction" : "original";
 export type FileType = typeof FILE_TYPES[number][0];
 export interface SourceNode { nid: number; bundle: string; title: string | null; fields: Record<string, unknown> }
-export interface Owner { context?: FileContext; id?: string; reason?: string; kind: string }
+/** kind "feed": a sirius_feed node; id is its historical wizard, absent when none qualifies. */
+export interface Owner { context?: FileContext; id?: string; reason?: string; kind: string; feedNid?: number; feedType?: string }
 export interface Candidate {
   fid: number; sourceNid: number; sourceBundle: string; sourceField: string;
   category: string; type: string; context?: FileContext; ownerId?: string;
   typeKey?: FileType; reason?: string; archiveOnly?: boolean;
   title?: string; summary?: string; materialType?: string;
   relationshipNid?: number; wizardStatus?: string;
+  /** Employer-upload files: the owning S1 feed, its field_sirius_type and the file's role on it. */
+  feedNid?: number; feedType?: string; feedRole?: "current" | "prior";
+  /** Archive-only because the owning feed has no migrated historical wizard. */
+  feedNoWizard?: boolean;
+  /** The same fid is the feed node's own file; the feed node's candidate carries it. */
+  sameFileOnWizard?: boolean;
 }
 const array = (v: unknown): unknown[] => Array.isArray(v) ? v : v == null ? [] : [v];
 export const object = (v: unknown): Record<string, any> =>
@@ -79,6 +92,12 @@ export function mergeResolver(logs: SourceNode[]) {
   };
   return Object.assign(resolve, { invalidLogs });
 }
+function assignFeed(c: Candidate, feed: Owner, role: "current" | "prior") {
+  c.feedNid = feed.feedNid; c.feedType = feed.feedType; c.feedRole = role;
+  if (!feed.id) { c.archiveOnly = true; c.feedNoWizard = true; return; }
+  c.context = "wizard"; c.ownerId = feed.id; c.reason = feed.reason;
+  c.typeKey = role === "current" ? "employer-upload-file" : "employer-upload-prior-file";
+}
 /** Walk explicit fid/relationship pairs, including inherited relationship nodes. */
 function relationshipFor(value: unknown, fid: number, inherited?: number): number | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -98,6 +117,8 @@ export function buildCandidates(
   for (const node of [...nodes].sort((a, b) => a.nid - b.nid)) {
     const fields = node.bundle === "grievance_shop"
       ? ["field_grievance_contract", "field_grievance_attachments"] : ["field_sirius_attachments"];
+    // A feed node's own upload file belongs to that feed's historical wizard.
+    const feedOwner = node.bundle === "sirius_feed" ? resolveOwner(node.nid) : undefined;
     for (const field of fields) for (const fid of fileIds(node.fields[field])) {
       const c: Candidate = { fid, sourceNid: node.nid, sourceBundle: node.bundle, sourceField: field,
         category: categoryOf(node), type: typeOf(node) };
@@ -108,7 +129,8 @@ export function buildCandidates(
         c.typeKey = field === "field_grievance_contract" ? "employer-contract" : "employer-document";
         continue;
       }
-      if (["feed:prior", "auditlog"].includes(c.category)) { c.archiveOnly = true; continue; }
+      if (feedOwner) { assignFeed(c, feedOwner, "current"); continue; }
+      if (c.category === "auditlog") { c.archiveOnly = true; continue; }
       const election = c.category.startsWith("trust:election_wizard");
       let json: Record<string, any> = {};
       if (election || c.category === "material") {
@@ -116,8 +138,19 @@ export function buildCandidates(
         catch { c.reason = "source_json_invalid"; continue; }
       }
       const resolved = references(node.fields.field_sirius_log_handler).map(n => resolveMerge(n));
-      if (resolved.some(n => n === undefined)) { c.reason = "merge_unresolved"; continue; }
+      if (resolved.some(n => n === undefined)) {
+        // Unchanged for feed:prior: a log that cannot be resolved stays archive-only.
+        if (c.category === "feed:prior") c.archiveOnly = true; else c.reason = "merge_unresolved";
+        continue;
+      }
       const owners = resolved.map(n => resolveOwner(n!));
+      const feeds = owners.filter(o => o.kind === "feed");
+      if (new Set(feeds.map(o => o.feedNid)).size > 1) { c.reason = "feed_ambiguous"; continue; }
+      // feed:prior belongs to its feed; without a feed handler it stays archive-only as before.
+      if (c.category === "feed:prior") {
+        if (feeds.length) assignFeed(c, feeds[0], "prior"); else c.archiveOnly = true;
+        continue;
+      }
       const workers = owners.filter(o => o.kind === "worker");
       let worker = workers.find(o => o.id);
       if (workers.some(o => o.reason === "worker_ambiguous") ||
@@ -154,14 +187,24 @@ export function buildCandidates(
       if (owner) {
         c.context = payment ? "ledger_payment" : "employer"; c.ownerId = owner.id; c.reason = owner.reason;
         c.typeKey = payment ? "payment-document" : "employer-document";
+      } else if (feeds.length) {
+        // Any other log handled by a feed (no worker/payment/employer owner) is a prior file.
+        assignFeed(c, feeds[0], "prior");
       } else if (owners.some(o => o.kind === "archive") || (owners.length && owners.every(o => o.kind === "unstaged"))) {
         c.archiveOnly = true;
       } else c.reason = "owner_unresolved";
     }
   }
+  // The same fid on a feed node and on a log of the SAME feed is one file on one
+  // wizard: the feed node's candidate wins and the log's is skipped, not rejected.
+  const feedFiles = new Set(out.filter(c => c.feedRole === "current" && !c.archiveOnly)
+    .map(c => `${c.feedNid}:${c.fid}`));
+  for (const c of out) {
+    if (c.feedRole === "prior" && !c.archiveOnly && feedFiles.has(`${c.feedNid}:${c.fid}`)) c.sameFileOnWizard = true;
+  }
   const claimed = new Set<number>();
   for (const c of out) {
-    if (c.archiveOnly) continue;
+    if (c.archiveOnly || c.sameFileOnWizard) continue;
     if (claimed.has(c.fid)) c.reason = "duplicate_fid";
     else claimed.add(c.fid);
   }

@@ -286,7 +286,7 @@ export const FLEET: FleetStep[] = [
     id: "files",
     script: "load-files.ts",
     loader: "s1-files",
-    logicVersion: 1,
+    logicVersion: 2,
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,

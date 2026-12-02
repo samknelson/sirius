@@ -8,7 +8,9 @@ stored runs dynamically, without a separate loader catalog).
 
 Prerequisites: a complete raw-file inventory from `stage.ts`, existing owner
 mappings, verified maintenance mode, `TZ=America/Los_Angeles`, enabled ledger,
-and usable private worker/employer/ledger_payment file areas. Scripts use only
+and usable private worker/employer/ledger_payment/wizard file areas (Entity
+Files config). The `wizard` area is new with loader logic version 2: without a
+usable private `wizard` area the loader exits before any write. Scripts use only
 the task's filesystem environment, not app environment overrides. The archive
 must not be configured in `FILESYSTEMS`.
 
@@ -27,11 +29,23 @@ on 2026-11-22 (2 in production, referencing fids absent from S1 `file_managed`).
 The dev profile is unchanged. No file findings or other reject reasons are
 automatically approved. `--limit` limits new byte-backed writes, including
 owner moves; it does not truncate candidate discovery or authorize deletions.
-`--dry-run` reports missing types in `detail.fileTypesToCreate` (six on a fresh
+`--dry-run` reports missing types in `detail.fileTypesToCreate` (eight on a fresh
 target), performs archive HEAD checks and writes no database or destination
 objects. Type collisions and incompatible definitions still refuse both modes.
 The optional report file
 contains only fid/sourceNid pairs.
+
+Employer upload files (operator ruling 2026-11-30) attach to the existing
+historical upload wizards (`s1-employer-upload-<feed nid>`; corrections to
+their own correction wizard). The dry run and run detail add, as counts only
+(never file names): `contextCounts.wizard`, `typeCounts` for
+`employer-upload-file`/`employer-upload-prior-file`,
+`archive_only_feed_no_wizard` (total and `byFeedType`), `same_file_on_wizard`
+(a fid on a feed and its own log; not a reject), `bytesToCopy` per context,
+`wizardExtensionCounts`, and `wizardBySource` (original vs correction files,
+type counts and bytes). Feed files can raise `bytes_missing` (about 257 legacy
+feed files) and `too_large`; report them for an operator ruling. Do not add
+`too_large` or new extensions to an allow list without that ruling.
 
 Raw-only refresh includes file metadata; skip-raw leaves it untouched.
 Incomplete or changing raw extraction never publishes a partial inventory or
@@ -111,8 +125,9 @@ the tested source. A source revision or local image ID is not that evidence.
 **Implementation approved for merge; data migration not yet verified.** The
 operator chose to merge the implementation first and perform protected-environment
 rehearsal and authenticated acceptance separately. The approved
-representation is actual S2 employer-upload wizards, not placeholders. Historical
-file bytes are unavailable in S2; do not imply retrieval, resume, or rerun support.
+representation is actual S2 employer-upload wizards, not placeholders. Their S1
+files are attached separately by `load-files.ts` (see above) and are view/download
+only; do not imply resume, rerun, or edit support.
 Do not backfill completed upload status from hours or auto-created period trackers.
 
 The operator's 2026-11-20 instruction supersedes the original 153-ID allowance:

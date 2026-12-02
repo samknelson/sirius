@@ -87,8 +87,10 @@ export async function enforceWizardRecordAccess(
   );
   if (!decision.ok) return decision;
   const wizard = await storage.wizards.getById(wizardId, true);
+  // Historical uploads: only the record and its read-only file list are served.
   if (historicalEmployerUpload(wizard?.data) &&
-      !(req.method === "GET" && req.path === `/api/wizards/${wizardId}`)) {
+      !(req.method === "GET" && (req.path === `/api/wizards/${wizardId}` ||
+        req.path === `/api/wizards/${wizardId}/files`))) {
     return { ok: false, status: 409, message: HISTORICAL_UPLOAD_REFUSAL };
   }
   return decision;
