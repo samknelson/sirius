@@ -1025,3 +1025,27 @@ a candidate explanation, not yet observed fact. A deleted or genuinely
 unresolved dependent relation must not be converted to own coverage merely
 because worker and subscriber references agree. The next diagnostic
 compares relationship endpoints and import state across the three families.
+
+At **2026-12-02 20:42:37 UTC**, a complete returned set of 13 staged
+Carelon records for the three subscriber references establishes:
+
+- The first two subscribers each have an open, active source record with
+  a relationship reference whose relationship is neither staged nor mapped.
+  Neither record has a desired span. The benefit source is staged, so T17's
+  `relation_unmapped` branch explains their omission. The six dependents'
+  active source records have staged, mapped relationships and desired spans.
+- No self-relationship endpoints were observed. A relationship absent from
+  staging is not proof that it is deleted in live S1 or a self-reference.
+- The third subscriber's returned staged records contain no open own
+  coverage record for this benefit: two ended own spans and two dependent
+  spans (one empty, one open). The operator says live S1 covers all three
+  subscribers; the exact open record for this third subscriber must be
+  identified before assigning the same cause.
+
+Next required source evidence: whether the first two referenced
+relationships exist in live S1, and the third subscriber's open Carelon
+record identity. If relationships exist, trace extraction/relationship
+loading rather than editing coverage. If they do not exist, establish the
+source record's intended ownership before any approved routing-field
+correction. Do not globally turn dangling dependent references into own
+coverage or discard the relationship check.
