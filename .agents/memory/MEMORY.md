@@ -134,7 +134,7 @@
 - [Live staging range evidence](live-staging-range-evidence.md) — daily high-churn staging freezes exact ranges; cleanup authorization and checkpoint commit atomically, while final-freeze stays whole-source exact.
 - Document/billing integrity — [Lob pagination](lob-html-pagination-limits.md) cannot trust padded blocks for arbitrary multi-page HTML; [DP billing authority](dp-report-billing-authority.md) treats surviving posted charges as authoritative when reconstruction fails.
 - [Webhook replay must retry unfinished effects](webhook-replay-unfinished-effects.md) — duplicate receipt proves ingestion, not completion; replays must resume any uncommitted internal side effect.
-- [Browser fixture lifecycle](browser-fixture-lifecycle.md) — print failures before bounded Vite cleanup; wait for closing confirmation portals before typing into the underlying editor.
+- Browser checks — [fixture lifecycle](browser-fixture-lifecycle.md) covers cleanup and portals; [transport](browser-verification-transport.md) covers pipe mode and signed-in fixtures.
 - [Queue existence/index coupling](queue-existence-index-coupling.md) — LIMIT 1 can regress without an active-run index; measure populated and empty probes and deploy them together.
 - [Legacy month reconciliation proof](legacy-month-reconciliation-proof.md) — crossing a loader horizon is safe only for the exact old-rule month with loader anchor + live mapping proof; overlaps always win.
 - [Appeal benefit inventory format](appeal-benefit-inventory-format.md) — for T16 appeal unmapped triage, supply a read-only staging query rather than expanding loader reports.
@@ -173,7 +173,6 @@
 - [Nullable usage attribution deletion](nullable-usage-attribution-deletion.md) — NULLS-NOT-DISTINCT counters need merge-before-delete and count-time locking or configuration deletion loses or blocks counts.
 - Freeman migration — [verification](freeman-migration-verification.md) (one-time, no permanent tests), [passport envelope](freeman-passport-response-envelope.md), [count semantics](freeman-migration-count-semantics.md), [worker ID precedence](freeman-worker-id-precedence.md) (EIN first, T631 only when unmatched).
 - [Maintenance-aware startup reconciliation](maintenance-startup-reconciliation.md) — register in memory unconditionally; defer only named DB-mutating boot repairs and retry them after maintenance exits.
-- [Postgres sessions](postgres-sessions.md) — checkout initialization must finish before handoff; idle-status polling never renews the deadline.
 - [Configured external auth fails closed](configured-external-auth-fail-closed.md) — saved external-auth selection is the contract; disabled/unavailable verifier must refuse, never fall back to a default credential mode.
 - [Credentials in SPA entry URLs](spa-entry-url-credentials.md) — remove before app bootstrap, set initial no-referrer policy, dispatch once, and never retain in query caches or page state.
 - [Permission-dependent public response caching](permission-dependent-public-response-caching.md) — viewer-specific enrichment needs private/no-store + Vary: Cookie and a viewer-scoped browser query key.
@@ -182,7 +181,6 @@
 - [Local WS test in split roles](local-ws-test-split-roles.md) — api-user must reach its own dispatcher for admin tests, but ordinary /api/ws traffic must remain api-ws-owned.
 - [Oneoff confirmation and cancellation races](oneoff-confirmation-races.md) — invalidate approvals after intervening work; terminal completion must atomically compete with cancellation; canonicalize JSONB inputs.
 - [Session-history boundaries](session-history-anonymous-scope.md) — user-associated capture only, no storage audit/metadata, opt-in retention; first observed values silently establish baselines.
-- [Browser verification transport](browser-verification-transport.md) — use Puppeteer pipe transport if stdout endpoint discovery stalls; signed-in fixtures stay in the test browser.
 - [Queued task completion](task-queue-completion.md) — direct chat work can leave a queued entry; verify available controls, avoid duplicate background work, and check dependencies before cleanup.
 - [Browser identifier scope](browser-identifier-scope.md) — copyable profile label, never a credential; existing variable-path initialization only, without new coordination or logging changes.
 - [Which logger reaches the log viewer](log-surface-console-vs-viewer.md) — app `logger` is console-only; only `storageLogger` writes winston_logs, so framework catch-and-log failures are NOT in the admin viewer.
@@ -190,10 +188,11 @@
 - [Branch-scoped CI/deploy dirs](branch-scoped-ci-files.md) — .github/deploy are branch-owned, never main; gitignore cannot untrack their files.
 - [Generated API doc addressing](generated-api-doc-addressing.md) — document addresses must invert the request resolver exactly: ids beat aliases, aliases can be ambiguous; keep the pair in one leaf.
 - [Quicksearch role-as-access](quicksearch-role-as-access.md) — role lists are the access decision; framework-gated sensitive clauses, pure clause planners, and cmdk `shouldFilter={false}`.
-- [Postgres verification targets](postgres-verification-target.md) — connectionString overrides a separate database option; assert current_database before disposable fixture writes.
+- Postgres — [verification targets](postgres-verification-target.md) (assert current_database before fixture writes); [sessions](postgres-sessions.md) (init before handoff; idle polling never renews).
 - [Scheduled sync failures](scheduled-sync-failure-policy.md) — continue daily loaders but retain FAIL; never interpret continuation as permission to relax reject rules.
-- [Carrier termination authority](carrier-termination-authority.md) — new wizard defaults differ from legacy omission; ended-person inclusion never filters active members or authorizes status codes.
+- Carrier rules — [termination scope](carrier-termination-authority.md); [Carelon subscriber requirement](carelon-subscriber-coverage.md) forbids dependent-only coverage; self records may carry dead relation refs.
 - [Shared email footer activation](shared-email-footer-boundary.md) — confirm Fund link destinations before activation; software verification uses fictional content and does not authorize live defaults.
 - [Fund authoring boundary](fund-authoring-boundary.md) — Fund presets are authoring conveniences, not exclusive colors, bulk document restyling, or seeded Benefit Color options.
 - [JSON null progress](jsonb-progress-null.md) — SQL COALESCE preserves JSON null; object merges can become arrays and silently lose run ownership.
 - [Coverage span direction](coverage-span-direction.md) — maintained denorm spans supersede event-only feed reconstruction for both continuity and endings; Carelon staging is distinct from synthetic proof.
+- [S2 environment data flow](s2-environment-data-flow.md) — S1 sync/migration ECS task writes S2 PROD; bao-stg is only reset from prod, never synced.

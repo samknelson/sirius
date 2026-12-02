@@ -815,3 +815,328 @@ fail without the change.
 Recovery for the 34: deploy, then a bounded termination-only recompute of
 the people with November missing-coverage issues (the producer then reads
 current scan results), after which changed events invalidate their spans.
+
+#### Second fix verified; remaining blocker is stale historical inferred endings, 2026-11-30
+
+After deploying `25e22ecc0` (successful 16:42:44 UTC) the operator marked
+the terminate rows of the 34 November-issue people stale and recomputed
+terminate then spans. At **16:50:03 UTC** November missing-coverage fell
+**166 → 57** (34 → 14 people); nothing pending.
+
+A coverage check finished **16:51:25 UTC** (11/30 8:51:25 AM operator
+time) and still refused, naming exactly **7** November endings for the
+EDI benefit (list cap is 21, so this is the whole in-scope set; other
+months and the 8 contradicted endings are outside this feed's window or
+role scope).
+
+Read-only evidence for those 7: every event has provenance
+`coverage_inferred`; each person has September coverage and no October
+coverage; where a November scan exists (4 of 7) it is this morning's
+successful manual rescan with a refused start and
+`previousMonthBenefitIds` without the benefit. These are historical
+inferences made when October coverage still existed; the confirmed October
+correction removed October, so the inferred ending is now one month late.
+Scans correctly never delete inferred endings; their only maintainer is the
+S1 daily sync's historical WMB event phase (production profile, enabled,
+cutoff = current LA month), which removes inferences no longer supported by
+stored coverage.
+
+`s1_staging.runs` on the staging database: newest run **837**, finished
+**2026-11-02 13:07 UTC**. **Correction from the operator:** the daily S1
+sync and the `sirius-migration` ECS task target the **S2 production**
+database, never staging. Staging is periodically reset from S2 production
+and has not been reset for a long time, so these rows are a copy of
+production history from before the last reset, not a stopped staging sync.
+Nothing on staging maintains historical inferred endings between resets.
+
+**Staging remains unresolved.** The only reconciler for these endings
+(`scripts/oneoffs/backfill-wmb-events.ts`, also the sync's event phase) has
+no staging-targeted run path; running the migration task would write to
+production. Recovery options, each needing separate authorization: reset
+staging from S2 production (production has its own scan history and did not
+receive the staging October correction, so the result must be rechecked),
+or provide a staging-targeted way to run the bounded reconciler for the 7
+people, then recompute spans and run a fresh coverage check.
+
+#### Recovery plan: reset staging from S2 production, 2026-11-30
+
+Read-only S2 production evidence (17:11:15 UTC): no recent ending issues;
+`trust-wmb-terminate` enabled; **no coverage-span config or rows** (prod
+code predates the span producer); **0** October/November scan results (prod
+runs no scans or cron); **242,156** terminate events, all
+`coverage_inferred`, rebuilt nightly from S1-loaded coverage. Prod carries
+the trust-provider-edi feed configs (BAO Health Net, Kaiser, and the SMF
+feeds).
+
+Expected after the operator-chosen reset: staging boot applies pending
+migrations and seeds the span config enabled; one span rebuild for the
+whole population drains through the bounded ten-minute ticks; endings are
+all S1-consistent inferences, so `termination-coverage-missing` cannot arise
+by construction and no October/November rescan is required for readiness.
+Operator must confirm outbound delivery cannot reach real people from the
+copied data before staging boots. Staging-only state (October correction,
+rescans, staging configs) is discarded. Recovery evidence still requires
+the post-reset Check coverage result.
+
+#### Post-reset failure: out-of-order scans, 2026-12-02
+
+Staging check (Carelon feed) at 2026-12-02 11:31:32 AM ET refused seven
+November `termination-coverage-missing` endings. All seven are dependents;
+the endings are scan-made (no provenance), not migration inferences. Each
+dependent now has no 2026 coverage at all.
+
+Read-only evidence: on 2026-12-01 a `ledger_entry_saved` trigger rescanned
+each subscriber for every month January–November 2026, completing in
+arbitrary order. Every month's scan removed the dependent's coverage
+("Dependent has none of the linked benefits", checked MLK/Health Net/
+Kaiser). In all seven cases the November scan read the dependent's October
+coverage before the October scan removed it (for one person the October
+scan finished 4 s earlier, after November had already read it). The
+terminate producer trusted November's snapshot of October indefinitely.
+
+Correction: the scan-results read that derives "covered in the previous
+month" now prefers the newest scan of the previous month that finished
+after this scan was picked (same person, benefit and source relation) over
+the snapshot. It remains scan evidence only; current coverage never
+rewrites scan history. Regression: both orders in
+`tests/wmb/wmb-terminate-events.test.ts` (fails without the fix).
+
+Recovery requires deploying the fix and recomputing the terminate events
+(their compute rule changed), then the coverage spans, then a fresh check.
+
+Separate concern, not addressed here: whether the ledger-triggered
+whole-year rescans that removed every month of these dependents' coverage
+were intended.
+
+#### Subsequent refusal: six dependent report-month records, 2026-12-02
+
+The operator supplied a saved check displaying completion at
+`12/2/2026, 12:10:19 PM`. It refused six November person-months for
+`subscriber-missing`, rather than the seven missing-coverage endings.
+The displayed timestamp's timezone/revision correlation is not established
+by the pasted result alone; do not infer an exact post-deployment timeline.
+
+Operator-run read-only diagnostics show all six source relationships
+exist, have a start before November and no end. The six people belong to
+three subscribers. Four share one subscriber. For that subscriber and
+one other, there are no own or relation-sourced rows for the EDI benefit
+in September–December. The remaining subscriber has own September and
+October coverage, but no November coverage. Every dependent has
+September, October and November rows.
+
+The recent-scan diagnostic returned null for all six: there are no
+matching subscriber October/November jobs completed within its rolling
+three-day filter. This does NOT prove there are no older scans, active
+jobs, or migration-owned records. It does not support attributing these
+six records to the previously observed December 1 rescans.
+
+Next evidence needed is retained October/November scan history without
+the date cutoff, active job state and record-maintenance timestamps.
+No coverage correction, rescan, exclusion or gate change is authorized
+by these observations. The operator subsequently confirmed that Carelon
+requires subscriber coverage: dependent-only coverage is not valid for
+this carrier. The carrier gate must remain intact. The cause of the
+inconsistent coverage records remains unproven; investigate older and
+unfinished jobs for both subscribers and dependents, without the earlier
+three-day completion filter. Staging recovery remains unresolved.
+
+Read-only observation at **2026-12-02 20:25:43 UTC**, covering all three
+subscribers and all six dependents: none has a retained October/November
+2026 queue job in any status. Five dependents have coverage for every
+month January–November, while their two subscribers have no 2026 coverage
+for this benefit. The sixth dependent has September–November coverage;
+their subscriber has July–October own coverage. Every returned coverage
+record has null created/modified metadata. Null history does not prove
+import ownership or an original creation time.
+
+The December 1 scan-order explanation is unsupported for this cohort.
+Next boundary to inspect: the retained S1 desired spans, their source
+coverage dates/status and consumed fingerprints, and the source-to-target
+worker/relationship mappings. The loader materializes dependent spans
+independently; it does not require an own subscriber span as a condition of
+import. This explains how such rows can be represented, not whether these
+specific records were imported incorrectly. No correction is demonstrated
+yet.
+
+#### Retained source inconsistency established, 2026-12-02
+
+**Subsequent correction:** the imported-span inventory below is incomplete
+as an inventory of authoritative S1 coverage. The operator found another
+open subscriber Carelon EAP record, beginning March 2024, absent from the
+returned desired spans, and confirmed that all three subscribers are covered
+in S1. The apparent source inconsistency is not established; tracing the
+missing open record through staging, mapping and loader resolution now
+takes priority. Do not end dependent coverage or alter source coverage on
+the basis of the earlier inventory.
+
+Operator-run read-only evidence at **2026-12-02 20:30:30 UTC** found
+retained desired spans and copied S1 records for all nine people. Every
+returned desired-span fingerprint matches its copied source record.
+Those records were extracted **2026-11-30 08:07:56 UTC**.
+
+Two subscribers' only retained own spans explicitly ended **2025-06-30**
+and are inactive. Their five dependent spans remain active with no end:
+three began March 2024 and two began July 2025. The third subscriber's
+nonempty own span ends **2026-11-01**, correctly materializing only
+July–October under the fifteenth-of-month rule; their dependent's active
+span begins September 2026 and remains open. Each source dependent span
+names the same source subscriber as its corresponding own span.
+Two additional same-day start/end source spans yield empty month ranges;
+they do not grant the missing November subscriber coverage.
+
+Thus the copied source records themselves assert dependent coverage after
+subscriber coverage ends. The independent span materialization preserves
+this inconsistency into the report month. Matching fingerprints explain
+why these records are unchanged on incremental import; there is no
+demonstrated stale-date conversion or cached-source mismatch here.
+This evidence concerns the source snapshot retained on staging, not live
+S1 today, and does not prove that no additional unmapped source span exists.
+
+The remaining blocker is authoritative source-owner review of the three
+families: establish whether subscriber coverage is missing or dependent
+coverage should end, with approved dates. No date can be inferred merely
+to satisfy the check. Any source correction, sync or staging refresh needs
+separate authorization; the production-targeted migration task is not a
+staging repair command. Recovery still requires an authorized fresh
+staging check after the approved correction reaches staging and downstream
+maintenance finishes, without file generation or delivery.
+
+Help review: existing built-in EDI guidance explicitly says missing
+subscriber coverage stops the check, excludes nobody, and requires record
+correction; denorm guidance says not to clear records for a failed check.
+Both remain accurate. No new user-facing recovery mechanism or help change
+is introduced by this investigation.
+
+#### Open subscriber record staged but not resolved, 2026-12-02
+
+At **2026-12-02 20:40:31 UTC**, the operator's targeted trace establishes
+that the identified open subscriber record is already staged (extracted
+November 30), active, beginning March 2024 with no end, but has no desired
+span. Worker and subscriber references are equal and mapped to the expected
+subscriber; the benefit, employer and election mappings also exist.
+
+The record additionally names a source contact relationship for which no
+relation mapping was returned. T17 selects the dependent branch whenever
+that reference is present and rejects an unmapped relation, before creating
+the desired span. Confirm the benefit source is staged (benefit resolution
+also depends on that) and inspect the referenced source relationship.
+T15 explicitly refuses owner-equals-alt relationships; a self reference is
+a candidate explanation, not yet observed fact. A deleted or genuinely
+unresolved dependent relation must not be converted to own coverage merely
+because worker and subscriber references agree. The next diagnostic
+compares relationship endpoints and import state across the three families.
+
+At **2026-12-02 20:42:37 UTC**, a complete returned set of 13 staged
+Carelon records for the three subscriber references establishes:
+
+- The first two subscribers each have an open, active source record with
+  a relationship reference whose relationship is neither staged nor mapped.
+  Neither record has a desired span. The benefit source is staged, so T17's
+  `relation_unmapped` branch explains their omission. The six dependents'
+  active source records have staged, mapped relationships and desired spans.
+- No self-relationship endpoints were observed. A relationship absent from
+  staging is not proof that it is deleted in live S1 or a self-reference.
+- The third subscriber's returned staged records contain no open own
+  coverage record for this benefit: two ended own spans and two dependent
+  spans (one empty, one open). The operator says live S1 covers all three
+  subscribers; the exact open record for this third subscriber must be
+  identified before assigning the same cause.
+
+Next required source evidence: whether the first two referenced
+relationships exist in live S1, and the third subscriber's open Carelon
+record identity. If relationships exist, trace extraction/relationship
+loading rather than editing coverage. If they do not exist, establish the
+source record's intended ownership before any approved routing-field
+correction. Do not globally turn dangling dependent references into own
+coverage or discard the relationship check.
+
+#### Fund statement and narrow loader correction (2026-12-02)
+
+The user confirmed both referenced relationships are absent from S1 and
+stated that the two open records are the subscribers' own coverage:
+subscriber and worker are the same contact, so no relationship is needed.
+T17 and the month-parity verifier now treat a record as own coverage when
+its relationship reference is **unmapped** and subscriber === worker
+(reported as `selfSpansIgnoringUnmappedRelation`). A mapped relationship
+still follows the dependent rules, and an unmapped reference with a
+different worker remains `relation_unmapped`. No logic-version bump is
+needed: rejected records re-resolve on every run.
+
+This is a source-loader change. It reaches staging only through the
+production S1 sync (staging is reset from production, never synced), so
+recovery still needs separately authorized deployment, sync and reset, or
+another approved path. It does not address the third subscriber: staging
+shows its named own record ending 2026-11-01, so under the 15th-of-month
+checkpoint October is its last covered month while a dependent remains
+open. That family is a separate, unresolved question.
+
+#### Authorized staging path (2026-12-02)
+
+The user authorized **one benefit-history import run against staging** and
+a **manual November entry on staging** for the third subscriber. S1 shows that
+subscriber active again after a recent admin reinstatement that has not yet
+reached staged data. The loader fix was pushed to `bao-stg` (`21fea8c54`).
+The executor has no staging access; the operator runs every step.
+
+Order matters. A staging T17 run deletes any month at or before the horizon
+for a migrated worker that has no matching staged span. That would remove a
+manual November entry, along with any scan-made months added since the last
+reset. So: dry run first and review `diff.stale`; do the real run only if the
+diff is explained; add the manual month only after the run. A later staging
+T17 run or reset will remove that manual month again until the reinstatement
+is in staged data.
+
+#### Superseding operator direction: manual staging repair
+
+The operator subsequently chose a database quick fix on the current S2
+staging database instead of running the import. The earlier import plan is
+on hold; no import execution or successful recovery has been reported.
+Prepare a narrowly scoped repair of the three subscribers' missing November
+coverage using verified worker, benefit and employer mappings. Capture current
+rows first, retain generation fencing and invalidate the affected family
+derivations in the same transaction. Do not change source snapshots, fabricate
+history, alter production, or run eligibility scans. A database repair bypasses
+normal application audit/event handling and must be identified as such.
+Staging resets or later import reconciliation can overwrite this temporary
+repair. A fresh coverage-only check is still required.
+
+The operator's read-only snapshot at **2026-12-02 20:59:53.749237 UTC**
+returned all three worker mappings and existing October/November own coverage.
+None had November own coverage for the affected Carelon benefit; the third
+subscriber did have October Carelon coverage. Other benefits already existed
+in November and must remain unchanged. Prepared repair scope is three
+November own-coverage inserts only, with mapped employers, no source snapshot
+edits, and transactional generation-based invalidation of start/restart/
+termination, role history and family spans. This is a proposed manual database
+repair, not evidence of execution, application audit/event delivery or recovery.
+
+#### Manual repair applied; Coverage sources completed on 2026-12-02
+
+The first repair attempt refused safely: its guard compared the Carelon
+benefit's S2 `sirius_id` (actually `CARELONEAP`) to the S1 nid, and named a
+span configuration that had since been recreated. Read-only checks then
+confirmed the benefit mapping (S1 `13226278` → `c2c9e8f1…`) and exactly one
+enabled configuration for each of start, restart, terminate, role history and
+spans (span config now `e03af4d7-8bb7-46ba-be47-c9dda97ae7f8`), all with zero
+stale rows. The corrected guard used the import id map and per-plugin config
+lookup. It inserted the three subscribers' November 2026 own Carelon coverage
+and invalidated their upstream derivations and family spans with generation
+fencing, in one transaction. This bypassed application audit/event handling
+by operator choice; a staging reset or T17 run will undo it until the
+reinstatement exists in S1 data.
+
+After the operator drained the calculations in dependency order, the
+coverage-only check **completed** for **120,547 people** at
+**12/2/2026 1:05:30 PM** (display time): 11 record groups left out (6
+conflicting coverage, 5 supplemental not used) and 1,656 warnings (earlier
+conflict in the current coverage run), exclusion list acknowledged at
+1:06:19 PM. The Coverage sources readiness stage is therefore recovered on
+bao-stg.
+
+The operator then proceeded to Generate, which refused before producing any
+file: `heapBytes 409215888 > 402653184`, phase *Fingerprinting evidence*,
+reference `02e7557e-d31b-4542-a823-d13235142292`. No partial output was
+accepted and no carrier file was generated or delivered. The heap ceiling
+measures the whole API process (`process.memoryUsage().heapUsed`), not only
+the evidence retained by this run, so it is a separate generation-capacity
+issue outside this incident's scope.

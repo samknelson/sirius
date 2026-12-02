@@ -161,6 +161,7 @@ const stagedSpansSource: EvidenceSource = {
     let openSpans = 0;
     let inactiveEndDated = 0;
     let dependentSpans = 0;
+    let selfSpansIgnoringUnmappedRelation = 0;
     let employerFromElection = 0;
     let employerFromUnknown = 0;
     let duplicateTuples = 0;
@@ -327,7 +328,12 @@ const stagedSpansSource: EvidenceSource = {
         const subscriberWorkerId = subNid != null ? workerMap.get(subNid)?.s2Id ?? null : null;
         const relNid = targetNidOf(f, "field_sirius_contact_relation");
         let workerId: string | null = null;
-        if (relNid != null) {
+        // Mirrors the loader: subscriber === worker with an unmapped relation
+        // ref is the subscriber's own coverage.
+        const selfWithDanglingRelation =
+          relNid != null && subNid != null && wNid != null && subNid === wNid && !relationMap.get(relNid)?.s2Id;
+        if (selfWithDanglingRelation) selfSpansIgnoringUnmappedRelation++;
+        if (relNid != null && !selfWithDanglingRelation) {
           const relId = relationMap.get(relNid)?.s2Id;
           if (!relId) {
             unresolved.add("relation_unmapped", { nid, relationNid: relNid }, nid);
@@ -391,6 +397,7 @@ const stagedSpansSource: EvidenceSource = {
         openSpans,
         inactiveEndDated,
         dependentSpans,
+        selfSpansIgnoringUnmappedRelation,
         employerFromElection,
         employerFromUnknown,
         overlappingSpanTuples: duplicateTuples,
