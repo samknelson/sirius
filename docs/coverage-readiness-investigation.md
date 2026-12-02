@@ -933,6 +933,9 @@ six records to the previously observed December 1 rescans.
 Next evidence needed is retained October/November scan history without
 the date cutoff, active job state and record-maintenance timestamps.
 No coverage correction, rescan, exclusion or gate change is authorized
-by these observations. The existing gate still refuses dependent-only
-carrier records; whether the underlying data or that carrier-specific
-model is wrong remains unproven. Staging recovery remains unresolved.
+by these observations. The operator subsequently confirmed that Carelon
+requires subscriber coverage: dependent-only coverage is not valid for
+this carrier. The carrier gate must remain intact. The cause of the
+inconsistent coverage records remains unproven; investigate older and
+unfinished jobs for both subscribers and dependents, without the earlier
+three-day completion filter. Staging recovery remains unresolved.

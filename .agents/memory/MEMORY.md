@@ -191,7 +191,7 @@
 - [Quicksearch role-as-access](quicksearch-role-as-access.md) — role lists are the access decision; framework-gated sensitive clauses, pure clause planners, and cmdk `shouldFilter={false}`.
 - [Postgres verification targets](postgres-verification-target.md) — connectionString overrides a separate database option; assert current_database before disposable fixture writes.
 - [Scheduled sync failures](scheduled-sync-failure-policy.md) — continue daily loaders but retain FAIL; never interpret continuation as permission to relax reject rules.
-- [Carrier termination authority](carrier-termination-authority.md) — new wizard defaults differ from legacy omission; ended-person inclusion never filters active members or authorizes status codes.
+- Carrier rules — [termination scope](carrier-termination-authority.md); [Carelon subscriber requirement](carelon-subscriber-coverage.md) forbids dependent-only coverage.
 - [Shared email footer activation](shared-email-footer-boundary.md) — confirm Fund link destinations before activation; software verification uses fictional content and does not authorize live defaults.
 - [Fund authoring boundary](fund-authoring-boundary.md) — Fund presets are authoring conveniences, not exclusive colors, bulk document restyling, or seeded Benefit Color options.
 - [JSON null progress](jsonb-progress-null.md) — SQL COALESCE preserves JSON null; object merges can become arrays and silently lose run ownership.
