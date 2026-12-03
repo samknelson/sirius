@@ -194,4 +194,4 @@
 - [JSON null progress](jsonb-progress-null.md) — SQL COALESCE preserves JSON null; object merges can become arrays and silently lose run ownership.
 - [Coverage span direction](coverage-span-direction.md) — maintained denorm spans supersede event-only feed reconstruction for both continuity and endings; Carelon staging is distinct from synthetic proof.
 - [S2 environment data flow](s2-environment-data-flow.md) — S1 sync/migration ECS task writes S2 PROD; bao-stg is only reset from prod, never synced.
-- [EDI family file order](edi-family-file-order.md) — rows ordered at readback by sequence + family identity (subscriber-first, terms inside); never add rows for orphan dependents.
+- [EDI family file order](edi-family-file-order.md) — rows ordered at readback (subscriber-first, terms inside); dev checks must never deliver to the real carrier SFTP rows in dev.
