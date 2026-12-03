@@ -179,7 +179,7 @@
 - [Template Studio topics](template-studio-topics.md) — editor ownership, context/root declarations, real-record preview gates, seed supply, and existing library reuse.
 - [Build memory headroom](build-memory-headroom.md) — measure process-tree RSS against publishing RAM; a smaller build-only heap can help, but too small fails compilation.
 - [Offline mailing completion](offline-mail-download-completion.md) — downloading the mailing CSV must mark the bulk message sent; no separate Mark Sent step.
-- [Colliding core migration histories](colliding-core-migration-histories.md) — when two branches stamp different work at one version, renumber one lineage and replay missing prerequisite work before its first consumer.
+- [Colliding core migration histories](colliding-core-migration-histories.md) — when two branches stamp different work at one version, renumber one lineage and replay prerequisites first; carried-over migrations may predate renames — rehearse.
 - [Alternate tax identity policy](alternate-tax-id-policy.md) — shared placeholders require correction; unmatched does not prove new; no automatic SSN-to-alternate reconciliation.
 - [Payment reconciliation ownership](payment-reconciliation-ownership.md) — one billing owner per save; inline reconciliation and saved-event consumption must not execute the same payment twice.
 - Import cycles — [storage scripts](storage-import-init-cycle.md), [storage↔plugins](storage-plugins-circular-import.md): prefer pure leaf imports.
