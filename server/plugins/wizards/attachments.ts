@@ -3,7 +3,7 @@ import { storage } from "../../storage";
 import { fileSystemService } from "../../services/files";
 import { logger } from "../../logger";
 import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
-import { historicalEmployerUpload, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
+import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
 import {
   expandDirectoryTemplate,
   isExtensionAllowed,
@@ -44,9 +44,6 @@ export async function createWizardAttachmentRecord(input: {
   metadata?: unknown;
   displayName?: string;
 }) {
-  if (historicalEmployerUpload((await storage.wizards.getById(input.wizardId))?.data)) {
-    throw new WizardAttachmentConfigurationError(HISTORICAL_UPLOAD_REFUSAL);
-  }
   const usable = await resolveUsableContextConfig(CONTEXT);
   if (!usable.config) throw new WizardAttachmentConfigurationError(usable.reason);
   if (!isExtensionAllowed(input.fileName, usable.config.allowed)) {
@@ -93,15 +90,20 @@ export async function createWizardAttachmentRecord(input: {
   return attachment;
 }
 
+export const S1_ATTACHMENT_REFUSAL =
+  "This file was migrated from S1 and can't be renamed or deleted here. Upload a new file to replace it in the Upload step.";
+
 /**
- * Migrated historical upload files are read-only: refuse every app-side change
- * (rename, data, delete) to an attachment whose wizard is historical. Returns
- * the refusal message, or null when the change may proceed.
+ * S1-sourced wizard files (any `files.metadata.s1`, written by the S1 file
+ * loader) are kept as the source evidence: refuse every app-side change
+ * (rename, data, delete) to one. Other attachments on the same wizard, and
+ * uploading a replacement, are unaffected. Returns the refusal message, or
+ * null when the change may proceed.
  */
-export async function historicalWizardAttachmentRefusal(wizardId: string | null | undefined): Promise<string | null> {
-  if (!wizardId) return null;
-  return historicalEmployerUpload((await storage.wizards.getById(wizardId))?.data)
-    ? HISTORICAL_UPLOAD_REFUSAL : null;
+export function s1WizardAttachmentRefusal(file: { metadata?: unknown } | null | undefined): string | null {
+  const metadata = file?.metadata;
+  return metadata && typeof metadata === "object" && (metadata as Record<string, unknown>).s1 != null
+    ? S1_ATTACHMENT_REFUSAL : null;
 }
 
 export async function listWizardAttachments(wizardId: string): Promise<File[]> {
@@ -175,6 +177,7 @@ export async function deleteWizardWithAttachments(
     `wizard-attachments:${wizardId}`,
     async () => {
       const current = await storage.wizards.getById(wizardId);
+      if (current && s1ImportedUpload(current.data)) return S1_MIGRATED_DELETE_REFUSAL;
       if (current && isBaoProcessAdmitted(current)) return BAO_PROCESS_DELETE_REFUSAL;
       if (current && current.status !== "deleting") {
         // The atomic UPDATE refuses Process admitted after the read above.
@@ -212,9 +215,6 @@ export async function deleteWizardWithAttachments(
 
 /** New attachments first, with a narrowly scoped legacy-row compatibility read. */
 export async function getWizardAttachment(fileId: string, wizardId: string): Promise<File | undefined> {
-  if (historicalEmployerUpload((await storage.wizards.getById(wizardId))?.data)) {
-    throw new WizardAttachmentConfigurationError(HISTORICAL_UPLOAD_REFUSAL);
-  }
   const attached = await storage.entityFiles.getByFileId(CONTEXT, wizardId, fileId);
   if (attached) return attached.file;
   const legacy = await storage.files.getById(fileId);

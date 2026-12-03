@@ -9,7 +9,15 @@ import type {
   WizardUpdateResult,
 } from "../types";
 import type { JsonSchema } from "@shared/json-schema-form";
-import { baoMonthlyHours } from "../engine/types/bao_monthly_hours";
+import { baoMonthlyHours, mappingIncludesWithholding } from "../engine/types/bao_monthly_hours";
+import {
+  monthlyUploadWithholdingEnabled,
+  s1ImportedUpload,
+  S1_MIGRATED_PROCESS_GATE_REFUSAL,
+  WITHHOLDING_NOT_COLLECTED_REFUSAL,
+} from "@shared/s1-imported-upload";
+import { getEnvironmentVariable } from "../../../config/env-registry";
+
 import { buildGbhetValidateStep } from "./gbhet-legal-workers";
 import {
   buildUploadStep,
@@ -18,6 +26,9 @@ import {
   buildFeedResultsStep,
   prepareFeedDataUpdate,
 } from "./feed-steps";
+
+/** Registered in the environment-variable registry; in-app overridable. */
+const S1_MIGRATED_UPLOAD_PROCESSING_ENABLED = "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED";
 
 /**
  * BAO Monthly Hours Upload wizard — employer-scoped monthly feed, gated by
@@ -277,6 +288,11 @@ function buildPreviewStep(): WizardStepHandler {
  * i.e. exactly when validationResults get cleared.
  */
 export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResult {
+  const existing = (ctx.existing?.data ?? {}) as any;
+  const incoming = (ctx.incoming ?? {}) as any;
+  if (!monthlyUploadWithholdingEnabled(existing) && mappingIncludesWithholding(incoming.columnMapping)) {
+    return { error: WITHHOLDING_NOT_COLLECTED_REFUSAL, status: 400 };
+  }
   const result = prepareFeedDataUpdate(ctx);
   if ("error" in result && result.error) return result;
   const mergedData = (result as { data?: any }).data;
@@ -303,6 +319,11 @@ export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResu
     if (mergedData.progress) {
       delete mergedData.progress.preview;
     }
+  }
+  // Whether the upload collects withholding is decided once, at creation.
+  if (mergedData) {
+    if ("withholdingEnabled" in existing) mergedData.withholdingEnabled = existing.withholdingEnabled;
+    else delete mergedData.withholdingEnabled;
   }
   return result;
 }
@@ -351,8 +372,15 @@ function buildBaoReviewStep(): WizardStepHandler {
  * here guarantees the operator saw a projection of the data about to be
  * written.
  */
+export function migratedProcessBlocker(wizard: { data: unknown }): string | undefined {
+  if (!s1ImportedUpload(wizard.data)) return undefined;
+  return getEnvironmentVariable(S1_MIGRATED_UPLOAD_PROCESSING_ENABLED) === "true" ? undefined : S1_MIGRATED_PROCESS_GATE_REFUSAL;
+}
+
 function buildBaoProcessStep(): WizardStepHandler {
   const base = buildProcessStep(baoMonthlyHours);
+  // Migrated S1 uploads can be prepared now; posting them waits for cutover.
+  base.getRunBlocker = migratedProcessBlocker;
   const baseRun = base.run!;
   base.run = async (ctx: WizardStepContext) => {
     const data = (ctx.wizard.data as any) || {};
@@ -361,7 +389,28 @@ function buildBaoProcessStep(): WizardStepHandler {
         "Preview is missing or out of date — run the Preview step before processing",
       );
     }
+    const blocker = migratedProcessBlocker(ctx.wizard);
+    if (blocker) throw new Error(blocker);
     return baseRun(ctx);
+  };
+  return base;
+}
+
+/** Map step whose withholding field exists only on uploads that collect it. */
+function buildBaoMapStep(): WizardStepHandler {
+  const base = buildMapStep(
+    baoMonthlyHours,
+    "Map Columns",
+    "Map file columns to worker hour fields",
+    (data) => baoMonthlyHours.getFieldsFor(data),
+  );
+  const baseSubmit = base.submit!;
+  base.submit = (ctx: WizardStepContext) => {
+    const input = (ctx.input ?? {}) as { columnMapping?: Record<string, string> };
+    if (!monthlyUploadWithholdingEnabled(ctx.wizard.data) && mappingIncludesWithholding(input.columnMapping)) {
+      throw new Error(WITHHOLDING_NOT_COLLECTED_REFUSAL);
+    }
+    return baseSubmit(ctx);
   };
   return base;
 }
@@ -369,11 +418,7 @@ function buildBaoProcessStep(): WizardStepHandler {
 function buildBaoSteps(): WizardStepHandler[] {
   return [
     buildUploadStep(baoMonthlyHours, "Upload the monthly hours file"),
-    buildMapStep(
-      baoMonthlyHours,
-      "Map Columns",
-      "Map file columns to worker hour fields",
-    ),
+    buildBaoMapStep(),
     buildGbhetValidateStep(baoMonthlyHours),
     buildVerifyStep(),
     buildPreviewStep(),
@@ -424,8 +469,11 @@ async function createMonthly(
       status: 400,
     };
   }
+  // Uploads created from now on do not collect employee withholding; older
+  // native uploads were backfilled `true` and migrated S1 uploads keep it.
+  const input = ctx.input as any;
   const wizard = await ctx.storage.wizards.createMonthlyWizard({
-    wizard: ctx.input as any,
+    wizard: { ...input, data: { ...(input.data ?? {}), withholdingEnabled: false } },
     employerId: entityId,
     year: parsed.year,
     month: parsed.month,

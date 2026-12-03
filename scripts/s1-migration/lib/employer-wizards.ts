@@ -1,4 +1,4 @@
-import type { HistoricalEmployerUpload } from "../../../shared/historical-employer-upload";
+import type { LegacyS1EmployerUploadMarker as HistoricalEmployerUpload } from "../../../shared/s1-imported-upload";
 
 export const EMPLOYER_WIZARD_LOADER = "s1-employer-wizards";
 export const EMPLOYER_WIZARD_ENTITY = "s1_employer_wizard";

@@ -19,8 +19,8 @@ import type { WizardData } from "@shared/schema";
 import type { ReportData } from "@shared/wizard-types";
 import { Wizard, WizardType } from "@/lib/wizard-types";
 import { Employer } from "@/lib/employer-types";
-import { historicalEmployerUpload, isHistoricalCorrection, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
-import { HistoricalUploadFiles, type HistoricalUploadFile } from "@/components/wizards/HistoricalUploadFiles";
+import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
+import { MigratedUploadBanner } from "@/components/wizards/MigratedUploadBanner";
 
 export default function WizardView() {
   const { id } = useParams<{ id: string }>();
@@ -58,8 +58,8 @@ export default function WizardView() {
     enabled: !!wizard?.entityId && wizardType?.entityType === 'employer',
   });
 
-  // Historical uploads list their migrated S1 files read-only too.
-  const { data: wizardFiles = [], isLoading: filesLoading, isError: filesError } = useQuery<any[]>({
+  // File count for the Delete tab.
+  const { data: wizardFiles = [] } = useQuery<any[]>({
     queryKey: ["/api/wizards", id, "files"],
     enabled: !!wizard && !!id,
   });
@@ -97,38 +97,9 @@ export default function WizardView() {
   });
 
   const wizardData = wizard?.data as WizardData | undefined;
-  const history = historicalEmployerUpload(wizard?.data);
-
-  if (wizard && history) {
-    return <div className="max-w-4xl mx-auto px-4 py-8">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            Historical employer upload
-            {isHistoricalCorrection(history) &&
-              <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground font-normal" data-testid="badge-historical-correction">Correction</span>}
-          </CardTitle>
-          <CardDescription>{HISTORICAL_UPLOAD_REFUSAL}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <dl className="grid grid-cols-2 gap-2">
-            <dt>Reporting period</dt><dd>{history.year}-{String(history.month).padStart(2, "0")}</dd>
-            <dt>Recorded status</dt><dd>{wizard.status}</dd>
-            <dt>Original S1 status</dt><dd>{history.sourceStatus}</dd>
-            <dt>Source upload type</dt><dd>{history.sourceType}</dd>
-            <dt>Source upload ID</dt><dd>{history.feedNid}</dd>
-            <dt>Source parent ID</dt><dd>{history.parentNid}</dd>
-            <dt>Created</dt><dd>{format(new Date(wizard.date), "PPP p")}</dd>
-          </dl>
-          <HistoricalUploadFiles files={wizardFiles as HistoricalUploadFile[]} isLoading={filesLoading} isError={filesError} />
-          <p>No completed S2 steps or processing results were imported. The status preserves S1’s recorded outcome; it is not a new verification of the original file.</p>
-          {history.sourceStatus === "complete" && history.postComplete === false &&
-            <p role="note">S1 recorded complete, but its saved Post flag was false. Both pieces of source evidence have been retained.</p>}
-          <Link href={`/employers/${wizard.entityId}/wizards`}><Button variant="outline">Back to employer uploads</Button></Link>
-        </CardContent>
-      </Card>
-    </div>;
-  }
+  const migrated = s1ImportedUpload(wizard?.data);
+  const deleteRefusal = migrated ? S1_MIGRATED_DELETE_REFUSAL
+    : wizard && isBaoProcessAdmitted(wizard) ? BAO_PROCESS_DELETE_REFUSAL : null;
 
   if (wizardError && !wizard) {
     return (
@@ -207,6 +178,8 @@ export default function WizardView() {
         </div>
       </div>
 
+      {migrated && <MigratedUploadBanner wizard={wizard} provenance={migrated} />}
+
       <Tabs defaultValue="wizard" className="w-full">
         <TabsList className="mb-6">
           <TabsTrigger value="wizard" data-testid="tab-wizard">
@@ -265,8 +238,8 @@ export default function WizardView() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {isBaoProcessAdmitted(wizard) && <p className="text-sm font-medium" data-testid="wizard-delete-refused">
-                {BAO_PROCESS_DELETE_REFUSAL}
+              {deleteRefusal && <p className="text-sm font-medium" data-testid="wizard-delete-refused">
+                {deleteRefusal}
               </p>}
               <div className="p-4 border border-destructive/20 bg-destructive/5 rounded-lg">
                 <h3 className="font-medium mb-2">This action cannot be undone</h3>
@@ -286,7 +259,7 @@ export default function WizardView() {
                   <AlertDialogTrigger asChild>
                     <Button 
                       variant="destructive" 
-                      disabled={deleteWizardMutation.isPending || isBaoProcessAdmitted(wizard)}
+                      disabled={deleteWizardMutation.isPending || !!deleteRefusal}
                       data-testid="button-delete-wizard"
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
@@ -306,7 +279,7 @@ export default function WizardView() {
                       <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
                       <AlertDialogAction
                         onClick={() => deleteWizardMutation.mutate()}
-                        disabled={deleteWizardMutation.isPending || isBaoProcessAdmitted(wizard)}
+                        disabled={deleteWizardMutation.isPending || !!deleteRefusal}
                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         data-testid="button-confirm-delete"
                       >

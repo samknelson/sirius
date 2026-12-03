@@ -53,7 +53,7 @@ describe.sequential("BAO real Validate dispatcher, parser and database", () => {
         bytes: format === "csv" ? Buffer.from(stringify([fields, ...rows])) : XLSX.write(book, { type: "buffer", bookType: "xlsx" }) });
       const wizard = await storage.wizards.create({
         type: "bao_monthly_hours", status: "draft", currentStep: "validate",
-        data: { uploadedFileId: fileId, mode, hasHeaders: true,
+        data: { uploadedFileId: fileId, mode, hasHeaders: true, withholdingEnabled: true,
           columnMapping: Object.fromEntries(fields.map((field, i) => [field, `col_${i}`])) },
       });
       const metrics: Record<string, { count: number; ms: number }> = {};

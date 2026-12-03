@@ -10,6 +10,19 @@ import { isStatusBilled } from '../../../ledger/charge/plugins/sitespecific-bao-
 import { withChargeConfigCache } from '../../../../middleware/request-context.js';
 import { withChargeBatchCollector } from '../../../ledger/charge/charge-batch.js';
 import type { ManagedProcessRun } from '../../process-run';
+import {
+  monthlyUploadWithholdingEnabled,
+  uploadLaunchArguments,
+  WITHHOLDING_FIELD_ID,
+  WITHHOLDING_NOT_COLLECTED_REFUSAL,
+} from '@shared/s1-imported-upload';
+
+/** True when a saved column mapping (either shape) points a column at withholding. */
+export function mappingIncludesWithholding(mapping: Record<string, string> | null | undefined): boolean {
+  if (!mapping) return false;
+  return Object.entries(mapping).some(([key, value]) =>
+    value && value !== '_unmapped' && (key === WITHHOLDING_FIELD_ID || value === WITHHOLDING_FIELD_ID));
+}
 import { getDcRetiredDisabilityRowMode } from '../../../../services/sitespecific/bao/dc-settings.js';
 import { isDcFundEmployer } from '../../../../services/sitespecific/bao/dc-grant.js';
 import {
@@ -199,6 +212,31 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
     });
 
     return fields;
+  }
+
+  /**
+   * The Map field list for one upload: withholding is offered only on
+   * uploads that collect it (see `monthlyUploadWithholdingEnabled`).
+   */
+  getFieldsFor(data: unknown): FeedField[] {
+    const fields = this.getFields();
+    return monthlyUploadWithholdingEnabled(data)
+      ? fields
+      : fields.filter((f) => f.id !== WITHHOLDING_FIELD_ID);
+  }
+
+  /**
+   * Every validate/verify/preview/process path reads rows here, so a saved
+   * withholding mapping on an upload that does not collect withholding is
+   * refused once, before any of them can use it.
+   */
+  async loadMappedRows(wizardId: string): ReturnType<GbhetLegalWorkersWizard['loadMappedRows']> {
+    const loaded = await super.loadMappedRows(wizardId);
+    if (!monthlyUploadWithholdingEnabled(loaded.wizardData) &&
+        mappingIncludesWithholding(loaded.wizardData?.columnMapping)) {
+      throw new Error(WITHHOLDING_NOT_COLLECTED_REFUSAL);
+    }
+    return loaded;
   }
 
   getSteps(): WizardStep[] {
@@ -465,7 +503,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   protected async processWorkerHours(workerId: string, row: Record<string, any>, wizard: any): Promise<void> {
     const employerId = wizard.entityId;
     const wizardData = (wizard.data as any) || {};
-    const launchArguments = wizardData.launchArguments || {};
+    const launchArguments = uploadLaunchArguments(wizardData);
     const year = typeof launchArguments.year === 'number' ? launchArguments.year : parseInt(String(launchArguments.year), 10);
     const month = typeof launchArguments.month === 'number' ? launchArguments.month : parseInt(String(launchArguments.month), 10);
 
@@ -588,7 +626,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
         'This employer is the Disability Credit fund attribution record — employer hours uploads are not allowed for it',
       );
     }
-    const launchArguments = (wizardData || {}).launchArguments || {};
+    const launchArguments = uploadLaunchArguments(wizardData);
     const year = typeof launchArguments.year === 'number' ? launchArguments.year : parseInt(String(launchArguments.year), 10);
     const month = typeof launchArguments.month === 'number' ? launchArguments.month : parseInt(String(launchArguments.month), 10);
     if (!isFinite(year) || !isFinite(month) || month < 1 || month > 12) {
@@ -596,9 +634,8 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
     }
 
     const columnMapping = (wizardData?.columnMapping || {}) as Record<string, string>;
-    const withholdingMapped =
-      Object.values(columnMapping).includes('withholdingAmount') ||
-      Object.keys(columnMapping).includes('withholdingAmount');
+    const withholdingMapped = monthlyUploadWithholdingEnabled(wizardData) &&
+      mappingIncludesWithholding(columnMapping);
 
     // Billing configs: enabled bao-hourly configs with an account; employer
     // configs override globals targeting the same account (matches the charge
@@ -803,7 +840,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   }
 
   async generateFeed(config: FeedConfig, data: any): Promise<FeedData> {
-    const launchArgs = data.launchArguments || {};
+    const launchArgs = uploadLaunchArguments(data);
     const { year, month } =
       launchArgs.year && launchArgs.month
         ? { year: launchArgs.year, month: launchArgs.month }
@@ -866,7 +903,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
       );
     }
     if (employerId) {
-      const launchArguments = ((wizard?.data as any) || {}).launchArguments || {};
+      const launchArguments = uploadLaunchArguments(wizard?.data);
       const year =
         typeof launchArguments.year === 'number'
           ? launchArguments.year
@@ -998,6 +1035,8 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
    * any change is rejected with a clear per-row error.
    */
   protected async processWorkerPayments(workerId: string, row: Record<string, any>, wizard: any): Promise<void> {
+    // Uploads that do not collect withholding never store an allocation.
+    if (!monthlyUploadWithholdingEnabled(wizard?.data)) return;
     const raw = row.withholdingAmount;
     if (raw === undefined || raw === null || String(raw).trim() === '') {
       return;
@@ -1011,7 +1050,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
       throw new Error(`Withholding amount cannot be negative: ${raw}`);
     }
 
-    const launchArguments = ((wizard.data as any) || {}).launchArguments || {};
+    const launchArguments = uploadLaunchArguments(wizard.data);
     const year = typeof launchArguments.year === 'number' ? launchArguments.year : parseInt(String(launchArguments.year), 10);
     const month = typeof launchArguments.month === 'number' ? launchArguments.month : parseInt(String(launchArguments.month), 10);
     if (!isFinite(year) || !isFinite(month) || month < 1 || month > 12) {

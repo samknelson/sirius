@@ -710,6 +710,17 @@ registerEnvironmentVariables([
 ]);
 
 // ---------------------------------------------------------------------------
+// BAO site-specific switches.
+// ---------------------------------------------------------------------------
+registerEnvironmentVariables([
+  // Off until cutover: migrated S1 employer uploads can be mapped, validated
+  // and previewed, but Process (which posts hours and charges) is refused.
+  // Anything but "true" (case-insensitive) reads as off.
+  { name: "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED", description: "Set to true at cutover to allow Process on employer uploads migrated from S1. Off by default; native uploads are unaffected.", secret: false, category: "sitespecific.bao", changeTakesEffect: "immediate",
+    transform: (value) => (value ?? "").trim().toLowerCase() === "true" ? "true" : "false" },
+]);
+
+// ---------------------------------------------------------------------------
 // Platform variables — injected by the hosting environment (Replit / deploys).
 // ---------------------------------------------------------------------------
 registerEnvironmentVariables([

@@ -3,9 +3,9 @@ import express from "express";
 import http from "node:http";
 
 /**
- * Migrated S1 employer upload files hang off historical wizards read-only:
- * listing and download work, every change through either file route is a
- * 409, uploads stay refused, and native wizards behave exactly as before.
+ * Migrated S1 employer uploads are ordinary wizards: every wizard route is
+ * open to them, but they can't be deleted, S1-sourced files (`metadata.s1`)
+ * can't be renamed or deleted, and provenance can't be written by the app.
  */
 const state = vi.hoisted(() => ({
   wizards: new Map<string, any>(),
@@ -16,8 +16,16 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../../server/storage", () => ({
   storage: {
-    wizards: { getById: vi.fn(async (id: string) => state.wizards.get(id)) },
+    wizards: {
+      getById: vi.fn(async (id: string) => state.wizards.get(id)),
+      update: vi.fn(async (id: string, patch: any) => Object.assign(state.wizards.get(id), patch)),
+    },
+    advisoryLock: { withTransactionLock: vi.fn(async (_key: string, work: () => Promise<unknown>) => work()) },
     entityFiles: {
+      get: vi.fn(async (_context: string, wizardId: string, attachmentId: string) => {
+        const file = state.files.get(attachmentId.replace(/^att-/, ""));
+        return file && file.entityId === wizardId ? { id: attachmentId, file } : undefined;
+      }),
       list: vi.fn(async (_context: string, wizardId: string) => [...state.files.values()]
         .filter(f => f.entityId === wizardId).map(file => ({ id: `att-${file.id}`, file }))),
       update: vi.fn(async (_c: string, _e: string, id: string, data: any) => ({ id, ...data })),
@@ -78,22 +86,27 @@ vi.mock("../../server/logger", () => ({
 
 import { registerFileRoutes } from "../../server/modules/files";
 import { registerEntityFileRoutes } from "../../server/modules/entity-files";
-import { checkWizardRecordAccess, enforceWizardRecordAccess } from "../../server/plugins/wizards/entity-access";
-import { HISTORICAL_UPLOAD_REFUSAL } from "../../shared/historical-employer-upload";
+import { enforceWizardRecordAccess } from "../../server/plugins/wizards/entity-access";
+import { deleteWizardWithAttachments, S1_ATTACHMENT_REFUSAL } from "../../server/plugins/wizards/attachments";
+import { createWizardStorage } from "../../server/storage/wizards";
+import { S1_MIGRATED_DELETE_REFUSAL, S1_PROVENANCE_WRITE_REFUSAL } from "../../shared/s1-imported-upload";
 
-const HISTORICAL = "s1-employer-upload-3000";
+const MIGRATED = "s1-employer-upload-3000";
 const NATIVE = "native-wizard";
+const s1Import = { kind: "s1-employer-upload", version: 2, feedNid: 3000, parentNid: 2999, employerNid: 10,
+  sourceType: "sirius_smf_feed_ehrs", sourceStatus: "complete", createdEpoch: 1, changedEpoch: 2,
+  postComplete: true, reviewComplete: false };
 let server: http.Server;
 let baseUrl: string;
 
 beforeEach(async () => {
   state.wizards.clear(); state.files.clear();
-  state.wizards.set(HISTORICAL, { id: HISTORICAL, type: "bao_monthly_hours", status: "completed", entityId: "employer-a",
-    data: { historicalEmployerUpload: { kind: "s1-employer-upload", version: 1, feedNid: 3000,
-      sourceType: "sirius_smf_feed_ehrs_correction", fileAvailable: false } } });
+  state.wizards.set(MIGRATED, { id: MIGRATED, type: "bao_monthly_hours", status: "completed", entityId: "employer-a",
+    data: { launchArguments: { year: 2024, month: 3 }, uploadedFileId: "s1-file", s1Import } });
   state.wizards.set(NATIVE, { id: NATIVE, type: "bao_monthly_hours", status: "draft", entityId: "employer-a", data: {} });
-  for (const [id, entityId] of [["historical-file", HISTORICAL], ["native-file", NATIVE]]) {
-    state.files.set(id, { id, entityType: "entity-files:wizard", entityId, fileName: "upload.csv",
+  for (const [id, entityId, metadata] of [["s1-file", MIGRATED, { s1: { fid: 77 } }],
+    ["replacement-file", MIGRATED, { purpose: "feed-upload" }], ["native-file", NATIVE, null]] as const) {
+    state.files.set(id, { id, entityType: "entity-files:wizard", entityId, fileName: "upload.csv", metadata,
       mimeType: "text/csv", size: 9, fileSystemId: "private", storagePath: `${id}.csv` });
   }
   state.pluginGet.mockReturnValue({ id: "bao_monthly_hours", entityType: "employer", steps: [] });
@@ -114,62 +127,56 @@ afterEach(async () => { await new Promise<void>(resolve => server.close(() => re
 const send = (method: string, path: string, body: unknown = { name: "renamed" }) =>
   fetch(`${baseUrl}${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-describe("historical wizard file access", () => {
+describe("migrated upload as an ordinary wizard", () => {
   const request = (method: string, path: string) => ({ method, path } as any);
-  it("serves the record and its file list, and refuses everything else", async () => {
-    expect(await enforceWizardRecordAccess(HISTORICAL, request("GET", `/api/wizards/${HISTORICAL}/files`))).toEqual({ ok: true });
-    expect(await enforceWizardRecordAccess(HISTORICAL, request("GET", `/api/wizards/${HISTORICAL}`))).toEqual({ ok: true });
-    for (const [method, path] of [["POST", `/api/wizards/${HISTORICAL}/files`], ["PATCH", `/api/wizards/${HISTORICAL}`],
-      ["DELETE", `/api/wizards/${HISTORICAL}`], ["GET", `/api/wizards/${HISTORICAL}/steps`]]) {
-      expect(await enforceWizardRecordAccess(HISTORICAL, request(method, path)))
-        .toEqual({ ok: false, status: 409, message: HISTORICAL_UPLOAD_REFUSAL });
+  it("opens every wizard route on a migrated upload", async () => {
+    for (const [method, path] of [["GET", `/api/wizards/${MIGRATED}`], ["GET", `/api/wizards/${MIGRATED}/files`],
+      ["PATCH", `/api/wizards/${MIGRATED}`], ["POST", `/api/wizards/${MIGRATED}/dispatch/map/submit`],
+      ["POST", `/api/wizards/${MIGRATED}/dispatch/preview/run`]]) {
+      expect(await enforceWizardRecordAccess(MIGRATED, request(method, path))).toEqual({ ok: true });
     }
   });
-  it("does not refuse history in the ownership check that file.read uses for downloads", async () => {
-    expect(await checkWizardRecordAccess(HISTORICAL, state.check, async () => true)).toEqual({ ok: true });
+  it("refuses deleting a migrated upload and leaves it in place", async () => {
+    expect(await deleteWizardWithAttachments(MIGRATED))
+      .toEqual({ deleted: false, failedFileIds: [], blockedReason: S1_MIGRATED_DELETE_REFUSAL });
+    expect(state.wizards.get(MIGRATED).status).toBe("completed");
+    expect(S1_MIGRATED_DELETE_REFUSAL).toBe("Migrated S1 uploads can't be deleted.");
   });
-  it("leaves native wizards unrestricted", async () => {
-    for (const method of ["GET", "POST", "PATCH", "DELETE"]) {
-      expect(await enforceWizardRecordAccess(NATIVE, request(method, `/api/wizards/${NATIVE}/files`))).toEqual({ ok: true });
-    }
-  });
-  it("uses the split refusal text", () => {
-    expect(HISTORICAL_UPLOAD_REFUSAL).toBe("This is historical S1 upload history. Resume, processing, rerun and editing are not supported.");
+  it("refuses provenance written through create and step patches", async () => {
+    const wizards = createWizardStorage();
+    await expect(wizards.create({ type: "bao_monthly_hours", status: "draft", data: { s1Import } } as any))
+      .rejects.toThrow(S1_PROVENANCE_WRITE_REFUSAL);
+    await expect(wizards.createMonthlyWizard({ wizard: { type: "bao_monthly_hours", status: "draft",
+      data: { historicalEmployerUpload: s1Import } } as any, employerId: "employer-a", year: 2024, month: 3 }))
+      .rejects.toThrow(S1_PROVENANCE_WRITE_REFUSAL);
+    await expect(wizards.mergeData(MIGRATED, { s1Import: null })).rejects.toThrow(S1_PROVENANCE_WRITE_REFUSAL);
+    await expect(wizards.writeStepProgress(MIGRATED, "map", "run", {}, false, { s1Import }))
+      .rejects.toThrow(S1_PROVENANCE_WRITE_REFUSAL);
   });
 });
 
-describe("historical wizard file routes", () => {
-  it("lets staff download a historical attachment", async () => {
-    const response = await fetch(`${baseUrl}/api/files/historical-file/download`);
+describe("S1-sourced attachment routes", () => {
+  it("lets staff download an S1-sourced attachment", async () => {
+    const response = await fetch(`${baseUrl}/api/files/s1-file/download`);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("synthetic");
   });
-  it("refuses changes through the entity-files route with 409", async () => {
+  it("refuses renaming or deleting an S1-sourced file through either route", async () => {
     for (const method of ["PATCH", "DELETE"]) {
-      const response = await send(method, `/api/entity-files/wizard/${HISTORICAL}/att-historical-file`);
-      expect(response.status).toBe(409);
-      expect((await response.json()).message).toBe(HISTORICAL_UPLOAD_REFUSAL);
+      for (const [path, body] of [[`/api/entity-files/wizard/${MIGRATED}/att-s1-file`, undefined],
+        ["/api/files/s1-file", { metadata: { renamed: true } }]] as const) {
+        const response = await send(method, path, body);
+        expect(response.status).toBe(409);
+        expect((await response.json()).message).toBe(S1_ATTACHMENT_REFUSAL);
+      }
     }
   });
-  it("refuses changes through the generic files route with 409", async () => {
-    for (const method of ["PATCH", "DELETE"]) {
-      const response = await send(method, "/api/files/historical-file", { metadata: { renamed: true } });
-      expect(response.status).toBe(409);
-      expect((await response.json()).message).toBe(HISTORICAL_UPLOAD_REFUSAL);
+  it("keeps app-uploaded files on a migrated upload, and native files, editable", async () => {
+    for (const [wizardId, fileId] of [[MIGRATED, "replacement-file"], [NATIVE, "native-file"]]) {
+      expect((await send("PATCH", `/api/entity-files/wizard/${wizardId}/att-${fileId}`)).status).toBe(200);
+      expect((await send("DELETE", `/api/entity-files/wizard/${wizardId}/att-${fileId}`)).status).toBe(200);
+      expect((await send("PATCH", `/api/files/${fileId}`, { metadata: { renamed: true } })).status).toBe(200);
+      expect((await send("DELETE", `/api/files/${fileId}`)).status).toBe(200);
     }
-  });
-  it("still refuses uploads to a historical wizard", async () => {
-    const form = new FormData();
-    form.append("file", new Blob(["synthetic"], { type: "text/csv" }), "upload.csv");
-    const response = await fetch(`${baseUrl}/api/entity-files/wizard/${HISTORICAL}`, { method: "POST", body: form });
-    expect(response.status).toBe(409);
-    expect((await response.json()).message).toBe(HISTORICAL_UPLOAD_REFUSAL);
-  });
-  it("keeps native wizard attachments editable and deletable through both routes", async () => {
-    expect((await send("PATCH", `/api/entity-files/wizard/${NATIVE}/att-native-file`)).status).toBe(200);
-    expect((await send("DELETE", `/api/entity-files/wizard/${NATIVE}/att-native-file`)).status).toBe(200);
-    expect((await send("PATCH", "/api/files/native-file", { metadata: { renamed: true } })).status).toBe(200);
-    expect((await send("DELETE", "/api/files/native-file")).status).toBe(200);
-    expect((await fetch(`${baseUrl}/api/files/native-file/download`)).status).toBe(200);
   });
 });

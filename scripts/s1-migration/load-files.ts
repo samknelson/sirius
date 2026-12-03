@@ -26,7 +26,7 @@ import { loadFileSource } from "./lib/file-source";
 import { ensureFileTypes } from "./lib/file-options";
 import { LocalArchive, S3Archive, archiveKey } from "./lib/file-archive";
 import { D7_CATEGORIES, feedSourceKind, type Candidate, type FileContext } from "./lib/file-candidates";
-import { historicalEmployerUpload } from "../../shared/historical-employer-upload";
+import { s1ImportedUpload } from "../../shared/s1-imported-upload";
 import { makeProgressLogger } from "./lib/progress";
 import { fileLoaderLock } from "./lib/file-loader-lock";
 
@@ -263,7 +263,7 @@ async function main() {
             if (c.context === "wizard") {
               // Rechecked under the lock: only the named feed's live historical wizard.
               const wizard = await storage.wizards.getById(c.ownerId!);
-              if (!wizard || wizard.status === "deleting" || historicalEmployerUpload(wizard.data)?.feedNid !== c.feedNid) throw new Error("wizard_owner_changed");
+              if (!wizard || wizard.status === "deleting" || s1ImportedUpload(wizard.data)?.feedNid !== c.feedNid) throw new Error("wizard_owner_changed");
             }
             const record = await storage.entityFiles.createWithFile(c.context!, c.ownerId!, {
               fileName: raw.filename, storagePath: path, mimeType: raw.filemime.toLowerCase(), size: bytes.length,

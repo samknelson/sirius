@@ -177,7 +177,11 @@ export function buildMapStep(
   feed: FeedWizard,
   name = "Map Columns",
   description = "Map file columns to fields",
+  /** Per-record field list, for feeds whose offered fields vary by upload. */
+  fieldsFor?: (data: unknown) => FeedField[],
 ): WizardStepHandler {
+  const fieldsOf = (wizard: { data: unknown }) =>
+    fieldsFor ? fieldsFor(wizard.data) : feed.getFields?.() ?? [];
   return {
     id: "map",
     name,
@@ -192,7 +196,7 @@ export function buildMapStep(
       }
       const mode = data.mode || "create";
       const mapped = mappedFieldIds(mapping);
-      const required = requiredFieldIds(feed.getFields?.() ?? [], mode);
+      const required = requiredFieldIds(fieldsOf(wizard), mode);
       const complete = required.every((id) => mapped.has(id));
       if (complete) return "completed";
       return wizard.currentStep === "map" ? "in_progress" : "pending";
@@ -200,7 +204,7 @@ export function buildMapStep(
     getData: (ctx: WizardStepContext) => {
       const data = (ctx.wizard.data as any) || {};
       return {
-        fields: feed.getFields?.() ?? [],
+        fields: fieldsOf(ctx.wizard),
         previewRows: data.previewRows ?? [],
         columnCount: data.columnCount ?? 0,
         fileName: data.fileName ?? null,
@@ -232,7 +236,7 @@ export function buildMapStep(
         );
       }
       const mode = input.mode ?? "create";
-      const required = requiredFieldIds(feed.getFields?.() ?? [], mode);
+      const required = requiredFieldIds(fieldsOf(ctx.wizard), mode);
       const mapped = mappedFieldIds(columnMapping);
       const missing = required.filter((id) => !mapped.has(id));
       if (missing.length > 0) {

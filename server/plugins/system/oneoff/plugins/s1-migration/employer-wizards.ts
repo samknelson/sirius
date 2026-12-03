@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { getClient, runInTransaction } from "../../../../../storage/transaction-context";
-import type { HistoricalEmployerUpload } from "../../../../../../shared/historical-employer-upload";
+import type { LegacyS1EmployerUploadMarker as HistoricalEmployerUpload } from "../../../../../../shared/s1-imported-upload";
 
 // Migration-only SQL belongs to the S1 Oneoff. No HTTP execution route.
 const ENTITY = "s1_employer_wizard";

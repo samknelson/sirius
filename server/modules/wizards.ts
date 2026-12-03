@@ -10,7 +10,7 @@ import { createUnifiedOptionsStorage } from "../storage/unified-options.js";
 import { validateAgainstSchema } from "../lib/json-schema-validator";
 import { deleteWizardWithAttachments, listWizardAttachments } from "../plugins/wizards/attachments";
 import { isEnrollmentWizard } from "../plugins/wizards/enrollment/identity";
-import { historicalEmployerUpload } from "@shared/historical-employer-upload";
+import { carriesS1Provenance, S1_PROVENANCE_WRITE_REFUSAL } from "@shared/s1-imported-upload";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -278,7 +278,6 @@ export function registerWizardRoutes(
       // Framework (plugin-based) wizards carry a computed manifest so the
       // client can render steps generically and poll progress off this
       // same load route (no bespoke poll route).
-      if (historicalEmployerUpload(wizard.data)) return res.json(wizard);
       const plugin = wizardPluginRegistry.get(wizard.type);
       if (plugin) {
         const manifest = wizardPluginRegistry.computeManifest(plugin, wizard);
@@ -305,6 +304,12 @@ export function registerWizardRoutes(
         status: "draft",
         ...(req.body ?? {}),
       });
+      if (validatedData.data !== undefined && (validatedData.data === null || typeof validatedData.data !== "object" || Array.isArray(validatedData.data))) {
+        return res.status(400).json({ message: "Wizard data must be an object." });
+      }
+      if (carriesS1Provenance(validatedData.data)) {
+        return res.status(400).json({ message: S1_PROVENANCE_WRITE_REFUSAL });
+      }
 
       // Framework (plugin-based) wizard creation path. Gating (component →
       // access policy) is enforced here from the plugin declaration alone.
@@ -422,6 +427,12 @@ export function registerWizardRoutes(
       }
 
       const validatedData = insertWizardSchema.partial().parse(req.body);
+      if (validatedData.data !== undefined && (validatedData.data === null || typeof validatedData.data !== "object" || Array.isArray(validatedData.data))) {
+        return res.status(400).json({ message: "Wizard data must be an object." });
+      }
+      if (carriesS1Provenance(validatedData.data)) {
+        return res.status(400).json({ message: S1_PROVENANCE_WRITE_REFUSAL });
+      }
       if (isEnrollmentWizard(existing.type) || (validatedData.type && isEnrollmentWizard(validatedData.type))) {
         return res.status(400).json({ message: "Enrollment identity and state are server-owned. Use the enrollment steps to make changes." });
       }

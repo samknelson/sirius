@@ -92,7 +92,8 @@
 - Merges/migrations — [upstream playbook](upstream-merge-playbook.md) (renumber above fork counter; [looped assertions](loop-assertion-hides-later-failures.md)) + [version collisions](migration-version-collision.md) are silently skipped.
 - [Entity-files adapter fork extension](entity-files-adapter-fork-extension.md) — BAO DC/case documents retain adapter-backed lifecycle semantics while upstream uses shared entity_files.
 - [Notifier postal templates](notifier-postal-template-channel.md) — postal is a first-class token-template channel; preserve its HTML letter wrapping when adopting shared delivery shaping.
-- S1 — [loader mechanics](s1-loader-run-order.md) follows id-map dependencies; [SID authority](s1-sirius-id-authority.md) stays in writable S1, including shells.
+- S1 — [loader mechanics](s1-loader-run-order.md), [SID authority](s1-sirius-id-authority.md).
+- [Migrated S1 uploads](s1-migrated-uploads.md) — runnable, undeletable, Process-gated until cutover; first-loader records still need marker fallback.
 - [Address parsing evidence](address-parsing-evidence.md) — comma count does not prove a second line; separate state/ZIP segments and building-only vendor answers need independent locality evidence.
 - [EDLS schedule answer authority](edls-schedule-answer-authority.md) — an AAT bearer link intentionally authorizes its worker’s final EDLS accept/decline response; legacy schedule links remain read-only.
 - [Permission registry vs role tables](permission-registry-vs-role-tables.md) — getRolePermissions drops keys an uninitialized registry doesn't know (empty pre-app-init); ask getRolesWithPermission for authority questions.
@@ -152,8 +153,7 @@
 - [Browser callback compiler boundary](browser-callback-transpiler-boundary.md) — Puppeteer callbacks can capture compiler helpers under tsx that Vitest omits; verify both real runtime transforms.
 - [COBRA initial obligation](cobra-initial-obligation.md) — initial payment covers every month from coverage start through election month; later premiums are separate.
 - [Mask Mode approval boundary](mask-mode-approval-boundary.md) — approved screen-only masking supersedes strict refusals; admin toggle, unchanged canonical data and unstructured content; no compliance claim.
-- [Enrollment dependent-age scope](enrollment-dependent-age-boundary.md) — dependent's 26th birthday, add-only; no handicapped-child exception or monthly eligibility policy change.
-- [Enrollment self-service authority](enrollment-self-service-authority.md) — worker scope limits worker accounts; staff may still complete guided enrollment for any worker without their own worker link.
+- Enrollment — [dependent age](enrollment-dependent-age-boundary.md) is 26th birthday, add-only; [self-service](enrollment-self-service-authority.md) limits worker accounts, not staff-guided enrollment.
 - [DC correction authority](disability-credit-correction-authority.md) — a threshold-only removal releases capacity, not reserves it; restoration uses the saved threshold and never displaces other months.
 - [Studio template library route](studio-template-library-route.md) — Template Studio reuses the staff CRUD list with medium/context filters; 401/403 hides Templates, never add a parallel studio route.
 - [A plugin kind id is stored data](plugin-kind-id-is-data.md) — the id IS the plugin_kind discriminator + subsidiary table name, so renaming one is a data migration; drift gate matches FK/PK/unique STRUCTURALLY, so declared names can be fiction.

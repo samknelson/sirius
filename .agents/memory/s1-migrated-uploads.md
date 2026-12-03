@@ -1,0 +1,14 @@
+---
+name: Migrated S1 employer uploads
+description: Operator policy for employer uploads migrated from S1 and why first-loader records must keep working.
+---
+
+Migrated S1 employer uploads are ordinary runnable uploads (fund ruling 2026-12-03), not frozen history. Their provenance is loader-owned and must survive every app write, whatever shape the replacement takes.
+
+- Not deletable while S1 is the source (the next sync recreates them). Process waits for the cutover setting because S2 processing before cutover would fight the daily S1 sync; every other step runs now.
+- Withholding (operator ruling): unsupported going forward, kept on old uploads — migrated ones and native ones that existed before the change. Corrections never carry it. Nothing stored is removed.
+- Records written by the first loader carry an older marker with the reporting period inside it and no launch arguments. Until loader v2 converts them in place, they must be treated as provenance AND their period must be resolved from the marker everywhere the period is read.
+
+**Why:** provenance is what keeps delete refused and Process gated, so losing it to any app write silently unlocks both; first-loader records lack launch arguments, so without the fallback they cannot reach Preview.
+
+**How to apply:** any new reader of an upload's reporting period or provenance goes through the shared resolver; don't remove the legacy marker fallback before the v2 conversion has run in every environment.

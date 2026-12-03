@@ -5,15 +5,36 @@ import { eq, and, desc, or, ne, sql, getTableColumns } from "drizzle-orm";
 import { type StorageLoggingConfig } from "./middleware/logging";
 import { db } from './db';
 import { runInTransaction } from './transaction-context';
-import { historicalEmployerUpload, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
+import { carriesS1Provenance, S1_PROVENANCE_WRITE_REFUSAL } from "@shared/s1-imported-upload";
 
-function historicalMutationAllowed() {
-  return sql`coalesce(${wizards.data}->'historicalEmployerUpload'->>'kind', '') <> 's1-employer-upload'`;
+/**
+ * S1 provenance (`s1Import`, or the first loader's marker) is loader-owned.
+ * The loader writes it with its own SQL; every write through this storage
+ * refuses it in a patch, and whole-data replacements keep the stored block.
+ */
+function refuseProvenanceWrite(data: unknown) {
+  if (carriesS1Provenance(data)) throw new Error(S1_PROVENANCE_WRITE_REFUSAL);
 }
-function refuseHistoryInjection(data: unknown) {
-  if (data && typeof data === "object" && "historicalEmployerUpload" in data) {
-    throw new Error(HISTORICAL_UPLOAD_REFUSAL);
+/**
+ * Replacement data with the stored provenance re-applied (never the caller's).
+ * A non-object replacement (null, scalar, array) cannot carry the block, so a
+ * record that has provenance keeps only the provenance instead.
+ */
+function dataKeepingProvenance(data: unknown) {
+  const stored = sql`coalesce(${wizards.data}, 'null'::jsonb)`;
+  const kept = (key: string) => sql`CASE WHEN jsonb_typeof(${stored}) = 'object' AND ${stored} ? ${key}
+    THEN jsonb_build_object(${key}::text, ${stored}->${key}) ELSE '{}'::jsonb END`;
+  const provenance = sql`(${kept("s1Import")} || ${kept("historicalEmployerUpload")})`;
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    const replacement = data === null ? sql`NULL` : sql`${JSON.stringify(data)}::jsonb`;
+    return sql`CASE WHEN ${provenance} = '{}'::jsonb THEN ${replacement} ELSE ${provenance} END`;
   }
+  return sql`((${JSON.stringify(data)}::jsonb - 's1Import' - 'historicalEmployerUpload') || ${provenance})`;
+}
+/** Migrated uploads stay while S1 is the source; the next sync would recreate them. */
+function migratedDeletionAllowed() {
+  return sql`NOT (jsonb_typeof(coalesce(${wizards.data}, 'null'::jsonb)) = 'object'
+    AND (${wizards.data} ? 's1Import' OR ${wizards.data} ? 'historicalEmployerUpload'))`;
 }
 
 /**
@@ -47,7 +68,7 @@ function ediMutationAllowed() {
       AND coalesce(${wizards.data} #>> '{progress,coverage,runId}', '') <> '')))`;
 }
 function processDeletionAllowed() {
-  return sql`${historicalMutationAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_exemptions') AND (
+  return sql`${migratedDeletionAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_exemptions') AND (
     coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''
     OR coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1'
     OR coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults'))`;
@@ -176,7 +197,7 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async create(insertWizard: InsertWizard): Promise<Wizard> {
-      refuseHistoryInjection(insertWizard.data);
+      refuseProvenanceWrite(insertWizard.data);
       validate.validateOrThrow(insertWizard);
       const client = getClient();
       const [wizard] = await client
@@ -188,7 +209,7 @@ export function createWizardStorage(): WizardStorage {
 
     async createMonthlyWizard(params: MonthlyWizardCreateParams): Promise<Wizard> {
       const { wizard: wizardData, employerId, year, month } = params;
-      refuseHistoryInjection(wizardData.data);
+      refuseProvenanceWrite(wizardData.data);
       return db.transaction(async (tx) => {
         const [wizard] = await tx
           .insert(wizards)
@@ -242,7 +263,6 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async update(id: string, updates: Partial<Omit<InsertWizard, 'id'>>, expectedType?: string, expectedData?: unknown): Promise<Wizard | undefined> {
-      refuseHistoryInjection(updates.data);
       validate.validateOrThrow(updates);
       if (updates.type !== undefined && expectedType !== undefined &&
           updates.type !== expectedType &&
@@ -254,9 +274,8 @@ export function createWizardStorage(): WizardStorage {
       const client = getClient();
       const [wizard] = await client
         .update(wizards)
-        .set(updates)
+        .set(updates.data !== undefined ? { ...updates, data: dataKeepingProvenance(updates.data) } : updates)
         .where(and(
-          historicalMutationAllowed(),
           expectedData !== undefined ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
           updates.data !== undefined ? ediMutationAllowed() : undefined,
           updates.data !== undefined ? exemptionsMutationAllowed() : undefined,
@@ -286,10 +305,10 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async mergeData(id, patch, activeStep, runId) {
-      refuseHistoryInjection(patch);
+      refuseProvenanceWrite(patch);
       const [wizard] = await getClient().update(wizards)
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
-        .where(and(eq(wizards.id, id), historicalMutationAllowed(), ne(wizards.status, "deleting"),
+        .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
           exemptionsMutationAllowed(),
           sql`NOT (${wizards.type} = 'bao_monthly_hours'
             AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')`,
@@ -303,7 +322,7 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async writeStepProgress(id, step, runId, patch, start = false, dataPatch = {}, wizardStatus, leasePid, expectedType, startPolicy = "initial", expectedData) {
-      refuseHistoryInjection(dataPatch);
+      refuseProvenanceWrite(dataPatch);
       const current = sql`coalesce(${wizards.data}, '{}'::jsonb)`;
       // A Parameters save deliberately writes JSON null. SQL COALESCE alone
       // does not remove JSON null; null || object creates an array and loses
@@ -323,7 +342,7 @@ export function createWizardStorage(): WizardStorage {
         data: next,
         ...(wizardStatus ? { status: wizardStatus } : {}),
       })
-        .where(and(eq(wizards.id, id), historicalMutationAllowed(), ne(wizards.status, "deleting"),
+        .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
           start ? sql`NOT (${wizards.type} = 'bao_exemptions' AND (
             coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
             OR coalesce(${wizards.data} #>> '{progress,process,status}', '') = 'in_progress'
@@ -361,7 +380,6 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async saveReportData(wizardId: string, pk: string, data: any): Promise<WizardReportData> {
-      if (historicalEmployerUpload((await this.getById(wizardId))?.data)) throw new Error(HISTORICAL_UPLOAD_REFUSAL);
       const client = getClient();
       const [reportData] = await client
         .insert(wizardReportData)

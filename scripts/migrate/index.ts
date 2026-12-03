@@ -299,6 +299,7 @@ import "./core/1224_edi_readiness_index";
 import "./core/1225_denorm_spans";
 import "./core/1226_reconcile_denorm_spans";
 import "./core/1227_coverage_readiness_work";
+import "./core/1228_bao_monthly_withholding_flag";
 
 export {
   runMigrations,
