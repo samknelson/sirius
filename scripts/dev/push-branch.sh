@@ -21,7 +21,16 @@ fi
 REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/samknelson/sirius.git"
 
 MIRROR="bao-replit-main"
-TRACKING_NAMESPACE="refs/remotes/push-workflow"
+# Both targets reconcile main and update the same mirror. Serialize the whole
+# operation across workflows/worktrees, not just the final push.
+GIT_COMMON_DIR=$(git rev-parse --git-common-dir)
+exec 9>"$GIT_COMMON_DIR/bao-deployment-push.lock"
+if ! flock -n 9; then
+  echo "ERROR: another BAO deployment push is running. Wait for it to finish, then retry."
+  exit 1
+fi
+# Also isolate cleanup from an older workflow process without the shared lock.
+TRACKING_NAMESPACE="refs/remotes/push-workflow/run-$$"
 WORKFLOW_GIT_NAME="Sirius Deployment Workflow"
 WORKFLOW_GIT_EMAIL="deployment-workflow@users.noreply.github.com"
 TEMP_FILES=()
@@ -199,10 +208,11 @@ echo "Pushing main ($HEAD_SHA) -> origin/$TARGET and origin/$MIRROR"
 # GitHub supports atomic pushes. This prevents the target from updating while
 # the mirror fails (or vice versa), which otherwise leaves them out of sync.
 GIT_TERMINAL_PROMPT=0 git push --atomic "$REMOTE" \
-  "main:refs/heads/$TARGET" \
-  "main:refs/heads/$MIRROR"
+  "$HEAD_SHA:refs/heads/$TARGET" \
+  "$HEAD_SHA:refs/heads/$MIRROR"
 
 echo "Done. $TARGET and $MIRROR are now at $HEAD_SHA."
+flock -u 9
 echo "This window will stay open so you can read the output; close/stop it when done."
 # Keep output visible; workflow consoles close fast otherwise.
 sleep 5

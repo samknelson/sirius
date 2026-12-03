@@ -30,3 +30,11 @@ the historical-snapshot nor patch-equivalence checks prove incorporation.
 Push both refs atomically so one cannot advance while the other fails.
 The workflow remains user-triggered; never push a bao branch outside that
 workflow.
+
+**Concurrent push safety:** serialize all BAO deployment pushes using one
+repository-wide lock, and give each run its own temporary reference namespace.
+**Why:** staging and production both update the mirror and can reconcile main;
+shared cleanup previously deleted another run's fetched mirror reference,
+producing a misleading "no common ancestor" error.
+**How to apply:** keep the lock across fetch, reconciliation and push, and push
+the captured commit SHA rather than a branch ref that can move during the run.
