@@ -22,7 +22,7 @@
 - [New jsonb column auto-leaks via storage reads](jsonb-column-pii-leak.md) — a new column on a core table leaks through every star-select/`.returning()` read; strip it at the storage boundary, type omit alone won't stop the runtime leak.
 - Charge integrity — [net-total reconcile](charge-plugin-net-total-reconcile.md) avoids repeated overcharge; [ECHP quote/billing parity](echp-quote-billing-parity.md) uses the same aggregated source.
 - Config UIs — [route dormancy](plugin-config-route-dormancy.md) needs an explicit deny set; RJSF v6 [formContext](rjsf-v6-widget-formcontext.md) and [onChange](rjsf-custom-field-onchange.md) differ.
-- [Vite JSX generic transform](vite-jsx-generic-transform.md) — inline `<Component<Type>>` JSX crash-loops the dev server; standalone esbuild passes but Vite rejects it; type the callback prop instead.
+- Vite hazards — [inline JSX generics](vite-jsx-generic-transform.md) crash-loop dev (type the prop); [top-level vite import](vite-devdep-in-prod-bundle.md) crashes the lean prod image (lazy-import).
 - [Plugin config validation runs on post-toRows data](plugin-config-validation-order.md) — validate `base.data` after `toRows`, not the raw body; RJSF strips fields not in the JSON Schema (e.g. trust-eligibility appliesTo).
 - [Cross-table plugin_configs uniqueness](cross-table-uniqueness-denormalization.md) — tuple spanning base+subsidiary: denormalize base discriminator onto subsidiary + null-safe COALESCE unique index.
 - [Legacy-table drop needs full SQL sweep](legacy-table-drop-sql-sweep.md) — before DROPping a bespoke config table, grep the whole repo for raw SQL refs (service files bypass storage rule); drift-gate boot won't catch lazy call paths.
@@ -42,7 +42,6 @@
 - Production-only runtime hazards — [esbuild barrel cycle](esbuild-barrel-init-cycle.md) needs direct leaf imports; [pg URL ssl override](pg-connectionstring-ssl-override.md) needs ssl params stripped.
 - [Replit lockfile firewall URLs break external CI](replit-lockfile-firewall-urls.md) — npm installs here write package-firewall.replit.local resolved URLs; rewrite to registry.npmjs.org before external CI uses the lockfile.
 - [drizzle-kit hazards](drizzle-kit-push-hazards.md) — never use db:push for merges; authored migrations avoid interactive renames and constraint loss.
-- [Vite devDep in prod bundle](vite-devdep-in-prod-bundle.md) — a top-level `import "vite"` on the boot path crashes the lean ECS image at module load; lazy-import dev-only deps inside the dev-only fn.
 - [Accepted-primary ⇒ not_available invariant](dispatch-accept-not-available-invariant.md) — enforced transactionally in dispatch+worker-status storage (409 on violation); unique-violation retries need fresh transactions; insertStaleBatch now re-marks stale on conflict.
 - [FILESYSTEMS env registry](filesystems-env-registry.md) — env-only filesystem config, no code default fs, write-then-insert/row-then-object ordering; local jail needs realpath+lstat, not just lexical resolve.
 - [E2E route harness auth stub](route-harness-auth-stub.md) — standalone route tests need req.user={claims:{sub},dbUser:user} (resolveDbUser cache); multer must run AFTER authz.
@@ -140,7 +139,6 @@
 - Worker exports — [sensitive filters](worker-list-sensitive-filters.md) stay body-only with opaque caches; [keyset traversal](worker-export-traversal-consistency.md) may move rows if sort keys change mid-download.
 - [Payment safety decisions](payment-safety-index.md) — checkout authority, cancellation, provider-entry proof, allocation hydration, currency discovery and historical corrections.
 - [WMB inferred event ownership](wmb-inferred-event-ownership.md) — coverage gaps ≠ failed scans; producer and span reader must share the multi-owner scan rule.
-- [Navigation measurement and scroll width](nav-measurement-scrollwidth.md) — invisible absolute width probes still enlarge scrollWidth unless clipped inside a zero-width wrapper.
 - [Feed validation final-error classification](feed-validation-final-error-classification.md) — classify unmapped-only rows after subclass error adjustments, not before BAO removes accepted dollar-format errors.
 - [Validation heartbeat vs ownership](validation-heartbeat-ownership.md) — missing persisted progress does not prove stopped work; fence execution separately and cancel blocked writes in PostgreSQL.
 - [Mockup artifact install timing](mockup-artifact-install-timing.md) — artifact workflow can start before scaffold dependencies are ready; wait for install before diagnosing missing Vite.
@@ -148,7 +146,7 @@
 - Template assets — [editor engine](template-editor-engine-compatibility.md) needs lossless fixture proof; [published images](published-template-image-retention.md) are never deleted on removal.
 - [Historical coverage evidence](coverage-history-evidence.md) — past BAO months must not borrow today's home employer or EE charge account after either changes.
 - ContentEditable objects — [selection](contenteditable-object-selection.md) can report adjacent carets; [linked-image moves](linked-image-contenteditable-move.md) must move the whole anchor at release.
-- [Flex toolbar width measurement](flex-toolbar-width-measurement.md) — computed auto margins consume the remaining width; exclude them when budgeting optional controls.
+- Width measurement — [absolute probes](nav-measurement-scrollwidth.md) enlarge scrollWidth unless clipped; [flex auto margins](flex-toolbar-width-measurement.md) must be excluded from budgets.
 - [Editor menus inside dialogs](editor-menus-inside-dialogs.md) — Escape can close the outer Radix dialog even when React handles it in an inner menu; prevent dialog dismissal while that menu is open.
 - [Isolated renderer cancellation](isolated-renderer-cancellation.md) — timeout must stop CPU work and await exit; native conversion and inherited worker CLI flags can defeat isolation assumptions.
 - [Browser callback compiler boundary](browser-callback-transpiler-boundary.md) — Puppeteer callbacks can capture compiler helpers under tsx that Vitest omits; verify both real runtime transforms.
@@ -192,5 +190,5 @@
 - [Coverage span direction](coverage-span-direction.md) — maintained denorm spans supersede event-only feed reconstruction for both continuity and endings; Carelon staging is distinct from synthetic proof.
 - [S2 environment data flow](s2-environment-data-flow.md) — S1 sync/migration ECS task writes S2 PROD; bao-stg is only reset from prod, never synced.
 - [EDI family file order](edi-family-file-order.md) — readback orders families subscriber-first; dependents without a subscriber row are held back (QMSCO exempt), never sent alone.
-- [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts is approved; removing evidence or weakening the strict rule is not.
+- [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.

@@ -29,26 +29,31 @@ export function formatWhen(value?: string) {
 /** A feed run's entry, or a conflict listed outside any run (no kind, no reason). */
 type Listed = EdiCoverageConflict & Partial<Pick<EdiCoverageEntry, "kind" | "reason">>;
 
+/**
+ * Case navigation is deliberately narrow (one policy for every coverage-based
+ * carrier): the heading person, each coverage record ID and the named other
+ * person of a dependent source. Every other identity stays plain text.
+ */
 function Entry({ entry, personHref, entityLinks = false }: {
   entry: Listed; personHref?: (workerId: string) => string; entityLinks?: boolean;
 }) {
   const reason = entry.reason && EDI_COVERAGE_REASONS[entry.reason];
-  const person = entityLinks && entry.workerId ? workerHref(entry.workerId) : personHref?.(entry.workerId);
-  const benefit = entityLinks && entry.benefitId ? `/trust-benefits/${encodeURIComponent(entry.benefitId)}` : undefined;
+  const person = entityLinks && entry.workerId ? workerHref(entry.workerId) : undefined;
+  // The Conflicting Coverage report keeps its own name link unchanged.
+  const reportPerson = !entityLinks ? personHref?.(entry.workerId) : undefined;
   return <li className="rounded-md border p-4" data-testid={`coverage-entry-${entry.workerId}-${entry.benefitId}-${entry.month}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <p className="min-w-0 break-words font-medium">
         {person
-          ? <Link href={person} className="rounded-sm text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{entry.personLabel}</Link>
-          : entry.personLabel || "Person not recorded"} · <CoverageEntityLink href={benefit}>{entry.benefitLabel}</CoverageEntityLink> · {entry.month}
+          ? <CoverageEntityLink href={person}>{entry.personLabel || "Person not recorded"}</CoverageEntityLink>
+          : reportPerson
+            ? <Link href={reportPerson} className="rounded-sm text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{entry.personLabel}</Link>
+            : entry.personLabel || "Person not recorded"} · {entry.benefitLabel} · {entry.month}
       </p>
       {reason && <Badge variant={entry.kind === "exclusion" ? "destructive" : "outline"}>{reason.label}</Badge>}
     </div>
     {reason && <p className="mt-1 text-sm text-muted-foreground">{reason.meaning}</p>}
-    <p className="mt-1 break-all text-xs text-muted-foreground">
-      Person ID <CoverageEntityLink href={entityLinks && entry.workerId ? workerHref(entry.workerId) : undefined}>{entry.workerId}</CoverageEntityLink>
-      {" · "}Benefit ID <CoverageEntityLink href={benefit}>{entry.benefitId}</CoverageEntityLink>
-    </p>
+    <p className="mt-1 break-all text-xs text-muted-foreground">Person ID {entry.workerId} · Benefit ID {entry.benefitId}</p>
     <div className="mt-3 overflow-x-auto">
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead className="text-xs text-muted-foreground">
@@ -64,21 +69,15 @@ function Entry({ entry, personHref, entityLinks = false }: {
             <td className="break-all py-2 pr-4 font-mono text-xs">
               <CoverageEntityLink href={entityLinks && entry.workerId && record.id ? coverageRecordHref(entry.workerId, record.id) : undefined}>{record.id}</CoverageEntityLink>
             </td>
-            <td className="py-2 pr-4"><CoverageEntityLink href={entityLinks && record.employerId ? `/employers/${encodeURIComponent(record.employerId)}` : undefined}>{record.employerLabel}</CoverageEntityLink>
+            <td className="py-2 pr-4">{record.employerLabel}
               <span className="block break-all text-xs text-muted-foreground">
-                <CoverageEntityLink href={entityLinks && record.employerId ? `/employers/${encodeURIComponent(record.employerId)}` : undefined}>
-                  {record.employerSiriusId ? `Sirius ID ${record.employerSiriusId}` : `ID ${record.employerId || "not recorded"}`}
-                </CoverageEntityLink>
+                {record.employerSiriusId ? `Sirius ID ${record.employerSiriusId}` : `ID ${record.employerId || "not recorded"}`}
               </span>
             </td>
             <td className="py-2 pr-4">{record.sourceRelationId
               ? <>Dependent of <CoverageEntityLink href={entityLinks && record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberLabel}</CoverageEntityLink>
-                {entityLinks && <span className="block break-all text-xs text-muted-foreground">Subscriber worker ID <CoverageEntityLink href={record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberWorkerId}</CoverageEntityLink></span>}
-                <span className="block break-all text-xs text-muted-foreground">Relationship <CoverageEntityLink href={entityLinks && record.subscriberWorkerId ? `${workerHref(record.subscriberWorkerId)}/relations` : undefined}>{record.sourceRelationId}</CoverageEntityLink></span></>
-              : <>Subscriber (own coverage){entityLinks && <span className="block break-all text-xs text-muted-foreground">
-                <CoverageEntityLink href={record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberLabel}</CoverageEntityLink>
-                {" · Worker ID "}<CoverageEntityLink href={record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberWorkerId}</CoverageEntityLink>
-              </span>}</>}
+                <span className="block break-all text-xs text-muted-foreground">Relationship {record.sourceRelationId}</span></>
+              : "Subscriber (own coverage)"}
             </td>
             <td className="py-2">{record.isCobra ? "COBRA" : "Non-COBRA"}</td>
           </tr>)}
@@ -93,7 +92,7 @@ export function CoverageEntryList({ title, entries, total, empty, personHref, en
   title: string; entries: Listed[]; total: number; empty: string;
   /** When given, each person's name links there. */
   personHref?: (workerId: string) => string;
-  /** Opt in only on Coverage sources; preserve the report's existing navigation. */
+  /** Opt in only on Coverage sources (name + record ID links); preserve the report's existing navigation. */
   entityLinks?: boolean;
 }) {
   const [reason, setReason] = useState<EdiCoverageEntryReason | "">("");

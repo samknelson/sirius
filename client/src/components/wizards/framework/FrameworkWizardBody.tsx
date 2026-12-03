@@ -8,6 +8,7 @@ import { SchemaFormStep } from "./SchemaFormStep";
 import type { WizardManifest, WizardStepManifest } from "./types";
 import { NextSubmissionContext, type NextSubmission } from "./NextSubmission";
 import { PolicySummary } from "@/plugins/wizards/trust_provider_edi/PolicySummary";
+import { CarrierIdentity } from "@/plugins/wizards/trust_provider_edi/CarrierIdentity";
 
 interface FrameworkWizardBodyProps {
   wizardId: string;
@@ -113,6 +114,7 @@ function ActiveWizardBody({
       )}
 
       {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
+      {wizardType === "trust_provider_edi" && <CarrierIdentity data={data} />}
       {wizardType === "trust_provider_edi" && <PolicySummary data={data} manifest={manifest} />}
       {currentStep && (
         <StepBody

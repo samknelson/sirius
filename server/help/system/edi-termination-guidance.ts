@@ -157,14 +157,23 @@ ${REASON_ITEMS}
   when nothing is excluded, you can continue to Generate. Other warnings and actual
   exclusions remain outside this section. The stricter conflict rule can still stop a
   check for historical conflicts; collapsing them does not relax validation.</p>
-  <p>In Coverage sources, person and worker ID links open that person's worker profile.
-  Employer names and displayed IDs open the employer; benefit names and IDs open the
-  benefit. Relationship IDs open the saved subscriber's Relationships tab. Coverage record
-  IDs open the owning worker's <strong>Benefit History</strong>, scroll to the exact record,
-  and highlight its ID. A deleted or missing record shows a not-found message rather than
-  selecting a different record. Missing saved identities are not links. Links can be opened
-  in another tab, retain destination access checks, and do not acknowledge exclusions,
-  change records or generate a file.</p>
+  <p>In Coverage sources, each entry links only three kinds of text. The person's name
+  in the entry heading opens that worker's profile. Each coverage record ID opens the
+  owning worker's <strong>Benefit History</strong>, scrolls to the exact record and
+  highlights its ID. In the Source column, the named subscriber in a
+  <strong>Dependent of</strong> row opens that saved worker. Benefit names and IDs, person
+  IDs, employer names, IDs and Sirius IDs, and relationship IDs are plain text. Earlier
+  manual source decisions follow the same rule: only person names and coverage record IDs
+  are links. A deleted or missing record shows a not-found message rather than selecting
+  a different record. Missing saved identities are not links. Links can be opened in
+  another tab, retain destination access checks, and do not acknowledge exclusions,
+  change records or generate a file. The same behavior applies to every carrier.</p>
+  <p>Every step shows <strong>Provider/carrier</strong> above the step content: the saved
+  file type (for example, SMF - Delta Dental Eligibility File) and the saved configuration
+  name. Before a configuration is saved it reads <strong>No provider/carrier selected</strong>;
+  choosing a radio option does not change it until you select
+  <strong>Use This Configuration</strong>. A run whose file type is no longer available
+  shows <strong>Unknown or unavailable carrier</strong> rather than another carrier.</p>
   <p>Warnings do not remove anyone from the file. Long lists show the first entries on
   screen with a search box, a reason filter and pages; the download always contains
   every entry. An hours-only file shows <strong>Not applicable</strong> and does not

@@ -18,17 +18,14 @@ import { useCoverageReview } from "./use-coverage-review";
 import { CoverageEntryList, ExclusionDownload, RULE_TEXT, formatWhen } from "./CoverageEntries";
 import { CoverageEntityLink, coverageRecordHref, workerHref } from "./CoverageEntityLink";
 
+/** Same narrow policy as case entries: person names and coverage record IDs only. */
 function CandidateDetails({ candidate }: { candidate: EdiCoverageCandidate }) {
-  const person = candidate.workerId ? workerHref(candidate.workerId) : undefined;
-  const subscriber = candidate.subscriberWorkerId ? workerHref(candidate.subscriberWorkerId) : undefined;
-  const employer = candidate.employerId ? `/employers/${encodeURIComponent(candidate.employerId)}` : undefined;
-  const benefit = candidate.benefitId ? `/trust-benefits/${encodeURIComponent(candidate.benefitId)}` : undefined;
+  const otherSubscriber = candidate.subscriberWorkerId && candidate.subscriberWorkerId !== candidate.workerId
+    ? workerHref(candidate.subscriberWorkerId) : undefined;
   const links: Record<string, string | undefined> = {
     "Candidate ID": candidate.workerId && candidate.id ? coverageRecordHref(candidate.workerId, candidate.id) : undefined,
-    "Person": person, "Worker ID": person, "Benefit": benefit, "Benefit ID": benefit,
-    "Employer": employer, "Employer ID": employer, "Employer Sirius ID": employer,
-    "Subscriber": subscriber, "Subscriber worker ID": subscriber,
-    "Source relation ID": subscriber ? `${subscriber}/relations` : undefined,
+    "Person": candidate.workerId ? workerHref(candidate.workerId) : undefined,
+    "Subscriber": otherSubscriber,
   };
   const fields: [string, string | number | null][] = [
     ["Candidate ID", candidate.id],
