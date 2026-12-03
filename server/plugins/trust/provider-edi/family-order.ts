@@ -129,29 +129,46 @@ export interface EdiFamilyWarning {
 }
 
 /**
- * Dependents whose family has no subscriber row anywhere in the file. They
- * stay in their own family block; the run records who they are. A family
- * whose subscriber the carrier omits on purpose is not a warning.
+ * Dependents whose family has no subscriber row anywhere in the file. A
+ * family whose subscriber the carrier omits on purpose (QMSCO-only feed) is
+ * not counted. Generation holds these dependents' rows back: a dependent is
+ * never sent without its subscriber. Returns one entry per dependent with
+ * the row keys that belong to it.
  */
 export function familiesWithoutSubscriber(rows: ReadonlyArray<Record<string, unknown>>): EdiFamilyWarning[] {
+  return orphanDependents(rows).map(({ rowPks: _rowPks, ...warning }) => warning);
+}
+
+/** Row keys of every dependent row whose subscriber is not on the file. */
+export function dependentRowsWithoutSubscriber(rows: ReadonlyArray<Record<string, unknown>>): string[] {
+  return orphanDependents(rows).flatMap(o => o.rowPks);
+}
+
+function orphanDependents(rows: ReadonlyArray<Record<string, unknown>>): Array<EdiFamilyWarning & { rowPks: string[] }> {
   const hasSubscriber = new Set<string>();
-  const orphans = new Map<string, EdiFamilyWarning>();
+  const orphans = new Map<string, EdiFamilyWarning & { familyKey: string; rowPks: string[] }>();
   for (const row of rows) {
     const family = readFamily(row);
     if (!family) continue;
-    const key = `${family.subscriberWorkerId}|${family.benefitId}`;
+    const familyKey = `${family.subscriberWorkerId}|${family.benefitId}`;
     if (family.role === "subscriber") {
-      hasSubscriber.add(key);
+      hasSubscriber.add(familyKey);
       continue;
     }
     if (family.subscriberOmitted) continue;
-    const depKey = `${key}|${family.dependentWorkerId ?? String(row.pk ?? "")}`;
-    if (!orphans.has(depKey)) orphans.set(depKey, {
-      dependentWorkerId: family.dependentWorkerId, dependentName: family.dependentName,
-      subscriberWorkerId: family.subscriberWorkerId, benefitId: family.benefitId,
-    });
+    const depKey = `${familyKey}|${family.dependentWorkerId ?? String(row.pk ?? "")}`;
+    let entry = orphans.get(depKey);
+    if (!entry) {
+      entry = {
+        dependentWorkerId: family.dependentWorkerId, dependentName: family.dependentName,
+        subscriberWorkerId: family.subscriberWorkerId, benefitId: family.benefitId,
+        familyKey, rowPks: [],
+      };
+      orphans.set(depKey, entry);
+    }
+    if (row.pk != null) entry.rowPks.push(String(row.pk));
   }
-  return [...orphans.entries()]
-    .filter(([key]) => !hasSubscriber.has(key.split("|").slice(0, 2).join("|")))
-    .map(([, warning]) => warning);
+  return [...orphans.values()]
+    .filter(entry => !hasSubscriber.has(entry.familyKey))
+    .map(({ familyKey: _familyKey, ...rest }) => rest);
 }

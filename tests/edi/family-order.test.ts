@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  familiesWithoutSubscriber, orderEdiFamilies, type EdiFamilyIdentity,
+  dependentRowsWithoutSubscriber, familiesWithoutSubscriber, orderEdiFamilies, type EdiFamilyIdentity,
 } from "../../server/plugins/trust/provider-edi/family-order";
 
 type Row = Record<string, unknown>;
@@ -81,5 +81,8 @@ describe("EDI family ordering", () => {
     expect(familiesWithoutSubscriber(rows)).toEqual([
       { dependentWorkerId: "o", dependentName: "Orphan", subscriberWorkerId: "x", benefitId: "B1" },
     ]);
+    // Generation holds back every row of that dependent; QMSCO rows stay.
+    expect(dependentRowsWithoutSubscriber([...rows, row("Orphan-2", "x", "dependent", { dep: "o" })]))
+      .toEqual(["Orphan", "Orphan-2"]);
   });
 });

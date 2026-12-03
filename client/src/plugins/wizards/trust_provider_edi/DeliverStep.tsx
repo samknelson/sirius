@@ -24,6 +24,8 @@ interface DeliverStepData {
   coverage?: EdiCoverageRunSummary | null;
   familyWarnings?: {
     count: number;
+    /** Newer runs leave these dependents off the file; older runs kept them. */
+    heldBack?: boolean;
     dependents: Array<{ dependentWorkerId: string | null; dependentName: string | null }>;
   } | null;
   destinationId?: string | null;
@@ -168,10 +170,14 @@ function DeliverStepContent({ wizardId, step, generation }: Pick<WizardStepCompo
         {!!data.familyWarnings?.count && <div className="text-sm" role="status" data-testid="edi-family-warnings">
           <p className="flex items-center gap-2 font-medium">
             <AlertTriangle className="h-4 w-4 text-amber-500" />
-            {data.familyWarnings.count} dependent(s) appear without a subscriber row in this file.
+            {data.familyWarnings.heldBack
+              ? `${data.familyWarnings.count} dependent(s) were held back from this file because their subscriber is not on it.`
+              : `${data.familyWarnings.count} dependent(s) appear without a subscriber row in this file.`}
           </p>
           <p className="text-muted-foreground">
-            Each is kept with their own family, not mixed into another family. Review them before delivery.
+            {data.familyWarnings.heldBack
+              ? "A dependent is never sent without their subscriber. The carrier will not hear about these dependents until their subscriber is on a file."
+              : "Each is kept with their own family, not mixed into another family. Review them before delivery."}
           </p>
           <ul className="list-disc pl-6">
             {data.familyWarnings.dependents.map((d, i) => (

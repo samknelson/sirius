@@ -221,7 +221,16 @@ describe("registered carrier lifecycle composition", () => {
       storage: { ...ctx.storage, wizards: {
         mergeData: vi.fn(async () => ({ id: "fixture" })),
         deleteReportData: vi.fn(),
-        saveReportData: async (_id: string, _pk: string, row: Record<string, unknown>) => { persisted.push(row); },
+        saveReportData: async (_id: string, pk: string, row: Record<string, unknown>) => {
+          persisted.push(row);
+          return { id: `id:${pk}` };
+        },
+        deleteReportDataById: async (id: string) => {
+          const at = persisted.findIndex(r => `id:${r.pk}` === id);
+          if (at < 0) return false;
+          persisted.splice(at, 1);
+          return true;
+        },
       } },
       reportProgress: vi.fn(), input: { asOfDate: "2026-12-01" },
     } as any;
@@ -229,18 +238,19 @@ describe("registered carrier lifecycle composition", () => {
     ctx.configData.explicitDependentTerminations = false;
     const step = trustProviderEdiWizardPlugin.steps.find(s => s.id === "run")!;
     const result = await step.run!(runContext);
-    expect(persisted).toHaveLength(3);
-    expect(persisted.filter(r => r.terminationRole).map(r => r.terminationRole)).toEqual(["dependent"]);
+    // The ended dependent's subscriber is not on this file (subscriber
+    // terminations off): a dependent is never sent without its subscriber,
+    // so its row is held back, uncounted, and named on Deliver.
+    expect(persisted).toHaveLength(2);
+    expect(persisted.filter(r => r.terminationRole)).toEqual([]);
     expect(result?.data?.reportMeta).toMatchObject({
-      recordCount: 3, terminationCounts: { subscribers: 0, dependents: 1, inferred: 1 },
-      // The ended dependent's subscriber is not on this file (subscriber
-      // terminations off): kept with its own family and named as a warning.
-      familyWarnings: { count: 1, dependents: [{ subscriberWorkerId: "history", dependentName: "Fixture Person" }] },
+      recordCount: 2, terminationCounts: { subscribers: 0, dependents: 0, inferred: 0 },
+      familyWarnings: { count: 1, heldBack: true, dependents: [{ subscriberWorkerId: "history", dependentName: "Fixture Person" }] },
     });
-    expect(persisted.map(r => r.ediSeq)).toEqual([0, 1, 2]);
+    expect(persisted.map(r => r.ediSeq)).toEqual([0, 1]);
     const ordered = orderEdiFamilies(persisted, r => r);
     expect(ordered.map(r => [(r.ediFamily as any).subscriberWorkerId, (r.ediFamily as any).role])).toEqual([
-      ["active", "subscriber"], ["active", "dependent"], ["history", "dependent"],
+      ["active", "subscriber"], ["active", "dependent"],
     ]);
     const params = trustProviderEdiWizardPlugin.steps.find(s => s.id === "params")!;
     expect(await params.submit!(runContext)).toMatchObject({ data: { reportMeta: null, delivery: null } });

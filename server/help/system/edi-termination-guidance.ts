@@ -48,10 +48,12 @@ export const ediTerminationGuidance = `
   each dependent's rows. Terminations sit inside their own family's block, after that
   person's active row. A subscriber on more than one benefit in the file gets one
   subscriber-first block per benefit. Generating the same settings again gives the same
-  order. A dependent with no subscriber row in the file (for example, an ended dependent
-  whose subscriber is not reported) stays with their own family, and Deliver names them
-  as a warning; the Express Scripts QMSCO-only feed omits subscribers on purpose and does
-  not warn. No subscriber row is added for them. Files generated before this ordering
+  order. A dependent is never sent without their subscriber: when a dependent's subscriber
+  has no row in the file for that benefit (for example, an ended dependent whose subscriber
+  is not reported), the dependent's rows are held back and Deliver lists them. No subscriber
+  row is added for them, and the carrier does not hear about them until their subscriber
+  is on a file. The Express Scripts QMSCO-only feed omits subscribers on purpose, so its
+  dependents are sent as before. Files generated before this ordering
   keep their saved order until regenerated. Local 11 hours files list rows by year,
   month, worker and employer.</p>
   <p>A missing monthly record alone never creates a termination. Retained termination

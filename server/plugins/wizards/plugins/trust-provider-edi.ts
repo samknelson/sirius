@@ -9,7 +9,7 @@ import {
 import { assembleEdiFileLines } from "../../trust/provider-edi/base";
 import { carrierLayoutCsv } from "../../trust/provider-edi/carrier-csv";
 import {
-  EDI_FAMILY_FIELD, EDI_SEQ_FIELD, familiesWithoutSubscriber, orderEdiFamilies,
+  EDI_FAMILY_FIELD, EDI_SEQ_FIELD, dependentRowsWithoutSubscriber, familiesWithoutSubscriber, orderEdiFamilies,
 } from "../../trust/provider-edi/family-order";
 import { logger } from "../../../logger";
 import {
@@ -469,6 +469,7 @@ const runStep: WizardStepHandler = {
     const terminationCounts = { subscribers: 0, dependents: 0, inferred: 0 };
     // Family identity only (small), to find dependents with no subscriber row.
     const families: Array<Record<string, unknown>> = [];
+    const savedIds = new Map<string, { id: string; terminationRole: unknown; inferred: boolean }>();
     const started = performance.now();
     for (let i = 0; i < keys.length; i += BATCH) {
       const batch = keys.slice(i, i + BATCH);
@@ -478,9 +479,15 @@ const runStep: WizardStepHandler = {
         const pk = String(row.pk ?? "");
         if (!pk) continue;
         // Save order is not read order; the sequence number is.
-        await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, { ...row, [EDI_SEQ_FIELD]: saved });
+        const record = await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, { ...row, [EDI_SEQ_FIELD]: saved });
         saved++;
-        if (row[EDI_FAMILY_FIELD]) families.push({ pk, [EDI_FAMILY_FIELD]: row[EDI_FAMILY_FIELD] });
+        if (row[EDI_FAMILY_FIELD]) {
+          families.push({ pk, [EDI_FAMILY_FIELD]: row[EDI_FAMILY_FIELD] });
+          savedIds.set(pk, {
+            id: record.id, terminationRole: row.terminationRole,
+            inferred: row.terminationEvidence === "coverage inferred",
+          });
+        }
         if (row.terminationRole === "subscriber") terminationCounts.subscribers++;
         if (row.terminationRole === "dependent") terminationCounts.dependents++;
         if (row.terminationEvidence === "coverage inferred") terminationCounts.inferred++;
@@ -495,13 +502,25 @@ const runStep: WizardStepHandler = {
     }
     evidence?.budget.log("phase-end", "Generating file rows", { milliseconds: Math.round(performance.now() - started), rowsSaved: saved });
 
-    // QMSCO-only feeds omit subscribers on purpose; those are not warnings.
+    // A dependent is never sent without its subscriber (operator rule, every
+    // carrier): its rows are held back from the file and listed on Deliver.
+    // QMSCO-only feeds omit subscribers on purpose and are not held back.
     const orphans = familiesWithoutSubscriber(families);
-    if (orphans.length) logger.warn("EDI file has dependents without a subscriber row", {
+    for (const pk of dependentRowsWithoutSubscriber(families)) {
+      const held = savedIds.get(pk)!;
+      if (!await ctx.storage.wizards.deleteReportDataById(held.id))
+        throw new Error("A held-back dependent row could not be removed from the file. Regenerate before delivery.");
+      saved--;
+      if (held.terminationRole === "subscriber") terminationCounts.subscribers--;
+      if (held.terminationRole === "dependent") terminationCounts.dependents--;
+      if (held.inferred) terminationCounts.inferred--;
+    }
+    if (orphans.length) logger.warn("EDI generation held back dependents without a subscriber row", {
       service: "trust-provider-edi", wizardId: ctx.wizardId, count: orphans.length,
     });
     const familyWarnings = {
       count: orphans.length,
+      heldBack: true,
       dependents: orphans.slice(0, FAMILY_WARNING_LIMIT),
     };
 
