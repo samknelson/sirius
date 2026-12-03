@@ -10,7 +10,7 @@ vi.mock("@/components/layouts/WorkerLayout", () => ({
   useWorkerLayout: () => ({ worker: { id: "worker-42" } }),
 }));
 
-import Page from "@/pages/worker-sitespecific-bao-dp";
+import Page from "../../client/src/pages/worker-sitespecific-bao-dp";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

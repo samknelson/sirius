@@ -48,12 +48,11 @@ export interface EntityFileRecord {
 }
 
 /**
- * FORK EXTENSION (BAO): join-table adapter for a context whose attachment
+ * Join-table adapter for a context whose attachment
  * rows live in the ENTITY'S OWN tables rather than the shared `entity_files`
- * table — BAO Disability Credit and BAO case documents, which carry their
- * own lifecycle (supersession, never-delete, dedicated reclassify routes).
- * Upstream retired this model in favour of the shared table; it is kept
- * here as an OPT-IN so those contexts keep their semantics and data.
+ * table. Such contexts may have their own lifecycle, including supersession,
+ * retention and dedicated reclassification. This is opt-in so the owning
+ * context keeps its semantics and data.
  *
  * Contract: `attach` and `remove` are transactional over BOTH the join row
  * and the files row; bytes are uploaded by the route BEFORE `attach` (a
@@ -106,14 +105,14 @@ export interface EntityFileContext {
     ctx: PolicyContext,
   ): Promise<boolean>;
   /**
-   * FORK EXTENSION (BAO): extra directory-template tokens this context can
+   * Extra directory-template tokens this context can
    * resolve beyond the framework's `:entity-id` (e.g. ":worker-id"). Config
    * validation accepts them for this context only; `resolveTokens` supplies
    * their values at upload time. Both optional; absent = framework token only.
    */
   tokens?: string[];
   resolveTokens?(entityId: string): Promise<Record<string, string>>;
-  /** FORK EXTENSION (BAO): see `EntityFilesAdapter`. Absent = shared table. */
+  /** See `EntityFilesAdapter`. Absent = shared table. */
   adapter?: EntityFilesAdapter;
   /** Published reusable assets: public storage, raster-only uploads, no mutations. */
   publishedAsset?: boolean;

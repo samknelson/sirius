@@ -162,9 +162,8 @@ export function createEmployerStorage(): EmployerStorage {
         if (updatedEmployer && industryTouched) {
           const newIndustryId = updatedEmployer.industryId ?? null;
           if (newIndustryId !== previousIndustryId) {
-            // BAO thresholds resolve through the employer's industry, so an
-            // industry change silently shifts eligibility math for every
-            // worker at this employer. Fire-and-forget; listeners defer
+            // Industry-sensitive consumers may need to refresh affected
+            // workers. Fire-and-forget; listeners defer
             // their side effects to after commit.
             eventBus.emit(EventType.EMPLOYER_INDUSTRY_SAVED, {
               employerId: updatedEmployer.id,

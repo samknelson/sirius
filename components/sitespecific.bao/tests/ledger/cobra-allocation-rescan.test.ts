@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { alterHooks } from "@shared/alter";
 import { decideCobraLifecycle } from "@shared/schema";
 
 const mocks = vi.hoisted(() => ({
@@ -39,12 +40,14 @@ vi.mock("../../../../server/services/wmb-scan-queue", () => ({
   enqueueMonthScan: vi.fn(),
   processNextQueueJob: vi.fn(),
   tryImmediateScan: mocks.tryImmediateScan,
-  PER_WORKER_AUTO_TRIGGER_SOURCES: ["ledger_entry_saved"],
 }));
 
 const { initWmbAutoRescan, shutdownWmbAutoRescan } = await import(
   "../../../../server/services/wmb-auto-rescan"
 );
+beforeAll(() => {
+  alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+});
 
 describe("COBRA allocation rescan and independent case grace", () => {
   it("enqueues both old and new statement months when an allocation is moved", async () => {

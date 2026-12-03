@@ -26,7 +26,7 @@ vi.mock("../../../../server/storage/drain-storage-side-effects", () => ({
 vi.mock("../../../../shared/database-url", () => ({
   resolveDatabaseUrl: () => "fixture", describeDatabaseTarget: () => "fixture",
 }));
-vi.mock("../../../../server/services/s1-write-fence", () => ({
+vi.mock("../../../../server/services/app-write-fence", () => ({
   acquireExclusiveAppWriteFence: async () => ({ release: async () => {} }),
 }));
 vi.mock("../../scripts/s1-migration/lib/script-env", () => ({
@@ -116,7 +116,7 @@ beforeEach(() => {
         const evidence = new VerificationEvidence();
         for (let i = 0; i < 31; i++) evidence.add("worker_ssn_mismatch", { workerNid: 10 + i });
         // Execute the actual standard builder+emitter against synthetic IO.
-        const source = readFileSync("scripts/s1-migration/lib/sync.ts", "utf8");
+        const source = readFileSync(new URL("../../scripts/s1-migration/lib/sync.ts", import.meta.url), "utf8");
         const from = source.indexOf("export function buildLoaderResult(");
         const functions = source.slice(from).replaceAll("export function ", "function ");
         const program = ts.transpileModule(`${functions}
@@ -208,7 +208,7 @@ describe("actual daily fleet financial wiring", () => {
     expect(fake.record).toHaveBeenCalledWith(expect.any(Date), expect.anything(),
       expect.objectContaining({ parity: expect.objectContaining({ balance: expect.objectContaining({ diagnostics: balance }) }) }));
     // Execute the unchanged run-history sanitization code at its actual depth.
-    const route = readFileSync("server/plugins/system/oneoff/plugins/s1-migration/routes.ts", "utf8");
+    const route = readFileSync(new URL("../../server/plugins/system/oneoff/plugins/s1-migration/routes.ts", import.meta.url), "utf8");
     const sanitizer = route.slice(route.indexOf("const SENSITIVE_KEY_RE"), route.indexOf("export function registerS1MigrationRoutes"));
     const program = ts.transpileModule(`${sanitizer}\nsanitizeRunJson(report);`,
       { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;

@@ -1,1 +1,2 @@
+- [Benefit rescan ownership](benefit-rescan-boundary.md) — extend the shared drainer through existing hooks, rather than splitting processing groups.
 - [Disabled protection boundaries](disabled-protections.md) — BAO-only protection ends when disabled or removed; generic core authority remains.

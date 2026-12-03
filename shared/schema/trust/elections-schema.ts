@@ -15,8 +15,7 @@ import { toYmd } from "../../utils/date";
  * - `life_event`      → a qualifying-life-event change (future wizard).
  * - `open_enrollment` → a change made during an open-enrollment window
  *                       (future wizard + admin window).
- * - `cobra`           → a COBRA continuation-coverage election made from
- *                       an open COBRA case (BAO component).
+ * - `cobra`           → a COBRA continuation-coverage election.
  */
 export const ENROLLMENT_TYPES = ["first_time", "life_event", "open_enrollment", "cobra"] as const;
 export type EnrollmentType = (typeof ENROLLMENT_TYPES)[number];

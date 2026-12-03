@@ -38,3 +38,11 @@ can stop intercepting application storage.
 **How to apply:** Inventory original destinations, map relocated targets, then
 rebase both ends. Include mock targets, dynamic imports and type imports;
 review imports introduced during the extraction separately.
+
+The Git snapshot may omit files already untracked when an extraction began.
+For those, recover the original host-relative identity from the working-tree
+inventory. Search all host file and directory-index candidates before trying
+component prefixes.
+
+**Why:** A same-named component file can otherwise win over the host's directory
+index, producing an import that exists but binds to the wrong implementation.

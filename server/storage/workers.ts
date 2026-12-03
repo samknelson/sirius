@@ -835,7 +835,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
 
 // Strip the internal `data` jsonb blob from a worker row before it leaves the
 // storage layer. `data` (beneficiary PII, etc.) must never ride along on generic
-// worker responses; it is only exposed via the dedicated getData/baoBeneficiaries
+// worker responses; consumers must use dedicated authorized internal-data
 // paths. Applied to every method that returns a worker row to callers.
 
 export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerStorage {

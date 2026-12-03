@@ -490,8 +490,8 @@ export const trustBenefits = pgTable("trust_benefits", {
   description: text("description"),
   /**
    * Optional link to the trust provider that underwrites this benefit.
-   * Used by provider premium accounting (e.g. the BAO premium charge
-   * plugin) to know which provider account to post premiums to.
+   * Used by provider premium accounting to identify the provider account
+   * to which premiums should be posted.
    */
   providerId: varchar("provider_id").references(() => trustProviders.id, { onDelete: 'set null' }),
 });
@@ -1754,8 +1754,8 @@ export type InsertContact = z.infer<typeof insertContactSchema>;
 export type Contact = typeof contacts.$inferSelect;
 
 export type InsertWorker = z.infer<typeof insertWorkerSchema>;
-// `data` (jsonb) is an internal storage blob (e.g. sitespecific.bao.beneficiaries,
-// which holds PII). It is deliberately excluded from the public Worker type and
+// `data` (jsonb) is an internal storage blob that may hold sensitive values.
+// It is deliberately excluded from the public Worker type and
 // stripped in the storage layer so it never leaks through generic worker
 // endpoints — it is only ever accessed via the dedicated getData/setData
 // accessors and the component-gated beneficiaries storage namespace.

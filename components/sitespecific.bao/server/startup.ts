@@ -20,12 +20,15 @@ import { initDcGrantReconciliation } from "./services/sitespecific/bao/dc-grant"
 import { registerCobraElectionChargeListener } from "./services/cobra-election-charge";
 import { registerCobraBenefitsRescan } from "./services/cobra-benefits-rescan";
 import { registerAppealMailStatus } from "./services/appeal-mail-status";
+import { registerBenefitsRescanSources } from "./services/benefit-rescan-sources";
+import { registerIndustryBenefitsRescan } from "./services/industry-benefits-rescan";
 
 export function register(): void {
   registerNotes();
   registerEnrollment();
   registerPayments();
   registerExemptionSources();
+  registerBenefitsRescanSources();
   registerBaoDcEntityFileContext();
   registerBaoCaseEntityFileContext();
   alterHooks.register(tabEntityPolicyHook, {
@@ -51,5 +54,6 @@ export async function start(): Promise<void> {
   initDcGrantReconciliation();
   registerCobraElectionChargeListener();
   registerCobraBenefitsRescan();
+  registerIndustryBenefitsRescan();
   registerAppealMailStatus();
 }

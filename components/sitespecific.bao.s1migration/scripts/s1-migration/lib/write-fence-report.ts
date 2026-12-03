@@ -1,4 +1,4 @@
-import type { AppWriteFenceLease } from "../../../../../server/services/s1-write-fence";
+import type { AppWriteFenceLease } from "../../../../../server/services/app-write-fence";
 
 export interface WriteFenceReport {
   status?: string;

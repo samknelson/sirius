@@ -19,11 +19,11 @@ import {
   endAppWriteFencePool,
   tryAcquireAppWriteFence,
   type AppWriteFenceLease,
-} from "../../../../server/services/s1-write-fence";
+} from "../../../../server/services/app-write-fence";
 import {
-  createS1WriteFenceMiddleware,
-  installS1WriteFenceHandlerTracking,
-} from "../../../../server/middleware/s1-write-fence";
+  createAppWriteFenceMiddleware,
+  installAppWriteFenceHandlerTracking,
+} from "../../../../server/middleware/app-write-fence";
 import { cronScheduler } from "../../../../server/plugins/system/cron/scheduler";
 import {
   processNextQueueJob,
@@ -196,8 +196,8 @@ async function startHttpHarness(): Promise<HttpHarness> {
     releaseAbort = resolve;
   });
 
-  app.use(createS1WriteFenceMiddleware());
-  installS1WriteFenceHandlerTracking(app);
+  app.use(createAppWriteFenceMiddleware());
+  installAppWriteFenceHandlerTracking(app);
   app.get("/read", (_req, res) => {
     counters.reads++;
     res.json({ ok: true });

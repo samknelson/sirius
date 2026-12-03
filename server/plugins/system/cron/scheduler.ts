@@ -12,7 +12,7 @@ import { isMaintenanceActive } from "../../../services/maintenance-flag";
 import { CronOwnership } from "./ownership";
 import { CronExecutionLock, CronExecutionLost } from "./execution-lock";
 import { assertCronExecutionAllowed, getCronExecutionPolicy } from "./execution-policy";
-import { tryAcquireAppWriteFence } from "../../../services/s1-write-fence";
+import { tryAcquireAppWriteFence } from "../../../services/app-write-fence";
 
 /**
  * Normalized view of a cron job the scheduler operates on, projected from a

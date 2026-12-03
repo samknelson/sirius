@@ -9,14 +9,14 @@ import { logger } from "../logger";
 import {
   tryAcquireAppWriteFence,
   type AppWriteFenceLease,
-} from "../services/s1-write-fence";
+} from "../services/app-write-fence";
 
 export type AcquireAppWriteFence = () => Promise<AppWriteFenceLease | undefined>;
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const FENCE_LIFECYCLE = Symbol("s1-write-fence-lifecycle");
-const WRAPPED_HANDLER = Symbol("s1-write-fence-wrapped-handler");
-const PATCHED_REGISTRAR = Symbol("s1-write-fence-patched-registrar");
+const FENCE_LIFECYCLE = Symbol("app-write-fence-lifecycle");
+const WRAPPED_HANDLER = Symbol("app-write-fence-wrapped-handler");
+const PATCHED_REGISTRAR = Symbol("app-write-fence-patched-registrar");
 
 interface FenceRequest extends Request {
   [FENCE_LIFECYCLE]?: FenceLifecycle;
@@ -41,8 +41,8 @@ function maybeRelease(state: FenceLifecycle): void {
   }
   state.releaseStarted = true;
   void state.lease.release().catch((error) =>
-    logger.error("Failed to release S1 app write fence", {
-      source: "s1-write-fence",
+    logger.error("Failed to release app write fence", {
+      source: "app-write-fence",
       error: error instanceof Error ? error.message : String(error),
     }),
   );
@@ -142,7 +142,7 @@ function patchRegistrar(target: any, method: string): void {
  * actually settled. This covers direct app routes and mounted Routers without
  * a route allowlist.
  */
-export function installS1WriteFenceHandlerTracking(app: Express): void {
+export function installAppWriteFenceHandlerTracking(app: Express): void {
   for (const method of [
     "all",
     "delete",
@@ -161,10 +161,10 @@ export function installS1WriteFenceHandlerTracking(app: Express): void {
 
 /**
  * Conservatively fence every mutating HTTP method before auth or route
- * handlers run. Reads remain available while a wet S1 sync owns the exclusive
+ * handlers run. Reads remain available while synchronization owns the exclusive
  * side of the fence.
  */
-export function createS1WriteFenceMiddleware(
+export function createAppWriteFenceMiddleware(
   acquireFence: AcquireAppWriteFence = tryAcquireAppWriteFence,
 ): RequestHandler {
   return async (req, res, next) => {
@@ -178,7 +178,7 @@ export function createS1WriteFenceMiddleware(
       if (!lease) {
         res.set("Retry-After", "60").status(503).json({
           message:
-            "Updates are temporarily paused while the S1 sync runs. Please retry shortly.",
+            "Updates are temporarily paused while synchronization runs. Please retry shortly.",
           code: "S1_SYNC_WRITE_FENCE",
         });
         return;
@@ -199,8 +199,8 @@ export function createS1WriteFenceMiddleware(
       res.once("close", markResponseTerminal);
       next();
     } catch (error) {
-      logger.error("Unable to check S1 app write fence", {
-        source: "s1-write-fence",
+      logger.error("Unable to check app write fence", {
+        source: "app-write-fence",
         error: error instanceof Error ? error.message : String(error),
       });
       res.set("Retry-After", "60").status(503).json({

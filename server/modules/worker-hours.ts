@@ -181,7 +181,7 @@ export function registerWorkerHoursRoutes(
         referenceId: id,
       });
 
-      // BAO manual edits post correcting entries with reference type
+      // Edits can post correcting entries with reference type
       // "hour_adjustment" and the same hours-entry ID.
       const adjustmentTransactions = await ledgerStorage.entries.getTransactions({
         referenceType: "hour_adjustment",

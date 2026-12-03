@@ -11,8 +11,8 @@ import { s1EntityNotes } from '../../server/plugins/system/oneoff/plugins/s1-mig
  * DB-touching blocks skip themselves when the tables are absent.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { storage } from "../../server/storage";
-import { getOptionsStorage } from "../../server/modules/options-registry";
+import { storage } from "../../../../server/storage";
+import { getOptionsStorage } from "../../../../server/modules/options-registry";
 
 const RUN_TAG = `test-bulk-reconcile-${Date.now()}`;
 const LOADER = `${RUN_TAG}-loader`;

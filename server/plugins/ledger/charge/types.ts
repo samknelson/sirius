@@ -42,8 +42,7 @@ export interface PaymentSavedContext {
   allocationStatementYmd?: string;
   /**
    * The payment's `details` JSON (when the emitter has it). Lets plugins key
-   * off detail markers — e.g. `baoUploadSource` routes the payment to the
-   * BAO ER-report allocation plugin and suppresses simple allocation.
+   * off owned detail markers to select their allocation handling.
    */
   details?: Record<string, unknown> | null;
 }
@@ -78,8 +77,8 @@ export interface CronContext {
   jobId: string;
   mode: "live" | "test";
   /**
-   * When set, CRON-triggered plugins that support scoping (e.g. the BAO COBRA
-   * premium plugin) restrict their sweep to this worker's cases. Used by the
+   * When set, CRON-triggered plugins that support scoping restrict their
+   * sweep to this worker's records. Used by the
    * election-saved fast path so a save bills immediately without sweeping
    * every case; the nightly full sweep remains the safety net.
    */

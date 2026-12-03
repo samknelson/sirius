@@ -68,7 +68,7 @@ import * as os from "os";
 import * as path from "path";
 import { pool as pgPool } from "../../../../server/storage/db";
 import { resolveDatabaseUrl, describeDatabaseTarget } from "../../../../shared/database-url";
-import { acquireExclusiveAppWriteFence, type AppWriteFenceLease } from "../../../../server/services/s1-write-fence";
+import { acquireExclusiveAppWriteFence, type AppWriteFenceLease } from "../../../../server/services/app-write-fence";
 import { ensureStagingSchema, recordRun, updateRunReport } from "./lib/staging";
 import { finalizeWriteFenceReport } from "./lib/write-fence-report";
 import {

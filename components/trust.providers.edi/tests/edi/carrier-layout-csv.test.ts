@@ -4,7 +4,6 @@ import { registeredEdiPlugins, uniformRow } from "./fixtures/harness";
 import { assembleEdiFileLines } from "../../server/plugins/trust/provider-edi/base";
 import { carrierLayoutCsv } from "../../server/plugins/trust/provider-edi/carrier-csv";
 import type { TrustProviderEdiContext } from "../../server/plugins/trust/provider-edi/registry";
-import { kaiserEncodeNumber } from "../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser";
 
 const ctx = { input: { asOfDate: "2026-10-01" }, configData: {} } as unknown as TrustProviderEdiContext;
 const csv = (text: string): string[][] => parse(text, { relax_column_count: true, skip_empty_lines: false });
@@ -51,15 +50,6 @@ describe("carrier QA exports for every registered serializer", () => {
       .toEqual(["Record Type", "Record Count", "Filler"]);
     expect(qa.find(row => row[0] === "QA-only record kind: file trailer 1")?.slice(1, 3)).toEqual(["90", "3      "]);
     expect(qa.flat()).not.toContain("PREVIEW-ONLY");
-  });
-
-  it("preserves Kaiser overpunch and spaces rather than converting to numbers", () => {
-    const kaiser = registeredEdiPlugins().find(p => p.id.endsWith("-kaiser"))!;
-    const qa = csv(carrierLayoutCsv(kaiser, [{ duesAmount: kaiserEncodeNumber(-12.34) }], ctx));
-    const heading = qa.find(row => row[0] === "QA-only field names: detail")!;
-    const record = qa.find(row => row[0] === "QA-only record kind: detail")!;
-    expect(record[heading.indexOf("Current Dues Amount")]).toBe("000123M");
-    expect(record[heading.indexOf("FILLER1")]).toBe(" ".repeat(36));
   });
 
   it("keeps Local 11 and Carelon header suppression, and Dentwell's preamble and counts", () => {

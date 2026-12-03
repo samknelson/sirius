@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { trustWmb, trustWmbScanQueue } from "@shared/schema";
-import { getClient } from "../../server/storage/transaction-context";
-import { storage } from "../../server/storage/database";
+import { getClient } from "../../../../server/storage/transaction-context";
+import { storage } from "../../../../server/storage/database";
 import { runHistoricalBackfill } from "../../scripts/oneoffs/backfill-wmb-events";
-import { isInferredTermination } from "../../server/storage/trust/wmb-events";
+import { isInferredTermination } from "../../../../server/storage/trust/wmb-events";
 import { inferHistoricalEvents, monthKey } from "../../server/plugins/system/oneoff/plugins/s1-migration/wmb-historical-inference";
 import { runWmbEventPhase } from "../../scripts/s1-migration/lib/wmb-event-phase";
-import { reviewedCoverageDetail } from "../s1-migration/wmb-coverage-fixture";
+import { reviewedCoverageDetail } from "./wmb-coverage-fixture";
 import { sanitizeDailySummary } from "../../scripts/s1-migration/lib/daily-automation";
 
 const label = `historical-wmb-${Date.now()}`;

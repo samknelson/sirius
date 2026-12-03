@@ -48,7 +48,7 @@ export const STORAGE_ENCAPSULATION_BASELINE: Record<string, string> = {
   'server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
   'server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
   'server/plugins/system/oneoff/plugins/s1-migration/workers.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
-  'server/services/s1-write-fence.ts': 'BAO S1 write fence opens its own infrastructure pool connection for the migration lock',
+  'server/services/app-write-fence.ts': 'Cross-process write fencing owns a separate infrastructure pool for synchronization locks',
   // BAO features that still build their queries outside storage.
   'server/plugins/wizards/plugins/bao-care-incentives.ts': 'BAO care-incentives wizard queries via getClient + drizzle; move into storage during BAO extraction',
   'server/services/bao-member-status-scan.ts': 'BAO member-status scan queries via getClient + drizzle; move into storage during BAO extraction',

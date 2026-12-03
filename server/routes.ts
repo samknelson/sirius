@@ -409,8 +409,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   const { registerFileBrowserRoutes } = await import("./modules/file-browser");
   registerFileBrowserRoutes(app, requireAuth);
 
-  // S1 → S2 migration dashboard (read-only, component-gated for BAO)
-
   // Register component configuration routes
   registerComponentRoutes(app, requireAuth, requirePermission);
 
@@ -1595,8 +1593,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Register worker trust elections routes (handles all access control internally)
   registerWorkerTrustElectionsRoutes(app, requireAuth, requireAccess);
-
-  // Register Open Enrollment windows routes (BAO + Trust Elections components)
 
   // Register trust benefit eligibility exemptions routes (handles all access control internally)
   registerTrustBenefitEligibilityExemptionsRoutes(app, requireAuth, requireAccess);

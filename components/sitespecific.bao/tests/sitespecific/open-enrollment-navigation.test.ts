@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getConfigSections, hasAccessToItem } from "../../client/src/config/navigation-registry";
+import { getConfigSections, hasAccessToItem } from "../../../../client/src/config/navigation-registry";
 
 const openEnrollmentWindows = getConfigSections()
   .flatMap((section) => section.items)

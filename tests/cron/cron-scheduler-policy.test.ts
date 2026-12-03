@@ -23,7 +23,7 @@ vi.mock("../../server/storage", () => ({
   },
 }));
 
-vi.mock("../../server/services/s1-write-fence", () => ({
+vi.mock("../../server/services/app-write-fence", () => ({
   tryAcquireAppWriteFence: mocks.acquireFence,
 }));
 

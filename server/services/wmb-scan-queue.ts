@@ -13,25 +13,8 @@ import {
   WMB_IMMEDIATE_SCAN_FLOOD_EVENT,
   WMB_IMMEDIATE_SCAN_WORKER_FLOOD_EVENT,
 } from "../flood/constants";
-import { tryAcquireAppWriteFence } from "./s1-write-fence";
+import { tryAcquireAppWriteFence } from "./app-write-fence";
 import { getDenormStaleSeed } from "../plugins/system/denorm/mark-stale";
-
-/**
- * Per-worker, event-driven trigger sources. Jobs from these sources also
- * re-evaluate the worker's covered dependents (e.g. a DP payment must re-gate
- * the DP dependent's benefit, which is keyed to the dependent's own worker
- * id). Batch and scheduled jobs also evaluate dependents: coverage recipients
- * are not necessarily independent subscribers.
- */
-export const PER_WORKER_AUTO_TRIGGER_SOURCES = [
-  "worker_update",
-  "work_status_saved",
-  "wmb_saved",
-  "cardcheck_saved",
-  "cobra_case_saved",
-  "ledger_entry_saved",
-  "employment_saved",
-];
 
 export interface QueueProcessorOptions {
   maxConcurrent?: number;

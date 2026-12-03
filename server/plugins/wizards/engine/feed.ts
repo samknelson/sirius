@@ -859,7 +859,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker payments if this wizard type supports it (e.g. BAO withholding)
+            // Process worker payments if this wizard type supports it.
             let paymentsError: string | undefined;
             if (typeof (this as any).processWorkerPayments === 'function') {
               try {
@@ -910,8 +910,8 @@ export abstract class FeedWizard extends BaseWizard {
               // Worker exists, update it
               workerId = existingWorker.id;
             } else {
-              // Give the wizard type a chance to veto creation (e.g. BAO's
-              // verify-new-workers step). Throwing here fails the row; a
+              // Give the wizard type a chance to veto creation.
+              // Throwing here fails the row; a
               // returned string is attached to the row as a warning while
               // creation still proceeds.
               if (typeof (this as any).canCreateWorker === 'function') {
@@ -990,7 +990,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker payments if this wizard type supports it (e.g. BAO withholding)
+            // Process worker payments if this wizard type supports it.
             let paymentsError: string | undefined;
             if (typeof (this as any).processWorkerPayments === 'function') {
               try {

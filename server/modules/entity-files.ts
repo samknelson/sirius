@@ -140,7 +140,7 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
               componentEnabled: entry.component
                 ? await isComponentEnabled(entry.component)
                 : true,
-              // BAO fork extension: extra directory tokens this context expands
+              // Extra directory tokens this context expands
               // (may include the framework token when the context redefines it).
               tokens: context?.tokens ?? [],
               publishedAsset: context?.publishedAsset ?? false,

@@ -190,7 +190,7 @@ const TERMINAL_DELIVERABILITY_STATUSES: DeliverabilityStatus[] = ["undeliverable
  * Fired ONLY for contact edits that can affect trust eligibility: birth-date
  * changes (read by Ageout) and changes to the contact's primary postal
  * address situation, including geocode completion (read by the geographic
- * BAO Start rules). Name / phone / email edits must NOT call this.
+ * eligibility rules). Name / phone / email edits must NOT call this.
  */
 function emitContactEligibilitySaved(contactId: string, field: 'birthDate' | 'address'): void {
   onAfterCommit(() => {

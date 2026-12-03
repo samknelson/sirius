@@ -66,8 +66,8 @@ export interface EligibilityContext {
    * runs. It is the externally-supplied employer when one is provided to
    * the evaluation, otherwise the employer on the subscriber's trust
    * election active as of the evaluation date. Absent when neither yields
-   * an employer; plugins that depend on it (e.g. BAO immediate
-   * eligibility) must tolerate it being undefined rather than crash.
+   * an employer; plugins that depend on it must tolerate it being
+   * undefined rather than crash.
    */
   employer?: Employer;
   /**

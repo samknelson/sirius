@@ -33,7 +33,7 @@ import { getDatabaseUrlSource, isIamAuth } from "../config/assemble-database-url
 import { recordDatabaseIdentity, type BringUpDatabaseIdentity } from "../services/boot/bringup-report";
 import { buildPgPoolConfig, parseConnectionUrl } from "./pg-pool-config";
 
-// Resolution order (BAO external-database pattern): EXTERNAL_DATABASE_URL is
+// Resolution order: EXTERNAL_DATABASE_URL is
 // authoritative for EVERY DB consumer — the shared resolver in
 // shared/database-url.ts is the single source of truth (enforced by
 // scripts/dev/check-db-url-resolution.ts).

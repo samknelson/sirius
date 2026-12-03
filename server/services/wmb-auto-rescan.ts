@@ -13,7 +13,6 @@ import {
   type CardcheckSavedPayload,
   type LedgerEntrySavedPayload,
   type WorkerEmploymentSavedPayload,
-  type EmployerIndustrySavedPayload,
 } from "./event-bus";
 import { onAfterCommit } from "../storage/transaction-context";
 import { isWmbScanWrite } from "../middleware/request-context";
@@ -26,18 +25,11 @@ import {
   enqueueMonthScan,
   processNextQueueJob,
   tryImmediateScan,
-  PER_WORKER_AUTO_TRIGGER_SOURCES,
 } from "./wmb-scan-queue";
+import { getWmbAutoRescanSources } from "./wmb-auto-rescan-sources";
 
 const SERVICE_NAME = "wmb-auto-rescan";
 const COMPONENT_ID = "trust.benefits";
-
-/** Trigger sources owned by this service; the drainer only claims these. */
-export const AUTO_TRIGGER_SOURCES = [
-  ...PER_WORKER_AUTO_TRIGGER_SOURCES,
-  "auto_hours_bulk",
-  "auto_industry_bulk",
-];
 
 /** How long we buffer hours events before deciding worker-vs-employer scope. */
 const HOURS_DEBOUNCE_MS = 5000;
@@ -69,7 +61,8 @@ function pokeDrainer(): void {
         drainRequested = false;
         // Keep claiming until no auto job is pending.
         for (;;) {
-          const result = await processNextQueueJob(storage, AUTO_TRIGGER_SOURCES);
+          const sources = getWmbAutoRescanSources();
+          const result = await processNextQueueJob(storage, [...new Set([...sources.perWorker, ...sources.bulk])]);
           if (!result.processed) break;
         }
       }
@@ -85,6 +78,11 @@ function pokeDrainer(): void {
       if (drainRequested) pokeDrainer();
     }
   })();
+}
+
+/** Owned event listeners may request the same source-filtered single-flight drainer. */
+export function requestWmbAutoRescanDrain(): void {
+  pokeDrainer();
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +206,7 @@ export async function enqueueWorkerMonths(
   }
   if (enqueuedIds.length === 0) return;
 
-  if (PER_WORKER_AUTO_TRIGGER_SOURCES.includes(triggerSource)) {
+  if (getWmbAutoRescanSources().perWorker.includes(triggerSource)) {
     // Rate-capped immediate fast path (fire-and-forget so the event handler
     // that caused the enqueue never blocks on the scan). When over budget,
     // disabled, or on any flood error, tryImmediateScan quietly leaves the
@@ -237,9 +235,8 @@ function afterCommit(fn: () => void): void {
 }
 
 // ---------------------------------------------------------------------------
-// Hours-impact horizon: several eligibility rules read EARLIER months' hours
-// (GBHET Legal checks the month `monthsOffset` prior, BAO Threshold the month
-// 3 prior, BAO Buildup walks back from `lagMonths` prior), so a change to
+// Hours-impact horizon: eligibility rules may read EARLIER months' hours,
+// so a change to
 // month M's hours can flip eligibility for months after M. Each hours-reading
 // plugin reports its own forward impact from its config
 // (EligibilityPlugin.hoursForwardImpactMonths); the horizon is the maximum
@@ -494,7 +491,7 @@ async function handleRelationSaved(payload: WorkerRelationSavedPayload): Promise
   // moves the date range, emits both the old and new ranges. The subscriber
   // (worker_1) is enqueued; its scan re-evaluates dependent coverage
   // (Relationship Type, Ageout's relationship filter, election dependent
-  // coverage, BAO Domestic Partner). Legacy rows without a start date fall
+  // coverage and other dependent rules). Legacy rows without a start date fall
   // back to just the current month.
   const months = dedupeMonths([
     ...(payload.startYmd ? monthsInRange(payload.startYmd, payload.endYmd) : []),
@@ -590,44 +587,6 @@ async function handleEmploymentSaved(payload: WorkerEmploymentSavedPayload): Pro
   });
 }
 
-async function handleEmployerIndustrySaved(payload: EmployerIndustrySavedPayload): Promise<void> {
-  if (!componentActive()) return;
-  // Employer storage emits from inside the update, so defer to after commit.
-  // BAO thresholds resolve through the employer's industry, so an industry
-  // change shifts eligibility for every worker at the employer — enqueue an
-  // employer-scoped rescan of the current month (mirrors auto_hours_bulk).
-  afterCommit(() => {
-    void (async () => {
-      try {
-        const ref = currentMonth();
-        const result = await enqueueMonthScan(
-          storage,
-          ref.month,
-          ref.year,
-          { type: "employer", employerId: payload.employerId },
-          "auto_industry_bulk",
-        );
-        logger.info("Auto-enqueued employer-scoped WMB rescan after industry change", {
-          service: SERVICE_NAME,
-          employerId: payload.employerId,
-          previousIndustryId: payload.previousIndustryId,
-          newIndustryId: payload.newIndustryId,
-          month: ref.month,
-          year: ref.year,
-          queuedCount: result.queuedCount,
-        });
-        pokeDrainer();
-      } catch (err) {
-        logger.error("Failed to enqueue WMB rescan after employer industry change", {
-          service: SERVICE_NAME,
-          employerId: payload.employerId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    })();
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Init / shutdown
 // ---------------------------------------------------------------------------
@@ -710,12 +669,6 @@ export function initWmbAutoRescan(): void {
       description: "Re-scans a worker's benefits when their derived home employer changes (effective month through the current month) — the home employer decides which policy scans the worker absent an election.",
       event: EventType.WORKER_EMPLOYMENT_SAVED,
       handler: handleEmploymentSaved,
-    }),
-    eventBus.on({
-      name: "wmb-auto-rescan-industry",
-      description: "Enqueues an employer-scoped rescan of the current month when an employer's industry assignment changes — BAO thresholds resolve through the industry.",
-      event: EventType.EMPLOYER_INDUSTRY_SAVED,
-      handler: handleEmployerIndustrySaved,
     }),
   );
 

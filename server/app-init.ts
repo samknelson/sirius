@@ -78,9 +78,9 @@ import "@shared/access-policies/loader";
 import { registerEntityAccessModule } from "./modules/entity-access";
 import { isComponentEnabled } from "./modules/components";
 import {
-  createS1WriteFenceMiddleware,
-  installS1WriteFenceHandlerTracking,
-} from "./middleware/s1-write-fence";
+  createAppWriteFenceMiddleware,
+  installAppWriteFenceHandlerTracking,
+} from "./middleware/app-write-fence";
 import {
   closeCatalogRegistration,
   setCatalogComponentSource,
@@ -109,7 +109,7 @@ export { redactSensitiveData } from "./utils/response-redaction";
 function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void {
   // Fence before body parsing so a wet sync rejects large mutating requests
   // without spending time or memory decoding payloads that cannot be handled.
-  app.use(createS1WriteFenceMiddleware());
+  app.use(createAppWriteFenceMiddleware());
   // Before the parsers, deliberately: while the site is in maintenance mode
   // every web service call is refused outright, and a malformed or oversized
   // body must not be answered "your request is bad" when the real answer is
@@ -265,7 +265,7 @@ export async function bootstrapApp(
   installBaseMiddleware(app, roles);
   // Express 4 does not await async route handlers. Track their returned
   // promises so an aborted mutation retains its fence until handler work ends.
-  installS1WriteFenceHandlerTracking(app);
+  installAppWriteFenceHandlerTracking(app);
   logger.info(`Service roles resolved: ${roles.ids.join(", ")}`, {
     source: "startup",
     serviceRoles: roles.ids,

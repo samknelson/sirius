@@ -13,7 +13,7 @@ import {
   acquireExclusiveAppWriteFence,
   endAppWriteFencePool,
   type AppWriteFenceLease,
-} from "../../../../server/services/s1-write-fence";
+} from "../../../../server/services/app-write-fence";
 
 const MIGRATION_LOCK_KEY = 727001;
 

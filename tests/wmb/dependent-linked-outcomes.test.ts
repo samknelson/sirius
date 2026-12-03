@@ -44,7 +44,7 @@ vi.mock("../../server/middleware/request-context", () => ({
 vi.mock("../../server/plugins/system/denorm/mark-stale", () => ({
   getDenormStaleSeed: async () => null,
 }));
-vi.mock("../../server/services/s1-write-fence", () => ({ tryAcquireAppWriteFence: vi.fn() }));
+vi.mock("../../server/services/app-write-fence", () => ({ tryAcquireAppWriteFence: vi.fn() }));
 vi.mock("../../server/services/event-bus", () => ({
   EventType: { TRUST_WMB_SCAN_WORKER_COMPLETED: "worker-completed", WMB_SAVED: "wmb-saved" },
   eventBus: { emit: async (event: string, payload: any) => {

@@ -2,15 +2,16 @@ import type { Pool, PoolClient } from "pg";
 import { createInfrastructurePool } from "../storage/db";
 
 /**
- * Cross-process lease used to keep the application readable while an S1 wet
- * reconciliation owns the write side. The migration process holds EXCLUSIVE;
+ * Cross-process lease used to keep the application readable while an exclusive
+ * synchronization owns the write side. The coordinating process holds EXCLUSIVE;
  * normal app mutations hold SHARED for the lifetime of their work.
  *
  * This deliberately uses a different key from the migration-process lock:
  * one prevents two migration commands, this one coordinates migrations with
  * the live application.
  */
-export const S1_APP_WRITE_FENCE_KEY = 727002;
+// Retain the lock identity so existing coordinating processes remain compatible.
+export const APP_WRITE_FENCE_KEY = 727002;
 
 export interface AppWriteFenceLease {
   release(): Promise<void>;
@@ -41,7 +42,7 @@ async function releaseLock(client: FenceClient, mode: "shared" | "exclusive"): P
   try {
     const functionName =
       mode === "shared" ? "pg_advisory_unlock_shared" : "pg_advisory_unlock";
-    await client.query(`SELECT ${functionName}(${S1_APP_WRITE_FENCE_KEY})`);
+    await client.query(`SELECT ${functionName}(${APP_WRITE_FENCE_KEY})`);
     client.release();
   } catch (error) {
     // Never return a session whose lock state is unknown to the pool. Passing
@@ -59,7 +60,7 @@ export async function tryAcquireAppWriteFence(
   const client = await fencePool.connect();
   try {
     const [{ got }] = (await client.query(
-      `SELECT pg_try_advisory_lock_shared(${S1_APP_WRITE_FENCE_KEY}) AS got`,
+      `SELECT pg_try_advisory_lock_shared(${APP_WRITE_FENCE_KEY}) AS got`,
     )).rows as Array<{ got: boolean }>;
     if (!got) {
       client.release();
@@ -85,7 +86,7 @@ export async function acquireExclusiveAppWriteFence(
 ): Promise<AppWriteFenceLease> {
   const client = await fencePool.connect();
   try {
-    await client.query(`SELECT pg_advisory_lock(${S1_APP_WRITE_FENCE_KEY})`);
+    await client.query(`SELECT pg_advisory_lock(${APP_WRITE_FENCE_KEY})`);
     let released = false;
     return {
       async release() {

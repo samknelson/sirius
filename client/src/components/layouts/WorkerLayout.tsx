@@ -206,7 +206,7 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
           recordId={worker.id}
         />
 
-        {/* Shared navigation replaces the fork markup; retain resolved BAO tab selection. */}
+        {/* Preserve the resolved tab selection in shared navigation. */}
         <EntityTabNavigation
           tabs={mainTabs}
           activeTab={effectiveActiveTab}
