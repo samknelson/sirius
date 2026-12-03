@@ -56,6 +56,7 @@ interface MapData {
   mode: "create" | "update";
   hasHeaders: boolean;
   hideMode?: boolean;
+  withholdingRetired?: boolean;
 }
 
 const UNMAPPED = "_unmapped";
@@ -121,6 +122,13 @@ export function FeedMap({ wizardId, step }: WizardStepComponentProps) {
   }, [mapData, hasHeaders]);
 
   const fields = mapData?.fields ?? [];
+  const unmappedWithholdingColumns = mapData?.withholdingRetired && hasHeaders
+    ? columns.filter(
+        (col) =>
+          /withhold(?:ing)?/i.test(col.label) &&
+          !Object.values(mapping).includes(col.key),
+      )
+    : [];
 
   const duplicateCols = useMemo(() => {
     const used = Object.values(mapping).filter((c) => c && c !== UNMAPPED);
@@ -218,6 +226,17 @@ export function FeedMap({ wizardId, step }: WizardStepComponentProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          {mapData.withholdingRetired && (
+            <p className="text-sm text-muted-foreground" data-testid="withholding-retired-note">
+              Employee withholding is no longer collected; you can leave that column unmapped.
+            </p>
+          )}
+          {unmappedWithholdingColumns.length > 0 && (
+            <p className="text-sm text-muted-foreground" data-testid="withholding-column-hint">
+              These unmapped columns look like withholding and can be left unmapped:{" "}
+              {unmappedWithholdingColumns.map((col) => col.label).join(", ")}.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-8">
             {!mapData.hideMode && <div className="space-y-2">
               <Label>Import Mode</Label>

@@ -57,9 +57,10 @@ describe("migrated upload Process gate", () => {
 
 describe("withholding by record", () => {
   it("offers the withholding field only on migrated and pre-existing uploads", async () => {
-    for (const [wizard, offered] of [[uploads.migrated, true], [uploads.preexisting, true], [uploads.created, false]] as const) {
+    for (const [wizard, offered] of [[uploads.migrated, true], [uploads.legacy, true], [uploads.preexisting, true], [uploads.created, false]] as const) {
       const data: any = await step("map").getData!({ wizard, wizardId: wizard.id } as any);
       expect(data.fields.some((f: any) => f.id === "withholdingAmount")).toBe(offered);
+      expect(data.withholdingRetired).toBe(!offered);
     }
   });
   it("refuses a withholding mapping on a newly created upload, through the step and PATCH", async () => {

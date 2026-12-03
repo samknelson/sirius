@@ -404,6 +404,11 @@ function buildBaoMapStep(): WizardStepHandler {
     "Map file columns to worker hour fields",
     (data) => baoMonthlyHours.getFieldsFor(data),
   );
+  const baseGetData = base.getData!;
+  base.getData = async (ctx: WizardStepContext) => ({
+    ...await baseGetData(ctx),
+    withholdingRetired: !monthlyUploadWithholdingEnabled(ctx.wizard.data),
+  });
   const baseSubmit = base.submit!;
   base.submit = (ctx: WizardStepContext) => {
     const input = (ctx.input ?? {}) as { columnMapping?: Record<string, string> };
