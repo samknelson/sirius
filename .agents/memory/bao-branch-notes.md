@@ -5,6 +5,7 @@ description: index of agent notes that came from the bao-stg branch (S1 migratio
 
 Notes merged from the bao-stg branch on 2026-12-03. Some lines also point at notes main already indexes; BAO's wording is kept here for context. BAO-specific notes move into the BAO component when it is extracted.
 
+- [BAO and GBHET independence](bao-site-independence.md) — neither site may depend on the other; reuse universal core mechanics, copy coincidentally shared client policy.
 - [Financial contact identity](financial-contact-worker-authority.md) — S1 contact NIDs intentionally represent workers financially; exact source-worker mapping proves identity, not destination cardinality.
 - [Employer upload rejects](employer-upload-reject-policy.md) — operator superseded the fixed-ID cohort with reason-based missing-parent/employer allowances for ad hoc and fleet runs.
 - [Relationship date authority](relationship-date-authority.md) — missing start permits only a start fallback; active source-open relationships stay open; eligibility plugins own entitlement.
