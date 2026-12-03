@@ -1,5 +1,5 @@
-import { parse as parseCSV } from "csv-parse/sync";
-import * as XLSX from "xlsx";
+import { FEED_UPLOAD_MIME_TYPES } from "../../../../shared/feed-upload-mime";
+import { feedUploadMapMetadata } from "../feed-upload-rows";
 import type { FeedWizard, FeedField } from "../engine/feed";
 import { getEffectiveUser } from "../../../modules/masquerade";
 import { createWizardAttachment } from "../attachments";
@@ -40,51 +40,7 @@ import type {
  * submits the `{ fieldId: colKey }` shape.
  */
 
-const ALLOWED_MIME_TYPES = [
-  "text/csv",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-];
-
-/** Drop columns that are empty across every row (mirrors FeedWizard). */
-function filterEmptyColumns(rows: any[][]): any[][] {
-  if (rows.length === 0) return rows;
-  const maxCols = Math.max(...rows.map((row) => row.length));
-  const keep: number[] = [];
-  for (let c = 0; c < maxCols; c++) {
-    const hasData = rows.some((row) => {
-      const cell = row[c];
-      return cell !== null && cell !== undefined && cell !== "";
-    });
-    if (hasData) keep.push(c);
-  }
-  return rows.map((row) => keep.map((c) => row[c] ?? ""));
-}
-
-function parseFileToRows(buffer: Buffer, mimeType: string): any[][] {
-  let rows: any[][] = [];
-  if (mimeType === "text/csv") {
-    rows = parseCSV(buffer, {
-      relax_column_count: true,
-      skip_empty_lines: true,
-    });
-  } else if (
-    mimeType ===
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
-    mimeType === "application/vnd.ms-excel"
-  ) {
-    const workbook = XLSX.read(buffer, { type: "buffer" });
-    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-    rows = XLSX.utils.sheet_to_json(firstSheet, {
-      header: 1,
-      defval: "",
-      blankrows: false,
-    }) as any[][];
-  } else {
-    throw new Error("Unsupported file type");
-  }
-  return filterEmptyColumns(rows);
-}
+const ALLOWED_MIME_TYPES = FEED_UPLOAD_MIME_TYPES;
 
 function isOldMappingFormat(mapping: Record<string, string>): boolean {
   const keys = Object.keys(mapping);
@@ -159,13 +115,10 @@ export function buildUploadStep(
       // uploadedFileId onto wizard.data while clearing downstream step data.
        await feed.associateFile(ctx.wizardId, stored as any);
 
-      const rows = parseFileToRows(file.buffer, file.mimetype);
       return {
         data: {
           fileName: file.originalname,
-          columnCount: rows[0]?.length ?? 0,
-          previewRows: rows.slice(0, 6),
-          totalRows: rows.length,
+          ...feedUploadMapMetadata(file.buffer, file.mimetype),
         },
       };
     },

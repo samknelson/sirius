@@ -1,5 +1,6 @@
 import { BaseWizard, WizardStep, WizardStatus, createStandardStatuses } from './base.js';
 import { storage } from '../../../storage/index.js';
+import { FEED_UPLOAD_MIME_TYPES } from "../../../../shared/feed-upload-mime";
 import type { InsertFile, File } from '@shared/schema';
 import { parse as parseCSV } from 'csv-parse/sync';
 import { stringify as stringifyCSV } from 'csv-stringify/sync';
@@ -1334,11 +1335,7 @@ export abstract class FeedWizard extends BaseWizard {
    */
   async associateFile(wizardId: string, fileData: InsertFile): Promise<File> {
     // Validate file type for spreadsheets
-    const allowedMimeTypes = [
-      'text/csv',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    ];
+    const allowedMimeTypes = FEED_UPLOAD_MIME_TYPES;
     
     if (fileData.mimeType && !allowedMimeTypes.includes(fileData.mimeType)) {
       throw new Error('Invalid file type. Only CSV and XLSX files are supported.');

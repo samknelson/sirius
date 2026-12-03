@@ -168,7 +168,9 @@ try {
         const member = await fetch(url, { headers: { "x-synthetic-actor": "member" } });
         assert.equal(member.status, 403); await member.text();
         const staff = await fetch(url, { headers: { "x-synthetic-actor": "staff" } });
-        assert.equal(staff.status, 200); assert.equal(await staff.text(), "synthetic");
+        assert.equal(staff.status, 200);
+        const body = await staff.text();
+        assert.ok(body === "synthetic" || body.startsWith("ssn,"));
         const detail = await fetch(url.replace("/download", ""), { headers: { "x-synthetic-actor": "staff" } });
         assert.equal(detail.status, 200);
         const record = await detail.json() as { uploadedAt: string; mimeType: string; fileName: string };
@@ -194,8 +196,9 @@ try {
     const { wizardPluginRegistry } = await import("../../../server/plugins/wizards/registry");
     const express = (await import("express")).default;
     // Synthetic stand-in for the real upload plugin: staff-gated, no steps run.
-    wizardPluginRegistry.register({ id: "bao_monthly_hours", name: "Synthetic upload", description: "",
-      requiredPolicy: "staff", steps: [] } as any);
+    for (const id of ["bao_monthly_hours", "bao_monthly_hours_correction"]) {
+      wizardPluginRegistry.register({ id, name: "Synthetic upload", description: "", requiredPolicy: "staff", steps: [] } as any);
+    }
     registerEntityFileContexts(); wireEntityFilesFileReadAccess();
     initAccessControl({
       getUserPermissions: async id => id === "synthetic-staff" ? ["staff"] : [],
@@ -221,12 +224,58 @@ try {
         const member = await fetch(url, { headers: { "x-synthetic-actor": "member" } });
         assert.equal(member.status, 403); await member.text();
         const staff = await fetch(url, { headers: { "x-synthetic-actor": "staff" } });
-        assert.equal(staff.status, 200); assert.equal(await staff.text(), "synthetic");
+        assert.equal(staff.status, 200);
+        const body = await staff.text();
+        assert.ok(body === "synthetic" || body.startsWith("ssn,"));
       }
     } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
     const { drainStorageSideEffects } = await import("../../../server/storage/drain-storage-side-effects");
     await drainStorageSideEffects();
     const { pool } = await import("../../../server/storage/db"); await pool.end();
     console.log("synthetic historical wizard file downloads passed");
+  } else if (process.argv[2] === "wizard-preview") {
+    // Migrated original + correction for one month, each pointed at its S1
+    // file by the file loader: run Map → Validate → Verify → Preview through
+    // the real BAO step handlers, reading the real attachment bytes.
+    const { storage } = await import("../../../server/storage/database");
+    const { updateComponentCache } = await import("../../../server/services/component-cache");
+    await import("../../../server/plugins/wizards/plugins/bao-monthly-hours");
+    const { wizardPluginRegistry } = await import("../../../server/plugins/wizards/registry");
+    const { baoMonthlyHours, baoMonthlyHoursCorrection } = await import("../../../server/plugins/wizards/engine/types/bao_monthly_hours");
+    await updateComponentCache("sitespecific.bao", true);
+    const fields = ["ssn", "firstName", "lastName", "dateOfBirth", "employmentStatus", "numberOfHours",
+      "phoneNumber", "addressLine1", "city", "state", "postalCode"];
+    for (const id of process.argv.slice(3)) {
+      let wizard = (await storage.wizards.getById(id))!;
+      assert.equal(wizard.currentStep, "map");
+      assert.ok((wizard.data as any).uploadedFileId);
+      const plugin = wizardPluginRegistry.get(wizard.type)!;
+      const engine = wizard.type === "bao_monthly_hours" ? baoMonthlyHours : baoMonthlyHoursCorrection;
+      const step = (stepId: string) => plugin.steps.find(s => s.id === stepId)!;
+      const ctx = (input: Record<string, unknown> = {}) => ({ wizardId: id, wizard, storage, input,
+        reportProgress: async () => {} }) as any;
+      const save = async (stepId: string, data: Record<string, unknown>) => {
+        const { s1Import: _p, historicalEmployerUpload: _l, ...rest } = wizard.data as Record<string, unknown>;
+        const progress = { ...(rest.progress as object ?? {}), [stepId]: { status: "completed" } };
+        wizard = (await storage.wizards.update(id, { currentStep: stepId, data: { ...rest, ...data, progress } } as any))!;
+      };
+      // What the Map UI loads: the migrated file's columns, without re-uploading.
+      const mapData = await step("map").getData!(ctx()) as any;
+      assert.deepEqual([mapData.columnCount, mapData.previewRows[0]], [fields.length, fields]);
+      const mapped = await step("map").submit!(ctx({ columnMapping: Object.fromEntries(fields.map((f, i) => [f, `col_${i}`])),
+        hasHeaders: true, mode: "create" }));
+      await save("map", (mapped as any).data);
+      const validationResults = await engine.validateFeedData(id);
+      assert.equal(validationResults.invalidRows, 0);
+      await save("validate", { validationResults });
+      await save("verify", ((await step("verify").run!(ctx())) as any).data);
+      await save("preview", ((await step("preview").run!(ctx())) as any).data);
+      assert.ok((wizard.data as any).previewResults);
+      assert.equal(step("preview").getState!(wizard as any), "completed");
+    }
+    const { drainStorageSideEffects } = await import("../../../server/storage/drain-storage-side-effects");
+    await drainStorageSideEffects();
+    const { pool } = await import("../../../server/storage/db"); await pool.end();
+    console.log("synthetic migrated original and correction reached Preview");
   } else throw new Error("fixture_command_refused");
 } finally { await client.end(); }

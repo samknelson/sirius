@@ -3,7 +3,7 @@
 ## Status: importer built; real-source destination acceptance outstanding
 
 The approved destination is **actual S2 wizard records**, not historical
-placeholders. The CLI importer and read-only historical view are implemented.
+placeholders. The CLI importer is implemented; since logic version 2 (fund ruling 2026-12-03) migrated uploads are runnable wizards, not a read-only historical view.
 Source code now establishes the type/status/period extraction rules below.
 The historical Q16 source-link reconciliation resolved 4,163 candidates and
 left 153 unresolved. The operator initially approved that inspected cohort as
@@ -30,27 +30,80 @@ feed rows. Inspection of its supplied build commit also found both changes
 absent. That run is not an importer rehearsal. A migration image must include
 the merged implementation before a meaningful importer rehearsal can occur.
 
-### Representation contract
+### Fund ruling 2026-12-03: migrated uploads are runnable
 
-- Preserve the real supported S2 upload type, employer, reporting year/month,
-  source chronology, and evidence-backed status.
-- Retain original source identity and original type/status values for traceability.
-- Historical upload files are attached to these wizards by the separate
-  `s1-files` loader (operator ruling 2026-11-30; see `plan-v2.md` B3 and
-  `file-migration-verification.md`): the feed's current file as **Employer
-  Upload File**, files S1 logged as replaced (`feed:prior` or any other
-  non-audit log handled by the feed) as **Employer Upload Prior File**. A
-  correction's files attach to the correction's own wizard. This loader still
-  creates no attachments, external retrieval links, completed steps, or
-  processing results, and the files loader never touches the wizard row or its
-  `data` (the stored `fileAvailable: false` is deprecated and unused).
-- Opening history shows its migrated files read-only (view and download only)
-  without changing its status. Neither the UI nor server endpoints may resume,
-  process, rerun, or edit it, or upload, rename or delete its files.
-- Do not reprocess hours, generate financial records, or send upload-completion
-  notifications. Native S2 uploads must retain their ordinary behavior.
-- CLI execution remains under the existing S1 Migration Oneoff ownership
-  boundary; its dashboard remains read-only.
+The fund ruled on 2026-12-03 that migrated S1 employer uploads become
+**ordinary, runnable S2 wizards** instead of read-only history. The earlier
+"historical, never runnable" contract below is superseded. The employer-wizard
+loader moved to logic version 2, and the file loader moved to logic version 3.
+
+### Representation contract (logic version 2)
+
+- **Type.** `sirius_smf_feed_ehrs` → `bao_monthly_hours`;
+  `sirius_smf_feed_ehrs_correction` → `bao_monthly_hours_correction`.
+- **Record id.** Stays as `s1-employer-upload-<feed nid>`, and the
+  `s1_employer_wizard` id_map entity is kept. Records written by logic version 1
+  (`data.historicalEmployerUpload` marker) are converted in place, so their ids
+  do not change. During conversion, either provenance shape identifies the
+  record. A wizard with no provenance is never adopted, even at the migrated id.
+- **Data.** `launchArguments: {year, month}` (taken from the parent's
+  `smf:ehrs` key), `s1Import` (provenance block, version 2: feed, parent and
+  employer nids, source type/status, chronology, S1 step flags), and either
+  `withholdingEnabled: true` (originals) or `correctsWizardId` (corrections).
+  No `historicalEmployerUpload` is written.
+- **Status.** S1 `complete` becomes `completed`, and S1 `draft` becomes `draft`.
+  The current step is `map` when an upload file is set, and `upload` otherwise.
+- **Correction link.** `correctsWizardId` names the one original upload
+  (a migrated `sirius_smf_feed_ehrs` wizard) among the other feeds listed by the
+  same `smf:ehrs` parent's log handler. If there are none, or more than one, it
+  is `null`, and the loader counts the case under `correctionLinks.no_original` or
+  `correctionLinks.several_originals`. On a first run the result can depend on
+  processing order, but the next run corrects it.
+- **Upload file.** The file loader attaches files as before: the feed's
+  current file is attached as **Employer Upload File**, and replaced files as
+  **Employer Upload Prior File**, each on its own wizard. Before handoff, it
+  also sets `data.uploadedFileId`, `data.fileName` and Upload → Map. It makes
+  these changes in the same transaction, and under the same
+  `wizard-attachments:<id>` lock, as the attachment. If S1 replaces the file,
+  the pointer moves to the new file, and step data prepared from the old file is
+  cleared. A current file that the Upload step would refuse (anything other
+  than CSV or XLSX/XLS) is attached but not set, and is counted in
+  `uploadPointer.file_not_runnable`, grouped by extension. A file that the
+  Upload step's parser rejects is treated the same way. When the pointer is set
+  or moved, the loader also stores the same Map metadata as the Upload step
+  (`columnCount`, `previewRows`, `totalRows`), so Map shows the file's columns
+  without a re-upload.
+- **Handoff rule.** "S2 has started" means any step progress exists, the status
+  is something other than `draft` or `completed`, or the upload pointer names a
+  file that is not an S1 file of this feed. Before handoff, the loaders own the
+  fields listed above. After handoff, the employer-wizard loader refreshes only
+  `s1Import`. If S1's employer, period, type or status changed, it reports the
+  `s2_owned_source_changed` finding (feed nid only), and staff reconcile the
+  record by hand. After handoff, the file loader still attaches files but never
+  moves the pointer, and it counts `uploadPointer.s2_owned_file_changed`.
+  Status is compared against `s1Import.handoffSourceStatus`, the S1 status
+  S2 took the record over at. That baseline is never refreshed, so the finding
+  repeats on every run (and blocks final-freeze) until it is reconciled. An
+  operator accepts the new S1 status by setting the baseline to it.
+  Verification and the id_map fingerprint cover only the fields the loader owns
+  in the record's current ownership state.
+- **Behaviour.** Migrated uploads cannot be deleted, and S1-sourced files
+  cannot be renamed or deleted. Process stays refused until the
+  `S1_MIGRATED_UPLOAD_PROCESSING_ENABLED` setting is turned on at cutover.
+  Every other step runs normally.
+- Neither loader runs upload handlers, reprocesses hours, generates financial
+  records or sends notifications. Withheld amounts are loaded by a separate
+  loader.
+- CLI execution remains within the existing S1 Migration Oneoff ownership
+  boundary.
+
+### Superseded contract (logic version 1, before 2026-12-03)
+
+Logic version 1 wrote `data.historicalEmployerUpload`, created no
+attachments or step state, and treated every migrated upload as read-only
+history that could not be resumed, processed, rerun or edited. The files
+loader attached files without changing the wizard row. These rules no longer
+apply.
 
 ## Available evidence
 

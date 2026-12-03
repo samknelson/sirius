@@ -40,6 +40,10 @@ export const KNOWN_FINDING_KINDS = [
   // in production a skipped sweep means retained rows never clean up — triage
   // it, never blanket-allow.
   "sweep_skipped_no_keep_tag_terms",
+  // employer-wizards: S1 changed a migrated upload's employer, period, type or
+  // status after S2 work started on it (handoff rule, 2026-12-03 ruling). The
+  // loader refreshes only provenance; staff reconcile the S2 record by hand.
+  "s2_owned_source_changed",
 ] as const;
 export type FindingKind = (typeof KNOWN_FINDING_KINDS)[number];
 
@@ -166,9 +170,9 @@ export const FLEET: FleetStep[] = [
     id: "employer-wizards",
     script: "load-employer-wizards.ts",
     loader: "s1-employer-wizards",
-    logicVersion: 1,
+    logicVersion: 2,
     supportsForceReconcile: true,
-    supportsAllowFindings: false,
+    supportsAllowFindings: true,
     supportsAllowRejects: true,
   },
   {
@@ -286,7 +290,7 @@ export const FLEET: FleetStep[] = [
     id: "files",
     script: "load-files.ts",
     loader: "s1-files",
-    logicVersion: 2,
+    logicVersion: 3,
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,
@@ -424,6 +428,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "deleted_in_s1",
       "source_worker_missing",
       "pending_retention",
+      "s2_owned_source_changed",
     ],
     steps: {
       files: {},
@@ -522,6 +527,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "deleted_in_s1",
       "source_worker_missing",
       "pending_retention",
+      "s2_owned_source_changed",
     ],
     steps: {
       "seed-trust-config": {},

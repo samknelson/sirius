@@ -25,12 +25,13 @@ export async function loadFileSource() {
   const feedTypes = new Map(feeds.map(f => [f.nid, text(f.fields.field_sirius_type) || "?"]));
   nodes.push(...feeds);
   // A feed has a wizard only through a non-stub employer-wizards id_map row AND
-  // a wizard row whose historical record names that same feed.
+  // a wizard row whose S1 provenance names that same feed (the current
+  // `s1Import` block, or the first loader's marker on unconverted records).
   const wizardByFeed = new Map(rows<{ s1_id: string; id: string }>(await db.execute(sql`SELECT m.s1_id,w.id
     FROM s1_staging.id_map m JOIN wizards w ON w.id=m.s2_id
     WHERE m.entity=${EMPLOYER_WIZARD_ENTITY} AND NOT m.stub AND m.loader=${EMPLOYER_WIZARD_LOADER}
-      AND w.data->'historicalEmployerUpload'->>'kind'='s1-employer-upload'
-      AND w.data->'historicalEmployerUpload'->>'feedNid'=m.s1_id::text`)).map(r => [Number(r.s1_id), r.id]));
+      AND COALESCE(w.data->'s1Import', w.data->'historicalEmployerUpload')->>'kind'='s1-employer-upload'
+      AND COALESCE(w.data->'s1Import', w.data->'historicalEmployerUpload')->>'feedNid'=m.s1_id::text`)).map(r => [Number(r.s1_id), r.id]));
   const needed = new Set<number>();
   for (const node of nodes) {
     needed.add(node.nid);

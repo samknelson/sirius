@@ -361,12 +361,14 @@ export function createWizardStorage(): WizardStorage {
               ? sql`coalesce(${entry}->>'status', '') = ''
                   AND ${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
                   AND NOT (coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults')`
+              // drizzle's and() does not parenthesize its operands: an OR
+              // here must carry its own parentheses or it escapes the id filter.
               : startPolicy === "safe-retry"
-                ? sql`coalesce(${entry}->>'status', '') = ''
-                    OR ${entry}->>'status' IN ('failed', 'completed')`
+                ? sql`(coalesce(${entry}->>'status', '') = ''
+                    OR ${entry}->>'status' IN ('failed', 'completed'))`
                 : startPolicy === "validation-lease"
-                  ? sql`coalesce(${entry}->>'status', '') <> 'in_progress'
-                      OR coalesce((${entry}->>'heartbeatAt')::timestamptz < now() - interval '2 minutes', true)`
+                  ? sql`(coalesce(${entry}->>'status', '') <> 'in_progress'
+                      OR coalesce((${entry}->>'heartbeatAt')::timestamptz < now() - interval '2 minutes', true))`
                   : sql`coalesce(${entry}->>'status', '') = ''`
             : sql`${entry}->>'runId' = ${runId} AND ${entry}->>'status' = 'in_progress'`
         )).returning();

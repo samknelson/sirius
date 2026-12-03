@@ -37,6 +37,7 @@
 - [Core migrations vs optional components](core-migrations-optional-components.md) — core migrations must tolerate optional-component tables (enabledByDefault:false) being absent, or the startup runner stops on first failure and the drift gate blocks boot.
 - EBS deferred events — [at-most-once delivery](ebs-claim-before-emit.md) (claim the status row before emit), [scheduled reminders](ebs-scheduled-reminder-pattern.md) (denorm scheduler + anchor in the entity id), [self-notification opt-out](event-notifier-notify-self.md) (pump reminders need notifySelf:true).
 - [Denorm verify script circular import](denorm-verify-script-circular-import.md) — a standalone tsx script importing the denorm barrel crashes (PluginRegistry init); import the plugin file + backfill/recompute modules directly.
+- [Drizzle and() + raw OR](drizzle-and-raw-or.md) — and() does not parenthesize raw sql; an unwrapped OR escapes the id filter.
 - Drizzle hazards — [push rename/name constraints](db-push-interactive-rename-hazard.md) (never --force; >63-char names churn) plus [unique constraints vs indexes](drizzle-unique-constraint-vs-index.md), [.notNull autogen](drizzle-notnull-breaks-autogen.md), [raw ANY arrays](drizzle-raw-sql-any-array.md), and [qualified select lists](drizzle-select-list-unqualified-columns.md).
 - [ECS DATABASE_URL/SESSION_SECRET gap](ecs-database-url-secrets-gap.md) — Terraform task def gives DB parts not DATABASE_URL/SESSION_SECRET; assemble URL in code pre-app-init, gate a stable session fallback behind ALLOW_INSECURE_SESSION_SECRET.
 - Production-only runtime hazards — [esbuild barrel cycle](esbuild-barrel-init-cycle.md) needs direct leaf imports; [pg URL ssl override](pg-connectionstring-ssl-override.md) needs ssl params stripped.
@@ -93,7 +94,7 @@
 - [Entity-files adapter fork extension](entity-files-adapter-fork-extension.md) — BAO DC/case documents retain adapter-backed lifecycle semantics while upstream uses shared entity_files.
 - [Notifier postal templates](notifier-postal-template-channel.md) — postal is a first-class token-template channel; preserve its HTML letter wrapping when adopting shared delivery shaping.
 - S1 — [loader mechanics](s1-loader-run-order.md), [SID authority](s1-sirius-id-authority.md), [monthly corrections](bao-monthly-corrections.md) (own type; status reads monthly only).
-- [Migrated S1 uploads](s1-migrated-uploads.md) — runnable, undeletable, Process-gated until cutover; first-loader records still need marker fallback.
+- [Migrated S1 uploads](s1-migrated-uploads.md) — runnable, undeletable, Process-gated until cutover; loaders own them only until S2 starts (handoff rule).
 - [Address parsing evidence](address-parsing-evidence.md) — comma count does not prove a second line; separate state/ZIP segments and building-only vendor answers need independent locality evidence.
 - [EDLS schedule answer authority](edls-schedule-answer-authority.md) — an AAT bearer link intentionally authorizes its worker’s final EDLS accept/decline response; legacy schedule links remain read-only.
 - [Permission registry vs role tables](permission-registry-vs-role-tables.md) — getRolePermissions drops keys an uninitialized registry doesn't know (empty pre-app-init); ask getRolesWithPermission for authority questions.

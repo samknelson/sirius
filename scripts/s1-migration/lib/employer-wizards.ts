@@ -1,4 +1,4 @@
-import type { LegacyS1EmployerUploadMarker as HistoricalEmployerUpload } from "../../../shared/s1-imported-upload";
+import { CORRECTION_UPLOAD_TYPE, type S1ImportedUpload } from "../../../shared/s1-imported-upload";
 
 export const EMPLOYER_WIZARD_LOADER = "s1-employer-wizards";
 export const EMPLOYER_WIZARD_ENTITY = "s1_employer_wizard";
@@ -40,10 +40,29 @@ export function indexUploadParents(parents: SourceUploadNode[]): Map<number, Sou
   return index;
 }
 
+export const ORIGINAL_SOURCE_TYPE = "sirius_smf_feed_ehrs";
+export const CORRECTION_SOURCE_TYPE = "sirius_smf_feed_ehrs_correction";
+
+/** One staged S1 employer upload, resolved into what the loader writes. */
+export interface ResolvedUpload {
+  /** Loader-owned provenance block, `data.s1Import` (version 2). */
+  s1Import: S1ImportedUpload;
+  year: number;
+  month: number;
+  /** Correction feeds become correction wizards; everything else monthly. */
+  wizardType: "bao_monthly_hours" | typeof CORRECTION_UPLOAD_TYPE;
+  /**
+   * Corrections only: every other feed the same smf:ehrs parent lists. The
+   * reconciler links the correction to the ONE of these that is an original
+   * upload with a wizard; zero or several leave `correctsWizardId` null.
+   */
+  siblingFeedNids: number[];
+}
+
 export type SourceResolution =
   | { kind: "out_of_scope" }
   | { kind: "reject"; reason: string }
-  | { kind: "resolved"; history: HistoricalEmployerUpload };
+  | { kind: "resolved"; upload: ResolvedUpload };
 
 export function resolveUpload(
   feed: SourceUploadNode,
@@ -93,10 +112,18 @@ export function resolveUpload(
   }
   const flag = (step: string): boolean | null =>
     typeof root?.steps?.[step]?.complete === "boolean" ? root.steps[step].complete : null;
-  return { kind: "resolved", history: {
-    kind: "s1-employer-upload", version: 1, feedNid: feed.nid, parentNid: parent.nid,
-    employerNid, sourceType: type, sourceStatus: status,
-    createdEpoch: feed.created!, changedEpoch: feed.changed, year, month,
-    postComplete: flag("post"), reviewComplete: flag("review"), fileAvailable: false,
+  const correction = type === CORRECTION_SOURCE_TYPE;
+  return { kind: "resolved", upload: {
+    s1Import: {
+      kind: "s1-employer-upload", version: 2, feedNid: feed.nid, parentNid: parent.nid,
+      employerNid, sourceType: type, sourceStatus: status,
+      createdEpoch: feed.created!, changedEpoch: feed.changed,
+      postComplete: flag("post"), reviewComplete: flag("review"),
+    },
+    year, month,
+    wizardType: correction ? CORRECTION_UPLOAD_TYPE : "bao_monthly_hours",
+    siblingFeedNids: correction
+      ? [...new Set(handlers as number[])].filter(nid => nid !== feed.nid && nid !== employerNid).sort((a, b) => a - b)
+      : [],
   } };
 }

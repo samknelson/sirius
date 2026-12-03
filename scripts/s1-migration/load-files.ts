@@ -27,11 +27,12 @@ import { ensureFileTypes } from "./lib/file-options";
 import { LocalArchive, S3Archive, archiveKey } from "./lib/file-archive";
 import { D7_CATEGORIES, feedSourceKind, type Candidate, type FileContext } from "./lib/file-candidates";
 import { s1ImportedUpload } from "../../shared/s1-imported-upload";
+import { emptyUploadPointerCounts, isRunnableUploadMime, setMigratedUploadPointer } from "./lib/upload-pointer";
 import { makeProgressLogger } from "./lib/progress";
 import { fileLoaderLock } from "./lib/file-loader-lock";
 
 const LOADER = "s1-files";
-const LOGIC_VERSION = 2;
+const LOGIC_VERSION = 3;
 const contexts: FileContext[] = ["worker", "employer", "ledger_payment", "wizard"];
 const loaderLock = fileLoaderLock(pool);
 function parseArgs(argv: string[]) {
@@ -140,6 +141,21 @@ async function main() {
   // xact lock is held until that transaction ends.
   const withWizardLock = <T>(context: string | null | undefined, id: string, fn: () => Promise<T>) =>
     context === "wizard" ? storage.advisoryLock.withTransactionLock(`wizard-attachments:${id}`, fn) : fn();
+  // Upload pointer of migrated employer uploads (counts, extensions and outcomes only).
+  const pointer = emptyUploadPointerCounts();
+  const isUploadFile = (c: Candidate) => c.context === "wizard" && c.typeKey === "employer-upload-file" && c.feedRole === "current";
+  // Map metadata is parsed from the bytes just uploaded, else from the S2 copy
+  // (only when a pointer is first set or moved, or was set without it).
+  const ensurePointer = (c: Candidate, fileId: string, fileName: string, mimeType: string, created: boolean, bytes?: Buffer) =>
+    setMigratedUploadPointer({ wizardId: c.ownerId!, feedNid: c.feedNid!, fileId, fileName, mimeType, created,
+      readBytes: async () => {
+        if (bytes) return bytes;
+        const file = await storage.files.getById(fileId);
+        if (!file) throw new Error("file_row_missing");
+        return fileSystemService.download(file.fileSystemId, file.storagePath);
+      } }, pointer);
+  const pointerInOwnTransaction = (c: Candidate, fileId: string, fileName: string, mime: string) =>
+    scope(() => runInTransaction(() => withWizardLock(c.context, c.ownerId!, () => ensurePointer(c, fileId, fileName, mime, false))));
   const remove = async (target: Target) => {
     if (target.attachment_id && target.context_id && target.entity_id) await scope(() =>
       withWizardLock(target.context_id, target.entity_id!, () =>
@@ -173,6 +189,10 @@ async function main() {
       const config = configs.get(c.context)!;
       if (c.context === "wizard") { const ext = extensionOf(raw.filename); wizardExtensionCounts[ext] = (wizardExtensionCounts[ext] ?? 0) + 1; }
       if (!isExtensionAllowed(raw.filename, config.allowed)) { reject("extension_disallowed", c); continue; }
+      if (args.dry && isUploadFile(c) && !isRunnableUploadMime(raw.filemime)) {
+        const ext = extensionOf(raw.filename);
+        pointer.file_not_runnable[ext] = (pointer.file_not_runnable[ext] ?? 0) + 1;
+      }
       const name = (c.title || raw.filename).slice(0, 255);
       const data = c.context === "wizard" ? { s1Fid: c.fid, s1SourceNid: c.sourceNid, s1FeedNid: c.feedNid,
         s1Role: c.feedRole, ...(c.feedRole === "prior" ? { s1LogCategory: c.category } : {}), s1SourceType: c.feedType }
@@ -216,6 +236,10 @@ async function main() {
       if (target && target.status === "live" && target.file_context === `entity-files:${c.context}` &&
           target.file_owner_id === c.ownerId && !moved && mapping?.consumedFingerprint === fp &&
           mapping.logicVersion === LOGIC_VERSION && !args.force && !args.dry) {
+        if (isUploadFile(c)) {
+          try { await pointerInOwnTransaction(c, target.file_id, raw.filename, raw.filemime.toLowerCase()); }
+          catch { reject("upload_pointer_failed", c); continue; }
+        }
         summary.unchanged++; continue;
       }
       let expectedSize: number | undefined;
@@ -274,6 +298,7 @@ async function main() {
             // not pg's session-local now() default. Epoch is an instant.
             await getClient().execute(sql`UPDATE files SET uploaded_at=to_timestamp(${raw.timestamp}) AT TIME ZONE 'UTC' WHERE id=${record.file.id}`);
             await storage.entityFiles.update(c.context!, c.ownerId!, record.id, { data });
+            if (isUploadFile(c)) await ensurePointer(c, record.file.id, raw.filename, raw.filemime.toLowerCase(), true, bytes);
             return record;
           })));
           target = { file_id: created.file.id, attachment_id: created.id, context_id: c.context, entity_id: c.ownerId, fid: String(c.fid) };
@@ -305,9 +330,13 @@ async function main() {
               });
               if (!dateMatches) await getClient().execute(sql`UPDATE files SET uploaded_at =
                 to_timestamp(${raw.timestamp}) AT TIME ZONE 'UTC' WHERE id=${previous.file.id}`);
+              if (isUploadFile(c)) await ensurePointer(c, previous.file.id, raw.filename, raw.filemime.toLowerCase(), false);
             })));
             summary.updated++; totals.metadataUpdates++;
-          } else summary.unchanged++;
+          } else {
+            if (isUploadFile(c)) await pointerInOwnTransaction(c, previous.file.id, raw.filename, raw.filemime.toLowerCase());
+            summary.unchanged++;
+          }
         } catch { reject("update_failed", c); continue; }
       }
       try {
@@ -347,7 +376,7 @@ async function main() {
     findings, allowedFindings: args.findings,
     detail: { ...totals, fileTypesToCreate, contextCounts, typeCounts, categoryCounts,
       archive_only_feed_no_wizard: { total: Object.values(archiveOnlyFeedNoWizard).reduce((a, b) => a + b, 0), byFeedType: archiveOnlyFeedNoWizard },
-      same_file_on_wizard: sameFileOnWizard, bytesToCopy, wizardExtensionCounts, wizardBySource, missingFiles: missing, rejectSamples: rejects.samples } });
+      same_file_on_wizard: sameFileOnWizard, uploadPointer: pointer, bytesToCopy, wizardExtensionCounts, wizardBySource, missingFiles: missing, rejectSamples: rejects.samples } });
   emitLoaderResult(result);
   if (args.missingList) await writeFile(args.missingList, JSON.stringify(missing), { mode: 0o600 });
   if (!args.dry) await recordRun(start, { loader: LOADER }, result as unknown as Record<string, unknown>);

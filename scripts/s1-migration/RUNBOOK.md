@@ -10,7 +10,21 @@ Prerequisites: a complete raw-file inventory from `stage.ts`, existing owner
 mappings, verified maintenance mode, `TZ=America/Los_Angeles`, enabled ledger,
 and usable private worker/employer/ledger_payment/wizard file areas (Entity
 Files config). The `wizard` area is new with loader logic version 2: without a
-usable private `wizard` area the loader exits before any write. Scripts use only
+usable private `wizard` area the loader exits before any write.
+
+**Logic version 3: upload pointer.** Before handoff (see the employer-wizard
+section below), the loader sets the migrated wizard's `uploadedFileId`,
+`fileName` and Upload → Map in the same transaction, and under the same
+`wizard-attachments:<id>` lock, as the feed's current-file attachment. When S1
+replaces the file, the pointer moves, and step data prepared from the old file
+is cleared. After handoff, the pointer never moves, and the loader counts
+`uploadPointer.s2_owned_file_changed`. A current file that the Upload step would
+refuse (anything other than CSV or XLSX/XLS) is attached but not set, and is
+counted in `uploadPointer.file_not_runnable`, grouped by extension. A file
+that the Upload step's parser rejects is treated the same way. Setting or moving
+the pointer also stores the Upload step's Map metadata (`columnCount`,
+`previewRows`, `totalRows`), parsed from the file bytes. Counts appear
+under `detail.uploadPointer`. Scripts use only
 the task's filesystem environment, not app environment overrides. The archive
 must not be configured in `FILESYSTEMS`.
 
@@ -172,7 +186,35 @@ changes or whose relationships become unresolved also blocks. The loader
 verifies every destination instead of trusting a fingerprint fast path.
 New attempts remain separate even in the same employer/month. It never invokes
 upload handlers, creates files, changes hours/financials, or emits completion
-notifications. Write-run standard envelopes appear in existing run monitoring.
+notifications.
+
+**Logic version 2 (fund ruling 2026-12-03): runnable uploads.** The loader
+writes ordinary `bao_monthly_hours` / `bao_monthly_hours_correction` wizards
+(`launchArguments`, `s1Import` v2, `withholdingEnabled` on originals,
+`correctsWizardId` on corrections). It converts logic-version-1 records
+(`historicalEmployerUpload`) in place, keeping their ids. S1 `complete` becomes
+`completed`, and S1 `draft` becomes `draft`. A correction links to the one
+original that its `smf:ehrs` parent also handles. Otherwise `correctsWizardId`
+is null, and the case is counted in `detail.correctionLinks`
+(`no_original` / `several_originals`). The first run can depend on processing
+order, and the next run corrects it.
+
+*Handoff rule.* When a record has any step progress, a status other than
+draft/completed, or an upload pointer that is not one of its feed's S1 files, S2
+owns it. From then on, the loader refreshes only `s1Import`, and verification
+and the fingerprint cover only that block. If S1's employer, period, type or
+status changed, the loader reports the `s2_owned_source_changed` finding (feed
+nid only). Both fleet profiles allow it daily, and final-freeze blocks on it.
+Status is compared against `s1Import.handoffSourceStatus` (the S1 status at
+handoff), not against the previous refresh. As a result, the finding repeats on
+every run until it is reconciled. After staff reconcile the record by hand, an
+operator accepts the new S1 status by setting that baseline to it, for example
+`UPDATE wizards SET data = jsonb_set(data, '{s1Import,handoffSourceStatus}', '"complete"') WHERE id = 's1-employer-upload-<nid>'`.
+
+*Cutover setting.* Migrated uploads cannot be deleted, and S1-sourced files
+cannot be renamed or deleted. Process stays refused until
+`S1_MIGRATED_UPLOAD_PROCESSING_ENABLED` is turned on at cutover; every other
+step already runs. Write-run standard envelopes appear in existing run monitoring.
 
 **Known unresolved extra anomaly:** Q12 found one feed with source type
 `complete`, outside the 4,316 correctly typed candidates. This becomes

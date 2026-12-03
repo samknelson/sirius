@@ -306,33 +306,66 @@ try {
   r = await run(["--allow-findings", `${allowed},sweep_over_limit`]); assert.equal(r.summary.deleted, 51);
   assert.equal(await readFile(`${root}/archive/private/CANARY_URI_100`, "utf8"), "synthetic");
   assert.equal((await q("SELECT count(*)::int AS n FROM winston_logs WHERE message LIKE '%CANARY_%' OR meta::text LIKE '%CANARY_%'")).rows[0].n, 0);
-  // Employer upload files attach to existing historical wizards (original and
-  // its correction under one parent), read-only and without touching wizards.
+  // Employer uploads (logic v2): one month with an original and its correction.
+  // The employer-wizard loader converts 3000 from the first loader's shape in
+  // place and creates the correction 3001 linked to it; the file loader then
+  // attaches both S1 files and sets each as the wizard's upload.
+  const runEmployerWizards = async (args = [], exit = 0) => {
+    const resultPath = `${root}/employer-wizards.json`;
+    await rm(resultPath, { force: true });
+    const r = spawnSync("node", ["--import", "tsx", "scripts/s1-migration/load-employer-wizards.ts", ...args],
+      { env: { ...env, S1_RESULT_JSON_PATH: resultPath }, encoding: "utf8", timeout: 180000, maxBuffer: 10 * 1024 * 1024 });
+    const output = `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
+    if (r.status !== exit) throw new Error(`employer-wizard loader expected ${exit}, got ${r.status}\n${output}`);
+    checks++;
+    return JSON.parse(await readFile(resultPath, "utf8"));
+  };
   const history = (feedNid, sourceType) => JSON.stringify({ historicalEmployerUpload: { kind: "s1-employer-upload",
     version: 1, feedNid, parentNid: 3900, employerNid: 2, sourceType, sourceStatus: "complete", createdEpoch: 1600000000,
     changedEpoch: null, year: 2020, month: 9, postComplete: true, reviewComplete: true, fileAvailable: false } });
+  await q("INSERT INTO s1_staging.records(bundle,nid,fields) VALUES('grievance_shop',2,'{}') ON CONFLICT DO NOTHING");
+  await q("INSERT INTO s1_staging.records(bundle,nid,fields) VALUES('sirius_log',3900,$1::jsonb)", [JSON.stringify({
+    field_sirius_category: "smf:ehrs", field_sirius_notes: "2/2020/9", field_sirius_log_handler: [2, 3000, 3001] })]);
+  const feedNode = (nid, type, fid, json = "CANARY_FEED_PAYLOAD_NOT_READ") => q(`INSERT INTO s1_staging.records(bundle,nid,created,fields)
+    VALUES('sirius_feed',$1,1600000000,$2::jsonb)`, [nid, JSON.stringify({ field_sirius_type: type,
+      field_sirius_feed_status: "complete", field_sirius_attachments: [{ fid }], field_sirius_json: json })]);
+  await feedNode(3000, "sirius_smf_feed_ehrs", 300, "{}");
+  await feedNode(3001, "sirius_smf_feed_ehrs_correction", 301, "{}");
   await q(`INSERT INTO wizards(id,type,status,entity_id,data) VALUES
-    ('s1-employer-upload-3000','bao_monthly_hours','completed','employer-a',$1::jsonb),
-    ('s1-employer-upload-3001','bao_monthly_hours','completed','employer-a',$2::jsonb),
-    ('s1-employer-upload-3002','bao_monthly_hours','completed','employer-a',$3::jsonb)`,
-    [history(3000, "sirius_smf_feed_ehrs"), history(3001, "sirius_smf_feed_ehrs_correction"), history(9999, "sirius_smf_feed_ehrs")]);
-  // 3002's id_map row points at a wizard naming another feed: no wizard. 3003 has no id_map row.
+    ('s1-employer-upload-3000','bao_monthly_hours','completed','employer-a',$1::jsonb)`, [history(3000, "sirius_smf_feed_ehrs")]);
   await q(`INSERT INTO s1_staging.id_map(entity,s1_id,s2_id,stub,loader) VALUES
-    ('s1_employer_wizard',3000,'s1-employer-upload-3000',false,'s1-employer-wizards'),
-    ('s1_employer_wizard',3001,'s1-employer-upload-3001',false,'s1-employer-wizards'),
+    ('s1_employer_wizard',3000,'s1-employer-upload-3000',false,'s1-employer-wizards')`);
+  r = await runEmployerWizards();
+  assert.deepEqual([r.summary.created, r.summary.updated, r.verify.failures], [1, 1, 0]);
+  assert.deepEqual(r.detail.correctionLinks, { linked: 1, no_original: 0, several_originals: 0 });
+  const wizardRow = async id => (await q(`SELECT w.type,w.status,w.current_step,w.data,wm.year,wm.month FROM wizards w
+    LEFT JOIN wizard_employer_monthly wm ON wm.wizard_id=w.id WHERE w.id=$1`, [id])).rows[0];
+  let original = await wizardRow("s1-employer-upload-3000");
+  let correction = await wizardRow("s1-employer-upload-3001");
+  assert.equal(original.data.historicalEmployerUpload, undefined);
+  assert.deepEqual([original.type, original.status, original.current_step, original.year, original.month,
+    original.data.s1Import.version, original.data.withholdingEnabled], ["bao_monthly_hours", "completed", "upload", 2020, 9, 2, true]);
+  assert.deepEqual([correction.type, correction.status, correction.current_step, correction.data.correctsWizardId],
+    ["bao_monthly_hours_correction", "completed", "upload", "s1-employer-upload-3000"]);
+  r = await runEmployerWizards(); assert.equal(r.summary.unchanged, 2);
+  // Traps for the file loader: 3002's id_map row points at a wizard naming
+  // another feed (no wizard); 3003 has no id_map row.
+  await q(`INSERT INTO wizards(id,type,status,entity_id,data) VALUES
+    ('s1-employer-upload-3002','bao_monthly_hours','completed','employer-a',$1::jsonb)`, [history(9999, "sirius_smf_feed_ehrs")]);
+  await q(`INSERT INTO s1_staging.id_map(entity,s1_id,s2_id,stub,loader) VALUES
     ('s1_employer_wizard',3002,'s1-employer-upload-3002',false,'s1-employer-wizards')`);
-  const rawFile = async (fid) => {
+  // The two upload files are real CSVs so both records can run to Preview.
+  const csv = "ssn,firstName,lastName,dateOfBirth,employmentStatus,numberOfHours,phoneNumber,addressLine1,city,state,postalCode\n" +
+    "700-62-0001,Synthetic,Fixture,1985-06-08,Active,120,5550100,1 Test Street,Test City,MN,55401\n";
+  const rawFile = async (fid, mime = "text/csv", ext = "csv") => {
+    const body = fid === 300 || fid === 301 ? csv : "synthetic";
     await q(`INSERT INTO s1_staging.raw_file_managed(fid,uid,filename,uri,filemime,filesize,status,timestamp,content_hash)
-      VALUES($1,8,'CANARY_FILENAME_UPLOAD.csv',$2,'text/csv',9,1,1600000000,$3)`, [fid, `private://CANARY_URI_${fid}`, `hash-${fid}`]);
-    await writeFile(`${root}/archive/private/CANARY_URI_${fid}`, "synthetic");
+      VALUES($1,8,$2,$3,$4,$5,1,1600000000,$6)`, [fid, `CANARY_FILENAME_UPLOAD.${ext}`, `private://CANARY_URI_${fid}`, mime, Buffer.byteLength(body), `hash-${fid}`]);
+    await writeFile(`${root}/archive/private/CANARY_URI_${fid}`, body);
   };
-  for (const fid of [300, 301, 302, 303, 310, 311, 312, 320]) await rawFile(fid);
+  for (const fid of [300, 301, 302, 303, 310, 311, 312, 320, 321]) await rawFile(fid);
+  await rawFile(330, "application/pdf", "pdf");
   await q("UPDATE s1_staging.file_inventory_evidence SET row_count=(SELECT count(*) FROM s1_staging.raw_file_managed)");
-  const feedNode = (nid, type, fid) => q("INSERT INTO s1_staging.records(bundle,nid,fields) VALUES('sirius_feed',$1,$2::jsonb)",
-    [nid, JSON.stringify({ field_sirius_type: type, field_sirius_attachments: [{ fid }],
-      field_sirius_json: "CANARY_FEED_PAYLOAD_NOT_READ" })]);
-  await feedNode(3000, "sirius_smf_feed_ehrs", 300);
-  await feedNode(3001, "sirius_smf_feed_ehrs_correction", 301);
   await feedNode(3002, "sirius_smf_feed_ehrs", 302);
   await feedNode(3003, "complete", 303);
   const feedLogNode = (nid, category, handler, fid) => q("INSERT INTO s1_staging.records(bundle,nid,fields) VALUES('sirius_log',$1,$2::jsonb)",
@@ -356,15 +389,13 @@ try {
   assert.equal(r.detail.same_file_on_wizard, 1);
   assert.deepEqual(r.detail.archive_only_feed_no_wizard, { total: 2, byFeedType: { sirius_smf_feed_ehrs: 1, complete: 1 } });
   assert.deepEqual(r.detail.wizardExtensionCounts, { csv: 4 });
-  assert.equal(r.detail.bytesToCopy.wizard, 36);
-  assert.deepEqual(r.detail.wizardBySource, {
-    original: { files: 2, typeCounts: { "employer-upload-file": 1, "employer-upload-prior-file": 1 }, bytesToCopy: 18 },
-    correction: { files: 2, typeCounts: { "employer-upload-file": 1, "employer-upload-prior-file": 1 }, bytesToCopy: 18 },
-  });
+  assert.deepEqual(r.detail.uploadPointer.file_not_runnable, {});
+  assert.equal(await wizardRows(), wizardsBefore);
   assert.equal(r.rejectGate.counts.duplicate_fid, undefined);
   r = await run();
   assert.equal(r.summary.created, 4); assert.equal(r.verify.failures, 0);
-  const attached = async () => (await q(`SELECT e.id,e.entity_id,e.data,t.name AS type,f.entity_type,f.uploaded_at,f.file_name
+  assert.equal(r.detail.uploadPointer.set, 2);
+  const attached = async () => (await q(`SELECT e.id,e.entity_id,e.file_id,e.data,t.name AS type,f.entity_type,f.uploaded_at,f.file_name
     FROM entity_files e JOIN files f ON f.id=e.file_id LEFT JOIN options_file_type t ON t.id=e.type_id
     WHERE e.context_id='wizard' ORDER BY (e.data->>'s1Fid')::int`)).rows;
   let rows = await attached();
@@ -380,22 +411,69 @@ try {
     assert.equal(x.entity_type, "entity-files:wizard");
     assert.equal(new Date(x.uploaded_at).getTime(), 1600000000 * 1000);
   }
-  assert.equal(await wizardRows(), wizardsBefore);
+  // Each record's upload is its S1 current file, and it opens at Map.
+  const pointerOf = async id => { const w = await wizardRow(id); return [w.data.uploadedFileId, w.data.fileName, w.current_step]; };
+  assert.deepEqual(await pointerOf("s1-employer-upload-3000"), [rows[0].file_id, "CANARY_FILENAME_UPLOAD.csv", "map"]);
+  assert.equal((await wizardRow("s1-employer-upload-3000")).data.columnCount, 11);
+  assert.deepEqual(await pointerOf("s1-employer-upload-3001"), [rows[1].file_id, "CANARY_FILENAME_UPLOAD.csv", "map"]);
+  assert.equal((await wizardRow("s1-employer-upload-3002")).data.uploadedFileId, undefined);
+  // The employer-wizard loader agrees: pointer kept, nothing to change.
+  r = await runEmployerWizards([], 1);
+  assert.equal(r.summary.unchanged, 2);
   command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-fixture.ts", "wizard-access"]);
   r = await run();
   assert.equal(r.summary.created + r.summary.updated + r.summary.deleted, 0);
   assert.equal(r.detail.archiveGets, 0);
-  // S1 replaces the feed's file: the old fid now survives only on its feed:prior log.
+  assert.equal(r.detail.uploadPointer.already, 2);
+  // S1 replaces the original's file: the old fid now survives only on its
+  // feed:prior log, and the upload pointer moves to the new current file.
   await q(`UPDATE s1_staging.records SET fields=jsonb_set(fields,'{field_sirius_attachments}','[{"fid":320}]') WHERE nid=3000`);
   r = await run();
   assert.equal(r.summary.created, 1); assert.equal(r.summary.updated, 1); assert.equal(r.detail.archiveGets, 1);
+  assert.equal(r.detail.uploadPointer.moved, 1);
   const moved = (await attached()).find(x => x.data.s1Fid === 300);
   assert.equal(moved.id, rows[0].id);
   assert.deepEqual([moved.entity_id, moved.type, moved.data.s1Role, moved.data.s1SourceNid],
     ["s1-employer-upload-3000", "Employer Upload Prior File", "prior", 3101]);
-  assert.equal((await attached()).find(x => x.data.s1Fid === 320).data.s1Role, "current");
-  assert.equal(await wizardRows(), wizardsBefore);
+  const current320 = (await attached()).find(x => x.data.s1Fid === 320);
+  assert.equal(current320.data.s1Role, "current");
+  assert.deepEqual(await pointerOf("s1-employer-upload-3000"), [current320.file_id, "CANARY_FILENAME_UPLOAD.csv", "map"]);
   r = await run(); assert.equal(r.summary.created + r.summary.updated + r.summary.deleted, 0);
+  // Put 300 back as the original's upload, then run both records Map → Preview.
+  await q(`UPDATE s1_staging.records SET fields=jsonb_set(fields,'{field_sirius_attachments}','[{"fid":300}]') WHERE nid=3000`);
+  r = await run(); assert.equal(r.verify.failures, 0);
+  assert.equal((await pointerOf("s1-employer-upload-3000"))[0], (await attached()).find(x => x.data.s1Fid === 300).file_id);
+  await q("INSERT INTO options_employment_status(name,code,employed) VALUES ('Active','active',true)");
+  await q("INSERT INTO options_worker_ws(name) VALUES ('Active')");
+  command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-fixture.ts", "wizard-preview",
+    "s1-employer-upload-3000", "s1-employer-upload-3001"]);
+  // Work has started on both: the file loader never moves either pointer again.
+  const startedPointers = [await pointerOf("s1-employer-upload-3000"), await pointerOf("s1-employer-upload-3001")];
+  await q(`UPDATE s1_staging.records SET fields=jsonb_set(fields,'{field_sirius_attachments}','[{"fid":321}]') WHERE nid=3000`);
+  r = await run();
+  assert.equal(r.detail.uploadPointer.s2_owned_file_changed, 1);
+  assert.deepEqual([await pointerOf("s1-employer-upload-3000"), await pointerOf("s1-employer-upload-3001")], startedPointers);
+  // S1 changes the correction's status after handoff: provenance refreshed, finding raised, nothing else.
+  await q(`UPDATE s1_staging.records SET fields=fields||'{"field_sirius_feed_status":"draft"}'::jsonb WHERE nid=3001`);
+  r = await runEmployerWizards([], 1);
+  assert.deepEqual(r.findings.map(f => [f.kind, f.s1Id]), [["s2_owned_source_changed", 3001]]);
+  correction = await wizardRow("s1-employer-upload-3001");
+  assert.deepEqual([correction.status, correction.data.s1Import.sourceStatus], ["completed", "draft"]);
+  // The finding repeats until reconciled; an operator accepts the new S1 status
+  // by moving the handoff baseline, after which it stops.
+  r = await runEmployerWizards([], 1);
+  assert.deepEqual(r.findings.map(f => [f.kind, f.s1Id]), [["s2_owned_source_changed", 3001]]);
+  await q(`UPDATE wizards SET data=jsonb_set(data,'{s1Import,handoffSourceStatus}','"draft"') WHERE id='s1-employer-upload-3001'`);
+  r = await runEmployerWizards([], 1);
+  assert.deepEqual(r.findings.filter(f => f.kind === "s2_owned_source_changed"), []);
+  // A non-runnable S1 file is attached to a pre-handoff record but never set.
+  await q(`UPDATE wizards SET data=data-'progress'-'columnMapping'-'validationResults'-'verifyNewWorkers'-'previewResults', current_step='map'
+    WHERE id='s1-employer-upload-3001'`);
+  await q(`UPDATE s1_staging.records SET fields=jsonb_set(fields,'{field_sirius_attachments}','[{"fid":330}]') WHERE nid=3001`);
+  r = await run();
+  assert.deepEqual(r.detail.uploadPointer.file_not_runnable, { pdf: 1 });
+  correction = await wizardRow("s1-employer-upload-3001");
+  assert.deepEqual([correction.data.uploadedFileId, correction.current_step], [undefined, "upload"]);
   console.log("Starting 15-minute lock heartbeat acceptance test; backend termination and recovery passed.");
   r = await run(["--dry-run"], 0, "loader-lock-longevity");
   assert.equal(r.verify.failures, 0);

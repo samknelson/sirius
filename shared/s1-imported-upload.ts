@@ -37,6 +37,13 @@ export interface S1ImportedUpload {
   changedEpoch: number | null;
   postComplete: boolean | null;
   reviewComplete: boolean | null;
+  /**
+   * After handoff to S2 only: the S1 status S2 took the record over at (the
+   * accepted baseline). While S1's current status differs, the loader keeps
+   * reporting `s2_owned_source_changed`; refreshing `sourceStatus` never
+   * clears it. Operators accept a new S1 status by updating this baseline.
+   */
+  handoffSourceStatus?: "complete" | "draft";
   /** Present only on records still in the first loader's shape. */
   year?: number;
   month?: number;
