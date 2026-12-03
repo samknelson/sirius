@@ -35,6 +35,57 @@ import {
 
 const plugins = registeredEdiPlugins();
 
+describe("Dentwell carrier gender contract", () => {
+  const plugin = plugins.find(p => p.id === "sitespecific-smf-dentwell")!;
+  const cases = [
+    ["M", "M"], ["F", "F"], ["NB", "U"], ["UK", "U"], ["OTHER", "U"],
+    [null, "U"], ["", "U"], [" \t\r\n ", "U"], [undefined, "U"],
+  ] as const;
+
+  for (const [index, [code, expected]] of cases.entries()) {
+    it(`uses each member's own gender for ${JSON.stringify(code)} in preview and encoded CSV`, async () => {
+      // Rotate dependent inputs so a subscriber fallback cannot pass.
+      const [depCode, depExpected] = cases[(index + 1) % cases.length];
+      const subscriber = Object.freeze({
+        contactId: "sub-contact", ssn: "123456789", givenName: "Sub",
+        familyName: "Fixture", birthDate: "1980-01-01", genderCode: code,
+      });
+      const dependent = Object.freeze({
+        ...subscriber, contactId: "dep-contact", genderCode: depCode,
+        depWmbId: "dep-wmb", depWorkerId: "dep-worker", sourceRelationId: "rel",
+        relationId: "rel", subscriberWorkerId: "sub-worker", relationSiriusId: "SP",
+        benefitId: "benefit", year: 2026, month: 10,
+      });
+      const wmb = {
+        id: "wmb", workerId: "sub-worker", benefitId: "benefit",
+        employerId: "employer", sourceRelationId: null, year: 2026, month: 10,
+      };
+      const fixture = ediReadFixture([
+        [wmb], [{ id: "benefit", siriusId: "LADC" }], [dependent],
+        [
+          segmentStartRow(wmb, { restart: 10 }),
+          segmentStartRow({ ...wmb, id: "dep-wmb", workerId: "dep-worker" }, { restart: 10 }),
+        ],
+        [subscriber], [], [], [], [],
+      ]);
+      const rows = await plugin.processBatch(["wmb"], fixture.ctx);
+      fixture.assertReadsConsumed();
+      expect(rows.map(r => r.memberType)).toEqual(["SUB", "DEP"]);
+      const previewGender = plugin.getColumns().find(c => c.header === "Gender")!.id;
+      const genderIndex = LEGACY_CSV_LAYOUTS[plugin.id].columns.indexOf("Gender");
+      expect(genderIndex).toBe(17);
+      for (const [i, gender] of [expected, depExpected].entries()) {
+        expect(rows[i][previewGender]).toBe(gender);
+        const cells = parse(plugin.encodeRow(rows[i], fixture.ctx))[0] as string[];
+        expect(cells).toHaveLength(19);
+        expect(cells[genderIndex]).toBe(gender);
+      }
+      expect(subscriber.genderCode).toBe(code);
+      expect(dependent.genderCode).toBe(depCode);
+    });
+  }
+});
+
 describe("EDI-only personal field casing through every registered feed", () => {
   for (const plugin of plugins) {
     for (const blank of [null, ""] as const) {

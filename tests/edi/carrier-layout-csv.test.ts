@@ -73,9 +73,36 @@ describe("carrier QA exports for every registered serializer", () => {
     expect(records.map(row => row[0])).toEqual([
       "QA-only record kind: file header 1", "QA-only record kind: file header 2",
       "QA-only record kind: file header 3", "QA-only record kind: transmitted column header",
-      "QA-only record kind: detail", "QA-only record kind: detail", "QA-only record kind: file trailer 1",
+      "QA-only record kind: detail", "QA-only record kind: detail",
+      "QA-only record kind: file trailer 1", "QA-only record kind: file trailer 2",
+      "QA-only record kind: file trailer 3",
     ]);
     expect(records.at(-1)?.slice(1)).toEqual(["T", "1", "1"]);
+  });
+
+  it.each([false, true])("keeps Dentwell's exact native and QA summary footer (empty=%s)", empty => {
+    const plugin = registeredEdiPlugins().find(p => p.id.endsWith("-dentwell"))!;
+    const rows = empty ? [] : [{ memberType: "SUB" }, { memberType: "DEP" }, { memberType: "DEP" }];
+    const lines = assembleEdiFileLines(plugin, rows, ctx);
+    const summary = ["Record Type", "Subscriber Count", "Dependent Count"];
+    const totals = empty ? ["T", "0", "0"] : ["T", "1", "2"];
+    expect(lines).toEqual([
+      "Record Type,Group ID,Report Date", "H,,20261001", "",
+      plugin.encodeCsvHeaderRow!(ctx),
+      ...rows.map(row => plugin.encodeRow(row, ctx)),
+      "", summary.join(","), totals.join(","),
+    ]);
+    expect(plugin.fileTrailerLayouts?.map(layout => layout.fields.map(field => field.name)))
+      .toEqual([[], summary, summary]);
+    const qa = csv(carrierLayoutCsv(plugin, rows, ctx));
+    expect(qa.slice(-6)).toEqual([
+      ["QA-only field names: file trailer 1"],
+      ["QA-only record kind: file trailer 1"],
+      ["QA-only field names: file trailer 2", ...summary],
+      ["QA-only record kind: file trailer 2", ...summary],
+      ["QA-only field names: file trailer 3", ...summary],
+      ["QA-only record kind: file trailer 3", ...totals],
+    ]);
   });
 
   it("refuses missing or inconsistent layouts rather than guessing from preview columns", () => {

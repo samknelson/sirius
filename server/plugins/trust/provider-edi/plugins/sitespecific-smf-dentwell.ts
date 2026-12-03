@@ -29,7 +29,7 @@ import {
  *  - Members carry their OWN address/phone/email (no subscriber fallback).
  *  - Preamble: file-definition columns, H record, then one blank row.
  *  - Header record: H,<group id (blank)>,<as-of date YYYYMMDD>.
- *  - Trailer record: T,<subscriber count>,<dependent count>.
+ *  - Footer: one blank row, summary column headings, then T,<subscriber count>,<dependent count>.
  */
 
 const CSV_FIELDS: EdiCsvField[] = [
@@ -84,9 +84,8 @@ export function dentwellRelationshipCode(relationSiriusId: string | null): strin
   return "";
 }
 
-/** Gender option code → M/F/U (legacy: blank stays blank). */
+/** Gender option code → M/F/U; missing or blank codes also export as U. */
 export function dentwellGender(code: string | null): string {
-  if (!code) return "";
   return code === "M" || code === "F" ? code : "U";
 }
 
@@ -107,7 +106,11 @@ registerTrustProviderEdiPlugin({
     { format: "csv", fields: HEADER_FIELDS },
     { format: "csv", fields: [] },
   ],
-  fileTrailerLayouts: [{ format: "csv", fields: TRAILER_FIELDS }],
+  fileTrailerLayouts: [
+    { format: "csv", fields: [] },
+    { format: "csv", fields: TRAILER_FIELDS },
+    { format: "csv", fields: TRAILER_FIELDS },
+  ],
   configSchema: {
     type: "object",
     properties: {
@@ -209,7 +212,7 @@ registerTrustProviderEdiPlugin({
     ];
   },
 
-  // Legacy "T" trailer record: T,<subscriber count>,<dependent count>.
+  // Summary footer: blank separator, column headings, then member-only totals.
   encodeFileTrailer(_ctx, aggregates) {
     let subs = 0;
     let deps = 0;
@@ -217,7 +220,7 @@ registerTrustProviderEdiPlugin({
       if (row.memberType === "SUB") subs++;
       else deps++;
     }
-    return encodeCsvRow(TRAILER_FIELDS, { subs, deps });
+    return ["", encodeCsvHeaderRow(TRAILER_FIELDS), encodeCsvRow(TRAILER_FIELDS, { subs, deps })];
   },
 
   encodeRow(row) {
