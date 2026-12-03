@@ -5,12 +5,58 @@ import { assembleEdiFileLines } from "../../server/plugins/trust/provider-edi/ba
 import { carrierLayoutCsv } from "../../server/plugins/trust/provider-edi/carrier-csv";
 import type { TrustProviderEdiContext } from "../../server/plugins/trust/provider-edi/registry";
 import { kaiserEncodeNumber } from "../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser";
+import { mappedAddressCase } from "./fixtures/address-cases";
 
 const ctx = { input: { asOfDate: "2026-10-01" }, configData: {} } as unknown as TrustProviderEdiContext;
 const csv = (text: string): string[][] => parse(text, { relax_column_count: true, skip_empty_lines: false });
 afterEach(() => vi.useRealTimers());
 
 describe("carrier QA exports for every registered serializer", () => {
+  for (const plugin of registeredEdiPlugins()) {
+    it(`${plugin.id} preserves real mapped address cells in Provider and Carrier-layout output`, async () => {
+      const { rows, ctx: mappedCtx, expected, contract } = await mappedAddressCase(plugin, "punctuation");
+      const qa = csv(carrierLayoutCsv(plugin, rows, mappedCtx));
+      const heading = qa.find(r => r[0] === "QA-only field names: detail")!;
+      const details = qa.filter(r => r[0] === "QA-only record kind: detail");
+      expect(details).toHaveLength(rows.length);
+      // Native assembly must include each mapped row, not preview-only columns.
+      const native = assembleEdiFileLines(plugin, rows, mappedCtx);
+      for (const [i, row] of rows.entries()) {
+        const encoded = plugin.encodeRow(row, mappedCtx);
+        expect(native).toContain(encoded);
+        expect(details[i].slice(1)).toEqual(plugin.csvFields
+          ? csv(encoded)[0] : plugin.ediFields.reduce<string[]>((cells, f) => {
+            const start = cells.join("").length;
+            cells.push(encoded.slice(start, start + f.width));
+            return cells;
+          }, []));
+        for (const slots of contract.slots) for (const [j, slot] of slots.entries()) {
+          expect(heading.indexOf(slot), slot).toBeGreaterThan(0);
+          const width = plugin.ediFields.find(f => f.name === slot)?.width;
+          const value = expected[i].lines[j];
+          expect(details[i][heading.indexOf(slot)], slot).toBe(width ? value.slice(0, width).padEnd(width) : value);
+        }
+      }
+    });
+  }
+  it("keeps Express Scripts QMSCO-only addresses independent, with no subscriber inheritance", async () => {
+    const plugin = registeredEdiPlugins().find(p => p.id.endsWith("-expressscripts"))!;
+    const { rows, ctx: mappedCtx, expected } = await mappedAddressCase(plugin, "punctuation", true);
+    expect(rows.map(r => r.pk)).toEqual(["wmb:rel-3", "wmb:rel-4", "wmb:rel-5"]);
+    const qa = csv(carrierLayoutCsv(plugin, rows, mappedCtx));
+    const heading = qa.find(r => r[0] === "QA-only field names: detail")!;
+    const details = qa.filter(r => r[0] === "QA-only record kind: detail");
+    for (const [i, row] of rows.entries()) {
+      expect(row).toMatchObject({ street: expected[i].lines[0], street2: expected[i].lines[1], memberLevelAddressType: "C" });
+      for (const [j, slot] of ["Address #1", "Address #2"].entries()) {
+        expect(details[i][heading.indexOf(slot)]).toBe(expected[i].lines[j].slice(0, 30).padEnd(30));
+      }
+    }
+    expect(expected[0].lines).toEqual(["", ""]);
+    expect(expected[1].lines).toEqual(["", ""]);
+    expect(expected[2].lines[1]).toContain("Unit");
+  });
+
   for (const plugin of registeredEdiPlugins()) {
     for (const value of ["", "000123", 'Éva,"quoted"\r\nnext', "X".repeat(2400)]) {
       it(`${plugin.id} preserves every serialized cell for ${JSON.stringify(value.slice(0, 30))}`, () => {

@@ -21,6 +21,13 @@ and the template for correcting the remaining carriers.
 | --- | --- | --- |
 | Delta Dental (SMF) | `sitespecific-smf-delta` | [smf-delta-dental.md](smf-delta-dental.md) |
 
+## Cross-carrier implementation audits
+
+- [Postal address separation](address-line-audit.md): all ten registered feeds,
+  their existing address sources and slots, native/QA/delivery paths, regression
+  evidence, and historical-address limitations. This is an implementation audit,
+  not a substitute for a carrier's published specification.
+
 ## How each reference is structured (the template)
 
 Wizard-only subscriber/dependent termination settings, evidence rules,

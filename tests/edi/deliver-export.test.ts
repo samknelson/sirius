@@ -17,6 +17,8 @@ vi.mock("../../server/plugins/trust/provider-edi/coverage-evidence", () => ({
 }));
 import { assembleEdiFileLines } from "../../server/plugins/trust/provider-edi/base";
 import { registeredEdiPlugins } from "./fixtures/harness";
+import { mappedAddressCase } from "./fixtures/address-cases";
+import { parse } from "csv-parse/sync";
 import { assertUnmixedCoverage } from "../../server/plugins/trust/provider-edi/coverage-segments";
 import { coverageDatabaseFailure } from "../../server/plugins/trust/provider-edi/coverage-database-error";
 import { DrizzleQueryError } from "drizzle-orm";
@@ -42,7 +44,11 @@ vi.mock("../../server/storage", () => ({ storage: {
       return state.wizard;
     },
     deleteReportData: async () => { state.rows = []; },
-    saveReportData: async (_id: string, pk: string, data: unknown) => { state.rows.push({ pk, data }); },
+    saveReportData: async (_id: string, pk: string, data: unknown) => {
+      const row = { id: `fixture-${pk}`, pk, data };
+      state.rows.push(row);
+      return row;
+    },
   },
   sftpClientDestinations: { getById: async () => ({
     id: "destination", name: "Fixture", data: { protocol: "sftp", host: "fixture.invalid", port: 22, username: "fixture", password: "fixture" },
@@ -153,6 +159,51 @@ describe("authorized, read-only Deliver exports", () => {
       wizard: state.wizard, wizardId: "saved", storage, input: {}, req: {}, reportProgress: async () => {},
     } as any);
   };
+  it("generates Carelon from real mapped two-line fixtures, downloads both layouts and delivers identical native bytes", async () => {
+    const plugin = registeredEdiPlugins().find(p => p.id.endsWith("-carelon"))!;
+    const mapped = await mappedAddressCase(plugin, "punctuation");
+    state.wizard.data.config.pluginId = plugin.id;
+    // Mapping has already run through the real read-only DB fixture. Only
+    // discovery/persistence are stubbed at the wizard boundary; no live data.
+    const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(["wmb"]);
+    const process = vi.spyOn(plugin, "processBatch").mockResolvedValue(mapped.rows);
+    try {
+      const result = await runGenerate();
+      state.wizard.data = { ...state.wizard.data, ...result!.data, progress: { run: { status: "completed" } } };
+      const saved = structuredClone(state.rows);
+      const provider = await (await get("/deliver/export?format=provider")).text();
+      const native = parse(provider) as string[][];
+      expect(native).toHaveLength(mapped.expected.length);
+      for (const [i, cells] of native.entries()) {
+        expect(cells).toHaveLength(23);
+        expect(cells.slice(5, 7)).toEqual(mapped.expected[i].lines);
+      }
+      const qa = parse(await (await get("/deliver/export?format=carrier-csv")).text(),
+        { relax_column_count: true }) as string[][];
+      expect(qa.filter(r => r[0] === "QA-only record kind: detail").map(r => r.slice(1))).toEqual(native);
+      expect(state.rows).toEqual(saved);
+      expect(state.upload).not.toHaveBeenCalled();
+      const { storage } = await import("../../server/storage");
+      const handler = trustProviderEdiWizardPlugin.steps.find(s => s.id === "deliver")!;
+      await handler.submit!({ wizard: state.wizard, wizardId: "saved", storage, input: {}, req: {} } as any);
+      expect(state.upload).toHaveBeenCalledTimes(1); // mocked transfer only
+      expect((state.upload.mock.calls[0] as unknown[])[3]).toEqual(Buffer.from(provider, "utf8"));
+    } finally {
+      keys.mockRestore();
+      process.mockRestore();
+    }
+  });
+  it("does not split or rewrite an old saved Carelon combined street on download", async () => {
+    state.wizard.data.config.pluginId = "sitespecific-smf-carelon";
+    state.rows = [{ pk: "saved", data: { pk: "saved", address1: "12 Fictional Way, Suite S" } }];
+    const before = structuredClone(state.rows);
+    const native = parse(await (await get("/deliver/export?format=provider")).text()) as string[][];
+    expect(native[0].slice(5, 7)).toEqual(["12 Fictional Way, Suite S", ""]);
+    await get("/deliver/export?format=carrier-csv");
+    expect(state.rows).toEqual(before);
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.upload).not.toHaveBeenCalled();
+  });
   it.each(["sitespecific-bao-kaiser", "sitespecific-smf-local11"])(
     "allows Parameters → Coverage sources → Generate when nothing is excluded for %s", async pluginId => {
       state.wizard.data.config.pluginId = pluginId;

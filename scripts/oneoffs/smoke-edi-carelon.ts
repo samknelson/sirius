@@ -11,7 +11,8 @@
  *
  * Usage: npx tsx scripts/oneoffs/smoke-edi-carelon.ts
  */
-// Import storage/database FIRST (boot-order circular-import convention).
+import { parse } from "csv-parse/sync";
+// Import storage/database before plugin modules (boot-order circular-import convention).
 import "../../server/storage/database";
 import { db } from "../../server/storage/db";
 import { eq } from "drizzle-orm";
@@ -75,7 +76,7 @@ async function main() {
     const sub1 = await makePerson(created, {
       given: "Mlk", family: TAG, middle: "Ann", ssn: "222334444",
       birthDate: "1982-04-05", gender: "F",
-      address: { street: `12 "Quoted" Way`, city: "LA", state: "CA", postalCode: "90011" },
+      address: { street: `12 "Quoted" Way`, street2: `Suite "A", 2's`, city: "LA", state: "CA", postalCode: "90011" },
       phone: "13235551111",
     });
     const spouse = await makePerson(created, {
@@ -83,6 +84,7 @@ async function main() {
     });
     const child = await makePerson(created, {
       given: "Kid", family: TAG, birthDate: "2014-08-09", gender: "F",
+      address: { street: "34 Fictional Lane", street2: "Unit B", city: "LB", state: "CA", postalCode: "90802" },
     });
     const sub2 = await makePerson(created, {
       given: "Oth", family: TAG, ssn: "555667777", birthDate: "1979-10-11", gender: "M",
@@ -116,6 +118,7 @@ async function main() {
     check("mlk sub: TIERCD FMLY (spouse + child)", s1.tierCode === "FMLY");
     check("mlk sub: MSTACD A, relcode 01", s1.memberStatus === "A" && s1.relCode === "01");
     check("mlk sub: quotes stripped from address", s1.address1 === "12 Quoted Way", s1.address1);
+    check("mlk sub: separate second line sanitized independently", s1.address2 === "Suite A, 2s", s1.address2);
     check("mlk sub: middle initial", s1.middleInitial === "A");
 
     const s2 = rows.find((r) => r.pk === wmb2.id)!;
@@ -126,15 +129,20 @@ async function main() {
     check("spouse: relcode 02, MEMBNO subscriber SSN, own SOCSEC",
       spRow.relCode === "02" && spRow.subscriberSsn === "222334444" && spRow.memberSsn === "333445555", spRow);
     check("spouse: blank ADRLN1 → whole address falls back to subscriber",
-      spRow.address1 === "12 Quoted Way" && spRow.city === "LA" && spRow.zip === "90011");
+      spRow.address1 === "12 Quoted Way" && spRow.address2 === "Suite A, 2s" && spRow.city === "LA" && spRow.zip === "90011");
     check("spouse: TIERCD blank on dependents", spRow.tierCode === "");
 
     const cRow = rows.find((r) => String(r.pk).includes(relC.id))!;
     check("child: relcode 03", cRow.relCode === "03");
+    check("child: own two-line address", cRow.address1 === "34 Fictional Lane" && cRow.address2 === "Unit B");
+    check("other sub: missing second line is empty", s2.address2 === "");
 
     const lines = assembleEdiFileLines(plugin, rows, ctx);
     check("file: NO header row — 4 detail lines only", lines.length === 4, lines.length);
-    check("file: 23 columns per row", lines[0].split(",").length === 23, lines[0]);
+    const records = lines.map(line => (parse(line) as string[][])[0]);
+    check("file: 23 columns per row", records.every(cells => cells.length === 23));
+    check("file: mapped address slots match every row", records.every((cells, i) =>
+      cells[5] === rows[i].address1 && cells[6] === rows[i].address2));
     check("file: no header names in first line", !lines[0].startsWith("MEMBNO"), lines[0]);
     check("filename", /^CARELON_\d{8}\.csv$/.test(plugin.buildFilename(ctx)));
   } finally {

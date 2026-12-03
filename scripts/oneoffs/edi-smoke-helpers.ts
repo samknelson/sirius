@@ -87,7 +87,7 @@ export interface PersonSpec {
   email?: string;
   birthDate?: string;
   gender?: "M" | "F";
-  address?: { street: string; city: string; state: string; postalCode: string };
+  address?: { street: string; street2?: string; city: string; state: string; postalCode: string };
   phone?: string;
 }
 

@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "csv-parse/sync";
 import { buildMemberUnits } from "../../server/plugins/trust/provider-edi/base";
 import { LEGACY_CSV_LAYOUTS, LEGACY_LAYOUTS } from "./fixtures/legacy-layouts";
+import { ADDRESS_CONTRACTS, mappedAddressCase } from "./fixtures/address-cases";
 import {
   encoderFor,
   ediReadFixture,
@@ -34,6 +35,56 @@ import {
 } from "./fixtures/harness";
 
 const plugins = registeredEdiPlugins();
+
+describe("mapped postal lines through the complete carrier inventory", () => {
+  it("requires an explicit address policy for exactly the registered feeds", () => {
+    expect(Object.keys(ADDRESS_CONTRACTS).sort()).toEqual(plugins.map(p => p.id).sort());
+  });
+  for (const plugin of plugins) {
+    for (const variant of ["punctuation", "overflow", "no-source"] as const) {
+      it(`${plugin.id} maps coherent address blocks (${variant}) into its pinned native slots`, async () => {
+        const { rows, expected, contract, ctx } = await mappedAddressCase(plugin, variant);
+        if (contract.source === "none") {
+          expect(rows).toHaveLength(1);
+          expect((plugin.csvFields ?? plugin.ediFields).some(f => /address|street|postal|zip/i.test(f.name))).toBe(false);
+          return;
+        }
+        expect(rows.map(r => r.pk)).toEqual(expected.map(r => r.pk));
+        for (const [i, row] of rows.entries()) {
+          expect(row).toMatchObject({ city: expected[i].city, state: expected[i].state, zip: expected[i].zip });
+          for (const [j, key] of contract.keys.entries()) {
+            expect(row, `${plugin.id} must materialize ${key}`).toHaveProperty(key, expected[i].lines[j]);
+          }
+          const encoded = plugin.encodeRow(row, ctx);
+          if (plugin.csvFields) {
+            const layout = LEGACY_CSV_LAYOUTS[plugin.id].columns;
+            const cells = parse(encoded)[0] as string[];
+            expect(cells).toHaveLength(layout.length);
+            for (const slots of contract.slots) for (const [j, slot] of slots.entries()) {
+              expect(layout.indexOf(slot)).toBeGreaterThanOrEqual(0);
+              expect(cells[layout.indexOf(slot)], slot).toBe(expected[i].lines[j]);
+            }
+          } else {
+            const layout = LEGACY_LAYOUTS[plugin.id];
+            expect(encoded).toHaveLength(layout.totalWidth);
+            const spans = fieldSpans(layout);
+            for (const slots of contract.slots) for (const [j, slot] of slots.entries()) {
+              const span = spans.find(s => s.name === slot)!;
+              expect(span, slot).toBeDefined();
+              expect(encoded.slice(span.start, span.start + span.width), slot)
+                .toBe(padCell(expected[i].lines[j], span.width));
+            }
+            // All no-source blocks, reserved fields and padding remain blank.
+            for (const [j, field] of plugin.ediFields.entries()) if (!field.get) {
+              const span = spans[j];
+              expect(encoded.slice(span.start, span.start + span.width), field.name).toBe(" ".repeat(span.width));
+            }
+          }
+        }
+      });
+    }
+  }
+});
 
 describe("Dentwell carrier gender contract", () => {
   const plugin = plugins.find(p => p.id === "sitespecific-smf-dentwell")!;
@@ -203,9 +254,10 @@ describe("EDI-only personal field casing through every registered feed", () => {
             expect(row.hoursType).toBe("Regular");
           } else {
             expect(row.city).toBe("Los Angeles");
-            if ("street" in row) expect(row.street).toBe(postal.street);
-            if ("street2" in row) expect(row.street2).toBe(postal.street2);
-            if ("address2" in row) expect(row.address2).toBe(postal.street2);
+            const contract = ADDRESS_CONTRACTS[plugin.id];
+            const expectedLines = contract.keys.length === 1
+              ? [`${postal.street}, ${postal.street2}`] : [postal.street, postal.street2];
+            for (const [j, key] of contract.keys.entries()) expect(row).toHaveProperty(key, expectedLines[j]);
           }
         }
         // Frozen source records also make accidental in-place normalization throw.

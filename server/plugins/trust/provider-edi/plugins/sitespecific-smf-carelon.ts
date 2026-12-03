@@ -48,7 +48,7 @@ const CSV_FIELDS: EdiCsvField[] = [
   { name: "FSTNAM", get: (r) => str(r.firstName) },
   { name: "MIDNAM", get: (r) => str(r.middleInitial) },
   { name: "ADRLN1", get: (r) => str(r.address1) },
-  { name: "ADRLN2", get: () => "" },
+  { name: "ADRLN2", get: (r) => str(r.address2) },
   { name: "CITYCD", get: (r) => str(r.city) },
   { name: "STACOD", get: (r) => str(r.state) },
   { name: "ZIPCOD", get: (r) => str(r.zip) },
@@ -125,12 +125,13 @@ export function stripQuotes(v: unknown): string {
 export function carelonAddressFields(
   member: EdiPerson,
   subscriber: EdiPerson,
-): { address1: string; city: string; state: string; zip: string } {
+): { address1: string; address2: string; city: string; state: string; zip: string } {
   const zip5 = (p: EdiPerson) =>
     String(p.postal?.postalCode ?? "").replace(/\D/g, "").slice(0, 5);
   const src = stripQuotes(member.postal?.street) ? member : subscriber;
   return {
-    address1: [src.postal?.street, src.postal?.street2].filter(Boolean).map(stripQuotes).join(", "),
+    address1: stripQuotes(src.postal?.street),
+    address2: stripQuotes(src.postal?.street2),
     city: stripQuotes(src.postal?.city),
     state: str(src.postal?.state),
     zip: zip5(src),
