@@ -3,20 +3,31 @@ import type {
   WizardPlugin,
   WizardStepHandler,
   WizardStepContext,
+  WizardStepResult,
   WizardCreateContext,
   WizardCreateResult,
   WizardUpdateContext,
   WizardUpdateResult,
 } from "../types";
 import type { JsonSchema } from "@shared/json-schema-form";
-import { baoMonthlyHours, mappingIncludesWithholding } from "../engine/types/bao_monthly_hours";
 import {
-  monthlyUploadWithholdingEnabled,
+  baoMonthlyHours,
+  baoMonthlyHoursCorrection,
+  mappingIncludesWithholding,
+  type BaoMonthlyHoursWizard,
+} from "../engine/types/bao_monthly_hours";
+import {
   s1ImportedUpload,
+  uploadLaunchArguments,
   S1_MIGRATED_PROCESS_GATE_REFUSAL,
   WITHHOLDING_NOT_COLLECTED_REFUSAL,
 } from "@shared/s1-imported-upload";
 import { getEnvironmentVariable } from "../../../config/env-registry";
+import { logger } from "../../../logger";
+import {
+  BAO_MONTHLY_HOURS_CORRECTION_TYPE,
+  CORRECTION_REQUIRES_COMPLETED_MONTHLY,
+} from "@shared/wizard-process-lifecycle";
 
 import { buildGbhetValidateStep } from "./gbhet-legal-workers";
 import {
@@ -68,7 +79,7 @@ function maskSsnDigits(digits: string): string {
   return `***-**-${digits.slice(-4)}`;
 }
 
-function buildVerifyStep(): WizardStepHandler {
+function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
   return {
     id: "verify",
     name: "Verify New Workers",
@@ -101,7 +112,7 @@ function buildVerifyStep(): WizardStepHandler {
       return "completed";
     },
     run: async (ctx: WizardStepContext) => {
-      const { mappedRows, wizard } = await baoMonthlyHours.loadMappedRows(
+      const { mappedRows, wizard } = await engine.loadMappedRows(
         ctx.wizardId,
       );
 
@@ -148,7 +159,7 @@ function buildVerifyStep(): WizardStepHandler {
         const rawDob = row.dateOfBirth?.toString().trim();
         if (rawDob) {
           try {
-            birthDate = (baoMonthlyHours as any).parseDate(rawDob) ?? null;
+            birthDate = (engine as any).parseDate(rawDob) ?? null;
           } catch {
             birthDate = null;
           }
@@ -247,7 +258,7 @@ function buildVerifyStep(): WizardStepHandler {
  * employee withholding. Nothing is persisted to worker hours, ledger, or
  * withholding allocations — the results live only in wizard data.
  */
-function buildPreviewStep(): WizardStepHandler {
+function buildPreviewStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
   return {
     id: "preview",
     name: "Preview",
@@ -272,12 +283,16 @@ function buildPreviewStep(): WizardStepHandler {
       return "completed";
     },
     run: async (ctx: WizardStepContext) => {
-      const previewResults = await baoMonthlyHours.computePreview(ctx.wizardId);
+      const previewResults = await engine.computePreview(ctx.wizardId);
       return { data: { previewResults } };
     },
     getData: async (ctx: WizardStepContext) => {
       const data = (ctx.wizard.data as any) || {};
-      return { previewResults: data.previewResults ?? null };
+      return {
+        previewResults: data.previewResults ?? null,
+        // Guard: re-posting a monthly upload overwrites a later correction.
+        correctionExists: engine === baoMonthlyHours ? await monthHasCorrection(ctx) : false,
+      };
     },
   };
 }
@@ -290,7 +305,8 @@ function buildPreviewStep(): WizardStepHandler {
 export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResult {
   const existing = (ctx.existing?.data ?? {}) as any;
   const incoming = (ctx.incoming ?? {}) as any;
-  if (!monthlyUploadWithholdingEnabled(existing) && mappingIncludesWithholding(incoming.columnMapping)) {
+  const engine = ctx.existing?.type === CORRECTION_TYPE ? baoMonthlyHoursCorrection : baoMonthlyHours;
+  if (!engine.collectsWithholding(existing) && mappingIncludesWithholding(incoming.columnMapping)) {
     return { error: WITHHOLDING_NOT_COLLECTED_REFUSAL, status: 400 };
   }
   const result = prepareFeedDataUpdate(ctx);
@@ -320,8 +336,11 @@ export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResu
       delete mergedData.progress.preview;
     }
   }
-  // Whether the upload collects withholding is decided once, at creation.
+  // Whether the upload collects withholding is decided once, at creation;
+  // the link from a correction to its original is fixed at creation too.
   if (mergedData) {
+    if ("correctsWizardId" in existing) mergedData.correctsWizardId = existing.correctsWizardId;
+    else delete mergedData.correctsWizardId;
     if ("withholdingEnabled" in existing) mergedData.withholdingEnabled = existing.withholdingEnabled;
     else delete mergedData.withholdingEnabled;
   }
@@ -333,11 +352,13 @@ export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResu
  * withholding (summed from the first-class allocation rows) so the operator
  * can see how much an employer payment must cover to consume this upload.
  */
-function buildBaoReviewStep(): WizardStepHandler {
+function buildBaoReviewStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
   const base = buildFeedResultsStep({ id: "review", name: "Review" });
   const baseGetData = base.getData!;
   base.getData = async (ctx: WizardStepContext) => {
     const data = await baseGetData(ctx);
+    // Corrections never read withholding allocations, the original's included.
+    if (engine === baoMonthlyHoursCorrection) return data;
     let withholdingTotal: string | null = null;
     let withholdingWorkerCount = 0;
     let withholdingConsumedByPaymentId: string | null = null;
@@ -377,8 +398,8 @@ export function migratedProcessBlocker(wizard: { data: unknown }): string | unde
   return getEnvironmentVariable(S1_MIGRATED_UPLOAD_PROCESSING_ENABLED) === "true" ? undefined : S1_MIGRATED_PROCESS_GATE_REFUSAL;
 }
 
-function buildBaoProcessStep(): WizardStepHandler {
-  const base = buildProcessStep(baoMonthlyHours);
+function buildBaoProcessStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
+  const base = buildProcessStep(engine);
   // Migrated S1 uploads can be prepared now; posting them waits for cutover.
   base.getRunBlocker = migratedProcessBlocker;
   const baseRun = base.run!;
@@ -391,28 +412,53 @@ function buildBaoProcessStep(): WizardStepHandler {
     }
     const blocker = migratedProcessBlocker(ctx.wizard);
     if (blocker) throw new Error(blocker);
-    return baseRun(ctx);
+    // The monthly upload and every correction for an employer/month post to
+    // the same hours rows and ledger totals: one posting at a time, covering
+    // the per-worker replace AND the charge flush, so a second run reads the
+    // first one's committed rows and charges only its own difference.
+    const la = uploadLaunchArguments(ctx.wizard.data);
+    const lockName = `bao-monthly-posting:${ctx.wizard.entityId}:${la.year}-${la.month}`;
+    const lock = await ctx.storage.advisoryLock.tryAcquireSession(lockName, {
+      timeoutMs: MONTH_POSTING_WAIT_MS,
+      pollIntervalMs: 1000,
+      onWaitStart: () => logger.info("Process waiting for another posting to the same employer/month",
+        { service: "bao-monthly-hours", wizardId: ctx.wizardId }),
+    });
+    if (!lock) throw new Error(MONTH_POSTING_BUSY);
+    let out: WizardStepResult | void;
+    try {
+      out = await baseRun(ctx);
+    } finally {
+      await lock.release();
+    }
+    // Processing is what completes an upload (a correction requires it).
+    return out ? { ...out, status: "completed" } : out;
   };
   return base;
 }
 
+/** How long Process waits for another posting to the same employer/month. */
+const MONTH_POSTING_WAIT_MS = 4 * 60 * 60 * 1000;
+const MONTH_POSTING_BUSY =
+  "Another upload or correction for this employer and month was still processing. Ask an administrator to reconcile this run.";
+
 /** Map step whose withholding field exists only on uploads that collect it. */
-function buildBaoMapStep(): WizardStepHandler {
+function buildBaoMapStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
   const base = buildMapStep(
-    baoMonthlyHours,
+    engine,
     "Map Columns",
     "Map file columns to worker hour fields",
-    (data) => baoMonthlyHours.getFieldsFor(data),
+    (data) => engine.getFieldsFor(data),
   );
   const baseGetData = base.getData!;
   base.getData = async (ctx: WizardStepContext) => ({
     ...await baseGetData(ctx),
-    withholdingRetired: !monthlyUploadWithholdingEnabled(ctx.wizard.data),
+    withholdingRetired: !engine.collectsWithholding(ctx.wizard.data),
   });
   const baseSubmit = base.submit!;
   base.submit = (ctx: WizardStepContext) => {
     const input = (ctx.input ?? {}) as { columnMapping?: Record<string, string> };
-    if (!monthlyUploadWithholdingEnabled(ctx.wizard.data) && mappingIncludesWithholding(input.columnMapping)) {
+    if (!engine.collectsWithholding(ctx.wizard.data) && mappingIncludesWithholding(input.columnMapping)) {
       throw new Error(WITHHOLDING_NOT_COLLECTED_REFUSAL);
     }
     return baseSubmit(ctx);
@@ -420,16 +466,29 @@ function buildBaoMapStep(): WizardStepHandler {
   return base;
 }
 
-function buildBaoSteps(): WizardStepHandler[] {
+function buildBaoSteps(engine: BaoMonthlyHoursWizard, uploadDescription: string): WizardStepHandler[] {
   return [
-    buildUploadStep(baoMonthlyHours, "Upload the monthly hours file"),
-    buildBaoMapStep(),
-    buildGbhetValidateStep(baoMonthlyHours),
-    buildVerifyStep(),
-    buildPreviewStep(),
-    buildBaoProcessStep(),
-    buildBaoReviewStep(),
+    buildUploadStep(engine, uploadDescription),
+    buildBaoMapStep(engine),
+    buildGbhetValidateStep(engine),
+    buildVerifyStep(engine),
+    buildPreviewStep(engine),
+    buildBaoProcessStep(engine),
+    buildBaoReviewStep(engine),
   ];
+}
+
+const CORRECTION_TYPE = BAO_MONTHLY_HOURS_CORRECTION_TYPE;
+
+/** True when the wizard's employer/month already has a correction upload. */
+async function monthHasCorrection(ctx: WizardStepContext): Promise<boolean> {
+  const employerId = ctx.wizard.entityId;
+  const la = uploadLaunchArguments(ctx.wizard.data);
+  const year = Number(la.year);
+  const month = Number(la.month);
+  if (!employerId || !Number.isInteger(year) || !Number.isInteger(month)) return false;
+  const corrections = await ctx.storage.wizards.findMonthlyWizardsForPeriod(employerId, year, month, CORRECTION_TYPE);
+  return corrections.length > 0;
 }
 
 function parseYearMonth(
@@ -448,6 +507,12 @@ function parseYearMonth(
     return { error: "Month must be an integer between 1 and 12", status: 400 };
   }
   return { year, month };
+}
+
+/** Only correction creation may set the link to an original upload. */
+function withoutCorrectionLink(data: unknown): Record<string, unknown> {
+  const { correctsWizardId: _link, ...rest } = (data ?? {}) as Record<string, unknown>;
+  return rest;
 }
 
 async function createMonthly(
@@ -478,7 +543,44 @@ async function createMonthly(
   // native uploads were backfilled `true` and migrated S1 uploads keep it.
   const input = ctx.input as any;
   const wizard = await ctx.storage.wizards.createMonthlyWizard({
-    wizard: { ...input, data: { ...(input.data ?? {}), withholdingEnabled: false } },
+    wizard: { ...input, data: { ...withoutCorrectionLink(input.data), withholdingEnabled: false } },
+    employerId: entityId,
+    year: parsed.year,
+    month: parsed.month,
+  });
+  return { wizard };
+}
+
+/**
+ * A correction requires a COMPLETED monthly upload for the same employer and
+ * month; any number of corrections may follow. The original is linked via
+ * `correctsWizardId`, which is fixed at creation.
+ */
+export async function createCorrection(
+  ctx: WizardCreateContext,
+): Promise<WizardCreateResult> {
+  const entityId = ctx.input.entityId;
+  if (!entityId) {
+    return { error: "An employer is required for BAO monthly hours corrections", status: 400 };
+  }
+  const parsed = parseYearMonth(ctx.input);
+  if ("error" in parsed) return parsed;
+  const input = ctx.input as any;
+  if (input.data?.launchArguments?.confirmCorrectionFile !== true) {
+    return { error: "Confirm that you have a correction file to upload.", status: 400 };
+  }
+  const original = await ctx.storage.wizards.findCompletedMonthlyWizardForPeriod(
+    entityId,
+    parsed.year,
+    parsed.month,
+    "bao_monthly_hours",
+  );
+  if (!original) {
+    return { error: CORRECTION_REQUIRES_COMPLETED_MONTHLY, status: 400 };
+  }
+  const { withholdingEnabled: _ignored, ...data } = withoutCorrectionLink(input.data);
+  const wizard = await ctx.storage.wizards.createMonthlyWizard({
+    wizard: { ...input, data: { ...data, correctsWizardId: original.id } },
     employerId: entityId,
     year: parsed.year,
     month: parsed.month,
@@ -531,7 +633,37 @@ export const baoMonthlyHoursPlugin: WizardPlugin = {
   create: createMonthly,
   prepareUpdate: prepareBaoDataUpdate,
   getFields: () => baoMonthlyHours.getFields?.() ?? [],
-  steps: buildBaoSteps(),
+  steps: buildBaoSteps(baoMonthlyHours, "Upload the monthly hours file"),
+};
+
+const CORRECTION_LAUNCH_SCHEMA: JsonSchema = {
+  type: "object",
+  required: ["year", "month", "confirmCorrectionFile"],
+  properties: {
+    ...LAUNCH_SCHEMA.properties,
+    confirmCorrectionFile: {
+      type: "boolean",
+      title: "I have a correction file to upload.",
+      const: true,
+    },
+  },
+};
+
+export const baoMonthlyHoursCorrectionPlugin: WizardPlugin = {
+  id: CORRECTION_TYPE,
+  name: "BAO Monthly Hours Correction",
+  description:
+    "Corrected monthly totals for workers in a completed BAO monthly hours upload; replaces only the listed workers' hours for that month",
+  requiredComponent: "sitespecific.bao",
+  entityType: "employer",
+  category: "Feed",
+  isMonthly: true,
+  launchSchema: CORRECTION_LAUNCH_SCHEMA,
+  create: createCorrection,
+  prepareUpdate: prepareBaoDataUpdate,
+  getFields: () => baoMonthlyHoursCorrection.getFieldsFor({}),
+  steps: buildBaoSteps(baoMonthlyHoursCorrection, "Upload the correction file"),
 };
 
 registerWizardPlugin(baoMonthlyHoursPlugin);
+registerWizardPlugin(baoMonthlyHoursCorrectionPlugin);

@@ -68,7 +68,7 @@ function ediMutationAllowed() {
       AND coalesce(${wizards.data} #>> '{progress,coverage,runId}', '') <> '')))`;
 }
 function processDeletionAllowed() {
-  return sql`${migratedDeletionAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_exemptions') AND (
+  return sql`${migratedDeletionAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction', 'bao_exemptions') AND (
     coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''
     OR coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1'
     OR coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults'))`;
@@ -297,7 +297,7 @@ export function createWizardStorage(): WizardStorage {
                 // A stale whole-data snapshot must never erase a managed run,
                 // even after its terminal write. Navigation/status-only edits
                 // remain available; BAO inputs are immutable after admission.
-                updates.data !== undefined ? sql`NOT (${wizards.type} = 'bao_monthly_hours'
+                updates.data !== undefined ? sql`NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
                   AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')` : undefined),
         ))
         .returning();
@@ -310,7 +310,7 @@ export function createWizardStorage(): WizardStorage {
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
         .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
           exemptionsMutationAllowed(),
-          sql`NOT (${wizards.type} = 'bao_monthly_hours'
+          sql`NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
             AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')`,
           !(activeStep && runId) ? ediMutationAllowed() : undefined,
           activeStep && runId
@@ -354,12 +354,12 @@ export function createWizardStorage(): WizardStorage {
           leasePid !== undefined ? sql`exists (select 1 from pg_locks where locktype = 'advisory'
             and pid = ${leasePid} and granted and classid = 1350
             and objid = hashtext(${'wizard-validation:' + id})::oid and objsubid = 2)` : undefined,
-          step !== "process" ? sql`NOT (${wizards.type} = 'bao_monthly_hours'
+          step !== "process" ? sql`NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
             AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')` : undefined,
           start
             ? startPolicy === "process-once" || patch.protocol === "bao-process-v1"
               ? sql`coalesce(${entry}->>'status', '') = ''
-                  AND ${wizards.type} = 'bao_monthly_hours'
+                  AND ${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
                   AND NOT (coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults')`
               : startPolicy === "safe-retry"
                 ? sql`coalesce(${entry}->>'status', '') = ''

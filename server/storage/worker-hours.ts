@@ -76,6 +76,12 @@ export interface WorkerHoursStorage {
    * `reconcileMonthRows` never hits the DB per-worker during the loop.
    */
   getWorkerHoursForEmployerMonth(employerId: string, year: number, month: number): Promise<Map<string, Array<{ id: string; day: number }>>>;
+  /**
+   * Posted hours for every worker in one (employer, year, month), grouped by
+   * worker: day, hours and employment status. Read-only; used by the BAO
+   * correction Preview to show what a correction replaces.
+   */
+  getPostedHoursForEmployerMonth(employerId: string, year: number, month: number): Promise<Map<string, Array<{ day: number; hours: number; employmentStatusId: string }>>>;
   getDistinctWorkerIdsByStatusAndMonths(
     statusIds: string[],
     months: Array<{ year: number; month: number }>,
@@ -768,6 +774,20 @@ export function createWorkerHoursStorage(
         } else {
           byWorker.set(row.worker_id, [{ id: row.id, day: row.day }]);
         }
+      }
+      return byWorker;
+    },
+
+    async getPostedHoursForEmployerMonth(employerId: string, year: number, month: number) {
+      const rows = await getClient()
+        .select({ workerId: workerHours.workerId, day: workerHours.day, hours: workerHours.hours, employmentStatusId: workerHours.employmentStatusId })
+        .from(workerHours)
+        .where(and(eq(workerHours.employerId, employerId), eq(workerHours.year, year), eq(workerHours.month, month)));
+      const byWorker = new Map<string, Array<{ day: number; hours: number; employmentStatusId: string }>>();
+      for (const r of rows) {
+        const list = byWorker.get(r.workerId) ?? [];
+        list.push({ day: r.day, hours: r.hours ?? 0, employmentStatusId: r.employmentStatusId });
+        byWorker.set(r.workerId, list);
       }
       return byWorker;
     },

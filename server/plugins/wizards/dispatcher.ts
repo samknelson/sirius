@@ -20,6 +20,13 @@ import { randomUUID } from "node:crypto";
 import { startValidationRun, validationProgressWriter } from "./validation-run";
 import { withWizardValidationWrite } from "../../storage/wizard-validation-lock";
 import { startProcessRun, PROCESS_PROTOCOL } from "./process-run";
+import { checkAccessInline } from "../../services/access-policy-evaluator";
+import {
+  BAO_MONTHLY_HOURS_CORRECTION_TYPE,
+  CORRECTION_RERUN_ADMIN_ONLY,
+  isBaoMonthlyHoursType,
+  isBaoUploadCompleted,
+} from "@shared/wizard-process-lifecycle";
 
 type AuthMiddleware = (
   req: Request,
@@ -86,8 +93,16 @@ async function loadRegisteredWizard(
     }
   }
   if (req.method === "POST" && !req.path.endsWith("/navigate") &&
-      wizard.type === "bao_monthly_hours" && (wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL) {
+      isBaoMonthlyHoursType(wizard.type) && (wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL) {
     res.status(409).json({ message: "This upload has already entered Process. Its inputs and runs are locked. Do not resubmit; ask an administrator to reconcile any partial posting." });
+    return null;
+  }
+  // A completed correction (e.g. one migrated as complete) can only have its
+  // steps re-run by an administrator.
+  if (req.method === "POST" && !req.path.endsWith("/navigate") &&
+      wizard.type === BAO_MONTHLY_HOURS_CORRECTION_TYPE && isBaoUploadCompleted(wizard) &&
+      !(await checkAccessInline(req, "admin")).granted) {
+    res.status(403).json({ message: CORRECTION_RERUN_ADMIN_ONLY });
     return null;
   }
   return { wizard, plugin };
@@ -343,7 +358,7 @@ export function registerWizardDispatcherRoutes(
         }
       }
 
-      if (loaded.plugin.id === "bao_monthly_hours" && step.id === "process") {
+      if (isBaoMonthlyHoursType(loaded.plugin.id) && step.id === "process") {
         const processBlocker = step.getRunBlocker?.(loaded.wizard);
         if (processBlocker) return res.status(400).json({ message: processBlocker });
         try {

@@ -2,7 +2,7 @@ import { insertFileSchema, type File } from "@shared/schema";
 import { storage } from "../../storage";
 import { fileSystemService } from "../../services/files";
 import { logger } from "../../logger";
-import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
+import { BAO_PROCESS_DELETE_REFUSAL, isBaoMonthlyHoursType, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
 import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
 import {
   expandDirectoryTemplate,
@@ -181,7 +181,7 @@ export async function deleteWizardWithAttachments(
       if (current && isBaoProcessAdmitted(current)) return BAO_PROCESS_DELETE_REFUSAL;
       if (current && current.status !== "deleting") {
         // The atomic UPDATE refuses Process admitted after the read above.
-        if (!await storage.wizards.update(wizardId, { status: "deleting" }) && current.type === "bao_monthly_hours") {
+        if (!await storage.wizards.update(wizardId, { status: "deleting" }) && isBaoMonthlyHoursType(current.type)) {
           return BAO_PROCESS_DELETE_REFUSAL;
         }
       }

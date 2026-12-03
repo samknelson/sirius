@@ -91,12 +91,20 @@ export interface PreviewWorkerRow {
   billedAmount: string;
   withholdingAmount: string | null;
   notes: string[];
+  /** Correction previews only: hours currently posted for this employer/month. */
+  currentHours?: number | null;
+  /** Correction previews only: estimated billing for the posted hours at current rates. */
+  currentBilledAmount?: string | null;
+  /** Correction previews only: corrected billing minus current billing. */
+  billedDifference?: string | null;
 }
 
 export interface PreviewResults {
   year: number;
   month: number;
   withholdingMapped: boolean;
+  /** True for correction previews: rows carry current-vs-corrected comparison. */
+  comparesPosted?: boolean;
   workers: PreviewWorkerRow[];
   totals: {
     workers: number;
@@ -106,6 +114,9 @@ export interface PreviewResults {
     totalHours: number;
     billedAmount: string;
     withholdingTotal: string | null;
+    currentHours?: number;
+    currentBilledAmount?: string;
+    billedDifference?: string;
   };
   completedAt: string;
 }
@@ -215,12 +226,25 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   }
 
   /**
+   * Whether this upload collects employee withholding. Corrections override
+   * this to never collect it, migrated or not.
+   */
+  collectsWithholding(data: unknown): boolean {
+    return monthlyUploadWithholdingEnabled(data);
+  }
+
+  /** Correction previews compare corrected rows with the hours already posted. */
+  protected previewComparesPosted(): boolean {
+    return false;
+  }
+
+  /**
    * The Map field list for one upload: withholding is offered only on
    * uploads that collect it (see `monthlyUploadWithholdingEnabled`).
    */
   getFieldsFor(data: unknown): FeedField[] {
     const fields = this.getFields();
-    return monthlyUploadWithholdingEnabled(data)
+    return this.collectsWithholding(data)
       ? fields
       : fields.filter((f) => f.id !== WITHHOLDING_FIELD_ID);
   }
@@ -232,7 +256,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
    */
   async loadMappedRows(wizardId: string): ReturnType<GbhetLegalWorkersWizard['loadMappedRows']> {
     const loaded = await super.loadMappedRows(wizardId);
-    if (!monthlyUploadWithholdingEnabled(loaded.wizardData) &&
+    if (!this.collectsWithholding(loaded.wizardData) &&
         mappingIncludesWithholding(loaded.wizardData?.columnMapping)) {
       throw new Error(WITHHOLDING_NOT_COLLECTED_REFUSAL);
     }
@@ -634,7 +658,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
     }
 
     const columnMapping = (wizardData?.columnMapping || {}) as Record<string, string>;
-    const withholdingMapped = monthlyUploadWithholdingEnabled(wizardData) &&
+    const withholdingMapped = this.collectsWithholding(wizardData) &&
       mappingIncludesWithholding(columnMapping);
 
     // Billing configs: enabled bao-hourly configs with an account; employer
@@ -683,6 +707,21 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
       .map((r) => r.ssn?.toString().trim())
       .filter((s): s is string => !!s);
     const workersBySsn = await storage.workers.getWorkersBySSNs(allSsns);
+
+    // Corrections: what is posted now for this employer/month, per worker.
+    const comparesPosted = this.previewComparesPosted();
+    const posted = comparesPosted
+      ? await storage.workerHours.getPostedHoursForEmployerMonth(employerId, year, month)
+      : null;
+    const postedFor = async (workerId: string | null): Promise<{ hours: number; billed: number }> => {
+      let hours = 0;
+      let billed = 0;
+      for (const r of (workerId && posted?.get(workerId)) || []) {
+        hours += r.hours;
+        billed += await billFor(r.employmentStatusId, r.hours, r.day || 1);
+      }
+      return { hours, billed };
+    };
 
     return this.runWithEmployerStatusContext(employerId, async () => {
       const bySsn = new Map<string, PreviewWorkerRow>();
@@ -796,6 +835,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
         }
 
         const totalHours = fmlaSplit ? activeHours + fmlaHours : hours;
+        const comparison = comparesPosted ? await postedFor(workerId) : null;
         bySsn.set(key, {
           rowIndex: i,
           ssnMasked,
@@ -811,6 +851,11 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
           billedAmount: billedAmount.toFixed(2),
           withholdingAmount,
           notes,
+          ...(comparison ? {
+            currentHours: comparison.hours,
+            currentBilledAmount: comparison.billed.toFixed(2),
+            billedDifference: (billedAmount - comparison.billed).toFixed(2),
+          } : {}),
         });
       }
 
@@ -824,6 +869,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
         year,
         month,
         withholdingMapped,
+        ...(comparesPosted ? { comparesPosted: true } : {}),
         workers,
         totals: {
           workers: workers.length,
@@ -833,6 +879,11 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
           totalHours: sum((w) => w.totalHours),
           billedAmount: sum((w) => parseFloat(w.billedAmount)).toFixed(2),
           withholdingTotal,
+          ...(comparesPosted ? {
+            currentHours: sum((w) => w.currentHours ?? 0),
+            currentBilledAmount: sum((w) => parseFloat(w.currentBilledAmount ?? '0')).toFixed(2),
+            billedDifference: sum((w) => parseFloat(w.billedDifference ?? '0')).toFixed(2),
+          } : {}),
         },
         completedAt: new Date().toISOString(),
       };
@@ -1036,7 +1087,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
    */
   protected async processWorkerPayments(workerId: string, row: Record<string, any>, wizard: any): Promise<void> {
     // Uploads that do not collect withholding never store an allocation.
-    if (!monthlyUploadWithholdingEnabled(wizard?.data)) return;
+    if (!this.collectsWithholding(wizard?.data)) return;
     const raw = row.withholdingAmount;
     if (raw === undefined || raw === null || String(raw).trim() === '') {
       return;
@@ -1114,3 +1165,65 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
 }
 
 export const baoMonthlyHours = new BaoMonthlyHoursWizard();
+
+export const DUPLICATE_SSN_IN_CORRECTION = 'The same SSN appears more than once in this correction file';
+
+/**
+ * BAO Monthly Hours Correction engine. A row is the worker's corrected total
+ * for the month: Process replaces only the listed workers' hours for the
+ * employer/month (same per-worker replace and FMLA split as the monthly
+ * upload) and charges post the difference. Corrections never collect
+ * withholding and never read or write withholding allocations, including
+ * the original upload's. The same SSN twice in one file is an error.
+ */
+export class BaoMonthlyHoursCorrectionWizard extends BaoMonthlyHoursWizard {
+  name = 'bao_monthly_hours_correction';
+  displayName = 'BAO Monthly Hours Correction';
+  description = 'Correction to a completed BAO monthly hours upload';
+
+  private readonly duplicateRows = new AsyncLocalStorage<Set<number>>();
+
+  collectsWithholding(_data: unknown): boolean {
+    return false;
+  }
+
+  protected previewComparesPosted(): boolean {
+    return true;
+  }
+
+  getSteps(): WizardStep[] {
+    return super.getSteps().map((s) => s.id === 'preview'
+      ? { ...s, description: 'Compare posted hours with corrected hours and the billing difference before processing' }
+      : s);
+  }
+
+  async validateFeedData(wizardId: string, batchSize = 100, onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void, runId?: string): Promise<ValidationResults> {
+    return this.duplicateRows.run(new Set(), () => super.validateFeedData(wizardId, batchSize, onProgress, runId));
+  }
+
+  protected async prepareValidationRows(rows: Record<string, any>[], mode: 'create' | 'update'): Promise<void> {
+    await super.prepareValidationRows(rows, mode);
+    const duplicates = this.duplicateRows.getStore();
+    if (!duplicates) return;
+    const seen = new Map<string, number>();
+    rows.forEach((row, index) => {
+      const digits = String(row.ssn ?? '').replace(/\D/g, '');
+      if (!digits || digits.length > 9) return;
+      const padded = digits.padStart(9, '0');
+      const first = seen.get(padded);
+      if (first === undefined) seen.set(padded, index);
+      else { duplicates.add(first); duplicates.add(index); }
+    });
+  }
+
+  async validateRow(row: Record<string, any>, rowIndex: number, mode: 'create' | 'update'): Promise<ValidationError[]> {
+    const errors = await super.validateRow(row, rowIndex, mode);
+    if (this.duplicateRows.getStore()?.has(rowIndex)) {
+      errors.push({ rowIndex, field: 'ssn', message: DUPLICATE_SSN_IN_CORRECTION, value: row.ssn });
+      this.classifyUnmappedRow(rowIndex, errors);
+    }
+    return errors;
+  }
+}
+
+export const baoMonthlyHoursCorrection = new BaoMonthlyHoursCorrectionWizard();

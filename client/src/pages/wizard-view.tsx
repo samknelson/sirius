@@ -2,7 +2,7 @@ import { useParams, useLocation, Link } from "wouter";
 import { useEffect } from "react";
 import { isEnrollmentWizard } from "@shared/enrollment-wizards";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
+import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted, isBaoUploadCompleted } from "@shared/wizard-process-lifecycle";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +21,7 @@ import { Wizard, WizardType } from "@/lib/wizard-types";
 import { Employer } from "@/lib/employer-types";
 import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
 import { MigratedUploadBanner } from "@/components/wizards/MigratedUploadBanner";
+import { CorrectionBanner, MonthlyUploadCorrections } from "@/components/wizards/BaoCorrections";
 
 export default function WizardView() {
   const { id } = useParams<{ id: string }>();
@@ -179,6 +180,10 @@ export default function WizardView() {
       </div>
 
       {migrated && <MigratedUploadBanner wizard={wizard} provenance={migrated} />}
+      <CorrectionBanner wizard={wizard} />
+      {wizard.type === "bao_monthly_hours" && isBaoUploadCompleted(wizard) && (
+        <MonthlyUploadCorrections wizard={wizard} />
+      )}
 
       <Tabs defaultValue="wizard" className="w-full">
         <TabsList className="mb-6">

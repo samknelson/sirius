@@ -144,7 +144,7 @@ function EmployerWizardsContent() {
           </div>
         ) : (
           <div className="space-y-3">
-            {wizards.map((wizard) => {
+            {orderCorrectionsAfterOriginals(wizards).map((wizard) => {
               const wizardType = wizardTypes?.find(wt => wt.name === wizard.type);
               const migrated = s1ImportedUpload(wizard.data);
               const launchArgs = uploadLaunchArguments(wizard.data);
@@ -153,7 +153,7 @@ function EmployerWizardsContent() {
               return (
                 <div
                   key={wizard.id}
-                  className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
+                  className={`flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors${isCorrectionUpload(wizard) ? " ml-6" : ""}`}
                   onClick={() => setLocation(`/wizards/${wizard.id}`)}
                   data-testid={`wizard-item-${wizard.id}`}
                 >
@@ -196,6 +196,43 @@ function EmployerWizardsContent() {
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * Corrections are listed under their month: right after the monthly upload
+ * they correct (by `correctsWizardId`, else the same employer/month upload),
+ * oldest correction first. Other wizards keep the server's order.
+ */
+export function orderCorrectionsAfterOriginals(list: Wizard[]): Wizard[] {
+  const monthKey = (w: Wizard) => {
+    const la = uploadLaunchArguments(w.data);
+    return la.year && la.month ? `${la.year}-${la.month}` : null;
+  };
+  const originals = list.filter((w) => !isCorrectionUpload(w));
+  const byMonth = new Map<string, string>();
+  for (const w of originals) {
+    const key = monthKey(w);
+    if (w.type === "bao_monthly_hours" && key && !byMonth.has(key)) byMonth.set(key, w.id);
+  }
+  const children = new Map<string, Wizard[]>();
+  const orphans: Wizard[] = [];
+  for (const c of list.filter((w) => isCorrectionUpload(w))) {
+    const linked = (c.data as { correctsWizardId?: string } | null)?.correctsWizardId;
+    const key = monthKey(c);
+    const parent = linked && originals.some((o) => o.id === linked) ? linked : key ? byMonth.get(key) : undefined;
+    if (!parent) { orphans.push(c); continue; }
+    children.set(parent, [...(children.get(parent) ?? []), c]);
+  }
+  const byDate = (a: Wizard, b: Wizard) => new Date(a.date).getTime() - new Date(b.date).getTime();
+  const ordered: Wizard[] = [];
+  for (const w of list) {
+    if (isCorrectionUpload(w)) {
+      if (orphans.includes(w)) ordered.push(w);
+      continue;
+    }
+    ordered.push(w, ...(children.get(w.id) ?? []).sort(byDate));
+  }
+  return ordered;
 }
 
 export default function EmployerWizards() {

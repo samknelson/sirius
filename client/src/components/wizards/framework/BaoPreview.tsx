@@ -27,6 +27,7 @@ import {
   Info,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
+import { CORRECTION_EXISTS_WARNING } from "@shared/wizard-process-lifecycle";
 
 interface PreviewWorkerRow {
   rowIndex: number;
@@ -43,12 +44,16 @@ interface PreviewWorkerRow {
   billedAmount: string;
   withholdingAmount: string | null;
   notes: string[];
+  currentHours?: number | null;
+  currentBilledAmount?: string | null;
+  billedDifference?: string | null;
 }
 
 interface PreviewResults {
   year: number;
   month: number;
   withholdingMapped: boolean;
+  comparesPosted?: boolean;
   workers: PreviewWorkerRow[];
   totals: {
     workers: number;
@@ -58,12 +63,22 @@ interface PreviewResults {
     totalHours: number;
     billedAmount: string;
     withholdingTotal: string | null;
+    currentHours?: number;
+    currentBilledAmount?: string;
+    billedDifference?: string;
   };
   completedAt: string;
 }
 
 interface PreviewData {
   previewResults: PreviewResults | null;
+  correctionExists?: boolean;
+}
+
+function fmtDifference(value: string | null | undefined): string {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n) || n === 0) return "$0.00";
+  return `${n > 0 ? "+" : "−"}$${Math.abs(n).toFixed(2)}`;
 }
 
 function fmtHours(n: number): string {
@@ -154,6 +169,7 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
   }
 
   const withholdingShown = preview?.withholdingMapped ?? false;
+  const comparesPosted = preview?.comparesPosted ?? false;
   const splitCount = preview?.workers.filter((w) => w.fmlaSplit).length ?? 0;
 
   return (
@@ -168,6 +184,15 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {stepData?.correctionExists && (
+            <Alert data-testid="alert-preview-correction-exists">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Correction exists</AlertTitle>
+              <AlertDescription>
+                {CORRECTION_EXISTS_WARNING}
+              </AlertDescription>
+            </Alert>
+          )}
           {error && (
             <Alert variant="destructive" data-testid="alert-preview-error">
               <AlertCircle className="h-4 w-4" />
@@ -237,6 +262,11 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
                   <Badge data-testid="badge-preview-billed">
                     ${preview.totals.billedAmount} billed
                   </Badge>
+                  {comparesPosted && (
+                    <Badge variant="outline" data-testid="badge-preview-billed-difference">
+                      {fmtDifference(preview.totals.billedDifference)} billing difference
+                    </Badge>
+                  )}
                   {withholdingShown && preview.totals.withholdingTotal && (
                     <Badge
                       variant="outline"
@@ -264,11 +294,17 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
                     <TableRow>
                       <TableHead>Worker</TableHead>
                       <TableHead>Status</TableHead>
+                      {comparesPosted && (
+                        <TableHead className="text-right">Posted now</TableHead>
+                      )}
                       <TableHead className="text-right">Reported</TableHead>
                       <TableHead className="text-right">Active</TableHead>
                       <TableHead className="text-right">FMLA</TableHead>
                       <TableHead className="text-right">Total</TableHead>
                       <TableHead className="text-right">Billed</TableHead>
+                      {comparesPosted && (
+                        <TableHead className="text-right">Billing difference</TableHead>
+                      )}
                       {withholdingShown && (
                         <TableHead className="text-right">
                           Withholding
@@ -314,6 +350,11 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
                             w.statusName
                           )}
                         </TableCell>
+                        {comparesPosted && (
+                          <TableCell className="text-right" data-testid={`text-posted-hours-${w.rowIndex}`}>
+                            {fmtHours(w.currentHours ?? 0)}
+                          </TableCell>
+                        )}
                         <TableCell className="text-right">
                           {fmtHours(w.reportedHours)}
                         </TableCell>
@@ -329,6 +370,11 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
                         <TableCell className="text-right">
                           ${w.billedAmount}
                         </TableCell>
+                        {comparesPosted && (
+                          <TableCell className="text-right" data-testid={`text-billed-difference-${w.rowIndex}`}>
+                            {fmtDifference(w.billedDifference)}
+                          </TableCell>
+                        )}
                         {withholdingShown && (
                           <TableCell className="text-right">
                             {w.withholdingAmount
@@ -341,6 +387,11 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
                     <TableRow className="font-medium">
                       <TableCell>Totals</TableCell>
                       <TableCell />
+                      {comparesPosted && (
+                        <TableCell className="text-right">
+                          {fmtHours(preview.totals.currentHours ?? 0)}
+                        </TableCell>
+                      )}
                       <TableCell className="text-right">
                         {fmtHours(preview.totals.reportedHours)}
                       </TableCell>
@@ -358,6 +409,11 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
                       <TableCell className="text-right">
                         ${preview.totals.billedAmount}
                       </TableCell>
+                      {comparesPosted && (
+                        <TableCell className="text-right">
+                          {fmtDifference(preview.totals.billedDifference)}
+                        </TableCell>
+                      )}
                       {withholdingShown && (
                         <TableCell className="text-right">
                           {preview.totals.withholdingTotal
@@ -370,6 +426,11 @@ export function BaoPreview({ wizardId, step }: WizardStepComponentProps) {
                 </Table>
               </div>
 
+              {comparesPosted && (
+                <p className="text-sm text-muted-foreground" data-testid="text-correction-preview-note">
+                  Each row is the worker's corrected total for the month. Posted now shows the hours currently recorded for this employer and month; Process replaces them with the corrected hours. Workers not in this file are not changed. The billing difference is estimated at current rates; charges post only the difference.
+                </p>
+              )}
               <p className="text-sm text-muted-foreground">
                 This preview is read-only. Use the wizard navigation to go back
                 and adjust the upload, or continue to the Process step to apply

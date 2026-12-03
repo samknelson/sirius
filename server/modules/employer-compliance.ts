@@ -4,6 +4,7 @@ import { requireAccess } from "../services/access-policy-evaluator";
 import { requireComponent } from "./components";
 import { createBulkParticipantStorage } from "../storage/bulk/participants";
 import { insertBulkMessageSchema } from "@shared/schema/bulk/schema";
+import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "@shared/wizard-process-lifecycle";
 
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 
@@ -14,7 +15,14 @@ interface MonthCell {
   status: string | null;
   currentStep: string | null;
   balanceDelta: string | null;
+  /** Correction uploads for this employer/month (never affect status). */
+  correctionsCount: number;
 }
+
+/** Monthly upload types whose corrections are a separate wizard type. */
+const CORRECTION_TYPE_FOR: Record<string, string> = {
+  bao_monthly_hours: BAO_MONTHLY_HOURS_CORRECTION_TYPE,
+};
 
 interface ComplianceRow {
   employerId: string;
@@ -82,6 +90,25 @@ export function registerEmployerComplianceRoutes(
             wizardType,
             span,
           );
+
+        // Status reads the monthly type only; corrections are just counted.
+        const correctionCounts = new Map<string, number>();
+        const correctionType = CORRECTION_TYPE_FOR[wizardType];
+        if (correctionType) {
+          const withCorrections =
+            await storage.wizardEmployerMonthly.listAllEmployersWithUploadsForRange(
+              yearNum,
+              monthNum,
+              correctionType,
+              span,
+            );
+          for (const { employer, uploads } of withCorrections) {
+            for (const u of uploads) {
+              const key = `${employer.id}|${u.year}-${u.month}`;
+              correctionCounts.set(key, (correctionCounts.get(key) ?? 0) + 1);
+            }
+          }
+        }
 
         const monthPeriods: Array<{ year: number; month: number }> = [];
         for (let i = span - 1; i >= 0; i--) {
@@ -156,6 +183,7 @@ export function registerEmployerComplianceRoutes(
               wizardId: u ? u.id : null,
               status: u ? u.status : null,
               currentStep: u ? u.currentStep : null,
+              correctionsCount: correctionCounts.get(`${employer.id}|${p.year}-${p.month}`) ?? 0,
               balanceDelta:
                 ledgerAccountIds.length > 0 && delta !== undefined
                   ? delta.toFixed(2)

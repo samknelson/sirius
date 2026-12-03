@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "@shared/wizard-process-lifecycle";
 import {
   Select,
   SelectContent,
@@ -75,6 +76,7 @@ interface MonthCell {
   status: string | null;
   currentStep: string | null;
   balanceDelta: string | null;
+  correctionsCount?: number;
 }
 
 interface ComplianceRow {
@@ -207,7 +209,9 @@ export default function EmployerComplianceDashboard() {
     queryKey: ["/api/wizard-types"],
   });
   const monthlyWizardTypes = useMemo(
-    () => wizardTypes.filter((wt) => wt.isMonthly === true),
+    // Corrections are counted inside their monthly upload's cell; they
+    // never stand in for (or count against) a month's own upload.
+    () => wizardTypes.filter((wt) => wt.isMonthly === true && wt.name !== BAO_MONTHLY_HOURS_CORRECTION_TYPE),
     [wizardTypes],
   );
 
@@ -897,6 +901,15 @@ export default function EmployerComplianceDashboard() {
                               </button>
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                            {(m.correctionsCount ?? 0) > 0 && (
+                              <span
+                                className="text-[11px] text-muted-foreground"
+                                title="Correction uploads for this month"
+                                data-testid={`corrections-${row.employerId}-${m.year}-${m.month}`}
+                              >
+                                {m.correctionsCount} correction{m.correctionsCount === 1 ? "" : "s"}
+                              </span>
                             )}
                             {selectedAccountIds.length > 0 && (
                               <span

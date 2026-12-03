@@ -8,6 +8,7 @@ import { Play, CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-reac
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { WizardStepComponentProps } from "./types";
+import { isBaoMonthlyHoursType } from "@shared/wizard-process-lifecycle";
 
 /**
  * Generic escape-hatch component for `run` steps. Kicks off the async
@@ -18,7 +19,7 @@ import type { WizardStepComponentProps } from "./types";
  */
 export function RunProgressView({ wizardId, wizardType, step, data }: WizardStepComponentProps) {
   const { toast } = useToast();
-  const bao = wizardType === "bao_monthly_hours" && step.id === "process";
+  const bao = isBaoMonthlyHoursType(wizardType) && step.id === "process";
   const tracked = useQuery<any>({
     queryKey: [`/api/wizards/${wizardId}`],
     refetchInterval: query => {

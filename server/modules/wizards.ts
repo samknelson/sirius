@@ -3,6 +3,7 @@ import multer from "multer";
 import { storage } from "../storage";
 import { insertWizardSchema, wizardDataSchema, type WizardData } from "@shared/schema";
 import { requireAccess, buildContext, checkAccess, getAccessStorage } from "../services/access-policy-evaluator";
+import { BAO_STATUS_SERVER_OWNED, isBaoMonthlyHoursType } from "@shared/wizard-process-lifecycle";
 import { wizardPluginRegistry } from "../plugins/wizards";
 import { enforceWizardEntityAccess, enforceWizardRecordAccess } from "../plugins/wizards/entity-access";
 import { enforcePluginGating } from "../plugins/_core";
@@ -437,6 +438,13 @@ export function registerWizardRoutes(
         return res.status(400).json({ message: "Enrollment identity and state are server-owned. Use the enrollment steps to make changes." });
       }
       
+      // BAO upload status is server-owned (processing sets "completed");
+      // demoting it would reopen admin-only reruns and correction creation.
+      if (validatedData.status !== undefined && validatedData.status !== existing.status &&
+          isBaoMonthlyHoursType(existing.type) && !(await checkAccess('admin', (await buildContext(req as any)).user)).granted) {
+        return res.status(403).json({ message: BAO_STATUS_SERVER_OWNED });
+      }
+
       if (validatedData.type) {
         if (!wizardPluginRegistry.get(validatedData.type)) {
           return res.status(400).json({ message: `Unknown wizard type: ${validatedData.type}` });
