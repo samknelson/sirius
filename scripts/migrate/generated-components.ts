@@ -46,6 +46,7 @@ import "./../../components/grievance/scripts/migrate/components/grievance/025_ma
 import "./../../components/grievance/scripts/migrate/components/grievance/026_add_employer_contact_id_to_grievances";
 import "./../../components/grievance/scripts/migrate/components/grievance/027_create_grievance_status_history_drop_status_id";
 import "./../../components/grievance/scripts/migrate/components/grievance/028_replace_grievance_steps_with_denorm";
+import "./../../components/grievance/scripts/migrate/components/grievance/031_drop_retired_grievance_denial_reasons";
 import "./../../components/grievance.contract/scripts/migrate/components/grievance.contract/001_create_grievance_contract_sections";
 import "./../../components/grievance.contract/scripts/migrate/components/grievance.contract/002_create_grievance_contracts";
 import "./../../components/grievance.settlement/scripts/migrate/components/grievance.settlement/001_create_grievance_settlement";
@@ -60,6 +61,7 @@ import "./../../components/system.session_history/scripts/migrate/components/sys
 import "./../../components/system.session_history/scripts/migrate/components/system.session_history/003_require_user_id";
 import "./../../components/trust.providers.edi/scripts/migrate/components/trust.providers.edi/001_drop_legacy_table";
 import "./../../components/trust.providers.edi/scripts/migrate/components/trust.providers.edi/002_create_subsidiary_table";
+import "./../../components/trust.providers.edi/scripts/migrate/components/trust.providers.edi/003_add_sftp_client_fk";
 import "./../../components/worker.aat/scripts/migrate/components/worker.aat/001_create_worker_aat";
 import "./../../components/worker.badges/scripts/migrate/components/worker.badges/001_create_worker_badges";
 import "./../../components/worker.ratings/scripts/migrate/components/worker.ratings/001_add_sirius_id_to_options_worker_ratings";

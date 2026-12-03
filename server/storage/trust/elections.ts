@@ -1,5 +1,5 @@
-import { getClient, runInTransaction } from '../transaction-context';
-import { readTrustRelationships } from "../../services/trust-relationships";
+import { getClient, runInTransaction, onAfterCommit } from '../transaction-context';
+import { readTrustRelationships, TrustRelationshipsUnavailableError } from "../../services/trust-relationships";
 import {
   workerTrustElections,
   workers,
@@ -7,23 +7,56 @@ import {
   employers,
   contacts,
   trustBenefits,
+  optionsTrustBenefitType,
   createWorkerTrustElectionRequestSchema,
   updateWorkerTrustElectionRequestSchema,
   type WorkerTrustElection,
   type WorkerTrustElectionView,
+  type EnrollmentType,
 } from '@shared/schema';
-import { eq, and, asc, desc, isNull, lt, lte, gte, or, ne, inArray, type SQL } from 'drizzle-orm';
-import { defineLoggingConfig, type StorageLoggingConfig } from '../middleware/logging';
+import { eq, and, asc, desc, isNull, lte, gte, or, ne, inArray, arrayOverlaps, sql, type SQL } from 'drizzle-orm';
+import { defineLoggingConfig } from '../middleware/logging';
+import { getTodayDateOnly } from '@shared/utils';
+import { eventBus, EventType } from '../../services/event-bus';
 import { toYmd, getTodayYmd, addDaysYmd } from '@shared/utils/date';
 
 export interface WorkerTrustElectionSearchParams {
   id?: string;
   workerId?: string;
+  /** Batch filter; an empty array matches nothing. */
+  workerIds?: string[];
   policyId?: string;
+  enrollmentType?: EnrollmentType;
   activeOnly?: boolean;
   sort?: 'startAsc' | 'startDesc';
   limit?: number;
   offset?: number;
+}
+
+/**
+ * Emit `TRUST_ELECTION_SAVED` after the current transaction commits so a
+ * concurrent read never observes the change before it is durable. The
+ * enrollment type is carried on the payload so per-type notifiers can route
+ * without re-reading the row (which is already gone for deletes).
+ */
+export function emitTrustElectionSaved(
+  electionId: string,
+  workerId: string,
+  enrollmentType: EnrollmentType | null,
+  operation: 'created' | 'updated' | 'deleted',
+  startYmd: string,
+  endYmd: string | null,
+): void {
+  onAfterCommit(() => {
+    void eventBus.emit(EventType.TRUST_ELECTION_SAVED, {
+      electionId,
+      workerId,
+      enrollmentType,
+      startYmd,
+      endYmd,
+      operation,
+    });
+  });
 }
 
 export interface WorkerTrustElectionsStorage {
@@ -32,12 +65,47 @@ export interface WorkerTrustElectionsStorage {
   listByWorker(workerId: string): Promise<WorkerTrustElection[]>;
   getActiveByWorker(workerId: string): Promise<WorkerTrustElection | undefined>;
   getActiveByWorkerAsOf(workerId: string, asOfYmd: string): Promise<WorkerTrustElection | undefined>;
+  getActiveByWorkersAsOf(workerIds: string[], asOfYmd: string): Promise<WorkerTrustElection[]>;
+  /**
+   * True when the worker has any election whose range covers today and that
+   * covers a Medical or Dental benefit. First-time enrollment is
+   * only offered to workers for whom this is false — baseline AD&D/Life-only
+   * workers still qualify because those benefit types are not Medical/Dental.
+   */
+  hasActiveMedicalOrDentalElection(workerId: string): Promise<boolean>;
+  /**
+   * Non-throwing preview of `assertNoDualCoverage`: returns the list of
+   * dual-coverage conflicts the given election shape would hit, using the
+   * same logic as the write-time check but without advisory locks. Used by
+   * the enrollment wizards to warn about conflicts at dependent selection
+   * time; the write-time assert stays the enforcement backstop.
+   */
+  checkDualCoverage(input: DualCoverageInput): Promise<DualCoverageConflict[]>;
   searchViews(params: WorkerTrustElectionSearchParams): Promise<WorkerTrustElectionView[]>;
+  /**
+   * Batch variant of `getActiveViewByWorker`: at most one hydrated view per
+   * worker (the election covering today with the latest start). Workers
+   * with no current election are simply absent from the result. Used by the
+   * worker-list Membership column (authorization mode) so the policy is
+   * derived the same way as everywhere else (hydrateElections).
+   */
+  getActiveViewsByWorkers(workerIds: string[]): Promise<WorkerTrustElectionView[]>;
   getViewById(id: string): Promise<WorkerTrustElectionView | undefined>;
   getActiveViewByWorker(workerId: string): Promise<WorkerTrustElectionView | undefined>;
   create(workerId: string, input: unknown): Promise<WorkerTrustElection>;
   update(id: string, input: unknown): Promise<WorkerTrustElection | undefined>;
   delete(id: string): Promise<boolean>;
+}
+
+/** Inclusive coverage predicate shared by every current/as-of election read. */
+function electionCoversAsOf(asOfYmd: string): SQL {
+  return and(
+    lte(workerTrustElections.startYmd, asOfYmd),
+    or(
+      isNull(workerTrustElections.endYmd),
+      gte(workerTrustElections.endYmd, asOfYmd),
+    ),
+  )!;
 }
 
 async function hydrateElections(rows: WorkerTrustElection[]): Promise<WorkerTrustElectionView[]> {
@@ -77,13 +145,18 @@ async function hydrateElections(rows: WorkerTrustElection[]): Promise<WorkerTrus
     readTrustRelationships({ kind: "ids", ids: [...relIdSet] }),
   ]);
 
-  const otherWorkerIds = new Set<string>();
+  const lookupWorkerIds = new Set<string>();
   for (const r of relRows) {
-    otherWorkerIds.add(r.worker1);
-    otherWorkerIds.add(r.worker2);
+    lookupWorkerIds.add(r.worker1);
+    lookupWorkerIds.add(r.worker2);
+  }
+  // Also fetch each election's own worker so views can show whose enrollment
+  // this is (the staff enrollment queue lists rows across all workers).
+  for (const row of rows) {
+    if (row.workerId) lookupWorkerIds.add(row.workerId);
   }
 
-  const workerNameRows = otherWorkerIds.size
+  const workerNameRows = lookupWorkerIds.size
     ? await client
         .select({
           id: workers.id,
@@ -93,11 +166,51 @@ async function hydrateElections(rows: WorkerTrustElection[]): Promise<WorkerTrus
         })
         .from(workers)
         .leftJoin(contacts, eq(workers.contactId, contacts.id))
-        .where(inArray(workers.id, Array.from(otherWorkerIds)))
+        .where(inArray(workers.id, Array.from(lookupWorkerIds)))
     : [];
 
   const policyMap = new Map(policyRows.map((p) => [p.id, p.name ?? null]));
   const employerMap = new Map(employerRows.map((e) => [e.id, e.name ?? null]));
+
+  // Derive each election's displayed policy from its employer's policy
+  // history as-of today clamped into the election's coverage window (the
+  // stored policy_id is legacy/audit only). Also expose the policy effective
+  // at the election start date for forms that need the election's original
+  // policy context. Dynamic imports avoid a storage-module init cycle; one
+  // cache per hydrate call de-dupes employer history fetches across rows.
+  const {
+    resolveEmployerPolicyAsOf,
+    resolveElectionPolicyAsOf,
+    createPolicyResolutionCache,
+  } = await import('../../services/policy-resolution');
+  const { storage } = await import('../index');
+  const policyCache = createPolicyResolutionCache();
+  const todayYmd = getTodayDateOnly().toISOString().slice(0, 10);
+  const derivedPolicyNames = new Map<string, string | null>();
+  const effectivePolicyIds = new Map<string, string | null>();
+  for (const election of rows) {
+    const startYmd = toYmd(election.startYmd);
+    const endYmd = toYmd(election.endYmd);
+    let asOf = todayYmd;
+    if (startYmd && asOf < startYmd) asOf = startYmd;
+    if (endYmd && asOf > endYmd) asOf = endYmd;
+    const { policy } = await resolveEmployerPolicyAsOf(
+      storage,
+      election.employerId,
+      asOf,
+      policyCache,
+    );
+    const { policy: policyAtElectionStart } = await resolveElectionPolicyAsOf(
+      storage,
+      election,
+      policyCache,
+    );
+    derivedPolicyNames.set(
+      election.id,
+      policy?.name ?? (election.policyId ? policyMap.get(election.policyId) ?? null : null),
+    );
+    effectivePolicyIds.set(election.id, policyAtElectionStart?.id ?? null);
+  }
   const benefitMap = new Map(benefitRows.map((b) => [b.id, b.name ?? b.id]));
   const relMap = new Map(relRows.map((r) => [r.id, r]));
   const workerNameMap = new Map(workerNameRows.map((w) => [w.id, w]));
@@ -109,18 +222,30 @@ async function hydrateElections(rows: WorkerTrustElection[]): Promise<WorkerTrus
     }));
     const relationships = (election.relationshipIds ?? []).map((id) => {
       const rel = relMap.get(id);
-      if (!rel) return { id, label: 'Unknown relationship' };
-      const otherId = rel.worker1 === election.workerId ? rel.worker2 : rel.worker1;
+      if (!rel) return { id, label: 'Unknown relationship', coveredWorkerId: null };
+      // A stale or unrelated relationship is not a safe navigation target.
+      const otherId = rel.worker1 === election.workerId
+        ? rel.worker2
+        : rel.worker2 === election.workerId ? rel.worker1 : null;
+      if (!otherId) return { id, label: 'Unknown relationship', coveredWorkerId: null };
       const w = workerNameMap.get(otherId);
       const name = w
         ? [w.given, w.family].filter(Boolean).join(' ').trim() || w.displayName || 'Unknown worker'
         : 'Unknown worker';
       const type = rel.relationTypeName || 'relation';
-      return { id, label: `${name} (${type})` };
+      return { id, label: `${name} (${type})`, coveredWorkerId: w ? otherId : null };
     });
+    const ownWorker = workerNameMap.get(election.workerId);
+    const workerName = ownWorker
+      ? [ownWorker.given, ownWorker.family].filter(Boolean).join(' ').trim() ||
+        ownWorker.displayName ||
+        null
+      : null;
     return {
       ...election,
-      policyName: policyMap.get(election.policyId) ?? null,
+      workerName,
+      policyName: derivedPolicyNames.get(election.id) ?? null,
+      effectivePolicyId: effectivePolicyIds.get(election.id) ?? null,
       employerName: employerMap.get(election.employerId) ?? null,
       benefits,
       relationships,
@@ -143,13 +268,16 @@ interface ValidationInput {
   endYmd?: Date | string | null;
 }
 
-async function validateElection(
+export async function validateElection(
   data: ValidationInput,
   existing?: WorkerTrustElection,
-): Promise<{ workerId: string; employerId: string; policyId: string; startYmd: string; endYmd: string | null }> {
+): Promise<{ workerId: string; employerId: string; policyId: string | null; startYmd: string; endYmd: string | null }> {
   const workerId = data.workerId ?? existing?.workerId ?? undefined;
   const employerId = data.employerId ?? existing?.employerId ?? undefined;
-  const policyId = data.policyId ?? existing?.policyId ?? undefined;
+  // Legacy/audit only: elections no longer require a stored policy — the
+  // effective policy is derived from the employer's policy history as-of the
+  // relevant date. A provided value is still validated for existence.
+  const policyId = data.policyId !== undefined ? data.policyId : existing?.policyId ?? null;
   const startSource = data.startYmd !== undefined ? data.startYmd : existing?.startYmd ?? null;
   const endSource = data.endYmd !== undefined ? data.endYmd : existing?.endYmd ?? null;
   const startYmd = toYmd(startSource);
@@ -157,13 +285,11 @@ async function validateElection(
 
   if (!workerId) throw new WorkerTrustElectionValidationError('workerId', 'workerId is required');
   if (!employerId) throw new WorkerTrustElectionValidationError('employerId', 'employerId is required');
-  if (!policyId) throw new WorkerTrustElectionValidationError('policyId', 'policyId is required');
   if (!startYmd) throw new WorkerTrustElectionValidationError('startYmd', 'startYmd is required');
 
-  const today = getTodayYmd();
-  if (startYmd > today) {
-    throw new WorkerTrustElectionValidationError('startYmd', 'startYmd cannot be in the future');
-  }
+  // Future start dates are allowed: enrollment effective dates are
+  // legitimately "first of next month" when posted after the 15th
+  // (benefit election enrollment wizard rule).
   if (endYmd && endYmd <= startYmd) {
     throw new WorkerTrustElectionValidationError('endYmd', 'endYmd must be strictly after startYmd');
   }
@@ -173,17 +299,217 @@ async function validateElection(
   if (!foundWorker) throw new WorkerTrustElectionValidationError('workerId', 'worker does not exist');
   const [foundEmployer] = await client.select({ id: employers.id }).from(employers).where(eq(employers.id, employerId));
   if (!foundEmployer) throw new WorkerTrustElectionValidationError('employerId', 'employer does not exist');
-  const [foundPolicy] = await client.select({ id: policies.id }).from(policies).where(eq(policies.id, policyId));
-  if (!foundPolicy) throw new WorkerTrustElectionValidationError('policyId', 'policy does not exist');
+  if (policyId) {
+    const [foundPolicy] = await client.select({ id: policies.id }).from(policies).where(eq(policies.id, policyId));
+    if (!foundPolicy) throw new WorkerTrustElectionValidationError('policyId', 'policy does not exist');
+  }
 
-  return { workerId, employerId, policyId, startYmd, endYmd };
+  return { workerId, employerId, policyId: policyId ?? null, startYmd, endYmd };
 }
 
-interface ElectionBeforeState {
+async function getWorkerFullName(
+  client: ReturnType<typeof getClient>,
+  workerId: string,
+): Promise<string> {
+  const [w] = await client
+    .select({
+      displayName: contacts.displayName,
+      given: contacts.given,
+      family: contacts.family,
+    })
+    .from(workers)
+    .leftJoin(contacts, eq(workers.contactId, contacts.id))
+    .where(eq(workers.id, workerId));
+  if (!w) return 'Unknown worker';
+  return (
+    [w.given, w.family].filter(Boolean).join(' ').trim() ||
+    w.displayName ||
+    'Unknown worker'
+  );
+}
+
+function describeConflictWindow(e: WorkerTrustElection): string {
+  return e.endYmd
+    ? `election from ${e.startYmd} to ${e.endYmd}`
+    : `election starting ${e.startYmd}`;
+}
+
+export interface DualCoverageInput {
+  subscriberId: string;
+  relationshipIds: string[] | null | undefined;
+  startYmd: string;
+  endYmd: string | null;
+  excludeElectionId?: string;
+}
+
+export interface DualCoverageConflict {
+  field: 'workerId' | 'relationshipIds';
+  /** The person who would be double-covered. */
+  workerId: string;
+  /** The relationship (on the election being checked) that carries the conflicted person, when applicable. */
+  relationshipId: string | null;
+  message: string;
+}
+
+/**
+ * Cross-subscriber "no dual coverage" rule: no person — the subscriber or any
+ * dependent — may be covered by two date-overlapping elections belonging to
+ * DIFFERENT subscribers. Same-subscriber overlap is handled separately by
+ * endDatePreviousActive (a new active election auto-ends the prior one), so
+ * this check deliberately ignores the subscriber's own other elections; that
+ * also keeps open-enrollment renewals and life-event carry-forward working.
+ *
+ * The lookup is targeted: it is keyed to just the handful of people on the
+ * election being saved (subscriber + dependents), never a scan of all
+ * elections. It must query live data at write time — a cached "covered" flag
+ * could go stale between simultaneous submissions and coverage is a
+ * date-range property, not a boolean.
+ */
+async function collectDualCoverageConflicts(
+  client: ReturnType<typeof getClient>,
+  input: DualCoverageInput,
+  opts: { lock: boolean },
+): Promise<DualCoverageConflict[]> {
+  const { subscriberId, startYmd, endYmd, excludeElectionId } = input;
+  const relationshipIds = (input.relationshipIds ?? []).filter(Boolean);
+
+  // People covered by the election being saved: the subscriber plus the
+  // non-subscriber side of each dependent relationship. Track which of the
+  // election's OWN relationships carries each person so a conflict can be
+  // reported against the exact dependent row the caller selected.
+  const coveredIds = new Set<string>([subscriberId]);
+  const ownRelIdByWorker = new Map<string, string>();
+  if (relationshipIds.length > 0) {
+    // Relationship rows are owned by the optional worker.relations component;
+    // an unavailable authority refuses rather than silently covering no one.
+    const ownRels = await readTrustRelationships({ kind: "ids", ids: relationshipIds });
+    for (const r of ownRels) {
+      const other = r.worker1 === subscriberId ? r.worker2 : r.worker1;
+      coveredIds.add(other);
+      if (!ownRelIdByWorker.has(other)) ownRelIdByWorker.set(other, r.id);
+    }
+  }
+  const coveredList = Array.from(coveredIds);
+
+  // Serialize concurrent writes that touch the same people. Under READ
+  // COMMITTED, two simultaneous submissions covering the same person could
+  // each pass the check before the other commits (write skew). Taking a
+  // transaction-scoped advisory lock per covered worker (sorted to avoid
+  // deadlocks) makes the second writer wait and then see the first's
+  // committed row. Locks release automatically at commit/rollback.
+  // Read-only "check" callers skip locking — they are advisory previews and
+  // the write-time assert remains the real enforcement point.
+  if (opts.lock) {
+    for (const workerId of [...coveredList].sort()) {
+      await client.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${'trust-election-coverage:' + workerId}, 0))`,
+      );
+    }
+  }
+
+  // Any other subscriber's election covering one of our people as a
+  // dependent must reference a relationship row that touches that person.
+  // Without the relationships component no dependent coverage can exist, so
+  // only subscriber-level overlap applies.
+  let candidateRels: readonly { id: string; worker1: string; worker2: string }[] = [];
+  try {
+    candidateRels = await readTrustRelationships({ kind: "touching", workerIds: coveredList });
+  } catch (error) {
+    if (!(error instanceof TrustRelationshipsUnavailableError) || relationshipIds.length > 0) throw error;
+  }
+  const candidateRelMap = new Map(candidateRels.map((r) => [r.id, r]));
+
+  const conds: SQL[] = [
+    ne(workerTrustElections.workerId, subscriberId),
+    // Date-range overlap: the other election has not ended before ours
+    // starts, and (when ours has an end) it starts no later than our end.
+    or(
+      isNull(workerTrustElections.endYmd),
+      gte(workerTrustElections.endYmd, startYmd),
+    )!,
+  ];
+  if (endYmd) conds.push(lte(workerTrustElections.startYmd, endYmd));
+  if (excludeElectionId) conds.push(ne(workerTrustElections.id, excludeElectionId));
+  const coverageConds: SQL[] = [inArray(workerTrustElections.workerId, coveredList)];
+  if (candidateRelMap.size > 0) {
+    coverageConds.push(
+      arrayOverlaps(
+        workerTrustElections.relationshipIds,
+        Array.from(candidateRelMap.keys()),
+      ),
+    );
+  }
+  conds.push(or(...coverageConds)!);
+
+  const overlapping = await client
+    .select()
+    .from(workerTrustElections)
+    .where(and(...conds));
+  if (overlapping.length === 0) return [];
+
+  const conflicts: DualCoverageConflict[] = [];
+  const seen = new Set<string>();
+  const push = (c: DualCoverageConflict) => {
+    const key = `${c.workerId}:${c.message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    conflicts.push(c);
+  };
+
+  for (const e of overlapping) {
+    // One of our covered people is the subscriber of the other election.
+    if (coveredIds.has(e.workerId)) {
+      const personName = await getWorkerFullName(client, e.workerId);
+      push({
+        field: 'relationshipIds',
+        workerId: e.workerId,
+        relationshipId: ownRelIdByWorker.get(e.workerId) ?? null,
+        message: `${personName} already has their own ${describeConflictWindow(e)} and cannot also be covered here for an overlapping period. A person cannot be covered by two elections at the same time.`,
+      });
+    }
+    // One of our covered people is a dependent on the other election.
+    for (const relId of e.relationshipIds ?? []) {
+      const rel = candidateRelMap.get(relId);
+      if (!rel) continue;
+      for (const side of [rel.worker1, rel.worker2]) {
+        if (side === e.workerId || !coveredIds.has(side)) continue;
+        const [personName, otherSubscriberName] = await Promise.all([
+          getWorkerFullName(client, side),
+          getWorkerFullName(client, e.workerId),
+        ]);
+        push({
+          field: side === subscriberId ? 'workerId' : 'relationshipIds',
+          workerId: side,
+          relationshipId:
+            side === subscriberId ? null : (ownRelIdByWorker.get(side) ?? null),
+          message: `${personName} is already covered under ${otherSubscriberName}'s ${describeConflictWindow(e)}. A person cannot be covered by two elections at the same time.`,
+        });
+      }
+    }
+  }
+  return conflicts;
+}
+
+async function assertNoDualCoverage(
+  client: ReturnType<typeof getClient>,
+  input: DualCoverageInput,
+): Promise<void> {
+  const conflicts = await collectDualCoverageConflicts(client, input, {
+    lock: true,
+  });
+  if (conflicts.length > 0) {
+    throw new WorkerTrustElectionValidationError(
+      conflicts[0].field,
+      conflicts[0].message,
+    );
+  }
+}
+
+export interface ElectionBeforeState {
   election: WorkerTrustElection | undefined;
 }
 
-async function describeElection(
+export async function describeElection(
   workerId: string | null | undefined,
   startYmd: string | null | undefined,
 ): Promise<string> {
@@ -233,9 +559,14 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
       const conds: SQL[] = [];
       if (params.id) conds.push(eq(workerTrustElections.id, params.id));
       if (params.workerId) conds.push(eq(workerTrustElections.workerId, params.workerId));
+      if (params.workerIds) {
+        if (params.workerIds.length === 0) return [];
+        conds.push(inArray(workerTrustElections.workerId, params.workerIds));
+      }
       if (params.policyId) conds.push(eq(workerTrustElections.policyId, params.policyId));
+      if (params.enrollmentType) conds.push(eq(workerTrustElections.enrollmentType, params.enrollmentType));
       if (params.activeOnly) {
-        conds.push(isNull(workerTrustElections.endYmd));
+        conds.push(electionCoversAsOf(getTodayYmd()));
       }
       const where = conds.length > 0 ? and(...conds) : undefined;
       const order = params.sort === 'startAsc'
@@ -271,16 +602,65 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
         .where(
           and(
             eq(workerTrustElections.workerId, workerId),
-            lte(workerTrustElections.startYmd, asOfYmd),
-            or(
-              isNull(workerTrustElections.endYmd),
-              gte(workerTrustElections.endYmd, asOfYmd),
-            ),
+            electionCoversAsOf(asOfYmd),
           ),
         )
         .orderBy(desc(workerTrustElections.startYmd))
         .limit(1);
       return rows[0];
+    },
+
+    async getActiveByWorkersAsOf(workerIds, asOfYmd) {
+      const uniqueWorkerIds = Array.from(new Set(workerIds));
+      if (uniqueWorkerIds.length === 0) return [];
+      const client = getClient();
+      const firstByWorker = new Map<string, WorkerTrustElection>();
+      for (let offset = 0; offset < uniqueWorkerIds.length; offset += 500) {
+        const workerIdChunk = uniqueWorkerIds.slice(offset, offset + 500);
+        const rows = await client
+          .select()
+          .from(workerTrustElections)
+          .where(
+            and(
+              inArray(workerTrustElections.workerId, workerIdChunk),
+              electionCoversAsOf(asOfYmd),
+            ),
+          )
+          .orderBy(desc(workerTrustElections.startYmd));
+        for (const row of rows) {
+          if (!firstByWorker.has(row.workerId)) firstByWorker.set(row.workerId, row);
+        }
+      }
+      return Array.from(firstByWorker.values()).sort(
+        (a, b) => String(b.startYmd).localeCompare(String(a.startYmd)),
+      );
+    },
+
+    async hasActiveMedicalOrDentalElection(workerId) {
+      const active = await storage.search({ workerId, activeOnly: true });
+      const benefitIds = new Set<string>();
+      for (const e of active) {
+        for (const id of e.benefitIds ?? []) benefitIds.add(id);
+      }
+      if (benefitIds.size === 0) return false;
+      const client = getClient();
+      const rows = await client
+        .select({ typeName: optionsTrustBenefitType.name })
+        .from(trustBenefits)
+        .leftJoin(
+          optionsTrustBenefitType,
+          eq(trustBenefits.benefitType, optionsTrustBenefitType.id),
+        )
+        .where(inArray(trustBenefits.id, Array.from(benefitIds)));
+      return rows.some((r) => {
+        const name = (r.typeName ?? '').trim().toLowerCase();
+        return name === 'medical' || name === 'dental';
+      });
+    },
+
+    async checkDualCoverage(input) {
+      const client = getClient();
+      return await collectDualCoverageConflicts(client, input, { lock: false });
     },
 
     async searchViews(params) {
@@ -295,6 +675,18 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
       return view;
     },
 
+    async getActiveViewsByWorkers(workerIds) {
+      if (workerIds.length === 0) return [];
+      const rows = await storage.search({ workerIds, activeOnly: true, sort: 'startDesc' });
+      // First row per worker wins (startDesc = latest-start active election),
+      // matching getActiveByWorker's single-worker semantics.
+      const firstByWorker = new Map<string, WorkerTrustElection>();
+      for (const row of rows) {
+        if (!firstByWorker.has(row.workerId)) firstByWorker.set(row.workerId, row);
+      }
+      return await hydrateElections(Array.from(firstByWorker.values()));
+    },
+
     async getActiveViewByWorker(workerId) {
       const row = await storage.getActiveByWorker(workerId);
       if (!row) return undefined;
@@ -307,6 +699,12 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
       const validated = await validateElection({ workerId, ...parsed });
       return await runInTransaction(async () => {
         const client = getClient();
+        await assertNoDualCoverage(client, {
+          subscriberId: validated.workerId,
+          relationshipIds: parsed.relationshipIds,
+          startYmd: validated.startYmd,
+          endYmd: validated.endYmd,
+        });
         if (!validated.endYmd) {
           await endDatePreviousActive(client, validated.workerId, validated.startYmd, undefined);
         }
@@ -320,9 +718,18 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
             endYmd: validated.endYmd,
             benefitIds: parsed.benefitIds ?? null,
             relationshipIds: parsed.relationshipIds ?? null,
+            enrollmentType: parsed.enrollmentType ?? null,
             data: (parsed.data ?? null) as WorkerTrustElection['data'],
           })
           .returning();
+        emitTrustElectionSaved(
+          created.id,
+          created.workerId,
+          (created.enrollmentType ?? null) as EnrollmentType | null,
+          'created',
+          created.startYmd,
+          created.endYmd ?? null,
+        );
         return created;
       });
     },
@@ -338,6 +745,34 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
         if (!existing) return undefined;
 
         const validated = await validateElection(parsed, existing);
+
+        // Re-check dual coverage only when the update could EXPAND coverage
+        // (dependents changed, start date changed, or end date removed /
+        // pushed later). Pure shrinks — ending or shortening an election —
+        // must always succeed so staff can clean up pre-existing conflicts.
+        const nextRels =
+          parsed.relationshipIds !== undefined
+            ? parsed.relationshipIds ?? []
+            : existing.relationshipIds ?? [];
+        const prevRels = existing.relationshipIds ?? [];
+        const relsChanged =
+          parsed.relationshipIds !== undefined &&
+          (nextRels.length !== prevRels.length ||
+            nextRels.some((r) => !prevRels.includes(r)));
+        const startChanged = validated.startYmd !== existing.startYmd;
+        const endExtended =
+          existing.endYmd !== null &&
+          (validated.endYmd === null || validated.endYmd > existing.endYmd);
+        if (relsChanged || startChanged || endExtended) {
+          await assertNoDualCoverage(client, {
+            subscriberId: existing.workerId,
+            relationshipIds: nextRels,
+            startYmd: validated.startYmd,
+            endYmd: validated.endYmd,
+            excludeElectionId: id,
+          });
+        }
+
         if (!validated.endYmd) {
           await endDatePreviousActive(client, existing.workerId, validated.startYmd, id);
         }
@@ -350,6 +785,7 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
         };
         if (parsed.benefitIds !== undefined) updateValues.benefitIds = parsed.benefitIds;
         if (parsed.relationshipIds !== undefined) updateValues.relationshipIds = parsed.relationshipIds;
+        if (parsed.enrollmentType !== undefined) updateValues.enrollmentType = parsed.enrollmentType;
         if (parsed.data !== undefined) updateValues.data = parsed.data;
 
         const [updated] = await client
@@ -357,6 +793,26 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
           .set(updateValues)
           .where(eq(workerTrustElections.id, id))
           .returning();
+        emitTrustElectionSaved(
+          updated.id,
+          updated.workerId,
+          (updated.enrollmentType ?? null) as EnrollmentType | null,
+          'updated',
+          updated.startYmd,
+          updated.endYmd ?? null,
+        );
+        // Also emit the pre-update range: narrowing or moving the election
+        // affects months that only the OLD range covered.
+        if (existing.startYmd !== updated.startYmd || existing.endYmd !== updated.endYmd) {
+          emitTrustElectionSaved(
+            existing.id,
+            existing.workerId,
+            (existing.enrollmentType ?? null) as EnrollmentType | null,
+            'updated',
+            existing.startYmd,
+            existing.endYmd ?? null,
+          );
+        }
         return updated;
       });
     },
@@ -367,6 +823,16 @@ export function createWorkerTrustElectionsStorage(): WorkerTrustElectionsStorage
         .delete(workerTrustElections)
         .where(eq(workerTrustElections.id, id))
         .returning();
+      if (deleted) {
+        emitTrustElectionSaved(
+          deleted.id,
+          deleted.workerId,
+          (deleted.enrollmentType ?? null) as EnrollmentType | null,
+          'deleted',
+          deleted.startYmd,
+          deleted.endYmd ?? null,
+        );
+      }
       return !!deleted;
     },
   };

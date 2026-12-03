@@ -44,7 +44,8 @@
     "scripts/migrate/components/grievance/025_make_grievance_sirius_id_not_null.ts",
     "scripts/migrate/components/grievance/026_add_employer_contact_id_to_grievances.ts",
     "scripts/migrate/components/grievance/027_create_grievance_status_history_drop_status_id.ts",
-    "scripts/migrate/components/grievance/028_replace_grievance_steps_with_denorm.ts"
+    "scripts/migrate/components/grievance/028_replace_grievance_steps_with_denorm.ts",
+    "scripts/migrate/components/grievance/031_drop_retired_grievance_denial_reasons.ts"
   ],
   "startup": "server/startup.ts",
   "storage": "server/storage.ts",

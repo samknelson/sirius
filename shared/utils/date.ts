@@ -117,6 +117,19 @@ function getDayOfWeekFromYmd(year: number, month: number, day: number): number {
   return ((h + 6) % 7);
 }
 
+/**
+ * Format a first-of-month (or any) Ymd as a complete human-readable month
+ * label, e.g. "2026-02-01" → "February 2026". Falls back to the raw input
+ * when it is not a valid Ymd.
+ */
+export function formatYmdMonth(ymd: Ymd): string {
+  if (!isValidYmd(ymd)) return ymd;
+  const [year, month] = ymd.split('-').map(Number);
+  const months = ['January', 'February', 'March', 'April', 'May', 'June',
+                  'July', 'August', 'September', 'October', 'November', 'December'];
+  return `${months[month - 1]} ${year}`;
+}
+
 export function formatYmd(ymd: Ymd, formatStr: 'long' | 'short' | 'weekday-long' | 'weekday-short' | 'full-weekday-short-month' = 'long'): string {
   if (!isValidYmd(ymd)) return ymd;
   
@@ -161,6 +174,22 @@ export function isYmdInRange(ymd: Ymd, start: Ymd | null, end: Ymd | null): bool
   if (start && isYmdBefore(ymd, start)) return false;
   if (end && isYmdAfter(ymd, end)) return false;
   return true;
+}
+
+export type DateRangeStatus = 'upcoming' | 'active' | 'ended';
+
+/**
+ * Classify an inclusive date-only range as of a date. An absent end is open,
+ * not automatically active: its start must still have arrived.
+ */
+export function getDateRangeStatus(
+  startYmd: Ymd,
+  endYmd: Ymd | null | undefined,
+  asOfYmd: Ymd = getTodayYmd(),
+): DateRangeStatus {
+  if (isYmdAfter(startYmd, asOfYmd)) return 'upcoming';
+  if (endYmd && isYmdBefore(endYmd, asOfYmd)) return 'ended';
+  return 'active';
 }
 
 /**
@@ -213,6 +242,25 @@ export function addBusinessDaysYmd(
     remaining -= 1;
   }
   return dateToYmd(d);
+}
+
+/**
+ * Add `months` calendar months to a Ymd, returning a Ymd. The day-of-month is
+ * CLAMPED to the target month's last day (Jan 31 + 1 month → Feb 28/29), so
+ * the result never rolls into the following month. Pure string/number math —
+ * no `new Date(ymd)` parsing, per this module's no-timezone-drift rule.
+ * Negative `months` subtracts.
+ */
+export function addMonthsYmd(ymd: Ymd, months: number): Ymd {
+  const [year, month, day] = ymd.split('-').map(Number);
+  const zeroBased = year * 12 + (month - 1) + months;
+  const targetYear = Math.floor(zeroBased / 12);
+  const targetMonth = (zeroBased % 12 + 12) % 12; // 0-based
+  // Day 0 of month N+1 is the last day of month N (local Date arithmetic on
+  // numeric components only).
+  const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(day, lastDay);
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
 }
 
 export function dateToYmd(date: Date): Ymd {

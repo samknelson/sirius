@@ -1,5 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { readTrustRelationships } from "../../../../../../server/services/trust-relationships";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   workers,
   contacts,
@@ -9,8 +8,24 @@ import {
   trustBenefits,
   trustWmb,
   employers,
+  workerRelations,
+  optionsWorkerRelationType,
 } from "@shared/schema";
-import type { TrustProviderEdiContext } from "./registry";
+import type {
+  TrustProviderEdiContext,
+  TrustProviderEdiPlugin,
+  EdiBatchAggregates,
+} from "./registry";
+import { logger } from "../../../../../../server/logger";
+import { assertUnambiguousMonth } from "./coverage-segments";
+import { coverageKey, retainCoverage } from "./coverage-conflicts";
+import { readSegmentStarts, requireSegmentStart } from "./coverage-starts";
+import { COVERAGE_LIMITS } from "./coverage-budget";
+
+function boundedCoverageRows<T>(rows: T[]): T[] {
+  if (rows.length > COVERAGE_LIMITS.rows) throw new Error("Coverage evidence exceeded its safe resource budget. No partial generation is available.");
+  return rows;
+}
 
 /**
  * Shared base logic for trust-provider EDI plugins.
@@ -53,6 +68,80 @@ export function encodeFixedWidthRow(
   row: Record<string, unknown>,
 ): string {
   return fields.map((f) => padField(f.get ? f.get(row) : "", f)).join("");
+}
+
+// ---------------------------------------------------------------------------
+// CSV encoding
+// ---------------------------------------------------------------------------
+
+/** One CSV output column: `get` reads from the persisted row; no `get` emits empty. */
+export interface EdiCsvField {
+  name: string;
+  get?: (row: Record<string, unknown>) => string;
+}
+
+/** RFC-4180 escaping: quote when the value contains a comma, quote, or newline. */
+export function csvEscape(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+/** Encode one row as a CSV line (no trailing newline). */
+export function encodeCsvRow(
+  fields: readonly EdiCsvField[],
+  row: Record<string, unknown>,
+): string {
+  return fields.map((f) => csvEscape(f.get ? f.get(row) : "")).join(",");
+}
+
+/** The CSV column-header line (field names, escaped). */
+export function encodeCsvHeaderRow(fields: readonly EdiCsvField[]): string {
+  return fields.map((f) => csvEscape(f.name)).join(",");
+}
+
+// ---------------------------------------------------------------------------
+// File assembly (detail rows + optional header/trailer + CSV column header)
+// ---------------------------------------------------------------------------
+
+/**
+ * Assemble the full ordered list of output lines for an EDI file:
+ *
+ *   1. `encodeFileHeader` record(s), when the plugin provides them
+ *   2. the CSV column-header row (CSV format only, unless suppressed via
+ *      `csvIncludeHeaderRow: false`)
+ *   3. one detail line per persisted row (`encodeRow`)
+ *   4. `encodeFileTrailer` record(s), when the plugin provides them
+ *
+ * Header/trailer hooks receive batch aggregates (currently the detail
+ * record count) so trailers can carry record counts. Plugins with none of
+ * the optional hooks produce exactly the detail lines — byte-identical to
+ * the pre-header/trailer behavior (Kaiser, Health Net).
+ */
+export function assembleEdiFileLines(
+  plugin: TrustProviderEdiPlugin,
+  rows: ReadonlyArray<Record<string, unknown>>,
+  ctx: TrustProviderEdiContext,
+): string[] {
+  const detail = rows.map((r) => plugin.encodeRow(r, ctx));
+  const aggregates: EdiBatchAggregates = {
+    detailRecordCount: detail.length,
+    detailRows: rows,
+  };
+  const lines: string[] = [];
+  const push = (v: string | string[] | null | undefined) => {
+    if (v == null) return;
+    if (Array.isArray(v)) lines.push(...v);
+    else lines.push(v);
+  };
+  push(plugin.encodeFileHeader?.(ctx, aggregates));
+  if (
+    (plugin.outputFormat ?? "fixed-width") === "csv" &&
+    plugin.csvIncludeHeaderRow !== false
+  ) {
+    push(plugin.encodeCsvHeaderRow?.(ctx));
+  }
+  lines.push(...detail);
+  push(plugin.encodeFileTrailer?.(ctx, aggregates));
+  return lines;
 }
 
 // ---------------------------------------------------------------------------
@@ -99,14 +188,22 @@ export function readAsOfYmd(ctx: TrustProviderEdiContext): string {
 
 /**
  * The benefit Sirius IDs a run should use: the config-level override
- * (`benefitSiriusId` in the config data blob) when present, else the
- * plugin's registered defaults.
+ * (`benefitSiriusIds` array or single `benefitSiriusId` in the config data
+ * blob) when present, else the plugin's registered defaults.
  */
 export function effectiveBenefitSiriusIds(
   ctx: TrustProviderEdiContext,
   registeredSiriusIds: readonly string[],
 ): string[] {
-  const override = (ctx.configData ?? {}).benefitSiriusId;
+  const data = ctx.configData ?? {};
+  const listOverride = data.benefitSiriusIds;
+  if (Array.isArray(listOverride)) {
+    const ids = listOverride.filter(
+      (s): s is string => typeof s === "string" && !!s,
+    );
+    if (ids.length) return ids;
+  }
+  const override = data.benefitSiriusId;
   if (typeof override === "string" && override) return [override];
   return [...registeredSiriusIds];
 }
@@ -121,6 +218,7 @@ export async function resolveBenefitIds(
       .select({ id: trustBenefits.id, siriusId: trustBenefits.siriusId })
       .from(trustBenefits)
       .where(inArray(trustBenefits.siriusId, [...benefitSiriusIds])),
+    { statementTimeoutMs: COVERAGE_LIMITS.queryMs },
   );
   const found = new Map(rows.map((r) => [r.siriusId, r.id]));
   const missing = benefitSiriusIds.filter((s) => !found.has(s));
@@ -142,7 +240,17 @@ export async function resolveBenefitIds(
  * Default membership: one trust_wmb row id per worker holding a monthly
  * benefit record for any of the benefits in the as-of month. If a worker
  * has several qualifying rows (e.g. two employers), pick deterministically —
- * prefer a non-COBRA employer row, then lowest row id.
+ * use the lowest row id within a benefit; mixed classes require correction.
+ *
+ * DECISION (dependents-as-subscribers): a covered dependent must appear on
+ * the file ONLY as a dependent record under their subscriber — never also as
+ * their own standalone subscriber. So relation-sourced rows (non-null
+ * `source_relation_id`) are excluded from subscriber selection whenever the
+ * relation's subscriber (worker1) also holds their OWN (null-source) row for
+ * the same benefit/month, i.e. is a subscriber on this file. Fail-safe: when
+ * the subscriber is NOT in the file (or the source relation is dangling),
+ * the relation-sourced row is kept as a standalone subscriber so the covered
+ * person never silently drops off the file.
  */
 export async function wmbPrimaryKeys(
   ctx: TrustProviderEdiContext,
@@ -153,40 +261,74 @@ export async function wmbPrimaryKeys(
   const asOfYmd = readAsOfYmd(ctx);
   const asOfYear = Number(asOfYmd.slice(0, 4));
   const asOfMonth = Number(asOfYmd.slice(5, 7));
-  const wmbRows = await ctx.storage.readOnly.query(async (db) =>
+  const wmbRows = retainCoverage(boundedCoverageRows(await ctx.storage.readOnly.query(async (db) =>
     db
       .select({
         id: trustWmb.id,
         workerId: trustWmb.workerId,
+        benefitId: trustWmb.benefitId,
+        sourceRelationId: trustWmb.sourceRelationId,
+        subscriberWorkerId: workerRelations.worker1,
         employerSiriusId: employers.siriusId,
+        employerId: trustWmb.employerId,
+        year: trustWmb.year,
+        month: trustWmb.month,
       })
       .from(trustWmb)
       .leftJoin(employers, eq(trustWmb.employerId, employers.id))
+      .leftJoin(
+        workerRelations,
+        eq(trustWmb.sourceRelationId, workerRelations.id),
+      )
       .where(
         and(
           inArray(trustWmb.benefitId, benefitIds),
           eq(trustWmb.year, asOfYear),
           eq(trustWmb.month, asOfMonth),
         ),
-      ),
+      ).limit(COVERAGE_LIMITS.rows + 1),
+    { statementTimeoutMs: COVERAGE_LIMITS.queryMs },
+  )), ctx.coverageEvidence, r => r.id);
+  // A wizard run has already set conflicting months aside (or refused them).
+  // Any other caller reaches this guard with every record still present.
+  const months = new Map<string, typeof wmbRows>();
+  for (const row of wmbRows) {
+    const key = coverageKey(row);
+    const group = months.get(key);
+    if (group) group.push(row); else months.set(key, [row]);
+  }
+  for (const group of months.values()) assertUnambiguousMonth(group);
+  // Subscribers on this file: workers holding their own (null-source) row
+  // for a benefit. Keyed per benefit so multi-benefit runs don't cross-mask.
+  const subscriberKeys = new Set(
+    wmbRows
+      .filter((r) => r.sourceRelationId == null)
+      .map((r) => `${r.workerId}|${r.benefitId}`),
+  );
+  // Exclude dependent (relation-sourced) rows whose subscriber is in the
+  // file — those people are emitted as dependent records instead.
+  const candidateRows = wmbRows.filter(
+    (r) =>
+      r.sourceRelationId == null ||
+      !r.subscriberWorkerId ||
+      !subscriberKeys.has(`${r.subscriberWorkerId}|${r.benefitId}`),
   );
   const byWorker = new Map<string, (typeof wmbRows)[number]>();
-  for (const row of wmbRows) {
-    const prev = byWorker.get(row.workerId);
+  for (const row of candidateRows) {
+    const key = `${row.workerId}|${row.benefitId}`;
+    const prev = byWorker.get(key);
     if (!prev) {
-      byWorker.set(row.workerId, row);
+      byWorker.set(key, row);
       continue;
     }
-    const prevCobra = prev.employerSiriusId === "COBRA";
-    const rowCobra = row.employerSiriusId === "COBRA";
-    if (
-      (prevCobra && !rowCobra) ||
-      (prevCobra === rowCobra && row.id < prev.id)
-    ) {
-      byWorker.set(row.workerId, row);
+    if (prev.sourceRelationId !== row.sourceRelationId) {
+      throw new Error(`Correction required: ambiguous subscriber/dependent ownership for person ${row.workerId}, benefit ${row.benefitId}, WMB rows ${[prev.id, row.id].sort().join(", ")}. Distinct families cannot be deduplicated.`);
+    }
+    if (row.id < prev.id) {
+      byWorker.set(key, row);
     }
   }
-  return Array.from(byWorker.values()).map((r) => r.id);
+  return Array.from(byWorker.values()).map((r) => r.id).sort();
 }
 
 // ---------------------------------------------------------------------------
@@ -195,6 +337,7 @@ export async function wmbPrimaryKeys(
 
 export interface EdiPostal {
   street: string | null;
+  street2?: string | null;
   city: string | null;
   state: string | null;
   postalCode: string | null;
@@ -203,6 +346,9 @@ export interface EdiPostal {
 export interface EdiPerson {
   ssn: string | null;
   contactId: string;
+  /** Numeric worker Sirius ID (legacy `field_sirius_id`), when assigned. */
+  workerSiriusId: string | null;
+  email: string | null;
   givenName: string | null;
   familyName: string | null;
   middleName: string | null;
@@ -215,20 +361,61 @@ export interface EdiPerson {
   phoneNumber: string | null;
 }
 
+/** EDI-only casing; preserve absent/empty values and never mutate source contacts. */
+export function uppercaseEdiText(value: string | null): string | null {
+  return value == null ? value : value.toUpperCase();
+}
+
+function normalizeEdiPerson<T extends Pick<EdiPerson, "givenName" | "familyName" | "middleName" | "email">>(
+  person: T,
+): T {
+  return {
+    ...person,
+    givenName: uppercaseEdiText(person.givenName),
+    familyName: uppercaseEdiText(person.familyName),
+    middleName: uppercaseEdiText(person.middleName),
+    email: uppercaseEdiText(person.email),
+  };
+}
+
 export interface EdiDependent extends EdiPerson {
+  coverageStartYmd: string;
+  isCobra: boolean;
   relationId: string;
   /** Relation-type Sirius ID (e.g. SP/DP/C/QMSCO). */
   relationSiriusId: string | null;
 }
 
+/**
+ * S1-migration relation-code taxonomy ruling (2026-08-05, S1 tids 1512–1679):
+ *   C=Child, SP=Spouse, SC=Step Child, DP=Domestic Partner,
+ *   QMSCO=QMSCO Child, G=Guardian/Protected Person, AC=Adopted Child,
+ *   RP=QMSCO Child (RP variant), H=Handicapped Child,
+ *   EX=Ex Spouse (S1 code "ES" is RETIRED at import — see docs/s1-migration).
+ * `ES` must never appear in a mapping list again: it made ex-spouses look
+ * like covered spouses in carrier files. A covered ex-spouse is a data error
+ * (should be their own COBRA case) and must never emit spouse-like codes.
+ */
+
+/** QMSCO-flavored relation codes: RP is the QMSCO (RP) variant and follows
+ * every QMSCO rule (carrier code + no address/email inheritance). */
+export function isQmscoRelation(relationSiriusId: string | null): boolean {
+  return relationSiriusId === "QMSCO" || relationSiriusId === "RP";
+}
+
 /** One subscriber (wmb row) plus their active dependents. */
 export interface EdiMemberUnit {
   wmb: typeof trustWmb.$inferSelect;
-  /** True when the wmb row's employer has the Sirius ID "COBRA". */
+  /**
+   * Sirius ID of the benefit this unit's wmb row belongs to — lets a
+   * multi-benefit plugin tell which benefit a member unit came from.
+   */
+  benefitSiriusId: string | null;
+  /** Classification from the historical WMB employer's confirmed Sirius ID. */
   isCobra: boolean;
   /**
    * yyyy-mm-dd first day of the worker's CONTIGUOUS run of monthly records
-   * for this benefit ending at the wmb month (unfloored — plugins apply
+    * for this benefit, family and COBRA class ending at the wmb month (unfloored — plugins apply
    * their own go-live floors).
    */
   coverageStartYmd: string;
@@ -239,6 +426,8 @@ export interface EdiMemberUnit {
 const personColumns = {
   ssn: workers.ssn,
   contactId: contacts.id,
+  workerSiriusId: workers.siriusId,
+  email: contacts.email,
   givenName: contacts.given,
   familyName: contacts.family,
   middleName: contacts.middle,
@@ -248,89 +437,131 @@ const personColumns = {
 
 /**
  * Materialize a batch of trust_wmb keys into the normalized member model:
- * subscriber demographics/address/phone, active dependents (canonical
- * semantics: start on/before the as-of date AND no end OR end on/after it)
- * with their own address/phone, COBRA flag, and contiguous coverage start.
+ * subscriber demographics/address/phone, covered dependents with their own
+ * address/phone, COBRA flag, and contiguous coverage start.
+ *
+ * Dependents are derived from trust_wmb itself: a dependent is anyone who
+ * holds a monthly benefit record for the SAME benefit and month whose
+ * `source_relation_id` points at a relation whose worker1 is the
+ * subscriber. This keeps the file in lockstep with what the benefits scan
+ * actually granted — a relation that looks active but was not granted the
+ * benefit does not appear, and a granted dependent always does (even if
+ * the relation has since ended). Relation-type codes still come from the
+ * relation the WMB row references, so provider role mappings are
+ * unchanged. Dependent rows with a dangling source relation are skipped
+ * with a warning (null-source rows are treated as subscribers upstream).
  * Order follows the batch's wmb rows; missing workers are skipped.
  */
 export async function buildMemberUnits(
   keys: string[],
   ctx: TrustProviderEdiContext,
 ): Promise<EdiMemberUnit[]> {
-  const asOfYmd = readAsOfYmd(ctx);
   return ctx.storage.readOnly.query(async (db) => {
-    const wmbRows = await db
+    const wmbRows = retainCoverage(await db
       .select()
       .from(trustWmb)
-      .where(inArray(trustWmb.id, keys));
+      .where(inArray(trustWmb.id, keys)), ctx.coverageEvidence, r => r.id);
 
-    // COBRA subscribers are those whose monthly benefit record's employer
-    // has the Sirius ID "COBRA".
-    const employerIds = Array.from(
-      new Set(wmbRows.map((e) => e.employerId).filter(Boolean)),
-    );
-    const cobraEmployers = employerIds.length
-      ? await db
-          .select({ id: employers.id })
-          .from(employers)
-          .where(
-            and(
-              inArray(employers.id, employerIds),
-              eq(employers.siriusId, "COBRA"),
-            ),
-          )
-      : [];
-    const cobraEmployerIds = new Set(cobraEmployers.map((e) => e.id));
-
-    // Coverage start = first month of the worker's CONTIGUOUS run of
-    // monthly records for this benefit ending at the wmb month. Load all
-    // (worker, year, month) pairs for the batch's workers + benefits once.
     const workerIds = Array.from(new Set(wmbRows.map((r) => r.workerId)));
     const benefitIds = Array.from(new Set(wmbRows.map((r) => r.benefitId)));
-    const allMonths = workerIds.length
+
+    // Benefit Sirius IDs so multi-benefit plugins can tell which benefit a
+    // unit came from.
+    const benefitRows = benefitIds.length
       ? await db
-          .select({
-            workerId: trustWmb.workerId,
-            year: trustWmb.year,
-            month: trustWmb.month,
-          })
-          .from(trustWmb)
-          .where(
-            and(
-              inArray(trustWmb.workerId, workerIds),
-              inArray(trustWmb.benefitId, benefitIds),
-            ),
-          )
+          .select({ id: trustBenefits.id, siriusId: trustBenefits.siriusId })
+          .from(trustBenefits)
+          .where(inArray(trustBenefits.id, benefitIds))
       : [];
-    const monthsByWorker = new Map<string, Set<string>>();
-    for (const m of allMonths) {
-      let set = monthsByWorker.get(m.workerId);
-      if (!set) monthsByWorker.set(m.workerId, (set = new Set()));
-      set.add(`${m.year}-${m.month}`);
-    }
-    /** Walk back from (year, month) while the previous month exists. */
-    function coverageStartFor(workerId: string, year: number, month: number): string {
-      const set = monthsByWorker.get(workerId);
-      let y = year;
-      let m = month;
-      while (set) {
-        let py = y;
-        let pm = m - 1;
-        if (pm === 0) {
-          pm = 12;
-          py -= 1;
-        }
-        if (!set.has(`${py}-${pm}`)) break;
-        y = py;
-        m = pm;
+    const siriusByBenefitId = new Map(
+      benefitRows.map((b) => [b.id, b.siriusId]),
+    );
+    // Dependent WMB rows for the batch's benefits/months, keyed to their
+    // subscriber via the source relation's worker1. One batched query; the
+    // exact (benefit, year, month) match happens in JS since a batch can in
+    // principle span months.
+    const years = Array.from(new Set(wmbRows.map((r) => r.year)));
+    const months = Array.from(new Set(wmbRows.map((r) => r.month)));
+    const depWmbRows =
+      benefitIds.length && years.length
+        ? await db
+            .select({
+              depWmbId: trustWmb.id,
+              employerId: trustWmb.employerId,
+              benefitId: trustWmb.benefitId,
+              year: trustWmb.year,
+              month: trustWmb.month,
+              depWorkerId: trustWmb.workerId,
+              sourceRelationId: trustWmb.sourceRelationId,
+              relationId: workerRelations.id,
+              subscriberWorkerId: workerRelations.worker1,
+              relationSiriusId: optionsWorkerRelationType.siriusId,
+              ...personColumns,
+            })
+            .from(trustWmb)
+            .leftJoin(
+              workerRelations,
+              eq(trustWmb.sourceRelationId, workerRelations.id),
+            )
+            .leftJoin(
+              optionsWorkerRelationType,
+              eq(workerRelations.relationType, optionsWorkerRelationType.id),
+            )
+            .innerJoin(workers, eq(trustWmb.workerId, workers.id))
+            .innerJoin(contacts, eq(workers.contactId, contacts.id))
+            .leftJoin(optionsGender, eq(contacts.gender, optionsGender.id))
+            .where(
+              and(
+                inArray(trustWmb.benefitId, benefitIds),
+                inArray(trustWmb.year, years),
+                inArray(trustWmb.month, months),
+                inArray(workerRelations.worker1, workerIds),
+                isNotNull(trustWmb.sourceRelationId),
+              ),
+            ).limit(COVERAGE_LIMITS.rows + 1)
+        : [];
+    if (depWmbRows.length > COVERAGE_LIMITS.rows) throw new Error("Dependent coverage exceeded its safe resource budget. No partial generation is available.");
+    const relevantDeps = retainCoverage(depWmbRows, ctx.coverageEvidence, r => r.depWmbId).filter(dep => wmbRows.some(wmb =>
+      dep.subscriberWorkerId === wmb.workerId && dep.benefitId === wmb.benefitId &&
+      dep.year === wmb.year && dep.month === wmb.month));
+    // Coverage start and COBRA class come from lifecycle events (see
+    // coverage-starts.ts): each record below is an anchor, and the database
+    // returns one row per anchor from that person's current coverage run.
+    // A wizard run resolved them with its evidence; anything it did not
+    // anchor (and every caller outside a wizard) is read here, once per batch.
+    const known = ctx.coverageEvidence?.starts;
+    const anchorIds = [...new Set([...wmbRows.map(r => r.id), ...relevantDeps.map(r => r.depWmbId)])];
+    const unresolved = anchorIds.filter(id => !known?.has(id));
+    const batchStarts = new Map((unresolved.length ? await readSegmentStarts(db, unresolved) : []).map(start => [start.id, start]));
+    const segmentFor = (id: string) => requireSegmentStart(known?.get(id) ?? batchStarts.get(id), id);
+    // subscriberWorkerId|benefitId|year-month → dependent rows.
+    const depsBySubscriber = new Map<string, typeof depWmbRows>();
+    for (const dep of relevantDeps) {
+      if (!dep.relationId || !dep.subscriberWorkerId) {
+        // Dangling source relation: the scan granted this row through a
+        // relation that no longer exists, so it can't be attached to a
+        // subscriber unit. Skip it rather than fail the batch.
+        logger.warn(
+          "EDI dependent WMB row has a dangling source relation; skipping",
+          {
+            service: "trust-provider-edi",
+            wmbId: dep.depWmbId,
+            sourceRelationId: dep.sourceRelationId,
+          },
+        );
+        continue;
       }
-      return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-01`;
+      const key = `${dep.subscriberWorkerId}|${dep.benefitId}|${dep.year}-${dep.month}`;
+      let list = depsBySubscriber.get(key);
+      if (!list) depsBySubscriber.set(key, (list = []));
+      list.push(dep);
     }
 
     async function primaryPostal(contactId: string): Promise<EdiPostal | null> {
       const [postal] = await db
         .select({
           street: contactPostal.street,
+          street2: contactPostal.street2,
           city: contactPostal.city,
           state: contactPostal.state,
           postalCode: contactPostal.postalCode,
@@ -372,56 +603,52 @@ export async function buildMemberUnits(
       const subscriberPostal = await primaryPostal(subscriber.contactId);
       const subscriberPhone = await primaryPhone(subscriber.contactId);
 
-      // Active dependents: the worker's relations active as of the run
-      // date (monthly benefit records carry no relationship list).
-      // Canonical active-relation semantics: start on/before the as-of
-      // date AND (no end OR end on/after the as-of date). Rows without a
-      // start date are not active.
-      const relationshipFacts = await readTrustRelationships({ kind: "subscriber", subscriberWorkerId: wmb.workerId });
-      const people = relationshipFacts.length ? await db
-        .select({ workerId: workers.id, ...personColumns }).from(workers)
-        .innerJoin(contacts, eq(workers.contactId, contacts.id))
-        .leftJoin(optionsGender, eq(contacts.gender, optionsGender.id))
-        .where(inArray(workers.id, [...new Set(relationshipFacts.map(r => r.worker2))])) : [];
-      const byWorker = new Map(people.map(person => [person.workerId, person]));
-      const relations = relationshipFacts.flatMap(relation => {
-        const person = byWorker.get(relation.worker2);
-        return person ? [{ ...person, relationId: relation.id, relationSiriusId: relation.relationSiriusId,
-          startYmd: relation.startYmd, endYmd: relation.endYmd }] : [];
-      });
-      const activeRelations = relations.filter(
-        (rel) =>
-          rel.startYmd &&
-          rel.startYmd <= asOfYmd &&
-          !(rel.endYmd && rel.endYmd < asOfYmd),
-      );
-
+      // Covered dependents: WMB rows for the same benefit and month whose
+      // source relation points back at this subscriber. Deduped by
+      // dependent worker (lowest wmb row id wins deterministically).
+      const depKey = `${wmb.workerId}|${wmb.benefitId}|${wmb.year}-${wmb.month}`;
+      const depRows = (depsBySubscriber.get(depKey) ?? [])
+        .slice()
+        .sort((a, b) => (a.depWmbId < b.depWmbId ? -1 : 1));
       const dependents: EdiDependent[] = [];
-      for (const rel of activeRelations) {
-        dependents.push({
-          relationId: rel.relationId,
-          relationSiriusId: rel.relationSiriusId ?? null,
-          ssn: rel.ssn,
-          contactId: rel.contactId,
-          givenName: rel.givenName,
-          familyName: rel.familyName,
-          middleName: rel.middleName,
-          birthDate: rel.birthDate,
-          genderCode: rel.genderCode,
-          postal: await primaryPostal(rel.contactId),
-          phoneNumber: await primaryPhone(rel.contactId),
-        });
+      const seenDepWorkers = new Set<string>();
+      for (const dep of depRows) {
+        if (depRows.some(other => other.depWorkerId === dep.depWorkerId && other.sourceRelationId !== dep.sourceRelationId)) {
+          throw new Error(`Correction required: ambiguous dependent ownership for person ${dep.depWorkerId}, benefit ${dep.benefitId}, coverage month ${dep.year}-${String(dep.month).padStart(2, "0")}. WMB rows ${depRows.filter(other => other.depWorkerId === dep.depWorkerId).map(other => other.depWmbId).join(", ")} belong to distinct family relations.`);
+        }
+        if (seenDepWorkers.has(dep.depWorkerId)) continue;
+        const sameSource = depRows.filter(other => other.depWorkerId === dep.depWorkerId);
+        if (new Set(sameSource.map(other => segmentFor(other.depWmbId).isCobra)).size > 1) {
+          throw new Error(`Correction required: mixed COBRA/non-COBRA coverage for person ${dep.depWorkerId}, benefit ${dep.benefitId}, coverage month ${dep.year}-${String(dep.month).padStart(2, "0")}. WMB rows ${sameSource.map(other => other.depWmbId).join(", ")}. Correct the conflicting coverage records before regenerating; neither classification takes precedence.`);
+        }
+        seenDepWorkers.add(dep.depWorkerId);
+        dependents.push(normalizeEdiPerson({
+          ...segmentFor(dep.depWmbId),
+          relationId: dep.relationId!,
+          relationSiriusId: dep.relationSiriusId ?? null,
+          ssn: dep.ssn,
+          contactId: dep.contactId,
+          workerSiriusId: dep.workerSiriusId,
+          email: dep.email,
+          givenName: dep.givenName,
+          familyName: dep.familyName,
+          middleName: dep.middleName,
+          birthDate: dep.birthDate,
+          genderCode: dep.genderCode,
+          postal: await primaryPostal(dep.contactId),
+          phoneNumber: await primaryPhone(dep.contactId),
+        }));
       }
 
       units.push({
         wmb,
-        isCobra: cobraEmployerIds.has(wmb.employerId),
-        coverageStartYmd: coverageStartFor(wmb.workerId, wmb.year, wmb.month),
-        subscriber: {
+        benefitSiriusId: siriusByBenefitId.get(wmb.benefitId) ?? null,
+        ...segmentFor(wmb.id),
+        subscriber: normalizeEdiPerson({
           ...subscriber,
           postal: subscriberPostal,
           phoneNumber: subscriberPhone,
-        },
+        }),
         dependents,
       });
     }
@@ -437,15 +664,37 @@ export function displayName(p: {
   return [p.givenName, p.familyName].filter(Boolean).join(" ");
 }
 
+/**
+ * Return the worker SID required by a carrier file, or fail the report rather
+ * than serializing null/blank/"null" into an external identifier column.
+ */
+export function requireWorkerSiriusId(
+  person: Pick<EdiPerson, "workerSiriusId" | "contactId" | "givenName" | "familyName">,
+  providerName: string,
+): string {
+  if (
+    person.workerSiriusId == null ||
+    !person.workerSiriusId.trim()
+  ) {
+    const name = displayName(person) || person.contactId;
+    throw new Error(
+      `${providerName} EDI report cannot be generated: worker "${name}" (${person.contactId}) has no Sirius ID.`,
+    );
+  }
+  return person.workerSiriusId;
+}
+
 /** Common postal → row fields (street/city/state/5-digit zip). */
 export function postalFields(postal: EdiPostal | null): {
   street: string;
+  street2: string;
   city: string;
   state: string;
   zip: string;
 } {
   return {
     street: postal?.street ?? "",
+    street2: postal?.street2 ?? "",
     city: postal?.city ?? "",
     state: postal?.state ?? "",
     zip: String(postal?.postalCode ?? "").replace(/\D/g, "").slice(0, 5),

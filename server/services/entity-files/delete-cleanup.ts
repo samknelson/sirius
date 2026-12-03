@@ -52,6 +52,16 @@ const FILE_CONTEXT_BY_EVENT: ReadonlyArray<{
     contextId: "trust_provider",
     recordId: (p: EventPayloadMap[EventType.TRUST_PROVIDER_DELETE_AFTER]) => p.trustProviderId,
   },
+  {
+    event: EventType.LEDGER_PAYMENT_DELETE_AFTER,
+    contextId: "ledger_payment",
+    recordId: (p: EventPayloadMap[EventType.LEDGER_PAYMENT_DELETE_AFTER]) => p.paymentId,
+  },
+  {
+    event: EventType.LEDGER_PAYMENT_BATCH_DELETE_AFTER,
+    contextId: "ledger_payment_batch",
+    recordId: (p: EventPayloadMap[EventType.LEDGER_PAYMENT_BATCH_DELETE_AFTER]) => p.batchId,
+  },
 ];
 
 const handlerIds: string[] = [];

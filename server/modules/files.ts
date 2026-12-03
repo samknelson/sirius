@@ -15,6 +15,7 @@ import multer from "multer";
 import { logger } from "../logger";
 import { buildContentDisposition } from "../utils/content-disposition";
 import { getEntityFileContext } from "../services/entity-files/registry";
+import { isTemplateAsset } from "../services/entity-files/template-assets";
 
 /**
  * For files owned by the entity-files framework (entityType
@@ -35,7 +36,9 @@ async function resolveDownloadName(file: {
   try {
     const context = getEntityFileContext(file.entityType.slice(prefix.length));
     if (!context) return file.fileName;
-    const record = await storage.entityFiles.getByFileId(context.id, file.entityId, file.id);
+    const record = context.adapter
+      ? await context.adapter.getByFileId(file.entityId, file.id)
+      : await storage.entityFiles.getByFileId(context.id, file.entityId, file.id);
     return record?.name || file.fileName;
   } catch (error) {
     logger.warn("Failed to resolve attachment display name; using original filename", {
@@ -93,7 +96,6 @@ export function registerFileRoutes(
             'cardcheck': 'cardcheck.edit',
             'worker': 'worker.edit',
             'employer': 'employer.view',
-            'ledger_payment_batch': 'staff',
             // Add more entity types as needed
           };
           
@@ -122,17 +124,6 @@ export function registerFileRoutes(
             return res.status(403).json({ message: "Insufficient permissions to upload to this entity" });
           }
 
-          // Per-entity MIME whitelist. Batch attachments are deposit slips / check
-          // images / wire confirmations, so we only allow images and PDFs.
-          const entityMimeWhitelist: Record<string, RegExp> = {
-            ledger_payment_batch: /^(image\/.+|application\/pdf)$/,
-          };
-          const allowedMime = entityMimeWhitelist[entityType];
-          if (allowedMime && !allowedMime.test(req.file.mimetype)) {
-            return res.status(400).json({
-              message: `File type ${req.file.mimetype} is not allowed for ${entityType}. Allowed: image/* or application/pdf.`,
-            });
-          }
         } else if (entityType || entityId) {
           // Partial entity context provided - require both
           return res.status(400).json({ message: "Both entityType and entityId are required for entity-scoped uploads" });
@@ -300,6 +291,12 @@ export function registerFileRoutes(
       if (!existing) {
         return res.status(404).json({ message: "File not found" });
       }
+      if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
+      if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
+        const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = await historicalWizardAttachmentRefusal(existing.entityId);
+        if (refusal) return res.status(409).json({ message: refusal });
+      }
 
       // Only metadata is client-editable; fileSystemId/storagePath/status are
       // managed by the service layer and the consistency sweep.
@@ -335,6 +332,12 @@ export function registerFileRoutes(
       const existing = await storage.files.getById(id);
       if (!existing) {
         return res.status(404).json({ message: "File not found" });
+      }
+      if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
+      if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
+        const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = await historicalWizardAttachmentRefusal(existing.entityId);
+        if (refusal) return res.status(409).json({ message: refusal });
       }
 
       // Delete ordering: remove the row FIRST, then the object. A failed

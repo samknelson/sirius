@@ -2,6 +2,7 @@ import type {
   AddressVerificationResult,
   PostalAddress,
 } from '../providers/postal';
+import { buildCanonicalAddress } from '../providers/postal';
 import { wcRequest, type WcRequestMode } from '../../webclient';
 import { isMaintenanceModeError } from '../../maintenance-flag';
 import type { WcVendorTarget } from "../../webclient";
@@ -49,14 +50,14 @@ export interface VerifyPostalAddressOptions {
  * into an address the vendor judged undeliverable.
  */
 export async function verifyPostalAddress(
-  _transportOrVendor: WcVendorTarget,
+  vendor: WcVendorTarget,
   address: PostalAddress,
   options?: VerifyPostalAddressOptions,
 ): Promise<PostalVerification> {
   let result;
   try {
     result = await wcRequest({
-      vendor: { any: true },
+      vendor,
       operation: "communications.postal.address.verify",
       args: address,
       mode: options?.mode,
@@ -105,6 +106,13 @@ function withCallerRecipient(
   address: PostalAddress,
 ): AddressVerificationResult {
   const answer: AddressVerificationResult = { ...result };
+  // A building-level normalized answer is not authority to remove a unit.
+  // Do not accept its canonical key either: that would merge distinct units'
+  // opt-in and deliverability identities.
+  if (address.addressLine2?.trim() && !answer.normalizedAddress?.addressLine2?.trim()) {
+    answer.normalizedAddress = { ...(answer.normalizedAddress || address), addressLine2: address.addressLine2.trim() };
+    answer.canonicalAddress = buildCanonicalAddress(answer.normalizedAddress);
+  }
   if (answer.normalizedAddress) {
     answer.normalizedAddress = {
       ...answer.normalizedAddress,

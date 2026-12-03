@@ -24,8 +24,15 @@ import './worker/view';
 import './worker/edit';
 import './worker/mine';
 import './worker/ledger';
+import './worker/ledger-pay';
+import './worker/ledger-methods';
+import './employer/ledger-pay';
+import './employer/ledger-methods';
 import './worker/comm';
 import './comm/view';
+import './worker/cobra';
+import './worker/dp';
+import './worker/dc';
 
 import './trust/provider/ledger';
 import './trust/provider/mine';

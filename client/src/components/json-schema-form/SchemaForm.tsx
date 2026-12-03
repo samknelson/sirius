@@ -25,6 +25,11 @@ const validator = customizeValidator({
   ajvOptionsOverrides: { $data: true },
 });
 
+/** Use the same validation rules for an opt-in external submit control. */
+export function isSchemaFormValid(schema: RJSFSchema, data: Record<string, unknown>) {
+  return validator.validateFormData(data, schema).errors.length === 0;
+}
+
 /**
  * Form context payload that custom widgets can read. Pass anything
  * widgets need (e.g. the list of sibling rows for the self-options
@@ -98,7 +103,10 @@ function buildVendorUiSchema(
       field = "workerBanPlugins";
     } else if (subAny["x-widget"] === "notifier-channel-templates") {
       field = "notifierChannelTemplates";
-    } else if (typeof subAny["x-options-resource"] === "string") {
+    } else if (
+      typeof subAny["x-options-resource"] === "string" ||
+      typeof subAny["x-options-endpoint"] === "string"
+    ) {
       const isArray = (sub as RJSFSchema).type === "array";
       widget = isArray ? "remoteOptionsMulti" : "remoteOptions";
     } else if (subAny["x-options-self"] === true) {

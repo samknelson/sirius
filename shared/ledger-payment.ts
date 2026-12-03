@@ -1,6 +1,9 @@
 
 export const EMPLOYER_SUBMITTED = "employer_submitted" as const;
 export const paymentStatuses = ["draft", EMPLOYER_SUBMITTED, "canceled", "cleared", "error"] as const;
+// Filter lists also offer "pending" (an online payment awaiting gateway
+// confirmation). It is system-set only, so it is not in the editable list above.
+export const paymentFilterStatuses = ["draft", "pending", EMPLOYER_SUBMITTED, "canceled", "cleared", "error"] as const;
 export function paymentStatusLabel(status: string) {
   return status === EMPLOYER_SUBMITTED ? "Employer submitted — awaiting review" : status.charAt(0).toUpperCase() + status.slice(1);
 }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { EffectiveEmailPreview } from "@/components/comm/EffectiveEmailPreview";
 import { useQuery } from "@tanstack/react-query";
+import { PersonalText } from "@/privacy/MaskMode";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   SimpleHtmlEditor,
   type SimpleHtmlEditorApi,
@@ -34,7 +37,17 @@ import {
 import { SlashTokenField } from "./SlashTokenField";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/queryClient";
-import { AlertTriangle, Bell, ChevronDown, Loader2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Bell,
+  ChevronDown,
+  CircleHelp,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  PanelRightClose,
+  PanelRightOpen,
+} from "lucide-react";
 import {
   analyzeTemplateTokens,
   type TokenPickerEntry,
@@ -52,6 +65,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useModalSeed } from "@/hooks/use-modal-seed";
+import { LetterPagePreview } from "@/components/shared/LetterPagePreview";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Public types
@@ -218,6 +232,8 @@ interface PreviewSeedRequest {
 }
 
 export interface TemplateStudioProps {
+  /** Entity-files configuration key and existing owner, NOT a token context. */
+  fileTarget?: { configId: string; entityId: string };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -304,11 +320,30 @@ export interface TemplateStudioProps {
   hostNotice?: ReactNode;
 }
 
+/** The upload endpoint persists a public image; never embed a temporary object URL. */
+async function uploadTemplateImage(file: File, target: NonNullable<TemplateStudioProps["fileTarget"]>): Promise<string> {
+  if (!["image/png", "image/jpeg"].includes(file.type)) throw new Error("Choose a PNG or JPEG image.");
+  if (file.size > 1024 * 1024) throw new Error("Template images must be 1 MB or smaller.");
+  const body = new FormData();
+  body.append("file", file);
+  body.append("purpose", "published-image");
+  const response = await fetch(`/api/entity-files/${encodeURIComponent(target.configId)}/${encodeURIComponent(target.entityId)}`, { method: "POST", body, credentials: "same-origin" });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.message || `Image upload failed (${response.status}).`);
+  if (typeof result?.publicUrl !== "string" || !/^https:\/\//i.test(result.publicUrl)) {
+    throw new Error("Image upload did not return a reusable HTTPS URL.");
+  }
+  return result.publicUrl;
+}
+
 /** Plain text, unless the editor is a rich-text one. */
-function specsFromFieldModes(fields: StudioField[]): DeliveryFieldSpec[] {
+function specsFromFieldModes(fields: StudioField[], channel: StudioChannel): DeliveryFieldSpec[] {
   return fields.map((f) => ({
     key: f.key,
     syntax: f.mode === "html" ? ("html" as const) : ("text" as const),
+    ...(f.mode === "html" && (channel === "email" || channel === "postal")
+      ? { htmlPolicy: "template-html" as const }
+      : {}),
   }));
 }
 
@@ -507,14 +542,15 @@ function StudioDiagnostics({
     : "no error";
   const line = "break-all";
   return (
-    <details className="min-w-0 flex-1 text-xs" data-testid="studio-diagnostics">
-      <summary
-        className="cursor-pointer select-none text-muted-foreground"
-        data-testid="button-studio-diagnostics"
-      >
-        Where this studio's data came from
-      </summary>
-      <div className="mt-2 max-h-32 overflow-y-auto space-y-1 font-mono text-[11px] text-muted-foreground">
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" data-testid="button-studio-diagnostics">
+          Details
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="end" className="z-[100] w-[min(28rem,calc(100vw-1rem))] max-h-[65vh] overflow-y-auto" data-testid="studio-diagnostics">
+        <p className="mb-2 text-xs font-medium">Where this studio's data came from</p>
+        <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
         <div className={line} data-testid="text-diagnostic-graph">
           graph: {graphState?.url ?? "(supplied by the host, not fetched here)"} — {graphStatus}
         </div>
@@ -531,8 +567,9 @@ function StudioDiagnostics({
           roots asked for:{" "}
           {rootNames?.length ? rootNames.join(", ") : "(none named — this host's default set)"}
         </div>
-      </div>
-    </details>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -597,7 +634,7 @@ function SeedPicker({
                   value={`record:${r.id}`}
                   data-testid={`studio-seed-record-${r.id}`}
                 >
-                  {r.label}
+                  {["worker", "user", "contact", "dependent", "beneficiary"].includes(root.kind) ? <PersonalText>{r.label}</PersonalText> : r.label}
                   {r.hint ? (
                     <span className="ml-1.5 text-xs text-muted-foreground">
                       {r.hint}
@@ -700,6 +737,7 @@ export function TemplateStudio({
   templatesAvailable = false,
   templatesState,
   hostNotice,
+  fileTarget,
 }: TemplateStudioProps) {
   const activeEditorRef = useRef<ActiveEditorRef | null>(null);
   const htmlApiRefs = useRef<Record<string, React.MutableRefObject<SimpleHtmlEditorApi | null>>>({});
@@ -715,8 +753,8 @@ export function TemplateStudio({
   // the finished template text, the roots it may address and the
   // context to render against. The server looks nothing up.
   const specs = useMemo(
-    () => fieldSpecs ?? specsFromFieldModes(fields),
-    [fieldSpecs, fields],
+    () => fieldSpecs ?? specsFromFieldModes(fields, channel),
+    [fieldSpecs, fields, channel],
   );
   const specsJson = JSON.stringify(specs);
 
@@ -782,16 +820,29 @@ export function TemplateStudio({
 
   /** The expanded right-hand section; the studio always opens on the preview. */
   const [panel, setPanel] = useState<StudioPanelId>("preview");
+  // Email authors start with the full writing canvas; preview, token browser,
+  // and saved templates remain one click away in the right-hand column.
+  const [rightColumnCollapsed, setRightColumnCollapsed] = useState(channel === "email");
+  const hasHtmlField = fields.some((field) => field.mode === "html");
+  const fullViewportByDefault =
+    hasHtmlField && (channel === "email" || channel === "postal");
+  const [maximized, setMaximized] = useState(fullViewportByDefault);
   const [templateToLoad, setTemplateToLoad] =
     useState<StudioLetterTemplate | null>(null);
+  // Content equality is not document identity. An intentional replacement
+  // must discard undo, caret and temporary token state even for identical HTML.
+  const [editorDocumentGeneration, setEditorDocumentGeneration] = useState(0);
 
   // Both cleared during the render that opens the studio, so the seed pickers
   // never render the previous session's picks before the reset lands, and the
   // column never flashes the section the last session was left on.
-  useModalSeed(open, null, () => {
+  useModalSeed(open, JSON.stringify([contextId, channel, fullViewportByDefault]), () => {
     setChosen({});
     setPanel("preview");
+    setRightColumnCollapsed(channel === "email");
+    setMaximized(fullViewportByDefault);
     setTemplateToLoad(null);
+    setEditorDocumentGeneration((generation) => generation + 1);
   });
 
   /** This root's personas-only choice — the first one it declares. */
@@ -1049,15 +1100,7 @@ export function TemplateStudio({
               {subject?.rendered || <span className="italic text-muted-foreground">(no subject — email would not send)</span>}
             </p>
           </div>
-          <div
-            className="px-4 py-3 prose prose-sm max-w-none dark:prose-invert overflow-x-auto"
-            data-testid="studio-preview-email-body"
-            // Already sanitized server-side: `server/delivery/shape.ts` runs
-            // sanitizeHtml(value, "rich-document") over HTML fields, and
-            // preview goes through that same shaping as delivery so the two
-            // cannot disagree. No second pass needed here.
-            dangerouslySetInnerHTML={{ __html: body?.rendered || "<p><em>(empty body)</em></p>" }}
-          />
+          <EffectiveEmailPreview bodyHtml={body?.rendered ?? ""} testId="studio-preview-email-body" />
           <div className="px-4 pb-3 space-y-1">
             <FieldIssues field={subject} />
             <FieldIssues field={body} />
@@ -1094,22 +1137,38 @@ export function TemplateStudio({
       );
     }
     if (channel === "postal") {
-      // Letter-style sheet: plain rendered text on "paper".
+      // The page that will print: an HTML field IS the letter body, so it
+      // is previewed inside the standard letter page at sheet proportions
+      // (margins, and the band the provider stamps its address block
+      // into) rather than as loose text on a generic card — an overlap is
+      // only visible against the real page. Companion fields such as the
+      // mailing description are not printed, so they stay plain text.
       return (
         <div className="space-y-3">
           {fields.map((f) => {
             const r = pf(f.key);
+            const isHtml = f.mode === "html";
             return (
               <div key={f.key} className="space-y-1.5">
                 {fields.length > 1 && (
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{f.label}</p>
                 )}
-                <div
-                  className="rounded-sm border bg-white dark:bg-neutral-100 text-neutral-900 shadow-sm px-6 py-5 font-serif text-sm leading-relaxed whitespace-pre-wrap break-words min-h-[8rem]"
-                  data-testid={`studio-preview-postal-${f.key}`}
-                >
-                  {r?.rendered || <span className="italic text-neutral-400">(empty)</span>}
-                </div>
+                {isHtml ? (
+                  // Same provenance as the email body above: server-sanitized
+                  // by `server/delivery/shape.ts` under "rich-document", then
+                  // wrapped in the same page the send path wraps it in.
+                  <LetterPagePreview
+                    bodyHtml={r?.rendered ?? ""}
+                    testId={`studio-preview-postal-${f.key}`}
+                  />
+                ) : (
+                  <div
+                    className="rounded-md border bg-background px-3 py-2 text-sm whitespace-pre-wrap break-words"
+                    data-testid={`studio-preview-postal-${f.key}`}
+                  >
+                    {r?.rendered || <span className="italic text-muted-foreground">(empty)</span>}
+                  </div>
+                )}
                 <FieldIssues field={r} />
               </div>
             );
@@ -1148,25 +1207,91 @@ export function TemplateStudio({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-[96vw] sm:max-w-[96vw] lg:max-w-[1400px] h-[92vh] flex flex-col p-0 gap-0"
+        onEscapeKeyDown={event => {
+          if (document.querySelector('[data-testid="dialog-template-studio"] [data-template-context-menu]')) event.preventDefault();
+        }}
+        className={cn(
+          "max-w-[96vw] sm:max-w-[96vw] lg:max-w-[1400px] h-[92vh] flex flex-col p-0 gap-0 [&>button:last-child]:top-2",
+          maximized &&
+            "lg:!left-0 lg:!top-0 lg:!translate-x-0 lg:!translate-y-0 lg:!w-screen lg:!max-w-none lg:!h-screen lg:!max-h-screen lg:!rounded-none",
+        )}
         data-testid="dialog-template-studio"
+        data-maximized={maximized}
       >
-        <DialogHeader className="px-6 py-4 border-b shrink-0">
-          <DialogTitle data-testid="studio-title">{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+        <DialogHeader className="px-4 py-1 pr-12 border-b shrink-0 text-left space-y-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-4">
+              <DialogTitle className="min-w-0 truncate text-base leading-tight" title={title} data-testid="studio-title">{title}</DialogTitle>
+              {description && <DialogDescription className="sr-only sm:not-sr-only sm:block sm:max-w-[48%] sm:shrink-0 sm:text-right sm:text-[11px] sm:leading-tight">{description}</DialogDescription>}
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={rightColumnCollapsed ? "Show right column" : "Hide right column"}
+                title={rightColumnCollapsed ? "Show right column" : "Hide right column"}
+                aria-expanded={!rightColumnCollapsed}
+                aria-controls="studio-right-column"
+                data-testid="button-studio-toggle-right-column"
+                onClick={() => setRightColumnCollapsed((collapsed) => !collapsed)}
+              >
+                {rightColumnCollapsed ? (
+                  <PanelRightOpen className="h-4 w-4" />
+                ) : (
+                  <PanelRightClose className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="hidden h-8 w-8 lg:inline-flex"
+                aria-label={maximized ? "Restore studio size" : "Maximize studio"}
+                title={maximized ? "Restore studio size" : "Maximize studio"}
+                data-testid="button-studio-toggle-maximize"
+                onClick={() => setMaximized((value) => !value)}
+              >
+                {maximized ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </div>
           {hostNotice && (
-            <div className="pt-1" data-testid="studio-host-notice">
+            <div data-testid="studio-host-notice">
               {hostNotice}
             </div>
           )}
         </DialogHeader>
 
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1fr_minmax(360px,42%)]">
+        <div
+          className={cn(
+            "flex-1 min-h-0 grid grid-cols-1",
+            !rightColumnCollapsed && "lg:grid-cols-[1fr_minmax(360px,42%)]",
+          )}
+          data-testid="studio-workspace"
+        >
           {/* ── Editors ── */}
-          <div className="min-h-0 min-w-0 overflow-y-auto p-6 space-y-5 border-b lg:border-b-0 lg:border-r">
+          <div className="min-h-0 min-w-0 overflow-y-auto p-3 sm:p-4 space-y-3 border-b lg:border-b-0 lg:border-r">
             {fields.map((f) => (
-              <div key={f.key} className="space-y-1.5">
-                <Label htmlFor={`studio-field-${f.key}`}>{f.label}</Label>
+              <div key={f.key} className={cn("space-y-1", channel === "email" && f.key === "subject" && "flex items-center gap-2 space-y-0")}>
+                <div className="flex items-center gap-1">
+                  <Label htmlFor={`studio-field-${f.key}`} className={cn("text-xs font-medium", channel === "email" && f.mode === "html" && "sr-only")}>{f.label}</Label>
+                  {(f.hint || literalKeys.has(f.key)) && (
+                    <button
+                      type="button"
+                      className="rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      title={[f.hint, literalKeys.has(f.key) ? "Sent exactly as typed — tokens are not rendered in this field." : ""].filter(Boolean).join(" ")}
+                      aria-label={`${f.label}: ${[f.hint, literalKeys.has(f.key) ? "Sent exactly as typed — tokens are not rendered in this field." : ""].filter(Boolean).join(" ")}`}
+                    >
+                      <CircleHelp className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
                 {f.mode === "html" ? (
                   <div
                     onFocusCapture={() => {
@@ -1178,10 +1303,13 @@ export function TemplateStudio({
                     }}
                   >
                     <SimpleHtmlEditor
+                      uploadImage={(channel === "email" || channel === "postal") && fileTarget?.configId?.trim() && fileTarget?.entityId?.trim() ? (file) => uploadTemplateImage(file, fileTarget) : undefined}
+                      key={`${f.key}:${editorDocumentGeneration}`}
+                      templateMode={channel === "email" || channel === "postal" ? channel : undefined}
                       data-testid={`studio-editor-${f.key}`}
                       value={values[f.key] ?? ""}
                       onChange={(v) => onValueChange(f.key, v)}
-                      minHeight={260}
+                      minHeight={320}
                       enableTokens
                       tokens={tokens}
                       editorApiRef={getHtmlApiRef(f.key)}
@@ -1229,6 +1357,7 @@ export function TemplateStudio({
                   <Input
                     id={`studio-field-${f.key}`}
                     data-testid={`studio-editor-${f.key}`}
+                    className="h-8 min-w-0 flex-1"
                     value={values[f.key] ?? ""}
                     placeholder={f.placeholder || undefined}
                     maxLength={f.maxLength}
@@ -1242,6 +1371,8 @@ export function TemplateStudio({
                     as="input"
                     id={`studio-field-${f.key}`}
                     data-testid={`studio-editor-${f.key}`}
+                    className="h-8"
+                    containerClassName={channel === "email" && f.key === "subject" ? "min-w-0 flex-1" : undefined}
                     value={values[f.key] ?? ""}
                     onChange={(v) => onValueChange(f.key, v)}
                     tokens={tokens}
@@ -1252,15 +1383,6 @@ export function TemplateStudio({
                     }}
                   />
                 )}
-                {literalKeys.has(f.key) && (
-                  <p
-                    className="text-xs text-muted-foreground"
-                    data-testid={`studio-literal-${f.key}`}
-                  >
-                    Sent exactly as typed — tokens are not rendered in this field.
-                  </p>
-                )}
-                {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
                 {f.maxLength !== undefined && (
                   <p
                     className={cn(
@@ -1291,7 +1413,12 @@ export function TemplateStudio({
           </div>
 
           {/* ── Preview + context + token browser ── */}
-          <div className="min-h-0 min-w-0 flex flex-col">
+          <div
+            id="studio-right-column"
+            className={cn("min-h-0 min-w-0 flex flex-col", rightColumnCollapsed && "hidden")}
+            data-testid="studio-right-column"
+            aria-hidden={rightColumnCollapsed}
+          >
             <StudioPanel
               id="preview"
               title="Preview"
@@ -1546,7 +1673,10 @@ export function TemplateStudio({
           </div>
         </div>
 
-        <div className="px-6 py-3 border-t shrink-0 flex items-start gap-4">
+        <div className="px-4 py-1.5 border-t shrink-0 flex items-center gap-3">
+          <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+            Type <kbd className="font-mono">/</kbd> to insert a merge field
+          </span>
           <StudioDiagnostics
             graphState={graphState}
             seedsState={seedsState}
@@ -1606,6 +1736,7 @@ export function TemplateStudio({
                       onValueChange(key, value);
                     }
                   }
+                  setEditorDocumentGeneration((generation) => generation + 1);
                   setTemplateToLoad(null);
                 }}
               >

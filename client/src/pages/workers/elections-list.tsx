@@ -9,8 +9,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryClient } from "@/lib/queryClient";
+import { EnrollmentLaunchers } from "@/components/trust/EnrollmentLaunchers";
 import { ElectionFormDialog } from "@/components/trust/ElectionFormDialog";
 import type { WorkerTrustElectionView } from "@shared/schema";
+import { getDateRangeStatus } from "@shared/utils";
+
+const electionStatusPresentation = {
+  upcoming: { label: "Upcoming", variant: "outline" as const },
+  active: { label: "Active", variant: "default" as const },
+  ended: { label: "Ended", variant: "secondary" as const },
+};
 
 function ElectionsListContent() {
   const { worker } = useWorkerLayout();
@@ -26,16 +34,25 @@ function ElectionsListContent() {
       return res.json();
     },
   });
+  const latestElection = rows[0] ?? null;
+
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <CardTitle>All Trust Elections</CardTitle>
+          <EnrollmentLaunchers workerId={worker.id} />
           {canEdit && (
-            <Button onClick={() => setIsModalOpen(true)} data-testid="button-create-election">
-              New Election
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => setIsModalOpen(true)}
+                disabled={isLoading}
+                data-testid="button-create-election"
+              >
+                New Election
+              </Button>
+            </div>
           )}
         </div>
         <CardDescription>Every trust election for this worker, newest first.</CardDescription>
@@ -61,11 +78,15 @@ function ElectionsListContent() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
+              {rows.map((row) => {
+                const status = electionStatusPresentation[
+                  getDateRangeStatus(row.startYmd, row.endYmd)
+                ];
+                return (
                 <TableRow key={row.id} data-testid={`row-election-${row.id}`}>
                   <TableCell>
-                    <Badge variant={row.endYmd ? "secondary" : "default"} data-testid={`badge-status-${row.id}`}>
-                      {row.endYmd ? "Ended" : "Active"}
+                    <Badge variant={status.variant} data-testid={`badge-status-${row.id}`}>
+                      {status.label}
                     </Badge>
                   </TableCell>
                   <TableCell data-testid={`text-employer-${row.id}`}>{row.employerName ?? "Unknown employer"}</TableCell>
@@ -87,7 +108,8 @@ function ElectionsListContent() {
                     </Link>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         )}
@@ -99,6 +121,7 @@ function ElectionsListContent() {
           onOpenChange={setIsModalOpen}
           mode="create"
           workerId={worker.id}
+          createDefaults={latestElection}
           onSaved={() => {
             queryClient.invalidateQueries({ queryKey: ["/api/workers", worker.id, "trust-elections"] });
           }}

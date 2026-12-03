@@ -133,6 +133,8 @@ export default function ComponentsConfigPage() {
     },
     onSuccess: async (data, variables) => {
       setLastError(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/components/presentation"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/mask-mode/state"] });
       if (await refreshConfirmedState(variables.componentId, data.enabled)) toast({
         title: "Component Updated",
         description: `Component ${data.enabled ? "enabled" : "disabled"} successfully.`,
@@ -215,6 +217,8 @@ export default function ComponentsConfigPage() {
 
   const handleToggle = async (componentId: string, enabled: boolean) => {
     if (busy || actionLock.current || pendingAction) return;
+    if (componentId === "system.mask_mode" && !enabled &&
+        !window.confirm("Disable Mask Mode? Screen masking will end for all logins using it. Structured personal fields will become visible. Stop recording before continuing. Sessions and stored records are unchanged.")) return;
     const component = allComponents.find(c => c.id === componentId);
     if (!component) return;
     actionLock.current = true;

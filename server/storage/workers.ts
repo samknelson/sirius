@@ -1,32 +1,24 @@
-import { getClient, onAfterCommit } from './transaction-context';
-import {
-  workers,
-  contacts,
-  employers,
-  optionsWorkerWs,
-  workerMshDenorm,
-  workerWshDenorm,
-  workerEmploymentDenorm,
-  denorm,
-  type Worker,
-  type InsertWorker,
-  type TrustBenefit,
-  type Employer,
-} from "@shared/schema";
-import { eq, sql, and, ne, isNull } from "drizzle-orm";
+import { deleteCoverageSpansForWorkers } from "./trust/coverage-span-invalidation";
+import { getClient, onAfterCommit, runInTransaction } from './transaction-context';
+import { stripWorkerData } from "./workers/row-projection";
+import { workers, contacts, employers, workerHours, workerMshDenorm, workerWshDenorm, workerEmploymentDenorm, denorm, trustWmb, workerRelations, type Worker } from "@shared/schema";
+import type { WorkerBenefitRoleFilters } from "@shared/worker-benefit-role-filters";
+import type { WorkerDirectoryFilters } from "@shared/worker-directory-filters";
+import { eq, sql, and, or, ne, isNull, inArray } from "drizzle-orm";
 import type { ContactsStorage } from "./contacts";
 import { type StorageLoggingConfig } from "./middleware/logging";
-import { logger } from "../logger";
-import { 
-  type ValidationError,
-  createAsyncStorageValidator
-} from "./utils/validation";
+
+import { type ValidationError, createAsyncStorageValidator } from "./utils/validation";
 import { parseSSN, validateSSN } from "@shared/utils/ssn";
 import { isComponentEnabledSync } from "../services/component/cache";
 import { provenanceCreatedDate } from "./system/entity-metadata-order";
 import { eventBus, EventType } from "../services/event-bus";
+import { tableExists } from "./utils";
+import { affectedWorkerBenefitRoleHistoryWorkers, enqueueWorkerBenefitRoleHistoryInvalidations } from "./trust/worker-benefit-role-history-invalidation";
 
-export const ssnValidate = createAsyncStorageValidator<{ ssn: string | null; workerId?: string }, never, { ssn: string | null }>(
+
+
+export const ssnValidate = createAsyncStorageValidator<{ ssn: string | null; workerId?: string; allowSsaRuleInvalid?: boolean }, never, { ssn: string | null }>(
   async (data) => {
     const errors: ValidationError[] = [];
     
@@ -48,14 +40,20 @@ export const ssnValidate = createAsyncStorageValidator<{ ssn: string | null; wor
       return { ok: false, errors };
     }
     
-    const validation = validateSSN(parsedSSN);
-    if (!validation.valid) {
-      errors.push({
-        field: 'ssn',
-        code: 'INVALID_SSN',
-        message: validation.error || "Invalid SSN"
-      });
-      return { ok: false, errors };
+    // SSA issuance rules (area 000/666/9xx, group 00, serial 0000). Callers
+    // that ingest external feeds may opt out via allowSsaRuleInvalid to
+    // accept well-formed 9-digit but SSA-rule-invalid values (e.g. ITINs).
+    // Parse and duplicate checks always remain blocking.
+    if (!data.allowSsaRuleInvalid) {
+      const validation = validateSSN(parsedSSN);
+      if (!validation.valid) {
+        errors.push({
+          field: 'ssn',
+          code: 'INVALID_SSN',
+          message: validation.error || "Invalid SSN"
+        });
+        return { ok: false, errors };
+      }
     }
     
     if (data.workerId) {
@@ -93,6 +91,7 @@ export interface WorkerContactExportRow {
   denorm_employer_ids: string[] | null;
   phone_number: string | null;
   address_street: string | null;
+  address_street2?: string | null;
   address_city: string | null;
   address_state: string | null;
   address_postal_code: string | null;
@@ -100,12 +99,12 @@ export interface WorkerContactExportRow {
 
 export interface WorkerCurrentBenefits {
   workerId: string;
-  benefits: Array<{ id: string; name: string; typeName: string | null; typeIcon: string | null; employerName: string | null }>;
+  benefits: Array<{ id: string; name: string; typeName: string | null; typeIcon: string | null; color: string | null; employerName: string | null }>;
 }
 
 export interface WorkerWithDetails {
   id: string;
-  sirius_id: number | null;
+  sirius_id: string | null;
   contact_id: string;
   ssn: string | null;
   denorm_ws_id: string | null;
@@ -122,6 +121,7 @@ export interface WorkerWithDetails {
   address_id: string | null;
   address_friendly_name: string | null;
   address_street: string | null;
+  address_street2?: string | null;
   address_city: string | null;
   address_state: string | null;
   address_postal_code: string | null;
@@ -130,32 +130,47 @@ export interface WorkerWithDetails {
   address_is_primary: boolean | null;
   benefit_types: string[] | null;
   benefit_ids: string[] | null;
-  benefits: Array<{ id: string; name: string; typeName: string; typeIcon: string | null }> | null;
+  benefits: Array<{ id: string; name: string; typeName: string; typeIcon: string | null; color: string | null }> | null;
 }
 
 export interface PaginatedWorkersResult {
-  data: WorkerWithDetails[];
+  data: Array<Omit<WorkerWithDetails, "ssn">>;
   total: number;
   page: number;
   pageSize: number;
   totalPages: number;
 }
 
-export interface WorkersExportParams {
+export interface WorkersExportParams extends WorkerBenefitRoleFilters, WorkerDirectoryFilters {
+  ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
   nameIdSearch?: string;
   contactSearch?: string;
+  sortBy?: 'lastName' | 'firstName' | 'employer';
   sortOrder?: 'asc' | 'desc';
   employerId?: string;
   employerTypeId?: string;
   bargainingUnitId?: string;
   benefitId?: string;
+  hasMultipleEmployers?: boolean;
   contactStatus?: 'all' | 'has_email' | 'missing_email' | 'has_phone' | 'missing_phone' | 'has_address' | 'missing_address' | 'complete' | 'incomplete';
   jobTitle?: string;
   memberStatusId?: string;
   representativeId?: string;
+  includeBenefits?: boolean;
 }
 
-export interface WorkersPaginationParams {
+/** Opaque to the route; values follow the selected sort keys, including NULLs. */
+export interface WorkerExportCursor {
+  values: Array<string | null>;
+}
+
+export interface WorkerExportBatch {
+  rows: WorkerWithDetails[];
+  nextCursor: WorkerExportCursor | null;
+}
+
+export interface WorkersPaginationParams extends WorkerBenefitRoleFilters, WorkerDirectoryFilters {
+  ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
   page?: number;
   pageSize?: number;
   nameIdSearch?: string;
@@ -176,7 +191,7 @@ export interface WorkersPaginationParams {
 }
 
 export interface WorkerSearchResult {
-  workers: Array<{ id: string; siriusId: number; displayName: string }>;
+  workers: Array<{ id: string; siriusId: string | null; displayName: string }>;
   total: number;
 }
 
@@ -210,7 +225,10 @@ export interface WorkerStorage {
   searchWorkers(query: string, limit?: number): Promise<WorkerSearchResult>;
   getWorkersWithDetails(): Promise<WorkerWithDetails[]>;
   getWorkersWithDetailsPaginated(params: WorkersPaginationParams): Promise<PaginatedWorkersResult>;
-  getWorkersForExport(params: WorkersExportParams): Promise<WorkerWithDetails[]>;
+  /** Keyset traversal; no transaction/connection is held between batches.
+   * A concurrent edit to a sort/filter key can move a row across the cursor;
+   * rows with unchanged keys are visited once in deterministic order. */
+  getWorkersForExportBatch(params: WorkersExportParams, cursor: WorkerExportCursor | null, limit: number): Promise<WorkerExportBatch>;
   getAllMatchingContactIds(params: Omit<WorkersPaginationParams, 'page' | 'pageSize' | 'sortField'>): Promise<string[]>;
   getWorkersEmployersSummary(): Promise<WorkerEmployerSummary[]>;
   getContactExportDataByIds(workerIdsList: string[]): Promise<WorkerContactExportRow[]>;
@@ -224,8 +242,39 @@ export interface WorkerStorage {
   getData(id: string): Promise<Record<string, unknown>>;
   setData(id: string, data: Record<string, unknown>): Promise<void>;
   getWorkerDisplayName(id: string | undefined | null): Promise<string>;
+  getWorkerDisplayNames(ids: string[]): Promise<Map<string, string>>;
   getWorkerBySSN(ssn: string): Promise<Worker | undefined>;
+  getWorkerIdsBySiriusId(siriusId: string): Promise<string[]>;
+  /**
+   * Bulk variant of `getWorkerBySSN`: resolve many SSNs in ONE query.
+   * Returns a map keyed by the normalized 9-digit SSN. SSNs that fail to
+   * parse or match nothing are simply absent from the map (same semantics
+   * as the single lookup returning undefined). Used by feed wizards to
+   * prefetch worker rows instead of issuing one query per file row.
+   */
+  getWorkersBySSNs(ssns: string[]): Promise<Map<string, Worker>>;
+  /**
+   * Near-match candidates for new-worker verification: existing workers whose
+   * contact matches at least two of (given name, family name, birth date),
+   * case-insensitively for names. Used to catch changed-SSN / duplicate rows
+   * before a feed blindly creates a new worker record.
+   */
+  findPotentialSsnMatches(criteria: {
+    given?: string | null;
+    family?: string | null;
+    birthDate?: string | null;
+    employerId?: string | null;
+  }): Promise<Array<{
+    id: string;
+    siriusId: string | null;
+    displayName: string | null;
+    given: string | null;
+    family: string | null;
+    birthDate: string | null;
+    ssnLast4: string | null;
+  }>>;
   getWorkerByContactEmail(email: string): Promise<Worker | undefined>;
+  getWorkersByContactEmail(email: string): Promise<Worker[]>;
   getWorkerByContactId(contactId: string): Promise<Worker | undefined>;
   /**
    * Worker ids whose contact has this exact given/family pair after trimming
@@ -242,7 +291,7 @@ export interface WorkerStorage {
   getSmsContactsByWorkerIds(workerIdsList: string[]): Promise<WorkerSmsContact[]>;
   getWorkersByHomeEmployerId(employerId: string): Promise<Array<{
     id: string;
-    siriusId: number | null;
+    siriusId: string | null;
     contactId: string;
     displayName: string | null;
     given: string | null;
@@ -263,7 +312,7 @@ export interface WorkerStorage {
   updateWorkerContactEmail(workerId: string, email: string | null): Promise<Worker | undefined>;
   updateWorkerContactBirthDate(workerId: string, birthDate: string | null): Promise<Worker | undefined>;
   updateWorkerContactGender(workerId: string, gender: string | null, genderNota: string | null): Promise<Worker | undefined>;
-  updateWorkerSSN(workerId: string, ssn: string): Promise<Worker | undefined>;
+  updateWorkerSSN(workerId: string, ssn: string, options?: { allowSsaRuleInvalid?: boolean }): Promise<Worker | undefined>;
   updateWorkerBargainingUnit(workerId: string, bargainingUnitId: string | null): Promise<Worker | undefined>;
   deleteWorker(id: string): Promise<boolean>;
   updateWorkerBargainingUnit(workerId: string, bargainingUnitId: string | null): Promise<Worker | undefined>;
@@ -271,7 +320,14 @@ export interface WorkerStorage {
   getMemberStatusCodesByIndustry(industryId: string, workerIdsList: string[]): Promise<Array<{ workerId: string; code: string }>>;
 }
 
-export interface InternalSearchParams {
+export interface InternalSearchParams extends WorkerDirectoryFilters {
+  ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
+  isSubscriber?: WorkerBenefitRoleFilters["isSubscriber"];
+  isDependent?: WorkerBenefitRoleFilters["isDependent"];
+  subscriberSinceFrom?: WorkerBenefitRoleFilters["subscriberSinceFrom"];
+  subscriberSinceThrough?: WorkerBenefitRoleFilters["subscriberSinceThrough"];
+  dependentSinceFrom?: WorkerBenefitRoleFilters["dependentSinceFrom"];
+  dependentSinceThrough?: WorkerBenefitRoleFilters["dependentSinceThrough"];
   nameIdSearch?: string;
   contactSearch?: string;
   sortOrder?: 'asc' | 'desc';
@@ -287,8 +343,35 @@ export interface InternalSearchParams {
   memberStatusId?: string;
   memberStatusIds?: string[];
   representativeId?: string;
+  includeBenefits?: boolean;
   page?: number;
   pageSize?: number;
+  exportCursor?: WorkerExportCursor | null;
+  exportLimit?: number;
+}
+
+function exportKeyAfter(
+  keys: ReturnType<typeof sql>[],
+  cursor: WorkerExportCursor | null,
+  descending: boolean,
+  nullsLast: boolean[],
+): ReturnType<typeof sql> {
+  if (!cursor) return sql``;
+  if (cursor.values.length !== keys.length) throw new Error("Invalid worker export cursor");
+  const equal = (index: number) => sql`${keys[index]} IS NOT DISTINCT FROM ${cursor.values[index]}`;
+  const after = (index: number) => {
+    const value = cursor.values[index];
+    // PostgreSQL's default is ASC NULLS LAST and DESC NULLS FIRST;
+    // employer name explicitly uses NULLS LAST in both directions.
+    if (value === null) return nullsLast[index] ? sql`FALSE` : sql`${keys[index]} IS NOT NULL`;
+    return sql`(${keys[index]} ${descending ? sql`<` : sql`>`} ${value}
+      OR ${nullsLast[index] ? sql`${keys[index]} IS NULL` : sql`FALSE`})`;
+  };
+  let predicate = after(keys.length - 1);
+  for (let i = keys.length - 2; i >= 0; i--) {
+    predicate = sql`(${after(i)} OR (${equal(i)} AND ${predicate}))`;
+  }
+  return sql`AND ${predicate}`;
 }
 
 interface InternalSearchResult {
@@ -328,9 +411,30 @@ function _buildContactStatusCondition(contactStatus: string | undefined) {
 
 import { buildNameIdSearchCondition, buildContactSearchCondition } from "./worker-search-conditions";
 
-/** Shared population predicate, against workers w / contacts c. */
+function periodValue(period: string): number {
+  const [year, month] = period.split("-").map(Number);
+  return year * 12 + month;
+}
+
+/** Shared list/report population, against workers w and contacts c. */
 export function buildWorkerPopulationCondition(params: InternalSearchParams, benefitWindow?: { fromMonth: string | null; throughMonth: string | null }) {
-  const { employerId, employerTypeId, bargainingUnitId, benefitId, contactStatus, hasMultipleEmployers, jobTitle, memberStatusId, representativeId } = params;
+  const {
+    employerId,
+    employerTypeId,
+    bargainingUnitId,
+    benefitId,
+    contactStatus,
+    hasMultipleEmployers,
+    jobTitle,
+    memberStatusId,
+    representativeId,
+    isSubscriber,
+    isDependent,
+    subscriberSinceFrom,
+    subscriberSinceThrough,
+    dependentSinceFrom,
+    dependentSinceThrough,
+  } = params;
 
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
@@ -342,12 +446,33 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, ben
 
   const nameIdSearchCondition = buildNameIdSearchCondition(params.nameIdSearch);
   const contactSearchCondition = buildContactSearchCondition(params.contactSearch);
-  const searchCondition = sql`${nameIdSearchCondition} ${contactSearchCondition}`;
 
-  const employerCondition = employerId 
+  const ssnCondition = params.ssnFilter
+    ? params.ssnFilter.mode === "full"
+      ? sql`AND regexp_replace(w.ssn, '[^0-9]', '', 'g') = ${params.ssnFilter.digits}`
+      : sql`AND right(regexp_replace(w.ssn, '[^0-9]', '', 'g'), 4) = ${params.ssnFilter.digits}`
+    : sql``;
+  const searchCondition = sql`${nameIdSearchCondition} ${contactSearchCondition} ${ssnCondition}`;
+
+  const selectedEmployers = params.employerIds?.length ? params.employerIds : employerId && employerId !== "all" ? [employerId] : [];
+  const selectedEmploymentStatuses = params.employmentStatusIds ?? [];
+  const idList = (ids: string[]) => sql.join(ids.map(id => sql`${id}`), sql`, `);
+  // The employment payload has no status: test the latest hours row for the
+  // selected employer, never an older row or a different employer's status.
+  const employerCondition = selectedEmployers.length
     ? sql`AND EXISTS (
-        SELECT 1 FROM worker_employment_denorm wed
-        WHERE wed.worker_id = w.id AND wed.employer_id = ${employerId}
+        SELECT 1 FROM (
+          SELECT DISTINCT ON (wh.employer_id) wh.employer_id, wh.employment_status_id
+          FROM worker_hours wh
+          WHERE wh.worker_id = w.id AND wh.employer_id IN (${idList(selectedEmployers)})
+          ORDER BY wh.employer_id, wh.year DESC, wh.month DESC, wh.day DESC, wh.id DESC
+        ) latest
+        LEFT JOIN options_employment_status es ON es.id = latest.employment_status_id
+        WHERE ${params.employmentMode === "current" ? sql`es.employed = true`
+          : (params.employmentMode === "custom" || !params.employmentMode) && selectedEmploymentStatuses.length
+            ? sql`(latest.employment_status_id IN (${idList(selectedEmploymentStatuses)})
+                ${selectedEmploymentStatuses.includes("none") ? sql`OR latest.employment_status_id IS NULL` : sql``})`
+            : sql`true`}
       )`
     : sql``;
 
@@ -360,11 +485,13 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, ben
       )`
     : sql``;
 
-  const bargainingUnitCondition = (bargainingUnitId && bargainingUnitsEnabled)
-    ? sql`AND w.bargaining_unit_id = ${bargainingUnitId}`
+  const selectedUnits = params.bargainingUnitIds?.length ? params.bargainingUnitIds : bargainingUnitId && bargainingUnitId !== "all" ? [bargainingUnitId] : [];
+  const bargainingUnitCondition = (selectedUnits.length && bargainingUnitsEnabled)
+    ? sql`AND (w.bargaining_unit_id IN (${idList(selectedUnits)})
+        ${selectedUnits.includes("none") ? sql`OR w.bargaining_unit_id IS NULL` : sql``})`
     : sql``;
 
-  const selectedBenefits = params.benefitIds?.length ? params.benefitIds : benefitId ? [benefitId] : [];
+  const selectedBenefits = params.benefitIds?.length ? params.benefitIds : benefitId && benefitId !== "all" ? [benefitId] : [];
   const benefitCondition = (selectedBenefits.length && benefitsEnabled)
     ? sql`AND EXISTS (
         SELECT 1 FROM trust_wmb wmb
@@ -391,8 +518,8 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, ben
       )`
     : sql``;
 
-  const selectedStatuses = params.memberStatusIds?.length ? params.memberStatusIds : memberStatusId ? [memberStatusId] : [];
-  const memberStatusCondition = selectedStatuses.length
+  const selectedStatuses = params.memberStatusIds?.length ? params.memberStatusIds : memberStatusId && memberStatusId !== "all" ? [memberStatusId] : [];
+  const memberStatusCondition = selectedStatuses.length && isComponentEnabledSync("cardcheck")
     ? sql`AND (
       ${selectedStatuses.includes('none') ? sql`NOT EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id)` : sql`false`}
       OR EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id
@@ -400,15 +527,93 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, ben
     )`
     : sql``;
 
-  const representativeCondition = (representativeId && politicalEnabled)
+  const selectedRepresentatives = params.representativeIds?.length ? params.representativeIds : representativeId && representativeId !== "all" ? [representativeId] : [];
+  const representativeCondition = (selectedRepresentatives.length && politicalEnabled)
     ? sql`AND EXISTS (
         SELECT 1 FROM sitespecific_btu_political_worker_reps pwr
         WHERE pwr.worker_id = w.id
-        AND pwr.official_id = ${representativeId}
+        AND pwr.official_id IN (${idList(selectedRepresentatives)})
       )`
     : sql``;
 
-  return sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${benefitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${memberStatusCondition} ${representativeCondition}`;
+  const workStatusCondition = params.workStatusIds?.length || params.workStatusActive
+    ? sql`AND (
+        ${params.workStatusIds?.length ? sql`(
+          EXISTS (SELECT 1 FROM worker_wsh_denorm ws WHERE ws.worker_id = w.id AND ws.ws_id IN (${idList(params.workStatusIds)}))
+          ${params.workStatusIds.includes("none") ? sql`OR NOT EXISTS (SELECT 1 FROM worker_wsh_denorm ws WHERE ws.worker_id = w.id)` : sql``}
+        )` : sql`true`}
+        AND ${params.workStatusActive ? sql`(
+          ${params.workStatusActive === "no" ? sql`NOT` : sql``} EXISTS (
+            SELECT 1 FROM worker_wsh_denorm ws JOIN options_worker_ws opt ON opt.id = ws.ws_id
+            WHERE ws.worker_id = w.id AND opt.data->>'isActive' = 'true'
+          ))` : sql`true`}
+      )`
+    : sql``;
+
+  const stewardCondition = params.isSteward && isComponentEnabledSync("worker.steward")
+    ? sql`AND ${params.isSteward === "no" ? sql`NOT` : sql``} EXISTS (
+        SELECT 1 FROM worker_steward_assignments sa WHERE sa.worker_id = w.id
+      )`
+    : sql``;
+  const fieldRepCondition = params.fieldRepIds?.length && isComponentEnabledSync("sitespecific.btu")
+    ? sql`AND EXISTS (
+        SELECT 1 FROM btu_territory_workers tw
+        JOIN btu_territory_reps tr ON tr.territory_id = tw.territory_id
+        WHERE tw.worker_id = w.id AND tr.contact_id IN (${idList(params.fieldRepIds)})
+      )`
+    : sql``;
+
+  // The role-history denorm is a one-row worker summary. Use an EXISTS
+  // predicate rather than a join so the list, count, IDs, and export paths all
+  // retain one row per worker. In particular, "no" means an explicit false
+  // summary value; a missing summary row must not count as false.
+  const roleFilterEnabled =
+    benefitsEnabled &&
+    ((isSubscriber === "yes" || isSubscriber === "no") ||
+      (isDependent === "yes" || isDependent === "no") ||
+      subscriberSinceFrom !== undefined ||
+      subscriberSinceThrough !== undefined ||
+      dependentSinceFrom !== undefined ||
+      dependentSinceThrough !== undefined);
+  const roleSubscriberCondition =
+    isSubscriber === "yes" || isSubscriber === "no"
+      ? sql`AND wbrh.subscriber = ${isSubscriber === "yes"}`
+      : sql``;
+  const roleDependentCondition =
+    isDependent === "yes" || isDependent === "no"
+      ? sql`AND wbrh.dependent = ${isDependent === "yes"}`
+      : sql``;
+  const subscriberPeriod = sql`wbrh.subscriber_year * 12 + wbrh.subscriber_month`;
+  const dependentPeriod = sql`wbrh.dependent_year * 12 + wbrh.dependent_month`;
+  const subscriberSinceCondition = sql`
+    ${subscriberSinceFrom !== undefined
+      ? sql`AND ${subscriberPeriod} >= ${periodValue(subscriberSinceFrom)}`
+      : sql``}
+    ${subscriberSinceThrough !== undefined
+      ? sql`AND ${subscriberPeriod} <= ${periodValue(subscriberSinceThrough)}`
+      : sql``}
+  `;
+  const dependentSinceCondition = sql`
+    ${dependentSinceFrom !== undefined
+      ? sql`AND ${dependentPeriod} >= ${periodValue(dependentSinceFrom)}`
+      : sql``}
+    ${dependentSinceThrough !== undefined
+      ? sql`AND ${dependentPeriod} <= ${periodValue(dependentSinceThrough)}`
+      : sql``}
+  `;
+  const roleCondition = roleFilterEnabled
+    ? sql`AND EXISTS (
+        SELECT 1
+        FROM worker_benefit_role_history_denorm wbrh
+        WHERE wbrh.worker_id = w.id
+        ${roleSubscriberCondition}
+        ${roleDependentCondition}
+        ${subscriberSinceCondition}
+        ${dependentSinceCondition}
+      )`
+    : sql``;
+
+  return sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${benefitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${memberStatusCondition} ${representativeCondition} ${workStatusCondition} ${stewardCondition} ${fieldRepCondition} ${roleCondition}`;
 }
 
 async function _searchWorkers(params: InternalSearchParams): Promise<InternalSearchResult> {
@@ -423,6 +628,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
   const allConditions = buildWorkerPopulationCondition(params);
 
   const isPaginated = params.page !== undefined && params.pageSize !== undefined;
+  const isExportBatch = params.exportLimit !== undefined;
   let total: number | undefined;
 
   if (isPaginated) {
@@ -439,16 +645,49 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
 
   let orderByClause;
   if (sortBy === 'firstName') {
-    orderByClause = sql`ORDER BY c.given ${orderDirection}, c.family ${orderDirection}`;
+    orderByClause = sql`ORDER BY c.given ${orderDirection}, c.family ${orderDirection}, w.id ${orderDirection}`;
   } else if (sortBy === 'employer') {
     orderByClause = sql`ORDER BY (
       SELECT MIN(e.name) FROM employers e
       JOIN worker_employment_denorm wed ON e.id = wed.employer_id
       WHERE wed.worker_id = w.id
-    ) ${orderDirection} NULLS LAST, c.family ${orderDirection}, c.given ${orderDirection}`;
+    ) ${orderDirection} NULLS LAST, c.family ${orderDirection}, c.given ${orderDirection}, w.id ${orderDirection}`;
   } else {
-    orderByClause = sql`ORDER BY c.family ${orderDirection}, c.given ${orderDirection}`;
+    orderByClause = sql`ORDER BY c.family ${orderDirection}, c.given ${orderDirection}, w.id ${orderDirection}`;
   }
+
+  const employerSort = sql`(
+    SELECT MIN(e.name) FROM employers e
+    JOIN worker_employment_denorm wed ON e.id = wed.employer_id
+    WHERE wed.worker_id = w.id
+  )`;
+  const exportKeys = sortBy === 'employer'
+    ? [employerSort, sql`c.family`, sql`c.given`, sql`w.id`]
+    : sortBy === 'firstName'
+      ? [sql`c.given`, sql`c.family`, sql`w.id`]
+      : [sql`c.family`, sql`c.given`, sql`w.id`];
+  const exportNullsLast = exportKeys.map((_, i) => sortBy === 'employer' && i === 0 ? true : sortOrder !== 'desc');
+  const keyAlias = (i: number) => sql.raw(`sort${i}`);
+  const exportSelection = isExportBatch ? sql`
+    WITH selected AS MATERIALIZED (
+      SELECT w.id, ${sql.join(exportKeys.map((key, i) => sql`${key} AS ${keyAlias(i)}`), sql`, `)}
+      FROM workers w
+      INNER JOIN contacts c ON w.contact_id = c.id
+      WHERE 1=1 ${allConditions}
+      ${exportKeyAfter(exportKeys, params.exportCursor ?? null, sortOrder === 'desc', exportNullsLast)}
+      ORDER BY ${sql.join(exportKeys.map((_, i) =>
+        sql`${keyAlias(i)} ${orderDirection} ${exportNullsLast[i] ? sql`NULLS LAST` : sql`NULLS FIRST`}`), sql`, `)}
+      LIMIT ${params.exportLimit}
+    )
+  ` : sql``;
+  const exportSortColumns = isExportBatch
+    ? sql`, ${sql.join(exportKeys.map((_, i) => sql`selected.${keyAlias(i)} AS ${sql.raw(`export_sort${i}`)}`), sql`, `)}`
+    : sql``;
+  const exportJoin = isExportBatch ? sql`INNER JOIN selected ON selected.id = w.id` : sql``;
+  const exportOrder = isExportBatch
+    ? sql`ORDER BY ${sql.join(exportKeys.map((_, i) =>
+      sql`selected.${keyAlias(i)} ${orderDirection} ${exportNullsLast[i] ? sql`NULLS LAST` : sql`NULLS FIRST`}`), sql`, `)}`
+    : orderByClause;
 
   const bargainingUnitColumns = bargainingUnitsEnabled
     ? sql`bu.sirius_id as bargaining_unit_code, bu.name as bargaining_unit_name,`
@@ -458,7 +697,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
     ? sql`LEFT JOIN bargaining_units bu ON w.bargaining_unit_id = bu.id`
     : sql``;
 
-  const benefitColumns = benefitsEnabled
+  const benefitColumns = benefitsEnabled && params.includeBenefits !== false
     ? sql`
         COALESCE(
           (
@@ -487,19 +726,28 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
         ) as benefit_ids,
         COALESCE(
           (
-            SELECT json_agg(DISTINCT jsonb_build_object(
-              'id', tb.id,
-              'name', tb.name,
-              'typeName', bt.name,
-              'typeIcon', bt.data->>'icon'
-            ))
-            FROM trust_wmb wmb
-            INNER JOIN trust_benefits tb ON wmb.benefit_id = tb.id
-            INNER JOIN options_trust_benefit_type bt ON tb.benefit_type = bt.id
-            WHERE wmb.worker_id = w.id
-              AND tb.is_active = true
-              AND wmb.month = ${currentMonth}
-              AND wmb.year = ${currentYear}
+            SELECT json_agg(obj ORDER BY seq NULLS LAST, nm)
+            FROM (
+              SELECT DISTINCT
+                jsonb_build_object(
+                  'id', tb.id,
+                  'name', tb.name,
+                  'typeName', bt.name,
+                  'typeIcon', bt.data->>'icon',
+                  'color', color_option.color
+                ) AS obj,
+                bt.sequence AS seq,
+                tb.name AS nm
+              FROM trust_wmb wmb
+              INNER JOIN trust_benefits tb ON wmb.benefit_id = tb.id
+              INNER JOIN options_trust_benefit_type bt ON tb.benefit_type = bt.id
+              LEFT JOIN options_color color_option ON tb.color_option_id = color_option.id
+              WHERE wmb.worker_id = w.id
+                AND tb.is_active = true
+                AND tb.show_on_worker_list = true
+                AND wmb.month = ${currentMonth}
+                AND wmb.year = ${currentYear}
+            ) sub
           ),
           '[]'::json
         ) as benefits`
@@ -513,6 +761,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
     : sql``;
 
   const result = await client.execute(sql`
+    ${exportSelection}
     SELECT 
       w.id,
       w.sirius_id,
@@ -534,6 +783,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       a.id as address_id,
       a.friendly_name as address_friendly_name,
       a.street as address_street,
+      a.street2 as address_street2,
       a.city as address_city,
       a.state as address_state,
       a.postal_code as address_postal_code,
@@ -542,7 +792,9 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       ws.name as work_status_name,
       ${bargainingUnitColumns}
       ${benefitColumns}
+      ${exportSortColumns}
     FROM workers w
+    ${exportJoin}
     INNER JOIN contacts c ON w.contact_id = c.id
     LEFT JOIN worker_wsh_denorm wwd ON wwd.worker_id = w.id
     LEFT JOIN options_worker_ws ws ON ws.id = wwd.ws_id
@@ -562,7 +814,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       LIMIT 1
     ) p ON true
     LEFT JOIN LATERAL (
-      SELECT cpo.id, cpo.friendly_name, cpo.street, cpo.city, cpo.state, cpo.postal_code, cpo.country, cpo.is_primary
+      SELECT cpo.id, cpo.friendly_name, cpo.street, cpo.street2, cpo.city, cpo.state, cpo.postal_code, cpo.country, cpo.is_primary
       FROM contact_postal cpo
       WHERE cpo.contact_id = c.id AND cpo.is_active = true
       ORDER BY cpo.is_primary DESC NULLS LAST,
@@ -570,8 +822,8 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
         cpo.id ASC
       LIMIT 1
     ) a ON true
-    WHERE 1=1 ${allConditions}
-    ${orderByClause}
+    WHERE 1=1 ${isExportBatch ? sql`` : allConditions}
+    ${exportOrder}
     ${paginationClause}
   `);
 
@@ -585,10 +837,6 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
 // storage layer. `data` (beneficiary PII, etc.) must never ride along on generic
 // worker responses; it is only exposed via the dedicated getData/baoBeneficiaries
 // paths. Applied to every method that returns a worker row to callers.
-function stripWorkerData<T extends { data?: unknown }>(row: T): Omit<T, "data"> {
-  const { data: _data, ...rest } = row;
-  return rest;
-}
 
 export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerStorage {
   const storage = {
@@ -626,41 +874,26 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
     async searchWorkers(query: string, limit: number = 10): Promise<WorkerSearchResult> {
       const client = getClient();
       const trimmedQuery = query.trim();
-      
-      const numericQuery = parseInt(trimmedQuery, 10);
-      const isNumeric = !isNaN(numericQuery);
-      
-      let results;
-      if (isNumeric) {
-        results = await client
-          .select({
-            id: workers.id,
-            siriusId: workers.siriusId,
-            displayName: contacts.displayName,
-          })
-          .from(workers)
-          .innerJoin(contacts, eq(workers.contactId, contacts.id))
-          .where(eq(workers.siriusId, numericQuery))
-          .limit(limit);
-      } else {
-        results = await client
-          .select({
-            id: workers.id,
-            siriusId: workers.siriusId,
-            displayName: contacts.displayName,
-          })
-          .from(workers)
-          .innerJoin(contacts, eq(workers.contactId, contacts.id))
-          .where(sql`${contacts.displayName} ILIKE ${'%' + trimmedQuery + '%'}`)
-          .orderBy(contacts.displayName)
-          .limit(limit);
-      }
+      const results = await client
+        .select({
+          id: workers.id,
+          siriusId: workers.siriusId,
+          displayName: contacts.displayName,
+        })
+        .from(workers)
+        .innerJoin(contacts, eq(workers.contactId, contacts.id))
+        .where(or(
+          eq(workers.siriusId, trimmedQuery),
+          sql`${contacts.displayName} ILIKE ${'%' + trimmedQuery + '%'}`,
+        ))
+        .orderBy(contacts.displayName)
+        .limit(limit);
       
       return {
         workers: results.map(r => ({
           id: r.id,
           siriusId: r.siriusId,
-          displayName: r.displayName || `Worker #${r.siriusId}`,
+          displayName: r.displayName || "Unnamed worker",
         })),
         total: results.length,
       };
@@ -676,6 +909,8 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       const pageSize = params.pageSize ?? 50;
 
       const { rows, total } = await _searchWorkers({
+        ...params,
+        ssnFilter: params.ssnFilter,
         nameIdSearch: params.nameIdSearch,
         contactSearch: params.contactSearch,
         sortOrder: params.sortOrder,
@@ -689,12 +924,18 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         jobTitle: params.jobTitle,
         memberStatusId: params.memberStatusId,
         representativeId: params.representativeId,
+        isSubscriber: params.isSubscriber,
+        isDependent: params.isDependent,
+        subscriberSinceFrom: params.subscriberSinceFrom,
+        subscriberSinceThrough: params.subscriberSinceThrough,
+        dependentSinceFrom: params.dependentSinceFrom,
+        dependentSinceThrough: params.dependentSinceThrough,
         page,
         pageSize,
       });
 
       return {
-        data: rows,
+        data: rows.map(({ ssn: _ssn, ...worker }) => worker),
         total: total!,
         page,
         pageSize,
@@ -702,25 +943,58 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       };
     },
 
-    async getWorkersForExport(params: WorkersExportParams): Promise<WorkerWithDetails[]> {
-      const { rows } = await _searchWorkers({
+    async getWorkersForExportBatch(params: WorkersExportParams, cursor: WorkerExportCursor | null, limit: number): Promise<WorkerExportBatch> {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid worker export batch size");
+      // The route's timer cannot cancel a query already running on a pooled
+      // connection. SET LOCAL confines the server-side deadline to this batch
+      // and releases the connection on timeout/rollback.
+      const { rows } = await runInTransaction(async () => {
+        await getClient().execute(sql`SET LOCAL statement_timeout = '85s'`);
+        return _searchWorkers({
+        ...params,
+        ssnFilter: params.ssnFilter,
         nameIdSearch: params.nameIdSearch,
         contactSearch: params.contactSearch,
+        sortBy: params.sortBy,
         sortOrder: params.sortOrder,
         employerId: params.employerId,
         employerTypeId: params.employerTypeId,
         bargainingUnitId: params.bargainingUnitId,
         benefitId: params.benefitId,
         contactStatus: params.contactStatus,
+        hasMultipleEmployers: params.hasMultipleEmployers,
         jobTitle: params.jobTitle,
         memberStatusId: params.memberStatusId,
         representativeId: params.representativeId,
+        isSubscriber: params.isSubscriber,
+        isDependent: params.isDependent,
+        subscriberSinceFrom: params.subscriberSinceFrom,
+        subscriberSinceThrough: params.subscriberSinceThrough,
+        dependentSinceFrom: params.dependentSinceFrom,
+        dependentSinceThrough: params.dependentSinceThrough,
+        includeBenefits: params.includeBenefits,
+        exportCursor: cursor,
+        exportLimit: limit,
+        });
       });
-      return rows;
+      const keyCount = params.sortBy === 'employer' ? 4 : 3;
+      const last = rows.at(-1) as (WorkerWithDetails & Record<string, string | null>) | undefined;
+      return {
+        rows: rows.map(row => {
+          const copy = { ...row } as WorkerWithDetails & Record<string, unknown>;
+          for (let i = 0; i < keyCount; i++) delete copy[`export_sort${i}`];
+          return copy;
+        }),
+        nextCursor: last
+          ? { values: Array.from({ length: keyCount }, (_, i) => last[`export_sort${i}`]) }
+          : null,
+      };
     },
 
     async getAllMatchingContactIds(params: Omit<WorkersPaginationParams, 'page' | 'pageSize' | 'sortField'>): Promise<string[]> {
       const { rows } = await _searchWorkers({
+        ...params,
+        ssnFilter: params.ssnFilter,
         nameIdSearch: params.nameIdSearch,
         contactSearch: params.contactSearch,
         sortOrder: params.sortOrder,
@@ -734,6 +1008,12 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         jobTitle: params.jobTitle,
         memberStatusId: params.memberStatusId,
         representativeId: params.representativeId,
+        isSubscriber: params.isSubscriber,
+        isDependent: params.isDependent,
+        subscriberSinceFrom: params.subscriberSinceFrom,
+        subscriberSinceThrough: params.subscriberSinceThrough,
+        dependentSinceFrom: params.dependentSinceFrom,
+        dependentSinceThrough: params.dependentSinceThrough,
       });
       const seen = new Set<string>();
       const ordered: string[] = [];
@@ -759,6 +1039,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
           (SELECT array_agg(wed.employer_id) FROM worker_employment_denorm wed WHERE wed.worker_id = w.id) AS denorm_employer_ids,
           (SELECT cp2.phone_number FROM contact_phone cp2 WHERE cp2.contact_id = c.id AND cp2.is_active = true ORDER BY cp2.is_primary DESC NULLS LAST LIMIT 1) as phone_number,
           (SELECT cpo.street FROM contact_postal cpo WHERE cpo.contact_id = c.id AND cpo.is_active = true ORDER BY cpo.is_primary DESC NULLS LAST LIMIT 1) as address_street,
+          (SELECT cpo.street2 FROM contact_postal cpo WHERE cpo.contact_id = c.id AND cpo.is_active = true ORDER BY cpo.is_primary DESC NULLS LAST LIMIT 1) as address_street2,
           (SELECT cpo.city FROM contact_postal cpo WHERE cpo.contact_id = c.id AND cpo.is_active = true ORDER BY cpo.is_primary DESC NULLS LAST LIMIT 1) as address_city,
           (SELECT cpo.state FROM contact_postal cpo WHERE cpo.contact_id = c.id AND cpo.is_active = true ORDER BY cpo.is_primary DESC NULLS LAST LIMIT 1) as address_state,
           (SELECT cpo.postal_code FROM contact_postal cpo WHERE cpo.contact_id = c.id AND cpo.is_active = true ORDER BY cpo.is_primary DESC NULLS LAST LIMIT 1) as address_postal_code
@@ -775,6 +1056,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         denorm_employer_ids: string[] | null;
         phone_number: string | null;
         address_street: string | null;
+        address_street2: string | null;
         address_city: string | null;
         address_state: string | null;
         address_postal_code: string | null;
@@ -787,6 +1069,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         denorm_employer_ids: row.denorm_employer_ids,
         phone_number: row.phone_number,
         address_street: row.address_street,
+        address_street2: row.address_street2,
         address_city: row.address_city,
         address_state: row.address_state,
         address_postal_code: row.address_postal_code,
@@ -850,7 +1133,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
           w.id as worker_id,
           COALESCE(
             (
-              SELECT json_agg(benefit_data)
+              SELECT json_agg(benefit_data ORDER BY type_seq NULLS LAST, benefit_name)
               FROM (
                 SELECT DISTINCT ON (tb.id, e.id)
                   jsonb_build_object(
@@ -858,11 +1141,15 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
                     'name', tb.name,
                     'typeName', tbt.name,
                     'typeIcon', tbt.data->>'icon',
+                    'color', color_option.color,
                     'employerName', e.name
-                  ) as benefit_data
+                  ) as benefit_data,
+                  tbt.sequence as type_seq,
+                  tb.name as benefit_name
                 FROM trust_wmb wmb
                 INNER JOIN trust_benefits tb ON wmb.benefit_id = tb.id
                 LEFT JOIN options_trust_benefit_type tbt ON tb.benefit_type = tbt.id
+                LEFT JOIN options_color color_option ON tb.color_option_id = color_option.id
                 LEFT JOIN employers e ON wmb.employer_id = e.id
                 WHERE wmb.worker_id = w.id
                   AND wmb.month = ${currentMonth}
@@ -962,6 +1249,31 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       return composed || row.displayName || id;
     },
 
+    async getWorkerDisplayNames(ids: string[]): Promise<Map<string, string>> {
+      const uniqueIds = Array.from(new Set(ids));
+      const names = new Map<string, string>(uniqueIds.map((id) => [id, id]));
+      if (uniqueIds.length === 0) return names;
+      const client = getClient();
+      for (let offset = 0; offset < uniqueIds.length; offset += 500) {
+        const idChunk = uniqueIds.slice(offset, offset + 500);
+        const rows = await client
+          .select({
+            id: workers.id,
+            displayName: contacts.displayName,
+            given: contacts.given,
+            family: contacts.family,
+          })
+          .from(workers)
+          .leftJoin(contacts, eq(workers.contactId, contacts.id))
+          .where(inArray(workers.id, idChunk));
+        for (const row of rows) {
+          const composed = [row.given, row.family].filter(Boolean).join(' ').trim();
+          names.set(row.id, composed || row.displayName || row.id);
+        }
+      }
+      return names;
+    },
+
     async getWorkerBySSN(ssn: string): Promise<Worker | undefined> {
       const client = getClient();
       // Parse SSN to normalize format before lookup
@@ -982,6 +1294,116 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         .where(sql`regexp_replace(${workers.ssn}, '[^0-9]', '', 'g') = ${normalizedSSN}`);
       
       return worker ? stripWorkerData(worker) : undefined;
+    },
+
+    async getWorkerIdsBySiriusId(siriusId: string): Promise<string[]> {
+      const client = getClient();
+      const rows = await client
+        .select({ id: workers.id })
+        .from(workers)
+        .where(eq(workers.siriusId, siriusId));
+      return rows.map(row => row.id);
+    },
+
+    async getWorkersBySSNs(ssns: string[]): Promise<Map<string, Worker>> {
+      const result = new Map<string, Worker>();
+      const { parseSSN } = await import('@shared/utils/ssn');
+      const normalized = new Set<string>();
+      for (const raw of ssns) {
+        try {
+          normalized.add(parseSSN(raw));
+        } catch {
+          // Unparseable SSNs match nothing — same as the single lookup.
+        }
+      }
+      if (normalized.size === 0) return result;
+      const client = getClient();
+      const values = Array.from(normalized);
+      // Same normalized comparison as getWorkerBySSN, in one query.
+      // (`IN (${sql.join(...)})` — `= ANY(${array})` is unreliable here.)
+      const rows = await client
+        .select()
+        .from(workers)
+        .where(sql`regexp_replace(${workers.ssn}, '[^0-9]', '', 'g') IN (${sql.join(values.map((v) => sql`${v}`), sql`, `)})`);
+      for (const row of rows) {
+        const key = (row.ssn || '').replace(/[^0-9]/g, '');
+        result.set(key, stripWorkerData(row) as Worker);
+      }
+      return result;
+    },
+
+    async findPotentialSsnMatches(criteria: {
+      given?: string | null;
+      family?: string | null;
+      birthDate?: string | null;
+      employerId?: string | null;
+    }): Promise<Array<{
+      id: string;
+      siriusId: string | null;
+      displayName: string | null;
+      given: string | null;
+      family: string | null;
+      birthDate: string | null;
+      ssnLast4: string | null;
+    }>> {
+      const client = getClient();
+      const given = criteria.given?.trim() || null;
+      const family = criteria.family?.trim() || null;
+      const birthDate = criteria.birthDate?.trim() || null;
+
+      // Require at least two matching signals to call something a candidate:
+      // (given + family), (family + DOB), or (given + DOB).
+      const pairs: ReturnType<typeof and>[] = [];
+      const givenMatch = given
+        ? sql`LOWER(${contacts.given}) = LOWER(${given})`
+        : null;
+      const familyMatch = family
+        ? sql`LOWER(${contacts.family}) = LOWER(${family})`
+        : null;
+      const dobMatch = birthDate ? eq(contacts.birthDate, birthDate) : null;
+      if (givenMatch && familyMatch) pairs.push(and(givenMatch, familyMatch));
+      if (familyMatch && dobMatch) pairs.push(and(familyMatch, dobMatch));
+      if (givenMatch && dobMatch) pairs.push(and(givenMatch, dobMatch));
+      if (pairs.length === 0) return [];
+
+      // When an employer scope is given, only surface workers that already
+      // have a relationship with that employer (any reported hours). This
+      // keeps employer-facing verify flows from leaking other entities' PII.
+      const employerId = criteria.employerId?.trim() || null;
+      const where = employerId
+        ? and(
+            or(...pairs),
+            sql`EXISTS (SELECT 1 FROM ${workerHours} WHERE ${workerHours.workerId} = ${workers.id} AND ${workerHours.employerId} = ${employerId})`,
+          )
+        : or(...pairs);
+
+      const rows = await client
+        .select({
+          id: workers.id,
+          siriusId: workers.siriusId,
+          displayName: contacts.displayName,
+          given: contacts.given,
+          family: contacts.family,
+          birthDate: contacts.birthDate,
+          ssn: workers.ssn,
+        })
+        .from(workers)
+        .innerJoin(contacts, eq(workers.contactId, contacts.id))
+        .where(where)
+        .limit(20);
+
+      return rows.map((r) => {
+        const digits = (r.ssn || "").replace(/[^0-9]/g, "");
+        return {
+          id: r.id,
+          siriusId: r.siriusId,
+          displayName: r.displayName,
+          given: r.given,
+          family: r.family,
+          birthDate: r.birthDate,
+          ssnLast4: digits.length >= 4 ? digits.slice(-4) : null,
+        };
+      });
     },
 
     async getWorkerByContactEmail(email: string): Promise<Worker | undefined> {
@@ -1019,6 +1441,53 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         denormEmployerIds: empRows.length > 0 ? empRows.map((r) => r.employerId) : null,
         denormJobTitle: homeRow?.jobTitle ?? null,
       };
+    },
+
+    async getWorkersByContactEmail(email: string): Promise<Worker[]> {
+      const client = getClient();
+      const baseRows = await client
+        .select({
+          id: workers.id,
+          siriusId: workers.siriusId,
+          contactId: workers.contactId,
+          ssn: workers.ssn,
+          bargainingUnitId: workers.bargainingUnitId,
+        })
+        .from(workers)
+        .innerJoin(contacts, eq(workers.contactId, contacts.id))
+        .where(sql`LOWER(${contacts.email}) = LOWER(${email})`);
+
+      // Denorm fields are no longer physical columns on `workers`; they are
+      // derived from the per-worker denorm tables (see shared/schema.ts).
+      return Promise.all(
+        baseRows.map(async (result) => {
+          const msRows = await client
+            .select({ msId: workerMshDenorm.msId })
+            .from(workerMshDenorm)
+            .where(eq(workerMshDenorm.workerId, result.id));
+          const [wsRow] = await client
+            .select({ wsId: workerWshDenorm.wsId })
+            .from(workerWshDenorm)
+            .where(eq(workerWshDenorm.workerId, result.id));
+          const empRows = await client
+            .select({
+              employerId: workerEmploymentDenorm.employerId,
+              home: workerEmploymentDenorm.home,
+              jobTitle: workerEmploymentDenorm.jobTitle,
+            })
+            .from(workerEmploymentDenorm)
+            .where(eq(workerEmploymentDenorm.workerId, result.id));
+          const homeRow = empRows.find((r) => r.home);
+          return {
+            ...result,
+            denormMsIds: msRows.length > 0 ? msRows.map((r) => r.msId) : null,
+            denormWsId: wsRow?.wsId ?? null,
+            denormHomeEmployerId: homeRow?.employerId ?? null,
+            denormEmployerIds: empRows.length > 0 ? empRows.map((r) => r.employerId) : null,
+            denormJobTitle: homeRow?.jobTitle ?? null,
+          };
+        }),
+      );
     },
 
     async getWorkerByContactId(contactId: string): Promise<Worker | undefined> {
@@ -1076,7 +1545,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
 
     async getWorkersByHomeEmployerId(employerId: string): Promise<Array<{
       id: string;
-      siriusId: number | null;
+      siriusId: string | null;
       contactId: string;
       displayName: string | null;
       given: string | null;
@@ -1225,9 +1694,9 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       return stripWorkerData(currentWorker);
     },
 
-    async updateWorkerSSN(workerId: string, ssn: string): Promise<Worker | undefined> {
+    async updateWorkerSSN(workerId: string, ssn: string, options?: { allowSsaRuleInvalid?: boolean }): Promise<Worker | undefined> {
       const client = getClient();
-      const validated = await ssnValidate.validateOrThrow({ ssn, workerId });
+      const validated = await ssnValidate.validateOrThrow({ ssn, workerId, allowSsaRuleInvalid: options?.allowSsaRuleInvalid });
       
       const [updatedWorker] = await client
         .update(workers)
@@ -1253,29 +1722,79 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
     },
 
     async deleteWorker(id: string): Promise<boolean> {
-      const client = getClient();
-      // Get the worker to find its contact
-      const [worker] = await client.select().from(workers).where(eq(workers.id, id));
-      if (!worker) {
-        return false;
-      }
-      
-      // Delete the worker first
-      const result = await client.delete(workers).where(eq(workers.id, id)).returning();
-      
-      // If worker was deleted, also delete the corresponding contact using contact storage
-      if (result.length > 0) {
-        await contactsStorage.deleteContact(worker.contactId);
-        // Announce the deletion once it is durable, so the areas that hang off
-        // a worker with no foreign key (notes, file attachments) clean up now
-        // rather than waiting for their nightly sweep. Best-effort: a failed
-        // emit or handler never fails the delete.
-        onAfterCommit(() => {
-          void eventBus.emit(EventType.WORKER_DELETE_AFTER, { workerId: id });
-        });
-      }
-      
-      return result.length > 0;
+      return runInTransaction(async () => {
+        const client = getClient();
+        // Read the contact id only to establish the global delete lock order.
+        // Contact deletion locks contact -> worker, so worker deletion must do
+        // the same (never worker -> contact) to avoid a concurrent-delete
+        // deadlock.
+        const [worker] = await client.select().from(workers).where(eq(workers.id, id));
+        if (!worker) {
+          return false;
+        }
+        await client.execute(sql`
+          SELECT id FROM contacts WHERE id = ${worker.contactId} FOR UPDATE
+        `);
+        // This conflicts with FK KEY SHARE acquired by concurrent WMB and
+        // relation inserts, so every cascade survivor is visible in the
+        // snapshot below before the worker can be removed.
+        const lockedWorker = await client.execute(sql`
+          SELECT id FROM workers WHERE id = ${id} FOR UPDATE
+        `);
+        // A concurrent contact deletion may have cascaded this worker while we
+        // waited for the contact lock.
+        if (lockedWorker.rows.length === 0) return false;
+
+        // A worker delete cascades relationships and its WMB rows. Snapshot
+        // every surviving counterpart plus WMB receiver/grantor before the
+        // FK actions erase the relation direction or convert source ids to
+        // NULL. Deployments without the optional relation table still delete
+        // safely and simply have no surviving relationship fan-out.
+        const affectedWorkers = new Set<string>();
+        if (await tableExists("worker_relations")) {
+          const relations = await client
+            .select({
+              id: workerRelations.id,
+              worker1: workerRelations.worker1,
+              worker2: workerRelations.worker2,
+            })
+            .from(workerRelations)
+            .where(or(eq(workerRelations.worker1, id), eq(workerRelations.worker2, id)));
+          relations.forEach((relation) => {
+            if (relation.worker1 !== id) affectedWorkers.add(relation.worker1);
+            if (relation.worker2 !== id) affectedWorkers.add(relation.worker2);
+          });
+          const relationIds = relations.map((relation) => relation.id);
+          if (relationIds.length) {
+            const wmbSources = await client
+              .select({ workerId: trustWmb.workerId, sourceRelationId: trustWmb.sourceRelationId })
+              .from(trustWmb)
+              .where(inArray(trustWmb.sourceRelationId, relationIds));
+            (await affectedWorkerBenefitRoleHistoryWorkers(wmbSources))
+              .filter((workerId) => workerId !== id)
+              .forEach((workerId) => affectedWorkers.add(workerId));
+          }
+        }
+
+        // Delete the worker first.
+        const result = await client.delete(workers).where(eq(workers.id, id)).returning();
+
+        // If worker was deleted, also delete the corresponding contact using contact storage
+        if (result.length > 0) {
+          await deleteCoverageSpansForWorkers([id]);
+          await enqueueWorkerBenefitRoleHistoryInvalidations([...affectedWorkers]);
+          await contactsStorage.deleteContact(worker.contactId);
+          // Announce the deletion once it is durable, so the areas that hang off
+          // a worker with no foreign key (notes, file attachments) clean up now
+          // rather than waiting for their nightly sweep. Best-effort: a failed
+          // emit or handler never fails the delete.
+          onAfterCommit(() => {
+            void eventBus.emit(EventType.WORKER_DELETE_AFTER, { workerId: id });
+          });
+        }
+
+        return result.length > 0;
+      });
     },
 
     async getMemberStatusCodesByIndustry(industryId: string, workerIdsList: string[]): Promise<Array<{ workerId: string; code: string }>> {

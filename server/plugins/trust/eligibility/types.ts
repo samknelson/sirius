@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Worker, Contact, Employer } from "@shared/schema";
+import type { Worker, Contact, Employer, WorkerTrustElection } from "@shared/schema";
 import type { JsonSchema } from "@shared/json-schema-form";
 import type { BasePluginMetadata } from "../../_core";
 
@@ -31,6 +31,8 @@ export type BaseEligibilityConfig = z.infer<typeof baseEligibilityConfigSchema>;
  *   reasons when `relationship` is set.
  */
 export interface EligibilityContext {
+  /** Scan-resolved subscriber election. undefined means standalone lookup. */
+  election?: WorkerTrustElection | null;
   scanType: ScanType;
   asOfMonth: number;
   asOfYear: number;
@@ -68,6 +70,17 @@ export interface EligibilityContext {
    * eligibility) must tolerate it being undefined rather than crash.
    */
   employer?: Employer;
+  /**
+   * When present, the authoritative set of benefit ids the dependent
+   * worker has (or will have) in the as-of month. Supplied by the
+   * benefits scan so plugins that check "does the worker have benefit X
+   * this month" (e.g. Linked benefits) see the outcome of the SAME scan
+   * run — benefits being created count as present, benefits being
+   * deleted count as absent — instead of the pre-scan database state.
+   * Absent on standalone evaluations (test page), where the database is
+   * the source of truth.
+   */
+  presentBenefitIds?: ReadonlySet<string>;
 }
 
 export interface EligibilityResult {

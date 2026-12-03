@@ -87,7 +87,6 @@ registerTokenPlugin({
     return null;
   },
 });
-
 /** {{event.worker.field(name="…")}} — the interview's worker. */
 registerTokenPlugin({
   metadata: {
@@ -115,7 +114,6 @@ registerTokenPlugin({
     return out;
   },
 });
-
 /** {{event.dispatch_job.field(name="…")}} — the interview's dispatch job. */
 registerTokenPlugin({
   metadata: {
@@ -145,4 +143,3 @@ registerTokenPlugin({
     return out;
   },
 });
-

@@ -158,6 +158,47 @@ export function pluginConfigsMetaQueryKey(
   return [pluginConfigsMetaUrl(kind)];
 }
 
+// Fork compatibility: typed search callers retain their filter contracts;
+// the catalog, rather than this interface, determines available plugin kinds.
+/** Base search filters every kind accepts (mirrors `baseSearchSchemaShape`). */
+export interface BasePluginSearchParams {
+  pluginId?: string;
+  enabled?: boolean;
+}
+
+/**
+ * Per-kind search-param shapes. Each entry mirrors the kind's adapter
+ * `searchParamsSchema` on the server, so a caller passing the wrong filter
+ * for a kind fails at compile time. Keep this in lockstep with the adapters
+ * registered in `server/plugins/**` (Task #353).
+ */
+export interface PluginSearchParamsByKind {
+  dashboard: BasePluginSearchParams;
+  "dispatch-eligibility": BasePluginSearchParams & { jobType?: string | null };
+  charge: BasePluginSearchParams & {
+    scope?: string;
+    employerId?: string | null;
+    account?: string | null;
+  };
+  "trust-eligibility": BasePluginSearchParams & {
+    policy?: string | null;
+    benefit?: string | null;
+    appliesTo?: string | null;
+  };
+  "client-injection": BasePluginSearchParams;
+  "wc-vendors": BasePluginSearchParams;
+  "event-notifier": BasePluginSearchParams;
+  denorm: BasePluginSearchParams;
+  "worker-list": BasePluginSearchParams;
+  // No config adapter on the server (manifest-only kind); listed so the
+  // PluginKind union stays a valid key set. The generic admin page never
+  // reaches config search for it because /api/plugins/kinds omits
+  // adapterless kinds.
+  "worker-ban": BasePluginSearchParams;
+  "web-service": BasePluginSearchParams;
+  quicksearch: BasePluginSearchParams;
+}
+
 /**
  * Search plugin configs for a kind via `POST /api/plugins/:kind/configs/search`.
  * Filters are passed in the request body; every field is optional and the

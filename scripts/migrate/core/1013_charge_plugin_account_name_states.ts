@@ -10,15 +10,32 @@ const SERVICE = "migration-1013";
 // existing charge behavior is preserved without admin intervention.
 const SINGLE_ACCOUNT_PLUGIN_IDS = [
   "hour-fixed",
+  "gbhe-hourly-charge",
+  "gbhet-legal-hourly",
+  "gbhet-legal-benefit",
   "btu-steward-attendance",
   "sitespecific-bao-echp",
 ];
+
+const PENSION_SLA_PLUGIN_ID = "gbhet-pension-sla-hourly";
+const PENSION_SLA_ACCOUNT_VARIABLE = "gbhet_pension_sla_account_id";
 
 async function columnExists(table: string, column: string): Promise<boolean> {
   const res = await db.execute(sql`
     SELECT EXISTS (
       SELECT 1 FROM information_schema.columns
       WHERE table_name = ${table} AND column_name = ${column}
+    ) AS exists
+  `);
+  return res.rows[0]?.exists === true || res.rows[0]?.exists === "t";
+}
+
+async function tableExists(table: string): Promise<boolean> {
+  const res = await db.execute(sql`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = ${table}
     ) AS exists
   `);
   return res.rows[0]?.exists === true || res.rows[0]?.exists === "t";
@@ -34,6 +51,16 @@ async function constraintExists(name: string): Promise<boolean> {
 }
 
 async function up(): Promise<void> {
+  // Fresh schema-only databases may already be on the unified plugin-config
+  // path and therefore have no legacy table to alter or backfill. The later
+  // 1015/1016 migrations create and populate the unified tables directly.
+  if (!(await tableExists("charge_plugin_configs"))) {
+    logger.info("Legacy charge_plugin_configs absent; skipping legacy upgrade", {
+      service: SERVICE,
+    });
+    return;
+  }
+
   // 1. Add `name` column.
   if (!(await columnExists("charge_plugin_configs", "name"))) {
     await db.execute(sql`ALTER TABLE charge_plugin_configs ADD COLUMN name text`);
@@ -60,8 +87,20 @@ async function up(): Promise<void> {
       AND EXISTS (SELECT 1 FROM ledger_accounts la WHERE la.id = c.settings->>'accountId')
   `);
 
-  // Installed-source migration extensions finish component-owned account
-  // backfills before this version is stamped or the subsequent copy runs.
+  // 4. Backfill account for pension SLA hourly from the system variable
+  //    (value is a jsonb scalar string; #>> '{}' extracts the unquoted text).
+  await db.execute(sql`
+    UPDATE charge_plugin_configs c
+    SET account = (
+      SELECT v.value #>> '{}' FROM variables v WHERE v.name = ${PENSION_SLA_ACCOUNT_VARIABLE} LIMIT 1
+    )
+    WHERE c.plugin_id = ${PENSION_SLA_PLUGIN_ID}
+      AND c.account IS NULL
+      AND EXISTS (
+        SELECT 1 FROM ledger_accounts la
+        WHERE la.id = (SELECT v.value #>> '{}' FROM variables v WHERE v.name = ${PENSION_SLA_ACCOUNT_VARIABLE} LIMIT 1)
+      )
+  `);
 
   // 5. Add FK constraint for account -> ledger_accounts(id) ON DELETE SET NULL.
   const fkName = "charge_plugin_configs_account_ledger_accounts_id_fk";
@@ -108,7 +147,7 @@ const migration: Migration = {
   name: "charge_plugin_account_name_states",
   description:
     "Add account + name columns to charge_plugin_configs, swap uniqueness to include account, " +
-    "backfill existing charge accounts, and create charge_plugin_states master-enable table.",
+    "backfill single-account/pension accounts, and create charge_plugin_states master-enable table.",
   up,
 };
 

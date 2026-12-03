@@ -10,6 +10,10 @@
  * - foreign keys into another component's declared tables;
  * - raw SQL naming another component's declared tables.
  *
+ * Core files may import an optional component only through the generated
+ * registration modules; the shrink-only exceptions live in
+ * component-imports-baseline.ts.
+ *
  * Discovery separately refuses a declared dependency whose source is missing.
  * `--audit` additionally prints every cross-component table link (including
  * Drizzle table imports and core references, which may be runtime-gated soft
@@ -18,6 +22,7 @@
  * See docs/optional-components.md and docs/component-dependencies.md.
  */
 import { auditComponentTableLinks, checkComponentImports, checkComponentTableReferences } from "../optional-components";
+import { COMPONENT_IMPORTS_BASELINE } from "./component-imports-baseline";
 
 if (process.argv.includes("--audit")) {
   for (const link of auditComponentTableLinks()) {
@@ -25,7 +30,7 @@ if (process.argv.includes("--audit")) {
   }
 }
 
-const imports = checkComponentImports();
+const imports = checkComponentImports(undefined, COMPONENT_IMPORTS_BASELINE);
 const tables = checkComponentTableReferences();
 if (imports.length) {
   console.error("Component import boundary violations:\n");

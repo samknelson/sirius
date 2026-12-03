@@ -187,13 +187,22 @@ function registerEventNotifierKind(): void {
           }
         }
       }
-      if (!plugin.configSchema) return { valid: true };
-      const { validateAgainstSchema } = await import(
-        "../../utils/json-schema-validator"
-      );
-      const { media: _media, ...rest } = cfg;
-      const result = validateAgainstSchema(plugin.configSchema, rest);
-      return { valid: result.valid, errors: result.errors };
+      if (plugin.configSchema) {
+        const { validateAgainstSchema } = await import(
+          "../../utils/json-schema-validator"
+        );
+        const { media: _media, ...rest } = cfg;
+        const result = validateAgainstSchema(plugin.configSchema, rest);
+        if (!result.valid) return { valid: false, errors: result.errors };
+      }
+      // Plugin-specific cross-field rules the JSON schema cannot express
+      // (e.g. "at least one recipient mode enabled"). Runs after the schema
+      // so the hook sees a shape-valid payload.
+      if (plugin.validateConfigData) {
+        const { media: _m, ...rest } = cfg;
+        return plugin.validateConfigData(rest);
+      }
+      return { valid: true };
     },
   });
   // Event-notifier configs hoist the admin's active-media selection into a real
@@ -291,6 +300,22 @@ function registerEventNotifierKind(): void {
         },
       ];
     },
+    // A notifier may declare itself operational infrastructure rather than an
+    // optional admin-created rule. Seed that singleton enabled with its one
+    // supported channel; existing rows are never overwritten by the generic
+    // boot seeder.
+    seedDefault: (plugin) => {
+      const p = plugin as import("./types").EventNotifierPlugin;
+      if (!p.singleton) return null;
+      return {
+        pluginId: p.id,
+        name: p.name,
+        enabled: true,
+        ordering: p.order ?? 100,
+        data: {},
+        media: [...p.supportedMedia],
+      };
+    },
   });
   kindRegistered = true;
 }
@@ -362,9 +387,13 @@ export { ALL_NOTIFICATION_MEDIA };
 
 // Plugin registrations (side-effect imports — each file self-registers).
 import "./plugins/trust-wmb-scan";
+import "./plugins/trust-election-enrollment-notifier";
 import "./plugins/dispatch-status-notifier";
 import "./plugins/worker-ban-notifier";
 import "./plugins/cardcheck-status-notifier";
+import "./plugins/bao-case-status-notifier";
+import "./plugins/bao-case-member-notice";
+import "./plugins/bao-dc-return-to-draft";
 import "./plugins/wc-usage-alert";
 import "./plugins/ws-usage-client-alert";
 import "./plugins/ws-usage-plugin-alert";

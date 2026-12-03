@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import { z } from "zod";
 import { storage } from "../../storage";
 import {
   checkAccessInline,
@@ -6,6 +7,14 @@ import {
 } from "../../services/access-policy-evaluator";
 import { listPaymentGatewayConfigs } from "./payment-gateway-capability";
 import { wcRequest, type WcResult } from "../../services/webclient";
+import {
+  resolveGateway,
+} from "./payment-gateway-context";
+import { assertOnlinePaymentAuthority } from "./online-payment-authority";
+import {
+  ONLINE_PAYMENT_AUTHORIZATION_VARIABLE,
+  onlinePaymentAuthorizationTextsSchema,
+} from "@shared/ledger/online-payments";
 import {
   describeWcVendor,
   WcVendorError,
@@ -35,6 +44,13 @@ interface EntityDescriptor {
   metadata: Record<string, string>;
 }
 
+/** Consent evidence is internal, not part of method-management responses. */
+function publicPaymentMethod<T extends { consent?: unknown }>(method: T | undefined) {
+  if (!method) return method;
+  const { consent: _consent, createdBy: _createdBy, ...publicFields } = method as T & { createdBy?: unknown };
+  return publicFields;
+}
+
 interface EntityConfig {
   /** Entity-scoped access policy id. */
   policy: string;
@@ -61,12 +77,78 @@ const ENTITY_CONFIG: Record<string, EntityConfig> = {
       };
     },
   },
+  worker: {
+    policy: "worker.ledger",
+    loadDescriptor: async (entityId) => {
+      const worker = await storage.workers.getWorker(entityId);
+      if (!worker) return null;
+      const name = await storage.workers.getWorkerDisplayName(entityId);
+      return {
+        name: name || "Worker",
+        metadata: {
+          worker_id: worker.id,
+          sirius_id: String(worker.siriusId ?? ""),
+        },
+      };
+    },
+  },
 };
 
 class HttpError extends Error {
   constructor(public readonly status: number, message: string) {
     super(message);
   }
+}
+
+const paymentMethodConsentSchema = z.object({
+  version: z.string().trim().min(1),
+  text: z.string().trim().min(1),
+  accepted: z.literal(true),
+}).strict();
+
+const setupBodySchema = z.object({
+  gatewayConfigId: z.string().trim().min(1),
+  consent: paymentMethodConsentSchema,
+}).strict();
+
+const attachBodySchema = setupBodySchema.extend({
+  methodToken: z.string().trim().min(1),
+}).strict();
+const patchBodySchema = z.object({ isActive: z.boolean() }).strict();
+const emptyMutationBodySchema = z.object({}).strict();
+
+/**
+ * Validate the consent against the current configured copy. The complete
+ * version/text is snapshotted on the method, while the public response strips
+ * that evidence in publicPaymentMethod().
+ */
+async function currentMethodConsent(
+  entityType: string,
+  consent: z.infer<typeof paymentMethodConsentSchema>,
+) {
+  const variable = await storage.variables.getByName(
+    ONLINE_PAYMENT_AUTHORIZATION_VARIABLE,
+  );
+  const configured = onlinePaymentAuthorizationTextsSchema.safeParse(variable?.value);
+  if (!configured.success) {
+    throw new HttpError(503, "Online payment authorization is not configured");
+  }
+  const selected = configured.data[entityType === "worker" ? "consumer" : "business"];
+  if (consent.version !== selected.version || consent.text !== selected.text) {
+    throw new HttpError(400, "Current payment authorization must be accepted");
+  }
+  return {
+    ...consent,
+    acceptedAt: new Date().toISOString(),
+    authorizationVersion: selected.version,
+    authorizationText: selected.text,
+  };
+}
+
+function parseMutationBody<T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer<T> {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new HttpError(400, "Invalid payment method request");
+  return parsed.data;
 }
 
 /** Resolve the entity config or 400. */
@@ -89,6 +171,27 @@ async function assertEntityAccess(
   if (!granted) {
     throw new HttpError(403, reason || "Access denied");
   }
+}
+
+/** Enforce the stricter authority used only by saved-method mutations. */
+async function assertMethodMutationAuthority(
+  req: Request,
+  entityType: string,
+  entityId: string,
+): Promise<void> {
+  entityConfigOrThrow(entityType);
+  await assertOnlinePaymentAuthority(
+    req,
+    entityType as "worker" | "employer",
+    entityId,
+    "methods",
+  );
+}
+
+async function assertMethodReadAccess(req: Request, entityType: string, entityId: string): Promise<void> {
+  entityConfigOrThrow(entityType);
+  const result = await checkAccessInline(req, `${entityType}.ledger`, entityId);
+  if (!result.granted) await assertMethodMutationAuthority(req, entityType, entityId);
 }
 
 /** Non-throwing check: is the resolved plugin's required component enabled? */
@@ -155,12 +258,13 @@ function answered<TValue>(result: WcResult<TValue>): TValue {
  * via the plugin and recording the mapping on first use. Returns the provider
  * customer reference.
  */
-async function ensureCustomer(
+export async function ensureCustomer(
   entityType: string,
   entityId: string,
   gateway: WcVendorDescription,
+  options: { allowDisabled?: boolean } = {},
 ): Promise<string> {
-  const vendor = { configId: gateway.configId };
+  const vendor = { configId: gateway.configId, ...(options.allowDisabled ? { allowDisabled: true } : {}) };
   const existing = await storage.ledger.gatewayCustomers.get(
     entityType,
     entityId,
@@ -253,9 +357,44 @@ function sendError(res: Response, error: unknown, fallback: string): void {
   res.status(500).json({ message: fallback, error: message });
 }
 
-export function registerLedgerPaymentMethodRoutes(app: Express): void {
+export function registerLedgerPaymentMethodRoutes(app: Express, requireAuth?: import("express").RequestHandler): void {
+  if (requireAuth) app.use("/api/ledger/payment-methods", requireAuth);
   const base = "/api/ledger/payment-methods/:entityType/:entityId";
 
+  // Read-only consumers may inspect methods without receiving any mutation
+  // controls. Keep the capability decision server-authoritative.
+  app.get(`${base}/capabilities`, async (req: Request, res: Response) => {
+    try {
+      const { entityType, entityId } = req.params;
+      await assertMethodReadAccess(req, entityType, entityId);
+      let canManageMethods = false;
+      try {
+        await assertMethodMutationAuthority(req, entityType, entityId);
+        canManageMethods = true;
+      } catch (error) {
+        if ((error as { status?: number })?.status !== 403) throw error;
+      }
+      res.json({ canManageMethods });
+    } catch (error) {
+      sendError(res, error, "Failed to check payment method permissions");
+    }
+  });
+
+  app.get(`${base}/authorization`, async (req: Request, res: Response) => {
+    try {
+      const { entityType, entityId } = req.params;
+      await assertMethodMutationAuthority(req, entityType, entityId);
+      const variable = await storage.variables.getByName(ONLINE_PAYMENT_AUTHORIZATION_VARIABLE);
+      const texts = onlinePaymentAuthorizationTextsSchema.safeParse(variable?.value);
+      if (!texts.success) throw new HttpError(503, "Online payment authorization is not configured");
+      res.json({ authorization: texts.data[entityType === "worker" ? "consumer" : "business"] });
+    } catch (cause) {
+      sendError(res, cause, "Failed to load payment authorization");
+    }
+  });
+
+  // List the gateway configs available for the picker (enabled configs whose
+  // plugin component is enabled).
   // List the gateway configs available for the picker.
   //
   // Payment-gateway capability is part of the filter, not just enablement: the
@@ -266,7 +405,7 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
   app.get(`${base}/gateways`, async (req: Request, res: Response) => {
     try {
       const { entityType, entityId } = req.params;
-      await assertEntityAccess(req, entityType, entityId);
+      await assertMethodReadAccess(req, entityType, entityId);
 
       res.json(await listPaymentGatewayConfigs());
     } catch (error) {
@@ -283,8 +422,10 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
       if (!gatewayConfigId) {
         throw new HttpError(400, "gatewayConfigId is required");
       }
-      await assertEntityAccess(req, entityType, entityId);
-
+      // ensureCustomer may create and repair provider customer mappings, so
+      // this endpoint is not a side-effect-free read. Require the same
+      // methods authority as every saved-method mutation before invoking it.
+      await assertMethodMutationAuthority(req, entityType, entityId);
       // Always confirm the entity still exists locally, even when a customer
       // mapping is already present — otherwise a stale mapping would expose
       // provider customer details for a deleted entity (parity with the old
@@ -323,17 +464,30 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
   app.get(base, async (req: Request, res: Response) => {
     try {
       const { entityType, entityId } = req.params;
-      await assertEntityAccess(req, entityType, entityId);
+      await assertMethodReadAccess(req, entityType, entityId);
 
       const methods = await storage.ledger.paymentMethods.getByEntity(
         entityType,
         entityId,
       );
 
-      // Describe each distinct gateway config once.
+      // Resolve each distinct gateway config once.
       const gatewayByConfig = new Map<string, WcVendorDescription | null>();
+      const creatorNameById = new Map<string, string | null>();
       const enriched = [];
       for (const pm of methods) {
+        let addedByName: string | null = null;
+        if (pm.createdBy) {
+          if (creatorNameById.has(pm.createdBy)) {
+            addedByName = creatorNameById.get(pm.createdBy) ?? null;
+          } else {
+            const creator = await storage.users.getUser(pm.createdBy);
+            addedByName = creator
+              ? [creator.firstName, creator.lastName].filter(Boolean).join(" ").trim() || null
+              : null;
+            creatorNameById.set(pm.createdBy, addedByName);
+          }
+        }
         let gateway = gatewayByConfig.get(pm.gatewayConfigId);
         if (gateway === undefined) {
           try {
@@ -345,7 +499,7 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
         }
 
         if (!gateway || !(await isPluginComponentEnabled(gateway))) {
-          enriched.push({ ...pm, providerError: "Payment gateway unavailable" });
+          enriched.push({ ...publicPaymentMethod(pm), addedByName, providerError: "Payment gateway unavailable" });
           continue;
         }
 
@@ -357,13 +511,17 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
               args: { methodRef: pm.paymentMethod },
             }),
           );
-          enriched.push({ ...pm, providerDetails });
+          // Worker lists need only a display descriptor, not the provider's
+          // billing identity (which may belong to a third-party payer).
+          const { billing_details: _billing, ...descriptor } = providerDetails;
+          enriched.push({ ...publicPaymentMethod(pm), addedByName,
+            providerDetails: entityType === "worker" ? descriptor : providerDetails });
         } catch (error) {
           // A refusal is not a missing method. Saying "not found at provider"
           // during maintenance would accuse the vendor of losing something we
           // never asked it about, so report why we did not ask.
           enriched.push({
-            ...pm,
+            ...publicPaymentMethod(pm), addedByName,
             providerError: isMaintenanceModeError(error)
               ? error.message
               : "Payment method not found at provider",
@@ -382,12 +540,20 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
   app.post(`${base}/setup`, async (req: Request, res: Response) => {
     try {
       const { entityType, entityId } = req.params;
-      const { gatewayConfigId } = req.body ?? {};
-      if (!gatewayConfigId) {
-        throw new HttpError(400, "gatewayConfigId is required");
-      }
-      await assertEntityAccess(req, entityType, entityId);
+      const body = parseMutationBody(setupBodySchema, req.body);
+      const { gatewayConfigId } = body;
+      // Starting a provider setup session can create the provider customer,
+      // so it is protected like the saved-method mutations.
+      await assertMethodMutationAuthority(req, entityType, entityId);
+      await currentMethodConsent(entityType, body.consent);
 
+      const resolved = await resolveGateway(gatewayConfigId);
+      // Customer creation happens before createSetupSession. Reject live Stripe
+      // credentials here as well, before either provider call is made.
+      if (resolved.config.pluginId === "stripe" &&
+          resolved.plugin.isTestMode(resolved.context) !== true) {
+        throw new HttpError(503, "Online Stripe method setup requires test-mode keys");
+      }
       const gateway = await describeWcVendor({ configId: gatewayConfigId });
       await assertPluginComponent(gateway);
 
@@ -414,14 +580,10 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
   app.post(base, async (req: Request, res: Response) => {
     try {
       const { entityType, entityId } = req.params;
-      const { gatewayConfigId, methodToken } = req.body ?? {};
-      if (!gatewayConfigId) {
-        throw new HttpError(400, "gatewayConfigId is required");
-      }
-      if (!methodToken) {
-        throw new HttpError(400, "methodToken is required");
-      }
-      await assertEntityAccess(req, entityType, entityId);
+      const body = parseMutationBody(attachBodySchema, req.body);
+      const { gatewayConfigId, methodToken } = body;
+      await assertMethodMutationAuthority(req, entityType, entityId);
+      const consent = await currentMethodConsent(entityType, body.consent);
 
       const gateway = await describeWcVendor({ configId: gatewayConfigId });
       await assertPluginComponent(gateway);
@@ -448,11 +610,12 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
         entityId,
         paymentMethod: methodToken,
         gatewayConfigId,
+        consent,
         isActive: true,
         isDefault: !hasMethodForGateway,
       });
 
-      res.json(created);
+      res.json(publicPaymentMethod(created));
     } catch (error) {
       sendError(res, error, "Failed to add payment method");
     }
@@ -462,16 +625,13 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
   app.patch(`${base}/:pmId`, async (req: Request, res: Response) => {
     try {
       const { entityType, entityId, pmId } = req.params;
-      const { isActive } = req.body ?? {};
-      if (typeof isActive !== "boolean") {
-        throw new HttpError(400, "isActive must be a boolean");
-      }
-      await assertEntityAccess(req, entityType, entityId);
+      const { isActive } = parseMutationBody(patchBodySchema, req.body ?? {});
+      await assertMethodMutationAuthority(req, entityType, entityId);
       const method = await loadOwnedMethod(pmId, entityType, entityId);
       await resolveMethodGateway(method.gatewayConfigId);
 
       const updated = await storage.ledger.paymentMethods.update(pmId, { isActive });
-      res.json(updated);
+      res.json(publicPaymentMethod(updated));
     } catch (error) {
       sendError(res, error, "Failed to update payment method");
     }
@@ -481,7 +641,8 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
   app.post(`${base}/:pmId/set-default`, async (req: Request, res: Response) => {
     try {
       const { entityType, entityId, pmId } = req.params;
-      await assertEntityAccess(req, entityType, entityId);
+      parseMutationBody(emptyMutationBodySchema, req.body ?? {});
+      await assertMethodMutationAuthority(req, entityType, entityId);
       const method = await loadOwnedMethod(pmId, entityType, entityId);
       await resolveMethodGateway(method.gatewayConfigId);
 
@@ -491,7 +652,7 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
         entityId,
         method.gatewayConfigId,
       );
-      res.json(updated);
+      res.json(publicPaymentMethod(updated));
     } catch (error) {
       sendError(res, error, "Failed to set payment method as default");
     }
@@ -507,6 +668,16 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
       const gateway = await resolveMethodGateway(method.gatewayConfigId);
 
       try {
+        if (entityType === "worker") {
+          const summary = answered(await wcRequest({
+            vendor: { configId: gateway.configId },
+            operation: "payments.payment-method.summary",
+            args: { methodRef: method.paymentMethod },
+          }));
+          const { billing_details: _billing, ...descriptor } = summary;
+          res.json({ paymentMethod: descriptor });
+          return;
+        }
         const details = answered(
           await wcRequest({
             vendor: { configId: gateway.configId },
@@ -529,11 +700,13 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
     }
   });
 
-  // Detach at the provider and delete the stored method.
+  // Detach at the provider. Worker methods are retained as inactive records
+  // because payment attempts reference them for provider/audit history.
   app.delete(`${base}/:pmId`, async (req: Request, res: Response) => {
     try {
       const { entityType, entityId, pmId } = req.params;
-      await assertEntityAccess(req, entityType, entityId);
+      parseMutationBody(emptyMutationBodySchema, req.body ?? {});
+      await assertMethodMutationAuthority(req, entityType, entityId);
       const method = await loadOwnedMethod(pmId, entityType, entityId);
 
       const gateway = await resolveMethodGateway(method.gatewayConfigId);
@@ -560,7 +733,14 @@ export function registerLedgerPaymentMethodRoutes(app: Express): void {
         );
       }
 
-      await storage.ledger.paymentMethods.delete(pmId);
+      if (entityType === "worker") {
+        await storage.ledger.paymentMethods.update(pmId, {
+          isActive: false,
+          isDefault: false,
+        });
+      } else {
+        await storage.ledger.paymentMethods.delete(pmId);
+      }
       res.json({ success: true });
     } catch (error) {
       sendError(res, error, "Failed to delete payment method");

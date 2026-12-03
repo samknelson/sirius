@@ -1,4 +1,5 @@
-import { logger } from "../../../logger";
+import { logger, storageLogger } from "../../../logger";
+import { randomUUID } from "node:crypto";
 import { isCacheInitialized } from "../../../services/component/cache";
 import { eventBus, EventType } from "../../../services/event-bus";
 import { storage } from "../../../storage";
@@ -44,6 +45,9 @@ class DenormPluginRegistry extends PluginRegistry<DenormPlugin, DenormManifestEn
         if (kind !== "denorm" || operation !== "update" || !isCacheInitialized()) return;
         const config = await storage.pluginConfigs.get(id);
         const plugin = config && this.get(config.pluginId);
+        if (plugin?.invalidateOnConfigChange && isPluginComponentEnabledSync(plugin.metadata)) {
+          await storage.denorm.markAllStaleForConfig(id);
+        }
         if (plugin?.replaceOnCompute && isPluginComponentEnabledSync(plugin.metadata)) {
           await storage.denorm.clearForConfig(id);
         }
@@ -75,6 +79,9 @@ class DenormPluginRegistry extends PluginRegistry<DenormPlugin, DenormManifestEn
           `Updates ${plugin.metadata.id} denorm data for affected entities.`,
         event: eventHandler.event,
         handler: async (payload) => {
+          let claimed:
+            | { entityId: string; configId: string; generation: number; claimToken: string }
+            | undefined;
           if (!isCacheInitialized()) {
             logger.warn(
               `Component cache not initialized, skipping ${plugin.metadata.id} denorm update`,
@@ -107,16 +114,70 @@ class DenormPluginRegistry extends PluginRegistry<DenormPlugin, DenormManifestEn
                 `No denorm config found for plugin ${plugin.metadata.id}; skipping update`,
                 { service: "denorm-registry", pluginId: plugin.metadata.id },
               );
+              storageLogger.error(
+                `Denorm processing unavailable: no ${plugin.metadata.id} config exists, so event ${eventHandler.event} was dropped`,
+                {
+                  source: "denorm",
+                  module: "denorm",
+                  operation: "event_update_no_config",
+                  description: `plugin ${plugin.metadata.id} has no plugin_configs row (seeding missing?)`,
+                },
+              );
               return;
             }
             for (const config of configs) {
-              if (config.enabled === false) continue;
+              claimed = undefined;
               try {
-                const data = eventHandler.getPayload
-                  ? eventHandler.getPayload(payload, config)
-                  : await plugin.compute(entityId, config);
-                await applyComputed(plugin, config.id, entityId, data);
+            // Durably enqueue before computing: if compute/apply below throws,
+            // the row stays `stale` and the hourly denorm_stale cron recomputes
+            // it instead of the update being silently lost forever. On success
+            // applyComputed flips the row straight back to `ok`.
+            await storage.denorm.insertStaleBatch([
+              { entityId, entityType: plugin.entityType, configId: config.id },
+            ]);
+            if (!config.enabled) {
+              // Disabled config = processing paused, not lost: leave the row
+              // queued `stale` (the recompute sweep also skips disabled
+              // configs) so it drains when the config is re-enabled.
+              logger.info(
+                `Denorm config ${plugin.metadata.id} is disabled; leaving entity ${entityId} queued stale`,
+                { service: "denorm-registry", pluginId: plugin.metadata.id, entityId },
+              );
+              continue;
+            }
+            if (eventHandler.deferred) {
+              // The enqueue above is the whole event-path contract for an
+              // expensive aggregate. It is intentionally not an in-memory
+              // hand-off: the bounded drainer will read the durable row.
+              continue;
+            }
+            const pending = await storage.denorm.claimStaleForEntity(
+              { entityId, configId: config.id },
+              randomUUID(),
+            );
+            if (!pending) continue;
+            claimed = {
+              entityId,
+              configId: config.id,
+              generation: pending.generation,
+              claimToken: pending.claimToken,
+            };
+            const data = eventHandler.getPayload
+              ? eventHandler.getPayload(payload, config)
+              : await plugin.compute(entityId, config);
+            await applyComputed(
+              plugin,
+              config.id,
+              entityId,
+              data,
+              pending.generation,
+              pending.claimToken,
+            );
               } catch (error) {
+                if (claimed) {
+                  await storage.denorm.releaseClaimIfGeneration(claimed, claimed.generation, claimed.claimToken);
+                  claimed = undefined;
+                }
                 logger.error("Denorm event failed for configuration", {
                   service: "denorm-registry", pluginId: plugin.metadata.id,
                   configId: config.id, entityId,
@@ -125,13 +186,42 @@ class DenormPluginRegistry extends PluginRegistry<DenormPlugin, DenormManifestEn
               }
             }
           } catch (error) {
+            // A thrown event-path compute/write must not retain its claim for
+            // fifteen minutes. Return precisely this generation/token to
+            // `stale` so the immediate sweep can heal a transient failure;
+            // conditional release preserves a newer invalidation/claim.
+            if (claimed) {
+              try {
+                await storage.denorm.releaseClaimIfGeneration(claimed, claimed.generation, claimed.claimToken);
+              } catch (releaseError) {
+                logger.error(
+                  `Failed to release denorm claim after ${plugin.metadata.id} event failure`,
+                  {
+                    service: "denorm-registry",
+                    pluginId: plugin.metadata.id,
+                    entityId: claimed.entityId,
+                    error: releaseError instanceof Error ? releaseError.message : String(releaseError),
+                  },
+                );
+              }
+            }
+            const message = error instanceof Error ? error.message : String(error);
             logger.error(
               `Denorm plugin ${plugin.metadata.id} failed to update from event ${eventHandler.event}`,
               {
                 service: "denorm-registry",
                 pluginId: plugin.metadata.id,
                 event: eventHandler.event,
-                error: error instanceof Error ? error.message : String(error),
+                error: message,
+              },
+            );
+            storageLogger.error(
+              `Denorm plugin ${plugin.metadata.id} failed to update from event ${eventHandler.event}; the record is queued stale for the next recompute sweep`,
+              {
+                source: "denorm",
+                module: "denorm",
+                operation: "event_update_failed",
+                description: message,
               },
             );
           }
@@ -185,7 +275,19 @@ export async function recomputeDenormEntity(
   );
   if (!configs.length) throw new Error(`No denorm config found for plugin ${pluginId}`);
   for (const config of configs) {
+    await storage.denorm.insertStaleBatch([
+      { entityId, entityType: plugin.entityType, configId: config.id },
+    ]);
     if (config.enabled === false) continue;
-    await applyComputed(plugin, config.id, entityId, await plugin.compute(entityId, config));
+    const pending = await storage.denorm.claimStaleForEntity({ entityId, configId: config.id }, randomUUID());
+    if (!pending) continue;
+    try {
+      await applyComputed(plugin, config.id, entityId, await plugin.compute(entityId, config),
+        pending.generation, pending.claimToken);
+    } catch (error) {
+      await storage.denorm.releaseClaimIfGeneration({ entityId, configId: config.id },
+        pending.generation, pending.claimToken);
+      throw error;
+    }
   }
 }

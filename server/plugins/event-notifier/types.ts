@@ -119,6 +119,11 @@ export interface NotifierChannelTemplates {
     linkUrl?: string;
     linkLabel?: string;
   };
+  postal?: {
+    /** Rich-text letter body; the sender wraps it in the standard letter page. */
+    bodyHtml: string;
+    description?: string;
+  };
 }
 
 /**
@@ -211,6 +216,24 @@ export interface NotifierTokenTemplates {
     defaultTemplates(configData?: unknown): NotifierChannelTemplates;
   }>;
   selectVariant?(ctx: EventNotifierEventContext, recipient: NotifierRecipient): string | undefined;
+  /**
+   * Optional send-once key for the messages the framework composes (see
+   * {@link NotifierMessageContent.sendKey}): a notifier whose `getMessage`
+   * the framework replaced has no other way to say "this letter, for this
+   * occurrence, goes out once". Called per (recipient, medium) after
+   * composition; a null/empty return leaves the message un-keyed. The key
+   * is scoped by the send layer to the medium and the contact, so one key
+   * covers a letter AND its email copy without either swallowing the
+   * other. Same rule as for hand-composed messages: only for an occurrence
+   * that is genuinely one thing (a status entry, a day's threshold
+   * crossing), never for an event that can honestly repeat.
+   */
+  sendKey?(
+    ctx: EventNotifierEventContext,
+    medium: NotificationMedium,
+    recipient: NotifierRecipient,
+    configData?: unknown,
+  ): string | null | undefined;
   // Preview contexts are not declared here. Named sample data comes
   // from the token plugins' `sampleSets`; a real record is named by the
   // caller and gated by the entity kind's own `previewEntity`
@@ -306,6 +329,45 @@ export interface EventNotifierPlugin extends BasePluginMetadata {
     ctx: EventNotifierEventContext,
     configData: unknown,
   ): boolean | Promise<boolean>;
+
+  /**
+   * Staff-mode only: resolve the FINAL staff recipient user-id list for one
+   * dispatch, given the config's explicitly selected ids. Lets a plugin merge
+   * event-derived users (e.g. a case's committed current assignee) with — or
+   * substitute them for — the configured list, deduplicating as it sees fit.
+   * The dispatcher still enforces staff/admin eligibility when resolving the
+   * returned ids to contacts. Omitted: the configured list is used as-is.
+   */
+  resolveStaffRecipientUserIds?(
+    ctx: EventNotifierEventContext,
+    configData: unknown,
+    configuredUserIds: string[],
+  ): string[] | Promise<string[]>;
+
+  /**
+   * Per-config actor-suppression choice. When declared, this REPLACES the
+   * plugin-level `notifySelf` default for the config being dispatched:
+   * `suppress: false` keeps the acting user as a recipient, `suppress: true`
+   * drops them. `actorUserId`, when a non-null string, identifies the
+   * effective actor of the underlying committed write and takes precedence
+   * over the ambient request-context user for the suppression match (deferred
+   * or replayed deliveries have no ambient request). Returning a null
+   * `actorUserId` falls back to the ambient request-context user.
+   */
+  actorSuppression?(
+    ctx: EventNotifierEventContext,
+    configData: unknown,
+  ): { suppress: boolean; actorUserId?: string | null };
+
+  /**
+   * Plugin-specific config validation for cross-field rules a JSON schema
+   * cannot express (e.g. "at least one recipient mode must be enabled").
+   * Runs at save time AFTER `configSchema` validation, on the same
+   * media-stripped `data` payload.
+   */
+  validateConfigData?(
+    configData: Record<string, unknown>,
+  ): { valid: boolean; errors?: string[] } | Promise<{ valid: boolean; errors?: string[] }>;
 
   /**
    * Compose the message for one recipient on one medium. Return `null` to skip

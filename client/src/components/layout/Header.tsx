@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ComponentSlot } from "@/lib/component-contributions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTerm } from "@/contexts/TerminologyContext";
-import { Button } from "@/components/ui/button";
+import { MaskModeControl, usePersonalDisplay } from "@/privacy/MaskMode";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
 import {
   LogOut,
@@ -46,6 +47,7 @@ import { useToast } from "@/hooks/use-toast";
 import { AlertsBell } from "./AlertsBell";
 import { QuickSearch } from "./QuickSearch";
 import { TimeZoneClock } from "./TimeZoneClock";
+import { QuickMasquerade } from "./QuickMasquerade";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,7 +66,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useSiteSettings, useSystemMode } from "@/lib/use-variable";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Portal as TooltipPortal } from "@radix-ui/react-tooltip";
 import type { ResolvedMenu, ResolvedMenuItem } from "@shared/menu-types";
+import { cn } from "@/lib/utils";
+
+const desktopLabeledClass = "gap-1 px-2.5 text-[13px]";
 
 /** Map server-provided icon names to lucide components. */
 const ICON_MAP: Record<string, LucideIcon> = {
@@ -125,9 +132,13 @@ export default function Header() {
   const { toast } = useToast();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState<Record<string, boolean>>({});
+  const [compactNav, setCompactNav] = useState(false);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  const labeledWidthRef = useRef<HTMLDivElement>(null);
 
   const settings = useSiteSettings();
   const systemMode = useSystemMode();
+  const personal = usePersonalDisplay();
 
   // Server-resolved main navigation (selected menu plugin, per-user gated)
   const { data: menu } = useQuery<ResolvedMenu>({
@@ -151,6 +162,58 @@ export default function Header() {
     }
     return item.label || item.id;
   };
+  const desktopItems = menuItems.filter(item => (item.children && item.children.length > 0) || item.href);
+  const desktopLabels = desktopItems.map(item => itemLabel(item)).join("\u0000");
+
+  useLayoutEffect(() => {
+    const nav = desktopNavRef.current;
+    const labeled = labeledWidthRef.current;
+    if (!nav || !labeled) return;
+    const measure = () => {
+      const style = getComputedStyle(nav);
+      const available = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setCompactNav(labeled.getBoundingClientRect().width > available + 0.5);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    observer.observe(labeled);
+    // Font loading may change text metrics without changing the viewport.
+    let active = true;
+    void document.fonts.ready.then(() => { if (active) measure(); });
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [desktopLabels, menu?.plugin]);
+
+  const desktopControl = (item: ResolvedMenuItem, dropdown: boolean) => {
+    const Icon = getIcon(item.icon);
+    return (
+      <Button
+        variant={isItemActive(item, location) ? "default" : "ghost"}
+        size={compactNav ? "icon" : "sm"}
+        className={compactNav ? "h-9 w-full" : `w-full ${desktopLabeledClass}`}
+        aria-label={compactNav ? itemLabel(item) : undefined}
+        aria-current={!dropdown && isItemActive(item, location) ? "page" : undefined}
+        data-testid={item.testId || `nav-${item.id}`}
+      >
+        <Icon className="h-4 w-4" />
+        {!compactNav && itemLabel(item)}
+        {dropdown && !compactNav && <ChevronDown className="h-4 w-4" />}
+      </Button>
+    );
+  };
+
+  const withCompactTooltip = (item: ResolvedMenuItem, control: ReactNode) =>
+    compactNav ? (
+      <Tooltip>
+        <TooltipTrigger asChild>{control}</TooltipTrigger>
+        <TooltipPortal>
+          <TooltipContent side="bottom" className="motion-reduce:animate-none">{itemLabel(item)}</TooltipContent>
+        </TooltipPortal>
+      </Tooltip>
+    ) : control;
 
   const handleLogout = async () => {
     try {
@@ -180,23 +243,15 @@ export default function Header() {
     if (!user) return "";
     const nameParts = [user.firstName, user.lastName].filter(Boolean);
     if (nameParts.length > 0) {
-      return nameParts.join(" ");
+      return personal(nameParts.join(" "));
     }
-    return user.email || "User";
+    return user.email ? personal(user.email, "email") : "User";
   };
 
   const renderDesktopLeaf = (item: ResolvedMenuItem) => {
-    const Icon = getIcon(item.icon);
     return (
-      <Link key={item.id} href={item.href!}>
-        <Button
-          variant={isItemActive(item, location) ? "default" : "ghost"}
-          size="sm"
-          data-testid={item.testId || `nav-${item.id}`}
-        >
-          <Icon className="h-4 w-4 mr-2" />
-          {itemLabel(item)}
-        </Button>
+      <Link href={item.href!} className="block w-full">
+        {withCompactTooltip(item, desktopControl(item, false))}
       </Link>
     );
   };
@@ -229,20 +284,10 @@ export default function Header() {
   };
 
   const renderDesktopDropdown = (item: ResolvedMenuItem) => {
-    const Icon = getIcon(item.icon);
+    const trigger = <DropdownMenuTrigger asChild>{desktopControl(item, true)}</DropdownMenuTrigger>;
     return (
-      <DropdownMenu key={item.id}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant={isItemActive(item, location) ? "default" : "ghost"}
-            size="sm"
-            data-testid={item.testId || `nav-${item.id}`}
-          >
-            <Icon className="h-4 w-4 mr-2" />
-            {itemLabel(item)}
-            <ChevronDown className="h-4 w-4 ml-2" />
-          </Button>
-        </DropdownMenuTrigger>
+      <DropdownMenu>
+        {withCompactTooltip(item, trigger)}
         <DropdownMenuContent align="start">
           {item.children!.map(renderDesktopMenuItem)}
         </DropdownMenuContent>
@@ -328,7 +373,7 @@ export default function Header() {
 
       {/* Row 1: Site name, system mode, and user menu */}
       <div id="site-banner" className="flex items-center justify-between h-12 px-4 md:px-6 border-b border-gray-100 dark:border-gray-800">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 md:gap-3">
           {/* Mobile hamburger menu */}
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>
@@ -362,7 +407,7 @@ export default function Header() {
           </Sheet>
 
           <h1
-            className="text-lg md:text-xl font-bold text-gray-900 dark:text-gray-100"
+            className="truncate text-lg md:text-xl font-bold text-gray-900 dark:text-gray-100"
             data-testid="text-site-name"
           >
             {settings?.siteName || "Sirius"}
@@ -386,17 +431,19 @@ export default function Header() {
         </div>
 
         {/* User menu - right side of row 1 */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 md:gap-2">
+          {user && <MaskModeControl />}
           {user && <TimeZoneClock />}
           {user && <QuickSearch />}
           {user && <AlertsBell />}
+          {user && <QuickMasquerade />}
           {user && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" data-testid="button-user-menu">
-                  <User className="h-4 w-4 mr-2" />
-                  <span data-testid="text-username">{getUserDisplayName()}</span>
-                  <ChevronDown className="h-4 w-4 ml-2" />
+                   <User className="h-4 w-4 md:mr-2" />
+                   <span className="hidden md:inline max-w-40 truncate" data-testid="text-username">{getUserDisplayName()}</span>
+                   <ChevronDown className="hidden md:block h-4 w-4 ml-2" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -425,14 +472,32 @@ export default function Header() {
       </div>
 
       {/* Row 2: Desktop Navigation Links - hidden on mobile */}
-      <nav id="site-menu" className="hidden md:flex items-center space-x-4 h-10 px-4 md:px-6 overflow-x-auto">
-        {menuItems.map((item) =>
-          item.children && item.children.length > 0
-            ? renderDesktopDropdown(item)
-            : item.href
-              ? renderDesktopLeaf(item)
-              : null,
-        )}
+      <nav ref={desktopNavRef} id="site-menu" data-compact={compactNav} className="relative hidden md:flex items-center gap-1 h-10 px-4">
+        {/* This copy never participates in layout or interaction. It always has labeled widths,
+            so switching to icons cannot make the measured width shrink and oscillate. */}
+        <div aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden">
+          <div ref={labeledWidthRef} className="flex w-max items-center gap-1">
+            {desktopItems.map(item => {
+              const Icon = getIcon(item.icon);
+              return (
+                <span key={item.id} className={cn(buttonVariants({ size: "sm", variant: "ghost" }), desktopLabeledClass)}>
+                  <Icon className="h-4 w-4" />
+                  {itemLabel(item)}
+                  {!!item.children?.length && <ChevronDown className="h-4 w-4" />}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+        <TooltipProvider delayDuration={300}>
+          {desktopItems.map((item) => (
+            <div key={item.id} className={`flex flex-1 ${compactNav ? "min-w-0" : "min-w-max"}`}>
+              {item.children && item.children.length > 0
+                ? renderDesktopDropdown(item)
+                : renderDesktopLeaf(item)}
+            </div>
+          ))}
+        </TooltipProvider>
       </nav>
     </header>
   );

@@ -12,6 +12,8 @@ import { type StorageLoggingConfig } from "./middleware/logging";
 import { fileSystemService } from "../services/files";
 import { logger } from "../logger";
 import { getFileContextTable, isFileContextAvailable } from "./entity-files-context-tables";
+import { AttachmentError, refuseTemplateAssetMutation } from "../services/entity-files/template-assets";
+import { getEntityFileContext } from "../services/entity-files/registry";
 
 export interface EntityFileWithFile extends EntityFile {
   file: File;
@@ -83,6 +85,11 @@ export interface EntityFilesStorage {
     entityId: string,
     attachmentId: string,
   ): Promise<{ attachment: EntityFile; file: File } | undefined>;
+  /** Detach a file from an Entity Files parent while retaining its bytes/row. */
+  transferFileOwnership(
+    contextId: string, entityId: string, fileId: string,
+    owner: { entityType: string; entityId: string | null },
+  ): Promise<File | undefined>;
 }
 
 function rowToRecord(row: {
@@ -164,6 +171,12 @@ export function createEntityFilesStorage(): EntityFilesStorage {
     ): Promise<EntityFileWithFile> {
       return runInTransaction(async () => {
         const client = getClient();
+        if (getEntityFileContext(contextId)?.publishedAsset) {
+          const table = getFileContextTable(contextId);
+          if (!table || !isFileContextAvailable(contextId)) throw new AttachmentError(404, "File area is unavailable.");
+          const [owner] = await client.select({ id: (table as any).id }).from(table).where(eq((table as any).id, entityId)).for("update");
+          if (!owner) throw new AttachmentError(404, "File owner does not exist.");
+        }
         const [fileRow] = await client.insert(files).values(file).returning();
         const [attachment] = await client
           .insert(entityFiles)
@@ -179,6 +192,7 @@ export function createEntityFilesStorage(): EntityFilesStorage {
       attachmentId: string,
       updates: { name?: string; data?: unknown; typeId?: string | null },
     ): Promise<EntityFileWithFile | undefined> {
+      if (getEntityFileContext(contextId)?.publishedAsset) refuseTemplateAssetMutation();
       const client = getClient();
       const set: Record<string, unknown> = {};
       if (updates.name !== undefined) set.name = updates.name;
@@ -213,6 +227,7 @@ export function createEntityFilesStorage(): EntityFilesStorage {
       contextId: string,
       limit: number,
     ): Promise<Array<{ id: string; entityId: string }>> {
+      if (getEntityFileContext(contextId)?.publishedAsset) return [];
       const table = getFileContextTable(contextId);
       // Never anti-join against a table that may not exist: a disabled
       // component's attachments are left alone rather than treated as orphans.
@@ -233,6 +248,7 @@ export function createEntityFilesStorage(): EntityFilesStorage {
       entityId: string,
       attachmentId: string,
     ): Promise<{ attachment: EntityFile; file: File } | undefined> {
+      if (getEntityFileContext(contextId)?.publishedAsset) refuseTemplateAssetMutation();
       return runInTransaction(async () => {
         const client = getClient();
         const [attachment] = await client
@@ -269,6 +285,22 @@ export function createEntityFilesStorage(): EntityFilesStorage {
             });
         });
         return { attachment, file: fileRow };
+      });
+    },
+    async transferFileOwnership(contextId, entityId, fileId, owner) {
+      if (getEntityFileContext(contextId)?.publishedAsset) refuseTemplateAssetMutation();
+      return runInTransaction(async () => {
+        const client = getClient();
+        const [attachment] = await client.delete(entityFiles)
+          .where(and(scope(contextId, entityId), eq(entityFiles.fileId, fileId)))
+          .returning();
+        if (!attachment) return undefined;
+        const [file] = await client.update(files)
+          .set(owner)
+          .where(eq(files.id, fileId))
+          .returning();
+        if (!file) throw new Error(`Attachment ${attachment.id} pointed at missing file ${fileId}`);
+        return file;
       });
     },
   };

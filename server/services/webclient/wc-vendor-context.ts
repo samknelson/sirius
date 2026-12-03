@@ -137,12 +137,12 @@ export interface WcVendorDescription {
  * env registry), so multiple configs (e.g. two Stripe accounts) each use their
  * own credentials.
  */
-async function resolveWcVendor(gatewayConfigId: string): Promise<ResolvedWcVendor> {
+async function resolveWcVendor(gatewayConfigId: string, allowDisabled = false): Promise<ResolvedWcVendor> {
   const config = await storage.pluginConfigs.get(gatewayConfigId);
   if (!config || config.pluginKind !== "wc-vendors") {
     throw new WcVendorResolutionError(404, "Vendor configuration not found");
   }
-  if (!config.enabled) {
+  if (!config.enabled && !allowDisabled) {
     throw new WcVendorResolutionError(409, "Vendor configuration is disabled");
   }
 
@@ -331,7 +331,7 @@ function resolveTarget(
   operation: WcVendorOperationName,
 ): Promise<ResolvedWcVendor> {
   if ("configId" in target) {
-    return resolveWcVendor(target.configId as string);
+    return resolveWcVendor(target.configId as string, "allowDisabled" in target && target.allowDisabled === true);
   }
   if ("pluginId" in target) {
     return resolveDefaultWcVendor(target.pluginId as string);

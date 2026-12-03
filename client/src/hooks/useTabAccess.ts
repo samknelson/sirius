@@ -15,6 +15,7 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { useTerm } from "@/contexts/TerminologyContext";
 import { useCommViewerKey } from "@/hooks/use-comm-view-access";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface TabAccessResponse {
   tabs: TabAccessResult[];
@@ -116,10 +117,9 @@ export function useTabAccess({
           // Container-only sections must not offer a link to an unavailable child.
           if (tab.navigateToFirstAccessibleChild && !filteredChildren?.length) return [];
           
-          // Apply terminology substitution if termKey is defined
-          const label = tab.termKey 
-            ? term(tab.termKey, { plural: tab.termPlural })
-            : tab.label;
+          const label = tab.termKey
+              ? term(tab.termKey, { plural: tab.termPlural })
+              : tab.label;
           
           // Opt-in: a parent flagged navigateToFirstAccessibleChild points at
           // its first accessible child rather than its own hrefTemplate, so the
@@ -534,6 +534,14 @@ export function useCommTabAccess(commId: string | undefined, enabled = true) {
   return useTabAccess({
     entityType: 'comm',
     entityId: commId,
+    enabled,
+  });
+}
+
+export function useBaoCobraCaseTabAccess(caseId: string | undefined, enabled = true) {
+  return useTabAccess({
+    entityType: 'bao_cobra_case',
+    entityId: caseId,
     enabled,
   });
 }

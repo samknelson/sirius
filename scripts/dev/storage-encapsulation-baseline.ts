@@ -32,4 +32,30 @@ export const STORAGE_ENCAPSULATION_BASELINE: Record<string, string> = {
   'server/services/maintenance-mode.ts': 'maintenance mode registers a pool checkout initializer on the db module',
   'server/services/restart-control.ts': 'restart control dynamically imports the pool to drain it',
 
+  // bao-stg merge: BAO code merged in place, to be extracted later. These
+  // entries leave with that extraction; nothing new may join them.
+  // S1 migration oneoff steps: same owner-approved oneoff exception as the
+  // runner above (oneoffs intentionally reach the database directly).
+  'server/plugins/system/oneoff/plugins/s1-migration/elections.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/employer-wizards.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/entity-notes.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/index.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/payments.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/routes.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/sirius-id-ownership.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/users.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/plugins/system/oneoff/plugins/s1-migration/workers.ts': 'BAO S1 migration oneoff step; intentional oneoff direct database access',
+  'server/services/s1-write-fence.ts': 'BAO S1 write fence opens its own infrastructure pool connection for the migration lock',
+  // BAO features that still build their queries outside storage.
+  'server/plugins/wizards/plugins/bao-care-incentives.ts': 'BAO care-incentives wizard queries via getClient + drizzle; move into storage during BAO extraction',
+  'server/services/bao-member-status-scan.ts': 'BAO member-status scan queries via getClient + drizzle; move into storage during BAO extraction',
+  'server/modules/ledger/payment-type-correction.ts': 'BAO payment-type correction route queries ledger tables directly; move into storage.ledger',
+  'server/modules/ledger/payment-type-option-validation.ts': 'BAO payment-type option validation reads ledger payments directly; move into storage.ledger',
+  // Report the boot-resolved database target (driver/host/name, no credentials).
+  'server/modules/system/system-info.ts': 'reads databaseSourceInfo (boot-resolved connection description) from the db module; no queries',
+  'server/plugins/system/status/plugins/database-connection.ts': 'reads databaseSourceInfo (boot-resolved connection description) from the db module and runs a SELECT 1 probe',
+
 };

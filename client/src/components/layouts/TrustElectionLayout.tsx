@@ -14,7 +14,7 @@ import {
   RecordTitleBarLoading,
   RecordTitleBarNotFound,
 } from "@/components/shared/RecordTitleBar";
-import { formatYmd } from "@shared/utils";
+import { formatYmd, getDateRangeStatus } from "@shared/utils";
 
 interface WorkerWithName {
   id: string;
@@ -145,6 +145,12 @@ export function TrustElectionLayout({ activeTab, children }: TrustElectionLayout
     isLoading: false,
     isError: false,
   };
+  const electionStatus = getDateRangeStatus(election.startYmd, election.endYmd);
+  const statusPresentation = {
+    upcoming: { label: "Upcoming", variant: "outline" as const },
+    active: { label: "Active", variant: "default" as const },
+    ended: { label: "Ended", variant: "secondary" as const },
+  }[electionStatus];
 
   return (
     <TrustElectionLayoutContext.Provider value={contextValue}>
@@ -159,10 +165,10 @@ export function TrustElectionLayout({ activeTab, children }: TrustElectionLayout
           titleTestId={`text-election-title-${election.id}`}
           badges={
             <Badge
-              variant={election.endYmd ? "secondary" : "default"}
+              variant={statusPresentation.variant}
               data-testid="badge-election-status"
             >
-              {election.endYmd ? "Ended" : "Active"}
+              {statusPresentation.label}
             </Badge>
           }
           backLink={electionBackLink}

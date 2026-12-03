@@ -1,29 +1,14 @@
-import { getClient } from '../../../../../server/storage/transaction-context';
-import {
-  workerRelations,
-  optionsWorkerRelationType,
-  workers,
-  contacts,
-  type WorkerRelation,
-  type InsertWorkerRelation,
-} from '@shared/schema';
-import {
-  eq,
-  and,
-  or,
-  desc,
-  lte,
-  gte,
-  isNull,
-  inArray,
-  type SQL,
-} from 'drizzle-orm';
+import { getClient, onAfterCommit, runInTransaction } from '../../../../../server/storage/transaction-context';
+import { eventBus, EventType } from '../../../../../server/services/event-bus';
+import { workerRelations, trustWmb, optionsWorkerRelationType, workers, contacts, type WorkerRelation, type InsertWorkerRelation } from '@shared/schema';
+import { eq, and, or, desc, lte, gte, isNull, inArray, ne, ilike, sql, type SQL } from 'drizzle-orm';
 import { defineLoggingConfig, type StorageLoggingConfig } from '../../../../../server/storage/middleware/logging';
 import { toYmd, getTodayYmd } from '@shared/utils/date';
+import { enqueueWorkerBenefitRoleHistoryInvalidations } from "../../../../../server/storage/trust/worker-benefit-role-history-invalidation";
 
 export interface WorkerRelationOtherWorker {
   id: string;
-  siriusId: number | null;
+  siriusId: string | null;
   displayName: string | null;
   given: string | null;
   family: string | null;
@@ -41,8 +26,19 @@ export interface SearchWorkerRelationsParams {
   role?: 'worker_1' | 'worker_2' | 'either';
   activeAt?: Date | null;
   relationTypeId?: string;
+  /**
+   * Case-insensitive ILIKE pattern matched against the relation TYPE NAME
+   * (e.g. '%domestic partner%'). Used by consumers that identify relations
+   * semantically (like DP billing) rather than by a hardcoded type id.
+   */
+  relationTypeNameILike?: string;
   limit?: number;
   offset?: number;
+}
+
+/** A relation row enriched with its relation-type name. */
+export interface WorkerRelationWithTypeName extends WorkerRelation {
+  relationTypeName: string | null;
 }
 
 export interface WorkerRelationsStorage {
@@ -59,6 +55,11 @@ export interface WorkerRelationsStorage {
     asOfDate: Date,
   ): Promise<WorkerRelation | null>;
   get(id: string): Promise<WorkerRelation | undefined>;
+  /**
+   * Fetch relation rows (with their relation-type names) for a set of ids.
+   * Missing ids are silently absent from the result.
+   */
+  listByIdsWithType(ids: string[]): Promise<WorkerRelationWithTypeName[]>;
   create(data: InsertWorkerRelation): Promise<WorkerRelation>;
   update(id: string, data: Partial<InsertWorkerRelation>): Promise<WorkerRelation | undefined>;
   delete(id: string): Promise<boolean>;
@@ -79,7 +80,7 @@ interface ValidationInput {
   endYmd?: Date | string | null;
 }
 
-async function validateRelation(
+export async function validateRelation(
   data: ValidationInput,
   existing?: WorkerRelation,
 ): Promise<{ worker1: string; worker2: string; relationType: string; startYmd: string; endYmd: string | null }> {
@@ -134,8 +135,73 @@ async function validateRelation(
   return { worker1, worker2, relationType, startYmd, endYmd };
 }
 
+/**
+ * Duplicate guard: the same directed pair (worker_1 → worker_2) must not have
+ * two relations of the same type with overlapping date windows. Direction
+ * matters on purpose — asymmetric types (e.g. parent/child) mean different
+ * things each way. Non-overlapping windows (e.g. a past marriage that ended
+ * and a new one) remain allowed.
+ */
+export async function assertNoDuplicateRelation(
+  validated: { worker1: string; worker2: string; relationType: string; startYmd: string; endYmd: string | null },
+  excludeId?: string,
+): Promise<void> {
+  const client = getClient();
+  const conds: SQL[] = [
+    eq(workerRelations.worker1, validated.worker1),
+    eq(workerRelations.worker2, validated.worker2),
+    eq(workerRelations.relationType, validated.relationType),
+    // Overlap: the other relation has not ended before ours starts, and
+    // (when ours has an end) it starts no later than our end.
+    or(
+      isNull(workerRelations.endYmd),
+      gte(workerRelations.endYmd, validated.startYmd),
+    )!,
+  ];
+  if (validated.endYmd) {
+    conds.push(lte(workerRelations.startYmd, validated.endYmd));
+  }
+  if (excludeId) {
+    conds.push(ne(workerRelations.id, excludeId));
+  }
+  const [dup] = await client
+    .select({ id: workerRelations.id })
+    .from(workerRelations)
+    .where(and(...conds))
+    .limit(1);
+  if (dup) {
+    throw new WorkerRelationValidationError(
+      'startYmd',
+      'These two workers already have this relationship for an overlapping period',
+    );
+  }
+}
+
 interface WorkerRelationsBeforeState {
   relation: WorkerRelation | undefined;
+}
+
+/**
+ * Emit `WORKER_RELATION_SAVED` after the current transaction commits so a
+ * concurrent read never observes the change before it is durable. On
+ * updates that move the date range, the caller emits both the old and the
+ * new range (mirroring the trust-election pattern) so listeners can rescan
+ * every affected period.
+ */
+export function emitWorkerRelationSaved(
+  relation: Pick<WorkerRelation, 'id' | 'worker1' | 'worker2' | 'startYmd' | 'endYmd'>,
+  operation: 'created' | 'updated' | 'deleted',
+): void {
+  onAfterCommit(() => {
+    void eventBus.emit(EventType.WORKER_RELATION_SAVED, {
+      relationId: relation.id,
+      subscriberWorkerId: relation.worker1,
+      dependentWorkerId: relation.worker2,
+      startYmd: relation.startYmd,
+      endYmd: relation.endYmd,
+      operation,
+    });
+  });
 }
 
 export const workerRelationsLoggingConfig = defineLoggingConfig<WorkerRelationsStorage>({
@@ -168,8 +234,22 @@ export const workerRelationsLoggingConfig = defineLoggingConfig<WorkerRelationsS
     },
   },
 });
+export async function sourcedWmbWorkerIds(relationId: string): Promise<string[]> {
+    const client = getClient();
+    const rows = await client
+      .select({ workerId: trustWmb.workerId })
+      .from(trustWmb)
+      .where(eq(trustWmb.sourceRelationId, relationId));
+    return rows.map((row) => row.workerId);
+  }
+
+export async function enqueueRoleHistoryInvalidations(workerIds: string[]): Promise<void> {
+    await enqueueWorkerBenefitRoleHistoryInvalidations(workerIds);
+  }
+
 
 export function createWorkerRelationsStorage(): WorkerRelationsStorage {
+
   return {
     async searchWorkerRelations(params: SearchWorkerRelationsParams): Promise<WorkerRelationWithDetails[]> {
       const client = getClient();
@@ -191,6 +271,9 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
       }
       if (params.relationTypeId) {
         conds.push(eq(workerRelations.relationType, params.relationTypeId));
+      }
+      if (params.relationTypeNameILike) {
+        conds.push(ilike(optionsWorkerRelationType.name, params.relationTypeNameILike));
       }
       if (params.activeAt !== undefined && params.activeAt !== null) {
         const ymd = toYmd(params.activeAt)!;
@@ -231,8 +314,10 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
         }
       }
 
-      const otherWorkers: WorkerRelationOtherWorker[] = otherIds.size
-        ? await client
+      const otherWorkers: WorkerRelationOtherWorker[] = [];
+      const otherIdList = Array.from(otherIds);
+      for (let offset = 0; offset < otherIdList.length; offset += 5_000) {
+        otherWorkers.push(...await client
             .select({
               id: workers.id,
               siriusId: workers.siriusId,
@@ -242,8 +327,8 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
             })
             .from(workers)
             .leftJoin(contacts, eq(workers.contactId, contacts.id))
-            .where(inArray(workers.id, Array.from(otherIds)))
-        : [];
+            .where(inArray(workers.id, otherIdList.slice(offset, offset + 5_000))));
+      }
       const byId = new Map<string, WorkerRelationOtherWorker>(otherWorkers.map((w) => [w.id, w]));
 
       const today = getTodayYmd();
@@ -299,27 +384,59 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
       return row;
     },
 
-    async create(data: InsertWorkerRelation): Promise<WorkerRelation> {
-      const validated = await validateRelation(data);
+    async listByIdsWithType(ids: string[]): Promise<WorkerRelationWithTypeName[]> {
+      const unique = Array.from(new Set(ids)).filter(Boolean);
+      if (unique.length === 0) return [];
       const client = getClient();
-      const [created] = await client
-        .insert(workerRelations)
-        .values({
-          worker1: validated.worker1,
-          worker2: validated.worker2,
-          relationType: validated.relationType,
-          startYmd: validated.startYmd,
-          endYmd: validated.endYmd,
-          data: data.data ?? null,
+      const results: WorkerRelationWithTypeName[] = [];
+      for (let offset = 0; offset < unique.length; offset += 5_000) {
+        const rows = await client
+        .select({
+          relation: workerRelations,
+          relationTypeName: optionsWorkerRelationType.name,
         })
-        .returning();
-      return created;
+        .from(workerRelations)
+        .leftJoin(
+          optionsWorkerRelationType,
+          eq(workerRelations.relationType, optionsWorkerRelationType.id),
+        )
+        .where(inArray(workerRelations.id, unique.slice(offset, offset + 5_000)));
+        results.push(...rows.map((r) => ({
+          ...r.relation,
+          relationTypeName: r.relationTypeName ?? null,
+        })));
+      }
+      return results;
+    },
+
+    async create(data: InsertWorkerRelation): Promise<WorkerRelation> {
+      return runInTransaction(async () => {
+        const validated = await validateRelation(data);
+        await assertNoDuplicateRelation(validated);
+        const client = getClient();
+        const [created] = await client
+          .insert(workerRelations)
+          .values({
+            worker1: validated.worker1,
+            worker2: validated.worker2,
+            relationType: validated.relationType,
+            startYmd: validated.startYmd,
+            endYmd: validated.endYmd,
+            data: data.data ?? null,
+          })
+          .returning();
+        await enqueueRoleHistoryInvalidations([created.worker1, created.worker2]);
+        emitWorkerRelationSaved(created, 'created');
+        return created;
+      });
     },
 
     async update(id: string, data: Partial<InsertWorkerRelation>): Promise<WorkerRelation | undefined> {
-      const client = getClient();
-      const [existing] = await client.select().from(workerRelations).where(eq(workerRelations.id, id));
-      if (!existing) return undefined;
+      return runInTransaction(async () => {
+        const client = getClient();
+        const [existing] = await client.select().from(workerRelations).where(eq(workerRelations.id, id));
+        if (!existing) return undefined;
+        const sourcedWorkerIds = await sourcedWmbWorkerIds(id);
 
       // Spec: Edit cannot change worker_1/worker_2
       if (data.worker1 !== undefined && data.worker1 !== existing.worker1) {
@@ -330,6 +447,7 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
       }
 
       const validated = await validateRelation(data, existing);
+      await assertNoDuplicateRelation(validated, id);
       const updateValues: Partial<InsertWorkerRelation> = {
         relationType: validated.relationType,
         startYmd: validated.startYmd,
@@ -342,13 +460,44 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
         .set(updateValues)
         .where(eq(workerRelations.id, id))
         .returning();
-      return updated;
+      if (updated) {
+        // When the date range moved, also emit the OLD range so listeners
+        // can rescan months the relation used to cover but no longer does.
+        const rangeChanged =
+          existing.startYmd !== updated.startYmd || existing.endYmd !== updated.endYmd;
+        if (rangeChanged) emitWorkerRelationSaved(existing, 'updated');
+        emitWorkerRelationSaved(updated, 'updated');
+      }
+        if (updated) {
+          await enqueueRoleHistoryInvalidations([
+            existing.worker1, existing.worker2, updated.worker1, updated.worker2, ...sourcedWorkerIds,
+          ]);
+        }
+        return updated;
+      });
     },
 
     async delete(id: string): Promise<boolean> {
-      const client = getClient();
-      const [deleted] = await client.delete(workerRelations).where(eq(workerRelations.id, id)).returning();
-      return !!deleted;
+      return runInTransaction(async () => {
+        const client = getClient();
+        // A WMB referencing this relation acquires an FK KEY SHARE lock.
+        // Lock before the source snapshot so a concurrent insert either lands
+        // before our snapshot or waits for the deletion and fails cleanly.
+        await client.execute(sql`
+          SELECT id FROM worker_relations WHERE id = ${id} FOR UPDATE
+        `);
+        // Capture dependent receivers before the optional FK's ON DELETE SET
+        // NULL removes the retained source relation id from their WMB rows.
+        const sourcedWorkerIds = await sourcedWmbWorkerIds(id);
+        const [deleted] = await client.delete(workerRelations).where(eq(workerRelations.id, id)).returning();
+        if (deleted) {
+          await enqueueRoleHistoryInvalidations([
+            deleted.worker1, deleted.worker2, ...sourcedWorkerIds,
+          ]);
+          emitWorkerRelationSaved(deleted, 'deleted');
+        }
+        return !!deleted;
+      });
     },
   };
 }

@@ -2,13 +2,18 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { SchemaForm, type IChangeEvent } from "@/components/json-schema-form/SchemaForm";
+import {
+  SchemaForm,
+  type IChangeEvent,
+} from "@/components/json-schema-form/SchemaForm";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { WizardStepManifest } from "./types";
+import { EnrollmentSubmitOnNextStep } from "./enrollment/EnrollmentDateStep";
 
 interface SchemaFormStepProps {
   wizardId: string;
+  wizardType: string;
   step: WizardStepManifest;
   data?: any;
 }
@@ -19,11 +24,19 @@ interface SchemaFormStepProps {
  * the server declares the schema and this component renders + submits it
  * through the fixed dispatcher route.
  */
-export function SchemaFormStep({ wizardId, step, data }: SchemaFormStepProps) {
+export function SchemaFormStep({ wizardId, wizardType, step, data }: SchemaFormStepProps) {
+  if (step.submitOnNext) {
+    return <EnrollmentSubmitOnNextStep wizardId={wizardId} wizardType={wizardType} step={step} data={data} />;
+  }
+  return <SavedSchemaFormStep wizardId={wizardId} wizardType={wizardType} step={step} data={data} />;
+}
+
+function SavedSchemaFormStep({ wizardId, wizardType, step, data }: SchemaFormStepProps) {
   const { toast } = useToast();
   const [formData, setFormData] = useState<Record<string, unknown>>(
-    (data?.config as Record<string, unknown>) ?? {},
+    step.formData ?? (data?.config as Record<string, unknown>) ?? {},
   );
+  const generationActive = wizardType === "trust_provider_edi" && data?.progress?.run?.status === "in_progress";
 
   const submitMutation = useMutation({
     mutationFn: async (input: Record<string, unknown>) =>
@@ -56,6 +69,8 @@ export function SchemaFormStep({ wizardId, step, data }: SchemaFormStepProps) {
             {step.description}
           </p>
         )}
+        <fieldset disabled={submitMutation.isPending || generationActive}>
+        {generationActive && <p role="status">Generation is active. Wait until it finishes before saving changes.</p>}
         <SchemaForm
           schema={step.schema}
           uiSchema={step.uiSchema}
@@ -73,6 +88,7 @@ export function SchemaFormStep({ wizardId, step, data }: SchemaFormStepProps) {
             </Button>
           </div>
         </SchemaForm>
+        </fieldset>
       </CardContent>
     </Card>
   );

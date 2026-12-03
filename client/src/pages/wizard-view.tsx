@@ -1,6 +1,9 @@
 import { ComponentSlot } from "@/lib/component-contributions";
 import { useParams, useLocation, Link } from "wouter";
+import { useEffect } from "react";
+import { isEnrollmentWizard } from "@shared/enrollment-wizards";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,10 +22,12 @@ import type { WizardData } from "@shared/schema";
 import type { ReportData } from "@shared/wizard-types";
 import { Wizard, WizardType } from "@/lib/wizard-types";
 import { Employer } from "@/lib/employer-types";
+import { historicalEmployerUpload, isHistoricalCorrection, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
+import { HistoricalUploadFiles, type HistoricalUploadFile } from "@/components/wizards/HistoricalUploadFiles";
 
 export default function WizardView() {
   const { id } = useParams<{ id: string }>();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const { canAccess: isAdmin } = useAccessCheck("admin", id);
 
@@ -39,10 +44,15 @@ export default function WizardView() {
   });
 
   const manifest = (wizard as any)?.manifest as WizardManifest | undefined;
+  useEffect(() => {
+    if (wizard?.type === "bao_exemptions" && location === `/wizards/${id}`) {
+      setLocation(`/wizards/bao-exemptions/${id}`, { replace: true });
+    }
+  }, [wizard?.type, id, location, setLocation]);
 
   const { data: allWizardTypes } = useQuery<WizardType[]>({
     queryKey: ["/api/wizard-types"],
-    enabled: !!wizard,
+    enabled: !!wizard && !isEnrollmentWizard(wizard.type),
   });
 
   const wizardType = allWizardTypes?.find(t => t.name === wizard?.type);
@@ -55,7 +65,8 @@ export default function WizardView() {
     enabled: !!wizard?.entityId && wizardType?.entityType === 'employer',
   });
 
-  const { data: wizardFiles = [] } = useQuery<any[]>({
+  // Historical uploads list their migrated S1 files read-only too.
+  const { data: wizardFiles = [], isLoading: filesLoading, isError: filesError } = useQuery<any[]>({
     queryKey: ["/api/wizards", id, "files"],
     enabled: !!wizard && !!id,
   });
@@ -93,10 +104,42 @@ export default function WizardView() {
   });
 
   const wizardData = wizard?.data as WizardData | undefined;
+  const history = historicalEmployerUpload(wizard?.data);
 
   const isCancelled = wizard?.status === "cancelled";
 
-  if (wizardError) {
+  if (wizard && history) {
+    return <div className="max-w-4xl mx-auto px-4 py-8">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            Historical employer upload
+            {isHistoricalCorrection(history) &&
+              <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground font-normal" data-testid="badge-historical-correction">Correction</span>}
+          </CardTitle>
+          <CardDescription>{HISTORICAL_UPLOAD_REFUSAL}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <dl className="grid grid-cols-2 gap-2">
+            <dt>Reporting period</dt><dd>{history.year}-{String(history.month).padStart(2, "0")}</dd>
+            <dt>Recorded status</dt><dd>{wizard.status}</dd>
+            <dt>Original S1 status</dt><dd>{history.sourceStatus}</dd>
+            <dt>Source upload type</dt><dd>{history.sourceType}</dd>
+            <dt>Source upload ID</dt><dd>{history.feedNid}</dd>
+            <dt>Source parent ID</dt><dd>{history.parentNid}</dd>
+            <dt>Created</dt><dd>{format(new Date(wizard.date), "PPP p")}</dd>
+          </dl>
+          <HistoricalUploadFiles files={wizardFiles as HistoricalUploadFile[]} isLoading={filesLoading} isError={filesError} />
+          <p>No completed S2 steps or processing results were imported. The status preserves S1’s recorded outcome; it is not a new verification of the original file.</p>
+          {history.sourceStatus === "complete" && history.postComplete === false &&
+            <p role="note">S1 recorded complete, but its saved Post flag was false. Both pieces of source evidence have been retained.</p>}
+          <Link href={`/employers/${wizard.entityId}/wizards`}><Button variant="outline">Back to employer uploads</Button></Link>
+        </CardContent>
+      </Card>
+    </div>;
+  }
+
+  if (wizardError && !wizard) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Card>
@@ -104,9 +147,9 @@ export default function WizardView() {
             <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
               <Wand2 className="text-muted-foreground" size={32} />
             </div>
-            <h3 className="text-lg font-medium text-foreground mb-2">Wizard Not Found</h3>
+            <h3 className="text-lg font-medium text-foreground mb-2">Cannot read wizard status</h3>
             <p className="text-muted-foreground text-center">
-              The wizard you're looking for doesn't exist or has been removed.
+              Status could not be loaded. This does not prove processing stopped. Refresh to check again; do not resubmit Process.
             </p>
             <Link href="/employers">
               <Button className="mt-4" data-testid="button-return-to-employers">
@@ -136,6 +179,7 @@ export default function WizardView() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
+      {wizardError && <p role="alert" className="mb-4 text-destructive">Cannot refresh wizard status. Showing the last saved status; polling will continue. Do not resubmit Process.</p>}
       <div className="mb-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
@@ -144,7 +188,7 @@ export default function WizardView() {
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-semibold text-foreground" data-testid="text-wizard-title">
-                {wizardType?.displayName || wizard.type}
+                {manifest?.displayName || wizardType?.displayName || wizard.type}
               </h1>
               <p className="text-sm text-muted-foreground">
                 Created {format(new Date(wizard.date), 'PPP')}
@@ -236,6 +280,9 @@ export default function WizardView() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {isBaoProcessAdmitted(wizard) && <p className="text-sm font-medium" data-testid="wizard-delete-refused">
+                {BAO_PROCESS_DELETE_REFUSAL}
+              </p>}
               <div className="p-4 border border-destructive/20 bg-destructive/5 rounded-lg">
                 <h3 className="font-medium mb-2">This action cannot be undone</h3>
                 <p className="text-sm text-muted-foreground mb-4">
@@ -254,7 +301,7 @@ export default function WizardView() {
                   <AlertDialogTrigger asChild>
                     <Button 
                       variant="destructive" 
-                      disabled={deleteWizardMutation.isPending}
+                      disabled={deleteWizardMutation.isPending || isBaoProcessAdmitted(wizard)}
                       data-testid="button-delete-wizard"
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
@@ -274,6 +321,7 @@ export default function WizardView() {
                       <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
                       <AlertDialogAction
                         onClick={() => deleteWizardMutation.mutate()}
+                        disabled={deleteWizardMutation.isPending || isBaoProcessAdmitted(wizard)}
                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         data-testid="button-confirm-delete"
                       >

@@ -278,7 +278,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
             <div>
               <Label className="text-muted-foreground">To</Label>
               <div className="font-mono text-sm mt-1" data-testid="text-comm-to">
-                {comm.medium === 'sms' && comm.smsDetails?.to 
+                {comm.medium === 'sms' && comm.smsDetails?.to
                   ? formatPhoneNumberForDisplay(comm.smsDetails.to)
                   : comm.medium === 'email' && comm.emailDetails?.to
                     ? comm.emailDetails.to
@@ -314,7 +314,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
           {comm.smsDetails?.body && (
             <div>
               <Label className="text-muted-foreground">Message Body</Label>
-              <div 
+              <div
                 className="mt-2 p-4 bg-muted rounded-md whitespace-pre-wrap text-sm"
                 data-testid="text-comm-body"
               >
@@ -326,7 +326,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
           {comm.emailDetails?.subject && (
             <div>
               <Label className="text-muted-foreground">Subject</Label>
-              <div 
+              <div
                 className="mt-2 p-4 bg-muted rounded-md text-sm"
                 data-testid="text-comm-subject"
               >
@@ -338,7 +338,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
           {comm.emailDetails?.bodyText && (
             <div>
               <Label className="text-muted-foreground">Email Body</Label>
-              <div 
+              <div
                 className="mt-2 p-4 bg-muted rounded-md whitespace-pre-wrap text-sm"
                 data-testid="text-comm-email-body"
               >
@@ -350,7 +350,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
           {comm.smsDetails?.data && Object.keys(comm.smsDetails.data).length > 0 && (
             <div>
               <Label className="text-muted-foreground">SMS Data</Label>
-              <pre 
+              <pre
                 className="mt-2 p-4 bg-muted rounded-md text-xs overflow-x-auto"
                 data-testid="text-comm-sms-data"
               >
@@ -362,7 +362,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
           {comm.emailDetails?.data && Object.keys(comm.emailDetails.data).length > 0 && (
             <div>
               <Label className="text-muted-foreground">Email Data</Label>
-              <pre 
+              <pre
                 className="mt-2 p-4 bg-muted rounded-md text-xs overflow-x-auto"
                 data-testid="text-comm-email-data"
               >
@@ -386,8 +386,8 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
                   <div>
                     <Label className="text-muted-foreground">Mail Type</Label>
                     <div className="mt-1 text-sm" data-testid="text-postal-mail-type">
-                      {comm.postalDetails.mailType === 'usps_first_class' ? 'USPS First Class' : 
-                       comm.postalDetails.mailType === 'usps_standard' ? 'USPS Standard' : 
+                       {comm.postalDetails.mailType === 'usps_first_class' ? 'USPS First Class' :
+                        comm.postalDetails.mailType === 'usps_standard' ? 'USPS Standard' :
                        comm.postalDetails.mailType}
                     </div>
                   </div>
@@ -396,13 +396,16 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
               {comm.postalDetails.body && (
                 <div>
                   <Label className="text-muted-foreground">Letter Body</Label>
-                  <iframe
+                  {(comm.postalDetails.data as Record<string, unknown> | null)?.messageDefaults ? (
+                    <iframe title="Recorded letter PDF preview" src={`/api/comm/${comm.id}/postal-preview`}
+                      className="mt-1 w-full h-[70vh] rounded-md border bg-white" data-testid="iframe-postal-body" />
+                  ) : <iframe
                     title="Letter body preview"
                     sandbox=""
                     srcDoc={comm.postalDetails.body}
                     className="mt-1 w-full h-96 rounded-md border bg-white"
                     data-testid="iframe-postal-body"
-                  />
+                  />}
                 </div>
               )}
               {comm.postalDetails.fromName && (
@@ -424,7 +427,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
           {comm.postalDetails?.data && Object.keys(comm.postalDetails.data).length > 0 && (
             <div>
               <Label className="text-muted-foreground">Postal Data</Label>
-              <pre 
+              <pre
                 className="mt-2 p-4 bg-muted rounded-md text-xs overflow-x-auto"
                 data-testid="text-comm-postal-data"
               >
@@ -436,7 +439,7 @@ export function AuthorizedCommDetailContent({ commId, statusAction, renderFallba
           {comm.data && Object.keys(comm.data).length > 0 && (
             <div>
               <Label className="text-muted-foreground">Communication Data</Label>
-              <pre 
+              <pre
                 className="mt-2 p-4 bg-muted rounded-md text-xs overflow-x-auto"
                 data-testid="text-comm-data"
               >

@@ -10,11 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Worker, Contact, PhoneNumber, Employer, ContactPostal } from "@shared/schema";
 import { ComponentConfig } from "@shared/components";
-import { formatSSN } from "@shared/schema";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { parsePhoneNumber } from "libphonenumber-js";
+import {
+  normalizeWorkerBenefitRoleFilters,
+  type WorkerBenefitRoleFilters,
+} from "@shared/worker-benefit-role-filters";
 import {
   Select,
   SelectContent,
@@ -33,17 +36,40 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { ContextualWorkerFilters } from "@/components/workers/contextual-worker-filters";
+import { useAuth } from "@/contexts/AuthContext";
+import { useTerminology } from "@/contexts/TerminologyContext";
+import { normalizeWorkerDirectoryFilters, type WorkerDirectoryFilters } from "@shared/worker-directory-filters";
+import { getDisplayedWorkerEmployers } from "./employer-display";
 
-export interface WorkerFilters {
+export interface WorkerFilters extends Omit<Partial<WorkerDirectoryFilters>, "workStatusActive" | "isSteward"> {
   employerId: string;
   employerTypeId: string;
   bargainingUnitId: string;
   benefitId: string;
+  benefitIds?: string[];
   contactStatus: string;
   hasMultipleEmployers?: boolean;
   jobTitle: string;
   memberStatusId: string;
   representativeId?: string;
+  isSubscriber?: "any" | "yes" | "no";
+  isDependent?: "any" | "yes" | "no";
+  subscriberSinceFrom?: string;
+  subscriberSinceThrough?: string;
+  dependentSinceFrom?: string;
+  dependentSinceThrough?: string;
+  employerIds?: string[];
+  employmentMode?: "current" | "ever" | "custom";
+  employmentStatusIds?: string[];
+  memberStatusIds?: string[];
+  bargainingUnitIds?: string[];
+  workStatusIds?: string[];
+  workStatusActive?: "all" | "yes" | "no";
+  isSteward?: "all" | "yes" | "no";
+  representativeIds?: string[];
+  fieldRepIds?: string[];
+  enableBenefitRoleFilters?: boolean;
 }
 
 interface WorkersTableProps {
@@ -54,20 +80,29 @@ interface WorkersTableProps {
   totalPages?: number;
   total?: number;
   onPageChange?: (page: number) => void;
-  nameIdSearchQuery?: string;
-  onNameIdSearchChange?: (query: string) => void;
-  contactSearchQuery?: string;
-  onContactSearchChange?: (query: string) => void;
+  nameIdQuery?: string;
+  onNameIdChange?: (query: string) => void;
+  contactQuery?: string;
+  onContactChange?: (query: string) => void;
+  ssnQuery?: string;
+  onSsnChange?: (query: string) => void;
+  onSecureExport?: (filters: Record<string, unknown>) => void;
   onApplySearch?: () => void;
-  appliedNameIdSearch?: string;
-  appliedContactSearch?: string;
+  appliedNameId?: string;
+  appliedContact?: string;
   sortOrder?: "asc" | "desc";
   onSortOrderChange?: (order: "asc" | "desc") => void;
   sortBy?: "lastName" | "firstName" | "employer";
   onSortByChange?: (sortBy: "lastName" | "firstName" | "employer") => void;
   filters?: WorkerFilters;
   onFiltersChange?: (filters: WorkerFilters) => void;
-  appliedJobTitle?: string;
+  onClearFilters?: () => void;
+  onRemoveAppliedFilter?: (key: keyof WorkerFilters | "contactSearch" | "nameIdSearch") => void;
+  enableContextualFilters?: boolean;
+  /** Last-applied filters (apply-button model); used for CSV export so it matches the visible list. */
+  appliedFilters?: WorkerFilters;
+  /** Opt in only on the workers page; other table consumers do not support these controls. */
+  enableBenefitRoleFilters?: boolean;
   selectable?: boolean;
   selectedIds?: Set<string>;
   onSelectionChange?: (selectedIds: Set<string>) => void;
@@ -79,6 +114,7 @@ interface WorkerBenefit {
   name: string;
   typeName: string;
   typeIcon?: string;
+  color?: string;
 }
 
 interface CardcheckStatusSummary {
@@ -143,41 +179,6 @@ const avatarColors = [
   "bg-red-100 text-red-600",
 ];
 
-// Map icon names from database to Lucide React components
-const iconMap: Record<string, LucideIcon> = {
-  'Scale': Scale,
-  'Stethoscope': Stethoscope,
-  'Smile': Smile,
-  'Eye': EyeIcon,
-  'Star': Star,
-  'Home': Home,
-  'GraduationCap': GraduationCap,
-  'Heart': Heart,
-  'Laptop': Laptop,
-  'ShoppingBag': ShoppingBag,
-};
-
-// Map icon names to colors
-const iconColorMap: Record<string, string> = {
-  'Scale': 'text-blue-600',
-  'Stethoscope': 'text-red-600',
-  'Smile': 'text-green-600',
-  'Eye': 'text-purple-600',
-  'Star': 'text-yellow-600',
-  'Home': 'text-orange-600',
-  'GraduationCap': 'text-indigo-600',
-  'Heart': 'text-pink-600',
-  'Laptop': 'text-cyan-600',
-  'ShoppingBag': 'text-teal-600',
-};
-
-// Get icon component and color from icon name
-const getIconByName = (iconName?: string) => {
-  const Icon = iconName && iconMap[iconName] ? iconMap[iconName] : Star;
-  const color = iconName && iconColorMap[iconName] ? iconColorMap[iconName] : 'text-gray-600';
-  return { Icon, color };
-};
-
 export function WorkersTable({ 
   workers, 
   isLoading,
@@ -186,30 +187,41 @@ export function WorkersTable({
   totalPages = 1,
   total = 0,
   onPageChange,
-  nameIdSearchQuery: externalNameIdSearchQuery,
-  onNameIdSearchChange,
-  contactSearchQuery: externalContactSearchQuery,
-  onContactSearchChange,
+  nameIdQuery: externalNameIdQuery,
+  onNameIdChange,
+  contactQuery: externalContactQuery,
+  onContactChange,
+  ssnQuery,
+  onSsnChange,
+  onSecureExport,
   onApplySearch,
-  appliedNameIdSearch: externalAppliedNameIdSearch,
-  appliedContactSearch: externalAppliedContactSearch,
+  appliedNameId: externalAppliedNameId,
+  appliedContact: externalAppliedContact,
   sortOrder: externalSortOrder,
   onSortOrderChange,
   sortBy: externalSortBy,
   onSortByChange,
   filters: externalFilters,
   onFiltersChange,
-  appliedJobTitle: externalAppliedJobTitle,
+  onClearFilters,
+  onRemoveAppliedFilter,
+  enableContextualFilters = false,
+  appliedFilters: externalAppliedFilters,
+  enableBenefitRoleFilters = false,
   selectable = false,
   selectedIds,
   onSelectionChange,
   disabledIds,
 }: WorkersTableProps) {
+  const { hasPermission } = useAuth();
+  const { term } = useTerminology();
+  const canReadStaffWorkerIds = hasPermission("staff");
+  const [openWorkerFilterSections, setOpenWorkerFilterSections] = useState(["contact"]);
   const isPaginated = onPageChange !== undefined;
   const [internalSortOrder, setInternalSortOrder] = useState<"asc" | "desc">("asc");
   const [internalSortBy, setInternalSortBy] = useState<"lastName" | "firstName" | "employer">("lastName");
-  const [internalNameIdSearchQuery, setInternalNameIdSearchQuery] = useState("");
-  const [internalContactSearchQuery, setInternalContactSearchQuery] = useState("");
+  const [internalNameIdQuery, setInternalNameIdQuery] = useState("");
+  const [internalContactQuery, setInternalContactQuery] = useState("");
   const [internalFilters, setInternalFilters] = useState<WorkerFilters>({
     employerId: "all",
     employerTypeId: "all",
@@ -224,10 +236,10 @@ export function WorkersTable({
   const setSortOrder = onSortOrderChange ?? setInternalSortOrder;
   const sortBy = externalSortBy ?? internalSortBy;
   const setSortBy = onSortByChange ?? setInternalSortBy;
-  const nameIdSearchQuery = externalNameIdSearchQuery ?? internalNameIdSearchQuery;
-  const setNameIdSearchQuery = onNameIdSearchChange ?? setInternalNameIdSearchQuery;
-  const contactSearchQuery = externalContactSearchQuery ?? internalContactSearchQuery;
-  const setContactSearchQuery = onContactSearchChange ?? setInternalContactSearchQuery;
+  const nameIdQuery = externalNameIdQuery ?? internalNameIdQuery;
+  const setNameIdQuery = onNameIdChange ?? setInternalNameIdQuery;
+  const contactQuery = externalContactQuery ?? internalContactQuery;
+  const setContactQuery = onContactChange ?? setInternalContactQuery;
   
   // Use external filters if provided (server-side filtering), otherwise use internal
   const filters = externalFilters ?? internalFilters;
@@ -235,6 +247,9 @@ export function WorkersTable({
   
   const selectedEmployerId = filters.employerId;
   const selectedBenefitId = filters.benefitId;
+  const selectedBenefitIds = filters.benefitIds?.length
+    ? filters.benefitIds
+    : selectedBenefitId !== "all" ? [selectedBenefitId] : [];
   const contactStatusFilter = filters.contactStatus;
   const selectedEmployerTypeId = filters.employerTypeId;
   const selectedBargainingUnitId = filters.bargainingUnitId;
@@ -245,41 +260,151 @@ export function WorkersTable({
   };
 
   // Fetch component configs to check if trust benefits is enabled
-  const { data: componentConfigs = [] } = useQuery<ComponentConfig[]>({
+  const { data: componentConfigs = [], isSuccess: componentConfigsLoaded } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
   });
   const trustBenefitsEnabled = componentConfigs.find(c => c.componentId === "trust.benefits")?.enabled ?? false;
   const cardcheckEnabled = componentConfigs.find(c => c.componentId === "cardcheck")?.enabled ?? false;
   const politicalEnabled = componentConfigs.find(c => c.componentId === "sitespecific.btu.political")?.enabled ?? false;
+  // The role controls are affirmative checkboxes. Date-only values can exist
+  // in saved/legacy filter state, so surface their intent as checked rather
+  // than hiding the dates and making the filter impossible to inspect.
+  const subscriberRoleEnabled =
+    filters.isSubscriber === "yes" ||
+    (filters.isSubscriber !== "no" &&
+      Boolean(filters.subscriberSinceFrom || filters.subscriberSinceThrough));
+  const dependentRoleEnabled =
+    filters.isDependent === "yes" ||
+    (filters.isDependent !== "no" &&
+      Boolean(filters.dependentSinceFrom || filters.dependentSinceThrough));
+  const showBenefitRoleFilters = enableBenefitRoleFilters && trustBenefitsEnabled;
+
+  const setBenefitRoleEnabled = (
+    role: "subscriber" | "dependent",
+    checked: boolean,
+  ) => {
+    if (checked) {
+      setFilters({
+        ...filters,
+        [role === "subscriber" ? "isSubscriber" : "isDependent"]: "yes",
+      });
+      return;
+    }
+
+    const nextFilters = { ...filters };
+    if (role === "subscriber") {
+      delete nextFilters.isSubscriber;
+      delete nextFilters.subscriberSinceFrom;
+      delete nextFilters.subscriberSinceThrough;
+    } else {
+      delete nextFilters.isDependent;
+      delete nextFilters.dependentSinceFrom;
+      delete nextFilters.dependentSinceThrough;
+    }
+    setFilters(nextFilters);
+  };
+
+  // Values from the previous select-based UI can persist in a bookmarked URL
+  // or pending state. A legacy negative selection now means unchecked/no
+  // restriction; a date-only selection retains its intent by becoming the
+  // affirmative checkbox state.
+  useEffect(() => {
+    const nextFilters = { ...filters };
+    let changed = false;
+
+    if (filters.isSubscriber === "no") {
+      delete nextFilters.isSubscriber;
+      delete nextFilters.subscriberSinceFrom;
+      delete nextFilters.subscriberSinceThrough;
+      changed = true;
+    } else if (
+      filters.isSubscriber !== "yes" &&
+      (filters.subscriberSinceFrom || filters.subscriberSinceThrough)
+    ) {
+      nextFilters.isSubscriber = "yes";
+      changed = true;
+    }
+
+    if (filters.isDependent === "no") {
+      delete nextFilters.isDependent;
+      delete nextFilters.dependentSinceFrom;
+      delete nextFilters.dependentSinceThrough;
+      changed = true;
+    } else if (
+      filters.isDependent !== "yes" &&
+      (filters.dependentSinceFrom || filters.dependentSinceThrough)
+    ) {
+      nextFilters.isDependent = "yes";
+      changed = true;
+    }
+
+    if (changed) setFilters(nextFilters);
+  }, [filters, setFilters]);
 
   // Reset benefit filter when trust.benefits is disabled
   useEffect(() => {
-    if (!trustBenefitsEnabled && selectedBenefitId !== "all") {
-      updateFilter("benefitId", "all");
+    if (!componentConfigsLoaded) return;
+    if (!trustBenefitsEnabled && (selectedBenefitId !== "all" || filters.benefitIds?.length)) {
+      setFilters({ ...filters, benefitId: "all", benefitIds: [] });
     }
-  }, [trustBenefitsEnabled, selectedBenefitId]);
+  }, [componentConfigsLoaded, trustBenefitsEnabled, selectedBenefitId, filters.benefitIds]);
+
+  // Role-history controls are opt-in because this table is also used by
+  // recipient-selection pages whose endpoints do not support them.
+  useEffect(() => {
+    if (!componentConfigsLoaded) return;
+    if (!showBenefitRoleFilters && enableBenefitRoleFilters) {
+      const {
+        isSubscriber: _isSubscriber,
+        isDependent: _isDependent,
+        subscriberSinceFrom: _subscriberSinceFrom,
+        subscriberSinceThrough: _subscriberSinceThrough,
+        dependentSinceFrom: _dependentSinceFrom,
+        dependentSinceThrough: _dependentSinceThrough,
+        ...withoutRoleFilters
+      } = filters;
+      if (
+        _isSubscriber !== undefined ||
+        _isDependent !== undefined ||
+        _subscriberSinceFrom !== undefined ||
+        _subscriberSinceThrough !== undefined ||
+        _dependentSinceFrom !== undefined ||
+        _dependentSinceThrough !== undefined
+      ) {
+        setFilters(withoutRoleFilters);
+      }
+    }
+  }, [componentConfigsLoaded, enableBenefitRoleFilters, filters, setFilters, showBenefitRoleFilters]);
 
   // Reset member status filter when cardcheck is disabled
   useEffect(() => {
+    if (!componentConfigsLoaded) return;
     if (!cardcheckEnabled && filters.memberStatusId !== "all") {
       updateFilter("memberStatusId", "all");
     }
-  }, [cardcheckEnabled, filters.memberStatusId]);
+  }, [componentConfigsLoaded, cardcheckEnabled, filters.memberStatusId]);
 
   // Reset representative filter when political component is disabled
   useEffect(() => {
+    if (!componentConfigsLoaded) return;
     if (!politicalEnabled && filters.representativeId && filters.representativeId !== "all") {
       updateFilter("representativeId", "all");
     }
-  }, [politicalEnabled, filters.representativeId]);
+  }, [componentConfigsLoaded, politicalEnabled, filters.representativeId]);
 
   const { data: politicalOfficials = [] } = useQuery<{ id: string; name: string; officeName: string; level: string }[]>({
     queryKey: ["/api/sitespecific/btu/political/officials"],
-    enabled: politicalEnabled,
+    enabled: politicalEnabled && canReadStaffWorkerIds,
   });
 
   // Fetch worker-employer summary
-  const { data: workerEmployers = [] } = useQuery<WorkerEmployerSummary[]>({
+  const {
+    data: workerEmployers = [],
+    isPending: workerEmployersPending,
+    isError: workerEmployersError,
+    isFetching: workerEmployersFetching,
+    refetch: retryWorkerEmployers,
+  } = useQuery<WorkerEmployerSummary[]>({
     queryKey: ["/api/workers/employers/summary"],
     enabled: workers.length > 0,
   });
@@ -303,6 +428,38 @@ export function WorkersTable({
   // Fetch bargaining units for filter dropdown
   const { data: bargainingUnits = [] } = useQuery<{ id: string; siriusId: string; name: string; data?: { icon?: string } | null }[]>({
     queryKey: ["/api/bargaining-units"],
+  });
+
+  const bargainingUnitsEnabled =
+    componentConfigs.find(config => config.componentId === "bargainingunits")?.enabled ?? false;
+  const stewardEnabled =
+    componentConfigs.find(config => config.componentId === "worker.steward")?.enabled ?? false;
+  const btuEnabled =
+    componentConfigs.find(config => config.componentId === "sitespecific.btu")?.enabled ?? false;
+  const { data: employmentStatusOptions = [] } = useQuery<{
+    id: string; name: string; code?: string | null; employed?: boolean;
+  }[]>({
+    queryKey: ["/api/options/employment-status"],
+    enabled: enableContextualFilters && canReadStaffWorkerIds,
+  });
+  const { data: workStatusOptions = [] } = useQuery<{
+    id: string; name: string; data?: { isActive?: boolean | string } | null;
+  }[]>({
+    queryKey: ["/api/options/worker-ws"],
+    enabled: enableContextualFilters && canReadStaffWorkerIds,
+  });
+  const { data: industryOptions = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["/api/options/industry"],
+    enabled: enableContextualFilters && canReadStaffWorkerIds && cardcheckEnabled,
+  });
+  const {
+    data: fieldRepOptions = [],
+    isLoading: fieldRepsLoading,
+    isError: fieldRepsError,
+    refetch: retryFieldReps,
+  } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["/api/sitespecific/btu/territories/field-reps"],
+    enabled: enableContextualFilters && canReadStaffWorkerIds && btuEnabled,
   });
 
   
@@ -408,26 +565,35 @@ export function WorkersTable({
   }, [memberStatusOptions]);
 
   // Fetch worker ID types configured to show on lists
-  const { data: showOnListsIdTypes = [] } = useQuery<{ id: string; name: string }[]>({
+  const {
+    data: showOnListsIdTypes = [],
+    isError: showOnListsTypesError,
+    refetch: retryShowOnListsTypes,
+  } = useQuery<{ id: string; name: string; sequence?: number }[]>({
     queryKey: ["/api/worker-id-types/show-on-lists"],
+    enabled: canReadStaffWorkerIds,
   });
+  const orderedShowOnListsIdTypes = useMemo(
+    () => showOnListsIdTypes.every(type => typeof type.sequence === "number")
+      ? [...showOnListsIdTypes].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))
+      : showOnListsIdTypes,
+    [showOnListsIdTypes],
+  );
 
   // Fetch worker IDs for show-on-lists types
   const workerIdsList = useMemo(() => workers.map((w: any) => w.id), [workers]);
-  const { data: workerIdsForList = [] } = useQuery<{ workerId: string; typeId: string; value: string }[]>({
-    queryKey: ["/api/worker-ids/for-list", workerIdsList],
+  const workerIdsForListRequest = workerIdsList;
+  const {
+    data: workerIdsForList = [],
+    isError: workerIdsForListError,
+    refetch: retryWorkerIdsForList,
+  } = useQuery<{ workerId: string; typeId: string; value: string }[]>({
+    queryKey: ["/api/worker-ids/for-list", workerIdsForListRequest],
     queryFn: async () => {
-      if (workerIdsList.length === 0 || showOnListsIdTypes.length === 0) return [];
-      const res = await fetch("/api/worker-ids/for-list", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerIds: workerIdsList }),
-        credentials: "include",
-      });
-      if (!res.ok) return [];
-      return res.json();
+      if (workerIdsForListRequest.length === 0 || orderedShowOnListsIdTypes.length === 0) return [];
+      return apiRequest("POST", "/api/worker-ids/for-list", { workerIds: workerIdsForListRequest });
     },
-    enabled: workerIdsList.length > 0 && showOnListsIdTypes.length > 0,
+    enabled: canReadStaffWorkerIds && workerIdsForListRequest.length > 0 && orderedShowOnListsIdTypes.length > 0,
   });
 
   // Create map: workerId -> { typeId -> value }
@@ -442,8 +608,59 @@ export function WorkersTable({
     return map;
   }, [workerIdsForList]);
 
-  // Fetch latest dues payment for displayed workers
-  const { data: latestDuesMap = {} } = useQuery<Record<string, { amount: string; date: string }>>({
+  // Effective worker-list column settings (display mode of the Membership
+  // column). Defaults to member-status when unconfigured, matching today's
+  // behavior exactly.
+  const { data: listSettings } = useQuery<{
+    displayMode: "member-status" | "authorization";
+    accountConfigured: boolean;
+    cardcheckDefinitionIds: string[];
+  }>({
+    queryKey: ["/api/workers/list-settings"],
+    enabled: cardcheckEnabled,
+  });
+  const authorizationMode = listSettings?.displayMode === "authorization";
+
+  // Batch "has a signed cardcheck of a configured definition" lookup —
+  // only needed in authorization mode.
+  const { data: cardcheckAuthMap = {} } = useQuery<Record<string, boolean>>({
+    queryKey: ["/api/workers/cardcheck-authorizations", workerIdsList],
+    queryFn: async () => {
+      if (workerIdsList.length === 0) return {};
+      const res = await fetch("/api/workers/cardcheck-authorizations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workerIds: workerIdsList }),
+        credentials: "include",
+      });
+      if (!res.ok) return {};
+      return res.json();
+    },
+    enabled: workerIdsList.length > 0 && cardcheckEnabled && authorizationMode,
+  });
+
+  // Batch active-election + resolved-policy lookup — only needed in
+  // authorization mode. Policy is derived server-side via the
+  // policy-resolution service (the election's stored policy id is
+  // legacy/audit only).
+  const { data: electionPolicyMap = {} } = useQuery<Record<string, { hasActiveElection: boolean; policyName: string | null }>>({
+    queryKey: ["/api/workers/election-policies", workerIdsList],
+    queryFn: async () => {
+      if (workerIdsList.length === 0) return {};
+      const res = await fetch("/api/workers/election-policies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workerIds: workerIdsList }),
+        credentials: "include",
+      });
+      if (!res.ok) return {};
+      return res.json();
+    },
+    enabled: workerIdsList.length > 0 && cardcheckEnabled && authorizationMode,
+  });
+
+  // Fetch latest dues payment (and account balance) for displayed workers
+  const { data: latestDuesMap = {} } = useQuery<Record<string, { amount?: string; date?: string; balance?: string }>>({
     queryKey: ["/api/workers/latest-dues", workerIdsList],
     queryFn: async () => {
       if (workerIdsList.length === 0) return {};
@@ -487,6 +704,7 @@ export function WorkersTable({
         contactId: worker.contact_id,
         friendlyName: worker.address_friendly_name,
         street: worker.address_street,
+        street2: worker.address_street2 || null,
         city: worker.address_city,
         state: worker.address_state,
         postalCode: worker.address_postal_code,
@@ -596,9 +814,9 @@ export function WorkersTable({
       }
       
       // Filter by specific benefit if selected (using benefit IDs) - only when trust.benefits is enabled
-      if (trustBenefitsEnabled && selectedBenefitId !== "all") {
+      if (trustBenefitsEnabled && selectedBenefitIds.length) {
         filtered = filtered.filter(worker => 
-          worker.benefitIds?.includes(selectedBenefitId)
+          selectedBenefitIds.some(id => worker.benefitIds?.includes(id))
         );
       }
       
@@ -639,7 +857,7 @@ export function WorkersTable({
       // terms match email/phone (raw or digit-normalized)/address. Note the
       // client only sees each worker's primary phone/address, so this is a
       // best-effort mirror of the server's active-record search.
-      const nameIdTerms = nameIdSearchQuery.toLowerCase().split(/\s+/).filter(t => t.length > 0);
+      const nameIdTerms = nameIdQuery.toLowerCase().split(/\s+/).filter(t => t.length > 0);
       if (nameIdTerms.length > 0) {
         filtered = filtered.filter(worker => {
           const name = (worker.contactName || '').toLowerCase();
@@ -656,7 +874,7 @@ export function WorkersTable({
           );
         });
       }
-      const contactTerms = contactSearchQuery.toLowerCase().split(/\s+/).filter(t => t.length > 0);
+      const contactTerms = contactQuery.toLowerCase().split(/\s+/).filter(t => t.length > 0);
       if (contactTerms.length > 0) {
         filtered = filtered.filter(worker => {
           const email = (worker.email || '').toLowerCase();
@@ -677,7 +895,7 @@ export function WorkersTable({
     }
     
     return filtered;
-  }, [workersWithNames, nameIdSearchQuery, contactSearchQuery, workerIdValueMap, selectedEmployerId, selectedEmployerTypeId, selectedBargainingUnitId, selectedBenefitId, contactStatusFilter, trustBenefitsEnabled, isPaginated]);
+  }, [workersWithNames, nameIdQuery, contactQuery, workerIdValueMap, selectedEmployerId, selectedEmployerTypeId, selectedBargainingUnitId, selectedBenefitId, selectedBenefitIds, contactStatusFilter, trustBenefitsEnabled, isPaginated]);
 
   const sortedWorkers = [...filteredWorkers].sort((a, b) => {
     const familyA = a.family || '';
@@ -711,25 +929,76 @@ export function WorkersTable({
 
   // CSV Export function - calls server endpoint to get all matching workers
   const handleExportCSV = () => {
-    // Build URL with current filter parameters - use applied search when available
-    const params = new URLSearchParams();
-    const exportNameIdSearch = externalAppliedNameIdSearch ?? nameIdSearchQuery;
-    if (exportNameIdSearch) params.set('nameIdSearch', exportNameIdSearch);
-    const exportContactSearch = externalAppliedContactSearch ?? contactSearchQuery;
-    if (exportContactSearch) params.set('contactSearch', exportContactSearch);
-    params.set('sortOrder', sortOrder);
-    if (selectedEmployerId !== 'all') params.set('employerId', selectedEmployerId);
-    if (selectedEmployerTypeId !== 'all') params.set('employerTypeId', selectedEmployerTypeId);
-    if (selectedBargainingUnitId !== 'all') params.set('bargainingUnitId', selectedBargainingUnitId);
-    if (selectedBenefitId !== 'all') params.set('benefitId', selectedBenefitId);
-    if (contactStatusFilter !== 'all') params.set('contactStatus', contactStatusFilter);
-    const exportJobTitle = externalAppliedJobTitle ?? filters.jobTitle;
-    if (exportJobTitle) params.set('jobTitle', exportJobTitle);
-    if (filters.memberStatusId !== 'all') params.set('memberStatusId', filters.memberStatusId);
-    if (filters.representativeId && filters.representativeId !== 'all') params.set('representativeId', filters.representativeId);
-    if (trustBenefitsEnabled) params.set('includeBenefits', 'true');
+    // Build URL with the last-APPLIED search/filter parameters so the export
+    // always matches what the list is showing (apply-button model).
+    const exportNameId = externalAppliedNameId ?? nameIdQuery;
+    const exportContact = externalAppliedContact ?? contactQuery;
+    const exportFilters = externalAppliedFilters ?? filters;
+    const employmentMode = exportFilters.employmentMode ??
+      (exportFilters.employerId && exportFilters.employerId !== "all" ? "ever" : undefined);
+    const exportBenefitRoleFilters: WorkerBenefitRoleFilters =
+      normalizeWorkerBenefitRoleFilters(exportFilters, showBenefitRoleFilters);
+    const requestFilters: Record<string, unknown> = {
+      nameIdSearch: exportNameId,
+      contactSearch: exportContact,
+      sortBy,
+      sortOrder,
+      employerIds: exportFilters.employerIds?.length
+        ? exportFilters.employerIds
+        : exportFilters.employerId !== "all" ? [exportFilters.employerId] : [],
+      employerId: exportFilters.employerIds?.length === 1
+        ? exportFilters.employerIds[0]
+        : exportFilters.employerId,
+      employerTypeId: exportFilters.employerTypeId,
+      bargainingUnitIds: bargainingUnitsEnabled && exportFilters.bargainingUnitIds?.length
+        ? exportFilters.bargainingUnitIds
+        : bargainingUnitsEnabled && exportFilters.bargainingUnitId !== "all" ? [exportFilters.bargainingUnitId] : [],
+      bargainingUnitId: !bargainingUnitsEnabled ? "all" : exportFilters.bargainingUnitIds?.length === 1
+        ? exportFilters.bargainingUnitIds[0]
+        : exportFilters.bargainingUnitId,
+      benefitIds: trustBenefitsEnabled && exportFilters.benefitIds?.length
+        ? exportFilters.benefitIds
+        : trustBenefitsEnabled && exportFilters.benefitId !== "all" ? [exportFilters.benefitId] : [],
+      benefitId: trustBenefitsEnabled ? exportFilters.benefitId : "all",
+      contactStatus: exportFilters.contactStatus,
+      hasMultipleEmployers: exportFilters.hasMultipleEmployers,
+      jobTitle: exportFilters.jobTitle,
+      memberStatusIds: cardcheckEnabled && exportFilters.memberStatusIds?.length
+        ? exportFilters.memberStatusIds
+        : cardcheckEnabled && exportFilters.memberStatusId !== "all" ? [exportFilters.memberStatusId] : [],
+      memberStatusId: !cardcheckEnabled ? "all" : exportFilters.memberStatusIds?.length === 1
+        ? exportFilters.memberStatusIds[0]
+        : exportFilters.memberStatusId,
+      representativeIds: politicalEnabled && exportFilters.representativeIds?.length
+        ? exportFilters.representativeIds
+        : politicalEnabled && exportFilters.representativeId && exportFilters.representativeId !== "all"
+          ? [exportFilters.representativeId] : [],
+      representativeId: !politicalEnabled ? undefined : exportFilters.representativeIds?.length === 1
+        ? exportFilters.representativeIds[0]
+        : exportFilters.representativeId,
+      employmentMode,
+      employmentStatusIds: employmentMode === "custom" ? exportFilters.employmentStatusIds ?? [] : [],
+      workStatusIds: exportFilters.workStatusIds ?? [],
+      workStatusActive: normalizeWorkerDirectoryFilters({
+        workStatusActive: exportFilters.workStatusActive,
+      }).workStatusActive,
+      isSteward: stewardEnabled && exportFilters.isSteward !== "all" ? exportFilters.isSteward : undefined,
+      fieldRepIds: btuEnabled ? exportFilters.fieldRepIds ?? [] : [],
+      includeBenefits: trustBenefitsEnabled ? "true" : undefined,
+      ...exportBenefitRoleFilters,
+    };
+    if (onSecureExport) {
+      onSecureExport(requestFilters);
+      return;
+    }
     
     // Trigger download by opening the export URL
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(requestFilters)) {
+      if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) continue;
+      if (Array.isArray(value)) value.forEach(item => params.append(key, String(item)));
+      else params.set(key, String(value));
+    }
     const exportUrl = `/api/workers/export?${params.toString()}`;
     window.location.href = exportUrl;
   };
@@ -802,15 +1071,16 @@ export function WorkersTable({
             </div>
           </div>
           
-          {/* Two-field search (Name/ID + Contact) with a single Apply button */}
-          <div className="flex flex-col sm:flex-row gap-2 mb-3">
-            <div className="relative flex-1">
+          {/* Search fields with a single Apply button.
+              Nothing re-queries until Apply is pressed (Enter also applies). */}
+          <div className="flex gap-2 mb-3 flex-wrap">
+            <div className="relative flex-1 min-w-48">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground" size={16} />
               <Input
                 type="text"
                 placeholder="Name, Sirius ID, or worker ID..."
-                value={nameIdSearchQuery}
-                onChange={(e) => setNameIdSearchQuery(e.target.value)}
+                value={nameIdQuery}
+                onChange={(e) => setNameIdQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && onApplySearch) {
                     onApplySearch();
@@ -820,13 +1090,13 @@ export function WorkersTable({
                 data-testid="input-search-name-id"
               />
             </div>
-            <div className="relative flex-1">
+            {!enableContextualFilters && <div className="relative flex-1 min-w-48">
               <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground" size={16} />
               <Input
                 type="text"
                 placeholder="Email, phone, or address..."
-                value={contactSearchQuery}
-                onChange={(e) => setContactSearchQuery(e.target.value)}
+                value={contactQuery}
+                onChange={(e) => setContactQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && onApplySearch) {
                     onApplySearch();
@@ -835,17 +1105,72 @@ export function WorkersTable({
                 className="pl-10"
                 data-testid="input-search-contact"
               />
-            </div>
+            </div>}
+            {ssnQuery !== undefined && (
+              <div className="relative flex-1 min-w-48">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground" size={16} />
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  aria-label="Search by SSN"
+                  placeholder="Full SSN or last four..."
+                  value={ssnQuery}
+                  onChange={(e) => onSsnChange?.(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") onApplySearch?.(); }}
+                  className="pl-10"
+                  data-testid="input-search-ssn"
+                />
+              </div>
+            )}
             <Button
               onClick={() => onApplySearch?.()}
               data-testid="button-apply-search"
             >
-              Search
+              Apply
             </Button>
           </div>
-          
+          {enableContextualFilters && filters && onFiltersChange && (
+            <div className="mb-3">
+              <ContextualWorkerFilters
+                filters={filters}
+                appliedFilters={externalAppliedFilters ?? filters}
+                onChange={onFiltersChange}
+                employers={employers}
+                employerTypes={employerTypes}
+                bargainingUnits={bargainingUnits}
+                benefits={trustBenefits}
+                memberStatuses={memberStatusOptions}
+                employmentStatuses={employmentStatusOptions}
+                workStatuses={workStatusOptions}
+                industries={industryOptions}
+                politicalOfficials={politicalOfficials}
+                fieldReps={fieldRepOptions}
+                bargainingUnitsEnabled={bargainingUnitsEnabled}
+                cardcheckEnabled={cardcheckEnabled}
+                stewardEnabled={stewardEnabled}
+                stewardLabel={term("steward")}
+                btuEnabled={btuEnabled}
+                benefitsEnabled={trustBenefitsEnabled}
+                politicalEnabled={politicalEnabled}
+                fieldRepsLoading={fieldRepsLoading}
+                fieldRepsError={fieldRepsError}
+                onRetryFieldReps={() => { void retryFieldReps(); }}
+                enableBenefitRoleFilters={enableBenefitRoleFilters}
+                contactQuery={contactQuery}
+                appliedContact={externalAppliedContact ?? ""}
+                appliedNameId={externalAppliedNameId ?? ""}
+                openSections={openWorkerFilterSections}
+                onOpenSectionsChange={setOpenWorkerFilterSections}
+                onContactChange={setContactQuery}
+                onApply={() => onApplySearch?.()}
+                onRemoveApplied={key => onRemoveAppliedFilter?.(key)}
+                onClear={() => onClearFilters?.()}
+              />
+            </div>
+          )}
           {/* Employer Filter - own row */}
-          <div className="mb-3">
+          <div className={`mb-3 ${enableContextualFilters ? "hidden" : ""}`}>
             <Select
               value={selectedEmployerId}
               onValueChange={(value) => setFilters({ ...filters, employerId: value })}
@@ -879,7 +1204,7 @@ export function WorkersTable({
           </div>
           
           {/* Other Filters */}
-          <div className="flex flex-wrap gap-3">
+          <div className={`flex flex-wrap gap-3 ${enableContextualFilters ? "hidden" : ""}`}>
             {/* Benefit Filter - only show when trust.benefits component is enabled */}
             {trustBenefitsEnabled && (
               <div className="w-64">
@@ -899,7 +1224,8 @@ export function WorkersTable({
                       .filter(benefit => benefit.isActive)
                       .sort((a, b) => a.name.localeCompare(b.name))
                       .map((benefit) => {
-                        const { Icon, color } = getIconByName(benefit.benefitTypeIcon);
+                        const color = benefit.color;
+                        const iconEl = renderIcon(benefit.benefitTypeIcon, color ? "h-3.5 w-3.5" : "h-3.5 w-3.5 text-muted-foreground");
                         return (
                           <SelectItem 
                             key={benefit.id} 
@@ -907,7 +1233,11 @@ export function WorkersTable({
                             data-testid={`select-benefit-${benefit.id}`}
                           >
                             <div className="flex items-center gap-2">
-                              <Icon size={14} className={color} />
+                              {iconEl ? (
+                                <span style={color ? { color } : undefined} className="inline-flex">{iconEl}</span>
+                              ) : (
+                                <Star className="h-3.5 w-3.5 text-muted-foreground" />
+                              )}
                               <span>{benefit.name}</span>
                             </div>
                           </SelectItem>
@@ -916,6 +1246,107 @@ export function WorkersTable({
                   </SelectContent>
                 </Select>
               </div>
+            )}
+
+            {/* Historical benefit-role filters are intentionally available only
+                to the workers page. They query retained role history rather
+                than the current-month benefit rows. */}
+            {showBenefitRoleFilters && (
+              <>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3">
+                    <Checkbox
+                      id="is-subscriber-filter"
+                      checked={subscriberRoleEnabled}
+                      onCheckedChange={(checked) =>
+                        setBenefitRoleEnabled("subscriber", checked === true)
+                      }
+                      data-testid="checkbox-is-subscriber-filter"
+                    />
+                    <label htmlFor="is-subscriber-filter" className="cursor-pointer text-sm font-medium">
+                      Subscriber
+                    </label>
+                  </div>
+                  {subscriberRoleEnabled && (
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="subscriber-since-from" className="text-xs text-muted-foreground">
+                        Since (optional)
+                      </label>
+                      <Input
+                        id="subscriber-since-from"
+                        type="month"
+                        aria-label="Subscriber since from"
+                        value={filters.subscriberSinceFrom ?? ""}
+                        onChange={(event) => setFilters({ ...filters, subscriberSinceFrom: event.target.value })}
+                        className="h-9 w-36 text-foreground"
+                        data-testid="input-subscriber-since-from"
+                      />
+                      <label htmlFor="subscriber-since-through" className="sr-only">Subscriber since through</label>
+                      <Input
+                        id="subscriber-since-through"
+                        type="month"
+                        aria-label="Subscriber since through"
+                        value={filters.subscriberSinceThrough ?? ""}
+                        onChange={(event) => setFilters({ ...filters, subscriberSinceThrough: event.target.value })}
+                        className="h-9 w-36 text-foreground"
+                        data-testid="input-subscriber-since-through"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3">
+                    <Checkbox
+                      id="is-dependent-filter"
+                      checked={dependentRoleEnabled}
+                      onCheckedChange={(checked) =>
+                        setBenefitRoleEnabled("dependent", checked === true)
+                      }
+                      data-testid="checkbox-is-dependent-filter"
+                    />
+                    <label htmlFor="is-dependent-filter" className="cursor-pointer text-sm font-medium">
+                      Dependent
+                    </label>
+                  </div>
+                  {dependentRoleEnabled && (
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="dependent-since-from" className="text-xs text-muted-foreground">
+                        Since (optional)
+                      </label>
+                      <Input
+                        id="dependent-since-from"
+                        type="month"
+                        aria-label="Dependent since from"
+                        value={filters.dependentSinceFrom ?? ""}
+                        onChange={(event) => setFilters({ ...filters, dependentSinceFrom: event.target.value })}
+                        className="h-9 w-36 text-foreground"
+                        data-testid="input-dependent-since-from"
+                      />
+                      <label htmlFor="dependent-since-through" className="sr-only">Dependent since through</label>
+                      <Input
+                        id="dependent-since-through"
+                        type="month"
+                        aria-label="Dependent since through"
+                        value={filters.dependentSinceThrough ?? ""}
+                        onChange={(event) => setFilters({ ...filters, dependentSinceThrough: event.target.value })}
+                        className="h-9 w-36 text-foreground"
+                        data-testid="input-dependent-since-through"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <p
+                  className="basis-full text-xs text-muted-foreground"
+                  aria-live="polite"
+                  data-testid="text-benefit-role-filter-help"
+                >
+                  Select a role, then click Apply. Leave dates blank for all
+                  subscribers or dependents. Optional dates filter the earliest
+                  month of retained coverage, not just current coverage.
+                </p>
+              </>
             )}
             
             {/* Contact Status Filter */}
@@ -1100,12 +1531,25 @@ export function WorkersTable({
           </div>
         </div>
 
+        {(showOnListsTypesError || (!showOnListsTypesError && orderedShowOnListsIdTypes.length > 0 && workerIdsForListError)) && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs text-muted-foreground" data-testid="worker-list-id-error">
+            <span>
+              {showOnListsTypesError
+                ? "Configured list ID types could not be loaded."
+                : "List ID values could not be loaded for this page."}
+            </span>
+            <Button type="button" variant="link" size="sm" className="h-auto p-0"
+              onClick={() => { void (showOnListsTypesError ? retryShowOnListsTypes() : retryWorkerIdsForList()); }}>
+              Retry
+            </Button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-muted/20">
               <tr>
                 {selectable && (
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider w-12">
+                  <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider w-12">
                     <Checkbox
                       checked={
                         sortedWorkers.length > 0 &&
@@ -1126,7 +1570,7 @@ export function WorkersTable({
                   </th>
                 )}
                 <th 
-                  className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground transition-colors"
+                  className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider cursor-pointer hover:text-foreground transition-colors"
                   onClick={toggleSort}
                   data-testid="button-sort-name"
                 >
@@ -1135,23 +1579,26 @@ export function WorkersTable({
                     <ArrowUpDown size={12} />
                   </div>
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <span>Contact</span>
                 </th>
                 {cardcheckEnabled && (
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     <span>Membership</span>
                   </th>
                 )}
                 {trustBenefitsEnabled && (
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     <span>Benefits</span>
                   </th>
                 )}
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                {/* List-enabled worker-ID types render inside the Worker Name
+                    cell (no per-ID columns) so the table fits without
+                    horizontal scrolling — mirrors the BTU layout change. */}
+                <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <span>Employment</span>
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <span>Actions</span>
                 </th>
               </tr>
@@ -1160,10 +1607,11 @@ export function WorkersTable({
               {sortedWorkers.map((worker, index) => {
                 const isDisabled = selectable && disabledIds?.has(worker.contactId);
                 const isSelected = selectable && selectedIds?.has(worker.contactId);
+                const employerIndicators = getDisplayedWorkerEmployers(worker.employers ?? []);
                 return (
                 <tr key={worker.id} className={`hover:bg-muted/30 transition-colors ${isDisabled ? 'opacity-50' : ''}`} data-testid={`row-worker-${worker.id}`}>
                   {selectable && (
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <Checkbox
                         checked={isDisabled || isSelected}
                         disabled={!!isDisabled}
@@ -1178,7 +1626,7 @@ export function WorkersTable({
                       />
                     </td>
                   )}
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-3 whitespace-nowrap">
                     <div className="flex items-center space-x-3">
                       <div className={`w-8 h-8 ${avatarColors[index % avatarColors.length]} rounded-full flex items-center justify-center`}>
                         <User size={12} />
@@ -1186,36 +1634,35 @@ export function WorkersTable({
                       <div>
                         <Link href={`/workers/${worker.id}`}>
                           <span 
-                            className="text-sm font-medium text-foreground hover:text-primary hover:underline cursor-pointer"
+                            className="text-base font-medium text-foreground hover:text-primary hover:underline cursor-pointer"
                             data-testid={`text-worker-name-${worker.id}`}
                           >
                             {worker.contactName}
                           </span>
                         </Link>
-                        <p className="text-xs text-muted-foreground" data-testid={`text-job-title-${worker.id}`}>
-                          {worker.siriusId}{worker.denormJobTitle ? ` · ${worker.denormJobTitle}` : ""}
-                        </p>
-                        {showOnListsIdTypes.length > 0 && (() => {
-                          const typeMap = workerIdValueMap.get(worker.id);
-                          const idParts = showOnListsIdTypes
-                            .map((idType) => ({ idType, value: typeMap?.get(idType.id) }))
-                            .filter((p): p is { idType: { id: string; name: string }; value: string } => Boolean(p.value));
-                          if (idParts.length === 0) return null;
+                        {(orderedShowOnListsIdTypes.length === 0 || worker.denormJobTitle) && (
+                          <p className="text-xs text-muted-foreground" data-testid={`text-job-title-${worker.id}`}>
+                            {orderedShowOnListsIdTypes.length === 0 ? worker.siriusId ?? "No Sirius ID" : null}
+                            {worker.denormJobTitle
+                              ? `${orderedShowOnListsIdTypes.length === 0 ? " · " : ""}${worker.denormJobTitle}`
+                              : null}
+                          </p>
+                        )}
+                        {/* One small labeled row per list-enabled worker ID
+                            (replaces the former per-ID-type columns; mirrors BTU). */}
+                        {orderedShowOnListsIdTypes.map((idType) => {
+                          const value = workerIdValueMap.get(worker.id)?.get(idType.id);
+                          if (!value) return null;
                           return (
-                            <p className="text-xs text-muted-foreground">
-                              {idParts.map(({ idType, value }, i) => (
-                                <span key={idType.id} data-testid={`worker-id-${idType.id}-${worker.id}`}>
-                                  {i > 0 && " · "}
-                                  {idType.name}: {value}
-                                </span>
-                              ))}
+                            <p key={idType.id} className="text-xs text-muted-foreground" data-testid={`worker-id-${idType.id}-${worker.id}`}>
+                              {idType.name}: {value}
                             </p>
                           );
-                        })()}
+                        })}
                       </div>
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-3 whitespace-nowrap">
                     <div className="flex items-center gap-2" data-testid={`contact-indicators-${worker.id}`}>
                       {worker.email ? (
                         <HoverCard>
@@ -1309,6 +1756,7 @@ export function WorkersTable({
                                   <p className="text-sm text-foreground">
                                     {worker.address.street}
                                   </p>
+                                  {worker.address.street2 && <p className="text-sm text-foreground">{worker.address.street2}</p>}
                                   <p className="text-sm text-foreground">
                                     {worker.address.city}, {worker.address.state} {worker.address.postalCode}
                                   </p>
@@ -1336,20 +1784,99 @@ export function WorkersTable({
                     </div>
                   </td>
                   {cardcheckEnabled && (
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       {(() => {
                         const msIds = worker.denormMsIdsParsed || [];
                         const statuses = msIds
                           .map(msId => memberStatusMap.get(msId))
                           .filter((ms): ms is MemberStatusOption => ms !== undefined);
                         const statusName = statuses.length > 0 ? statuses[0].name : null;
-                        const statusCode = statuses.length > 0 ? statuses[0].code : null;
                         const dues = latestDuesMap[worker.id];
                         const buName = worker.bargainingUnitName;
-                        const statusColor = statusCode === 'paid' ? 'text-green-600'
-                          : statusCode === 'delinquent' ? 'text-red-600'
-                          : statusCode === 'pend' ? 'text-yellow-600'
-                          : 'text-muted-foreground';
+
+                        if (authorizationMode) {
+                          const authorized = cardcheckAuthMap[worker.id] === true;
+                          const balance = dues?.balance;
+                          const election = electionPolicyMap[worker.id];
+                          const hasElection = election?.hasActiveElection === true;
+                          const policyName = election?.policyName ?? null;
+                          return (
+                            <HoverCard>
+                              <HoverCardTrigger asChild>
+                                <div className="cursor-pointer flex flex-col" data-testid={`membership-${worker.id}`}>
+                                  {buName && (
+                                    <span className="text-xs text-muted-foreground" data-testid={`membership-bu-${worker.id}`}>{buName}</span>
+                                  )}
+                                  {/* Member statuses: smaller text, stacked one per line (mirrors BTU change) */}
+                                  {statuses.length > 0 && (
+                                    <span className="flex flex-col" data-testid={`membership-status-${worker.id}`}>
+                                      {statuses.map(ms => (
+                                        <span key={ms.id} className="text-xs font-medium text-foreground">{ms.name}</span>
+                                      ))}
+                                    </span>
+                                  )}
+                                  {hasElection ? (
+                                    <span className="text-sm font-medium text-foreground" data-testid={`membership-policy-${worker.id}`}>
+                                      {policyName ?? 'Active election'}
+                                    </span>
+                                  ) : (
+                                    <span className="text-sm text-muted-foreground italic" data-testid={`membership-no-election-${worker.id}`}>-</span>
+                                  )}
+                                  {authorized && (
+                                    <span className="text-sm font-medium text-green-600" data-testid={`membership-authorized-${worker.id}`}>
+                                      Authorized
+                                    </span>
+                                  )}
+                                  {balance !== undefined && (
+                                    <span className="text-xs text-muted-foreground" data-testid={`membership-balance-${worker.id}`}>
+                                      Balance: ${parseFloat(balance).toFixed(2)}
+                                    </span>
+                                  )}
+                                </div>
+                              </HoverCardTrigger>
+                              <HoverCardContent className="w-64" data-testid={`membership-hover-${worker.id}`}>
+                                <div className="space-y-2">
+                                  {buName && (
+                                    <p className="text-xs text-muted-foreground">{buName}</p>
+                                  )}
+                                  {statuses.length > 0 && (
+                                    <div data-testid={`membership-hover-status-${worker.id}`}>
+                                      {statuses.map(ms => (
+                                        <p key={ms.id} className="text-sm font-semibold text-foreground">{ms.name}</p>
+                                      ))}
+                                    </div>
+                                  )}
+                                  <p className="text-sm font-semibold text-foreground">
+                                    {hasElection
+                                      ? (policyName ? `Covered by ${policyName}` : 'Current election')
+                                      : 'No current election'}
+                                  </p>
+                                  {authorized && (
+                                    <p className="text-sm font-semibold text-green-600">Withholding Authorized</p>
+                                  )}
+                                  <div className="text-sm text-muted-foreground">
+                                    {balance !== undefined && (
+                                      <p>Balance: ${parseFloat(balance).toFixed(2)}</p>
+                                    )}
+                                    {dues?.amount !== undefined && dues?.date ? (
+                                      <>
+                                        <p>Last payment: ${parseFloat(dues.amount).toFixed(2)}</p>
+                                        <p>Date: {dues.date}</p>
+                                      </>
+                                    ) : (
+                                      <p className="italic">No payments on record</p>
+                                    )}
+                                  </div>
+                                  <Link href={`/workers/${worker.id}/union/cardchecks`}>
+                                    <span className="text-sm text-primary hover:underline cursor-pointer" data-testid={`link-cardchecks-${worker.id}`}>
+                                      View Card Checks →
+                                    </span>
+                                  </Link>
+                                </div>
+                              </HoverCardContent>
+                            </HoverCard>
+                          );
+                        }
 
                         if (!statusName && !buName) {
                           return <span className="text-sm text-muted-foreground italic" data-testid={`membership-${worker.id}`}>-</span>;
@@ -1360,12 +1887,21 @@ export function WorkersTable({
                             {buName && (
                               <span className="text-xs text-muted-foreground" data-testid={`membership-bu-${worker.id}`}>{buName}</span>
                             )}
-                            {statusName ? (
-                              <span className={`text-sm font-medium ${statusColor}`}>
-                                {statusName}
-                              </span>
+                            {/* Member statuses: smaller text, stacked one per line (mirrors BTU change) */}
+                            {statuses.length > 0 ? (
+                              statuses.map(ms => {
+                                const msColor = ms.code === 'paid' ? 'text-green-600'
+                                  : ms.code === 'delinquent' ? 'text-red-600'
+                                  : ms.code === 'pend' ? 'text-yellow-600'
+                                  : 'text-muted-foreground';
+                                return (
+                                  <span key={ms.id} className={`text-xs font-medium ${msColor}`}>
+                                    {ms.name}
+                                  </span>
+                                );
+                              })
                             ) : (
-                              <span className="text-sm text-muted-foreground italic">-</span>
+                              <span className="text-xs text-muted-foreground italic">-</span>
                             )}
                           </div>
                         );
@@ -1386,8 +1922,10 @@ export function WorkersTable({
                                 {buName && (
                                   <p className="text-xs text-muted-foreground">{buName}</p>
                                 )}
-                                <p className="text-sm font-semibold text-foreground">{statusName}</p>
-                                {dues ? (
+                                {statuses.map(ms => (
+                                  <p key={ms.id} className="text-sm font-semibold text-foreground">{ms.name}</p>
+                                ))}
+                                {dues?.amount !== undefined && dues?.date ? (
                                   <div className="text-sm text-muted-foreground">
                                     <p>Last dues: ${parseFloat(dues.amount).toFixed(2)}</p>
                                     <p>Date: {dues.date}</p>
@@ -1408,17 +1946,18 @@ export function WorkersTable({
                     </td>
                   )}
                   {trustBenefitsEnabled && (
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <TooltipProvider>
                         <div className="flex items-center gap-2" data-testid={`benefits-icons-${worker.id}`}>
                           {worker.benefits && worker.benefits.length > 0 ? (
                             worker.benefits.map((benefit, index) => {
-                              const { Icon, color } = getIconByName(benefit.typeIcon);
+                              const color = benefit.color;
+                              const iconEl = renderIcon(benefit.typeIcon, color ? "h-4 w-4" : "h-4 w-4 text-muted-foreground");
                               return (
                                 <Tooltip key={index}>
                                   <TooltipTrigger asChild>
-                                    <div className="cursor-help">
-                                      <Icon size={16} className={color} />
+                                    <div className="cursor-help" style={color ? { color } : undefined}>
+                                      {iconEl ?? <Star className="h-4 w-4 text-muted-foreground" />}
                                     </div>
                                   </TooltipTrigger>
                                   <TooltipContent>
@@ -1434,11 +1973,28 @@ export function WorkersTable({
                       </TooltipProvider>
                     </td>
                   )}
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-3 py-4 whitespace-nowrap">
                     <TooltipProvider>
                       <div className="flex items-center gap-1" data-testid={`employment-indicators-${worker.id}`}>
-                        {worker.employers && worker.employers.length > 0 ? (
-                          [...worker.employers].sort((a, b) => (b.isHome ? 1 : 0) - (a.isHome ? 1 : 0)).map((employer) => (
+                        {workerEmployersPending ? (
+                          <span role="status" className="text-xs text-muted-foreground">Loading employers…</span>
+                        ) : workerEmployersError ? (
+                          <div className="flex items-center gap-1">
+                            <span className="text-xs text-destructive">Employers unavailable</span>
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              className="h-auto p-0 text-xs"
+                              disabled={workerEmployersFetching}
+                              onClick={() => { void retryWorkerEmployers(); }}
+                              aria-label={`Retry employers for ${worker.contactName}`}
+                            >
+                              {workerEmployersFetching ? "Retrying…" : "Retry"}
+                            </Button>
+                          </div>
+                        ) : employerIndicators.length > 0 ? (
+                          [...employerIndicators].sort((a, b) => (b.isHome ? 1 : 0) - (a.isHome ? 1 : 0)).map((employer) => (
                             <Tooltip key={employer.id}>
                               <TooltipTrigger asChild>
                                 <span 
@@ -1467,7 +2023,7 @@ export function WorkersTable({
                       </div>
                     </TooltipProvider>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  <td className="px-3 py-3 whitespace-nowrap text-sm">
                     <div className="flex items-center space-x-2">
                       <Link href={`/workers/${worker.id}`}>
                         <Button
@@ -1506,7 +2062,7 @@ export function WorkersTable({
 
         {/* Pagination Controls */}
         {isPaginated && totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-border flex flex-wrap items-center justify-between gap-4">
+          <div className="px-3 py-3 border-t border-border flex flex-wrap items-center justify-between gap-4">
             <div className="text-sm text-muted-foreground" data-testid="text-pagination-info">
               Showing {((page - 1) * pageSize) + 1} - {Math.min(page * pageSize, total)} of {total.toLocaleString()} workers
             </div>

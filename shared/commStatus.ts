@@ -8,6 +8,7 @@ export const COMM_STATUSES = [
   "undelivered",
   "failed",
   "offline",
+  "logged",
 ] as const;
 
 export type CommStatus = (typeof COMM_STATUSES)[number];
@@ -22,6 +23,7 @@ export const COMM_STATUS_LABELS: Record<CommStatus, string> = {
   undelivered: "Undelivered",
   failed: "Failed",
   offline: "Offline",
+  logged: "Logged",
 };
 
 /**
@@ -43,6 +45,8 @@ const COMM_STATUS_BUCKETS: Record<CommStatus, CommStatusBucket> = {
   sending: "pending",
   // Delivered out-of-band; delivery state is unverifiable, so never "success".
   offline: "pending",
+  // Recorded without a provider delivery receipt.
+  logged: "pending",
   sent: "success",
   delivered: "success",
   received: "success",

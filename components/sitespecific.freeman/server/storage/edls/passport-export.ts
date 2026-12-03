@@ -80,7 +80,7 @@ export interface EdlsPassportAssignment {
   id: string;
   workerGiven: string | null;
   workerFamily: string | null;
-  workerSiriusId: number | null;
+  workerSiriusId: string | null;
   /** Member status code in the industry of the sheet's employer. */
   memberStatusCode: string | null;
   /** Value of the worker id whose type has sirius id `freeman_ein`. */
@@ -140,7 +140,7 @@ interface RawAssignmentRow {
   crewId: string;
   data: unknown;
   workerId: string;
-  workerSiriusId: number | null;
+  workerSiriusId: string | null;
   given: string | null;
   family: string | null;
   memberStatusCode: string | null;
@@ -168,7 +168,7 @@ function assignmentDataField(data: unknown, key: string): string | null {
  * or when the lookup fails for any reason — a missing crew lead is never
  * fatal to the export.
  */
-async function loadCrewleadSiriusIds(): Promise<Map<string, string>> {
+async function loadCrewleadSiriusIds(): Promise<Map<string, string | null>> {
   if (!isComponentEnabledSync("sitespecific.freeman")) return new Map();
   try {
     // This cross-component export remains a host integration seam. The
@@ -181,7 +181,17 @@ async function loadCrewleadSiriusIds(): Promise<Map<string, string>> {
     };
     if (!freemanCrewleads || !(await freemanCrewleads.tableExists())) return new Map();
     const crewleads = await freemanCrewleads.getAll();
-    return new Map(crewleads.map((lead) => [lead.id, lead.siriusId]));
+    return new Map(
+      crewleads.map((lead) => {
+        const siriusId =
+          typeof lead.siriusId === "string" &&
+          lead.siriusId.trim() !== "" &&
+          lead.siriusId.trim().toLowerCase() !== "null"
+            ? lead.siriusId.trim()
+            : null;
+        return [lead.id, siriusId] as const;
+      }),
+    );
   } catch (err) {
     logger.warn(
       `Freeman crew leads unavailable for passport export: ${err instanceof Error ? err.message : String(err)}`,

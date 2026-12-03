@@ -31,6 +31,7 @@ import {
   setEnvironmentVariable,
   listPresentEnvironmentVariableNames,
 } from "./env-registry";
+import { resolveDatabaseUrlOptional } from "@shared/database-url";
 
 /**
  * How the DATABASE_URL this process is using came to be. Read by the
@@ -129,11 +130,23 @@ function parseDbSecret(raw: string | undefined): { json?: ParsedSecret; rawPassw
  * is diagnosable remotely without leaking secrets.
  */
 export function assembleDatabaseUrl(): void {
+  // An explicit EXTERNAL_DATABASE_URL is authoritative for every DB consumer
+  // (see server/storage/db.ts). When it is set, assembly is unnecessary — an
+  // assembled DATABASE_URL must never win over the explicit external URL.
+  const existing = resolveDatabaseUrlOptional();
+  if (existing?.source === "EXTERNAL_DATABASE_URL") {
+    console.log(
+      "[db-config] EXTERNAL_DATABASE_URL is set — skipping DATABASE_URL assembly (external URL is authoritative).",
+    );
+    urlSource = "explicit";
+    return;
+  }
+
   // Local copy so every branch below reasons about one consistent value for
   // the duration of this call; isIamAuth() is the shared accessor elsewhere.
   const iamAuth = isIamAuth();
 
-  if (getEnvironmentVariable("DATABASE_URL")) {
+  if (existing || getEnvironmentVariable("DATABASE_URL")) {
     urlSource = "explicit";
     return;
   }

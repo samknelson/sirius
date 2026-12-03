@@ -70,13 +70,14 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 -   **`npm run lint` is the architecture-lint suite** — one entry point for
     every repo-wide architecture rule (`scripts/dev/lint.ts`). It runs all
-    twelve rules and reports **every** violation in one pass rather than
+    fifteen rules and reports **every** violation in one pass rather than
     stopping at the first, each with its own fix instructions:
     `env-registry`, `storage-encapsulation`, `denorm-declarations`,
     `html-utils`, `constraint-names`, `component-table-order`,
-    `core-migration-component-tables`, `lockfile-registry`,
-    `main-branch-files`, `carrying-branch-drift`, `maintenance-guards`,
-    `theme-color-vars`. Run one rule
+    `component-manifest-coverage`, `core-migration-component-tables`,
+    `lockfile-registry`, `main-branch-files`, `carrying-branch-drift`,
+    `maintenance-guards`, `theme-color-vars`, `date-formatting`,
+    `browser-timezone`. Run one rule
     with `npx tsx scripts/dev/lint.ts <rule-id>`, list them with `--list`.
     A new repo-wide rule is added to the `RULES` table in that file — never
     as its own workflow.
@@ -108,6 +109,19 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 -   **`scripts/dev/` holds developer checks only.** Operational tools and
     data audits a human runs deliberately live in `scripts/tools/`;
     one-time-use scripts live in `scripts/oneoffs/` (see below).
+
+-   **`scripts/` is outside the app typecheck.** `npm run check` covers the
+    app TypeScript entry points, not migration loaders and other scripts.
+    Run `npx tsc -p tsconfig.scripts.json --noEmit` before first execution of
+    a new or changed script.
+
+-   **Payment attachment setup uses Config → Entity Files.** Configure the
+    `Payments` and `Payment Batches` areas with an existing `FILESYSTEMS`
+    filesystem, a directory template (for example
+    `payments/:entity-id`), and any allowed extensions. Existing migrated
+    attachments remain readable without this configuration; only new uploads
+    require it. File types can be scoped to either area through the existing
+    file-type configuration.
 
 ## Stack
 
@@ -215,6 +229,10 @@ Treat them as a public contract — do not rename casually:
 
 Preferred communication style: Simple, everyday language.
 
+**Never push to `bao-prd` or `bao-dev` automatically.** If you think
+something needs to be pushed to either branch, stop and ask the user —
+they will do the push themselves.
+
 Diagnostic logging: do NOT redact or truncate diagnostic details in
 admin-gated log entries (e.g. SAML failure logs). The admin log viewer is the
 only debugging surface on external deployments — persist the full raw error
@@ -279,6 +297,12 @@ landing on a deployment branch is what causes the recurring merge conflicts.
     differs from `main`, naming the paths and the `git checkout <branch> --
     <paths>` repair. A branch merely *behind* `main` passes.
 -   Helper script for the one-time history split: `.local/split-branches.sh`.
+-   **`bao-dev` / `bao-prd` (deployment branches) are pushed only via the
+    "Push to bao-dev" / "Push to bao-prd" workflows**
+    (`scripts/dev/push-branch.sh`) — never a manual `git push`; verify the
+    push in the workflow's logs. Workspace commits use
+    `git -c core.hooksPath=/dev/null commit` (bypasses hook interference;
+    the registered validations still run on task completion).
 
 ## Gotchas
 
@@ -287,6 +311,10 @@ landing on a deployment branch is what causes the recurring merge conflicts.
   `docs/alternate-tax-ids.md` for normalization, placeholder rules and the
   existing validation/IDs-editor correction workflow.
 
+-   **S1→S2 migration / loader-operations gotchas live in `docs/GOTCHAS.md`**
+    (election bundle-name trap, cumulative rate display, end-of-run reject
+    gates, ECS image pinning, …). Read it before running or debugging
+    migration loaders.
 -   **Facility Contact Sync**: Renaming a facility must go through `storage.facilities.updateContactName` to keep the facility and its associated contact in sync.
 -   **Wizard Access Control**: While `/wizards/:id` only requires authentication, the API endpoints enforce granular authorization.
 -   **T631 Facility Sync**: The `sitespecific-t631-facility-fetch` cron job is disabled by default and gated by the `sitespecific.t631.client` component. It only syncs `name` and `sirius_id` and does not delete local-only rows or write arbitrary `data` jsonb.
@@ -328,6 +356,29 @@ previous result.
 
 # Non-Negotiable Rules
 
+## User-facing changes MUST include in-app help
+
+For planning **and** implementation of any user-facing feature or screen
+change (including changed actions, labels, permissions, prerequisites, or
+status meanings), load
+[in-app-help-authoring](.agents/skills/in-app-help-authoring/SKILL.md).
+Add or update the affected help in the existing `/config/helps` framework
+**in the same task** as the change; do not defer it to a documentation task.
+If no help update is needed, record a specific reason in the task's
+completion notes (for example, a visual-only adjustment that leaves the
+existing guidance accurate). Help-content-only work also uses this skill.
+
+Prefer code-owned built-in system entries for product documentation.
+Preserve database-backed, admin-authored entries for organization-specific
+guidance; do not overwrite or replace them with product help.
+
+Applicable task plans and acceptance criteria must include help verification:
+confirm the guidance describes the shipped behavior, is listed at
+`/config/helps`, shows its summary and any details on intended pages, and
+does not match unrelated pages. Follow the skill's checklist and report
+what was verified, any verification limits, or the no-update rationale
+before completing the task.
+
 ## All schema changes MUST ship with a migration
 
 There is exactly one way to change the database shape: write a migration
@@ -350,6 +401,19 @@ missing, extra, or mistyped.
     The counter persists across disable/enable cycles, so re-enabling a
     component whose tables were retained does NOT replay migrations it
     has already applied.
+    **A new component table needs three things, together:** the
+    `pgTable` in the component's schema module, an entry in that
+    component's `schemaManifest.tables` in `shared/components.ts` (in FK
+    creation order, with the manifest version bumped), and a component
+    migration that creates it on databases already brought up. The
+    manifest is the only thing the enable-path push and the drift gate
+    consult; a table declared in the schema module but left out of the
+    manifest is never created on an existing deployment and — because it
+    is still exported through `shared/schema.ts` — is judged a missing
+    CORE table on every deployment without it. The
+    `component-manifest-coverage` architecture-lint rule fails the build
+    when any `pgTable` in a component's schema module is missing from its
+    manifest (`npx tsx scripts/dev/lint.ts component-manifest-coverage`).
     **A core migration must never hard-depend on a component-owned
     table.** It runs on every deployment; a table in a component's
     `schemaManifest` only exists where that component is enabled, and
@@ -896,6 +960,14 @@ plugin kind").
 
 -   **Architecture decisions** (YMD date convention, charge plugin
     idempotency, reconciliation, etc.) — `docs/architecture-decisions.md`
+-   **S1→S2 migration** (mapping spec, transformations, open questions,
+    prod query pack) — `docs/s1-migration/`; operating procedure —
+    `scripts/s1-migration/RUNBOOK.md` (§1: every migration command needs
+    `TZ=America/Los_Angeles` — the pinned S2 system zone — or it refuses to
+    write; this workspace pins the dev app the same way through a
+    workspace-level `TZ` environment variable — do not remove it; the
+    bao-* web services get theirs from Flight Control, §12 step 0);
+    operational traps — `docs/GOTCHAS.md`
 -   **System architecture & external dependencies** (full stack
     breakdown, system design choices, third-party libraries) —
     `docs/architecture.md`

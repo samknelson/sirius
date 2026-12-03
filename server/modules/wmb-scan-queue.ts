@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { IStorage } from "../storage";
 import { enqueueMonthScan, processBatchQueueJobs, invalidateWorkerScans } from "../services/wmb-scan-queue";
 import { buildContentDisposition } from "../utils/content-disposition";
+import { getWmbResultCounts } from "@shared/wmb-scan-outcomes";
 
 type RequireAccess = (policy: any) => (req: Request, res: Response, next: () => void) => void;
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
@@ -10,7 +11,12 @@ type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 const enqueueMonthSchema = z.object({
   month: z.number().min(1).max(12),
   year: z.number().min(2000).max(2100),
-});
+  scopeType: z.enum(["all", "employer"]).optional().default("all"),
+  scopeEmployerId: z.string().optional(),
+}).refine(
+  (data) => data.scopeType !== "employer" || !!data.scopeEmployerId,
+  { message: "scopeEmployerId is required when scopeType is 'employer'", path: ["scopeEmployerId"] }
+);
 
 const enqueueWorkerSchema = z.object({
   month: z.number().min(1).max(12),
@@ -194,17 +200,7 @@ export function registerWmbScanQueueRoutes(
         
         const rows = result.data.map(entry => {
           const summary = entry.resultSummary as any;
-          let started = 0, continued = 0, terminated = 0;
-          
-          if (summary?.actions && Array.isArray(summary.actions)) {
-            for (const action of summary.actions) {
-              if (action.scanType === "start" && action.eligible) started++;
-              else if (action.scanType === "continue") {
-                if (action.action === "delete") terminated++;
-                else if (action.eligible) continued++;
-              }
-            }
-          }
+          const { started, continued, terminated } = getWmbResultCounts(summary);
           
           return [
             entry.workerSiriusId || "",
@@ -253,11 +249,25 @@ export function registerWmbScanQueueRoutes(
           });
         }
 
-        const { month, year } = validationResult.data;
-        const result = await enqueueMonthScan(storage, month, year);
+        const { month, year, scopeType, scopeEmployerId } = validationResult.data;
+
+        let scopeLabel = "";
+        if (scopeType === "employer") {
+          const employer = await storage.employers.getEmployer(scopeEmployerId!);
+          if (!employer) {
+            return res.status(400).json({ message: "Employer not found" });
+          }
+          scopeLabel = ` (employer: ${employer.name})`;
+        }
+
+        const scope =
+          scopeType === "employer"
+            ? { type: "employer" as const, employerId: scopeEmployerId! }
+            : { type: "all" as const };
+        const result = await enqueueMonthScan(storage, month, year, scope);
         
         res.json({
-          message: `Queued ${result.queuedCount} workers for ${month}/${year}`,
+          message: `Queued ${result.queuedCount} workers for ${month}/${year}${scopeLabel}`,
           ...result,
         });
       } catch (error: any) {

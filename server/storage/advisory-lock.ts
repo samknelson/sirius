@@ -55,6 +55,8 @@ const DEFAULT_POLL_INTERVAL_MS = 500;
 const TRANSACTION_LOCK_TIMEOUT_MS = 30_000;
 
 export interface AdvisoryLockHandle {
+  /** Backend owning this session lease; used to fence separately pooled writes. */
+  readonly backendPid?: number;
   /** The lock name, as passed to the acquire call. */
   readonly name: string;
   /** Milliseconds spent waiting before the lock was granted. */
@@ -63,11 +65,15 @@ export interface AdvisoryLockHandle {
   readonly contended: boolean;
   /** Fail closed if this dedicated session no longer owns the lock. */
   assertHeld(): Promise<void>;
+  /** Cheap synchronous check: false once released or the dedicated connection has failed. */
+  isHeld(): boolean;
   /** Release the lock and return the connection to the pool. Idempotent. */
   release(): Promise<void>;
 }
 
 export interface SessionLockOptions {
+  /** Readers may coexist; transitions take the default exclusive lease. */
+  shared?: boolean;
   /**
    * Hard deadline for acquiring the lock, in milliseconds. Never unbounded:
    * there is no "wait forever" value, and a non-positive number means a
@@ -113,7 +119,7 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-export function createAdvisoryLockStorage(): AdvisoryLockStorage {
+export function createAdvisoryLockStorage(lockPool: pg.Pool = pool): AdvisoryLockStorage {
   return {
     async tryAcquireSession(
       name: string,
@@ -126,7 +132,7 @@ export function createAdvisoryLockStorage(): AdvisoryLockStorage {
       // The checkout itself is bounded by the pool's connectionTimeoutMillis
       // (see server/storage/db.ts): an unreachable database fails here rather
       // than blocking forever.
-      const client: pg.PoolClient = await pool.connect();
+      const client: pg.PoolClient = await lockPool.connect();
       let released = false;
       let lost: Error | undefined;
       let announcedWait = false;
@@ -145,16 +151,19 @@ export function createAdvisoryLockStorage(): AdvisoryLockStorage {
       try {
         for (;;) {
           const probe = {
-            text: "SELECT pg_try_advisory_lock($1::int4, hashtext($2)::int4) AS locked",
+            text: options.shared
+              ? "SELECT pg_try_advisory_lock_shared($1::int4, hashtext($2)::int4) AS locked, pg_backend_pid() AS backend_pid"
+              : "SELECT pg_try_advisory_lock($1::int4, hashtext($2)::int4) AS locked, pg_backend_pid() AS backend_pid",
             values: [ADVISORY_LOCK_CLASS_ID, name],
             // The polling deadline alone cannot bound a stalled query.
             query_timeout: 5_000,
           };
-          const result = await client.query<{ locked: boolean }>(probe);
+          const result = await client.query<{ locked: boolean; backend_pid: number }>(probe);
           if (result.rows[0]?.locked === true) {
             const waitedMs = Date.now() - startedAt;
             return {
               name,
+              backendPid: result.rows[0].backend_pid,
               waitedMs,
               contended: announcedWait,
               async assertHeld(): Promise<void> {
@@ -177,12 +186,15 @@ export function createAdvisoryLockStorage(): AdvisoryLockStorage {
                   throw lost;
                 }
               },
+              isHeld: () => !released && !lost,
               async release(): Promise<void> {
                 if (released) return;
                 if (lost) { releaseClient(lost); return; }
                 try {
                   const probe = {
-                    text: "SELECT pg_advisory_unlock($1::int4, hashtext($2)::int4)",
+                    text: options.shared
+                      ? "SELECT pg_advisory_unlock_shared($1::int4, hashtext($2)::int4)"
+                      : "SELECT pg_advisory_unlock($1::int4, hashtext($2)::int4)",
                     values: [ADVISORY_LOCK_CLASS_ID, name],
                     query_timeout: 5_000,
                   };

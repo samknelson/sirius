@@ -114,6 +114,8 @@ export interface DeliveryFieldSpec {
   key: string;
   /** How the field is written. Required — see the author check. */
   syntax: DeliveryFieldSyntax;
+  /** Rich imported message layouts, rather than generic authored body copy. */
+  htmlPolicy?: "template-html";
   /** Safety rule for the finished value, when the field has one. */
   safety?: DeliveryFieldSafety;
   /**
@@ -188,23 +190,10 @@ export const MEDIUM_FIELDS: Record<MediumName, DeliveryFieldSpec[]> = {
     // Authored HTML: token values are escaped on the way in, then the
     // finished body is sanitized (a body can be written through the API
     // without passing the rich-text editor).
-    { key: "bodyHtml", syntax: "html", trim: true },
+    { key: "bodyHtml", syntax: "html", htmlPolicy: "template-html", trim: true },
   ],
   /** One trimmed, required body. A text with nothing in it is not a text. */
   sms: [{ key: "body", syntax: "text", trim: true, requiredForMessage: true }],
-  /**
-   * A letter body plus the operator-facing description of the mailing.
-   *
-   * Both are OPTIONAL, because the printed content of a letter does not
-   * have to come from here at all: it may come from a template held by
-   * the print vendor, or from a whole document the author supplies. A
-   * surface that cannot print an authored body simply does not offer
-   * one.
-   */
-  postal: [
-    { key: "body", syntax: "html", trim: true },
-    { key: "description", syntax: "text", trim: true },
-  ],
   /**
    * A title and a PLAIN-TEXT body — in-app notifications are displayed
    * as text, so a rich-text editor over the body would only promise
@@ -223,6 +212,10 @@ export const MEDIUM_FIELDS: Record<MediumName, DeliveryFieldSpec[]> = {
     { key: "body", syntax: "text", trim: true, requiredForMessage: true },
     { key: "linkUrl", syntax: "text", safety: "relative-url", trim: true },
     { key: "linkLabel", syntax: "text", trim: true, blankWithout: "linkUrl" },
+  ],
+  postal: [
+    { key: "bodyHtml", syntax: "html", htmlPolicy: "template-html", trim: true, requiredForMessage: true },
+    { key: "description", syntax: "text", trim: true },
   ],
 };
 
@@ -385,6 +378,10 @@ export function validateDeliveryFieldSpecs(specs: unknown): string[] {
     }
     if (field.safety !== undefined && !safeties.has(field.safety)) {
       problems.push(`field '${field.key}' declares unknown safety rule '${field.safety}'`);
+    }
+    if (field.htmlPolicy !== undefined &&
+        (field.htmlPolicy !== "template-html" || field.syntax !== "html")) {
+      problems.push(`field '${field.key}' has an invalid HTML content policy`);
     }
     if (field.tokenized !== undefined && typeof field.tokenized !== "boolean") {
       problems.push(`field '${field.key}' has a non-boolean tokenized`);

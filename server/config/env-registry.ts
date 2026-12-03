@@ -612,6 +612,7 @@ export function getRawProcessEnv(): NodeJS.ProcessEnv {
 // ---------------------------------------------------------------------------
 registerEnvironmentVariables([
   { name: "NODE_ENV", description: "Runtime mode: development | production.", secret: false, category: "core", changeTakesEffect: "restart", },
+  { name: "CRON_EXECUTION", description: "Deployment cron policy: unset or enabled permits scheduled and manual cron execution; disabled preserves enabled job configurations but suppresses all execution. Any other value suppresses execution.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "SERVICE_ROLE", description: "Comma-separated runtime traffic roles: static, api-ws, and api-user. Unset enables all roles for the single-process development behavior.", secret: false, category: "core", changeTakesEffect: "restart", },
   // The system time zone. "restart" is the honest classification even though
   // the runtime itself would pick up a mid-process change: cron jobs are
@@ -621,6 +622,8 @@ registerEnvironmentVariables([
   { name: "TZ", description: "IANA time zone the server runs in (e.g. America/New_York). Determines how every stored timestamp is interpreted, when cron schedules fire, and where the day boundary falls. Unset means the container's zone, normally UTC. WARNING: changing this re-interprets every date already stored.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "PORT", description: "HTTP port the server listens on (default 5000).", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "DATABASE_URL", description: "PostgreSQL connection URL. Assembled from DB_* parts at boot when absent.", secret: true, category: "core", changeTakesEffect: "restart", },
+  { name: "EXTERNAL_DATABASE_URL", description: "External PostgreSQL connection URL; wins over DATABASE_URL everywhere (split-brain guard, see shared/database-url.ts).", secret: true, category: "core", changeTakesEffect: "restart", },
+  { name: "ALLOW_BAO_DC_RECONCILIATION_SEED", description: "Development-only opt-in for the BAO Disability Credit reconciliation fixture seeder.", secret: false, category: "development", changeTakesEffect: "restart", },
   { name: "DATABASE_DRIVER", description: "Force the DB driver: neon | pg (auto-detected from the URL otherwise).", secret: false, category: "core", changeTakesEffect: "restart", },
   // DATABASE_URL assembly parts (ECS/Terraform task definition injects parts,
   // not a full URL — see server/config/assemble-database-url.ts).
@@ -665,6 +668,7 @@ registerEnvironmentVariables([
   { name: "DB_CONNECT_TIMEOUT_MS", description: "How long a database connection checkout may take before it fails, in milliseconds (default 15000). Bounds every boot step that needs a connection.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "BRINGUP_LOCK_TIMEOUT_MS", description: "How long a booting task waits for another task's schema bring-up to finish, in milliseconds (default 300000). On expiry the boot fails with blockedOn=bringup-lock rather than waiting indefinitely. This wait cannot be disabled: any value below 1 is refused and the default is used instead — give a long migration a LARGER number.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "BRINGUP_STEP_TIMEOUT_MS", description: "Deadline for each individual schema bring-up step — classification, bootstrap, migrations, drift gate — in milliseconds (default 300000). Raise it for a legitimately long migration; 0 disables it.", secret: false, category: "core", changeTakesEffect: "restart", },
+  { name: "CHROMIUM_EXECUTABLE_PATH", description: "Optional absolute path to the Chromium executable used for PDF letter rendering. Empty uses runtime discovery (/usr/bin/chromium, then /repl/tools/bin/chromium, then chromium on PATH).", secret: false, category: "core", changeTakesEffect: "immediate", transform: (value) => value ?? "" },
   // "reload": the filesystem registry re-parses this and drops its cached
   // providers when the "Filesystem registry" subsystem is reloaded from the
   // admin Restart & Reload page (Task #1258) — no restart needed.

@@ -30,7 +30,6 @@ import {
   AlertCircle,
   Send,
   Inbox,
-  Phone,
   Mail,
   Eye,
   Bell,
@@ -240,8 +239,6 @@ export function CommList({
     switch (medium.toLowerCase()) {
       case "sms":
         return <MessageSquare className="h-4 w-4" />;
-      case "phone":
-        return <Phone className="h-4 w-4" />;
       case "email":
         return <Mail className="h-4 w-4" />;
       case "inapp":

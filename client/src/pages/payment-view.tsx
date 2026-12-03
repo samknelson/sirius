@@ -11,6 +11,7 @@ import { isValidYmd, ymdToDateForPicker } from "@shared/utils/date";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EMPLOYER_SUBMITTED, paymentStatusLabel } from "@shared/ledger-payment";
 import { Link } from "wouter";
+import { EntityFileManager } from "@/components/entity-files/EntityFileManager";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -55,6 +56,7 @@ function PaymentViewContent() {
       case "cleared":
         return "default";
       case "draft":
+      case "pending":
         return "secondary";
       case "canceled":
         return "outline";
@@ -95,6 +97,11 @@ function PaymentViewContent() {
 
   return (
     <div className="space-y-6">
+      {!!details.paymentAttemptId && payment.status === "draft" && (
+        <p className="text-sm text-muted-foreground" role="status">
+          Checkout has started, but money has not been received. Complete or check the existing checkout before paying again.
+        </p>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Payment Details</CardTitle>
@@ -115,6 +122,7 @@ function PaymentViewContent() {
                 <Badge variant={getStatusBadgeVariant(payment.status)} data-testid="badge-payment-status">
                   {paymentStatusLabel(payment.status)}
                 </Badge>
+                {details.adminTest === true && <Badge className="ml-2" variant="outline" data-testid="badge-admin-test-payment">Admin test payment</Badge>}
               </div>
             </div>
             {(typeof details.method === "string" || paymentType?.name) && <div><label className="text-sm font-medium text-muted-foreground">Payment method</label><p className="mt-1">{typeof details.method === "string" ? details.method : paymentType?.name}</p></div>}
@@ -211,6 +219,8 @@ function PaymentViewContent() {
           )}
         </CardContent>
       </Card>
+
+      <EntityFileManager context="ledger_payment" entityId={payment.id} />
 
       <LedgerTransactionsView
         baseUrl={`/api/ledger/payments/${id}/transactions`}

@@ -16,10 +16,10 @@
         "testCd": "Explicit file-transfer directory operation.",
         "testUpload": "Explicit file-transfer upload operation.",
         "streamDownload": "Explicit file-transfer download operation.",
-        "anonymous function at line 130": "Callback used only by the explicit SFTP connection test.",
-        "anonymous function at line 153": "Callback used only by the explicit SFTP listing test.",
-        "anonymous function at line 181": "Callback used only by the explicit SFTP directory test.",
-        "anonymous function at line 208": "Callback used only by the explicit SFTP upload test."
+        "testConnectTransport": "Callback used only by the explicit SFTP connection test.",
+        "testListTransport": "Callback used only by the explicit SFTP listing test.",
+        "testCdTransport": "Callback used only by the explicit SFTP directory test.",
+        "testUploadTransport": "Callback used only by the explicit SFTP upload test."
       }
     }
   }

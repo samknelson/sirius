@@ -208,8 +208,8 @@ export function registerAccessPolicyRoutes(app: Express) {
       logger.info(`Policy check: ${policyId}`, {
         service: 'access-policies',
         policyId,
+        // PII triage: userId identifies the actor; email stays out of logs.
         userId: context.user?.id,
-        userEmail: context.user?.email,
         granted: result.granted,
         reason: result.reason,
         isModular,
@@ -307,6 +307,7 @@ export function registerAccessPolicyRoutes(app: Express) {
         trust_election: 'staff',
         comm: 'comm.view',
         contract: 'staff',
+        bao_cobra_case: 'staff',
         business_calendar: 'admin',
         options: 'admin',
         ws: 'admin',

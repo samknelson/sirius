@@ -6,4 +6,5 @@
   "metadata": "server/metadata.ts",
   "client": "client/src/contributions.tsx"
   ,"contributions": "shared/contributions.ts"
+  ,"developerChecks": "developer-checks.json"
 }

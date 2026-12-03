@@ -1,4 +1,4 @@
-import { pushComponentSchema } from "../../server/services/component-schema-push";
+import { pushComponentSchema } from "../../server/services/component/schema-push";
 
 /**
  * Create the bulk component's tables in the DEV database even though the

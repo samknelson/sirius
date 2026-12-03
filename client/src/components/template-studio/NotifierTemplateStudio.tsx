@@ -24,6 +24,7 @@ const CHANNEL_TITLES: Record<string, string> = {
   email: "Email templates",
   sms: "SMS template",
   inapp: "In-app notification templates",
+  postal: "Postal letter template",
 };
 
 /**
@@ -195,7 +196,7 @@ export function NotifierTemplateStudio({
       onOpenChange={onOpenChange}
       title={title ?? CHANNEL_TITLES[channel] ?? `${channel} templates`}
       description="Edit the channel's tokenized templates with a live preview. Changes apply to the config form; save the config to persist them."
-      channel={channel === "email" || channel === "sms" || channel === "inapp" ? channel : "generic"}
+      channel={channel === "email" || channel === "sms" || channel === "inapp" || channel === "postal" ? channel : "generic"}
       // Every editor below shows "the override, or the notifier's
       // default", and the preview is composed the same way. Without the
       // defaults that reads as a field nobody has written — so the one

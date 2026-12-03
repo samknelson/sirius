@@ -1,16 +1,11 @@
 import { getClient, onAfterCommit } from './transaction-context';
 import { eventBus, EventType } from "../services/event-bus";
 import { logger } from "../logger";
-import {
-  entityNotes,
-  users,
-  optionsNoteType,
-  type EntityNote,
-  type InsertEntityNote,
-} from "@shared/schema";
+import { entityNotes, users, optionsNoteType, type EntityNote, type InsertEntityNote } from "@shared/schema";
 import { and, desc, eq, getTableName, isNull, sql } from "drizzle-orm";
 import { defineLoggingConfig } from "./middleware/logging";
 import { getNoteContextTable, isNoteContextAvailable } from "./entity-notes-context-tables";
+
 
 function emitNoteChanged(
   event: EventType.ENTITY_NOTE_SAVE_AFTER | EventType.ENTITY_NOTE_DELETE_AFTER,

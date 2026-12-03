@@ -17,6 +17,11 @@ export const contributions: ComponentBrowserContributions = {
       "trust_provider_edi:DeliverStep": lazy(() => import("./plugins/wizards/trust_provider_edi/DeliverStep").then(m => ({ default: m.DeliverStep }))),
       "trust_provider_edi:ResultsTable": lazy(() => import("./plugins/wizards/trust_provider_edi/ResultsTable").then(m => ({ default: m.ResultsTable }))),
       "trust_provider_edi:RunView": lazy(() => import("./plugins/wizards/trust_provider_edi/RunView").then(m => ({ default: m.RunView }))),
+      "report_trust_coverage_conflicts:ResultsTable": lazy(() => import("./plugins/wizards/report_trust_coverage_conflicts/ResultsTable").then(m => ({ default: m.ResultsTable }))),
+      "report_trust_coverage_conflicts:RunView": lazy(() => import("./plugins/wizards/report_trust_coverage_conflicts/RunView").then(m => ({ default: m.RunView }))),
+    },
+    wizardHeaders: {
+      "trust_provider_edi:Header": lazy(() => import("./plugins/wizards/trust_provider_edi/PolicySummary").then(m => ({ default: m.PolicySummary }))),
     },
   },
 };

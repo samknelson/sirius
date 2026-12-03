@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import {
@@ -12,12 +13,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle2, Download, Send, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
+import type { EdiCoverageRunSummary } from "@shared/edi-coverage-choices";
+import { GeneratedExclusions } from "./CoverageEntries";
 
 interface DeliverStepData {
   ready: boolean;
   filename?: string;
   rowCount?: number;
-  content?: string;
+  terminationCounts?: { subscribers: number; dependents: number; inferred: number } | null;
+  coverage?: EdiCoverageRunSummary | null;
   destinationId?: string | null;
   destinationName?: string | null;
   delivery?: {
@@ -32,11 +36,60 @@ interface DeliverStepData {
  * Final step of the trust-provider EDI wizard: download the encoded file
  * and/or deliver it to the configuration's SFTP destination.
  */
-export function DeliverStep({ wizardId, step }: WizardStepComponentProps) {
+export function DeliverStep({ wizardId, step, data }: WizardStepComponentProps) {
+  const generation = data?.reportMeta?.generatedAt ?? data?.progress?.run?.runId ?? "legacy";
+  const ready = !!data?.reportMeta && (!data?.progress?.run?.status || data.progress.run.status === "completed");
+  if (!ready) return <Card><CardContent className="pt-6">
+    <p data-testid="text-not-ready">Generate the file before delivering it.</p>
+  </CardContent></Card>;
+  return <DeliverStepContent key={`${wizardId}:${step.id}:${generation}`} wizardId={wizardId} step={step} generation={generation} />;
+}
+
+function DeliverStepContent({ wizardId, step, generation }: Pick<WizardStepComponentProps, "wizardId" | "step"> & { generation: string }) {
   const { toast } = useToast();
+  const [format, setFormat] = useState("provider");
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const queryClient = useQueryClient();
   const dataUrl = `/api/wizards/${wizardId}/dispatch/${step.id}/data`;
-  const { data, isLoading } = useQuery<DeliverStepData>({ queryKey: [dataUrl] });
+  const { data, isLoading, isError, refetch } = useQuery<DeliverStepData>({ queryKey: [dataUrl, { generation }] });
+
+  const downloadMutation = useMutation({
+    mutationFn: async (selectedFormat: string) => {
+      const response = await fetch(
+        `/api/wizards/${wizardId}/dispatch/${step.id}/export?format=${selectedFormat}`,
+        { credentials: "include", cache: "no-store" },
+      );
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        throw new Error(problem?.message || "Could not export the EDI file. Retry the download.");
+      }
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const encodedName = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+      const filename = encodedName ? decodeURIComponent(encodedName) : /filename="([^"]+)"/i.exec(disposition)?.[1];
+      if (!filename) throw new Error("The export did not include a filename");
+      const blob = await response.blob();
+      if (!active.current) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    onError: (error) => {
+      if (active.current) toast({
+        title: "Download failed",
+        description: getApiErrorMessage(error, "Could not export the EDI file"),
+        variant: "destructive",
+      });
+    },
+  });
 
   const deliverMutation = useMutation({
     mutationFn: async () =>
@@ -68,6 +121,13 @@ export function DeliverStep({ wizardId, step }: WizardStepComponentProps) {
     );
   }
 
+  if (isError) {
+    return <Card><CardContent className="pt-6 space-y-3">
+      <p role="alert">Could not load delivery information. No file was downloaded or delivered.</p>
+      <Button variant="outline" onClick={() => refetch()}>Retry</Button>
+    </CardContent></Card>;
+  }
+
   if (!data?.ready) {
     return (
       <Card>
@@ -83,16 +143,6 @@ export function DeliverStep({ wizardId, step }: WizardStepComponentProps) {
     );
   }
 
-  const download = () => {
-    const blob = new Blob([data.content ?? ""], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = data.filename || "edi-file.txt";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <Card>
       <CardHeader>
@@ -103,6 +153,23 @@ export function DeliverStep({ wizardId, step }: WizardStepComponentProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {data.terminationCounts && <div className="text-sm" role="status">
+          <p>Explicit terminations: {data.terminationCounts.subscribers} subscriber(s),{" "}
+            {data.terminationCounts.dependents} dependent(s).</p>
+          {data.terminationCounts.inferred > 0 && <p>
+            {data.terminationCounts.inferred} ending(s) use retained coverage-inferred history,
+            not a failed eligibility scan. Review that historical evidence before delivery.
+          </p>}
+        </div>}
+        <GeneratedExclusions wizardId={wizardId} coverage={data.coverage} />
+        <p className="text-sm text-muted-foreground">
+          Downloads contain sensitive personal and coverage data. Store and share them securely.
+          Carrier-layout CSV is for QA, not provider submission; unlike Results CSV, it shows
+          serialized carrier fields, including spaces and fillers. QA-only labels identify
+          field names and record kinds, including file headers and trailers. Import spreadsheet
+          columns as text to preserve leading zeros and codes.
+        </p>
+        {data.rowCount === 0 && <p role="status">No detail records matched. Downloads may contain only headings or file headers/trailers. Nothing can be sent via SFTP.</p>}
         {data.delivery?.deliveredAt && (
           <div
             className="flex items-center gap-2 rounded-md border border-green-200 bg-green-50 dark:bg-green-950/30 dark:border-green-900 p-3"
@@ -116,15 +183,30 @@ export function DeliverStep({ wizardId, step }: WizardStepComponentProps) {
             </span>
           </div>
         )}
+        <div className="space-y-2">
+          <label htmlFor="edi-download-format" className="text-sm font-medium">Download format</label>
+          <select
+            id="edi-download-format"
+            value={format}
+            onChange={event => { setFormat(event.target.value); downloadMutation.reset(); }}
+            disabled={downloadMutation.isPending}
+            className="block rounded-md border bg-background px-3 py-2 text-sm"
+          >
+            <option value="provider">Provider file</option>
+            <option value="carrier-csv">Carrier-layout CSV</option>
+          </select>
+          <p className="text-sm text-muted-foreground">Downloading uses saved rows. It does not regenerate records, mark delivery complete, or contact the provider. SFTP always sends the Provider file, regardless of this choice.</p>
+        </div>
+        {downloadMutation.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(downloadMutation.error, "Download failed")}</p>}
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={download} data-testid="button-download">
+          <Button variant="outline" onClick={() => downloadMutation.mutate(format)} disabled={downloadMutation.isPending} data-testid="button-download">
             <Download className="h-4 w-4 mr-2" />
-            Download File
+            {downloadMutation.isPending ? "Preparing download..." : format === "provider" ? "Download Provider file" : "Download Carrier-layout CSV"}
           </Button>
           {data.destinationId ? (
             <Button
               onClick={() => deliverMutation.mutate()}
-              disabled={deliverMutation.isPending}
+              disabled={deliverMutation.isPending || data.rowCount === 0}
               data-testid="button-deliver"
             >
               <Send className="h-4 w-4 mr-2" />

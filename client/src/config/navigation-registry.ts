@@ -1,8 +1,8 @@
 import { componentBrowserContributions } from "../generated/component-contributions";
 import { 
-  Users, MapPin, Phone, Globe, List, UserCog, Puzzle, Package, Heart,
-  Activity, Wallet, Settings, Key, KeyRound, FileText, CreditCard,
-  Building2, Clock, Zap, Server, MessageSquare, Calendar, GraduationCap, Truck, Network, School, Tag, RefreshCw, Radio, HelpCircle, FolderOpen, NotebookPen, Terminal, Power, Cloud, History, type LucideIcon
+  Users, MapPin, Phone, Globe, List, UserCog, Puzzle, Package, Heart, CreditCard,
+  Activity, Wallet, Settings, Shield, Key, KeyRound, FileText, Database, CalendarClock, Fingerprint,
+  Building2, Clock, Zap, Server, Calendar, GraduationCap, Truck, Network, School, RefreshCw, HelpCircle, FolderOpen, NotebookPen, Terminal, Power, Cloud, History, type LucideIcon
 } from "lucide-react";
 import type { ResolvedCatalogEntry } from "@shared/catalog";
 import type { PluginKindSummary } from "@/plugins/_core";
@@ -65,6 +65,7 @@ export const configSections: NavSection[] = [
     icon: Settings,
     items: [
       { path: "/config/system-mode", label: "System Mode", icon: Server, testId: "nav-config-system-mode", permission: "admin" },
+      { path: "/config/worker-sirius-id-authority", label: "Worker Sirius ID Authority", icon: Fingerprint, testId: "nav-config-worker-sid-authority", permission: "admin" },
       { path: "/config/auth-settings", label: "Auth Settings", icon: KeyRound, testId: "nav-config-auth-settings", permission: "admin" },
       { path: "/config/system-status", label: "System Status", icon: Activity, testId: "nav-config-system-status", permission: "admin" },
       { path: "/config/processes", label: "Processes", icon: Server, testId: "nav-config-processes", permission: "admin" },
@@ -82,6 +83,21 @@ export const configSections: NavSection[] = [
       { path: "/config/business-calendars", label: "Business Calendars", icon: Calendar, testId: "nav-config-business-calendars", permission: "admin" },
       { path: "/admin/ebs", label: "Event Scheduler", icon: Calendar, testId: "nav-config-ebs", permission: "admin" },
       { path: "/admin/restart", label: "Restart & Reload", icon: Power, testId: "nav-config-restart", permission: "admin" },
+      { path: "/admin/oneoff/s1-migration", label: "S1 Migration", icon: Database, testId: "nav-config-s1-migration", permission: "admin", requiresComponent: "sitespecific.bao.s1migration" },
+    ],
+  },
+  {
+    id: "user-management",
+    title: "User Management",
+    description: "User accounts, roles, permissions, policies, and sessions",
+    icon: UserCog,
+    items: [
+      { path: "/admin/users/list", label: "Users", icon: Users, testId: "nav-config-users", permission: "admin" },
+      { path: "/admin/users/roles", label: "Roles", icon: UserCog, testId: "nav-config-roles", permission: "admin" },
+      { path: "/admin/users/permissions", label: "Permissions", icon: Key, testId: "nav-config-permissions", permission: "admin" },
+      { path: "/admin/users/policies", label: "Policies", icon: Shield, testId: "nav-config-user-policies", permission: "admin" },
+      { path: "/admin/users/sessions", label: "Sessions", icon: Clock, testId: "nav-config-sessions", permission: "admin" },
+      { path: "/admin/users/flood-events", label: "Flood Events", icon: Activity, testId: "nav-config-flood-events", permission: "admin" },
     ],
   },
   {
@@ -114,6 +130,8 @@ export const configSections: NavSection[] = [
     description: "Message providers, addresses, and contact settings",
     icon: Phone,
     items: [
+      { path: "/config/email", label: "Email Defaults", icon: FileText, testId: "nav-config-email", permission: "admin" },
+      { path: "/config/postal", label: "Postal Defaults", icon: FileText, testId: "nav-config-postal", permission: "admin" },
       { path: "/config/addresses", label: "Postal Addresses", icon: MapPin, testId: "nav-config-addresses", permission: "admin" },
       { path: "/admin/letter-templates", label: "Letter Templates", icon: FileText, testId: "nav-config-letter-templates", permission: "staff" },
     ],
@@ -141,7 +159,10 @@ export const configSections: NavSection[] = [
     items: [
       bespokeOptionsNavItem({ path: "/config/ledger/payment-types", optionsType: "ledger-payment-type", icon: Wallet, testId: "nav-ledger-payment-types", policy: "staff", requiresComponent: "ledger" }),
       { path: "/ledger/employer-payment-review", label: "Employer Payment Review", icon: CreditCard, testId: "nav-ledger-employer-payment-review", policy: "staff", requiresComponent: "ledger" },
-      { path: "/config/ledger/settings", label: "Settings", icon: Settings, testId: "nav-ledger-settings", permission: "admin" },
+      { path: "/admin/plugin-configs/charge", label: "Charge Plugins", icon: Zap, testId: "nav-ledger-charge-plugins", permission: "admin" },
+      { path: "/config/wc-vendors/test", label: "Gateway Test", icon: Activity, testId: "nav-ledger-gateway-test", permission: "admin" },
+      { path: "/config/ledger/wc-vendors/payment-types", label: "Gateway Payment Types", icon: CreditCard, testId: "nav-ledger-gateway-payment-types", permission: "admin" },
+      { path: "/config/ledger/settings", label: "Settings & Payment Authorization", icon: Settings, testId: "nav-ledger-settings", permission: "admin" },
     ],
   },
   {
@@ -149,7 +170,27 @@ export const configSections: NavSection[] = [
     title: "Workers",
     description: "Worker settings and notifications",
     icon: Users,
-    items: [],
+    items: [
+      { path: "/config/workers/user-settings", label: "Worker User Settings", icon: Settings, testId: "nav-config-users-worker-settings", permission: "admin" },
+      { path: "/config/workers/list-settings", label: "Worker List", icon: Settings, testId: "nav-config-worker-list-settings", permission: "admin", requiresComponent: "cardcheck" },
+    ],
+  },
+  {
+    id: "employers",
+    title: "Employers",
+    description: "Employer-related configuration",
+    icon: Building2,
+    items: [
+      { path: "/config/employers/user-settings", label: "Employer User Settings", icon: Settings, testId: "nav-config-users-employer-settings", permission: "admin" },
+      { path: "/config/sitespecific/bao/employer-rates", label: "BAO Employer Rates", icon: List, testId: "nav-config-bao-employer-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
+      { path: "/config/sitespecific/bao/rate-sources", label: "BAO Rate Sources", icon: List, testId: "nav-config-bao-rate-sources", permission: "admin", requiresComponent: "sitespecific.bao" },
+      { path: "/config/sitespecific/bao/distance-cache", label: "BAO Distance Cache", icon: List, testId: "nav-config-bao-distance-cache", permission: "admin", requiresComponent: "sitespecific.bao" },
+      { path: "/config/sitespecific/bao/cobra-rates", label: "BAO COBRA Rates", icon: List, testId: "nav-config-bao-cobra-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
+      { path: "/config/sitespecific/bao/dp-rates", label: "BAO DP Rates", icon: List, testId: "nav-config-bao-dp-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
+      { path: "/config/sitespecific/bao/premium-rates", label: "BAO Premium Rates", icon: List, testId: "nav-config-bao-premium-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
+      { path: "/config/sitespecific/bao/premium-files", label: "BAO Premium Files", icon: List, testId: "nav-config-bao-premium-files", permission: "staff", requiresComponent: "sitespecific.bao" },
+      { path: "/config/sitespecific/bao/cobra-triggers", label: "BAO COBRA Triggers", icon: List, testId: "nav-config-bao-cobra-triggers", permission: "admin", requiresComponent: "sitespecific.bao" },
+    ],
   },
   {
     id: "dispatch",
@@ -179,6 +220,7 @@ export const configSections: NavSection[] = [
     items: [
       { path: "/trust-benefits", label: "Trust Benefits", icon: Heart, testId: "nav-trust-benefits", permission: "staff" },
       { path: "/config/trust/sitespecific/bao/thresholds", label: "Member Status Thresholds", icon: Clock, testId: "nav-config-bao-thresholds", permission: "admin", requiresComponent: "sitespecific.bao" },
+      { path: "/config/trust/open-enrollment-windows", label: "Open Enrollment Windows", icon: CalendarClock, testId: "nav-config-open-enrollment-windows", permission: "admin", requiresComponents: ["sitespecific.bao", "trust.elections"] },
     ],
   },
   {
@@ -484,7 +526,90 @@ export function findActiveItemPath(path: string, sections: NavSection[] = config
     section.items.forEach(item => consider(item.path));
     section.subsections?.forEach(sub => sub.items.forEach(item => consider(item.path)));
   }
-  return best;
+  if (best) return best;
+
+  // Export and import are sibling operations of a catalog-derived list route,
+  // rather than descendants of its `/list` URL. Keep that list highlighted.
+  const optionsOperation = path.match(/^\/config\/options\/([^/]+)\/(?:export|import)$/);
+  if (optionsOperation) {
+    const listPath = optionsListPath(optionsOperation[1]);
+    if (getAllNavItems(sections).some(item => item.path === listPath)) return listPath;
+  }
+
+  const alias = configurationRouteAliases.find(({ prefix }) => path.startsWith(prefix));
+  if (
+    alias
+    && getAllNavItems(sections).some(item => item.path === alias.ownerPath)
+  ) {
+    return alias.ownerPath;
+  }
+
+  return null;
+}
+
+/**
+ * Routes which continue a configuration-owned list under a non-prefix path.
+ * Most drill-ins need no entry here: `findActiveItemPath` already treats a
+ * navigation path as owning its descendants. These are the deliberate naming
+ * exceptions where a plural list route becomes a singular entity route.
+ */
+const configurationRouteAliases: ReadonlyArray<{
+  prefix: string;
+  ownerPath: string;
+}> = [
+  { prefix: "/config/dispatch-job-type/", ownerPath: "/config/dispatch-job-types" },
+  { prefix: "/config/sftp/client/", ownerPath: "/config/sftp/clients" },
+  { prefix: "/grievance-timeline-template/", ownerPath: "/grievance-timeline-templates" },
+  { prefix: "/contract/", ownerPath: "/contracts" },
+  { prefix: "/sitespecific/btu/csg/", ownerPath: "/sitespecific/btu/csgs" },
+  // The sidebar's legacy admin URL redirects to the canonical cron route.
+  { prefix: "/cron-jobs", ownerPath: "/admin/cron-jobs" },
+];
+
+/**
+ * Configuration pages intentionally retained for old links but no longer
+ * offered as sidebar destinations. They still need the same page chrome while
+ * they explain the replacement or administer configuration data.
+ */
+const standaloneConfigurationRoutes = new Set([
+  "/config/phone-numbers",
+  "/config/bargaining-units",
+  // Provider user settings render inside the configuration layout but have
+  // no sidebar destination of their own.
+  "/config/trust/providers/user-settings",
+]);
+
+/**
+ * Return the navigation item which owns a configuration surface.
+ *
+ * This is also the layout boundary's source of truth. It intentionally does
+ * not classify every `/admin` or site-specific route as configuration: only a
+ * registered navigation destination, its descendants, and the handful of
+ * singular drill-in aliases above receive configuration chrome.
+ */
+export function findConfigurationRouteOwner(
+  path: string,
+  sections: NavSection[] = configSections,
+): string | null {
+  const directOwner = findActiveItemPath(path, sections);
+  if (directOwner) return directOwner;
+
+  // Generic option-list items are catalog-derived and therefore absent from
+  // the static registry used before the catalog request completes.
+  if (path === "/config/options" || path.startsWith("/config/options/")) {
+    return "/config/options";
+  }
+  return null;
+}
+
+/** Whether the authenticated route should retain configuration navigation. */
+export function isConfigurationRoute(
+  path: string,
+  sections: NavSection[] = configSections,
+): boolean {
+  return path === "/config"
+    || standaloneConfigurationRoutes.has(path)
+    || findConfigurationRouteOwner(path, sections) !== null;
 }
 
 /**

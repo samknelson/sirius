@@ -28,6 +28,7 @@ import {
   buildMapStep,
   buildProcessStep,
   buildFeedResultsStep,
+  buildStatusMappingValidateStep,
   prepareFeedDataUpdate,
 } from "../../../../../../server/plugins/wizards/plugins/feed-steps";
 
@@ -146,17 +147,14 @@ function buildBenefitsStep(feed: FeedWizard): WizardStepHandler {
 }
 
 /**
- * `validate` step — run + status-mapping submit + data read, all through the
- * fixed dispatcher routes. The step is `completed` (Next enabled) only once
- * validation has run clean AND every employment status is mapped.
+ * `validate` step — the shared employment-status-mapping validate step, plus
+ * two GBHET Legal gates: historical imports are already complete, and the
+ * step cannot complete until the Legal benefit columns are configured.
  */
 function buildGbhetValidateStep(feed: FeedWizard): WizardStepHandler {
+  const base = buildStatusMappingValidateStep(feed);
   return {
-    id: "validate",
-    name: "Validate",
-    description: "Validate rows and map any unrecognized employment statuses",
-    kind: "run",
-    component: "GbhetValidate",
+    ...base,
     getState: async (wizard) => {
       if (isHistoricalImport(wizard)) return "completed";
       const data = (wizard.data as any) || {};
@@ -165,78 +163,7 @@ function buildGbhetValidateStep(feed: FeedWizard): WizardStepHandler {
       } catch {
         return wizard.currentStep === "validate" ? "in_progress" : "pending";
       }
-      const vr = data.validationResults;
-      if (!vr) return wizard.currentStep === "validate" ? "in_progress" : "pending";
-      const clean =
-        (vr.invalidRows ?? 0) === 0 &&
-        !(vr.unmappedStatuses && vr.unmappedStatuses.length > 0);
-      if (clean) return "completed";
-      return wizard.currentStep === "validate" ? "in_progress" : "pending";
-    },
-    run: async (ctx: WizardStepContext) => {
-      await feed.validateFeedData(ctx.wizardId, 100, (p) => {
-        const pct =
-          p.total > 0
-            ? Math.min(99, Math.round((p.processed / p.total) * 100))
-            : 0;
-        void ctx.reportProgress(pct);
-      });
-      // validationResults (incl. unmappedStatuses / ssnWarnings) persisted by
-      // the base method; nothing to merge here.
-    },
-    getData: async (ctx: WizardStepContext) => {
-      const data = (ctx.wizard.data as any) || {};
-      const employerId = ctx.wizard.entityId;
-      const existingMappings = employerId
-        ? await ctx.storage.wizardEmploymentStatusMappings.getByEmployer(
-            employerId,
-          )
-        : [];
-      return {
-        validationResults: data.validationResults ?? null,
-        existingMappings,
-      };
-    },
-    submit: async (ctx: WizardStepContext) => {
-      const employerId = ctx.wizard.entityId;
-      if (!employerId) {
-        throw new Error("This wizard is not linked to an employer");
-      }
-      const input = ctx.input as {
-        mappings?: Array<{ sourceStatus: string; targetStatusId: string }>;
-      };
-      const mappings = input.mappings;
-      if (!Array.isArray(mappings) || mappings.length === 0) {
-        throw new Error("A non-empty mappings array is required");
-      }
-      for (const m of mappings) {
-        if (!m || !m.sourceStatus || !m.targetStatusId) {
-          throw new Error(
-            "Each mapping must have a sourceStatus and a targetStatusId",
-          );
-        }
-      }
-      const validStatuses = await optionsStorage.list("employment-status");
-      const validStatusIds = new Set(validStatuses.map((s: any) => s.id));
-      for (const m of mappings) {
-        if (!validStatusIds.has(m.targetStatusId)) {
-          throw new Error(`Invalid target status ID: ${m.targetStatusId}`);
-        }
-      }
-      // One call per mapping: each is an operator edit of its own record, and
-      // the storage layer records it — log entry and provenance — one record
-      // at a time. A batch method on the storage module could not; it would
-      // reach its own unwrapped `upsert` and be invisible.
-      for (const m of mappings) {
-        await ctx.storage.wizardEmploymentStatusMappings.upsert(
-          employerId,
-          m.sourceStatus,
-          m.targetStatusId,
-        );
-      }
-      // No data merge — the client re-runs validation to clear the unmapped
-      // statuses now that the mappings exist.
-      return {};
+      return base.getState!(wizard);
     },
   };
 }

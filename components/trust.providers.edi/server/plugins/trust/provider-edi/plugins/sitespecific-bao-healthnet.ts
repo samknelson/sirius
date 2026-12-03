@@ -15,6 +15,7 @@ import {
   buildMemberUnits,
   displayName,
   postalFields,
+  isQmscoRelation,
 } from "../base";
 
 /**
@@ -51,7 +52,7 @@ const EDI_FIELDS: EdiField[] = [
   { name: "Gender", width: 1, get: (r) => str(r.gender) },
   { name: "Date of Birth", width: 8, get: (r) => str(r.birthDate) },
   { name: "Address Line 1", width: 25, get: (r) => str(r.street) },
-  { name: "Address Line 2", width: 25 },
+  { name: "Address Line 2", width: 25, get: (r) => str(r.street2) },
   { name: "City", width: 17, get: (r) => str(r.city) },
   { name: "State", width: 2, get: (r) => str(r.state) },
   { name: "Zip Code", width: 5, get: (r) => str(r.zip) },
@@ -100,13 +101,17 @@ const EDI_FIELDS: EdiField[] = [
  * M = Self (subscriber), P = Domestic Partner, S = Spouse, Q = QMSCO,
  * D = child of any other flavor. Unknown types fall back to M like the
  * legacy generator did.
+ * S1-taxonomy rulings (2026-08-05): RP (QMSCO variant) → Q like QMSCO;
+ * EX (Ex Spouse, retired "ES") is NEVER spouse-like or self — it emits
+ * blank so a covered ex-spouse surfaces as a data error, not an enrollee.
  */
 export function memberType(relationSiriusId: string | null): string {
   if (!relationSiriusId) return "M";
   if (relationSiriusId === "DP") return "P";
   if (["C", "AC", "H", "SC", "G"].includes(relationSiriusId)) return "D";
   if (relationSiriusId === "SP") return "S";
-  if (relationSiriusId === "QMSCO") return "Q";
+  if (isQmscoRelation(relationSiriusId)) return "Q";
+  if (relationSiriusId === "EX") return "";
   return "M";
 }
 
@@ -264,6 +269,7 @@ registerTrustProviderEdiPlugin({
         out.push({
           pk: `${wmb.id}:${dep.relationId}`,
           ...shared,
+          coverageStart: ymdCompact(dep.coverageStartYmd),
           memberType: memberType(dep.relationSiriusId),
           memberSsn: padSsn(dep.ssn),
           memberName: displayName(dep),

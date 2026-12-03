@@ -7,6 +7,7 @@ import { logger } from '../../../logger';
 import { buildStatusCallbackUrl } from '../callback-handlers/url-builder';
 import { isMaintenanceModeError } from "../../maintenance-flag";
 import { ALREADY_SENT, findSentWithKey, type AlreadySentCode } from '../send-key';
+import { getEmailDefaults, prepareEmailContent } from "../message-defaults";
 import { wcRequest } from "../../webclient";
 import type {
   EmailRecipient,
@@ -70,7 +71,20 @@ async function alreadySent(contactId: string, sendKey: string): Promise<SendEmai
 }
 
 export async function sendEmail(request: SendEmailRequest): Promise<SendEmailResult> {
-  const { contactId, toEmail, toName, subject, bodyText, bodyHtml, fromEmail, fromName, replyTo, userId, tagIds, sendOffline, sendKey } = request;
+  const { contactId, toEmail, toName, subject, fromEmail, fromName, replyTo, userId, tagIds, sendOffline, sendKey } = request;
+  // One-off forms can bypass token composition. Apply the same final policy
+  // here too, before recording or handing HTML to the transport.
+  let defaults;
+  let bodyHtml: string | undefined;
+  let bodyText: string | undefined;
+  try {
+    if (!subject.trim()) throw new Error("A subject is required.");
+    defaults = await getEmailDefaults();
+    ({ html: bodyHtml, text: bodyText } = prepareEmailContent(request, defaults));
+  } catch (error) {
+    if (isMaintenanceModeError(error)) throw error;
+    return { success: false, errorCode: "VALIDATION_ERROR", error: error instanceof Error ? error.message : "Unable to prepare email." };
+  }
 
   if (sendOffline) {
     try {
@@ -95,7 +109,7 @@ export async function sendEmail(request: SendEmailRequest): Promise<SendEmailRes
           subject,
           bodyText: bodyText || null,
           bodyHtml: bodyHtml || null,
-          data: {},
+          data: { messageDefaults: defaults },
         });
 
         if (tagIds && tagIds.length > 0) {
@@ -188,7 +202,7 @@ export async function sendEmail(request: SendEmailRequest): Promise<SendEmailRes
         subject,
         bodyText: bodyText || null,
         bodyHtml: bodyHtml || null,
-        data: {},
+        data: { messageDefaults: defaults },
       });
 
       if (tagIds && tagIds.length > 0) {
@@ -213,10 +227,10 @@ export async function sendEmail(request: SendEmailRequest): Promise<SendEmailRes
         },
       });
 
+      // PII triage: commId identifies the message; the address stays out of logs.
       logger.warn('Email not sent - not opted in', {
         service: 'email-sender',
         commId: comm.id,
-        to: normalizedEmail,
       });
 
       return {
@@ -241,10 +255,10 @@ export async function sendEmail(request: SendEmailRequest): Promise<SendEmailRes
         },
       });
 
+      // PII triage: commId identifies the message; the address stays out of logs.
       logger.warn('Email not sent - not allowlisted', {
         service: 'email-sender',
         commId: comm.id,
-        to: normalizedEmail,
         systemMode,
       });
 
@@ -257,12 +271,11 @@ export async function sendEmail(request: SendEmailRequest): Promise<SendEmailRes
       };
     }
     
+    // PII triage: commId identifies the message; addresses and staff-entered
+    // subject text stay out of logs.
     logger.info('Sending email', {
       service: 'email-sender',
       commId: comm.id,
-      to: normalizedEmail,
-      from: fromRecipient?.email,
-      subject,
       systemMode,
     });
 

@@ -146,6 +146,13 @@ export interface ComponentSchemaState {
 // Central registry of all available components
 export const componentRegistry: ComponentDefinition[] = [
   {
+    id: "system.mask_mode",
+    name: "Mask Mode",
+    description: "Optional screen-only masking of structured personal fields in the normal application. Admin-controlled per login; no records or permissions change. Raw responses, downloads and unstructured content remain visible. Disabling ends screen masking, not sessions.",
+    enabledByDefault: false,
+    category: "core",
+  },
+  {
     id: "worker.comms_compliance",
     name: "Worker Comms Compliance",
     description: "Track tagged communications for defined worker populations and identify distribution gaps.",
@@ -166,6 +173,22 @@ export const componentRegistry: ComponentDefinition[] = [
       {
         key: "worker.ledger",
         description: "Access to worker ledger functionality for worker users"
+      },
+      {
+        key: "worker.ledger.pay",
+        description: "Pay worker ledger balances online"
+      },
+      {
+        key: "worker.ledger.methods",
+        description: "Manage worker saved payment methods"
+      },
+      {
+        key: "employer.ledger.pay.own",
+        description: "Pay balances for all employers currently assigned to your contact, using existing methods or one-time payments; does not allow saving or managing methods"
+      },
+      {
+        key: "employer.ledger.methods.manage.own",
+        description: "Save, remove and change default payment methods for all employers currently assigned to your contact; does not authorize payment"
       }
     ]
   },
@@ -185,7 +208,10 @@ export const componentRegistry: ComponentDefinition[] = [
         pluginId: "stripe",
         siriusId: "auto.ledger.stripe.default",
         name: "Stripe (Default)",
-        data: { secretName: "STRIPE_DEFAULT" },
+         data: {
+           secretName: "STRIPE_DEFAULT",
+           webhookSecretName: "STRIPE_WEBHOOK_SECRET",
+         },
       },
     ],
   },
@@ -320,9 +346,13 @@ export const componentRegistry: ComponentDefinition[] = [
     category: "core",
     managesSchema: true,
     schemaManifest: {
-      version: 1,
+      version: 2,
       schemaPath: "./shared/schema/trust/benefit-eligibility-schema.ts",
-      tables: ["plugin_configs_benefit_eligibility", "trust_wmb_events"]
+      tables: [
+        "plugin_configs_benefit_eligibility",
+        "trust_wmb_events",
+        "worker_benefit_role_history_denorm",
+      ]
     }
   },
   {
@@ -355,7 +385,7 @@ export const componentRegistry: ComponentDefinition[] = [
     category: "core",
     managesSchema: true,
     schemaManifest: {
-      version: 1,
+      version: 3,
       schemaPath: "./shared/schema/trust/elections-schema.ts",
       tables: ["worker_trust_elections"]
     }
@@ -462,12 +492,64 @@ export const componentRegistry: ComponentDefinition[] = [
     description: "Custom functionality for Unite Here Local 11 Health Benefits Administration",
     enabledByDefault: false,
     category: "site-specific",
+    permissions: [
+      {
+        key: "bao.case.assign",
+        description: "Assign BAO cases to other staff users (self-assignment never requires this)",
+      },
+      {
+        key: "bao.dc.approve",
+        description: "Approve, deny, or return queued Disability Credit cases (designated approvers)",
+      },
+    ],
     managesSchema: true,
     schemaManifest: {
-      version: 1,
+      version: 20,
       schemaPath: "./shared/schema/sitespecific/bao/schema.ts",
-      tables: ["sitespecific_bao_employer_immediate_eligibility"]
+      tables: [
+        "open_enrollment_windows",
+        "sitespecific_bao_employer_immediate_eligibility",
+        "sitespecific_bao_employer_rates",
+        "sitespecific_bao_rate_sources",
+        "sitespecific_bao_rate_source_employers",
+        "sitespecific_bao_distance_cache",
+        "options_bao_cobra_status",
+        "options_bao_cobra_qualifying_event",
+        "sitespecific_bao_cobra_rates",
+        "sitespecific_bao_cobra_cases",
+        "sitespecific_bao_dp_rates",
+        "sitespecific_bao_ee_contribution_rates",
+        "sitespecific_bao_premium_rates",
+        "sitespecific_bao_premium_files",
+        "sitespecific_bao_premium_file_rows",
+        "sitespecific_bao_withholding_allocations",
+        "options_sitespecific_bao_notes_tag_types",
+        "options_sitespecific_bao_notes_tags",
+        "sitespecific_bao_notes_tags",
+        "options_bao_case_status",
+        "options_bao_case_type",
+        "options_bao_case_resolution",
+        "options_bao_appeal_denial_reason",
+        "sitespecific_bao_cases",
+        "sitespecific_bao_appeal_details",
+        "sitespecific_bao_case_notes",
+        "sitespecific_bao_case_comms",
+        "sitespecific_bao_case_documents",
+        "sitespecific_bao_dc_cases",
+        "sitespecific_bao_dc_case_months",
+        "sitespecific_bao_dc_denial_letters",
+        "sitespecific_bao_dc_documents",
+        "sitespecific_bao_dc_events"
+      ]
     }
+  },
+  {
+    id: "sitespecific.bao.s1migration",
+    name: "S1 Migration Dashboard",
+    description:
+      "Read-only pre-flight and results dashboard for the S1 → S2 data migration: staging mirror status, sirius_id collision pre-scan, loader run reports with reject tables, and parity results. Execution stays in the CLI runbook (scripts/s1-migration/RUNBOOK.md); this component only observes.",
+    enabledByDefault: false,
+    category: "site-specific"
   },
   {
     id: "bulk",
@@ -582,4 +664,3 @@ export function getDescendantComponentIds(componentId: string): string[] {
     .filter(c => c.id.startsWith(prefix))
     .map(c => c.id);
 }
-

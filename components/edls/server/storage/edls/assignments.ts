@@ -102,7 +102,7 @@ export interface EdlsAssignmentWithWorker extends EdlsAssignment {
   commStatus?: string | null;
   worker: {
     id: string;
-    siriusId: number | null;
+    siriusId: string | null;
     displayName: string | null;
     given: string | null;
     family: string | null;
@@ -112,6 +112,7 @@ export interface EdlsAssignmentWithWorker extends EdlsAssignment {
   };
 }
 
+// AvailableWorkerForSheet now comes from the shared available-workers query above.
 export interface WorkerAssignmentDetail {
   sheetId: string;
   sheetName: string;
@@ -126,7 +127,7 @@ export interface WorkerAssignmentDetail {
 
 export interface WorkerAssignmentDetails {
   workerId: string;
-  siriusId: number | null;
+  siriusId: string | null;
   displayName: string | null;
   given: string | null;
   family: string | null;
@@ -204,7 +205,7 @@ export interface OutOfPopulationAssignmentRow {
   sheetTitle: string;
   sheetYmd: string;
   workerId: string;
-  siriusId: number | null;
+  siriusId: string | null;
   displayName: string | null;
   startTime: string | null;
   taskName: string | null;
@@ -506,7 +507,7 @@ export function createEdlsAssignmentsStorage(): EdlsAssignmentsStorage {
         accepted: boolean | null;
         data: unknown;
         workerRowId: string;
-        siriusId: number | null;
+        siriusId: string | null;
         displayName: string | null;
         given: string | null;
         family: string | null;
@@ -1167,7 +1168,7 @@ async function readWorkerAssignmentDetails(workerId: string, sheetYmd: string): 
       
       const worker = workerResult.rows[0] as {
         workerId: string;
-        siriusId: number | null;
+        siriusId: string | null;
         displayName: string | null;
         given: string | null;
         family: string | null;

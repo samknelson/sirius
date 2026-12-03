@@ -20,6 +20,29 @@ import { useAccessCheck } from "@/hooks/use-access-check";
 import { useToast } from "@/hooks/use-toast";
 import type { EdlsSheetStatus, EdlsCrew, AssignmentExtra } from "@shared/schema";
 
+interface WorkerAssignmentDetail {
+  sheetId: string;
+  sheetName: string;
+  sheetYmd: string;
+  sheetStatus: string;
+  crewId: string;
+  crewName: string;
+  startTime: string | null;
+  endTime: string | null;
+  supervisorName: string | null;
+}
+
+interface WorkerAssignmentDetails {
+  workerId: string;
+  siriusId: string | null;
+  displayName: string | null;
+  given: string | null;
+  family: string | null;
+  prior: WorkerAssignmentDetail | null;
+  current: WorkerAssignmentDetail | null;
+  next: WorkerAssignmentDetail | null;
+}
+
 interface EdlsCrewWithRelations extends EdlsCrew {
   supervisorUser?: UserInfo;
   task?: { id: string; name: string };
@@ -41,7 +64,7 @@ interface AssignmentWithWorker {
   data: AssignmentExtra | null;
   worker: {
     id: string;
-    siriusId: number | null;
+    siriusId: string | null;
     displayName: string | null;
     given: string | null;
     family: string | null;
@@ -507,7 +530,7 @@ function CrewsList() {
 
 interface AvailableWorker {
   id: string;
-  siriusId: number | null;
+  siriusId: string | null;
   contactId: string;
   displayName: string | null;
   given: string | null;

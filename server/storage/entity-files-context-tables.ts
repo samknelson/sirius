@@ -9,7 +9,10 @@ import type { PgTable, TableConfig } from "drizzle-orm/pg-core";
  * anti-join, which no per-record callback can express.
  */
 export function getFileContextTable(contextId: string): PgTable<TableConfig> | undefined {
-  return getEntityFileContext(contextId)?.table;
+  // Adapter-backed contexts (fork extension) keep their rows in their own
+  // tables with real FKs; they have no entity_files rows to sweep.
+  const context = getEntityFileContext(contextId);
+  return context && !context.adapter ? context.table : undefined;
 }
 
 /**
@@ -28,7 +31,7 @@ export function getFileContextTable(contextId: string): PgTable<TableConfig> | u
  */
 export function isFileContextAvailable(contextId: string): boolean {
   const context = getEntityFileContext(contextId);
-  if (!context) return false;
+  if (!context || context.adapter) return false;
   if (!context.component) return true;
   return isComponentEnabledSync(context.component);
 }

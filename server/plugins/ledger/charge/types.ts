@@ -9,6 +9,7 @@ export enum TriggerType {
   PARTICIPANT_SAVED = "participant_saved",
   CRON = "cron",
   DUES_IMPORT_SAVED = "dues_import_saved",
+  CARE_INCENTIVE_SAVED = "care_incentive_saved",
 }
 
 export interface HoursSavedContext {
@@ -39,6 +40,12 @@ export interface PaymentSavedContext {
   paymentTypeId: string;
   allocationId?: string;
   allocationStatementYmd?: string;
+  /**
+   * The payment's `details` JSON (when the emitter has it). Lets plugins key
+   * off detail markers — e.g. `baoUploadSource` routes the payment to the
+   * BAO ER-report allocation plugin and suppresses simple allocation.
+   */
+  details?: Record<string, unknown> | null;
 }
 
 export interface WmbSavedContext {
@@ -49,6 +56,8 @@ export interface WmbSavedContext {
   benefitId: string;
   year: number;
   month: number;
+  /** worker_relations row that sourced the WMB; set = dependent coverage. */
+  sourceRelationId?: string | null;
   isDeleted?: boolean;
 }
 
@@ -68,6 +77,13 @@ export interface CronContext {
   trigger: TriggerType.CRON;
   jobId: string;
   mode: "live" | "test";
+  /**
+   * When set, CRON-triggered plugins that support scoping (e.g. the BAO COBRA
+   * premium plugin) restrict their sweep to this worker's cases. Used by the
+   * election-saved fast path so a save bills immediately without sweeping
+   * every case; the nightly full sweep remains the safety net.
+   */
+  workerId?: string;
 }
 
 export interface DuesImportSavedContext {
@@ -93,7 +109,17 @@ export interface DuesImportSavedContext {
   withholdingEmployerName?: string | null;
 }
 
-export type PluginContext = HoursSavedContext | PaymentSavedContext | WmbSavedContext | ParticipantSavedContext | CronContext | DuesImportSavedContext;
+export interface CareIncentiveSavedContext {
+  trigger: TriggerType.CARE_INCENTIVE_SAVED;
+  workerId: string;
+  serviceDate: Date;
+  accountId: string;
+  reportName: string;
+  wizardId: string;
+  rowIndex: number;
+}
+
+export type PluginContext = HoursSavedContext | PaymentSavedContext | WmbSavedContext | ParticipantSavedContext | CronContext | DuesImportSavedContext | CareIncentiveSavedContext;
 
 export interface LedgerTransaction {
   chargePlugin: string;

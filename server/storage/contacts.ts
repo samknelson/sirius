@@ -1,10 +1,28 @@
-import { getClient } from './transaction-context';
-import { contacts, contactPostal, phoneNumbers, optionsGender, trustProviderContacts, employerContacts, type Contact, type InsertContact, type ContactPostal, type InsertContactPostal, type PhoneNumber, type InsertPhoneNumber } from "@shared/schema";
-import { eq, and, ne, desc, sql, or, ilike, inArray } from "drizzle-orm";
+import { deleteCoverageSpansForWorkers } from "./trust/coverage-span-invalidation";
+import { getClient, onAfterCommit, runInTransaction } from './transaction-context';
+import { eventBus, EventType } from '../services/event-bus';
+import {
+  contacts,
+  contactPostal,
+  phoneNumbers,
+  optionsGender,
+  trustProviderContacts,
+  employerContacts,
+  workers,
+  workerRelations,
+  trustWmb,
+  type Contact,
+  type InsertContact,
+  type ContactPostal,
+  type InsertContactPostal,
+  type PhoneNumber,
+  type InsertPhoneNumber,
+} from "@shared/schema";
+import { eq, and, ne, desc, sql, or, ilike, inArray, isNull } from "drizzle-orm";
 import { withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
 import { provenanceModifiedDate } from "./system/entity-metadata-order";
 import { entityMetadataStorage } from "./system/entity-metadata";
-import { onAfterCommit, runOutsideTransaction } from "./transaction-context";
+import { runOutsideTransaction } from "./transaction-context";
 import { getRequestContext } from "../middleware/request-context";
 import { 
   type ValidationError,
@@ -18,6 +36,11 @@ async function invalidateContactIdentityAccess(): Promise<void> {
   const { invalidateAccessCache } = await import("../services/access-policy-evaluator");
   onAfterCommit(() => invalidateAccessCache({}));
 }
+import { tableExists } from "./utils";
+import {
+  affectedWorkerBenefitRoleHistoryWorkers,
+  enqueueWorkerBenefitRoleHistoryInvalidations,
+} from "./trust/worker-benefit-role-history-invalidation";
 
 export const addressValidate = createStorageValidator<InsertContactPostal, ContactPostal, {}>(
   (data, existing) => {
@@ -162,6 +185,19 @@ export type DeliverabilityStatus = "unknown" | "verified" | "undeliverable" | "v
 
 const TERMINAL_DELIVERABILITY_STATUSES: DeliverabilityStatus[] = ["undeliverable", "vacant", "returned_mail"];
 
+/**
+ * Emit `CONTACT_ELIGIBILITY_SAVED` after the current transaction commits.
+ * Fired ONLY for contact edits that can affect trust eligibility: birth-date
+ * changes (read by Ageout) and changes to the contact's primary postal
+ * address situation, including geocode completion (read by the geographic
+ * BAO Start rules). Name / phone / email edits must NOT call this.
+ */
+function emitContactEligibilitySaved(contactId: string, field: 'birthDate' | 'address'): void {
+  onAfterCommit(() => {
+    void eventBus.emit(EventType.CONTACT_ELIGIBILITY_SAVED, { contactId, field });
+  });
+}
+
 // Address Storage Interface
 export interface AddressStorage {
   getAllContactPostal(): Promise<ContactPostal[]>;
@@ -171,7 +207,7 @@ export interface AddressStorage {
   updateContactPostal(id: string, address: Partial<InsertContactPostal>): Promise<ContactPostal | undefined>;
   deleteContactPostal(id: string): Promise<boolean>;
   setAddressAsPrimary(addressId: string, contactId: string): Promise<ContactPostal | undefined>;
-  findMatchingAddress(contactId: string, street: string, city: string, state: string, postalCode: string, country?: string): Promise<ContactPostal | undefined>;
+  findMatchingAddress(contactId: string, street: string, city: string, state: string, postalCode: string, country?: string, street2?: string | null): Promise<ContactPostal | undefined>;
   /**
    * Three outcomes, and the caller is told which: a new address (`isNew`), a
    * matched address the call also changed (`changed` — promoted to primary,
@@ -181,10 +217,11 @@ export interface AddressStorage {
    */
   createOrMatchAddress(
     contactId: string,
-    addressData: { street: string; city: string; state: string; postalCode: string; country: string },
+    addressData: { street: string; street2?: string | null; city: string; state: string; postalCode: string; country: string },
     source: AddressSource,
     metadata?: { friendlyName?: string; latitude?: number; longitude?: number; accuracy?: string },
   ): Promise<{ address: ContactPostal; isNew: boolean; changed: boolean }>;
+  listActiveMissingCoordinates(): Promise<ContactPostal[]>;
   markUndeliverable(addressId: string): Promise<ContactPostal | undefined>;
   updateDeliverabilityStatus(addressId: string, status: DeliverabilityStatus, lastVerifiedAt?: Date): Promise<ContactPostal | undefined>;
 }
@@ -365,6 +402,7 @@ export function createAddressStorage(): AddressStorage {
     },
 
     async createContactPostal(data: InsertContactPostal): Promise<ContactPostal> {
+      data = { ...data, street2: data.street2?.trim() || null };
       const client = getClient();
       addressValidate.validateOrThrow(data);
 
@@ -376,6 +414,11 @@ export function createAddressStorage(): AddressStorage {
         .insert(contactPostal)
         .values(data)
         .returning();
+      // A new primary address changes the contact's primary-address
+      // situation (and demoted any previous primary above).
+      if (address?.isPrimary) {
+        emitContactEligibilitySaved(address.contactId, 'address');
+      }
       return address;
     },
 
@@ -386,7 +429,7 @@ export function createAddressStorage(): AddressStorage {
         throw new Error("Address not found");
       }
 
-      const immutableFields = ["street", "city", "state", "postalCode", "country"] as const;
+      const immutableFields = ["street", "street2", "city", "state", "postalCode", "country"] as const;
       const updateKeys = Object.keys(addressUpdate);
       const attemptedImmutable = immutableFields.filter(f => updateKeys.includes(f));
       if (attemptedImmutable.length > 0) {
@@ -423,6 +466,24 @@ export function createAddressStorage(): AddressStorage {
         .where(eq(contactPostal.id, id))
         .returning();
 
+      // Eligibility-relevant only when the contact's PRIMARY address
+      // situation changed: this row became/stopped being primary, or a
+      // primary row's coordinates (geocode completion) or active flag
+      // changed. Ordinary edits to non-primary rows do not emit.
+      if (address) {
+        const primaryChanged = currentAddress.isPrimary !== address.isPrimary;
+        const coordsChanged =
+          currentAddress.latitude !== address.latitude ||
+          currentAddress.longitude !== address.longitude;
+        const activeChanged = currentAddress.isActive !== address.isActive;
+        if (
+          primaryChanged ||
+          ((currentAddress.isPrimary || address.isPrimary) && (coordsChanged || activeChanged))
+        ) {
+          emitContactEligibilitySaved(address.contactId, 'address');
+        }
+      }
+
       return address || undefined;
     },
 
@@ -458,6 +519,9 @@ export function createAddressStorage(): AddressStorage {
         if (best) {
           await promoteAddressToPrimary(best.id);
         }
+        // The primary address was deactivated (and possibly replaced by a
+        // promoted successor) — the contact's primary situation changed.
+        emitContactEligibilitySaved(currentAddress.contactId, 'address');
       }
 
       return true;
@@ -491,10 +555,14 @@ export function createAddressStorage(): AddressStorage {
         .where(and(eq(contactPostal.id, addressId), eq(contactPostal.contactId, contactId)))
         .returning();
 
+      if (address && !targetAddress.isPrimary) {
+        emitContactEligibilitySaved(contactId, 'address');
+      }
+
       return address || undefined;
     },
 
-    async findMatchingAddress(contactId, street, city, state, postalCode, country?: string) {
+    async findMatchingAddress(contactId, street, city, state, postalCode, country?: string, street2?: string | null) {
       const client = getClient();
       const existing = await client.select().from(contactPostal).where(eq(contactPostal.contactId, contactId));
       const normStreet = normalizeAddressField(street);
@@ -506,6 +574,7 @@ export function createAddressStorage(): AddressStorage {
       return existing.find(a => {
         return a.isActive
           && normalizeAddressField(a.street) === normStreet
+          && (a.street2?.trim() || "") === (street2?.trim() || "")
           && normalizeAddressField(a.city) === normCity
           && normalizeAddressField(a.state) === normState
           && a.postalCode.replace(/\D/g, "").substring(0, 5) === normZip
@@ -521,6 +590,7 @@ export function createAddressStorage(): AddressStorage {
         addressData.state,
         addressData.postalCode,
         addressData.country,
+        addressData.street2,
       );
 
       if (existing) {
@@ -564,6 +634,17 @@ export function createAddressStorage(): AddressStorage {
           .set(matchUpdates)
           .where(eq(contactPostal.id, existing.id))
           .returning();
+        // Emit when the match was promoted to primary, or when coordinates
+        // were backfilled onto a row that is (or just became) primary —
+        // this is the "geocoding completed" path for re-saved addresses.
+        const coordsBackfilled =
+          matchUpdates.latitude !== undefined || matchUpdates.longitude !== undefined;
+        if (
+          matchUpdates.isPrimary === true ||
+          ((existing.isPrimary || updated?.isPrimary) && coordsBackfilled)
+        ) {
+          emitContactEligibilitySaved(contactId, 'address');
+        }
         return { address: updated, isNew: false, changed: true };
       }
 
@@ -595,6 +676,7 @@ export function createAddressStorage(): AddressStorage {
       const address = await this.createContactPostal({
         contactId,
         street: addressData.street,
+        street2: addressData.street2,
         city: addressData.city,
         state: addressData.state,
         postalCode: addressData.postalCode,
@@ -610,6 +692,17 @@ export function createAddressStorage(): AddressStorage {
       });
 
       return { address, isNew: true, changed: true };
+    },
+
+    async listActiveMissingCoordinates(): Promise<ContactPostal[]> {
+      const client = getClient();
+      return await client
+        .select()
+        .from(contactPostal)
+        .where(and(
+          eq(contactPostal.isActive, true),
+          or(isNull(contactPostal.latitude), isNull(contactPostal.longitude)),
+        ));
     },
 
     async markUndeliverable(addressId: string): Promise<ContactPostal | undefined> {
@@ -651,6 +744,9 @@ export function createAddressStorage(): AddressStorage {
           await clearPrimaryAddresses(currentAddress.contactId, { except: nextBest.id });
           await promoteAddressToPrimary(nextBest.id);
         }
+        // The primary address was demoted (and possibly replaced) — the
+        // contact's primary-address situation changed.
+        emitContactEligibilitySaved(currentAddress.contactId, 'address');
       }
 
       return updated || undefined;
@@ -854,7 +950,7 @@ export function createContactStorage(): ContactStorage {
       }
 
       let phones: { contactId: string; number: string; isPrimary: boolean }[] = [];
-      let addrs: { contactId: string; street: string; city: string; state: string; isPrimary: boolean }[] = [];
+      let addrs: { contactId: string; street: string; street2: string | null; city: string; state: string; isPrimary: boolean }[] = [];
 
       try {
         phones = await client
@@ -872,6 +968,7 @@ export function createContactStorage(): ContactStorage {
           .select({
             contactId: contactPostal.contactId,
             street: contactPostal.street,
+            street2: contactPostal.street2,
             city: contactPostal.city,
             state: contactPostal.state,
             isPrimary: contactPostal.isPrimary,
@@ -890,7 +987,7 @@ export function createContactStorage(): ContactStorage {
       const addrMap = new Map<string, string>();
       for (const a of addrs) {
         if (!addrMap.has(a.contactId) || a.isPrimary) {
-          addrMap.set(a.contactId, [a.street, a.city, a.state].filter(Boolean).join(", "));
+          addrMap.set(a.contactId, [a.street, a.street2, a.city, a.state].filter(Boolean).join(", "));
         }
       }
 
@@ -1030,13 +1127,23 @@ export function createContactStorage(): ContactStorage {
     async updateBirthDate(contactId: string, birthDate: string | null): Promise<Contact | undefined> {
       const client = getClient();
       const validated = birthDateValidate.validateOrThrow({ birthDate });
-      
+
+      const [existing] = await client
+        .select({ birthDate: contacts.birthDate })
+        .from(contacts)
+        .where(eq(contacts.id, contactId));
+
       const [contact] = await client
         .update(contacts)
         .set({ birthDate: validated.birthDate })
         .where(eq(contacts.id, contactId))
         .returning();
-      
+
+      // Only a genuine birth-date change is eligibility-relevant (Ageout).
+      if (contact && (existing?.birthDate ?? null) !== (contact.birthDate ?? null)) {
+        emitContactEligibilitySaved(contactId, 'birthDate');
+      }
+
       return contact || undefined;
     },
 
@@ -1095,9 +1202,64 @@ export function createContactStorage(): ContactStorage {
     },
 
     async deleteContact(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(contacts).where(eq(contacts.id, id)).returning();
-      return result.length > 0;
+      return runInTransaction(async () => {
+        const client = getClient();
+        // A worker insert holds KEY SHARE on its contact. Lock the contact,
+        // then every cascading worker and relation before the snapshots so
+        // concurrent FK inserts cannot escape the survivor invalidations.
+        await client.execute(sql`
+          SELECT id FROM contacts WHERE id = ${id} FOR UPDATE
+        `);
+        const workerResult = await client.execute(sql`
+          SELECT id FROM workers WHERE contact_id = ${id} FOR UPDATE
+        `);
+        const deletedWorkerIds = (workerResult.rows as Array<{ id: string }>).map((row) => row.id);
+        const deletedWorkerSet = new Set(deletedWorkerIds);
+        const affectedWorkers = new Set<string>();
+
+        if (deletedWorkerIds.length && await tableExists("worker_relations")) {
+          // Lock the relationship parents before inspecting their sourced WMBs:
+          // a WMB insert's source_relation FK takes KEY SHARE on these rows.
+          const relationsResult = await client.execute(sql`
+            SELECT id, worker_1 AS "worker1", worker_2 AS "worker2"
+            FROM worker_relations
+            WHERE worker_1 IN (${sql.join(deletedWorkerIds.map((workerId) => sql`${workerId}`), sql`, `)})
+               OR worker_2 IN (${sql.join(deletedWorkerIds.map((workerId) => sql`${workerId}`), sql`, `)})
+            FOR UPDATE
+          `);
+          const relations = relationsResult.rows as Array<{
+            id: string;
+            worker1: string;
+            worker2: string;
+          }>;
+          for (const relation of relations) {
+            if (!deletedWorkerSet.has(relation.worker1)) affectedWorkers.add(relation.worker1);
+            if (!deletedWorkerSet.has(relation.worker2)) affectedWorkers.add(relation.worker2);
+          }
+          const relationIds = relations.map((relation) => relation.id);
+          if (relationIds.length) {
+            const wmbResult = await client.execute(sql`
+              SELECT worker_id AS "workerId", source_relation_id AS "sourceRelationId"
+              FROM trust_wmb
+              WHERE source_relation_id IN (${sql.join(relationIds.map((relationId) => sql`${relationId}`), sql`, `)})
+            `);
+            const wmbSources = wmbResult.rows as Array<{
+              workerId: string;
+              sourceRelationId: string | null;
+            }>;
+            for (const workerId of await affectedWorkerBenefitRoleHistoryWorkers(wmbSources)) {
+              if (!deletedWorkerSet.has(workerId)) affectedWorkers.add(workerId);
+            }
+          }
+        }
+
+        const result = await client.delete(contacts).where(eq(contacts.id, id)).returning();
+        if (result.length) {
+          await deleteCoverageSpansForWorkers(deletedWorkerIds);
+          await enqueueWorkerBenefitRoleHistoryInvalidations([...affectedWorkers]);
+        }
+        return result.length > 0;
+      });
     },
   };
 }

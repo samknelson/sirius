@@ -6,9 +6,12 @@ import type { PostalAddress, SendLetterParams } from '../providers/postal';
 import { verifyPostalAddress } from '../validators/address-verification';
 import type { Comm, CommPostal } from '@shared/schema';
 import { logger } from '../../../logger';
-import { buildStatusCallbackUrl } from '../callback-handlers/url-builder';
 import { isMaintenanceModeError } from "../../maintenance-flag";
 import { ALREADY_SENT, findSentWithKey, type AlreadySentCode } from '../send-key';
+import { resolveLobCallbackStatus } from '../callback-handlers/lob';
+import { isRemoteLetterDocument } from '@shared/utils/html/letter-page';
+import { getPostalDefaults } from "../message-defaults";
+import type { PostalMessageDefaults } from "@shared/message-defaults";
 import {
   wcRequest,
   type WcVendorTarget,
@@ -43,7 +46,7 @@ export interface SendPostalResult {
   comm?: Comm;
   commPostal?: CommPostal;
   error?: string;
-  errorCode?: 'POSTAL_NOT_SUPPORTED' | 'VALIDATION_ERROR' | 'NOT_OPTED_IN' | 'NOT_ALLOWLISTED' | 'PROVIDER_ERROR' | 'UNKNOWN_ERROR' | 'NO_RETURN_ADDRESS' | AlreadySentCode;
+  errorCode?: 'POSTAL_NOT_SUPPORTED' | 'VALIDATION_ERROR' | 'LETTER_PREPARATION_FAILED' | 'NOT_OPTED_IN' | 'NOT_ALLOWLISTED' | 'PROVIDER_ERROR' | 'UNKNOWN_ERROR' | 'NO_RETURN_ADDRESS' | AlreadySentCode;
   /**
    * The send was refused because its key was already spent. This is NOT a
    * failure — nothing was attempted and nothing broke. `comm` carries the
@@ -86,29 +89,56 @@ function buildCanonicalAddress(address: PostalAddress): string {
 }
 
 export async function sendPostal(request: SendPostalRequest): Promise<SendPostalResult> {
-  const { contactId, toAddress, fromAddress, description, file, templateId, mergeVariables, mailType, color, doubleSided, userId, tagIds, sendOffline, sendKey } = request;
+  const { contactId, toAddress, fromAddress, description, file: requestedFile, templateId, mergeVariables, mailType, color, doubleSided, userId, tagIds, sendOffline, sendKey } = request;
 
-  let postalTarget: WcVendorTarget;
-  try {
-    postalTarget = { any: true };
-    const { hasWcVendorOperation } = await import("../../webclient/wc-vendor-context");
-    if (!(await hasWcVendorOperation("communications.postal.send"))) {
+  /**
+   * THE GUARANTEE: a letter file leaves here as the standard letter page.
+   *
+   * Every letter this system composes is an HTML BODY, and the page shell
+   * around it — margins, and the blank band the provider stamps its
+   * address block into — is decided in one place
+   * (`shared/utils/html/letter-page.ts`). Wrapping at the caller is a
+   * promise each caller can forget, so the send path wraps here instead;
+    * a caller that already wrapped (the notifier compose step) has its
+    * body extracted and sanitized, and a foreign whole document is
+   * refused rather than mailed full-bleed.
+   *
+   * This is also what the offline record stores, so a letter recorded as
+   * mailed by hand is the page that would have printed.
+   */
+  let file = requestedFile;
+  let defaults: PostalMessageDefaults | undefined;
+  if (file !== undefined && !isRemoteLetterDocument(file)) {
+    try {
+      const { prepareLetterHtml } = await import("../letter-pdf");
+      defaults = await getPostalDefaults();
+      file = await prepareLetterHtml(file, defaults.letterheadHtml);
+    } catch (error) {
+      if (isMaintenanceModeError(error)) throw error;
       return {
         success: false,
-        error: 'Postal sending is not supported by the current provider. Configure a provider with postal sending capability (e.g., Lob).',
-        errorCode: 'POSTAL_NOT_SUPPORTED',
+        error: error instanceof Error ? error.message : "Invalid letter content",
+        errorCode: 'VALIDATION_ERROR',
       };
     }
-  } catch (error: any) {
+  }
+  if (file !== undefined && templateId) {
     return {
       success: false,
-      error: error?.message || 'Failed to resolve the postal provider',
-      errorCode: 'UNKNOWN_ERROR',
+      error: "Choose either a letter body or a Lob template, not both.",
+      errorCode: 'VALIDATION_ERROR',
     };
   }
 
   if (sendOffline) {
     try {
+      // Offline recording must refuse the same unsafe layouts as delivery.
+      // It stores the effective HTML plus the exact footer/count snapshot.
+      if (file !== undefined && defaults) {
+        await (await import("../letter-pdf")).renderLetterPdf(file, {
+          defaults: { ...defaults, letterheadHtml: "" },
+        });
+      }
       const returnAddress = fromAddress;
       const claimed = await runInTransaction(async () => {
         const comm = await commStorage.createComm({
@@ -145,6 +175,7 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
           color: color || false,
           doubleSided: doubleSided || false,
           data: {
+            ...(defaults ? { messageDefaults: defaults } : {}),
             ...(templateId ? { templateId } : {}),
             ...(mergeVariables ? { mergeVariables } : {}),
           },
@@ -174,6 +205,33 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
     }
   }
 
+  // Recording mail sent by hand needs no delivery connection or credential.
+  // Resolve and pin the provider only for online delivery, after that branch.
+  let postalTarget: WcVendorTarget;
+  let postalPluginId: string;
+  try {
+    postalTarget = { any: true };
+    const { hasWcVendorOperation } = await import("../../webclient/wc-vendor-context");
+    if (!(await hasWcVendorOperation("communications.postal.send"))) {
+      return {
+        success: false,
+        error: 'Postal sending is not supported by the current provider. Configure a provider with postal sending capability (e.g., Lob).',
+        errorCode: 'POSTAL_NOT_SUPPORTED',
+      };
+    }
+    const { describeWcVendor } = await import("../../webclient/wc-vendor-context");
+    const selected = await describeWcVendor(postalTarget, "communications.postal.send");
+    postalTarget = { configId: selected.configId };
+    postalPluginId = selected.pluginId;
+  } catch (error: any) {
+    if (isMaintenanceModeError(error)) throw error;
+    return {
+      success: false,
+      error: error?.message || 'Failed to resolve the postal provider',
+      errorCode: 'UNKNOWN_ERROR',
+    };
+  }
+
   try {
     const verificationResult = await verifyPostalAddress(
       postalTarget,
@@ -192,16 +250,8 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
 
     let returnAddress = fromAddress;
     if (!returnAddress) {
-      const { hasWcVendorOperation } = await import("../../webclient/wc-vendor-context");
-    if (!(await hasWcVendorOperation("communications.postal.return-address.default"))) {
-        return {
-          success: false,
-          error: 'No return address provided and no default return address configured.',
-          errorCode: 'NO_RETURN_ADDRESS',
-        };
-      }
       const defaultReturnAddress = await wcRequest({
-        vendor: { any: true },
+        vendor: postalTarget,
         operation: "communications.postal.return-address.default",
         args: undefined,
       });
@@ -222,6 +272,28 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
       };
     }
 
+    // Finish ALL local preparation before spending the durable send key.
+    // A queue timeout, Chromium failure, or refused remote PDF has not sent
+    // anything and must leave a keyed notifier retryable. The provider call
+    // still happens only after the atomic claim below.
+    let pdfFile: Buffer | undefined;
+    try {
+      pdfFile = file === undefined
+        ? undefined
+        : isRemoteLetterDocument(file)
+          ? await (await import("../remote-letter-pdf")).downloadRemoteLetterPdf(file)
+          : await (await import("../letter-pdf")).renderLetterPdf(file, {
+            defaults: defaults ? { ...defaults, letterheadHtml: "" } : undefined,
+          });
+    } catch (error) {
+      if (isMaintenanceModeError(error)) throw error;
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Unable to prepare the letter PDF",
+        errorCode: "LETTER_PREPARATION_FAILED",
+      };
+    }
+
     // This insert is the send-once claim: if a key was supplied and it is
     // already spent, nothing is written and nothing is sent.
     const claimed = await runInTransaction(async () => {
@@ -229,7 +301,7 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
         medium: 'postal',
         contactId,
         status: 'sending',
-        sent: new Date(),
+        ...(postalPluginId !== 'lob' && { sent: new Date() }),
         data: { initiatedBy: userId || 'system' },
         sendKey: sendKey ?? null,
       });
@@ -258,7 +330,11 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
         mailType: mailType || 'usps_first_class',
         color: color || false,
         doubleSided: doubleSided || false,
-        data: {},
+        data: {
+          ...(defaults ? { messageDefaults: defaults } : {}),
+          ...(templateId ? { templateId } : {}),
+          ...(mergeVariables ? { mergeVariables } : {}),
+        },
       });
 
       if (tagIds && tagIds.length > 0) {
@@ -283,10 +359,10 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
         },
       });
 
+      // PII triage: commId identifies the message; the address stays out of logs.
       logger.warn('Postal mail not sent - not opted in', {
         service: 'postal-sender',
         commId: comm.id,
-        canonicalAddress,
       });
 
       return {
@@ -311,10 +387,10 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
         },
       });
 
+      // PII triage: commId identifies the message; the address stays out of logs.
       logger.warn('Postal mail not sent - not allowlisted', {
         service: 'postal-sender',
         commId: comm.id,
-        canonicalAddress,
         systemMode,
       });
 
@@ -327,24 +403,19 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
       };
     }
     
+    // PII triage: commId identifies the message; address fields stay out of logs.
     logger.info('Sending postal mail', {
       service: 'postal-sender',
       commId: comm.id,
-      toCity: normalizedAddress.city,
-      toState: normalizedAddress.state,
-      fromCity: returnAddress.city,
-      fromState: returnAddress.state,
       systemMode,
     });
 
     try {
-      const statusCallbackUrl = buildStatusCallbackUrl(comm.id);
-      
       const sendParams: SendLetterParams = {
         to: normalizedAddress,
         from: returnAddress,
         description,
-        file,
+        pdfFile,
         templateId,
         mergeVariables,
         options: {
@@ -355,12 +426,11 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
         metadata: {
           commId: comm.id,
           contactId,
-          ...(statusCallbackUrl && { callback_url: statusCallbackUrl }),
         },
       };
 
       const sendResponse = await wcRequest({
-        vendor: { any: true },
+        vendor: postalTarget,
         operation: "communications.postal.send",
         args: sendParams,
       });
@@ -398,29 +468,44 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
         };
       }
 
-      await commStorage.updateComm(comm.id, {
-        status: 'sent',
-        data: {
-          ...comm.data as object,
-          letterId: sendResult.letterId,
-          callbackVendorConfigId: sendResult.details?.vendorConfigId,
-          expectedDeliveryDate: sendResult.expectedDeliveryDate,
-          trackingNumber: sendResult.trackingNumber,
-        },
+      const acceptedStatus = postalPluginId === 'lob' ? 'queued' : 'sent';
+      const accepted = await runInTransaction(async () => {
+        await commStorage.lockComm(comm.id);
+        const current = await commStorage.getCommWithDetails(comm.id);
+        if (!current) throw new Error(`Comm record disappeared after provider acceptance: ${comm.id}`);
+
+        const status = postalPluginId === 'lob'
+          ? resolveLobCallbackStatus(current.status, acceptedStatus)
+          : acceptedStatus;
+        const updatedComm = await commStorage.updateComm(comm.id, {
+          status,
+          data: {
+            ...(current.data as object),
+            letterId: sendResult.letterId,
+            callbackVendorConfigId: sendResult.details?.vendorConfigId,
+            expectedDeliveryDate: sendResult.expectedDeliveryDate,
+            trackingNumber: sendResult.trackingNumber,
+          },
+        });
+
+        const currentPostal = current.postalDetails || commPostal;
+        const updatedCommPostal = await commPostalStorage.updateCommPostal(commPostal.id, {
+          lobLetterId: sendResult.letterId || null,
+          expectedDeliveryDate: sendResult.expectedDeliveryDate || null,
+          data: {
+            ...(currentPostal.data as object),
+            providerDetails: sendResult.details,
+            trackingNumber: sendResult.trackingNumber || null,
+            carrier: sendResult.carrier || null,
+          },
+        });
+        return {
+          comm: updatedComm || { ...current, status },
+          commPostal: updatedCommPostal || commPostal,
+        };
       });
 
-      await commPostalStorage.updateCommPostal(commPostal.id, {
-        lobLetterId: sendResult.letterId || null,
-        expectedDeliveryDate: sendResult.expectedDeliveryDate || null,
-        data: {
-          ...commPostal.data as object,
-          providerDetails: sendResult.details,
-          trackingNumber: sendResult.trackingNumber || null,
-          carrier: sendResult.carrier || null,
-        },
-      });
-
-      logger.info('Postal mail sent successfully', {
+      logger.info('Postal mail accepted for mailing', {
         service: 'postal-sender',
         commId: comm.id,
         letterId: sendResult.letterId,
@@ -428,8 +513,8 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
 
       return {
         success: true,
-        comm: { ...comm, status: 'sent' },
-        commPostal,
+        comm: accepted.comm,
+        commPostal: accepted.commPostal,
         letterId: sendResult.letterId,
       };
 

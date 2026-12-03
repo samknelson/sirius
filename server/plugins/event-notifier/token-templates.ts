@@ -14,10 +14,12 @@ import {
   authoredFieldValue,
   deriveEmailPlainText,
   shapeRenderedValue,
+  prepareAuthoredValue,
   tokenCleanerFor,
   type MediumName,
   type TokenValueCleaner,
 } from "../../delivery/shape";
+import { wrapLetterPage } from "../../../shared/utils/html/letter-page";
 
 const SERVICE = "event-notifier-token-templates";
 
@@ -77,6 +79,10 @@ export function resolveTemplates(
       body: pick(custom.inapp?.body, defaults.inapp.body),
       linkUrl: pick(custom.inapp?.linkUrl, defaults.inapp.linkUrl),
       linkLabel: pick(custom.inapp?.linkLabel, defaults.inapp.linkLabel),
+    },
+    postal: defaults.postal && {
+      bodyHtml: pick(custom.postal?.bodyHtml, defaults.postal.bodyHtml),
+      description: pick(custom.postal?.description, defaults.postal.description),
     },
   };
 }
@@ -185,7 +191,7 @@ export async function composeFromTemplates(
     | Record<string, string | undefined>
     | undefined;
   const specs = MEDIUM_FIELDS[medium as MediumName];
-  // Media the templates don't cover (e.g. postal) are skipped.
+  // Media the templates don't cover are skipped.
   if (!channelTemplates || !specs) return NOT_COMPOSED;
 
   // Render every field with the cleaning its destination declares,
@@ -201,7 +207,7 @@ export async function composeFromTemplates(
     // declaration decides which of the two a missing key means.
     const template = authoredFieldValue(spec, channelTemplates[spec.key]);
     if (template === undefined) continue;
-    const rendered = await render(template, tokenCleanerFor(spec));
+    const rendered = await render(prepareAuthoredValue(spec, template), tokenCleanerFor(spec));
     shaped[spec.key] = shapeRenderedValue(spec, rendered);
     if (spec.safety === "relative-url" && rendered.trim() && !shaped[spec.key]) {
       // Alert UIs hand non-relative links to window.open, so a rendered
@@ -243,6 +249,20 @@ export async function composeFromTemplates(
         body: values.body,
         linkUrl: values.linkUrl || undefined,
         linkLabel: values.linkLabel || undefined,
+      },
+      blankRequired: [],
+    };
+  }
+
+  if (medium === "postal") {
+    // The rendered, sanitized body becomes the letter FILE the postal
+    // sender hands to the provider, wrapped in the standard letter page
+    // (the same page a hand-composed letter gets). The description is the
+    // provider-facing label and what the letter list shows.
+    return {
+      content: {
+        file: wrapLetterPage(values.bodyHtml),
+        description: values.description || undefined,
       },
       blankRequired: [],
     };

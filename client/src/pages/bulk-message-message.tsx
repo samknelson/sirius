@@ -49,8 +49,13 @@ const SMS_FIELDS: StudioField[] = [
 ];
 
 const POSTAL_FIELDS: StudioField[] = [
+  {
+    key: "bodyHtml",
+    label: "Letter body",
+    mode: "html",
+    hint: "Mailed inside the standard postal letter layout.",
+  },
   { key: "description", label: "Description", mode: "multiline" },
-  { key: "body", label: "Letter body", mode: "html" },
 ];
 
 const INAPP_FIELDS: StudioField[] = [
@@ -131,6 +136,7 @@ interface MultiMediumResponse {
 }
 
 interface FormProps {
+  messageId: string;
   record: Record<string, unknown> | null;
   onSave: (data: Record<string, unknown>) => void;
   isPending: boolean;
@@ -166,7 +172,7 @@ function SaveButton({
   );
 }
 
-function EmailForm({ record, onSave, isPending, seedsUrl }: FormProps) {
+function EmailForm({ record, onSave, isPending, seedsUrl, messageId }: FormProps) {
   const [form, setForm] = useState({ subject: "", bodyHtml: "" });
 
   useEffect(() => {
@@ -184,11 +190,12 @@ function EmailForm({ record, onSave, isPending, seedsUrl }: FormProps) {
         testId="card-email-template"
         fields={EMAIL_FIELDS}
         values={form}
-        footnote="A subject is required — an email without one is not sent. A plain-text version is generated automatically for recipients whose mail client can't display HTML."
+        footnote="A subject is required. The site-wide Email Letterhead is added at delivery, including to the generated plain-text alternative. Queued messages use the defaults in effect when delivered; this saved body stays separate."
         action={
           <TokenStudioButton
             label="Edit in Template Studio"
             testId="button-open-studio-email"
+            fileTarget={{ configId: "bulk_message", entityId: messageId }}
             title="Email message"
             channel="email"
             fieldSpecs={MEDIUM_FIELDS.email}
@@ -213,7 +220,7 @@ function EmailForm({ record, onSave, isPending, seedsUrl }: FormProps) {
   );
 }
 
-function SmsForm({ record, onSave, isPending, seedsUrl }: FormProps) {
+function SmsForm({ record, onSave, isPending, seedsUrl, messageId }: FormProps) {
   const [body, setBody] = useState("");
 
   useEffect(() => {
@@ -239,6 +246,7 @@ function SmsForm({ record, onSave, isPending, seedsUrl }: FormProps) {
           <TokenStudioButton
             label="Edit in Template Studio"
             testId="button-open-studio-sms"
+            fileTarget={{ configId: "bulk_message", entityId: messageId }}
             title="SMS message"
             channel="sms"
             fieldSpecs={MEDIUM_FIELDS.sms}
@@ -260,11 +268,12 @@ function SmsForm({ record, onSave, isPending, seedsUrl }: FormProps) {
   );
 }
 
-function PostalForm({ record, onSave, isPending, seedsUrl }: FormProps) {
+function PostalForm({ record, onSave, isPending, seedsUrl, messageId }: FormProps) {
   const [form, setForm] = useState({
+    bodyHtml: "",
     description: "",
-    body: "",
     templateId: "",
+    fileUrl: "",
     color: false,
     doubleSided: false,
     mailType: "usps_first_class",
@@ -273,9 +282,10 @@ function PostalForm({ record, onSave, isPending, seedsUrl }: FormProps) {
   useEffect(() => {
     if (record) {
       setForm({
+        bodyHtml: (record.bodyHtml as string) || "",
         description: (record.description as string) || "",
-        body: ((record.data as Record<string, unknown> | undefined)?.body as string) || "",
         templateId: (record.templateId as string) || "",
+        fileUrl: (record.fileUrl as string) || "",
         color: (record.color as boolean) || false,
         doubleSided: (record.doubleSided as boolean) || false,
         mailType: (record.mailType as string) || "usps_first_class",
@@ -288,20 +298,28 @@ function PostalForm({ record, onSave, isPending, seedsUrl }: FormProps) {
       <TemplateCard
         testId="card-postal-template"
         fields={POSTAL_FIELDS}
-        values={{ description: form.description, body: form.body }}
-        footnote="Offline postal downloads an address CSV; it does not print this letter content."
+        values={{ bodyHtml: form.bodyHtml, description: form.description }}
+        footnote="Use either a composed letter body or an existing Lob template/file. Composed letters receive the current site-wide Postal Letterhead, repeating footer and optional page count at delivery. Lob templates and remote documents are unchanged. Offline postal downloads an address CSV; it does not print this letter content."
         action={
           <TokenStudioButton
             label="Edit in Template Studio"
             testId="button-open-studio-postal"
+            fileTarget={{ configId: "bulk_message", entityId: messageId }}
             title="Postal letter"
             channel="postal"
             fieldSpecs={MEDIUM_FIELDS.postal}
             contextId={BULK_MESSAGE_TOKEN_CONTEXT}
             seedsUrl={seedsUrl}
             fields={POSTAL_FIELDS}
-            values={{ description: form.description, body: form.body }}
+            values={{ bodyHtml: form.bodyHtml, description: form.description }}
             onValueChange={(key, value) => setForm((p) => ({ ...p, [key]: value }))}
+            onValuesChange={(values) =>
+              setForm((p) => ({
+                ...p,
+                bodyHtml: values.bodyHtml ?? "",
+                description: values.description ?? "",
+              }))
+            }
           />
         }
       />
@@ -333,20 +351,31 @@ function PostalForm({ record, onSave, isPending, seedsUrl }: FormProps) {
           <Label htmlFor="postalDoubleSided">Double Sided</Label>
         </div>
       </div>
+      {[
+        form.bodyHtml.trim() ? "composed letter body" : null,
+        form.templateId.trim() ? "Lob template" : null,
+        form.fileUrl.trim() ? "existing file" : null,
+      ].filter(Boolean).length > 1 && (
+        <p className="text-sm text-destructive" data-testid="text-postal-content-conflict">
+          Choose only one postal content source: clear the composed letter body or the existing Lob template/file.
+        </p>
+      )}
       <SaveButton
         onClick={() => onSave({
+          bodyHtml: form.bodyHtml,
           description: form.description,
           templateId: form.templateId,
           color: form.color,
           doubleSided: form.doubleSided,
           mailType: form.mailType,
           fileUrl: record?.fileUrl,
-          data: {
-            ...((record?.data as Record<string, unknown> | undefined) ?? {}),
-            body: form.body,
-          },
         })}
         isPending={isPending}
+        disabled={[
+          form.bodyHtml.trim(),
+          form.templateId.trim(),
+          form.fileUrl.trim(),
+        ].filter(Boolean).length !== 1}
         label="Save Postal Content"
         testId="button-save-postal-message"
       />
@@ -354,7 +383,7 @@ function PostalForm({ record, onSave, isPending, seedsUrl }: FormProps) {
   );
 }
 
-function InappForm({ record, onSave, isPending, seedsUrl }: FormProps) {
+function InappForm({ record, onSave, isPending, seedsUrl, messageId }: FormProps) {
   const [form, setForm] = useState({
     title: "",
     body: "",
@@ -409,6 +438,7 @@ function InappForm({ record, onSave, isPending, seedsUrl }: FormProps) {
           <TokenStudioButton
             label="Edit in Template Studio"
             testId="button-open-studio-inapp"
+            fileTarget={{ configId: "bulk_message", entityId: messageId }}
             title="In-app notification"
             channel="inapp"
             fieldSpecs={MEDIUM_FIELDS.inapp}
@@ -538,6 +568,7 @@ function BulkMessageMessageContent() {
         <CardContent>
           {FormComponent && (
             <FormComponent
+              messageId={bulkMessage.id}
               record={record}
               onSave={(data) => saveMutation.mutate(data)}
               isPending={saveMutation.isPending}

@@ -185,6 +185,20 @@ async function lobVerify(ctx: WcVendorContext, address: PostalAddress): Promise<
 }
 
 async function lobSend(ctx: WcVendorContext, params: SendLetterParams): Promise<LetterSendResult> {
+  if (params.file !== undefined) {
+    return { success: false, error: "Lob does not accept string file content; supply pdfFile or templateId" };
+  }
+  const hasPdf = params.pdfFile !== undefined;
+  const hasTemplate = typeof params.templateId === "string" && params.templateId.trim().length > 0;
+  if (hasPdf === hasTemplate) {
+    return { success: false, error: "Exactly one of pdfFile or templateId must be supplied" };
+  }
+  if (params.pdfFile?.length === 0) {
+    return { success: false, error: "pdfFile must not be empty" };
+  }
+  if (params.pdfFile && !params.pdfFile.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
+    return { success: false, error: "pdfFile must contain PDF data beginning with %PDF-" };
+  }
   const key = ctx.credential.value;
   if (!key) return { success: false, error: "Lob credential is not configured" };
   const options = params.options;
@@ -220,17 +234,26 @@ async function lobSend(ctx: WcVendorContext, params: SendLetterParams): Promise<
   if (options?.perforatedPage !== undefined) letterData.perforated_page = options.perforatedPage;
   if (options?.customEnvelope) letterData.custom_envelope = options.customEnvelope;
   if (params.templateId) {
-    letterData.template_id = params.templateId;
-    if (params.mergeVariables) letterData.merge_variables = params.mergeVariables;
-  } else if (params.file) {
-    letterData.file = params.file;
+    // Lob accepts hosted template IDs in `file`, not `template_id`.
+    letterData.file = params.templateId;
   }
+  if (params.mergeVariables) letterData.merge_variables = params.mergeVariables;
   if (params.metadata) letterData.metadata = params.metadata;
 
+  let body: string | FormData = JSON.stringify(letterData);
+  let headers = authHeader(key);
+  if (params.pdfFile !== undefined) {
+    const form = new FormData();
+    appendMultipartFields(form, letterData);
+    form.append("file", new Blob([Uint8Array.from(params.pdfFile)], { type: "application/pdf" }), "letter.pdf");
+    body = form;
+    // Native fetch must supply the multipart boundary.
+    headers = { Authorization: headers.Authorization };
+  }
   const response = await ctx.http.fetch("https://api.lob.com/v1/letters", {
     method: "POST",
-    headers: authHeader(key),
-    body: JSON.stringify(letterData),
+    headers,
+    body,
   });
   const data = await response.json().catch(() => ({})) as Record<string, any>;
   if (!response.ok) {
@@ -254,6 +277,18 @@ async function lobSend(ctx: WcVendorContext, params: SendLetterParams): Promise<
       thumbnails: data.thumbnails,
     },
   };
+}
+
+function appendMultipartFields(form: FormData, value: Record<string, unknown>, prefix = ""): void {
+  for (const [name, item] of Object.entries(value)) {
+    if (item === undefined || item === null) continue;
+    const key = prefix ? `${prefix}[${name}]` : name;
+    if (typeof item === "object") {
+      appendMultipartFields(form, item as Record<string, unknown>, key);
+    } else {
+      form.append(key, String(item));
+    }
+  }
 }
 
 async function lobStatus(ctx: WcVendorContext, letterId: string) {

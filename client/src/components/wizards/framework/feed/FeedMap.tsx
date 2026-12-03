@@ -39,6 +39,7 @@ import {
   missingMappingGroups,
   type RequiredFieldGroup,
 } from "@shared/feed-mapping-requirements";
+import { useNextSubmission } from "../NextSubmission";
 
 interface FeedField {
   id: string;
@@ -59,6 +60,7 @@ interface MapData {
   mode: "create" | "update";
   hasHeaders: boolean;
   requiredFieldGroups?: RequiredFieldGroup[];
+  hideMode?: boolean;
 }
 
 const UNMAPPED = "_unmapped";
@@ -171,6 +173,12 @@ export function FeedMap({ wizardId, step }: WizardStepComponentProps) {
       });
     },
   });
+  useNextSubmission({
+    ready: hydrated && missingRequired.length === 0 && duplicateCols.size === 0,
+    busy: saveMutation.isPending,
+    guidance: "Next saves the current column mapping.",
+    submit: async () => { await saveMutation.mutateAsync(); },
+  }, Boolean(step.submitOnNext));
 
   const setField = (fieldId: string, colKey: string) => {
     setMapping((prev) => ({ ...prev, [fieldId]: colKey }));
@@ -220,7 +228,7 @@ export function FeedMap({ wizardId, step }: WizardStepComponentProps) {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex flex-wrap items-center gap-8">
-            <div className="space-y-2">
+            {!mapData.hideMode && <div className="space-y-2">
               <Label>Import Mode</Label>
               <RadioGroup
                 value={mode}
@@ -240,7 +248,7 @@ export function FeedMap({ wizardId, step }: WizardStepComponentProps) {
                   </Label>
                 </div>
               </RadioGroup>
-            </div>
+            </div>}
 
             <div className="flex items-center gap-2">
               <Switch

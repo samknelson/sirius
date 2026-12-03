@@ -50,6 +50,10 @@ export interface WizardUploadFile {
 export interface WizardStepContext {
   wizardId: string;
   wizard: Wizard;
+  /** Ownership token for an asynchronously running step. */
+  runId?: string;
+  /** BAO managed processing: execution fence, safe diagnostics, runner-owned save. */
+  processRun?: import("./process-run").ManagedProcessRun;
   /** Parsed + schema-validated input for submit handlers. */
   input: Record<string, unknown>;
   /** Uploaded file for `upload` steps. */
@@ -61,7 +65,7 @@ export interface WizardStepContext {
    * `wizard.data.progress[stepId]`, which the manifest surfaces so the
    * client can poll the load route (no bespoke poll route).
    */
-  reportProgress: (percentComplete: number) => Promise<void>;
+  reportProgress: (percentComplete: number | null, details?: { phase?: string; processed?: number; total?: number }) => Promise<void>;
 }
 
 export interface WizardStepResult {
@@ -90,6 +94,8 @@ export interface WizardStepHandler {
   name: string;
   description?: string;
   kind: WizardStepKind;
+  /** The shell awaits the active draft submission before navigating. */
+  submitOnNext?: boolean;
   /** Step-level component gate (on top of the plugin-level gate). */
   requiredComponent?: string;
   /** Step-level access-policy gate (on top of the plugin-level gate). */
@@ -104,6 +110,12 @@ export interface WizardStepHandler {
    * of a feed wizard whose fields are the just-uploaded file's columns).
    */
   getSchema?: (wizard: Wizard) => JsonSchema | undefined;
+  /** Opt-in saved form seed; unrelated forms retain their existing behavior. */
+  getFormData?: (wizard: Wizard) => Record<string, unknown>;
+  /** Admission check, also surfaced before starting the run. */
+  getRunBlocker?: (wizard: Wizard) => string | undefined;
+  /** Cheap admission-time validation/actor capture, before background execution. */
+  prepareRun?: (ctx: WizardStepContext) => Promise<Record<string, unknown>>;
   /** Optional RJSF uiSchema companion to `schema`. */
   uiSchema?: Record<string, unknown>;
   /**
@@ -128,6 +140,12 @@ export interface WizardStepHandler {
    * Exceptions are logged separately and never change the run's outcome. */
   afterRunPersisted?: (wizard: Wizard, outcome: "completed" | "failed") => Promise<void>;
   /**
+   * Explicitly permits a new run after a previous run has reached a terminal
+   * state. Omitted steps require manual recovery; heartbeat expiry alone
+   * never authorizes another generic run.
+   */
+  retrySafe?: boolean;
+  /**
    * Generic computed step output, read via GET .../dispatch/:stepId/data
    * and exported via .../export. When present the dispatcher calls it and
    * returns its payload verbatim; the payload should carry `columns` and
@@ -139,6 +157,11 @@ export interface WizardStepHandler {
   getData?: (
     ctx: WizardStepContext,
   ) => Promise<Record<string, unknown>> | Record<string, unknown>;
+  /** Read-only custom download through the same plugin/step authorization gates. */
+  exportFile?: (
+    ctx: WizardStepContext,
+    format: string,
+  ) => Promise<{ content: string; filename: string; mimeType: string }>;
   /**
    * Server-computed completion state, derived from the wizard row. When
    * omitted, the dispatcher derives a default from progress + currentStep.
@@ -202,6 +225,14 @@ export interface WizardUpdateResult {
 export interface WizardPlugin extends BasePluginMetadata {
   /** Matches wizard.entityType semantics (e.g. "employer"). */
   entityType?: string;
+  /**
+   * Overrides the default "*.mine" entity-scoping policy for this wizard's
+   * `entityType` (see `ENTITY_MINE_POLICY` in `entity-access.ts`). The
+   * policy is checked with the wizard's entityId; admins always pass. Use
+   * this for self-service wizards whose access rule is richer than a plain
+   * "mine" check (e.g. COBRA's "staff OR own record, open case required").
+   */
+  entityAccessPolicy?: string;
   category?: string;
   /** Report-style wizard: gets a default retention + a Retention tab. */
   isReport?: boolean;
@@ -254,10 +285,13 @@ export interface WizardPlugin extends BasePluginMetadata {
 
 /** A single step as surfaced in the computed manifest. */
 export interface WizardStepManifestEntry {
+  formData?: Record<string, unknown>;
+  runBlocker?: string;
   id: string;
   name: string;
   description?: string;
   kind: WizardStepKind;
+  submitOnNext?: boolean;
   schema?: JsonSchema;
   uiSchema?: Record<string, unknown>;
   /** Fully-qualified "<wizardType>:<ComponentName>" for the escape hatch. */
@@ -265,10 +299,27 @@ export interface WizardStepManifestEntry {
   state: WizardStepState;
   requiredComponent?: string;
   requiredPolicy?: string;
+  /** True only when the handler explicitly permits a retry after a terminal attempt. */
+  retrySafe?: boolean;
   progress?: {
     status?: string;
     percentComplete?: number;
     error?: string;
+    heartbeatAt?: string;
+    runId?: string;
+    protocol?: string;
+    phase?: string;
+    processed?: number;
+    total?: number;
+    rowIssues?: number;
+    partialPostingRisk?: boolean;
+    attempts?: Array<{
+      runId?: string;
+      status?: string;
+      error?: string;
+      startedAt?: string;
+      completedAt?: string;
+    }>;
   };
 }
 

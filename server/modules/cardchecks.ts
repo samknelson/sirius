@@ -170,7 +170,8 @@ export function registerCardchecksRoutes(
       // Verify the user still exists in the database (session cache may be stale)
       const verifiedUser = await storage.users.getUser(dbUser.id);
       if (!verifiedUser) {
-        console.warn(`Stale session detected: user ${dbUser.id} (${dbUser.email}) no longer exists in users table`);
+        // PII triage: userId identifies the stale session; email stays out of logs.
+        console.warn(`Stale session detected: user ${dbUser.id} no longer exists in users table`);
         return res.status(401).json({ message: "Your user session is stale. Please log out and log back in." });
       }
 
@@ -189,8 +190,18 @@ export function registerCardchecksRoutes(
 
       const { docRender, esigData, signatureType, docType = "cardcheck", rate } = req.body;
 
-      if (!docRender || !esigData) {
+      if (typeof docRender !== "string" || !esigData || typeof esigData !== "object") {
         return res.status(400).json({ message: "Missing required signing data" });
+      }
+
+      const signatureValue = typeof esigData.value === "string" ? esigData.value.trim() : "";
+      const validSignature =
+        (signatureType === "typed" && esigData.type === "typed" && signatureValue.length > 0) ||
+        (signatureType === "canvas" && esigData.type === "canvas" &&
+          /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureValue)) ||
+        (signatureType === "upload" && esigData.type === "upload" && signatureValue.length > 0);
+      if (!validSignature) {
+        return res.status(400).json({ message: "Missing or invalid signature data" });
       }
 
       // Extract fileId from esigData if signing with uploaded document

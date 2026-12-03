@@ -4,10 +4,68 @@ import type { InsertFile, File } from '@shared/schema';
 import { parse as parseCSV } from 'csv-parse/sync';
 import { stringify as stringifyCSV } from 'csv-stringify/sync';
 import * as XLSX from 'xlsx';
-import { fileSystemService } from '../../../services/files/index.js';
 import { resolveTaxIdentity, claimTaxWorker, findTaxIdentityConflicts } from "../../../storage/workers/tax-identity";
 import { classifyTaxIdentity } from "@shared/utils/worker-tax-identity";
 import { mappedSpreadsheetRows } from "./spreadsheet-tax-text";
+import {
+  createWizardAttachment, downloadWizardAttachment, listWizardAttachments,
+  removeWizardAttachment, getWizardAttachment,
+} from '../attachments.js';
+import { logger } from '../../../logger.js';
+import { ValidationPhaseError } from '../validation-diagnostics';
+import type { ManagedProcessRun } from '../process-run';
+import {
+  getEnvironmentVariable,
+  registerEnvironmentVariable,
+} from '../../../config/env-registry';
+
+registerEnvironmentVariable({
+  name: 'FEED_PROFILE',
+  description: 'Set to any non-empty value to log coarse feed-wizard step timings.',
+  secret: false,
+  category: 'core',
+  changeTakesEffect: 'immediate',
+});
+
+/**
+ * Cache of parsed upload rows keyed by file id plus column mapping. File
+ * contents are immutable (re-uploading always creates a NEW files row and
+ * `associateFile` clears downstream state), so entries never go stale; the
+ * cap only bounds memory. The mapping is part of the key because spreadsheet
+ * parsing reads mapped tax-identifier columns as their original cell text.
+ * Cached rows are the post-`filterEmptyColumns` raw rows; header handling is
+ * applied per call. Callers must treat the cached arrays as read-only.
+ */
+const parsedRowsCache = new Map<string, any[][]>();
+const PARSED_ROWS_CACHE_MAX = 8;
+
+function getCachedParsedRows(fileId: string): any[][] | undefined {
+  const hit = parsedRowsCache.get(fileId);
+  if (hit) {
+    // Refresh recency (Map preserves insertion order).
+    parsedRowsCache.delete(fileId);
+    parsedRowsCache.set(fileId, hit);
+  }
+  return hit;
+}
+
+function setCachedParsedRows(fileId: string, rows: any[][]): void {
+  if (parsedRowsCache.size >= PARSED_ROWS_CACHE_MAX && !parsedRowsCache.has(fileId)) {
+    const oldest = parsedRowsCache.keys().next().value;
+    if (oldest !== undefined) parsedRowsCache.delete(oldest);
+  }
+  parsedRowsCache.set(fileId, rows);
+}
+
+/** Coarse step timing, logged only when FEED_PROFILE is set. */
+function feedProfile(label: string, startedAtMs: number, extra?: Record<string, unknown>): void {
+  if (!getEnvironmentVariable('FEED_PROFILE')) return;
+  logger.info(`feed-profile ${label}`, {
+    service: 'feed-wizard-profile',
+    durationMs: Date.now() - startedAtMs,
+    ...extra,
+  });
+}
 
 /**
  * Filter out completely empty columns from parsed rows
@@ -119,6 +177,7 @@ export interface ValidationResults {
   unmappedStatuses?: string[];
   ssnWarnings?: SsnWarning[];
   completedAt?: Date;
+  diagnostics?: { loadParseMapMs: number; lookupMs: number; rowValidationMs: number };
 }
 
 export interface ProcessError {
@@ -128,6 +187,7 @@ export interface ProcessError {
 }
 
 export interface RowResult {
+  hasIssues?: boolean;
   rowIndex: number;
   status: 'success' | 'error';
   message: string;
@@ -183,6 +243,24 @@ export interface FeedField {
   isBenefitEligibility?: boolean; // Whether this field indicates benefit eligibility
 }
 
+function assertRealCalendarDate(
+  year: number,
+  month: number,
+  day: number,
+  originalValue: unknown,
+): void {
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() + 1 !== month ||
+    parsed.getDate() !== day
+  ) {
+    throw new Error(`Invalid calendar date: ${originalValue}`);
+  }
+}
+
+const ADDRESS_FIELD_IDS = new Set(['addressLine1', 'addressLine2', 'city', 'state', 'postalCode']);
+
 export abstract class FeedWizard extends BaseWizard {
   isFeed: boolean = true;
   /** Optional observation of an actually created worker, before later row work. */
@@ -193,13 +271,13 @@ export abstract class FeedWizard extends BaseWizard {
   protected async validateNewWorkerRow(_row: Record<string, any>, _rowIndex: number): Promise<ValidationError[]> { return []; }
 
   /** Same parser/mapping used by Legal forecasts and actual feed processing. */
-  async readMappedRows(wizard: { data: unknown }): Promise<Record<string, any>[]> {
+  async readMappedRows(wizard: { id: string; data: unknown }): Promise<Record<string, any>[]> {
     const data = (wizard.data ?? {}) as Record<string, any>;
     validateMappingDuplicates(data.columnMapping ?? {});
     const mapping = normalizeColumnMapping(data.columnMapping ?? {});
-    const file = data.uploadedFileId && await storage.files.getById(data.uploadedFileId);
+    const file = data.uploadedFileId && await getWizardAttachment(data.uploadedFileId, wizard.id);
     if (!file) throw new Error("No uploaded file found");
-    const buffer = await fileSystemService.download(file.fileSystemId, file.storagePath);
+    const buffer = await downloadWizardAttachment(file.id, wizard.id);
     let rows: any[][];
     if (file.mimeType === "text/csv") {
       rows = parseCSV(buffer, { columns: false, skip_empty_lines: true, relax_column_count: true });
@@ -212,6 +290,11 @@ export abstract class FeedWizard extends BaseWizard {
       Object.fromEntries(Object.entries(mapping).filter(([, field]) => field && field !== "_unmapped")
         .map(([column, field]) => [field, row[parseInt(column.replace("col_", ""))]])));
   }
+
+  /** Run-local, read-only lookup preparation; subclasses must not mutate rows here. */
+  protected async prepareValidationRows(_rows: Record<string, any>[], _mode: 'create' | 'update'): Promise<void> {}
+
+  protected finalizeValidationResults(_results: ValidationResults): void {}
 
   /**
    * Get field definitions for this feed wizard (optional)
@@ -233,7 +316,10 @@ export abstract class FeedWizard extends BaseWizard {
 
     for (const field of fields) {
       const value = row[field.id];
-      const isEmpty = value === null || value === undefined || value === '';
+      // Address processing uses toString().trim(); check the same emptiness
+      // here without rewriting the input or changing non-address validation.
+      const isEmpty = value === null || value === undefined || value === '' ||
+        (ADDRESS_FIELD_IDS.has(field.id) && value.toString().trim() === '');
 
       // Check required fields
       const isRequired = field.required || 
@@ -261,6 +347,20 @@ export abstract class FeedWizard extends BaseWizard {
           value
         });
         continue;
+      }
+
+      if (field.type === 'date') {
+        try {
+          row[field.id] = this.parseDate(value);
+        } catch (error) {
+          errors.push({
+            rowIndex,
+            field: field.id,
+            message: error instanceof Error ? error.message : 'Invalid date format',
+            value,
+          });
+          continue;
+        }
       }
 
       // SSN validation using centralized utility
@@ -320,61 +420,26 @@ export abstract class FeedWizard extends BaseWizard {
   async validateFeedData(
     wizardId: string,
     batchSize: number = 100,
-    onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void
+    onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void,
+    runId?: string,
   ): Promise<ValidationResults> {
-    const wizard = await storage.wizards.getById(wizardId);
-    if (!wizard) {
-      throw new Error('Wizard not found');
-    }
-
-    const wizardData = wizard.data as any;
-    const fileId = wizardData?.uploadedFileId;
-    const rawColumnMapping: Record<string, string> = wizardData?.columnMapping || {};
-    validateMappingDuplicates(rawColumnMapping);
-    const columnMapping = normalizeColumnMapping(rawColumnMapping);
-    const hasHeaders = wizardData?.hasHeaders ?? true;
-    const mode = wizardData?.mode || 'create';
-
-    if (!fileId) {
-      throw new Error('No uploaded file found');
-    }
-
-    const file = await storage.files.getById(fileId);
-    if (!file) {
-      throw new Error('File not found');
-    }
-
-    const buffer = await fileSystemService.download(file.fileSystemId, file.storagePath);
-
-    let rawRows: any[] = [];
-    if (file.mimeType === 'text/csv') {
-      rawRows = parseCSV(buffer, {
-        columns: false,
-        skip_empty_lines: true,
-        relax_column_count: true
-      });
-    } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      rawRows = mappedSpreadsheetRows(firstSheet, columnMapping);
-    } else {
-      throw new Error('Unsupported file type');
-    }
-
-    rawRows = filterEmptyColumns(rawRows);
-
-    const dataRows = hasHeaders ? rawRows.slice(1) : rawRows;
-
-    const mappedRows = dataRows.map((row: any[]) => {
-      const mapped: Record<string, any> = {};
-      Object.entries(columnMapping).forEach(([sourceCol, fieldId]) => {
-        if (fieldId && fieldId !== '_unmapped') {
-          const colIndex = parseInt(sourceCol.replace('col_', ''));
-          mapped[fieldId] = row[colIndex];
-        }
-      });
-      return mapped;
+    // Single shared download/parse/map path (cached by file id) — this used
+    // to duplicate the parsing logic inline.
+    const tValidate = Date.now();
+    const loaded = await this.loadMappedRows(wizardId).catch(error => {
+      throw new ValidationPhaseError('load-parse-map', error);
     });
+    const { mappedRows } = loaded;
+    const loadParseMapMs = Date.now() - tValidate;
+    feedProfile('validateFeedData:load-parse-map', tValidate, { rows: mappedRows.length });
+    const mode = loaded.mode as 'create' | 'update';
+    const tLookups = Date.now();
+    await this.prepareValidationRows(mappedRows, mode).catch(error => {
+      throw new ValidationPhaseError('lookups', error);
+    });
+    const lookupMs = Date.now() - tLookups;
+    feedProfile('validateFeedData:lookups', tLookups, { rows: mappedRows.length, mode });
+    const tRows = Date.now();
 
     const totalRows = mappedRows.length;
     const identityErrors = this.getFields?.().some(field => field.id === "ssn")
@@ -392,7 +457,9 @@ export abstract class FeedWizard extends BaseWizard {
       for (let j = 0; j < batch.length; j++) {
         const rowIndex = i + j;
         const row = batch[j];
-        const rowErrors = await this.validateRow(row, rowIndex, mode);
+        const rowErrors = await this.validateRow(row, rowIndex, mode).catch(error => {
+          throw new ValidationPhaseError('rows', error);
+        });
         if (identityErrors.has(rowIndex)) rowErrors.push({ rowIndex, field: "ssn", message: identityErrors.get(rowIndex)! });
 
         if (rowErrors.length === 0) {
@@ -422,6 +489,9 @@ export abstract class FeedWizard extends BaseWizard {
           invalidRows
         });
       }
+      // Awaiting already-resolved row promises does not let timers or I/O run.
+      // Yield between bounded batches so polling and heartbeat timers can run.
+      await new Promise<void>(resolve => setImmediate(resolve));
     }
 
     // Build error summary
@@ -437,16 +507,19 @@ export abstract class FeedWizard extends BaseWizard {
       invalidRows,
       errors: allErrors,
       errorSummary,
-      completedAt: new Date()
+      completedAt: new Date(),
+      diagnostics: { loadParseMapMs, lookupMs, rowValidationMs: Date.now() - tRows },
     };
+    feedProfile('validateFeedData:rows', tRows, { rows: totalRows });
+    this.finalizeValidationResults(results);
 
-    // Save validation results to wizard data
-    await storage.wizards.update(wizardId, {
-      data: {
-        ...wizardData,
-        validationResults: results
-      }
-    });
+    // Dispatcher runs commit final results WITH their terminal status. Direct
+    // engine callers still save results, but only after subclass reconciliation.
+    if (!runId) {
+      const saved = await storage.wizards.mergeData(wizardId, { validationResults: results });
+      if (!saved) throw new Error('Validation results could not be saved');
+    }
+    feedProfile(runId ? 'validateFeedData:computed' : 'validateFeedData:total-persisted', tValidate, { rows: totalRows });
 
     return results;
   }
@@ -456,7 +529,7 @@ export abstract class FeedWizard extends BaseWizard {
    * Handles: string dates (M/D/YYYY, MM/DD/YYYY, YYYY-MM-DD, etc.), 
    * Excel serial numbers (days since 1900-01-01), and Date objects
    */
-  private parseDate(dateValue: unknown): string | null {
+  protected parseDate(dateValue: unknown): string | null {
     if (dateValue === null || dateValue === undefined) {
       return null;
     }
@@ -505,7 +578,15 @@ export abstract class FeedWizard extends BaseWizard {
     }
     
     // Already in YYYY-MM-DD format
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoMatch) {
+      const [, year, month, day] = isoMatch;
+      assertRealCalendarDate(
+        parseInt(year, 10),
+        parseInt(month, 10),
+        parseInt(day, 10),
+        dateValue,
+      );
       return trimmed;
     }
 
@@ -516,21 +597,33 @@ export abstract class FeedWizard extends BaseWizard {
     const mdyMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (mdyMatch) {
       const [, month, day, year] = mdyMatch;
-      parsed = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+      const numericYear = parseInt(year, 10);
+      const numericMonth = parseInt(month, 10);
+      const numericDay = parseInt(day, 10);
+      assertRealCalendarDate(numericYear, numericMonth, numericDay, dateValue);
+      parsed = new Date(numericYear, numericMonth - 1, numericDay);
     }
 
     // M-D-YYYY or MM-DD-YYYY
     const mdyDashMatch = trimmed.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
     if (mdyDashMatch) {
       const [, month, day, year] = mdyDashMatch;
-      parsed = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+      const numericYear = parseInt(year, 10);
+      const numericMonth = parseInt(month, 10);
+      const numericDay = parseInt(day, 10);
+      assertRealCalendarDate(numericYear, numericMonth, numericDay, dateValue);
+      parsed = new Date(numericYear, numericMonth - 1, numericDay);
     }
 
     // YYYY/MM/DD
     const ymdMatch = trimmed.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
     if (ymdMatch) {
       const [, year, month, day] = ymdMatch;
-      parsed = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+      const numericYear = parseInt(year, 10);
+      const numericMonth = parseInt(month, 10);
+      const numericDay = parseInt(day, 10);
+      assertRealCalendarDate(numericYear, numericMonth, numericDay, dateValue);
+      parsed = new Date(numericYear, numericMonth - 1, numericDay);
     }
 
     if (!parsed || isNaN(parsed.getTime())) {
@@ -543,6 +636,90 @@ export abstract class FeedWizard extends BaseWizard {
     const day = String(parsed.getDate()).padStart(2, '0');
     
     return `${year}-${month}-${day}`;
+  }
+
+  /**
+   * Download the uploaded file for a wizard, parse it, and apply the saved
+   * column mapping. Shared by `processFeedData` and by steps (e.g. a
+   * verify-new-workers step) that need the mapped rows WITHOUT mutating
+   * anything.
+   */
+  async loadMappedRows(wizardId: string): Promise<{
+    wizard: NonNullable<Awaited<ReturnType<typeof storage.wizards.getById>>>;
+    wizardData: any;
+    file: NonNullable<Awaited<ReturnType<typeof storage.files.getById>>>;
+    rawRows: any[];
+    hasHeaders: boolean;
+    mode: string;
+    mappedRows: Record<string, any>[];
+  }> {
+    const wizard = await storage.wizards.getById(wizardId);
+    if (!wizard) {
+      throw new Error('Wizard not found');
+    }
+
+    const wizardData = wizard.data as any;
+    const fileId = wizardData?.uploadedFileId;
+    const rawColumnMapping: Record<string, string> = wizardData?.columnMapping || {};
+    validateMappingDuplicates(rawColumnMapping);
+    const columnMapping = normalizeColumnMapping(rawColumnMapping);
+    const hasHeaders = wizardData?.hasHeaders ?? true;
+    const mode = (wizardData?.mode || 'create') as 'create' | 'update';
+
+    if (!fileId) {
+      throw new Error('No uploaded file found');
+    }
+
+    // Resolve scoped ownership before consulting the process cache: a file id
+    // from another wizard must never reuse already-parsed bytes.
+    const file = await getWizardAttachment(fileId, wizardId);
+    if (!file) {
+      throw new Error('File not found');
+    }
+
+    // Parse once, reuse everywhere: the file's parsed rows are cached by
+    // file id and mapping, so validate/verify/preview/process after the first load skip
+    // the download + parse entirely.
+    const cacheKey = `${file.id}|${JSON.stringify(columnMapping)}`;
+    let rawRows: any[][] | undefined = getCachedParsedRows(cacheKey);
+    if (!rawRows) {
+      const t0 = Date.now();
+      const buffer = await downloadWizardAttachment(file.id, wizardId);
+      const tParse = Date.now();
+
+      if (file.mimeType === 'text/csv') {
+        rawRows = parseCSV(buffer, {
+          columns: false,
+          skip_empty_lines: true,
+          relax_column_count: true
+        });
+      } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
+        const workbook = XLSX.read(buffer, { type: 'buffer' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        rawRows = mappedSpreadsheetRows(firstSheet, columnMapping);
+      } else {
+        throw new Error('Unsupported file type');
+      }
+
+      rawRows = filterEmptyColumns(rawRows!);
+      setCachedParsedRows(cacheKey, rawRows);
+      feedProfile('loadMappedRows:download+parse', t0, { downloadMs: tParse - t0, fileId: file.id, rows: rawRows.length });
+    }
+
+    const dataRows = hasHeaders ? rawRows.slice(1) : rawRows;
+
+    const mappedRows = dataRows.map((row: any[]) => {
+      const mapped: Record<string, any> = {};
+      Object.entries(columnMapping).forEach(([sourceCol, fieldId]) => {
+        if (fieldId && fieldId !== '_unmapped') {
+          const colIndex = parseInt(sourceCol.replace('col_', ''));
+          mapped[fieldId] = row[colIndex];
+        }
+      });
+      return mapped;
+    });
+
+    return { wizard, wizardData, file, rawRows, hasHeaders, mode, mappedRows };
   }
 
   /**
@@ -563,66 +740,23 @@ export abstract class FeedWizard extends BaseWizard {
       successCount: number; 
       failureCount: number;
       currentRow?: { index: number; status: 'success' | 'error'; error?: string };
-    }) => void
+    }) => void,
+    processRun?: ManagedProcessRun,
   ): Promise<ProcessResults> {
-    const wizard = await storage.wizards.getById(wizardId);
-    if (!wizard) {
-      throw new Error('Wizard not found');
-    }
+    processRun?.assertOwned();
+    processRun?.phase("load");
+    const { wizard, wizardData, file, rawRows, hasHeaders, mode, mappedRows } =
+      await this.loadMappedRows(wizardId);
 
-    const wizardData = wizard.data as any;
-    const fileId = wizardData?.uploadedFileId;
-    const rawColumnMapping: Record<string, string> = wizardData?.columnMapping || {};
-    validateMappingDuplicates(rawColumnMapping);
-    const columnMapping = normalizeColumnMapping(rawColumnMapping);
-    const hasHeaders = wizardData?.hasHeaders ?? true;
-    const mode = wizardData?.mode || 'create';
     const validationResults = wizardData?.validationResults;
-
     if (!validationResults) {
       throw new Error('No validation results found. Please validate the data first.');
     }
 
-    if (!fileId) {
-      throw new Error('No uploaded file found');
-    }
+    const tProcess = Date.now();
 
-    const file = await storage.files.getById(fileId);
-    if (!file) {
-      throw new Error('File not found');
-    }
-
-    const buffer = await fileSystemService.download(file.fileSystemId, file.storagePath);
-
-    let rawRows: any[] = [];
-    if (file.mimeType === 'text/csv') {
-      rawRows = parseCSV(buffer, {
-        columns: false,
-        skip_empty_lines: true,
-        relax_column_count: true
-      });
-    } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      rawRows = mappedSpreadsheetRows(firstSheet, columnMapping);
-    } else {
-      throw new Error('Unsupported file type');
-    }
-
-    rawRows = filterEmptyColumns(rawRows);
-
-    const dataRows = hasHeaders ? rawRows.slice(1) : rawRows;
-
-    const mappedRows = dataRows.map((row: any[]) => {
-      const mapped: Record<string, any> = {};
-      Object.entries(columnMapping).forEach(([sourceCol, fieldId]) => {
-        if (fieldId && fieldId !== '_unmapped') {
-          const colIndex = parseInt(sourceCol.replace('col_', ''));
-          mapped[fieldId] = row[colIndex];
-        }
-      });
-      return mapped;
-    });
+    processRun?.phase("rows");
+    feedProfile('processFeedData:load', tProcess, { rows: mappedRows.length });
 
     // Process in batches
     const totalRows = mappedRows.length;
@@ -641,6 +775,9 @@ export abstract class FeedWizard extends BaseWizard {
       
       // Process each row in the batch
       for (let j = 0; j < batch.length; j++) {
+        // Outside the row-error catch: lease loss stops the loop, it is not
+        // a row validation failure. An already in-flight mutation is not undone.
+        processRun?.assertOwned();
         const rowIndex = i + j;
         const row = batch[j];
         
@@ -722,15 +859,27 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
+            // Process worker payments if this wizard type supports it (e.g. BAO withholding)
+            let paymentsError: string | undefined;
+            if (typeof (this as any).processWorkerPayments === 'function') {
+              try {
+                await (this as any).processWorkerPayments(existingWorker.id, row, wizard);
+              } catch (err: any) {
+                paymentsError = err.message || 'Payments processing failed';
+              }
+            }
+
             updatedCount++;
             const processingIssues: string[] = [];
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
             if (benefitsErrors.length > 0) processingIssues.push(`benefits: ${benefitsErrors.join(', ')}`);
+            if (paymentsError) processingIssues.push(`payments: ${paymentsError}`);
             
             rowResults.push({
               rowIndex,
               status: 'success',
+              ...(processRun ? { hasIssues: processingIssues.length > 0 } : {}),
               message: processingIssues.length === 0 ? 'Worker updated' : `Worker updated (issues: ${processingIssues.join('; ')})`
             });
             
@@ -753,6 +902,7 @@ export abstract class FeedWizard extends BaseWizard {
 
             let workerId: string;
             let isNewWorker = false;
+            let creationWarning: string | null = null;
             
             // Check if worker with this SSN already exists
             const existingWorker = resolvedIdentity.worker;
@@ -760,6 +910,18 @@ export abstract class FeedWizard extends BaseWizard {
               // Worker exists, update it
               workerId = existingWorker.id;
             } else {
+              // Give the wizard type a chance to veto creation (e.g. BAO's
+              // verify-new-workers step). Throwing here fails the row; a
+              // returned string is attached to the row as a warning while
+              // creation still proceeds.
+              if (typeof (this as any).canCreateWorker === 'function') {
+                // The resolved identity (SSN or alternate tax ID), never the raw cell.
+                const creationIdentity = resolvedIdentity.identity.value;
+                const warning = await (this as any).canCreateWorker(creationIdentity, row, wizard);
+                if (typeof warning === 'string' && warning) {
+                  creationWarning = warning;
+                }
+              }
               // Worker doesn't exist, create new one
               const newWorkerErrors = await this.validateNewWorkerRow(row, rowIndex);
               if (newWorkerErrors.length) throw new Error(newWorkerErrors.map(error => error.message).join("; "));
@@ -828,6 +990,16 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
+            // Process worker payments if this wizard type supports it (e.g. BAO withholding)
+            let paymentsError: string | undefined;
+            if (typeof (this as any).processWorkerPayments === 'function') {
+              try {
+                await (this as any).processWorkerPayments(workerId, row, wizard);
+              } catch (err: any) {
+                paymentsError = err.message || 'Payments processing failed';
+              }
+            }
+
             // Increment appropriate counter and add row result
             if (isNewWorker) {
               createdCount++;
@@ -837,13 +1009,16 @@ export abstract class FeedWizard extends BaseWizard {
 
             const workerAction = isNewWorker ? 'created' : 'updated';
             const processingIssues: string[] = [];
+            if (creationWarning) processingIssues.push(creationWarning);
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
             if (benefitsErrors.length > 0) processingIssues.push(`benefits: ${benefitsErrors.join(', ')}`);
+            if (paymentsError) processingIssues.push(`payments: ${paymentsError}`);
             
             rowResults.push({
               rowIndex,
               status: 'success',
+              ...(processRun ? { hasIssues: processingIssues.length > 0 } : {}),
               message: processingIssues.length === 0 ? `Worker ${workerAction}` : `Worker ${workerAction} (issues: ${processingIssues.join('; ')})`
             });
 
@@ -892,7 +1067,16 @@ export abstract class FeedWizard extends BaseWizard {
             });
           }
         }
+        processRun?.counts(rowIndex + 1, totalRows);
       }
+      if (processRun) await new Promise<void>(resolve => setImmediate(resolve));
+    }
+
+    feedProfile('processFeedData:rows', tProcess, { rows: totalRows });
+    if (processRun) {
+      processRun.phase("charges");
+      await processRun.finalizeCharges?.();
+      processRun.phase("results");
     }
 
     // Generate results CSV file
@@ -900,6 +1084,7 @@ export abstract class FeedWizard extends BaseWizard {
     try {
       resultsFileId = await this.generateResultsCsv(wizardId, file, rawRows, hasHeaders, rowResults);
     } catch (csvError) {
+      if (processRun) throw new Error("Process result file generation failed");
       console.error('Failed to generate results CSV:', csvError);
       // Continue without results file - don't fail the whole process
     }
@@ -941,6 +1126,7 @@ export abstract class FeedWizard extends BaseWizard {
           totalAmount: totalAmount.toFixed(2)
         };
       } catch (err) {
+        if (processRun) throw new Error("Process charge summary failed");
         console.error('Failed to query ledger entries for charges summary:', err);
         // Set zero charges on error so UI doesn't break
         chargesSummary = { count: 0, totalAmount: '0.00' };
@@ -962,7 +1148,7 @@ export abstract class FeedWizard extends BaseWizard {
     };
 
     // Save processing results to wizard data
-    await storage.wizards.update(wizardId, {
+    if (!processRun) await storage.wizards.update(wizardId, {
       data: {
         ...wizardData,
         processResults: results
@@ -1049,29 +1235,13 @@ export abstract class FeedWizard extends BaseWizard {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
     const resultsFileName = `${baseName}-results-${timestamp}.csv`;
 
-    // Upload to object storage in same folder as wizard attachments
-    const customPath = `wizards/${wizardId}/${Date.now()}_${resultsFileName}`;
-    const uploadResult = await fileSystemService.upload({
-      fileName: resultsFileName,
-      fileContent: csvBuffer,
-      mimeType: 'text/csv',
-      fileSystemId: 'private',
-      customPath
-    });
-
-    // Use the same uploadedBy as the original file
-    const uploadedBy = originalFile.uploadedBy;
-
-    // Create file record attached to wizard
-    const resultsFile = await storage.files.create({
+    const resultsFile = await createWizardAttachment({
+      wizardId,
       fileName: resultsFileName,
       mimeType: 'text/csv',
-      size: uploadResult.size,
-      storagePath: uploadResult.storagePath,
-      uploadedBy,
-      entityType: 'wizard',
-      entityId: wizardId,
-      fileSystemId: 'private'
+      bytes: csvBuffer,
+      uploadedBy: originalFile.uploadedBy,
+      metadata: { purpose: "feed-results" },
     });
 
     return resultsFile.id;
@@ -1166,26 +1336,16 @@ export abstract class FeedWizard extends BaseWizard {
       throw new Error('Invalid file type. Only CSV and XLSX files are supported.');
     }
 
-    // Normalize metadata to handle null/string cases
-    const existingMetadata = typeof fileData.metadata === 'object' && fileData.metadata !== null 
-      ? fileData.metadata 
-      : {};
-
-    // Create the file record with wizard association
-    const file = await storage.files.create({
-      fileName: fileData.fileName,
-      storagePath: fileData.storagePath,
-      mimeType: fileData.mimeType,
-      size: fileData.size,
-      uploadedBy: fileData.uploadedBy,
-      entityType: fileData.entityType,
-      entityId: fileData.entityId,
-      fileSystemId: fileData.fileSystemId,
-      metadata: {
-        ...existingMetadata,
-        wizardId
-      }
-    });
+    // New framework uploads have already atomically created the files +
+    // entity_files rows. Keep their id stable when writing wizard state;
+    // legacy rows remain readable through the scoped fallback.
+    const existing = (fileData as any).id
+      ? await getWizardAttachment((fileData as any).id, wizardId)
+      : undefined;
+    if (!existing) {
+      throw new Error("Feed uploads must be created through createWizardAttachment");
+    }
+    const file = existing;
 
     // Update wizard data to store the file ID
     const wizard = await storage.wizards.getById(wizardId);
@@ -1229,11 +1389,7 @@ export abstract class FeedWizard extends BaseWizard {
    * @returns Array of file records
    */
   async getAssociatedFiles(wizardId: string): Promise<File[]> {
-    const allFiles = await storage.files.list();
-    return allFiles.filter((file) => {
-      const metadata = file.metadata as any;
-      return metadata?.wizardId === wizardId;
-    });
+    return listWizardAttachments(wizardId);
   }
 
   /**
@@ -1242,19 +1398,7 @@ export abstract class FeedWizard extends BaseWizard {
    * @param wizardId The wizard instance ID for verification
    */
   async deleteAssociatedFile(fileId: string, wizardId: string): Promise<boolean> {
-    const file = await storage.files.getById(fileId);
-    
-    if (!file) {
-      return false;
-    }
-
-    const metadata = file.metadata as any;
-    if (metadata?.wizardId !== wizardId) {
-      throw new Error('File is not associated with this wizard');
-    }
-
-    // Delete from database (storage middleware handles object storage cleanup)
-    const deleted = await storage.files.delete(fileId);
+    const deleted = await removeWizardAttachment(fileId, wizardId);
     
     if (deleted) {
       // Update wizard data to remove the file ID

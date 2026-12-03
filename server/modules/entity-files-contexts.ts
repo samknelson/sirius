@@ -1,7 +1,11 @@
 import type { Request } from "express";
 import { storage } from "../storage";
-import { workers, employers, trustProviders } from "@shared/schema";
+import { workers, employers, trustProviders, letterTemplates, wizards, ledgerPayments } from "@shared/schema";
+import { bulkMessages } from "@shared/schema/bulk/schema";
+import { ledgerPaymentBatches } from "@shared/schema/ledger/payment-batch/schema";
 import { buildContext, checkAccess } from "../services/access-policy-evaluator";
+import { checkWizardRecordAccess } from "../plugins/wizards/entity-access";
+import { isComponentEnabled } from "./components";
 import {
   registerEntityFileContext,
   type EntityFileContext,
@@ -37,6 +41,58 @@ export function staffOnly(): Pick<EntityFileContext, "checkAccess" | "checkPolic
 }
 
 export function registerEntityFileContexts(): void {
+  registerEntityFileContext({
+    id: "letter_template",
+    table: letterTemplates,
+    label: "Letter Templates",
+    recordLabel: "Letter Template",
+    publishedAsset: true,
+    async entityExists(id) { return Boolean(await storage.letterTemplates.get(id)); },
+    ...staffOnly(),
+  });
+  registerEntityFileContext({
+    id: "worker_public",
+    table: workers,
+    label: "Workers Public Files",
+    recordLabel: "Worker",
+    publishedAsset: true,
+    async entityExists(id) { return Boolean(await storage.workers.getWorker(id)); },
+    ...staffOnly(),
+  });
+  registerEntityFileContext({
+    id: "bulk_message",
+    table: bulkMessages,
+    label: "Bulk Messages",
+    recordLabel: "Bulk Message",
+    component: "bulk",
+    publishedAsset: true,
+    async entityExists(id) { return Boolean(await storage.bulkMessages.getById(id)); },
+    async checkAccess(_verb, id, req) {
+      const ctx = await buildContext(req);
+      return (await checkAccess("bulk.edit", ctx.user, id)).granted;
+    },
+    async checkPolicyAccess(_verb, id, ctx) {
+      return ctx.checkPolicy("bulk.edit", id);
+    },
+  });
+  registerEntityFileContext({
+    id: "wizard",
+    table: wizards,
+    label: "Wizards",
+    recordLabel: "Wizard",
+    async entityExists(id) { return Boolean(await storage.wizards.getById(id)); },
+    async checkAccess(_verb, id, req) {
+      const context = await buildContext(req);
+      return (await checkWizardRecordAccess(id, async (policy, entityId) =>
+        (await checkAccess(policy, context.user, entityId)).granted,
+        (componentId) => isComponentEnabled(componentId))).ok;
+    },
+    async checkPolicyAccess(_verb, id, ctx) {
+      return (await checkWizardRecordAccess(id, (policy, entityId) =>
+        ctx.checkPolicy(policy, entityId),
+        (componentId) => ctx.isComponentEnabled(componentId))).ok;
+    },
+  });
   // Workers — staff-only, matching the worker Notes/Logs tabs.
   registerEntityFileContext({
     id: "worker",
@@ -70,6 +126,32 @@ export function registerEntityFileContexts(): void {
     component: "trust.providers",
     async entityExists(entityId: string): Promise<boolean> {
       return Boolean(await storage.trustProviders.getTrustProvider(entityId));
+    },
+    ...staffOnly(),
+  });
+
+  // Ledger payments — staff-only and hidden with the ledger component.
+  registerEntityFileContext({
+    id: "ledger_payment",
+    table: ledgerPayments,
+    label: "Payments",
+    recordLabel: "Payment",
+    component: "ledger",
+    async entityExists(entityId: string): Promise<boolean> {
+      return Boolean(await storage.ledger.payments.get(entityId));
+    },
+    ...staffOnly(),
+  });
+
+  // Payment batches — staff-only and hidden with the payment-batch component.
+  registerEntityFileContext({
+    id: "ledger_payment_batch",
+    table: ledgerPaymentBatches,
+    label: "Payment Batches",
+    recordLabel: "Payment Batch",
+    component: "ledger.payment.batch",
+    async entityExists(entityId: string): Promise<boolean> {
+      return Boolean(await storage.ledger.paymentBatches.get(entityId));
     },
     ...staffOnly(),
   });

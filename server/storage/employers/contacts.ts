@@ -4,14 +4,20 @@ import { eq, and, or, like, ilike, sql, inArray } from "drizzle-orm";
 import { withStorageLogging, type StorageLoggingConfig } from "../middleware/logging";
 import type { ContactsStorage } from "../contacts";
 
+/** Trim free-entry position text; whitespace-only becomes null. */
+export function normalizePosition(position: string | null | undefined): string | null {
+  const trimmed = position?.trim();
+  return trimmed ? trimmed : null;
+}
+
 export interface EmployerContactStorage {
-  create(data: { contactId: string; employerId: string; contactTypeId?: string | null }): Promise<EmployerContact>;
+  create(data: { contactId: string; employerId: string; contactTypeId?: string | null; position?: string | null }): Promise<EmployerContact>;
   listByEmployer(employerId: string): Promise<Array<EmployerContact & { contact: Contact; contactType?: { id: string; name: string; description: string | null } | null }>>;
   listByContactId(contactId: string): Promise<Array<EmployerContact & { contact: Contact; employer: Employer; contactType?: { id: string; name: string; description: string | null } | null }>>;
   getAll(filters?: { employerId?: string; contactName?: string; contactTypeId?: string }): Promise<Array<EmployerContact & { contact: Contact; employer: Employer; contactType?: { id: string; name: string; description: string | null } | null }>>;
   getByEmployerIds(employerIds: string[], contactTypeIds?: string[]): Promise<Array<{ employerContactId: string; employerId: string; contactId: string; contactTypeId: string | null; displayName: string | null; email: string | null }>>;
   get(id: string): Promise<(EmployerContact & { contact: Contact; contactType?: { id: string; name: string; description: string | null } | null }) | null>;
-  update(id: string, data: { contactTypeId?: string | null }): Promise<(EmployerContact & { contact: Contact; contactType?: { id: string; name: string; description: string | null } | null }) | null>;
+  update(id: string, data: { contactTypeId?: string | null; position?: string | null }): Promise<(EmployerContact & { contact: Contact; contactType?: { id: string; name: string; description: string | null } | null }) | null>;
   updateContactEmail(id: string, email: string | null): Promise<(EmployerContact & { contact: Contact; contactType?: { id: string; name: string; description: string | null } | null }) | null>;
   updateContactName(id: string, components: {
     title?: string;
@@ -24,15 +30,28 @@ export interface EmployerContactStorage {
   getByUserEmail(email: string): Promise<EmployerContact | null>;
   delete(id: string): Promise<boolean>;
   getUserAccountStatuses(employerContactIds: string[]): Promise<Array<{ employerContactId: string; userId: string | null; hasUser: boolean; accountStatus: string | null }>>;
+  /**
+   * Returns true if the given user's email matches the email on at least one
+   * employer-contact (i.e. this user is acting as an employer contact). Used
+   * by admin tooling to derive the appropriate persona for credentialing.
+   */
+  isLinkedToEmployerContact(userId: string): Promise<boolean>;
   getContactIndicatorsByEmployer(employerIds?: string[]): Promise<Array<{ employerId: string; contactId: string; contactName: string | null; contactTypeName: string | null; icon: string | null; hasActiveUser: boolean }>>;
+  hasAssignment(contactId: string, employerId: string): Promise<boolean>;
 }
 
 export function createEmployerContactStorage(contactsStorage: ContactsStorage): EmployerContactStorage {
   return {
-    async create(data: { contactId: string; employerId: string; contactTypeId?: string | null }): Promise<EmployerContact> {
+    async create(data: { contactId: string; employerId: string; contactTypeId?: string | null; position?: string | null }): Promise<EmployerContact> {
       const client = getClient();
+      const requestedTypeId = data.contactTypeId || null;
 
-      const [existingLink] = await client
+      // employer_contacts is MULTI-LINK (ruling 2026-08-05): a contact may
+      // hold several links to the same employer, one per contact type. Only
+      // an exact (employer, contact, type) duplicate is rejected — including
+      // a second untyped link. Guard is storage-level (no DB unique exists),
+      // same enforcement level as the previous single-link rule.
+      const existingLinks = await client
         .select()
         .from(employerContacts)
         .where(
@@ -40,11 +59,10 @@ export function createEmployerContactStorage(contactsStorage: ContactsStorage): 
             eq(employerContacts.employerId, data.employerId),
             eq(employerContacts.contactId, data.contactId)
           )
-        )
-        .limit(1);
+        );
 
-      if (existingLink) {
-        throw new Error("This contact is already linked to this employer");
+      if (existingLinks.some((l) => (l.contactTypeId ?? null) === requestedTypeId)) {
+        throw new Error("This contact is already linked to this employer with this contact type");
       }
 
       const [employerContact] = await client
@@ -52,7 +70,8 @@ export function createEmployerContactStorage(contactsStorage: ContactsStorage): 
         .values({
           employerId: data.employerId,
           contactId: data.contactId,
-          contactTypeId: data.contactTypeId || null,
+          contactTypeId: requestedTypeId,
+          position: normalizePosition(data.position),
         })
         .returning();
 
@@ -199,11 +218,44 @@ export function createEmployerContactStorage(contactsStorage: ContactsStorage): 
       };
     },
 
-    async update(id: string, data: { contactTypeId?: string | null }): Promise<(EmployerContact & { contact: Contact; contactType?: { id: string; name: string; description: string | null } | null }) | null> {
+    async update(id: string, data: { contactTypeId?: string | null; position?: string | null }): Promise<(EmployerContact & { contact: Contact; contactType?: { id: string; name: string; description: string | null } | null }) | null> {
       const client = getClient();
+
+      // Multi-link: retyping a link must not collide with a sibling link of
+      // the same (employer, contact) that already carries the target type.
+      const current = await client.query.employerContacts.findFirst({
+        where: eq(employerContacts.id, id),
+      });
+      if (!current) {
+        return null;
+      }
+      const setData: { contactTypeId?: string | null; position?: string | null } = {};
+      if ("contactTypeId" in data) {
+        const targetTypeId = data.contactTypeId ?? null;
+        const siblings = await client
+          .select()
+          .from(employerContacts)
+          .where(
+            and(
+              eq(employerContacts.employerId, current.employerId),
+              eq(employerContacts.contactId, current.contactId)
+            )
+          );
+        if (siblings.some((l) => l.id !== id && (l.contactTypeId ?? null) === targetTypeId)) {
+          throw new Error("This contact is already linked to this employer with this contact type");
+        }
+        setData.contactTypeId = targetTypeId;
+      }
+      if ("position" in data) {
+        setData.position = normalizePosition(data.position);
+      }
+      if (Object.keys(setData).length === 0) {
+        return this.get(id);
+      }
+
       const [updated] = await client
         .update(employerContacts)
-        .set({ contactTypeId: data.contactTypeId })
+        .set(setData)
         .where(eq(employerContacts.id, id))
         .returning();
 
@@ -315,6 +367,18 @@ export function createEmployerContactStorage(contactsStorage: ContactsStorage): 
       );
     },
 
+    async isLinkedToEmployerContact(userId: string): Promise<boolean> {
+      const client = getClient();
+      const rows = await client
+        .select({ id: employerContacts.id })
+        .from(employerContacts)
+        .innerJoin(contacts, eq(employerContacts.contactId, contacts.id))
+        .innerJoin(users, sql`lower(${contacts.email}) = lower(${users.email})`)
+        .where(eq(users.id, userId))
+        .limit(1);
+      return rows.length > 0;
+    },
+
     async getContactIndicatorsByEmployer(employerIds?: string[]): Promise<Array<{ employerId: string; contactId: string; contactName: string | null; contactTypeName: string | null; icon: string | null; hasActiveUser: boolean }>> {
       const client = getClient();
 
@@ -342,6 +406,16 @@ export function createEmployerContactStorage(contactsStorage: ContactsStorage): 
         icon: row.icon,
         hasActiveUser: row.userId !== null && row.isActive === true,
       }));
+    },
+    async hasAssignment(contactId: string, employerId: string) {
+      // Live lookup of the resolved contact, never cached or inferred from type.
+      const rows = await getClient().select({ id: employerContacts.id })
+        .from(employerContacts)
+        .innerJoin(employers, eq(employerContacts.employerId, employers.id))
+        .innerJoin(contacts, eq(employerContacts.contactId, contacts.id))
+        .where(and(eq(employerContacts.contactId, contactId), eq(employerContacts.employerId, employerId)))
+        .limit(1);
+      return rows.length > 0;
     },
   };
 }
@@ -471,6 +545,6 @@ export const employerContactLoggingConfig: StorageLoggingConfig<EmployerContactS
         const contactName = beforeState?.contact?.displayName || 'Unknown Contact';
         return `Deleted employer contact "${contactName}"`;
       }
-    }
+    },
   }
 };

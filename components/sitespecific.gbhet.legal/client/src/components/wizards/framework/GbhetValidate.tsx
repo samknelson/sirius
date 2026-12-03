@@ -65,6 +65,11 @@ interface EmploymentStatusOption {
 interface ValidateData {
   validationResults: ValidationResults | null;
   existingMappings: Array<{ sourceStatus: string; targetStatusId: string }>;
+  persistenceProblem?: string | null;
+}
+
+interface LiveWizard {
+  data?: { progress?: Record<string, { status?: string; error?: string; percentComplete?: number; heartbeatAt?: string }>; validationResults?: ValidationResults };
 }
 
 /**
@@ -76,13 +81,25 @@ interface ValidateData {
  * EventSource `/validate` and `/status-mappings` routes are gone).
  */
 export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
-  const { data: stepData, isLoading } = useQuery<ValidateData>({
+  const [isValidating, setIsValidating] = useState(false);
+  const [stalled, setStalled] = useState(false);
+  const { data: stepData, isLoading, error: stepReadError } = useQuery<ValidateData>({
     queryKey: ["/api/wizards", wizardId, "dispatch", step.id, "data"],
+    refetchInterval: stalled ? 4000 : false,
+  });
+  const { data: liveWizard, error: pollingError, refetch: refreshStatus } = useQuery<LiveWizard>({
+    queryKey: [`/api/wizards/${wizardId}`],
+    refetchInterval: (query) =>
+      isValidating || query.state.status === "error" || (query.state.data as LiveWizard | undefined)?.data?.progress?.[step.id]?.status === "in_progress"
+        ? 4000 : false,
+    refetchIntervalInBackground: true,
+    retry: 1,
   });
 
-  const [isValidating, setIsValidating] = useState(false);
   const [results, setResults] = useState<ValidationResults | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mappingError, setMappingError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
   const [statusMappings, setStatusMappings] = useState<Record<string, string>>(
     {},
   );
@@ -96,6 +113,43 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
     setHydrated(true);
   }, [stepData, hydrated]);
 
+  const progress = liveWizard?.data?.progress?.[step.id];
+  useEffect(() => {
+    if (progress?.status !== "in_progress") {
+      setStalled(false);
+      return;
+    }
+    const heartbeatTime = progress.heartbeatAt ? Date.parse(progress.heartbeatAt) : NaN;
+    const expiresAt = heartbeatTime + 120_000;
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      setStalled(true);
+      return;
+    }
+    setStalled(false);
+    // Query data can be structurally identical on every poll after a crash.
+    // The timer, not a query render, must reveal Retry at lease expiry.
+    const timer = setTimeout(() => setStalled(true), expiresAt - Date.now() + 1);
+    return () => clearTimeout(timer);
+  }, [progress?.status, progress?.heartbeatAt]);
+  useEffect(() => {
+    if (progress?.status === "in_progress") {
+      setIsValidating(true);
+      setStartError(null);
+      setError(null);
+      setResults(null);
+    } else if (progress?.status === "completed" || progress?.status === "failed") {
+      setIsValidating(false);
+      if (progress.status === "failed") {
+        setResults(null);
+        setError(progress.error || "Validation failed. Please retry.");
+      } else {
+        setError(liveWizard?.data?.validationResults ? null :
+          "The server reported completion without saved validation results. Refresh status; if this repeats, ask an administrator to check the server version and validation logs.");
+        setResults(liveWizard?.data?.validationResults ?? null);
+      }
+    }
+  }, [progress?.status, progress?.error, liveWizard?.data?.validationResults]);
+
   const { data: employmentStatusOptions } = useQuery<EmploymentStatusOption[]>({
     queryKey: ["/api/employment-status-options"],
     enabled: !!(
@@ -103,45 +157,13 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
     ),
   });
 
-  const pollForCompletion = async () => {
-    for (let attempt = 0; attempt < 60; attempt++) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, attempt === 0 ? 1200 : 4000),
-      );
-      const res = await fetch(`/api/wizards/${wizardId}`, {
-        credentials: "include",
-      });
-      if (!res.ok) continue;
-      const wizard = await res.json();
-      const progress = wizard?.data?.progress?.[step.id]?.status;
-      if (progress === "completed" || progress === "failed") {
-        const vr = wizard?.data?.validationResults ?? null;
-        setResults(vr);
-        setStatusMappings({});
-        setIsValidating(false);
-        queryClient.invalidateQueries({
-          queryKey: [`/api/wizards/${wizardId}`],
-        });
-        queryClient.invalidateQueries({
-          queryKey: ["/api/wizards", wizardId, "dispatch", step.id, "data"],
-        });
-        if (progress === "failed") {
-          setError(
-            wizard?.data?.progress?.[step.id]?.error || "Validation failed",
-          );
-        }
-        return;
-      }
-    }
-    setError(
-      "Validation is taking longer than expected. Please refresh the page to check the results.",
-    );
-    setIsValidating(false);
-  };
-
   const startValidation = async () => {
     setIsValidating(true);
     setError(null);
+    setMappingError(null);
+    setStartError(null);
+    setResults(null);
+    setStatusMappings({});
     setMappingSaveSuccess(false);
     try {
       // `run` is fire-and-forget on the server: it flips this step's progress
@@ -154,10 +176,13 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
         `/api/wizards/${wizardId}/dispatch/${step.id}/run`,
         {},
       );
-      await pollForCompletion();
+      await queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}`] });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Validation failed");
-      setIsValidating(false);
+      setStartError(err instanceof Error ? err.message : "Could not confirm validation started");
+      // A lost HTTP response is NOT proof that the server did not start.
+      // Keep polling to discover the authoritative persisted run.
+      const refreshed = await refreshStatus();
+      setIsValidating(refreshed.data?.data?.progress?.[step.id]?.status === "in_progress");
     }
   };
 
@@ -172,7 +197,7 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
     if (mappingsToSave.length === 0) return;
 
     setIsSavingMappings(true);
-    setError(null);
+    setMappingError(null);
     try {
       await apiRequest(
         "POST",
@@ -181,7 +206,7 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
       );
       setMappingSaveSuccess(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save mappings");
+      setMappingError(err instanceof Error ? err.message : "Failed to save mappings");
     } finally {
       setIsSavingMappings(false);
     }
@@ -219,6 +244,39 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
 
   return (
     <div className="space-y-6">
+      {(pollingError || stepReadError) && (
+        <Alert variant="destructive">
+          <AlertTitle>Cannot read validation status</AlertTitle>
+          <AlertDescription>
+            The browser could not reach the server or read this upload. Validation may still be running.
+            Check your connection and sign-in, then refresh status. This is not a validation failure.
+            <Button variant="outline" size="sm" className="ml-3" onClick={() => {
+              void refreshStatus();
+              void queryClient.invalidateQueries({ queryKey: ["/api/wizards", wizardId, "dispatch", step.id, "data"] });
+            }}>Refresh status</Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {startError && (
+        <Alert variant="destructive">
+          <AlertTitle>Could not confirm validation started</AlertTitle>
+          <AlertDescription>{startError} Refresh status before retrying.</AlertDescription>
+        </Alert>
+      )}
+      {mappingError && (
+        <Alert variant="destructive">
+          <AlertTitle>Could not save mappings</AlertTitle>
+          <AlertDescription>
+            {mappingError} Your selected mappings remain available to edit; correct the issue and save again.
+          </AlertDescription>
+        </Alert>
+      )}
+      {stepData?.persistenceProblem && (
+        <Alert variant="destructive">
+          <AlertTitle>Validation status could not be saved</AlertTitle>
+          <AlertDescription>{stepData.persistenceProblem}</AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Validate Data</CardTitle>
@@ -235,6 +293,7 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
                 Ready to validate your data. Click below to start.
               </p>
               <Button
+                disabled={!!pollingError || !!stepReadError || !liveWizard}
                 onClick={startValidation}
                 size="lg"
                 data-testid="button-start-validation"
@@ -249,8 +308,21 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
             <div className="space-y-4">
               <div className="flex items-center space-x-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-sm font-medium">Validating data...</span>
+                 <span className="text-sm font-medium">Validating data... {progress?.percentComplete ?? 0}%</span>
               </div>
+              {stalled && !pollingError && (
+                <Alert>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertTitle>Validation may have stopped</AlertTitle>
+                  <AlertDescription>
+                    No server heartbeat has been saved for two minutes. Work may still be running, or its progress could not be saved.
+                    Refresh status first. Retry will be refused while the server still holds the active validation lease.
+                    <Button className="ml-3" variant="outline" size="sm" onClick={startValidation}>
+                      Retry validation
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
           )}
 
@@ -267,6 +339,7 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold">Validation Results</h3>
                 <Button
+                  disabled={!!pollingError || !!stepReadError}
                   onClick={startValidation}
                   variant="outline"
                   size="sm"

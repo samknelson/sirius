@@ -7,6 +7,7 @@ import { useDashboardContent } from "../useDashboardContent";
 import { getCommStatusLabel } from "@shared/commStatus";
 import { resolveBenefitPeriod, type ResolvedBenefitPeriod, type WorkerCommsCounts, type WorkerCommsDefinition } from "@shared/worker-comms-compliance";
 import { cn } from "@/lib/utils";
+import { formatYmdMonth } from "@shared/utils/date";
 
 interface DashboardComplianceContent {
   definitions: Array<{
@@ -20,8 +21,7 @@ interface DashboardComplianceContent {
 }
 
 function monthLabel(month: string) {
-  const parsed = new Date(`${month}-01T12:00:00`);
-  return Number.isNaN(parsed.getTime()) ? month : parsed.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return formatYmdMonth(`${month}-01`);
 }
 
 function sentRange(definition: WorkerCommsDefinition) {

@@ -7,7 +7,7 @@ import {
   users,
   type EmployerPolicyHistory,
 } from "@shared/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../middleware/logging";
 import { parseYmdParts } from '@shared/utils/date';
 import { sortPolicyHistoryEntries } from './policy-history-order';
@@ -53,6 +53,8 @@ export interface EmployerPolicyHistoryStorage {
    * employer. Read-only; used by the employers list enrichment.
    */
   getCurrentPolicyByEmployer(asOfDate: string): Promise<Array<{ employerId: string; policyId: string; policyName: string | null }>>;
+  /** All history rows (joined with their policy) across every employer, for batch policy resolution. */
+  getAllEmployerPolicyHistory(): Promise<any[]>;
   createEmployerPolicyHistory(data: { employerId: string; date: string; policyId: string; data?: any }): Promise<EmployerPolicyHistory>;
   updateEmployerPolicyHistory(id: string, data: { date?: string; policyId?: string; data?: any }): Promise<EmployerPolicyHistory | undefined>;
   deleteEmployerPolicyHistory(id: string): Promise<boolean>;
@@ -147,6 +149,23 @@ export function createEmployerPolicyHistoryStorage(
           recordedByName: personNameFrom(recordedByFirstName, recordedByLastName, recordedByEmail),
         }),
       );
+    },
+
+    async getAllEmployerPolicyHistory(): Promise<any[]> {
+      const client = getClient();
+      const results = await client
+        .select({
+          id: employerPolicyHistory.id,
+          date: employerPolicyHistory.date,
+          employerId: employerPolicyHistory.employerId,
+          policyId: employerPolicyHistory.policyId,
+          policy: policies,
+        })
+        .from(employerPolicyHistory)
+        .leftJoin(policies, eq(employerPolicyHistory.policyId, policies.id))
+        .orderBy(desc(employerPolicyHistory.date));
+
+      return results;
     },
 
     async createEmployerPolicyHistory(data: { employerId: string; date: string; policyId: string; data?: any }): Promise<EmployerPolicyHistory> {

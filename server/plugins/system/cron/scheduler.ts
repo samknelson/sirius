@@ -11,6 +11,8 @@ import { readConfigurationSnapshot } from "../../../storage/configuration-revisi
 import { isMaintenanceActive } from "../../../services/maintenance-flag";
 import { CronOwnership } from "./ownership";
 import { CronExecutionLock, CronExecutionLost } from "./execution-lock";
+import { assertCronExecutionAllowed, getCronExecutionPolicy } from "./execution-policy";
+import { tryAcquireAppWriteFence } from "../../../services/s1-write-fence";
 
 /**
  * Normalized view of a cron job the scheduler operates on, projected from a
@@ -76,6 +78,22 @@ export class CronScheduler {
 
     if (this.isRunning) {
       logger.warn('Cron scheduler is already running', { service: 'cron-scheduler' });
+      return;
+    }
+
+    const policy = getCronExecutionPolicy();
+    logger.info("Cron execution policy evaluated", {
+      service: "cron-scheduler",
+      allowed: policy.allowed,
+      configuredValue: policy.configuredValue,
+      reason: policy.reason,
+    });
+    if (!policy.allowed) {
+      // Suppressed deployments neither elect an owner nor read configurations.
+      logger.warn("Cron scheduler suppressed for this deployment", {
+        service: "cron-scheduler",
+        reason: policy.reason,
+      });
       return;
     }
 
@@ -183,36 +201,53 @@ export class CronScheduler {
       return;
     }
 
+    // A plugin may derive its effective schedule (and the time zone it must
+    // be evaluated in) from the config's friendly settings, overriding the
+    // stored cron expression. A derivation failure skips just this config.
+    // The stored expression is synced at save time; it is not rewritten here.
+    let schedule = job.schedule;
+    let timezone: string | undefined;
+    const plugin = cronPluginRegistry.get(job.name);
+    if (plugin?.deriveSchedule) {
+      ({ schedule, timezone } = plugin.deriveSchedule(job.settings));
+    }
+
     // Validate cron expression
-    if (!cron.validate(job.schedule)) {
+    if (!cron.validate(schedule)) {
       warnings.push(`${job.name}: invalid cron expression`);
       logger.error("Invalid cron expression; skipping job", {
-        service: "cron-scheduler", jobName: job.name, schedule: job.schedule,
+        service: "cron-scheduler", jobName: job.name, schedule,
       });
       return;
     }
 
-    // Create scheduled task
+    // Create scheduled task (evaluated in the derived time zone when given,
+    // so runs fire at the configured local time regardless of server clock).
     const task = cron.createTask(
-      job.schedule,
+      schedule,
       async () => {
         const authorized = () => this.isRunning && this.ownership.owns(token) &&
           this.scheduledJobs.get(job.configurationId)?.task === task && !isMaintenanceActive();
         // Destroyed timers can already have callbacks queued in the event loop.
         if (!authorized()) return;
         await this.executeJob(job, false, undefined, "live", authorized);
-      }
+      },
+      timezone ? { timezone } : undefined,
     );
 
     logger.info(`Scheduled job: ${job.name}`, {
       service: 'cron-scheduler',
       jobName: job.name,
-      schedule: job.schedule,
+      schedule,
+      ...(timezone ? { timezone } : {}),
     });
     return task;
   }
 
   async executeJob(job: ScheduledCronJob, isManual: boolean, triggeredBy?: string, mode: "live" | "test" = "live", authorized: () => boolean = () => true): Promise<string> {
+    // Repeated at the final shared execution boundary: scheduled callbacks,
+    // manual runs and direct callers all refuse before any side effect.
+    assertCronExecutionAllowed();
     const startedAt = new Date();
     const runDetails = {
       configurationId: job.configurationId,
@@ -222,6 +257,21 @@ export class CronScheduler {
       mode,
       triggeredBy: triggeredBy || null,
     };
+
+    // Taken before the execution lock or any "running" record. The skipped
+    // record is an operational breadcrumb, not a failure: the next normal
+    // schedule remains eligible once the S1 sync releases the fence.
+    const fenceLease = await tryAcquireAppWriteFence();
+    if (!fenceLease) {
+      const run = await storage.jobRuns.create({
+        ...runDetails, status: "skipped", completedAt: new Date(),
+        output: JSON.stringify({ message: "Deferred: S1 sync write fence is active", reason: "s1-sync-deferred" }),
+      });
+      logger.info(`Job deferred by S1 sync: ${job.name}`, {
+        service: "cron-scheduler", jobName: job.name, runId: run.id, isManual, mode,
+      });
+      return run.id;
+    }
 
     let executionLock: CronExecutionLock | null = null;
     let runId: string | undefined;
@@ -386,11 +436,13 @@ export class CronScheduler {
       if (isManual && interrupted) return runId;
       throw error;
     } finally {
-      await executionLock?.close();
+      try { await executionLock?.close(); }
+      finally { await fenceLease.release(); }
     }
   }
 
   async manualRun(configurationId: string, triggeredBy?: string, mode: "live" | "test" = "live"): Promise<string> {
+    assertCronExecutionAllowed();
     const envelope = await storage.pluginConfigs.getWithSubsidiary(configurationId);
     if (!envelope || envelope.config.pluginKind !== "cron") {
       logger.error('Attempted to run non-existent cron job', {

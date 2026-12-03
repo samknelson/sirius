@@ -1,17 +1,13 @@
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
-import {
-  workerHours,
-  employers,
-  optionsEmploymentStatus,
-  type WorkerHours,
-} from "@shared/schema";
+import { workerHours, employers, optionsEmploymentStatus, type WorkerHours } from "@shared/schema";
 import { eq, sql, and, desc, inArray } from "drizzle-orm";
 import type { WorkerEmploymentRow } from "./system/worker-employment-denorm";
 import { type StorageLoggingConfig } from "./middleware/logging";
 import { storageLogger as logger } from "../logger";
 import type { LedgerNotification } from "../plugins/ledger/charge/types";
 import { eventBus, EventType } from "../services/event-bus";
+
 
 /**
  * Stub validator - add validation logic here when needed
@@ -53,7 +49,33 @@ export interface WorkerHoursStorage {
   createWorkerHours(data: { workerId: string; month: number; year: number; day: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean; jobTitle?: string | null }): Promise<WorkerHoursResult>;
   updateWorkerHours(id: string, data: { year?: number; month?: number; day?: number; employerId?: string; employmentStatusId?: string; hours?: number | null; home?: boolean; jobTitle?: string | null }): Promise<WorkerHoursResult | undefined>;
   deleteWorkerHours(id: string): Promise<WorkerHoursDeleteResult>;
-  upsertWorkerHours(data: { workerId: string; month: number; year: number; day?: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean; jobTitle?: string | null }): Promise<WorkerHoursResult>;
+  /**
+   * Upsert one hours row keyed by (worker, employer, year, month, day).
+   * `day` defaults to 1 — the historical single-row-per-month behavior.
+   * Callers that need MULTIPLE rows in the same month (e.g. the BAO FMLA
+   * split writing an Active row and an FMLA row) pass distinct days.
+   *
+   * `options.skipHomeEmployerEvent` — when true, the pre/post
+   * `deriveHomeEmployerId` queries and `emitEmploymentSavedIfChanged` call are
+   * skipped entirely. Safe when the caller knows `home` is not set in `data`
+   * (i.e. a bulk upload that never touches the home flag) — saves 2 DB round-
+   * trips per row with identical ledger/event semantics.
+   */
+  upsertWorkerHours(data: { workerId: string; month: number; year: number; day?: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean; jobTitle?: string | null }, options?: { skipHomeEmployerEvent?: boolean }): Promise<WorkerHoursResult>;
+  /**
+   * Lightweight targeted read: return just the (id, day) pairs for a specific
+   * (worker, employer, year, month). Used by `reconcileMonthRows` as a fast
+   * fallback when the bulk pre-fetch cache is unavailable — avoids loading
+   * the worker's entire hours history across all employers and months.
+   */
+  getWorkerHoursForMonth(workerId: string, employerId: string, year: number, month: number): Promise<Array<{ id: string; day: number }>>;
+  /**
+   * Bulk read for all workers in a given (employer, year, month): returns a
+   * Map<workerId, [{id, day}]>. Used by the BAO upload wizard to pre-load the
+   * full month's existing rows in ONE query before processing begins, so
+   * `reconcileMonthRows` never hits the DB per-worker during the loop.
+   */
+  getWorkerHoursForEmployerMonth(employerId: string, year: number, month: number): Promise<Map<string, Array<{ id: string; day: number }>>>;
   /**
    * All hours rows for one employer + reporting period (year/month). Used by
    * the wizard-cancellation flow to enumerate what a monthly upload wrote.
@@ -79,6 +101,58 @@ export function createWorkerHoursStorage(
         console.error("Failed to trigger scan invalidation for worker", workerId, err);
       });
     }
+  }
+
+  /**
+   * Derive the worker's current home employer from hours history: the first
+   * employer (by employer-id ordering) whose latest hours row is flagged
+   * home — the exact derivation `getCurrentEmployment` uses. Null when no
+   * latest row is flagged home.
+   */
+  async function deriveHomeEmployerId(workerId: string): Promise<string | null> {
+    const client = getClient();
+    const result = await client.execute(sql`
+      SELECT DISTINCT ON (employer_id)
+        employer_id,
+        home
+      FROM worker_hours
+      WHERE worker_id = ${workerId}
+      ORDER BY employer_id, year DESC, month DESC, day DESC
+    `);
+    const rows = result.rows as Array<{ employer_id: string; home: boolean | null }>;
+    return rows.find(r => r.home === true)?.employer_id ?? null;
+  }
+
+  function monthYmd(year: number, month: number): string {
+    return `${year}-${String(month).padStart(2, "0")}-01`;
+  }
+
+  /**
+   * Emit WORKER_EMPLOYMENT_SAVED when a mutation changed the worker's derived
+   * home employer. The home employer determines which policy scans the worker
+   * when they have no active election, so listeners (WMB auto-rescan) react
+   * by re-queueing the worker. Fire-and-forget like HOURS_SAVED; listeners
+   * defer their side effects to after commit.
+   */
+  function emitEmploymentSavedIfChanged(
+    workerId: string,
+    previousHomeEmployerId: string | null,
+    newHomeEmployerId: string | null,
+    effectiveYmd: string | null,
+  ): void {
+    if (previousHomeEmployerId === newHomeEmployerId) return;
+    eventBus.emit(EventType.WORKER_EMPLOYMENT_SAVED, {
+      workerId,
+      previousHomeEmployerId,
+      newHomeEmployerId,
+      effectiveYmd,
+    }).catch(err => {
+      logger.error("Failed to emit WORKER_EMPLOYMENT_SAVED event", {
+        service: "worker-hours-storage",
+        workerId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
   }
 
   const storage: WorkerHoursStorage = {
@@ -383,6 +457,7 @@ export function createWorkerHoursStorage(
     async createWorkerHours(data: { workerId: string; month: number; year: number; day: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean }): Promise<WorkerHoursResult> {
       validate.validateOrThrow(data);
       const client = getClient();
+      const preHomeEmployerId = await deriveHomeEmployerId(data.workerId);
       const [savedHours] = await client
         .insert(workerHours)
         .values(data)
@@ -429,6 +504,15 @@ export function createWorkerHoursStorage(
         }
       }
 
+      if (savedHours) {
+        emitEmploymentSavedIfChanged(
+          savedHours.workerId,
+          preHomeEmployerId,
+          await deriveHomeEmployerId(savedHours.workerId),
+          monthYmd(savedHours.year, savedHours.month),
+        );
+      }
+
       await notifyWorkerDataChanged(savedHours.workerId);
       return { data: savedHours, notifications };
     },
@@ -436,6 +520,13 @@ export function createWorkerHoursStorage(
     async updateWorkerHours(id: string, data: { year?: number; month?: number; day?: number; employerId?: string; employmentStatusId?: string; hours?: number | null; home?: boolean }): Promise<WorkerHoursResult | undefined> {
       validate.validateOrThrow(data);
       const client = getClient();
+      // Pre-state for home-employer change detection: the row's worker and
+      // month before the update, plus the worker's derived home employer.
+      const [before] = await client
+        .select({ workerId: workerHours.workerId, year: workerHours.year, month: workerHours.month })
+        .from(workerHours)
+        .where(eq(workerHours.id, id));
+      const preHomeEmployerId = before ? await deriveHomeEmployerId(before.workerId) : null;
       const [updated] = await client
         .update(workerHours)
         .set(data)
@@ -485,12 +576,32 @@ export function createWorkerHoursStorage(
         });
       }
 
+      // Home-employer change detection: the effective date is the earlier of
+      // the row's old and new months, so listeners rescan every affected period.
+      {
+        const oldYmd = before ? monthYmd(before.year, before.month) : null;
+        const newYmd = monthYmd(updated.year, updated.month);
+        emitEmploymentSavedIfChanged(
+          updated.workerId,
+          preHomeEmployerId,
+          await deriveHomeEmployerId(updated.workerId),
+          oldYmd && oldYmd < newYmd ? oldYmd : newYmd,
+        );
+      }
+
       await notifyWorkerDataChanged(updated.workerId);
       return { data: updated, notifications };
     },
 
     async deleteWorkerHours(id: string): Promise<WorkerHoursDeleteResult> {
       const client = getClient();
+      // Pre-state for home-employer change detection: derive the worker's
+      // home employer before the row disappears.
+      const [before] = await client
+        .select({ workerId: workerHours.workerId })
+        .from(workerHours)
+        .where(eq(workerHours.id, id));
+      const preHomeEmployerId = before ? await deriveHomeEmployerId(before.workerId) : null;
       const result = await client
         .delete(workerHours)
         .where(eq(workerHours.id, id))
@@ -536,14 +647,29 @@ export function createWorkerHoursStorage(
             error: error instanceof Error ? error.message : String(error),
           });
         }
+        emitEmploymentSavedIfChanged(
+          deleted.workerId,
+          preHomeEmployerId,
+          await deriveHomeEmployerId(deleted.workerId),
+          monthYmd(deleted.year, deleted.month),
+        );
+
         await notifyWorkerDataChanged(deleted.workerId);
       }
       
       return { success: result.length > 0, notifications };
     },
 
-    async upsertWorkerHours(data: { workerId: string; month: number; year: number; day?: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean; jobTitle?: string | null }): Promise<WorkerHoursResult> {
+    async upsertWorkerHours(data: { workerId: string; month: number; year: number; day?: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean; jobTitle?: string | null }, options?: { skipHomeEmployerEvent?: boolean }): Promise<WorkerHoursResult> {
       const client = getClient();
+      // Skip the pre/post home-employer derivation when the caller guarantees
+      // that `home` is not being changed by this upsert (bulk uploads that
+      // never touch the home flag). The two DISTINCT ON queries are O(worker
+      // history) and amount to 2× the row count in DB round-trips for a run
+      // that never triggers `emitEmploymentSavedIfChanged` anyway.
+      const preHomeEmployerId = options?.skipHomeEmployerEvent
+        ? null
+        : await deriveHomeEmployerId(data.workerId);
       const setFields: Record<string, unknown> = {
         employmentStatusId: data.employmentStatusId,
         hours: data.hours,
@@ -606,6 +732,15 @@ export function createWorkerHoursStorage(
         }
       }
 
+      if (savedHours && !options?.skipHomeEmployerEvent) {
+        emitEmploymentSavedIfChanged(
+          savedHours.workerId,
+          preHomeEmployerId,
+          await deriveHomeEmployerId(savedHours.workerId),
+          monthYmd(savedHours.year, savedHours.month),
+        );
+      }
+
       await notifyWorkerDataChanged(savedHours.workerId);
       return { data: savedHours, notifications };
     },
@@ -627,6 +762,40 @@ export function createWorkerHoursStorage(
           ),
         );
       return rows as Array<{ id: string; workerId: string; hours: string | null }>;
+    },
+
+    async getWorkerHoursForMonth(workerId: string, employerId: string, year: number, month: number): Promise<Array<{ id: string; day: number }>> {
+      const client = getClient();
+      const result = await client.execute(sql`
+        SELECT id, day
+        FROM worker_hours
+        WHERE worker_id = ${workerId}
+          AND employer_id = ${employerId}
+          AND year = ${year}
+          AND month = ${month}
+      `);
+      return (result.rows as Array<{ id: string; day: number }>).map(r => ({ id: r.id, day: r.day }));
+    },
+
+    async getWorkerHoursForEmployerMonth(employerId: string, year: number, month: number): Promise<Map<string, Array<{ id: string; day: number }>>> {
+      const client = getClient();
+      const result = await client.execute(sql`
+        SELECT worker_id, id, day
+        FROM worker_hours
+        WHERE employer_id = ${employerId}
+          AND year = ${year}
+          AND month = ${month}
+      `);
+      const byWorker = new Map<string, Array<{ id: string; day: number }>>();
+      for (const row of result.rows as Array<{ worker_id: string; id: string; day: number }>) {
+        const existing = byWorker.get(row.worker_id);
+        if (existing) {
+          existing.push({ id: row.id, day: row.day });
+        } else {
+          byWorker.set(row.worker_id, [{ id: row.id, day: row.day }]);
+        }
+      }
+      return byWorker;
     },
 
     async getDistinctWorkerIdsByStatusAndMonths(
@@ -818,7 +987,7 @@ export const workerHoursLoggingConfig: StorageLoggingConfig<WorkerHoursStorage> 
               eq(workerHours.employerId, args[0].employerId),
               eq(workerHours.year, args[0].year),
               eq(workerHours.month, args[0].month),
-              eq(workerHours.day, 1)
+              eq(workerHours.day, args[0].day ?? 1)
             )
           );
         

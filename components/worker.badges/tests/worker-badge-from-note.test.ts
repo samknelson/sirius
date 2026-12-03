@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
     denorm: {
       deleteByEntityIdsForConfig: vi.fn(), upsertStatus: vi.fn(),
       clearForConfig: vi.fn(), insertStaleBatch: vi.fn(), getStaleBatchForConfig: vi.fn(),
+      claimStaleForEntity: vi.fn(), claimStaleBatchForConfig: vi.fn(),
+      markComputedIfGeneration: vi.fn(), markErrorIfGeneration: vi.fn(),
+      releaseClaimIfGeneration: vi.fn(),
     },
     workerBadgesDenorm: {
       getQualifyingNote: vi.fn(), validateNoteRule: vi.fn(), insertGrant: vi.fn(),
@@ -127,16 +130,52 @@ beforeEach(() => {
     remove(id, [...state.statuses.values()].filter(s => s.configId === id).map(s => s.entityId)));
   state.storage.denorm.upsertStatus.mockImplementation(async row => {
     const key = `${row.configId}:${row.entityId}`;
-    const value = { id: state.statuses.get(key)?.id ?? `status-${++state.nextId}`, ...row };
+    const value = { id: state.statuses.get(key)?.id ?? `status-${++state.nextId}`,
+      generation: state.statuses.get(key)?.generation ?? 1,
+      claimToken: null, claimAt: null, ...row };
     state.statuses.set(key, value);
     return value;
   });
   state.storage.denorm.insertStaleBatch.mockImplementation(async rows => {
-    for (const row of rows) await state.storage.denorm.upsertStatus({ ...row, status: "stale" });
+    for (const row of rows) {
+      const old = state.statuses.get(`${row.configId}:${row.entityId}`);
+      await state.storage.denorm.upsertStatus({
+        ...row, status: "stale", generation: old ? old.generation + 1 : 1,
+      });
+    }
     return rows.length;
   });
   state.storage.denorm.getStaleBatchForConfig.mockImplementation(async (id, limit) =>
     [...state.statuses.values()].filter(s => s.configId === id && s.status === "stale").slice(0, limit));
+  state.storage.denorm.claimStaleForEntity.mockImplementation(async (input, claimToken) => {
+    const key = `${input.configId}:${input.entityId}`;
+    const row = state.statuses.get(key);
+    if (!row || row.status !== "stale" || row.claimToken) return undefined;
+    const claimed = { ...row, claimToken, claimAt: new Date() };
+    state.statuses.set(key, claimed);
+    return claimed;
+  });
+  state.storage.denorm.claimStaleBatchForConfig.mockImplementation(async (id, limit, claimToken) => {
+    const rows = await state.storage.denorm.getStaleBatchForConfig(id, limit);
+    const claimed = await Promise.all(rows.map((row: any) =>
+      state.storage.denorm.claimStaleForEntity(row, claimToken)));
+    return claimed.filter(Boolean);
+  });
+  state.storage.denorm.markComputedIfGeneration.mockImplementation(async (input, generation, claimToken) => {
+    const row = state.statuses.get(`${input.configId}:${input.entityId}`);
+    if (!row || row.status !== "stale" || row.generation !== generation || row.claimToken !== claimToken) return undefined;
+    return state.storage.denorm.upsertStatus({ ...input, status: "ok", generation });
+  });
+  state.storage.denorm.releaseClaimIfGeneration.mockImplementation(async (input, generation, claimToken) => {
+    const row = state.statuses.get(`${input.configId}:${input.entityId}`);
+    if (!row || row.generation !== generation || row.claimToken !== claimToken) return undefined;
+    return state.storage.denorm.upsertStatus({ ...row, claimToken: null, claimAt: null });
+  });
+  state.storage.denorm.markErrorIfGeneration.mockImplementation(async (input, generation, claimToken, message) => {
+    const row = state.statuses.get(`${input.configId}:${input.entityId}`);
+    if (!row || row.status !== "stale" || row.generation !== generation || row.claimToken !== claimToken) return undefined;
+    return state.storage.denorm.upsertStatus({ ...input, status: "error", generation, message });
+  });
   state.storage.workerBadgesDenorm.validateNoteRule.mockResolvedValue([]);
   state.storage.workerBadgesDenorm.getQualifyingNote.mockImplementation(async (id, rule) =>
     qualifies(state.notes.get(id), rule) ? state.notes.get(id) : undefined);
@@ -233,7 +272,9 @@ describe("note-owned badge rule and shared denorm lifecycle", () => {
     state.notes.set("b", source("b", "another-type"));
     await emit(EventType.ENTITY_NOTE_SAVE_AFTER, { noteId: "b" });
     expect(state.awards.has("worker:another-badge")).toBe(true);
-    expect(state.statuses.has("disabled:b")).toBe(false);
+    // A disabled rule is paused, not forgotten: retain the invalidation for
+    // the sweep that runs after it is enabled.
+    expect(state.statuses.get("disabled:b")?.status).toBe("stale");
     await backfillAllDenorm({ pluginId: plugin.metadata.id });
     await recomputeStaleDenorm({ pluginId: plugin.metadata.id });
     expect([...state.awards.keys()].sort()).toEqual(["worker:another-badge", "worker:badge"]);
@@ -266,9 +307,65 @@ describe("note-owned badge rule and shared denorm lifecycle", () => {
   });
   it("preserves existing plugins' in-place semantics, including null payloads", async () => {
     const legacy = { ...plugin, beforeApply: undefined, replaceOnCompute: undefined, write: vi.fn() };
-    await applyComputed(legacy, "legacy-rule", "entity", null);
+    await state.storage.denorm.insertStaleBatch([{ configId: "legacy-rule", entityId: "entity" }]);
+    const claim = await state.storage.denorm.claimStaleForEntity({ configId: "legacy-rule", entityId: "entity" }, "legacy-claim");
+    await applyComputed(legacy, "legacy-rule", "entity", null, claim.generation, claim.claimToken);
     expect(state.storage.denorm.deleteByEntityIdsForConfig).not.toHaveBeenCalled();
     expect(legacy.write).toHaveBeenCalledWith("entity", null, expect.any(String));
+  });
+  it("fences a superseded compute before replacement deletes or snapshots run", async () => {
+    const replacing = { ...plugin, replaceOnCompute: true, beforeApply: vi.fn(), write: vi.fn() };
+    const input = { configId: "rule", entityId: "note", entityType: plugin.entityType };
+    await state.storage.denorm.insertStaleBatch([input]);
+    const observed = await state.storage.denorm.claimStaleForEntity(input, "older-claim");
+    await state.storage.denorm.insertStaleBatch([input]);
+    expect(await applyComputed(replacing, "rule", "note", null,
+      observed.generation, observed.claimToken)).toBe(false);
+    expect(state.storage.denorm.deleteByEntityIdsForConfig).not.toHaveBeenCalled();
+    expect(replacing.beforeApply).not.toHaveBeenCalled();
+    expect(replacing.write).not.toHaveBeenCalled();
+    expect(state.statuses.get("rule:note")).toMatchObject({
+      status: "stale", generation: observed.generation + 1, claimToken: null,
+    });
+  });
+  it("does not let a pre-replacement claim overwrite a reinserted status", async () => {
+    const replacing = { ...plugin, replaceOnCompute: true, beforeApply: vi.fn(), write: vi.fn() };
+    const input = { configId: "rule", entityId: "note", entityType: plugin.entityType };
+    await state.storage.denorm.insertStaleBatch([input]);
+    const observed = await state.storage.denorm.claimStaleForEntity(input, "old-row-claim");
+    const oldId = observed.id;
+    expect(await applyComputed(replacing, "rule", "note", {} as any,
+      observed.generation, observed.claimToken)).toBe(true);
+    expect(state.statuses.get("rule:note").id).not.toBe(oldId);
+    await state.storage.denorm.insertStaleBatch([input]);
+    const next = await state.storage.denorm.claimStaleForEntity(input, "new-row-claim");
+    replacing.beforeApply.mockClear();
+    replacing.write.mockClear();
+    expect(await applyComputed(replacing, "rule", "note", null,
+      observed.generation, observed.claimToken)).toBe(false);
+    expect(state.statuses.get("rule:note")).toMatchObject({
+      id: next.id, status: "stale", claimToken: next.claimToken,
+    });
+    expect(replacing.beforeApply).not.toHaveBeenCalled();
+    expect(replacing.write).not.toHaveBeenCalled();
+  });
+  it("snapshots before cascading replacement and deletes null replacement payloads", async () => {
+    const input = { configId: "rule", entityId: "note", entityType: plugin.entityType };
+    await state.storage.denorm.insertStaleBatch([input]);
+    const observed = await state.storage.denorm.claimStaleForEntity(input, "remove-claim");
+    const replacing = {
+      ...plugin, replaceOnCompute: true,
+      beforeApply: vi.fn(async () => {
+        expect(state.statuses.get("rule:note").id).toBe(observed.id);
+        return { existingId: observed.id };
+      }),
+      write: vi.fn(),
+    };
+    expect(await applyComputed(replacing, "rule", "note", null,
+      observed.generation, observed.claimToken)).toBe(true);
+    expect(replacing.beforeApply).toHaveBeenCalledOnce();
+    expect(state.statuses.has("rule:note")).toBe(false);
+    expect(replacing.write).not.toHaveBeenCalled();
   });
   it("shares each sweep's existing per-plugin limit across configurations", async () => {
     state.configs.push(config("another", "another-type", "another-badge"));

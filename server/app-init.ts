@@ -51,7 +51,7 @@ import { setMetadataComponentGate } from "./storage/entity-metadata-component-ga
 
 // Side-effect imports: trigger plugin / provider / access-policy registration.
 import "./plugins/ledger/charge";
-import { registerWmbChargePluginListener } from "./plugins/ledger/charge";
+import { registerWmbChargePluginListener, registerCobraElectionChargeListener } from "./plugins/ledger/charge";
 import "./plugins/wc-vendors";
 import "./plugins/trust/eligibility";
 
@@ -69,9 +69,18 @@ import { initializeWizardPluginSystem } from "./plugins/wizards";
 import { initializeMenuPluginSystem } from "./plugins/menu";
 import { initializeTokenPluginSystem } from "./plugins/tokens";
 import { initDispatchNotifications } from "./services/dispatch/notifications";
+import { initWmbAutoRescan } from "./services/wmb-auto-rescan";
+import { initBaoCobraAutoCase } from "./services/bao-cobra-auto-case";
+import { initBaoCobraLifecycle } from "./services/bao-cobra-lifecycle";
+import { initBaoDpAutoRescan } from "./services/bao-dp-auto-rescan";
+import { initDcGrantReconciliation } from "./services/sitespecific/bao/dc-grant";
 import "@shared/access-policies/loader";
 import { registerEntityAccessModule } from "./modules/entity-access";
 import { isComponentEnabled } from "./modules/components";
+import {
+  createS1WriteFenceMiddleware,
+  installS1WriteFenceHandlerTracking,
+} from "./middleware/s1-write-fence";
 import {
   closeCatalogRegistration,
   setCatalogComponentSource,
@@ -98,6 +107,9 @@ export { redactSensitiveData } from "./utils/response-redaction";
  * requests that arrive during startup are parsed/logged consistently.
  */
 function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void {
+  // Fence before body parsing so a wet sync rejects large mutating requests
+  // without spending time or memory decoding payloads that cannot be handled.
+  app.use(createS1WriteFenceMiddleware());
   // Before the parsers, deliberately: while the site is in maintenance mode
   // every web service call is refused outright, and a malformed or oversized
   // body must not be answered "your request is bad" when the real answer is
@@ -110,7 +122,16 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
   app.use(observeSamlCallback);
   app.use(captureHttpPrivacy);
   app.use(createBrowserRequestProtection(getMountedSamlCallbackPath));
-  app.use(express.json({ limit: '50mb', verify: captureCallbackBody }));
+  app.use(express.json({
+    limit: '50mb',
+    verify: (req, res, buffer) => {
+      captureCallbackBody(req as Request, res, buffer);
+      // Payment gateway webhooks verify signatures over the exact bytes.
+      if (/^\/api\/ledger\/payment-gateways\/[^/]+\/webhook(?:\?|$)/.test((req as Request).originalUrl)) {
+        (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.from(buffer);
+      }
+    },
+  }));
   app.use(express.urlencoded({ extended: false, limit: '50mb' }));
   app.use(refuseCallbackParseError);
 
@@ -163,6 +184,9 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
           }
         }
 
+        // PII triage (accepted): request meta may include the client IP.
+        // IPs are retained in request logs for abuse investigation and
+        // security auditing; response bodies are redacted above.
         if (res.statusCode >= 500) {
           logger.error(logMessage, meta);
         } else if (res.statusCode >= 400) {
@@ -220,15 +244,28 @@ export async function bootstrapApp(
       const stored = await peekEnvOverride("TZ");
       if (stored) applied = applySystemTimeZone(() => stored);
     }
-    logger.info(
-      applied.configured
-        ? `System time zone: ${applied.zone}`
-        : `System time zone: ${applied.zone} (TZ unset — using the container default)`,
-      { source: "startup", timeZone: applied.zone, configured: applied.configured },
-    );
+    // Name the SOURCE, not just the zone: the S1→S2 cutover checklist
+    // (scripts/s1-migration/RUNBOOK.md §1 "Time zone pin", §12 step 0) accepts
+    // a deployment-supplied TZ as evidence and rejects the other two, so this
+    // one line has to be enough to tick or fail the item from a log alone.
+    const provenance =
+      applied.source === "environment"
+        ? "from TZ in the environment"
+        : applied.source === "override"
+          ? "from the in-app ENV_TZ override — the deployment sets no TZ"
+          : "TZ unset — using the container default";
+    logger.info(`System time zone: ${applied.zone} (${provenance})`, {
+      source: "startup",
+      timeZone: applied.zone,
+      configured: applied.configured,
+      timeZoneSource: applied.source,
+    });
   }
 
   installBaseMiddleware(app, roles);
+  // Express 4 does not await async route handlers. Track their returned
+  // promises so an aborted mutation retains its fence until handler work ends.
+  installS1WriteFenceHandlerTracking(app);
   logger.info(`Service roles resolved: ${roles.ids.join(", ")}`, {
     source: "startup",
     serviceRoles: roles.ids,
@@ -299,6 +336,13 @@ export async function bootstrapApp(
   // failure alike, and under BRINGUP_REPORT_ONLY=1 it reports and stops
   // without writing anything. See `server/services/boot/bringup.ts`.
   await runSchemaBringUp();
+
+  // Empty-DB bootstrap stamps migrations as applied. Non-Drizzle invariants
+  // must also be installed on that path, before routes/crons can write.
+  {
+    const { installLedgerIdentityProtection } = await import("./storage/ledger/identity-protection");
+    await installLedgerIdentityProtection();
+  }
 
   // Arm maintenance-mode enforcement (connection-level read-only lock while
   // system_mode = "maintenance"). Armed ONLY here — standalone scripts that
@@ -390,8 +434,10 @@ export async function bootstrapApp(
   await initializeDispatchEligSystem();
   logger.info("Dispatch eligibility system initialized", { source: "startup" });
 
-  // Initialize the worker-ban plugin framework (kind + built-in plugins),
-  // seed the default "Dispatch" ban type and migrate legacy dispatch bans.
+  // Initialize the worker-ban plugin framework before its best-effort legacy
+  // cleanup. The literal `dispatch` remains an enforced type if live schema,
+  // data, or a trigger prevents conversion; cleanup diagnostics name the
+  // blocker but an optional conversion cannot take the application offline.
   {
     const { initializeWorkerBanSystem, seedWorkerBanTypes } = await import(
       "./plugins/worker-bans"
@@ -515,6 +561,23 @@ export async function bootstrapApp(
   initDispatchNotifications();
   logger.info("Dispatch notifications initialized", { source: "startup" });
 
+  // Initialize automatic WMB rescans on worker data changes
+  initWmbAutoRescan();
+  logger.info("WMB auto-rescan initialized", { source: "startup" });
+
+  // Initialize automatic COBRA case creation/closing (BAO component)
+  initBaoCobraAutoCase();
+  initBaoCobraLifecycle();
+  logger.info("BAO COBRA auto-case initialized", { source: "startup" });
+
+  // Initialize DP one-month-ahead rescans on DP payments / election changes
+  initBaoDpAutoRescan();
+  logger.info("BAO DP auto-rescan initialized", { source: "startup" });
+
+  // Reconcile granted Disability Credit hours downward as employer reporting arrives
+  initDcGrantReconciliation();
+  logger.info("BAO DC grant reconciliation initialized", { source: "startup" });
+
   // Register charge plugin event listeners.
   // WMB charges are fully event-driven: trust.wmb storage emits WMB_SAVED and
   // this listener runs the WMB charge plugins. Only the WMB listener is enabled
@@ -522,6 +585,11 @@ export async function bootstrapApp(
   // directly from their own write paths, so registering the full
   // registerChargePluginListeners() would double-charge them.
   registerWmbChargePluginListener();
+
+  // COBRA election-saved fast path: bill (or reverse) a worker's COBRA
+  // premiums immediately when a COBRA election is saved, instead of waiting
+  // for the nightly COBRA billing cron. Idempotent alongside the cron.
+  registerCobraElectionChargeListener();
 
   // Register cron plugins (kind + adapter + self-registering plugin imports)
   initializeCronPluginSystem();
@@ -540,6 +608,13 @@ export async function bootstrapApp(
   // Register denorm plugins (kind + adapter + self-registering plugin imports)
   initializeDenormPluginSystem();
   logger.info("Denorm plugins registered", { source: "startup" });
+
+  // Register worker-list plugins (kind + adapter + self-registering plugin imports)
+  {
+    const { initializeWorkerListPluginSystem } = await import("./plugins/worker-list");
+    initializeWorkerListPluginSystem();
+  }
+  logger.info("Worker-list plugins registered", { source: "startup" });
 
   // Register data-retention plugins (kind + adapter + self-registering plugin imports)
   initializeDataRetentionPluginSystem();
@@ -637,7 +712,14 @@ export async function bootstrapApp(
 
     await runOrDeferStartupOperation("cron-scheduler-start", async () => {
       await cronScheduler.start();
-      logger.info("Cron scheduler started", { source: "startup" });
+      const { getCronExecutionPolicy } = await import("./plugins/system/cron/execution-policy");
+      const policy = getCronExecutionPolicy();
+      logger.info(policy.allowed ? "Cron scheduler started" : "Cron scheduler suppressed", {
+        source: "startup",
+        cronExecutionAllowed: policy.allowed,
+        cronExecutionConfiguration: policy.configuredValue,
+        reason: policy.reason,
+      });
     });
   }
 
@@ -677,7 +759,9 @@ export async function bootstrapApp(
       return;
     }
 
-    res.status(status).json({ message });
+    // Includes body/session parser failures before presentation admission.
+    // Do not echo submitted identity data or store errors into the browser.
+    res.status(status).json({ message: "Request could not be completed." });
   });
 }
 

@@ -2,9 +2,27 @@ import { sql, relations } from "drizzle-orm";
 import { foreignKey, pgTable, pgEnum, text, varchar, boolean, timestamp, date, primaryKey, jsonb, doublePrecision, integer, unique, serial, bigserial, bigint, index, uniqueIndex, numeric, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { onlinePaymentSettingsSchema } from "./ledger/online-payments";
 import { isValidYmd, type Ymd } from "./utils/date";
 export { processes, type ProcessRecord } from "./schema/system/processes-schema";
 export { semaphores } from "./schema/system/semaphores-schema";
+
+export {
+  DEFAULT_ONLINE_PAYMENT_SETTINGS,
+  ONLINE_LEDGER_PAYMENT_TYPE_IDS,
+  ONLINE_PAYMENT_AUTHORIZATION_VARIABLE,
+  ONLINE_PAYMENT_METHOD_TYPES,
+  ONLINE_PAYMENT_PAYER_TYPES,
+  ledgerPaymentTypeIdForProviderMethod,
+  onlinePaymentAuthorizationTextsSchema,
+  onlinePaymentMethodTypeSchema,
+  onlinePaymentPayerTypeSchema,
+  onlinePaymentSettingsSchema,
+  type OnlinePaymentAuthorizationTexts,
+  type OnlinePaymentMethodType,
+  type OnlinePaymentPayerType,
+  type OnlinePaymentSettings,
+} from "./ledger/online-payments";
 
 export {
   optionsDispatchJobType,
@@ -252,16 +270,23 @@ export const contacts = pgTable("contacts", {
   genderCalc: text("gender_calc"),
 }, (table) => [
   uniqueIndex("contacts_email_normalized_unique").on(sql`lower(nullif(btrim(${table.email}), ''::text))`),
+  index("contacts_worker_export_family_given_idx").on(table.family, table.given),
+  index("contacts_worker_export_given_family_idx").on(table.given, table.family),
 ]);
 
 export const workers = pgTable("workers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  siriusId: serial("sirius_id").notNull().unique(),
+  // The policy-aware database default returns NULL while S1/external is
+  // authoritative.  It only advances the retained serial sequence after the
+  // administrator deliberately enables the S2 allocation authority.
+  siriusId: varchar("sirius_id").default(sql`worker_sirius_id_default()`).unique(),
   contactId: varchar("contact_id").notNull().references(() => contacts.id, { onDelete: 'cascade' }),
   ssn: text("ssn").unique(),
   bargainingUnitId: varchar("bargaining_unit_id").references(() => bargainingUnits.id, { onDelete: 'set null' }),
   data: jsonb("data"),
-});
+}, (table) => [
+  index("workers_contact_id_idx").on(table.contactId),
+]);
 
 // Worker ban types — admin-configurable options rows. Each row names a ban
 // type and selects (in data.pluginIds) which registered worker-ban plugins
@@ -396,6 +421,10 @@ export const employerContacts = pgTable("employer_contacts", {
   employerId: varchar("employer_id").notNull().references(() => employers.id, { onDelete: 'cascade' }),
   contactId: varchar("contact_id").notNull().references(() => contacts.id, { onDelete: 'cascade' }),
   contactTypeId: varchar("contact_type_id"),
+  // Relationship-specific job position (free text, e.g. "Director of Human
+  // Resources"). Lives on the association, not the person: one contact can
+  // hold a different position at each employer.
+  position: text("position"),
 }, (table) => [
   foreignKey({
     name: "employer_contacts_contact_type_id_options_employer_contact_type",
@@ -439,6 +468,9 @@ export const trustProviderContacts = pgTable("trust_provider_contacts", {
   providerId: varchar("provider_id").notNull().references(() => trustProviders.id, { onDelete: 'cascade' }),
   contactId: varchar("contact_id").notNull().references(() => contacts.id, { onDelete: 'cascade' }),
   contactTypeId: varchar("contact_type_id"),
+  // Relationship-specific job position, same semantics as
+  // employer_contacts.position.
+  position: text("position"),
 }, (table) => [
   foreignKey({
     name: "trust_provider_contacts_contact_type_id_options_trust_provider_",
@@ -452,8 +484,16 @@ export const trustBenefits = pgTable("trust_benefits", {
   siriusId: varchar("sirius_id").unique(),
   name: text("name").notNull(),
   benefitType: varchar("benefit_type").references(() => optionsTrustBenefitType.id, { onDelete: 'set null' }),
+  colorOptionId: varchar("color_option_id").references(() => optionsColor.id, { onDelete: "restrict" }),
+  showOnWorkerList: boolean("show_on_worker_list").default(true).notNull(),
   isActive: boolean("is_active").default(true).notNull(),
   description: text("description"),
+  /**
+   * Optional link to the trust provider that underwrites this benefit.
+   * Used by provider premium accounting (e.g. the BAO premium charge
+   * plugin) to know which provider account to post premiums to.
+   */
+  providerId: varchar("provider_id").references(() => trustProviders.id, { onDelete: 'set null' }),
 });
 
 export const trustWmb = pgTable("trust_wmb", {
@@ -463,6 +503,15 @@ export const trustWmb = pgTable("trust_wmb", {
   workerId: varchar("worker_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
   employerId: varchar("employer_id").notNull().references(() => employers.id, { onDelete: 'cascade' }),
   benefitId: varchar("benefit_id").notNull().references(() => trustBenefits.id, { onDelete: 'cascade' }),
+  // Which worker_relations row sourced this benefit. NULL = the worker's own
+  // benefit (subscriber); set = the benefit came through a relationship
+  // (dependent coverage via the subscriber's election). Declared WITHOUT a
+  // drizzle-level .references() on purpose: worker_relations is owned by the
+  // optional worker.relations component (may be absent from a deployment),
+  // and importing its schema here would create a module cycle. The DB-level
+  // FK (ON DELETE SET NULL) is added conditionally by core migration 1116
+  // when the table exists; the startup drift gate does not compare FKs.
+  sourceRelationId: varchar("source_relation_id"),
 }, (table) => ({
   // Declared in TABLE-column order (month, year, worker, employer, benefit)
   // with an explicit name, on purpose. drizzle-kit push's diff is
@@ -475,13 +524,18 @@ export const trustWmb = pgTable("trust_wmb", {
   // drift gate compares column SETS (order-insensitive), so both orders are
   // accepted and no migration is needed. Do not "fix" this order back.
   uniqueWorkerEmployerBenefitMonthYear: unique("trust_wmb_worker_id_employer_id_benefit_id_month_year_unique").on(table.month, table.year, table.workerId, table.employerId, table.benefitId),
+  coverageReadiness: index("trust_wmb_benefit_calendar_worker_idx").on(table.benefitId, table.year, table.month, table.workerId),
 }));
 
-// WMB Scan Status - tracks scan status per month/year
+// WMB Scan Status - tracks scan runs. Multiple runs may coexist for the same
+// month/year (e.g. a full run plus a later employer-scoped run); each run
+// carries a scope (all workers, or one employer).
 export const trustWmbScanStatus = pgTable("trust_wmb_scan_status", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   month: integer("month").notNull(),
   year: integer("year").notNull(),
+  scopeType: varchar("scope_type").notNull().default("all"), // all, employer
+  scopeEmployerId: varchar("scope_employer_id").references(() => employers.id, { onDelete: 'cascade' }),
   status: varchar("status").notNull().default("queued"), // queued, running, completed, failed, stale
   totalQueued: integer("total_queued").notNull().default(0),
   processedSuccess: integer("processed_success").notNull().default(0),
@@ -493,9 +547,7 @@ export const trustWmbScanStatus = pgTable("trust_wmb_scan_status", {
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
   lastError: text("last_error"),
-}, (table) => ({
-  uniqueMonthYear: unique().on(table.month, table.year),
-}));
+});
 
 // WMB Scan Queue - tracks individual worker scan jobs
 export const trustWmbScanQueue = pgTable("trust_wmb_scan_queue", {
@@ -513,10 +565,19 @@ export const trustWmbScanQueue = pgTable("trust_wmb_scan_queue", {
   attempts: integer("attempts").notNull().default(0),
   lastError: text("last_error"),
 }, (table) => ({
-  // Declared in TABLE-column order with an explicit name (see trust_wmb's
-  // constraint comment): drizzle-kit push introspects constraint columns in
-  // table order, so any other declared order false-positives on db-push runs.
-  uniqueWorkerYearMonth: unique("trust_wmb_scan_queue_worker_id_year_month_unique").on(table.workerId, table.month, table.year),
+  // A worker appears at most once per scan run; the same worker/month can
+  // exist across multiple runs (full run + employer-scoped run).
+  uniqueStatusWorker: unique().on(table.statusId, table.workerId),
+  // Worker reads must not scan every run; keep the claim/remaining-run
+  // indexes small by excluding terminal history (task 612).
+  workerIdx: index("trust_wmb_scan_queue_worker_idx").on(table.workerId),
+  dependentResultIdx: index("trust_wmb_scan_queue_dependent_result_idx")
+    .using("gin", sql`(${table.resultSummary} -> 'people'::text)`),
+  pendingClaimIdx: index("trust_wmb_scan_queue_pending_claim_idx")
+    .on(table.scheduledFor.asc().nullsLast(), table.id.asc())
+    .where(sql`(status)::text = 'pending'::text`),
+  activeRunIdx: index("trust_wmb_scan_queue_active_run_idx").on(table.statusId)
+    .where(sql`(status)::text = ANY (ARRAY['pending'::text, 'processing'::text])`),
 }));
 
 /** Infrastructure state, not a user-maintained record or audit/provenance entity. */
@@ -557,15 +618,30 @@ export const optionsTrustBenefitType = pgTable("options_trust_benefit_type", {
   data: jsonb("data"),
 });
 
+export const optionsColor = pgTable("options_color", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  color: varchar("color").notNull(),
+  description: text("description"),
+  sequence: integer("sequence").notNull().default(0),
+  data: jsonb("data"),
+}, (table) => [
+  unique("options_color_color_unique").on(table.color),
+  check("options_color_color_format_check", sql`${table.color} ~ '^#[0-9A-Fa-f]{6}$'`),
+]);
+
 export const optionsLedgerPaymentType = pgTable("options_ledger_payment_type", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
   currencyCode: varchar("currency_code", { length: 10 }).notNull().default("USD"),
   category: varchar("category", { length: 20 }).notNull().default("financial").$type<"financial" | "adjustment">(),
+  direction: varchar("direction", { length: 6 }).notNull().default("credit").$type<"charge" | "credit">(),
   sequence: integer("sequence").notNull().default(0),
   data: jsonb("data"),
-});
+}, (table) => [
+  check("options_ledger_payment_type_direction_check", sql`${table.direction} IN ('charge', 'credit')`),
+]);
 
 export const optionsEmployerContactType = pgTable("options_employer_contact_type", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -745,6 +821,7 @@ export const contactPostal = pgTable("contact_postal", {
   contactId: varchar("contact_id").notNull().references(() => contacts.id, { onDelete: 'cascade' }),
   friendlyName: text("friendly_name"),
   street: text("street").notNull(),
+  street2: text("street2"),
   city: text("city").notNull(),
   state: text("state").notNull(),
   postalCode: text("postal_code").notNull(),
@@ -792,6 +869,8 @@ export const ledgerPaymentMethods = pgTable("ledger_paymentmethods", {
   entityType: text("entity_type").notNull(),
   entityId: varchar("entity_id").notNull(),
   paymentMethod: text("payment_method").notNull(),
+  providerMethodRef: text("provider_method_ref"),
+  consent: jsonb("consent"),
   // Required link to the wc-vendors plugin config this method belongs to.
   // FK targets the wc-vendors subsidiary (a type-safe FK target) rather
   // than the polymorphic plugin_configs id. NOT NULL — a payment method is
@@ -803,6 +882,7 @@ export const ledgerPaymentMethods = pgTable("ledger_paymentmethods", {
   isActive: boolean("is_active").default(true).notNull(),
   isDefault: boolean("is_default").default(false).notNull(),
 }, (table) => [
+  unique("ledger_paymentmethods_gateway_provider_unique").on(table.gatewayConfigId, table.providerMethodRef),
   foreignKey({
     name: "ledger_paymentmethods_gateway_config_id_fkey",
     columns: [table.gatewayConfigId],
@@ -870,7 +950,7 @@ export const ledgerAccounts = pgTable("ledger_accounts", {
 
 export const ledgerPayments = pgTable("ledger_payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  status: text("status").notNull().$type<'draft' | 'employer_submitted' | 'canceled' | 'cleared' | 'error'>(),
+  status: text("status").notNull().$type<'draft' | 'pending' | 'employer_submitted' | 'canceled' | 'cleared' | 'error'>(),
   allocated: boolean("allocated").notNull().default(false),
   amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
   paymentType: varchar("payment_type").notNull().references(() => optionsLedgerPaymentType.id),
@@ -881,8 +961,35 @@ export const ledgerPayments = pgTable("ledger_payments", {
   memo: text("memo"),
   // Trusted, immutable source + retry identity; generic forms cannot author it.
   uploadWizardId: varchar("upload_wizard_id"),
+  checkoutState: text("checkout_state"),
+  checkoutKey: text("checkout_key"),
+  checkoutProviderRef: text("checkout_provider_ref"),
+  checkoutGatewayId: varchar("checkout_gateway_id"),
+  checkoutAccountId: varchar("checkout_account_id").references(() => ledgerAccounts.id, { onDelete: "restrict" }),
+  checkoutWorkerId: varchar("checkout_worker_id").references(() => workers.id, { onDelete: "restrict" }),
+  checkoutCreatorId: varchar("checkout_creator_id").references(() => users.id, { onDelete: "restrict" }),
+  checkoutMethodId: varchar("checkout_method_id"),
+  checkoutCurrency: varchar("checkout_currency", { length: 10 }),
+  checkoutData: jsonb("checkout_data"),
+  checkoutCreatedAt: timestamp("checkout_created_at"),
+  checkoutUpdatedAt: timestamp("checkout_updated_at"),
 }, (table) => [
   unique("ledger_payment_upload_ea_unique").on(table.uploadWizardId, table.ledgerEaId),
+  foreignKey({
+    name: "ledger_payments_checkout_gateway_fkey",
+    columns: [table.checkoutGatewayId],
+    foreignColumns: [pluginConfigsWcVendors.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "ledger_payments_checkout_method_fkey",
+    columns: [table.checkoutMethodId],
+    foreignColumns: [ledgerPaymentMethods.id],
+  }).onDelete("restrict"),
+  unique("ledger_payments_checkout_key_unique").on(table.checkoutKey),
+  unique("ledger_payments_checkout_provider_unique").on(table.checkoutGatewayId, table.checkoutProviderRef),
+  index("ledger_payments_checkout_recovery_idx").on(table.checkoutUpdatedAt, table.id),
+  index("ledger_payments_checkout_ea_idx").on(table.ledgerEaId, table.checkoutState),
+  check("ledger_payments_checkout_state_check", sql`${table.checkoutState} IS NULL OR ${table.checkoutState} IN ('created','requires_action','processing','succeeded','failed','canceled','expired')`),
 ]);
 
 export const ledgerEa = pgTable("ledger_ea", {
@@ -901,7 +1008,7 @@ export const ledger = pgTable("ledger", {
   chargePluginKey: varchar("charge_plugin_key").notNull(),
   chargePluginConfigId: varchar("charge_plugin_config_id"),
   amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
-  eaId: varchar("ea_id").notNull().references(() => ledgerEa.id, { onDelete: 'cascade' }),
+  eaId: varchar("ea_id").notNull().references(() => ledgerEa.id, { onDelete: 'restrict' }),
   referenceType: varchar("reference_type"),
   referenceId: varchar("reference_id"),
   date: timestamp("date"),
@@ -910,6 +1017,9 @@ export const ledger = pgTable("ledger", {
   statementYmd: date("statement_ymd").notNull(),
 }, (table) => ({
   uniqueChargePluginKey: unique().on(table.chargePlugin, table.chargePluginKey),
+  // EE Contributions evaluates outstanding statement months per employee
+  // account; keep the account predicate and statement-month grouping indexable.
+  eaIdStatementYmdIdx: index("ledger_ea_id_statement_ymd_idx").on(table.eaId, table.statementYmd),
 }));
 
 export const wizards = pgTable("wizards", {
@@ -1280,10 +1390,23 @@ export {
 } from "./schema/contract/schema";
 
 export {
+  openEnrollmentWindows,
+  insertOpenEnrollmentWindowSchema,
+  createOpenEnrollmentWindowRequestSchema,
+  updateOpenEnrollmentWindowRequestSchema,
+  type OpenEnrollmentWindow,
+  type InsertOpenEnrollmentWindow,
+  type CreateOpenEnrollmentWindowRequest,
+  type UpdateOpenEnrollmentWindowRequest,
+} from "./schema/sitespecific/bao/schema";
+
+export {
   workerTrustElections,
   insertWorkerTrustElectionSchema,
   createWorkerTrustElectionRequestSchema,
   updateWorkerTrustElectionRequestSchema,
+  ENROLLMENT_TYPES,
+  type EnrollmentType,
   type WorkerTrustElection,
   type WorkerTrustElectionView,
   type InsertWorkerTrustElection,
@@ -1296,8 +1419,15 @@ export {
   insertTrustBenefitEligibilityExemptionSchema,
   createTrustBenefitEligibilityExemptionRequestSchema,
   updateTrustBenefitEligibilityExemptionRequestSchema,
+  TRUST_EXEMPTION_SOURCE_BAO_APPEAL,
+   TRUST_EXEMPTION_SOURCE_S1_APPEAL_ELECTION,
+  trustBenefitEligibilityExemptionSourceSchema,
+  trustBenefitEligibilityExemptionDataFor,
+  readTrustBenefitEligibilityExemptionSource,
   type TrustBenefitEligibilityExemption,
   type InsertTrustBenefitEligibilityExemption,
+  type TrustBenefitEligibilityExemptionSource,
+  type TrustBenefitEligibilityExemptionView,
   type CreateTrustBenefitEligibilityExemptionRequest,
   type UpdateTrustBenefitEligibilityExemptionRequest,
 } from "./schema/trust/eligibility-exemptions-schema";
@@ -1405,6 +1535,10 @@ export const insertTrustBenefitSchema = createInsertSchema(trustBenefits).omit({
   id: true,
 });
 
+export const insertOptionsColorSchema = createInsertSchema(optionsColor).omit({
+  id: true,
+});
+
 export const insertTrustWmbSchema = createInsertSchema(trustWmb).omit({
   id: true,
 });
@@ -1423,6 +1557,7 @@ export const insertVariableSchema = createInsertSchema(variables).omit({
 });
 
 export const insertContactPostalSchema = createInsertSchema(contactPostal, {
+  street2: z.string().nullable().transform(value => value?.trim() || null).optional(),
   source: z.enum(['worker_self', 'employer_feed', 'admin', 'import', 'system']).optional(),
   deliverabilityStatus: z.enum(['unknown', 'verified', 'undeliverable', 'vacant', 'returned_mail']).optional(),
 }).omit({
@@ -1438,6 +1573,7 @@ export const insertLedgerPaymentMethodSchema = createInsertSchema(ledgerPaymentM
 });
 
 export const ledgerAccountDataSchema = z.object({
+  onlinePayments: onlinePaymentSettingsSchema.optional(),
   invoicesEnabled: z.boolean().optional(),
   invoiceHeader: z.string().optional(),
   invoiceFooter: z.string().optional(),
@@ -1456,11 +1592,20 @@ export const insertLedgerAccountSchema = createInsertSchema(ledgerAccounts).omit
 export const insertLedgerPaymentSchema = createInsertSchema(ledgerPayments).omit({
   id: true,
   uploadWizardId: true,
+  checkoutState: true, checkoutKey: true, checkoutProviderRef: true, checkoutGatewayId: true,
+  checkoutAccountId: true, checkoutWorkerId: true, checkoutCreatorId: true, checkoutMethodId: true,
+  checkoutCurrency: true, checkoutData: true, checkoutCreatedAt: true, checkoutUpdatedAt: true,
 });
 
 export const insertLedgerEaSchema = createInsertSchema(ledgerEa).omit({
   id: true,
 });
+
+// Identity fields in update payloads are compatibility assertions, never edits.
+export const updateLedgerEaSchema = insertLedgerEaSchema.partial();
+export const updateLedgerAccountSchema = insertLedgerAccountSchema.partial();
+export type UpdateLedgerEa = z.infer<typeof updateLedgerEaSchema>;
+export type UpdateLedgerAccount = z.infer<typeof updateLedgerAccountSchema>;
 
 export type InsertLedgerEa = z.infer<typeof insertLedgerEaSchema>;
 export type SelectLedgerEa = typeof ledgerEa.$inferSelect;
@@ -1525,7 +1670,9 @@ export const insertTrustBenefitTypeSchema = createInsertSchema(optionsTrustBenef
   id: true,
 });
 
-export const insertLedgerPaymentTypeSchema = createInsertSchema(optionsLedgerPaymentType).omit({
+export const insertLedgerPaymentTypeSchema = createInsertSchema(optionsLedgerPaymentType, {
+  direction: z.enum(["charge", "credit"]),
+}).omit({
   id: true,
 });
 
@@ -1673,6 +1820,19 @@ export type TrustProvider = typeof trustProviders.$inferSelect;
 
 export type InsertTrustBenefit = z.infer<typeof insertTrustBenefitSchema>;
 export type TrustBenefit = typeof trustBenefits.$inferSelect;
+export type TrustBenefitWithColor = TrustBenefit & {
+  color: string | null;
+  colorOptionName?: string | null;
+  benefitTypeName?: string | null;
+  benefitTypeIcon?: string | null;
+  benefitTypeSequence?: number | null;
+  benefitTypeData?: undefined;
+  benefitTypeShowOnEnrollmentWizards?: boolean | undefined;
+  benefitTypeOnlyOne?: boolean | undefined;
+};
+
+export type InsertOptionsColor = z.infer<typeof insertOptionsColorSchema>;
+export type OptionsColor = typeof optionsColor.$inferSelect;
 
 export type InsertTrustWmb = z.infer<typeof insertTrustWmbSchema>;
 export type TrustWmb = typeof trustWmb.$inferSelect;
@@ -1700,7 +1860,7 @@ export type InsertLedgerAccount = z.infer<typeof insertLedgerAccountSchema>;
 export type LedgerAccount = typeof ledgerAccounts.$inferSelect;
 
 export type InsertLedgerPayment = z.infer<typeof insertLedgerPaymentSchema>;
-export type LedgerPayment = typeof ledgerPayments.$inferSelect;
+export type LedgerPayment = Omit<typeof ledgerPayments.$inferSelect, typeof import("./ledger/payment-lifecycle").PRIVATE_PAYMENT_FIELDS[number]>;
 
 /** A payment list row with its metadata creation date exposed under the API name. */
 export type LedgerPaymentWithCreatedDate = LedgerPayment & {
@@ -1859,6 +2019,7 @@ export const parseAddressRequestSchema = z.object({
 
 export const structuredAddressSchema = z.object({
   street: z.string().optional(),
+  street2: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),
   postalCode: z.string().optional(),
@@ -2087,6 +2248,10 @@ export {
   insertTrustWmbEventSchema,
   type InsertTrustWmbEvent,
   type TrustWmbEvent,
+  workerBenefitRoleHistoryDenorm,
+  insertWorkerBenefitRoleHistoryDenormSchema,
+  type InsertWorkerBenefitRoleHistoryDenorm,
+  type WorkerBenefitRoleHistoryDenorm,
 } from "./schema/trust/benefit-eligibility-schema";
 
 // Dashboard subsidiary — role-based visibility hoisted out of the opaque
@@ -2197,16 +2362,91 @@ export const denorm = pgTable("denorm", {
   computedAt: timestamp("computed_at"),
   staleAt: timestamp("stale_at"),
   message: varchar("message"),
+  // Monotonically advances whenever source work invalidates this row.  A
+  // recomputer snapshots it before doing its read and may mark the row current
+  // only if it still matches, so an invalidation that arrives mid-compute is
+  // never cleared by an older result.
+  generation: integer("generation").notNull().default(1),
+  // A bounded processor leases a stale generation before it computes. A
+  // superseding invalidation clears this lease, and an abandoned lease expires
+  // so a crash cannot strand durable work.
+  claimToken: varchar("claim_token"),
+  claimAt: timestamp("claim_at"),
 }, (table) => [
   uniqueIndex("denorm_entity_config_uniq").on(table.entityId, table.configId),
   index("denorm_status_idx").on(table.status),
   index("denorm_config_idx").on(table.configId),
+  index("denorm_config_status_stale_idx").on(table.configId, table.status, table.staleAt),
+  index("denorm_stale_claim_idx").on(table.configId, table.status, table.claimAt, table.staleAt),
+]);
+
+// Privacy-safe, bounded attribution for coverage readiness work. Rows are
+// aggregated by plugin configuration and a fixed operation category; no
+// worker IDs, source payloads, or per-operation history are retained.
+export const coverageReadinessWork = pgTable("coverage_readiness_work", {
+  configId: varchar("config_id")
+    .notNull()
+    .references(() => pluginConfigs.id, { onDelete: "cascade" }),
+  operation: varchar("operation").notNull(),
+  callCount: bigint("call_count", { mode: "number" }).notNull().default(0),
+  affectedCount: bigint("affected_count", { mode: "number" }).notNull().default(0),
+  lastAffectedCount: integer("last_affected_count").notNull().default(0),
+  lastAt: timestamp("last_at").notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ name: "coverage_readiness_work_pk", columns: [table.configId, table.operation] }),
+  check("coverage_readiness_work_operation_check", sql`${table.operation} IN (
+    'role_history_source_change',
+    'termination_evidence_change',
+    'scan_month_reset',
+    'scan_worker_requeue',
+    'scan_worker_reset',
+    'scan_worker_bulk_reset',
+    'scan_completion_inferred_evidence',
+    'wmb_scan_completion_handoff',
+    'migration_termination_reconciliation',
+    'employer_classification_change'
+  )`),
 ]);
 
 export const insertDenormSchema = createInsertSchema(denorm);
 export type InsertDenorm = z.infer<typeof insertDenormSchema>;
 export type Denorm = typeof denorm.$inferSelect;
 export type DenormStatus = (typeof denormStatusEnum.enumValues)[number];
+
+/**
+ * Generic span payload owned through denorm's (entity, plugin-config) spine.
+ * subjectId is producer-defined (coverage uses the actual benefit id).
+ * startMonth/lastMonth are inclusive first-of-month boundaries. IDs are
+ * replaceable implementation details, never external evidence identities.
+ */
+export const denormSpan = pgTable("denorm_span", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  denormId: varchar("denorm_id").notNull().references(() => denorm.id, { onDelete: "cascade" }),
+  subjectId: varchar("subject_id").notNull(),
+  startMonth: date("start_month").notNull(),
+  lastMonth: date("last_month").notNull(),
+  terminationMonth: date("termination_month"),
+  data: jsonb("data").notNull(),
+}, table => [
+  index("denorm_span_owner_idx").on(table.denormId),
+  index("denorm_span_subject_month_idx").on(table.subjectId, table.startMonth, table.lastMonth),
+  index("denorm_span_subject_termination_idx").on(table.subjectId, table.terminationMonth),
+  check("denorm_span_months_check", sql`extract(day from ${table.startMonth}) = 1 AND extract(day from ${table.lastMonth}) = 1 AND ${table.lastMonth} >= ${table.startMonth} AND (${table.terminationMonth} IS NULL OR (extract(day from ${table.terminationMonth}) = 1 AND ${table.terminationMonth} > ${table.lastMonth}))`),
+]);
+
+/** Companion diagnostics are replaced in the SAME apply transaction as spans. */
+export const denormIssue = pgTable("denorm_issue", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  denormId: varchar("denorm_id").notNull().references(() => denorm.id, { onDelete: "cascade" }),
+  subjectId: varchar("subject_id").notNull(),
+  month: date("month").notNull(),
+  reason: varchar("reason").notNull(),
+  data: jsonb("data").notNull(),
+}, table => [
+  index("denorm_issue_owner_idx").on(table.denormId),
+  index("denorm_issue_subject_month_idx").on(table.subjectId, table.month),
+  check("denorm_issue_month_check", sql`extract(day from ${table.month}) = 1`),
+]);
 
 // Per-worker denormalized current member statuses (payload table for the
 // `worker_ms` denorm plugin). One row per (worker, member-status), where
@@ -2888,4 +3128,7 @@ export type BusinessCalendarManualOpen = typeof businessCalendarManualOpen.$infe
 /** A payment method plus its metadata creation date. */
 export type LedgerPaymentMethodWithCreatedDate = LedgerPaymentMethod & {
   createdDate: Date | null;
+  createdBy?: string | null;
 };
+
+export type { CheckoutPayment as LedgerPaymentAttempt, CreateCheckoutPayment as InsertLedgerPaymentAttempt } from "./ledger/payment-lifecycle";

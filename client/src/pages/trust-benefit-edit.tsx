@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SimpleHtmlEditor } from "@/components/ui/simple-html-editor";
+import { BenefitColorSelect } from "@/components/trust-benefits/benefit-color-select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { Save } from "lucide-react";
@@ -22,15 +23,24 @@ function TrustBenefitEditContent() {
   const [editName, setEditName] = useState(benefit.name);
   const [editSiriusId, setEditSiriusId] = useState(benefit.siriusId || "");
   const [editBenefitType, setEditBenefitType] = useState(benefit.benefitType || undefined);
+  const [editColorOptionId, setEditColorOptionId] = useState<string | null>(benefit.colorOptionId || null);
+  const [editShowOnWorkerList, setEditShowOnWorkerList] = useState(benefit.showOnWorkerList ?? true);
   const [editIsActive, setEditIsActive] = useState(benefit.isActive);
   const [editDescription, setEditDescription] = useState(benefit.description || "");
+  const [editProviderId, setEditProviderId] = useState<string>(
+    (benefit as any).providerId || "__none__",
+  );
 
   const { data: benefitTypes = [] } = useQuery<TrustBenefitType[]>({
     queryKey: ["/api/options/trust-benefit-type"],
   });
 
+  const { data: providers = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["/api/trust/providers"],
+  });
+
   const updateBenefitMutation = useMutation({
-    mutationFn: async (data: { name: string; siriusId?: string | null; benefitType?: string; isActive: boolean; description?: string }) => {
+    mutationFn: async (data: { name: string; siriusId?: string | null; benefitType?: string; colorOptionId: string | null; showOnWorkerList?: boolean; isActive: boolean; description?: string; providerId?: string | null }) => {
       return await apiRequest("PUT", `/api/trust-benefits/${benefit.id}`, data);
     },
     onSuccess: () => {
@@ -57,8 +67,11 @@ function TrustBenefitEditContent() {
         name: editName.trim(), 
         siriusId: editSiriusId.trim() || null,
         benefitType: editBenefitType || undefined,
+        colorOptionId: editColorOptionId,
+        showOnWorkerList: editShowOnWorkerList,
         isActive: editIsActive,
-        description: editDescription.trim() || undefined
+        description: editDescription.trim() || undefined,
+        providerId: editProviderId === "__none__" ? null : editProviderId
       });
     }
   };
@@ -118,6 +131,37 @@ function TrustBenefitEditContent() {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="edit-benefit-provider" className="text-sm font-medium text-foreground">
+                Provider
+              </Label>
+              <Select value={editProviderId} onValueChange={setEditProviderId}>
+                <SelectTrigger data-testid="select-edit-benefit-provider">
+                  <SelectValue placeholder="Select a provider..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__" data-testid="option-edit-benefit-provider-none">
+                    No provider
+                  </SelectItem>
+                  {providers.map((provider) => (
+                    <SelectItem key={provider.id} value={provider.id} data-testid={`option-edit-benefit-provider-${provider.id}`}>
+                      {provider.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                The trust provider that underwrites this benefit. Used for provider premium accounting.
+              </p>
+            </div>
+
+            <BenefitColorSelect
+              id="edit-benefit-color"
+              value={editColorOptionId}
+              onChange={setEditColorOptionId}
+              testId="select-edit-benefit-color"
+            />
+
+            <div className="space-y-2">
               <Label htmlFor="edit-benefit-description" className="text-sm font-medium text-foreground">
                 Description
               </Label>
@@ -129,6 +173,26 @@ function TrustBenefitEditContent() {
               />
               <p className="text-xs text-muted-foreground">
                 Supports basic formatting: bold, italic, lists
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="edit-benefit-show-on-worker-list"
+                  checked={editShowOnWorkerList}
+                  onCheckedChange={(checked) => setEditShowOnWorkerList(checked === true)}
+                  data-testid="checkbox-edit-benefit-show-on-worker-list"
+                />
+                <Label
+                  htmlFor="edit-benefit-show-on-worker-list"
+                  className="text-sm font-medium text-foreground cursor-pointer"
+                >
+                  Show in worker list
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                When off, this benefit's icon is hidden from the benefit column of the worker list (useful for supplemental benefits). It still appears everywhere else.
               </p>
             </div>
 

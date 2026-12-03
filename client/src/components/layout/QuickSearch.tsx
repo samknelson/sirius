@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
+import { PersonalText } from "@/privacy/MaskMode";
+import { useDebounced } from "@/hooks/use-debounced";
 import {
   QUICKSEARCH_MIN_QUERY_LENGTH,
   type QuicksearchResponse,
@@ -32,13 +34,17 @@ const ICONS: Record<string, typeof Search> = {
 /** Wait this long after the last keystroke before asking the server. */
 const DEBOUNCE_MS = 250;
 
-function useDebounced(value: string, ms: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
+/** Server-owned record links must leave the SPA so Express can resolve them. */
+export function navigateQuicksearchResult(
+  href: string,
+  navigate: (href: string) => void,
+  fullNavigate: (href: string) => void = (destination) => window.location.assign(destination),
+): void {
+  if (/^\/go\/[^/?#]+(?:[?#].*)?$/.test(href)) {
+    fullNavigate(href);
+    return;
+  }
+  navigate(href);
 }
 
 /**
@@ -121,7 +127,7 @@ export function QuickSearch() {
 
   function go(href: string) {
     setOpen(false);
-    navigate(href);
+    navigateQuicksearchResult(href, navigate);
   }
 
   return (
@@ -190,10 +196,12 @@ export function QuickSearch() {
                   >
                     <Icon className="mr-2 h-4 w-4 shrink-0 opacity-60" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate">{result.title}</div>
+                      <div className="truncate">{group.pluginId === "worker" || result.href.startsWith("/workers/")
+                        ? <PersonalText>{result.title}</PersonalText> : result.title}</div>
                       {result.subtitle && (
                         <div className="truncate text-xs text-muted-foreground">
-                          {result.subtitle}
+                          {group.pluginId === "worker" || result.href.startsWith("/workers/")
+                            ? <PersonalText kind="identifier">{result.subtitle}</PersonalText> : result.subtitle}
                         </div>
                       )}
                     </div>

@@ -11,6 +11,8 @@ export interface BulkMessageStorage {
   getById(id: string): Promise<BulkMessage | undefined>;
   /** Call inside a transaction to serialize completion and repeat downloads. */
   getByIdForUpdate(id: string): Promise<BulkMessage | undefined>;
+  /** Permanently close recipient handoff before any participant vendor call. */
+  markDeliveryStarted(id: string): Promise<void>;
   create(data: InsertBulkMessage): Promise<BulkMessage>;
   update(id: string, data: Partial<InsertBulkMessage>): Promise<BulkMessage | undefined>;
   delete(id: string): Promise<boolean>;
@@ -22,6 +24,14 @@ export function createBulkMessageStorage(): BulkMessageStorage {
       const [row] = await getClient().select().from(bulkMessages)
         .where(eq(bulkMessages.id, id)).for("update");
       return row;
+    },
+    async markDeliveryStarted(id) {
+      // UPDATE takes the same row lock as adding recipients. Commit before contacting a
+      // vendor, so a crash/lost response cannot reopen a partially used draft.
+      const rows = await getClient().update(bulkMessages).set({
+        data: sql`COALESCE(${bulkMessages.data}, '{}'::jsonb) || '{"recipientDeliveryStarted":true}'::jsonb`,
+      }).where(eq(bulkMessages.id, id)).returning({ id: bulkMessages.id });
+      if (!rows.length) throw new Error("Bulk message no longer exists");
     },
     async getAll(filters?: { status?: string; medium?: string; name?: string }): Promise<BulkMessage[]> {
       const client = getClient();
@@ -64,7 +74,14 @@ export function createBulkMessageStorage(): BulkMessageStorage {
       const client = getClient();
       const [updated] = await client
         .update(bulkMessages)
-        .set(data)
+        .set({
+          ...data,
+          ...(data.data !== undefined ? {
+            data: sql`CASE WHEN ${bulkMessages.data}->>'recipientDeliveryStarted' = 'true'
+              THEN COALESCE(${JSON.stringify(data.data)}::jsonb, '{}'::jsonb) || '{"recipientDeliveryStarted":true}'::jsonb
+              ELSE ${JSON.stringify(data.data)}::jsonb END`,
+          } : {}),
+        })
         .where(eq(bulkMessages.id, id))
         .returning();
       return updated || undefined;

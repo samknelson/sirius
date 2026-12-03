@@ -7,7 +7,8 @@ export type AccountRefusalReason =
   | "identity_found_but_user_missing"
   | "inactive_account"
   | "missing_email"
-  | "no_provisioned_account";
+  | "no_provisioned_account"
+  | "migrated_worker_link_unavailable";
 
 export type AccountAccessResult =
   | { allowed: true; user: any }
@@ -26,6 +27,7 @@ export function recordAccountRefusal(
     inactive_account: "The account is inactive. Re-activate it in Users to allow sign-in.",
     missing_email: "The verified identity has no email and no existing account link.",
     no_provisioned_account: "No provisioned account was found and automatic provisioning did not create one.",
+    migrated_worker_link_unavailable: "The account's recorded migration worker could not be loaded or no longer exists, so sign-in was refused rather than linking without it.",
   };
   try {
     storageLogger.error(`${provider.toUpperCase()} access denied [${reference}]`, {

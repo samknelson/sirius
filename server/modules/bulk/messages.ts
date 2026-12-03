@@ -151,6 +151,7 @@ export function registerBulkMessageRoutes(
   });
 
   app.post("/api/bulk-messages/from-recipients", requireAuth, requireAccess('bulk.edit'), async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
     try {
       const body = req.body ?? {};
       const contactIds: unknown = body.contactIds;
@@ -206,6 +207,14 @@ export function registerBulkMessageRoutes(
         const result = await runInTransaction(async () => {
           const bulkMessage = await storage.bulkMessages.getByIdForUpdate(existingMessageId);
           if (!bulkMessage) return undefined;
+          // A send in progress closes the message to new recipients until it is
+          // marked sent (the delivery flag commits before any vendor call).
+          if (bulkMessage.status !== "sent" && (
+            (bulkMessage.data as { recipientDeliveryStarted?: boolean } | null)?.recipientDeliveryStarted ||
+            await storage.bulkParticipants.hasNonPendingForMessage(bulkMessage.id)
+          )) {
+            throw new BulkEnqueueError("This message is being sent. Add recipients after sending finishes and the message is marked sent.", 409);
+          }
           const report = (bulkMessage.data as { complianceReport?: { employerByContact?: Record<string, string> } } | null)?.complianceReport;
           if (report && uniqueIds.some(id => !report.employerByContact?.[id])) {
             throw new BulkEnqueueError("Add new employer-report recipients from the Employer Compliance report so their letters have the correct context.", 409);
@@ -424,10 +433,25 @@ export function registerBulkMessageRoutes(
           if (existing) {
             const parsed = insertBulkMessagesPostalSchema.partial().safeParse(messageBody);
             if (!parsed.success) return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
+            const next = { ...existing, ...parsed.data };
+            const contentSources = [next.bodyHtml, next.fileUrl, next.templateId]
+              .filter((value) => typeof value === "string" && value.trim() !== "");
+            if (contentSources.length > 1) {
+              return res.status(400).json({
+                message: "Choose only one postal content source: a composed letter body, a file, or a Lob template.",
+              });
+            }
             result = await storage.bulkMessagesPostal.update(existing.id, parsed.data);
           } else {
             const parsed = insertBulkMessagesPostalSchema.safeParse({ ...messageBody, bulkId: bulk.id });
             if (!parsed.success) return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
+            const contentSources = [parsed.data.bodyHtml, parsed.data.fileUrl, parsed.data.templateId]
+              .filter((value) => typeof value === "string" && value.trim() !== "");
+            if (contentSources.length > 1) {
+              return res.status(400).json({
+                message: "Choose only one postal content source: a composed letter body, a file, or a Lob template.",
+              });
+            }
             result = await storage.bulkMessagesPostal.create(parsed.data);
           }
           break;
@@ -878,10 +902,7 @@ export function registerBulkMessageRoutes(
       const inapp = await storage.bulkMessagesInapp.getByBulkId(bulk.id);
       if (inapp) templates.push(inapp.title || "", inapp.body || "", inapp.linkLabel || "");
       const postal = await storage.bulkMessagesPostal.getByBulkId(bulk.id);
-      if (postal) templates.push(postal.description || "");
-      if (postal && typeof (postal.data as { body?: unknown } | null)?.body === "string") {
-        templates.push((postal.data as { body: string }).body);
-      }
+      if (postal) templates.push(postal.bodyHtml || "", postal.description || "");
 
       // Only cover expressions that parse + validate against the roots
       // bulk's context declares — the same list the editor offered;

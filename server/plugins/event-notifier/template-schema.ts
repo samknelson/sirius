@@ -21,7 +21,7 @@ import { notifierTokenContextId } from "@shared/token-contexts";
 type TemplateMode = "line" | "multiline" | "html";
 
 /** The channels a token-templated notifier can carry message templates for. */
-export type TemplateChannel = "email" | "sms" | "inapp";
+export type TemplateChannel = "email" | "sms" | "inapp" | "postal";
 
 /**
  * Return a copy of a notifier's `configSchema` in which every template
@@ -192,6 +192,10 @@ export function templatesSchemaBlock(
           }),
         },
       ),
+      postal: channelGroup("postal", "Postal letter", {
+        bodyHtml: templateField("Letter body (HTML)", "postal.bodyHtml", "html"),
+        description: templateField("Mailing description", "postal.description"),
+      }),
     },
   };
   const groups = block.properties as Record<string, Record<string, unknown>>;

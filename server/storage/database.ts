@@ -10,6 +10,10 @@ import { type TrustBenefitStorage, createTrustBenefitStorage, trustBenefitLoggin
 import { type TrustProviderStorage, createTrustProviderStorage } from "./trust/providers";
 import { type TrustWmbStorage, createTrustWmbStorage, trustWmbLoggingConfig } from "./trust/wmb";
 import { type TrustWmbEventsStorage, createTrustWmbEventsStorage } from "./trust/wmb-events";
+import {
+  type WorkerBenefitRoleHistoryStorage,
+  createWorkerBenefitRoleHistoryStorage,
+} from "./trust/worker-benefit-role-history";
 import { type TrustProviderContactStorage, createTrustProviderContactStorage, trustProviderContactLoggingConfig } from "./trust/provider/contacts";
 import { type WorkerIdStorage, createWorkerIdStorage, workerIdLoggingConfig } from "./workers/ids";
 import {
@@ -28,10 +32,12 @@ import {
   createGatewayCustomerStorage,
   gatewayCustomerLoggingConfig,
 } from "./ledger/gateway_customers";
+import { type PaymentAttemptStorage, createPaymentAttemptStorage } from "./ledger/payment_attempts";
 
 type LedgerStorageWithPaymentMethods = LedgerStorage & {
   paymentMethods: PaymentMethodStorage;
   gatewayCustomers: ReturnType<typeof createGatewayCustomerStorage>;
+  paymentAttempts: PaymentAttemptStorage;
 };
 import {
   type EmployerContactStorage,
@@ -70,6 +76,7 @@ import {
   type PluginConfigStorage,
   createPluginConfigStorage,
   pluginConfigLoggingConfig,
+  withAuditedPluginConfigBulkOperations,
 } from "./system/plugin-configs";
 import {
   type DenormStorage,
@@ -138,10 +145,24 @@ import { type BtuSchoolTypesStorage, createBtuSchoolTypesStorage } from "./sites
 import { type BtuRegionsStorage, createBtuRegionsStorage } from "./sitespecific/btu/regions";
 import { type BtuSchoolAttributesStorage, createBtuSchoolAttributesStorage } from "./sitespecific/btu/school-attributes";
 import { type BaoImmediateEligibilityStorage, createBaoImmediateEligibilityStorage, baoImmediateEligibilityLoggingConfig } from "./sitespecific/bao/immediate-eligibility";
+import { type BaoEmployerRatesStorage, createBaoEmployerRatesStorage, baoEmployerRatesLoggingConfig } from "./sitespecific/bao/employer-rates";
+import { type BaoRateSourcesStorage, createBaoRateSourcesStorage, baoRateSourcesLoggingConfig } from "./sitespecific/bao/rate-sources";
+import { type BaoDistanceCacheStorage, createBaoDistanceCacheStorage, baoDistanceCacheLoggingConfig } from "./sitespecific/bao/distance-cache";
 import { type BaoBeneficiariesStorage, createBaoBeneficiariesStorage, baoBeneficiariesLoggingConfig } from "./sitespecific/bao/beneficiaries";
+import { type BaoCobraRatesStorage, createBaoCobraRatesStorage, baoCobraRatesLoggingConfig } from "./sitespecific/bao/cobra-rates";
+import { type BaoCobraCasesStorage, createBaoCobraCasesStorage, baoCobraCasesLoggingConfig } from "./sitespecific/bao/cobra-cases";
+import { type BaoDisabilityCreditStorage, createBaoDisabilityCreditStorage } from "./sitespecific/bao/disability-credit";
+import { type BaoNoteTagsStorage, createBaoNoteTagsStorage, baoNoteTagsLoggingConfig } from "./sitespecific/bao/note-tags";
+import { type BaoCasesStorage, createBaoCasesStorage } from "./sitespecific/bao/cases";
+import { type BaoDpRatesStorage, createBaoDpRatesStorage, baoDpRatesLoggingConfig } from "./sitespecific/bao/dp-rates";
+import { type BaoEeContributionRatesStorage, createBaoEeContributionRatesStorage, baoEeContributionRatesLoggingConfig } from "./sitespecific/bao/ee-contribution-rates";
+import { type BaoPremiumRatesStorage, createBaoPremiumRatesStorage, baoPremiumRatesLoggingConfig } from "./sitespecific/bao/premium-rates";
+import { type BaoPremiumFilesStorage, createBaoPremiumFilesStorage, baoPremiumFilesLoggingConfig } from "./sitespecific/bao/premium-files";
+import { type BaoWithholdingAllocationsStorage, createBaoWithholdingAllocationsStorage, baoWithholdingAllocationsLoggingConfig } from "./sitespecific/bao/withholding-allocations";
 import { type WorkerBanStorage, createWorkerBanStorage, workerBanLoggingConfig } from "./worker-bans";
 import { type EntityNotesStorage, type EntityNoteWithDetails, createEntityNotesStorage, entityNotesLoggingConfig } from "./entity-notes";
 import { type WorkerTrustElectionsStorage, createWorkerTrustElectionsStorage, workerTrustElectionsLoggingConfig } from "./trust/elections";
+import { type OpenEnrollmentWindowsStorage, createOpenEnrollmentWindowsStorage } from "./trust/open-enrollment-windows";
 import { type TrustBenefitEligibilityExemptionsStorage, createTrustBenefitEligibilityExemptionsStorage, trustBenefitEligibilityExemptionsLoggingConfig } from "./trust/eligibility-exemptions";
 import { type WorkerDispatchEligDenormStorage, createWorkerDispatchEligDenormStorage } from "./dispatch/worker-elig-denorm";
 import { type RawSqlStorage, createRawSqlStorage } from "./raw-sql";
@@ -183,6 +204,7 @@ export interface IStorage extends ComponentStorage {
   trustProviderContacts: TrustProviderContactStorage;
   trust: { wmb: TrustWmbStorage };
   trustWmbEvents: TrustWmbEventsStorage;
+  workerBenefitRoleHistory: WorkerBenefitRoleHistoryStorage;
   workerIds: WorkerIdStorage;
   ledger: LedgerStorageWithPaymentMethods;
   employerContacts: EmployerContactStorage;
@@ -229,10 +251,24 @@ export interface IStorage extends ComponentStorage {
   btuRegions: BtuRegionsStorage;
   btuSchoolAttributes: BtuSchoolAttributesStorage;
   baoImmediateEligibility: BaoImmediateEligibilityStorage;
+  baoEmployerRates: BaoEmployerRatesStorage;
+  baoRateSources: BaoRateSourcesStorage;
+  baoDistanceCache: BaoDistanceCacheStorage;
   baoBeneficiaries: BaoBeneficiariesStorage;
+  baoCobraRates: BaoCobraRatesStorage;
+  baoCobraCases: BaoCobraCasesStorage;
+  baoNoteTags: BaoNoteTagsStorage;
+  baoCases: BaoCasesStorage;
+  baoDisabilityCredit: BaoDisabilityCreditStorage;
+  baoDpRates: BaoDpRatesStorage;
+  baoEeContributionRates: BaoEeContributionRatesStorage;
+  baoPremiumRates: BaoPremiumRatesStorage;
+  baoPremiumFiles: BaoPremiumFilesStorage;
+  baoWithholdingAllocations: BaoWithholdingAllocationsStorage;
   workerBans: WorkerBanStorage;
   entityNotes: EntityNotesStorage;
   workerTrustElections: WorkerTrustElectionsStorage;
+  openEnrollmentWindows: OpenEnrollmentWindowsStorage;
   trustBenefitEligibilityExemptions: TrustBenefitEligibilityExemptionsStorage;
   snapshots: SnapshotsStorage;
   authIdentities: AuthIdentitiesStorage;
@@ -282,6 +318,7 @@ export class DatabaseStorage implements IStorage {
   trustProviderContacts: TrustProviderContactStorage;
   trust: { wmb: TrustWmbStorage };
   trustWmbEvents: TrustWmbEventsStorage;
+  workerBenefitRoleHistory: WorkerBenefitRoleHistoryStorage;
   workerIds: WorkerIdStorage;
   ledger: LedgerStorageWithPaymentMethods;
   employerContacts: EmployerContactStorage;
@@ -328,10 +365,24 @@ export class DatabaseStorage implements IStorage {
   btuRegions: BtuRegionsStorage;
   btuSchoolAttributes: BtuSchoolAttributesStorage;
   baoImmediateEligibility: BaoImmediateEligibilityStorage;
+  baoEmployerRates: BaoEmployerRatesStorage;
+  baoRateSources: BaoRateSourcesStorage;
+  baoDistanceCache: BaoDistanceCacheStorage;
   baoBeneficiaries: BaoBeneficiariesStorage;
+  baoCobraRates: BaoCobraRatesStorage;
+  baoCobraCases: BaoCobraCasesStorage;
+  baoNoteTags: BaoNoteTagsStorage;
+  baoCases: BaoCasesStorage;
+  baoDisabilityCredit: BaoDisabilityCreditStorage;
+  baoDpRates: BaoDpRatesStorage;
+  baoEeContributionRates: BaoEeContributionRatesStorage;
+  baoPremiumRates: BaoPremiumRatesStorage;
+  baoPremiumFiles: BaoPremiumFilesStorage;
+  baoWithholdingAllocations: BaoWithholdingAllocationsStorage;
   workerBans: WorkerBanStorage;
   entityNotes: EntityNotesStorage;
   workerTrustElections: WorkerTrustElectionsStorage;
+  openEnrollmentWindows: OpenEnrollmentWindowsStorage;
   trustBenefitEligibilityExemptions: TrustBenefitEligibilityExemptionsStorage;
   snapshots: SnapshotsStorage;
   authIdentities: AuthIdentitiesStorage;
@@ -399,6 +450,7 @@ export class DatabaseStorage implements IStorage {
       wmb: withStorageLogging(createTrustWmbStorage(), trustWmbLoggingConfig),
     };
     this.trustWmbEvents = createTrustWmbEventsStorage();
+    this.workerBenefitRoleHistory = createWorkerBenefitRoleHistoryStorage();
     this.trustProviderContacts = withStorageLogging(
       createTrustProviderContactStorage(this.contacts),
       trustProviderContactLoggingConfig,
@@ -423,6 +475,7 @@ export class DatabaseStorage implements IStorage {
         createGatewayCustomerStorage(),
         gatewayCustomerLoggingConfig,
       ),
+      paymentAttempts: createPaymentAttemptStorage(),
     };
     this.employerContacts = withStorageLogging(
       createEmployerContactStorage(this.contacts),
@@ -447,9 +500,11 @@ export class DatabaseStorage implements IStorage {
       entityFilesLoggingConfig,
     );
     this.jobRuns = createJobRunStorage();
-    this.pluginConfigs = withStorageLogging(
-      createPluginConfigStorage(),
-      pluginConfigLoggingConfig,
+    this.pluginConfigs = withAuditedPluginConfigBulkOperations(
+      withStorageLogging(
+        createPluginConfigStorage(),
+        pluginConfigLoggingConfig,
+      ),
     );
     // No logging for denorm - high-volume internal workflow state churn.
     this.denorm = createDenormStorage();
@@ -492,7 +547,7 @@ export class DatabaseStorage implements IStorage {
     );
 
     this.policies = withStorageLogging(
-      createPolicyStorage(),
+      createPolicyStorage(this.pluginConfigs),
       policyLoggingConfig,
     );
     this.bargainingUnits = withStorageLogging(
@@ -546,13 +601,60 @@ export class DatabaseStorage implements IStorage {
       createBaoImmediateEligibilityStorage(),
       baoImmediateEligibilityLoggingConfig,
     );
+    this.baoEmployerRates = withStorageLogging(
+      createBaoEmployerRatesStorage(),
+      baoEmployerRatesLoggingConfig,
+    );
+    this.baoRateSources = withStorageLogging(
+      createBaoRateSourcesStorage(),
+      baoRateSourcesLoggingConfig,
+    );
+    this.baoDistanceCache = withStorageLogging(
+      createBaoDistanceCacheStorage(),
+      baoDistanceCacheLoggingConfig,
+    );
     this.baoBeneficiaries = withStorageLogging(
       createBaoBeneficiariesStorage(this.workers),
       baoBeneficiariesLoggingConfig,
     );
+    this.baoCobraRates = withStorageLogging(
+      createBaoCobraRatesStorage(),
+      baoCobraRatesLoggingConfig,
+    );
+    this.baoCobraCases = withStorageLogging(
+      createBaoCobraCasesStorage(),
+      baoCobraCasesLoggingConfig,
+    );
+    this.baoNoteTags = withStorageLogging(
+      createBaoNoteTagsStorage(),
+      baoNoteTagsLoggingConfig,
+    );
+    this.baoCases = createBaoCasesStorage();
+    this.baoDisabilityCredit = createBaoDisabilityCreditStorage();
+    this.baoDpRates = withStorageLogging(
+      createBaoDpRatesStorage(),
+      baoDpRatesLoggingConfig,
+    );
+    this.baoEeContributionRates = withStorageLogging(
+      createBaoEeContributionRatesStorage(),
+      baoEeContributionRatesLoggingConfig,
+    );
+    this.baoPremiumRates = withStorageLogging(
+      createBaoPremiumRatesStorage(),
+      baoPremiumRatesLoggingConfig,
+    );
+    this.baoPremiumFiles = withStorageLogging(
+      createBaoPremiumFilesStorage(),
+      baoPremiumFilesLoggingConfig,
+    );
+    this.baoWithholdingAllocations = withStorageLogging(
+      createBaoWithholdingAllocationsStorage(),
+      baoWithholdingAllocationsLoggingConfig,
+    );
     this.workerBans = withStorageLogging(createWorkerBanStorage(), workerBanLoggingConfig);
     this.entityNotes = withStorageLogging(createEntityNotesStorage(), entityNotesLoggingConfig);
     this.workerTrustElections = withStorageLogging(createWorkerTrustElectionsStorage(), workerTrustElectionsLoggingConfig);
+    this.openEnrollmentWindows = createOpenEnrollmentWindowsStorage();
     this.trustBenefitEligibilityExemptions = withStorageLogging(createTrustBenefitEligibilityExemptionsStorage(), trustBenefitEligibilityExemptionsLoggingConfig);
     this.snapshots = withStorageLogging(createSnapshotsStorage(), snapshotsLoggingConfig);
     this.authIdentities = withStorageLogging(createAuthIdentitiesStorage(), authIdentitiesLoggingConfig);

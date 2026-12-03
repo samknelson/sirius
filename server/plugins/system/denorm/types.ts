@@ -53,6 +53,12 @@ export interface DenormEventHandler<TPayload = unknown> {
    * omitted, the registry recomputes via `compute(entityId)` first.
    */
   getPayload?: (payload: unknown, config?: PluginConfig) => TPayload;
+  /**
+   * Queue the status row but do not compute on the event path. Use for
+   * aggregates whose authoritative query is intentionally deferred; the
+   * bounded denorm drain owns their execution.
+   */
+  deferred?: boolean;
 }
 
 /**
@@ -111,6 +117,8 @@ export interface DenormPlugin<TPayload = unknown, TBeforeApply = unknown> {
    * in-place payload semantics unless they explicitly opt in.
    */
   replaceOnCompute?: boolean;
+  /** Queue existing rows after configuration edits without resetting generations. */
+  invalidateOnConfigChange?: boolean;
   /**
    * Optional read-only snapshot inside the apply transaction, BEFORE replacement
    * cascades. Passed to write so a plugin can distinguish a real change from

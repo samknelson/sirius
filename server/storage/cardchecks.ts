@@ -9,7 +9,7 @@ export const organizingStewardsHook = alterHooks.declare<OrganizingSteward[], Re
 import { eventBus, EventType } from "../services/event-bus";
 import type { CardcheckStatusChangePayload } from "@shared/cardcheck-notification";
 import { cardchecks, cardcheckDefinitions, workers, contacts, bargainingUnits, employers, esigs, workerHours, optionsEmploymentStatus, type Cardcheck, type InsertCardcheck, type Esig, type InsertEsig, type File } from "@shared/schema";
-import { eq, and, gte, lte, sql, isNull, isNotNull, inArray, count } from "drizzle-orm";
+import { eq, ne, and, gte, lte, sql, isNull, isNotNull, inArray, count } from "drizzle-orm";
 import type { StorageLoggingConfig } from "./middleware/logging";
 import { 
   type ValidationError,
@@ -28,16 +28,25 @@ export const cardcheckValidate = createAsyncStorageValidator<InsertCardcheck, Ca
     
     if (status === "signed" && workerId && cardcheckDefinitionId) {
       const wasAlreadySigned = existing?.status === "signed";
-      
-      if (!wasAlreadySigned) {
+      // The duplicate-signed invariant must hold for BOTH ways a signed row
+      // can land on an occupied (worker, definition) pair: a transition to
+      // signed, and an ALREADY-signed row whose effective worker/definition
+      // changes (relocation). The self-row is excluded so unrelated updates
+      // to a signed row never conflict with themselves.
+      const pairChanged = existing != null &&
+        (workerId !== existing.workerId || cardcheckDefinitionId !== existing.cardcheckDefinitionId);
+
+      if (!wasAlreadySigned || pairChanged) {
+        const conflictFilters = [
+          eq(cardchecks.workerId, workerId),
+          eq(cardchecks.cardcheckDefinitionId, cardcheckDefinitionId),
+          eq(cardchecks.status, "signed"),
+        ];
+        if (existing) conflictFilters.push(ne(cardchecks.id, existing.id));
         const existingSigned = await client
           .select()
           .from(cardchecks)
-          .where(and(
-            eq(cardchecks.workerId, workerId),
-            eq(cardchecks.cardcheckDefinitionId, cardcheckDefinitionId),
-            eq(cardchecks.status, "signed")
-          ));
+          .where(and(...conflictFilters));
         
         if (existingSigned.length > 0) {
           errors.push({
@@ -65,7 +74,7 @@ export interface CardcheckStatusSummary {
 export interface SignedCardcheckWithDetails {
   cardcheckId: string;
   workerId: string;
-  workerSiriusId: number;
+  workerSiriusId: string | null;
   workerName: string;
   bargainingUnitId: string | null;
   bargainingUnitName: string | null;
@@ -86,7 +95,7 @@ export interface CardcheckReportFilters {
 export interface CardcheckReportItem {
   cardcheckId: string;
   workerId: string;
-  workerSiriusId: number;
+  workerSiriusId: string | null;
   workerName: string;
   bargainingUnitId: string | null;
   bargainingUnitName: string | null;
@@ -219,6 +228,12 @@ export interface CardcheckStorage {
   getCardchecksByDefinitionId(definitionId: string): Promise<Cardcheck[]>;
   getCardchecksWithExternalIdMissingEsig(cardcheckDefinitionId?: string): Promise<Cardcheck[]>;
   getCardcheckStatusSummary(): Promise<CardcheckStatusSummary[]>;
+  /**
+   * Of `workerIds`, the distinct ids that have a signed cardcheck — limited
+   * to `definitionIds` when non-empty, otherwise counting ANY definition
+   * (mirrors the member-status scan's semantics).
+   */
+  getSignedWorkerIds(workerIds: string[], definitionIds?: string[]): Promise<string[]>;
   getCardcheckReport(filters: CardcheckReportFilters): Promise<CardcheckReportItem[]>;
   createCardcheck(data: InsertCardcheck): Promise<Cardcheck>;
   updateCardcheck(id: string, data: Partial<InsertCardcheck>): Promise<Cardcheck | undefined>;
@@ -233,6 +248,37 @@ export interface CardcheckStorage {
   getOrganizingDistinctStats(primaryStatusIds: string[]): Promise<OrganizingDistinctStat[]>;
   getOrganizingNewMembers(days: number): Promise<OrganizingNewMember[]>;
   getMissingCardchecksForEmployer(employerId: string, primaryStatusIds: string[]): Promise<MissingCardcheckWorkerRow[]>;
+}
+
+/** Date → "YYYY-MM-DD" (UTC), null-safe. */
+function toYmd(date: Date | string | null | undefined): string | null {
+  if (!date) return null;
+  const d = date instanceof Date ? date : new Date(date);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Defer a CARDCHECK_SAVED emit to after the surrounding transaction (if any)
+ * commits, so listeners never see uncommitted state. Emitted only for writes
+ * that change a worker's signed-cardcheck situation: sign, revoke, delete,
+ * or an in-place change to WHOSE/WHICH/WHEN a signature applies (a signed
+ * row's worker, definition, or signed date changing); see
+ * CardcheckSavedPayload.
+ */
+function emitCardcheckSaved(
+  cardcheck: Pick<Cardcheck, 'id' | 'workerId' | 'status' | 'signedDate'>,
+  operation: 'created' | 'updated' | 'deleted',
+): void {
+  onAfterCommit(() => {
+    void eventBus.emit(EventType.CARDCHECK_SAVED, {
+      cardcheckId: cardcheck.id,
+      workerId: cardcheck.workerId,
+      status: cardcheck.status,
+      signedYmd: toYmd(cardcheck.signedDate),
+      operation,
+    });
+  });
 }
 
 let storedDeps: CardcheckStorageDependencies | null = null;
@@ -340,6 +386,23 @@ export function createCardcheckStorage(): CardcheckStorage {
       }
       
       return summaries;
+    },
+
+    async getSignedWorkerIds(workerIds: string[], definitionIds?: string[]): Promise<string[]> {
+      if (workerIds.length === 0) return [];
+      const client = getClient();
+      const conditions = [
+        inArray(cardchecks.workerId, workerIds),
+        eq(cardchecks.status, "signed" as const),
+      ];
+      if (definitionIds && definitionIds.length > 0) {
+        conditions.push(inArray(cardchecks.cardcheckDefinitionId, definitionIds));
+      }
+      const rows = await client
+        .selectDistinct({ workerId: cardchecks.workerId })
+        .from(cardchecks)
+        .where(and(...conditions));
+      return rows.map((r) => r.workerId);
     },
 
     async getCardcheckReport(filters: CardcheckReportFilters): Promise<CardcheckReportItem[]> {
@@ -607,6 +670,9 @@ export function createCardcheckStorage(): CardcheckStorage {
         .insert(cardchecks)
         .values(data)
         .returning();
+      if (cardcheck.status === 'signed') {
+        emitCardcheckSaved(cardcheck, 'created');
+      }
       return cardcheck;
     },
 
@@ -643,6 +709,27 @@ export function createCardcheckStorage(): CardcheckStorage {
             void eventBus.emit(EventType.CARDCHECK_STATUS_CHANGE_AFTER, payload);
           }));
         }
+        if (updated) {
+          const wasSigned = current.status === 'signed';
+          const isSigned = updated.status === 'signed';
+          // The signed-cardcheck situation changes on a sign/revoke flip, and
+          // ALSO when a still-signed row's worker, definition, or signed date
+          // changes (relocation / date correction): the old worker loses an
+          // effective signature and the new one gains it. Emit both the old
+          // and new states so listeners cover the previously effective
+          // worker+month as well as the new one.
+          const situationChanged =
+            wasSigned !== isSigned ||
+            (isSigned && (
+              current.workerId !== updated.workerId ||
+              current.cardcheckDefinitionId !== updated.cardcheckDefinitionId ||
+              toYmd(current.signedDate) !== toYmd(updated.signedDate)
+            ));
+          if (situationChanged) {
+            emitCardcheckSaved(current, 'updated');
+            emitCardcheckSaved(updated, 'updated');
+          }
+        }
         return updated || undefined;
       });
     },
@@ -653,6 +740,9 @@ export function createCardcheckStorage(): CardcheckStorage {
         .delete(cardchecks)
         .where(eq(cardchecks.id, id))
         .returning();
+      if (result.length > 0) {
+        emitCardcheckSaved(result[0], 'deleted');
+      }
       return result.length > 0;
     },
 

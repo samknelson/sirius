@@ -10,10 +10,9 @@ export function registerSqlRoutes(app: Express) {
       try {
         const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
         const offset = parseInt(req.query.offset as string) || 0;
-        const filters: { siriusId?: number; name?: string } = {};
-        if (req.query.siriusId) {
-          const id = parseInt(req.query.siriusId as string);
-          if (!isNaN(id)) filters.siriusId = id;
+        const filters: { siriusId?: string; name?: string } = {};
+        if (typeof req.query.siriusId === "string" && req.query.siriusId.trim()) {
+          filters.siriusId = req.query.siriusId.trim();
         }
         if (typeof req.query.name === "string" && req.query.name.trim()) filters.name = req.query.name.trim();
         const result = await eligibleWorkersSql(req.params.id, limit, offset, filters);

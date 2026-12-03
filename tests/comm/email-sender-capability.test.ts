@@ -36,6 +36,7 @@ vi.mock("../../server/storage/comm", () => ({
 vi.mock("../../server/storage", () => ({
   storage: {
     commTags: { setTags: vi.fn() },
+    variables: { getByName: vi.fn(async () => undefined) },
   },
 }));
 
@@ -43,7 +44,7 @@ vi.mock("../../server/storage/transaction-context", () => ({
   runInTransaction: async (fn: () => Promise<unknown>) => fn(),
 }));
 
-vi.mock("../../server/system-mode", () => ({
+vi.mock("../../server/services/system-mode", () => ({
   getSystemMode: vi.fn(async () => "live"),
 }));
 
@@ -64,13 +65,13 @@ beforeEach(() => {
   state.createCommEmail.mockResolvedValue({ id: "comm-email-1", data: {} });
   state.wcRequest.mockImplementation(async ({ operation }: { operation: string }) => {
     if (operation === "communications.email.validate") {
-      return { value: { valid: true, formatted: "recipient@example.test" } };
+      return { outcome: "success", value: { valid: true, formatted: "recipient@example.test" } };
     }
     if (operation === "communications.email.sender.default") {
-      return { value: { email: "sender@example.test" } };
+      return { outcome: "success", value: { email: "sender@example.test" } };
     }
     if (operation === "communications.email.send") {
-      return { value: { success: true, messageId: "message-1" } };
+      return { outcome: "success", value: { success: true, messageId: "message-1" } };
     }
     throw new Error(`Unexpected operation ${operation}`);
   });

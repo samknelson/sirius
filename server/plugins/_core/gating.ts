@@ -83,16 +83,19 @@ export async function enforcePluginGating(
  * directly rather than reading them off a plugin's metadata.
  */
 export async function enforceKindGating(
-  opts: { requiredComponent?: string; requiredPolicy?: string },
+  opts: { requiredComponent?: string; requiredComponents?: string[]; requiredPolicy?: string },
   req: Request,
 ): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
-  if (opts.requiredComponent) {
-    const enabled = await isComponentEnabled(opts.requiredComponent);
+  for (const componentId of [
+    ...(opts.requiredComponent ? [opts.requiredComponent] : []),
+    ...(opts.requiredComponents ?? []),
+  ]) {
+    const enabled = await isComponentEnabled(componentId);
     if (!enabled) {
       return {
         ok: false,
         status: 403,
-        message: `Component '${opts.requiredComponent}' not enabled`,
+        message: `Component '${componentId}' not enabled`,
       };
     }
   }

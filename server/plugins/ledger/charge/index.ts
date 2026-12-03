@@ -137,4 +137,11 @@ export function registerChargePluginKind(): void {
 // import "./plugins/hourFixed"; // Temporarily disabled - no charge plugins active
 import "./plugins/paymentSimpleAllocation";
 import "./plugins/btuDuesAllocation";
+import "./plugins/sitespecific-bao-cobra";
+import "./plugins/sitespecific-bao-dp";
+import "./plugins/sitespecific-bao-ee-contribution";
 import "./plugins/sitespecific-bao-echp";
+import "./plugins/sitespecific-bao-premium";
+import "./plugins/sitespecific-bao-hourly";
+import "./plugins/sitespecific-bao-er-report-to-ee-allocation";
+import "./plugins/sitespecific-bao-care-incentive";

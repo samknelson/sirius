@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useLayoutEffect, useCal
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { User } from '@/lib/user-types';
+import type { ResolvedMenu } from '@shared/menu-types';
 import {
   DEFAULT_TIMEZONE_POLICY,
   resolveEffectiveTimeZone,
@@ -152,7 +153,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!response.ok) {
         throw new Error('Failed to stop masquerade');
       }
+      // Checkout data belongs to the effective user, not the browser session.
+      // Do not retain a target's receipt or payment methods in the staff cache.
+      queryClient.removeQueries({ predicate: (query) => {
+        const key = query.queryKey[0];
+        return typeof key === 'string' && (
+          key.startsWith('checkout') ||
+          key.endsWith('online-pay-accounts') ||
+          key.startsWith('/api/ledger/payment-methods')
+        );
+      } });
+      // Do not keep showing navigation resolved for the masqueraded account
+      // while the restored session's menu is being fetched.
+      queryClient.setQueryData<ResolvedMenu>(['/api/menu'], (menu) =>
+        menu ? { ...menu, items: [] } : menu,
+      );
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      // Resolve the server-gated menu only after the auth query has picked up
+      // the restored account.
+      await queryClient.invalidateQueries({ queryKey: ['/api/menu'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/access/policies/staff'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/my-employers'] });
       queryClient.invalidateQueries({ predicate: (query) => {

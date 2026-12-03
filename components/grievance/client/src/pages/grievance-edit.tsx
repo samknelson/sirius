@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -166,6 +166,14 @@ function GrievanceStatusCard({
   const { toast } = useToast();
   const [selectedStatusId, setSelectedStatusId] = useState<string>(currentStatusId ?? "");
   const [isSaving, setIsSaving] = useState(false);
+
+  // After a status save, the grievance query is invalidated and refetched;
+  // sync the selection with the refreshed current status so the card (and
+  // its disabled Save button) reflects the newly current status instead of
+  // the value captured at first render.
+  useEffect(() => {
+    setSelectedStatusId(currentStatusId ?? "");
+  }, [currentStatusId]);
 
   const { data: statuses = [] } = useQuery<StatusOption[]>({
     queryKey: ["/api/options/grievance-status"],

@@ -72,6 +72,8 @@ const GUARD_MODULE = "server/services/maintenance-flag.ts";
 const OUTBOUND_MODULES = [
   "server/services/webclient/vendor-http.ts",
   "server/services/webclient/twilio-http.ts",
+  "server/services/comm/letter-pdf.ts",
+  "server/services/comm/remote-letter-pdf.ts",
   "server/services/comm/validators/address.ts",
   "server/services/container-facts.ts",
   "server/modules/webservices/test-request-http.ts",
@@ -81,6 +83,8 @@ const OUTBOUND_MODULES = [
   ...discoverOptionalComponents().flatMap(p => Object.entries(p.maintenanceGuards ?? {})
     .filter(([, guard]) => "standaloneExemptions" in guard).map(([path]) => path)),
   "server/auth/providers/replit.ts",
+  "server/auth/providers/okta.ts",
+  "server/auth/okta-admin.ts",
   "server/storage/db.ts",
 ];
 /**
@@ -782,6 +786,33 @@ const OFF_FRAMEWORK_FUNCTIONS: Record<string, Record<string, string>> = {
   "server/services/webclient/twilio-http.ts": {
     request: "SDK adapter delegates only to the supplied plugin-bound webclient HTTP capability; it must not recurse through wcRequest or double-count a vendor operation.",
   },
+  "server/services/comm/letter-pdf.ts": {
+    renderQueuedLetterPdf:
+      "Queue-owned local renderer callback: Chromium networking is intercepted and " +
+      "refused; only verified raster assets and local HTML are rendered.",
+    renderLetterPdf:
+      "Local document rendering, not a browser-driven vendor request: Chromium " +
+      "networking is intercepted and refused; verified raster assets arrive as data URLs. " +
+      "Actual printing remains a writable-database-gated WC postal send.",
+  },
+  "server/services/comm/remote-letter-pdf.ts": {
+    transferResourceHop:
+      "One DNS-pinned bounded HTTPS resource transfer, including its redirected " +
+      "hops; file preparation only, with no message delivery or metered lookup.",
+    transferPublicResource:
+      "Promise executor for bounded, DNS-pinned HTTPS file transfer; not a paid " +
+      "vendor call or delivery operation.",
+    requestHop:
+      "Bounded public HTTPS document/image file-transfer infrastructure, not a paid " +
+      "vendor operation. Every redirect revalidates its URL and DNS, pins a public " +
+      "address and enforces byte, MIME and overall-time limits.",
+    downloadPublicHttpsResource:
+      "Entry point to the bounded, DNS-pinned document/image file transfer used by " +
+      "local PDF preparation; never prints or sends a message.",
+    downloadRemoteLetterPdf:
+      "Downloads and validates an existing PDF with the shared maintenance refusal " +
+      "before the bounded file transfer; Lob printing itself goes through wcRequest.",
+  },
   "server/services/files/providers/replit.ts": {
     checkStorageServiceAvailable:
       "Restricted Replit object-storage sidecar health check.",
@@ -851,8 +882,19 @@ const OFF_FRAMEWORK_FUNCTIONS: Record<string, Record<string, string>> = {
     iamPasswordProvider:
       "Generates an expiring AWS RDS IAM signer token for the database driver's password " +
       "callback. This is database infrastructure, not an outbound vendor operation.",
-    "anonymous function at line 164":
+    iamSignerPassword:
       "Database driver's password callback that obtains the expiring RDS IAM signer token.",
+  },
+  "server/auth/providers/okta.ts": {
+    discoverOktaConfig: "OIDC discovery for inbound Okta authentication, like the Replit authentication provider.",
+    refreshToken: "Refreshes the inbound Okta authentication session through its configured identity provider.",
+  },
+  "server/auth/okta-admin.ts": {
+    oktaApi: "Okta management transport for inbound account provisioning; authentication infrastructure, not a selectable WC vendor.",
+    resolveUserTypeId: "Resolves the configured Okta persona type during inbound account provisioning.",
+    findOktaUsersByEmail: "Checks configured identity-provider ownership during inbound Okta account provisioning.",
+    createOktaUserAndSendActivation: "Creates the configured inbound identity-provider account and activation, not a selectable WC operation.",
+    lookupOrCreateOktaUserForPersona: "Configured inbound Okta identity provisioning, with exact account ownership checks.",
   },
 };
 
@@ -877,6 +919,12 @@ const OFF_FRAMEWORK_FUNCTIONS: Record<string, Record<string, string>> = {
  * calls, or at module top level runs with no framework around it at all, and
  * is reported here.
  */
+const PAYMENT_VENDOR_HANDLER_NAMES = [
+  "testConnection", "createCustomer", "retrieveCustomer", "getCustomerDetails",
+  "createSetupSession", "attachMethod", "getMethodSummary", "getMethodDetails",
+  "detachMethod", "createPaymentIntent", "retrievePaymentIntent", "constructWebhookEvent",
+  "createPaymentSession", "retrievePayment", "verifyWebhook", "cancelPayment",
+];
 export const HANDLERS_ON_FRAMEWORK: Record<
   string,
   {
@@ -889,6 +937,8 @@ export const HANDLERS_ON_FRAMEWORK: Record<
     handlerContainers: string[];
     /** The property on each entry that is the handler. */
     handlerProperty: string;
+    /** Private provider implementations wrapped by definePaymentVendor. */
+    directHandlerNames?: string[];
     /** Identifiers that get hold of the vendor's client. */
     vendorIdentifiers: string[];
   }
@@ -896,9 +946,18 @@ export const HANDLERS_ON_FRAMEWORK: Record<
   ...Object.fromEntries(discoverOptionalComponents().flatMap(p => Object.entries(p.maintenanceGuards ?? {})
     .filter(([, guard]) => "handlerContainers" in guard))),
   "server/plugins/wc-vendors/plugins/stripe.ts": {
-    handlerContainers: ["operations"],
+    handlerContainers: ["stripePaymentGatewayPlugin"],
     handlerProperty: "run",
+    // Only these methods are wrapped as WC runners. Metadata hooks such as
+    // validateConfig remain outside the allowlist and must stay transport-free.
+    directHandlerNames: PAYMENT_VENDOR_HANDLER_NAMES,
     vendorIdentifiers: ["Stripe", "client"],
+  },
+  "server/plugins/wc-vendors/plugins/dummy.ts": {
+    handlerContainers: ["dummyPaymentGatewayPlugin"],
+    handlerProperty: "run",
+    directHandlerNames: PAYMENT_VENDOR_HANDLER_NAMES,
+    vendorIdentifiers: [],
   },
   "server/plugins/wc-vendors/plugins/postal.ts": {
     handlerContainers: ["operations"],
@@ -1202,7 +1261,7 @@ function hasTransportMarker(sf: ts.SourceFile): boolean {
 }
 
 function isWcVendorRegistration(node: ts.CallExpression, sf: ts.SourceFile): boolean {
-  return calleeText(node, sf).split(".").pop() === "registerWcVendorPlugin";
+  return ["registerWcVendorPlugin", "definePaymentVendor"].includes(calleeText(node, sf).split(".").pop() ?? "");
 }
 
 /**
@@ -1237,12 +1296,19 @@ function handlersInContainer(
   sf: ts.SourceFile,
   containers: string[],
   property: string,
+  directHandlerNames: readonly string[] = [],
 ): FunctionLike[] {
   const handlers: FunctionLike[] = [];
   const declared = declaredFunctions(sf);
 
   const collect = (map: ts.ObjectLiteralExpression): void => {
     for (const entry of map.properties) {
+      if (entry.name && ts.isIdentifier(entry.name) &&
+          directHandlerNames.includes(entry.name.text)) {
+        const value: ts.Node = ts.isPropertyAssignment(entry) ? entry.initializer : entry;
+        if (isFunctionLike(value)) handlers.push(value);
+        else if (ts.isIdentifier(value)) handlers.push(...(declared.get(value.text) ?? []));
+      }
       if (!ts.isPropertyAssignment(entry)) continue;
       if (!ts.isObjectLiteralExpression(entry.initializer)) continue;
       for (const prop of entry.initializer.properties) {
@@ -1306,13 +1372,15 @@ function auditHandlersOnFrameworkSource(
   specOverride?: {
     handlerContainers: string[];
     handlerProperty: string;
+    directHandlerNames?: string[];
     vendorIdentifiers: string[];
   },
 ): Violation[] {
   const spec = specOverride ?? HANDLERS_ON_FRAMEWORK[file];
   if (!spec) return [];
   const containers = spec.handlerContainers.map((c) => `\`${c}\``).join(" / ");
-  const handlers = handlersInContainer(sf, spec.handlerContainers, spec.handlerProperty);
+  const handlers = handlersInContainer(sf, spec.handlerContainers, spec.handlerProperty,
+    "directHandlerNames" in spec ? spec.directHandlerNames : undefined);
 
   if (handlers.length === 0) {
     return [
@@ -1776,6 +1844,7 @@ export function auditWcVendorHandlerFixture(
   spec: {
     handlerContainers: string[];
     handlerProperty: string;
+    directHandlerNames?: string[];
     vendorIdentifiers: string[];
   },
 ): Violation[] {
