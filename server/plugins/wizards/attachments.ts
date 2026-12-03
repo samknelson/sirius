@@ -2,8 +2,7 @@ import { insertFileSchema, type File } from "@shared/schema";
 import { storage } from "../../storage";
 import { fileSystemService } from "../../services/files";
 import { logger } from "../../logger";
-import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
-import { historicalEmployerUpload, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
+import { getWizardMutationRefusal } from "./mutation-policy";
 import {
   expandDirectoryTemplate,
   isExtensionAllowed,
@@ -44,9 +43,8 @@ export async function createWizardAttachmentRecord(input: {
   metadata?: unknown;
   displayName?: string;
 }) {
-  if (historicalEmployerUpload((await storage.wizards.getById(input.wizardId))?.data)) {
-    throw new WizardAttachmentConfigurationError(HISTORICAL_UPLOAD_REFUSAL);
-  }
+  const refusal = await getWizardMutationRefusal(await storage.wizards.getById(input.wizardId), "attachment-write");
+  if (refusal) throw new WizardAttachmentConfigurationError(refusal);
   const usable = await resolveUsableContextConfig(CONTEXT);
   if (!usable.config) throw new WizardAttachmentConfigurationError(usable.reason);
   if (!isExtensionAllowed(input.fileName, usable.config.allowed)) {
@@ -94,14 +92,12 @@ export async function createWizardAttachmentRecord(input: {
 }
 
 /**
- * Migrated historical upload files are read-only: refuse every app-side change
- * (rename, data, delete) to an attachment whose wizard is historical. Returns
- * the refusal message, or null when the change may proceed.
+ * Ask the enabled wizard owner before changing attachment bytes or metadata.
+ * Returns a refusal only; ordinary file authorization still applies.
  */
-export async function historicalWizardAttachmentRefusal(wizardId: string | null | undefined): Promise<string | null> {
+export async function wizardAttachmentMutationRefusal(wizardId: string | null | undefined): Promise<string | null> {
   if (!wizardId) return null;
-  return historicalEmployerUpload((await storage.wizards.getById(wizardId))?.data)
-    ? HISTORICAL_UPLOAD_REFUSAL : null;
+  return getWizardMutationRefusal(await storage.wizards.getById(wizardId), "attachment-write");
 }
 
 export async function listWizardAttachments(wizardId: string): Promise<File[]> {
@@ -175,11 +171,13 @@ export async function deleteWizardWithAttachments(
     `wizard-attachments:${wizardId}`,
     async () => {
       const current = await storage.wizards.getById(wizardId);
-      if (current && isBaoProcessAdmitted(current)) return BAO_PROCESS_DELETE_REFUSAL;
+      const refusal = await getWizardMutationRefusal(current, "delete");
+      if (refusal) return refusal;
       if (current && current.status !== "deleting") {
-        // The atomic UPDATE refuses Process admitted after the read above.
-        if (!await storage.wizards.update(wizardId, { status: "deleting" }) && current.type === "bao_monthly_hours") {
-          return BAO_PROCESS_DELETE_REFUSAL;
+        // A failed atomic admission must never be followed by file cleanup.
+        if (!await storage.wizards.update(wizardId, { status: "deleting" })) {
+          return await getWizardMutationRefusal(await storage.wizards.getById(wizardId), "delete") ??
+            "The wizard changed or cannot be deleted. Refresh before trying again.";
         }
       }
       return null;
@@ -212,9 +210,8 @@ export async function deleteWizardWithAttachments(
 
 /** New attachments first, with a narrowly scoped legacy-row compatibility read. */
 export async function getWizardAttachment(fileId: string, wizardId: string): Promise<File | undefined> {
-  if (historicalEmployerUpload((await storage.wizards.getById(wizardId))?.data)) {
-    throw new WizardAttachmentConfigurationError(HISTORICAL_UPLOAD_REFUSAL);
-  }
+  const refusal = await getWizardMutationRefusal(await storage.wizards.getById(wizardId), "attachment-processing");
+  if (refusal) throw new WizardAttachmentConfigurationError(refusal);
   const attached = await storage.entityFiles.getByFileId(CONTEXT, wizardId, fileId);
   if (attached) return attached.file;
   const legacy = await storage.files.getById(fileId);

@@ -15,3 +15,5 @@ justification to promote their business policy into core.
 extracting it. Reuse existing core mechanics; keep each site's field
 requirements, reconciliation rules and workflow choices local. Copying
 site policy is allowed, not a reason to introduce a third shared component.
+The owner approved making BAO extend the existing core FeedWizard directly,
+with the necessary inherited client-specific behavior copied locally.

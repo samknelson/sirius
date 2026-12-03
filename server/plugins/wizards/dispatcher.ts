@@ -20,8 +20,8 @@ import { onAfterCommit, runOutsideTransaction } from "../../storage/transaction-
 import { randomUUID } from "node:crypto";
 import { startValidationRun, validationProgressWriter } from "./validation-run";
 import { withWizardValidationWrite } from "../../storage/wizard-validation-lock";
-import { startProcessRun, PROCESS_PROTOCOL } from "./process-run";
-import { historicalEmployerUpload, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
+import { startProcessRun } from "./process-run";
+import { getWizardMutationRefusal } from "./mutation-policy";
 
 type AuthMiddleware = (
   req: Request,
@@ -87,13 +87,9 @@ async function loadRegisteredWizard(
       return null;
     }
   }
-  if (historicalEmployerUpload(wizard.data)) {
-    res.status(409).json({ message: HISTORICAL_UPLOAD_REFUSAL });
-    return null;
-  }
-  if (req.method === "POST" && !req.path.endsWith("/navigate") &&
-      wizard.type === "bao_monthly_hours" && (wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL) {
-    res.status(409).json({ message: "This upload has already entered Process. Its inputs and runs are locked. Do not resubmit; ask an administrator to reconcile any partial posting." });
+  const refusal = await getWizardMutationRefusal(wizard, "dispatch", req);
+  if (refusal) {
+    res.status(409).json({ message: refusal });
     return null;
   }
   return { wizard, plugin };
@@ -233,7 +229,8 @@ export function registerWizardDispatcherRoutes(
               .json({ message: "Invalid input", errors: result.errors });
           }
         }
-        const expectedData = ["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id) ? loaded.wizard.data : undefined;
+        const expectedData = loaded.plugin.id === "trust_provider_edi" || loaded.plugin.optimisticDataWrites
+          ? loaded.wizard.data : undefined;
         const submit = async (wizard: Wizard) => {
           const ctx = buildStepContext(wizard, step.id, input, req);
           const out = await step.submit!(ctx);
@@ -307,7 +304,7 @@ export function registerWizardDispatcherRoutes(
         const ctx = buildStepContext(loaded.wizard, step.id, {}, req, file);
         const out = await step.submit(ctx);
         const updated = await persistStepResult(loaded.wizard.id, loaded.plugin.id, step.id, out,
-          loaded.plugin.id === "bao_exemptions" ? loaded.wizard.data : undefined);
+          loaded.plugin.optimisticDataWrites ? loaded.wizard.data : undefined);
         if (!updated) return res.status(409).json({ message: "The wizard changed. Reload before uploading again." });
         res.json(updated);
       } catch (error) {
@@ -361,12 +358,13 @@ export function registerWizardDispatcherRoutes(
         }
       }
 
-      if (loaded.plugin.id === "bao_monthly_hours" && step.id === "process") {
+      if (loaded.plugin.managedProcess?.stepId === step.id) {
         try {
           const started = await startProcessRun(loaded.wizard, step, (wizard, runId) =>
-            buildStepContext(wizard, step.id, (req.body?.input ?? {}) as Record<string, unknown>, req, undefined, runId));
+            buildStepContext(wizard, step.id, (req.body?.input ?? {}) as Record<string, unknown>, req, undefined, runId),
+            loaded.plugin.managedProcess.protocol);
           return started
-            ? res.status(202).json({ started: true, protocol: PROCESS_PROTOCOL })
+            ? res.status(202).json({ started: true, protocol: loaded.plugin.managedProcess.protocol })
             : res.status(409).json({ message: "Process is running or has already been attempted. A stale heartbeat does not authorize retry. Do not resubmit; ask an administrator to reconcile this run." });
         } catch {
           return res.status(503).json({ message: "Process admission could not be confirmed. Refresh status before taking any action; do not automatically resubmit." });
@@ -412,10 +410,9 @@ export function registerWizardDispatcherRoutes(
         failedAt: null,
         startedAt: new Date().toISOString(),
         heartbeatAt: new Date().toISOString(),
-      }, true, loaded.plugin.id === "bao_exemptions" && step.id === "validate"
-        ? { validationSnapshot: null, confirmedSnapshot: null } : {},
+      }, true, step.startData ?? {},
       undefined, undefined, loaded.plugin.id, step.retrySafe ? "safe-retry" : "initial",
-      ["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id) ? loaded.wizard.data : undefined));
+      loaded.plugin.id === "trust_provider_edi" || loaded.plugin.optimisticDataWrites ? loaded.wizard.data : undefined));
       } catch {
         return res.status(503).json({ message: "Run admission could not be confirmed. Refresh status before retrying." });
       }
@@ -527,7 +524,7 @@ export function registerWizardDispatcherRoutes(
         if (step.getData) {
           const ctx = buildStepContext(loaded.wizard, step.id, {}, req);
           const payload = await step.getData(ctx);
-          if (["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id)) res.setHeader("Cache-Control", "private, no-store");
+          if (loaded.plugin.id === "trust_provider_edi" || loaded.plugin.optimisticDataWrites) res.setHeader("Cache-Control", "private, no-store");
           return res.json(payload);
         }
         if (step.kind !== "results") {
@@ -699,7 +696,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: next.id,
-            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || ["trust_provider_edi", "bao_exemptions"].includes(plugin.id) ? {} : { data }),
+            ...(plugin.id === "trust_provider_edi" || plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }
@@ -722,7 +719,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: prev.id,
-            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || ["trust_provider_edi", "bao_exemptions"].includes(plugin.id) ? {} : { data }),
+            ...(plugin.id === "trust_provider_edi" || plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }

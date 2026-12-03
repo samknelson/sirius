@@ -10,7 +10,7 @@ import { workerRecordHelp } from "../../server/help/system/worker-records";
 import { organizationRecordHelp } from "../../server/help/system/organization-records";
 import { conditionalDomainHelp } from "../../server/help/system/conditional-domains";
 import { importsPensionReportsHelp } from "../../server/help/system/imports-pension-reports";
-import { baoConfigurationHelp } from "../../server/help/system/bao-configuration";
+import { baoConfigurationHelp } from "../../components/sitespecific.bao/server/help/system/bao-configuration";
 import { administrationHelp } from "../../server/help/system/administration";
 import { integrationsAppearanceHelp } from "../../server/help/system/integrations-appearance";
 import { additionalPluginKindHelp } from "../../server/help/system/additional-plugin-kinds";

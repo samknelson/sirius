@@ -17,13 +17,6 @@ import { GbhetBenefits as View14 } from "./plugins/wizards/gbhet_legal_workers_c
 import { FeedUpload as View15 } from "./plugins/wizards/gbhet_legal_workers_corrections/FeedUpload";
 import { FeedResults as View16 } from "./plugins/wizards/gbhet_legal_workers_corrections/FeedResults";
 import { FeedMap as View17 } from "./plugins/wizards/gbhet_legal_workers_corrections/FeedMap";
-import { BaoPreview as BaoHoursBaoPreview } from "./plugins/wizards/bao_monthly_hours/BaoPreview";
-import { FeedMap as BaoHoursFeedMap } from "./plugins/wizards/bao_monthly_hours/FeedMap";
-import { FeedResults as BaoHoursFeedResults } from "./plugins/wizards/bao_monthly_hours/FeedResults";
-import { FeedUpload as BaoHoursFeedUpload } from "./plugins/wizards/bao_monthly_hours/FeedUpload";
-import { GbhetValidate as BaoHoursGbhetValidate } from "./plugins/wizards/bao_monthly_hours/GbhetValidate";
-import { RunView as BaoHoursRunView } from "./plugins/wizards/bao_monthly_hours/RunView";
-import { VerifyNewWorkers as BaoHoursVerifyNewWorkers } from "./plugins/wizards/bao_monthly_hours/VerifyNewWorkers";
 import { CancellationTrigger, CancellationPanel } from "./Cancellation";
 import InitialWorkerImport from "./InitialWorkerImport";
 import EligibilityDescription from "./EligibilityDescription";
@@ -46,12 +39,5 @@ export const contributions: ComponentBrowserContributions = { pluginViews: {wiza
 "gbhet_legal_workers_corrections:GbhetBenefits": View14,
 "gbhet_legal_workers_corrections:FeedUpload": View15,
 "gbhet_legal_workers_corrections:FeedResults": View16,
-"gbhet_legal_workers_corrections:FeedMap": View17,
-"bao_monthly_hours:BaoPreview": BaoHoursBaoPreview,
-"bao_monthly_hours:FeedMap": BaoHoursFeedMap,
-"bao_monthly_hours:FeedResults": BaoHoursFeedResults,
-"bao_monthly_hours:FeedUpload": BaoHoursFeedUpload,
-"bao_monthly_hours:GbhetValidate": BaoHoursGbhetValidate,
-"bao_monthly_hours:RunView": BaoHoursRunView,
-"bao_monthly_hours:VerifyNewWorkers": BaoHoursVerifyNewWorkers
+"gbhet_legal_workers_corrections:FeedMap": View17
 }}, slots: [{slot:"wizard.tab-triggers",component:"sitespecific.gbhet.legal",section:CancellationTrigger},{slot:"wizard.panels",component:"sitespecific.gbhet.legal",section:CancellationPanel},{slot:"employer-onboarding.worker-import",component:"sitespecific.gbhet.legal",section:InitialWorkerImport},{slot:"benefit-eligibility.rule-description",component:"sitespecific.gbhet.legal",section:EligibilityDescription}] };

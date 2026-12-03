@@ -1,1 +1,1 @@
-export { GbhetValidate } from "../../../components/wizards/framework/GbhetValidate";
+export { StatusMappingValidate as GbhetValidate } from "@/components/wizards/framework/feed/StatusMappingValidate";

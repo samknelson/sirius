@@ -71,13 +71,7 @@ const WorkerFiles = lazy(() => import("@/pages/workers/files"));
 const EmployerNotes = lazy(() => import("@/pages/employers/notes"));
 const EmployerFiles = lazy(() => import("@/pages/employers/files"));
 const TrustProviderNotesPage = lazy(() => import("@/pages/trust-provider-notes"));
-const WorkerCases = lazy(() => import("@/pages/workers/cases"));
-const EmployerCases = lazy(() => import("@/pages/employers/cases"));
-const TrustProviderCases = lazy(() => import("@/pages/trust-provider-cases"));
 const TrustProviderFilesPage = lazy(() => import("@/pages/trust-provider-files"));
-const WorkerBaoBeneficiaries = lazy(() => import("@/pages/worker-sitespecific-bao-beneficiaries"));
-const WorkerBaoCobra = lazy(() => import("@/pages/worker-sitespecific-bao-cobra"));
-const WorkerBaoDp = lazy(() => import("@/pages/worker-sitespecific-bao-dp"));
 const WorkerElectionsCurrent = lazy(() => import("@/pages/workers/elections-current"));
 const WorkerElectionsList = lazy(() => import("@/pages/workers/elections-list"));
 const TrustElectionDetail = lazy(() => import("@/pages/trust/election-detail"));
@@ -88,14 +82,10 @@ const WorkerLedgerPayment = lazy(() => import("@/pages/worker-ledger-payment"));
 const WorkerPaymentMethods = lazy(() => import("@/pages/worker-payment-methods"));
 const SharedCheckoutPage = lazy(() => import("@/pages/shared-checkout"));
 const SharedPaymentReceipt = lazy(() => import("@/pages/shared-payment-receipt"));
-const WorkerSitespecificBaoEchp = lazy(() => import("@/pages/worker-sitespecific-bao-echp"));
 const WorkerBenefitsCurrent = lazy(() => import("@/pages/worker-benefits-current"));
-const WorkerBenefitsSummary = lazy(() => import("@/pages/worker-benefits-summary"));
 const WorkerBenefitsHistory = lazy(() => import("@/pages/worker-benefits-history"));
 const WorkerBenefitsEligibility = lazy(() => import("@/pages/worker-benefits-eligibility"));
 const WorkerBenefitsExemptions = lazy(() => import("@/pages/worker-benefits-exemptions"));
-const BaoExemptions = lazy(() => import("@/pages/workers-bao-exemptions"));
-const BaoCareIncentives = lazy(() => import("@/pages/workers-bao-care-incentives"));
 const WorkerBenefitsScan = lazy(() => import("@/pages/worker-benefits-scan"));
 const WorkerCurrentEmployment = lazy(() => import("@/pages/worker-current-employment"));
 const WorkerEmploymentHistory = lazy(() => import("@/pages/worker-employment-history"));
@@ -156,7 +146,6 @@ const WizardView = lazy(() => import("@/pages/wizard-view"));
 const CustomerPage = lazy(() => import("@/pages/employers/customer"));
 const PaymentMethodsPage = lazy(() => import("@/pages/employers/payment-methods"));
 const EmployerSchoolAttributesPage = lazy(() => import("@/pages/employers/school-attributes"));
-const EmployerBaoImmediateEligibilityPage = lazy(() => import("@/pages/employers/sitespecific-bao-immediate-eligibility"));
 const EmployerLedgerAccountsWrapper = lazy(() => import("@/pages/employer-ledger-accounts-wrapper"));
 const EAView = lazy(() => import("@/pages/ea-view"));
 const EAInvoices = lazy(() => import("@/pages/ea-invoices"));
@@ -201,7 +190,6 @@ const TrustProviderContactSendEmail = lazy(() => import("@/pages/trust-provider-
 const TrustProviderContactSendPostal = lazy(() => import("@/pages/trust-provider-contact-send-postal"));
 const TrustProviderContactSendInApp = lazy(() => import("@/pages/trust-provider-contact-send-inapp"));
 const TrustProviderLogsPage = lazy(() => import("@/pages/trust-provider-logs"));
-const TrustProviderPremiumFilesPage = lazy(() => import("@/pages/trust-provider-premium-files"));
 const BargainingUnitsPage = lazy(() => import("@/pages/bargaining-units"));
 const BargainingUnitViewPage = lazy(() => import("@/pages/bargaining-unit-view"));
 const BargainingUnitEditPage = lazy(() => import("@/pages/bargaining-unit-edit"));
@@ -237,7 +225,6 @@ const PermissionsPage = lazy(() => import("@/pages/config/users/permissions"));
 const PoliciesPage = lazy(() => import("@/pages/config/users/policies"));
 // Fork compatibility URLs below reuse upstream role views instead of restoring
 // three removed, duplicate role editors.
-const OpenEnrollmentWindowsPage = lazy(() => import("@/pages/config/trust/open-enrollment-windows"));
 const WorkerListSettingsPage = lazy(() => import("@/pages/config/worker-list-settings"));
 const SessionsPage = lazy(() => import("@/pages/sessions"));
 const FloodEventsPage = lazy(() => import("@/pages/flood-events"));
@@ -256,30 +243,6 @@ const DispatchJobTypeEligibilityPluginsPage = lazy(() => import("@/pages/config/
 const DispatchJobTypeRunSettingsPage = lazy(() => import("@/pages/config/dispatch-job-type-run-settings"));
 const DispatchSeniorityResetConfigPage = lazy(() => import("@/pages/config/dispatch-seniority-reset"));
 const DispatchBackfillPage = lazy(() => import("@/pages/config/dispatch-backfill"));
-const BaoMemberStatusThresholdsPage = lazy(() => import("@/pages/config/trust/sitespecific/bao/thresholds"));
-const BaoEmployerRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/employer-rates"));
-const BaoRateSourcesPage = lazy(() => import("@/pages/config/sitespecific/bao/rate-sources"));
-const BaoRateSourceRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/rate-source-rates"));
-const BaoDistanceCachePage = lazy(() => import("@/pages/config/sitespecific/bao/distance-cache"));
-const BaoCobraRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/cobra-rates"));
-const BaoDpRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/dp-rates"));
-const BaoPremiumRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/premium-rates"));
-const BaoPremiumFilesPage = lazy(() => import("@/pages/config/sitespecific/bao/premium-files"));
-const BaoCobraTriggersPage = lazy(() => import("@/pages/config/sitespecific/bao/cobra-triggers"));
-const BaoCobraCases = lazy(() => import("@/pages/sitespecific/bao/cobra-cases"));
-const BaoCobraCaseAdd = lazy(() => import("@/pages/sitespecific/bao/cobra-case-add"));
-const BaoCobraCaseView = lazy(() => import("@/pages/sitespecific/bao/cobra-case-view"));
-const BaoCobraCaseEdit = lazy(() => import("@/pages/sitespecific/bao/cobra-case-edit"));
-const BaoCases = lazy(() => import("@/pages/sitespecific/bao/cases"));
-const BaoDcCaseDetailPage = lazy(() => import("@/pages/sitespecific/bao/dc-case-detail"));
-const BaoDcQueuePage = lazy(() => import("@/pages/sitespecific/bao/dc-queue"));
-const BaoDcDraftQueuePage = lazy(() => import("@/pages/sitespecific/bao/dc-drafts"));
-const BaoDcRecentlyDeniedPage = lazy(() => import("@/pages/sitespecific/bao/dc-recently-denied"));
-const BaoDcFmlaEligiblePage = lazy(() => import("@/pages/sitespecific/bao/dc-fmla-eligible"));
-const BaoDpWorkersPage = lazy(() => import("@/pages/sitespecific/bao/dp-workers"));
-const WorkerBaoDc = lazy(() => import("@/pages/worker-sitespecific-bao-dc"));
-const BaoCaseNew = lazy(() => import("@/pages/sitespecific/bao/case-new"));
-const BaoCaseDetail = lazy(() => import("@/pages/sitespecific/bao/case-detail"));
 const WsServicesPage = lazy(() => import("@/pages/config/ws/services"));
 const WsStatsPage = lazy(() => import("@/pages/admin/ws-stats"));
 const WsClientsPage = lazy(() => import("@/pages/config/ws/clients"));
@@ -577,22 +540,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/workers/bao-exemptions">
-        <ProtectedRoute policy="staff" componentAll={["sitespecific.bao", "trust.benefits.eligibility.exemptions"]}>
-          <AuthenticatedLayout>
-            <BaoExemptions />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/bao-care-incentives">
-        <ProtectedRoute policy="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <BaoCareIncentives />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/workers/:id/phone-numbers">
         <ProtectedRoute tabId="phone-numbers" entityType="worker">
           <AuthenticatedLayout>
@@ -853,11 +800,6 @@ function Router() {
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
-      <Route path="/workers/:id/cases">
-        <ProtectedRoute tabId="cases" entityType="worker">
-          <AuthenticatedLayout><WorkerCases /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/files">
         <ProtectedRoute tabId="files" entityType="worker">
@@ -868,38 +810,6 @@ function Router() {
       </Route>
 
 
-
-      <Route path="/workers/:id/sitespecific/bao/cobra">
-        <ProtectedRoute tabId="sitespecific-bao-cobra" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoCobra />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific/bao/disability-credit">
-        <ProtectedRoute tabId="sitespecific-bao-dc" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoDc />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific/bao/dp">
-        <ProtectedRoute tabId="sitespecific-bao-dp" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoDp />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific/bao/beneficiaries">
-        <ProtectedRoute tabId="sitespecific-bao-beneficiaries" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoBeneficiaries />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/elections/current">
         <ProtectedRoute tabId="elections-current" entityType="worker">
@@ -945,14 +855,6 @@ function Router() {
         <ProtectedRoute tabId="bargaining-unit" entityType="worker">
           <AuthenticatedLayout>
             <WorkerBargainingUnit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/summary">
-        <ProtectedRoute tabId="benefits-summary" entityType="worker" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <WorkerBenefitsSummary />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1045,13 +947,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/workers/:id/ledger/sitespecific/bao/echp">
-        <ProtectedRoute tabId="sitespecific-bao-echp" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerSitespecificBaoEchp />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
 
 
@@ -1370,14 +1265,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/wizards/bao-exemptions/:id">
-        <ProtectedRoute>
-          <AuthenticatedLayout>
-            <WizardView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/wizards/:id">
         <ProtectedRoute>
           <AuthenticatedLayout>
@@ -1633,11 +1520,6 @@ function Router() {
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
-      <Route path="/employers/:id/cases">
-        <ProtectedRoute tabId="cases" entityType="employer">
-          <AuthenticatedLayout><EmployerCases /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/employers/:id/files">
         <ProtectedRoute tabId="files" entityType="employer">
@@ -1667,14 +1549,6 @@ function Router() {
         <ProtectedRoute tabId="school-attributes" entityType="employer">
           <AuthenticatedLayout>
             <EmployerSchoolAttributesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/employers/:id/sitespecific-bao-immediate-eligibility">
-        <ProtectedRoute tabId="sitespecific-bao-immediate-eligibility" entityType="employer">
-          <AuthenticatedLayout>
-            <EmployerBaoImmediateEligibilityPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -2034,24 +1908,11 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/trust/provider/:id/premium-files">
-        <ProtectedRoute tabId="premium-files" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderPremiumFilesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/trust/provider/:id/notes">
         <ProtectedRoute tabId="notes" entityType="provider">
           <AuthenticatedLayout>
             <TrustProviderNotesPage />
           </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/trust/provider/:id/cases">
-        <ProtectedRoute tabId="cases" entityType="provider">
-          <AuthenticatedLayout><TrustProviderCases /></AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
 
@@ -2409,19 +2270,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/trust/open-enrollment-windows">
-        <ProtectedRoute
-          permission="admin"
-          componentAll={["sitespecific.bao", "trust.elections"]}
-        >
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <OpenEnrollmentWindowsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/config/workers/user-settings">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
@@ -2674,185 +2522,6 @@ function Router() {
       </Route>
 
 
-
-      <Route path="/config/trust/sitespecific/bao/thresholds">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoMemberStatusThresholdsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/employer-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoEmployerRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/rate-sources">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoRateSourcesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/rate-sources/:id/rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoRateSourceRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/distance-cache">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoDistanceCachePage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/cobra-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoCobraRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/dp-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoDpRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/premium-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoPremiumRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/premium-files">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoPremiumFilesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/cobra-triggers">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoCobraTriggersPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bao/dc/queue">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcQueuePage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/drafts">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcDraftQueuePage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/recently-denied">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcRecentlyDeniedPage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/fmla-eligible">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcFmlaEligiblePage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/cases/:id">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcCaseDetailPage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dp/workers">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDpWorkersPage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bao/cases/new">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoCaseNew /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/cases/:id">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoCaseDetail /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/cases">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoCases /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases/add">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <BaoCobraCaseAdd />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="bao_cobra_case">
-          <AuthenticatedLayout>
-            <BaoCobraCaseEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases/:id">
-        <ProtectedRoute tabId="details" entityType="bao_cobra_case">
-          <AuthenticatedLayout>
-            <BaoCobraCaseView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <BaoCobraCases />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       {/* Web Services - Incoming: what other people call on us. The three tabs
           are one page, so `/admin/ws` is the page's own address and lands on
@@ -3336,12 +3005,6 @@ function Router() {
               <SystemStatusPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/s1-migration">
-        <ProtectedRoute permission="admin" component="sitespecific.bao.s1migration">
-          <Redirect to="/admin/oneoff/s1-migration" />
         </ProtectedRoute>
       </Route>
 

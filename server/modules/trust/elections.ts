@@ -4,7 +4,7 @@ import { storage } from "../../storage";
 import { requireComponent } from "../components";
 import { WorkerTrustElectionValidationError } from "../../storage/trust/elections";
 import { ENROLLMENT_TYPES, type EnrollmentType } from "@shared/schema";
-import { guardNoActiveCobraCase } from "../../plugins/wizards/enrollment/foundation";
+import { getEnrollmentWorkerRefusal } from "../../plugins/wizards/enrollment/foundation";
 
 type RequireAccess = (
   policy: string,
@@ -121,7 +121,7 @@ export function registerWorkerTrustElectionsRoutes(
     requireAccess('worker.mine', (req) => req.params.id),
     async (req: Request, res: Response) => {
       try {
-        const cobraBlock = await guardNoActiveCobraCase(
+        const cobraBlock = await getEnrollmentWorkerRefusal(
           storage,
           req.params.id,
         );
@@ -156,7 +156,7 @@ export function registerWorkerTrustElectionsRoutes(
     requireAccess('worker.mine', (req) => req.params.id),
     async (req: Request, res: Response) => {
       try {
-        const cobraBlock = await guardNoActiveCobraCase(storage, req.params.id);
+        const cobraBlock = await getEnrollmentWorkerRefusal(storage, req.params.id);
         if (cobraBlock) return void res.json({ eligible: false, reason: cobraBlock });
         const active = await storage.workerTrustElections.getActiveByWorker(
           req.params.id,
@@ -169,32 +169,6 @@ export function registerWorkerTrustElectionsRoutes(
         });
       } catch (error) {
         handleError(res, error, "Failed to check life event eligibility");
-      }
-    },
-  );
-
-  // Only the selected worker's launch availability, not window administration.
-  app.get(
-    "/api/workers/:id/trust-elections/open-enrollment-eligibility",
-    requireAuth,
-    electionsComponent,
-    requireComponent("sitespecific.bao"),
-    requireComponent("trust.benefits"),
-    requireAccess('worker.mine', (req) => req.params.id),
-    async (req: Request, res: Response) => {
-      try {
-        const cobraBlock = await guardNoActiveCobraCase(storage, req.params.id);
-        if (cobraBlock) return void res.json({ eligible: false, reason: cobraBlock });
-        const now = new Date();
-        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-        const window = await storage.openEnrollmentWindows.getActiveWindow(today);
-        res.json({
-          eligible: !!window,
-          planYear: window?.planYear,
-          reason: window ? undefined : "Open Enrollment is not currently open.",
-        });
-      } catch (error) {
-        handleError(res, error, "Failed to check Open Enrollment eligibility");
       }
     },
   );

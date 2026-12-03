@@ -42,7 +42,6 @@ export function buildCorrectionPreview(data: CorrectionInventory): PaymentTypeCo
     if (details && Object.keys(details).some(k => k !== "proposedAllocation")) {
       reasons.push("Payment has additional source details requiring manual review.");
     }
-    if (details?.baoUploadSource) reasons.push("Upload-source allocations require a separate reviewed correction.");
     if (data.attempts.some(a => a.ledgerPaymentId === payment.id) ||
         (details && Object.keys(details).some(k => /gateway|provider|online|attempt/i.test(k)))) {
       reasons.push("Online settlement payments cannot be corrected here.");

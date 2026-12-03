@@ -1,6 +1,7 @@
 import type { Help } from "@shared/schema";
 import { sanitizeHtml } from "@shared/utils/html";
 import { likePatternMatches } from "../path-match";
+import { alterHooks } from "@shared/alter";
 import { oneoffHelp } from "./oneoff";
 import { ediWizardTerminationHelp } from "./edi-termination-guidance";
 import { trustProvidersHelp } from "./trust-providers";
@@ -12,16 +13,13 @@ import { emailMessageDefaultsHelp, postalMessageDefaultsHelp, composeMessageDefa
 import { workerCommsComplianceHelp } from "./worker-comms-compliance";
 import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp, adminTestPaymentHelp, adminAssistedWorkerPaymentHelp } from "./online-checkout";
 import { workerPaymentMethodsHelp } from "./worker-payment-methods";
-import { baoCobraHelp } from "./bao-cobra";
 import { benefitsWorkflowHelp } from "./benefits-workflows";
-import { baoExemptionsHelp } from "./bao-exemptions";
 import { financeUploadHelp } from "./finance-uploads";
 import { messagingConfigurationHelp } from "./messaging-configuration";
 import { workerRecordHelp } from "./worker-records";
 import { organizationRecordHelp } from "./organization-records";
 import { conditionalDomainHelp } from "./conditional-domains";
 import { importsPensionReportsHelp } from "./imports-pension-reports";
-import { baoConfigurationHelp } from "./bao-configuration";
 import { administrationHelp } from "./administration";
 import { studioPublicImagesHelp } from "./studio-public-images";
 import { integrationsAppearanceHelp } from "./integrations-appearance";
@@ -30,7 +28,6 @@ import { reportTypeHelp } from "./report-types";
 import { maskModeHelp } from "./mask-mode";
 import { denormStatusHelp, denormRelationshipsHelp } from "./denorm";
 import { postalAddressLinesHelp } from "./postal-address-lines";
-import { baoCareIncentivesHelp } from "./bao-care-incentives";
 
 /**
  * A "system" help entry ships as source code and is always present,
@@ -48,9 +45,14 @@ export interface SystemHelpEntry {
 /** Shape returned to clients: a Help row plus a source discriminator. */
 export type HelpWithSource = Help & { source: "system" | "config" };
 
+export const systemHelpEntriesHook = alterHooks.declareSync<SystemHelpEntry[], Record<string, never>>({
+  id: "system-help.entries",
+  description: "Contribute built-in page guidance",
+  semantics: "All readers use the same enabled-component entries, with unique stable IDs and the existing rich-document sanitizer. Local authored help is independent.",
+});
+
 const entries: SystemHelpEntry[] = [
   postalAddressLinesHelp,
-  baoCareIncentivesHelp,
   richEditorFormattingHelp,
   maskModeHelp,
   workerPaymentChooserHelp,
@@ -68,16 +70,13 @@ const entries: SystemHelpEntry[] = [
   emailMessageDefaultsHelp,
   postalMessageDefaultsHelp,
   composeMessageDefaultsHelp,
-  baoCobraHelp,
   ...benefitsWorkflowHelp,
-  baoExemptionsHelp,
   ...financeUploadHelp,
   ...messagingConfigurationHelp,
   ...workerRecordHelp,
   ...organizationRecordHelp,
   ...conditionalDomainHelp,
   ...importsPensionReportsHelp,
-  ...baoConfigurationHelp,
   ...administrationHelp,
   studioPublicImagesHelp,
   ...integrationsAppearanceHelp,
@@ -103,15 +102,19 @@ function toHelp(entry: SystemHelpEntry): HelpWithSource {
   };
 }
 
-const registry = new Map<string, HelpWithSource>();
-for (const entry of entries) {
-  if (!entry.id.startsWith("system:")) {
-    throw new Error(`System help entry id must start with "system:": ${entry.id}`);
+function getRegistry(): Map<string, HelpWithSource> {
+  const registry = new Map<string, HelpWithSource>();
+  const contributedEntries = alterHooks.runSync(systemHelpEntriesHook, [...entries], {});
+  for (const entry of contributedEntries) {
+    if (!entry.id.startsWith("system:")) {
+      throw new Error(`System help entry id must start with "system:": ${entry.id}`);
+    }
+    if (registry.has(entry.id)) {
+      throw new Error(`Duplicate system help entry id: ${entry.id}`);
+    }
+    registry.set(entry.id, toHelp(entry));
   }
-  if (registry.has(entry.id)) {
-    throw new Error(`Duplicate system help entry id: ${entry.id}`);
-  }
-  registry.set(entry.id, toHelp(entry));
+  return registry;
 }
 
 export function isSystemHelpId(id: string): boolean {
@@ -119,11 +122,11 @@ export function isSystemHelpId(id: string): boolean {
 }
 
 export function getSystemHelp(id: string): HelpWithSource | undefined {
-  return registry.get(id);
+  return getRegistry().get(id);
 }
 
 export function getAllSystemHelps(): HelpWithSource[] {
-  return [...registry.values()].sort((a, b) => a.summary.localeCompare(b.summary));
+  return [...getRegistry().values()].sort((a, b) => a.summary.localeCompare(b.summary));
 }
 
 export function findSystemHelpsForPath(path: string): HelpWithSource[] {

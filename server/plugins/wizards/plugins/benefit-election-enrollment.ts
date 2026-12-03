@@ -3,7 +3,7 @@ import type { WizardPlugin } from "../types";
 import {
   createEnrollmentFoundation,
   computeDefaultEffectiveDate,
-  guardNoActiveCobraCase,
+  getEnrollmentWorkerRefusal,
 } from "../enrollment/foundation";
 
 const WIZARD_TYPE = "benefit_election_enrollment";
@@ -31,7 +31,7 @@ const foundation = createEnrollmentFoundation({
   wizardType: WIZARD_TYPE,
   enrollmentType: "first_time",
   guardWorker: async (storage, workerId) => {
-    const cobraBlock = await guardNoActiveCobraCase(storage, workerId);
+    const cobraBlock = await getEnrollmentWorkerRefusal(storage, workerId);
     if (cobraBlock) return cobraBlock;
     const hasMedicalOrDental =
       await storage.workerTrustElections.hasActiveMedicalOrDentalElection(
@@ -45,6 +45,7 @@ const foundation = createEnrollmentFoundation({
 
 export const benefitElectionEnrollmentPlugin: WizardPlugin = {
   id: WIZARD_TYPE,
+  isEnrollment: true,
   name: "First-time Enrollment",
   description:
     "Enroll a worker in trust benefits for the first time: pick the employer/policy, select eligible benefits, add dependents with supporting documents, capture a signature, and post the election. Only available when the worker has no active medical or dental election.",

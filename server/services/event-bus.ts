@@ -68,6 +68,7 @@ export enum EventType {
   SESSION_DELETE_AFTER = "session.delete.after",
   HOURS_SAVED = "hours.saved",
   PAYMENT_SAVED = "payment.saved",
+  COMM_STATUS_CALLBACK_APPLIED = "comm.status.callback.applied",
   WMB_SAVED = "wmb.saved",
   PARTICIPANT_SAVED = "participant.saved",
   DISPATCH_STATUS_SAVED = "dispatch.status.saved",
@@ -83,10 +84,6 @@ export enum EventType {
   WORKER_RELATION_SAVED = "worker.relation.saved",
   CONTACT_ELIGIBILITY_SAVED = "contact.eligibility.saved",
   CARDCHECK_SAVED = "cardcheck.saved",
-  BAO_COBRA_CASE_SAVED = "bao.cobra.case.saved",
-  BAO_DC_CASE_SAVED = "bao.dc.case.saved",
-  BAO_DC_DENIAL_LETTER_SAVED = "bao.dc.denial-letter.saved",
-  BAO_CASE_STATUS_SAVED = "bao.case.status.saved",
   LEDGER_ENTRY_SAVED = "ledger.entry.saved",
   WORKER_EMPLOYMENT_SAVED = "worker.employment.saved",
   EMPLOYER_INDUSTRY_SAVED = "employer.industry.saved",
@@ -196,8 +193,7 @@ export interface PaymentSavedPayload {
   allocationStatementYmd?: string;
   /**
    * The payment's `details` JSON. Must be included on every emission so
-   * detail-marker-driven plugins (e.g. `baoUploadSource` → the BAO ER-report
-   * allocation plugin) behave identically on the async event-bus path and
+   * detail-marker-driven plugins behave identically on the async event-bus path and
    * the synchronous executor path.
    */
   details?: Record<string, unknown> | null;
@@ -367,7 +363,7 @@ export interface WorkerRelationSavedPayload {
  * a birth-date change (read by the Ageout rule) or a change to the
  * contact's PRIMARY postal address situation — a primary added, replaced,
  * deactivated, or its coordinates arriving via geocoding (read by the
- * geographic BAO Start rules). Non-eligibility contact edits (name, phone,
+ * geographic eligibility rules). Non-eligibility contact edits (name, phone,
  * email) intentionally do NOT emit this event.
  */
 export interface ContactEligibilitySavedPayload {
@@ -389,133 +385,6 @@ export interface CardcheckSavedPayload {
   status: string;
   signedYmd: string | null;
   operation: "created" | "updated" | "deleted";
-}
-
-/**
- * Emitted after a BAO COBRA case create, update, or delete commits. When an
- * update moves the coverage window, storage emits BOTH the old and the new
- * window (two events) so listeners can cover every affected period —
- * mirroring the worker-relation pattern. The covered person (not the
- * subscriber) is the worker whose benefits the case drives.
- */
-export interface BaoCobraCaseSavedPayload {
-  caseId: string;
-  coveredPersonWorkerId: string;
-  cobraEffectiveYmd: string;
-  maxPeriodYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
-/**
- * Emitted after a Disability Credit case lifecycle change commits: case
- * opened/closed/voided, or a case month added/voided. Storage is the single
- * emission point; every emission is backed by a claimed row in the
- * append-only `sitespecific_bao_dc_events` table (unique dedupe key), so a
- * repeated operation NEVER emits twice.
- */
-export interface BaoDcCaseSavedPayload {
-  caseId: string;
-  workerId: string;
-  dcEventType:
-    | "case_month_granted"
-    | "case_month_queued"
-    | "case_month_released"
-    | "case_month_reconciled"
-    | "case_opened"
-    | "case_closed"
-    | "case_voided"
-    | "case_month_added"
-    | "case_month_voided"
-    | "case_status_changed"
-    | "case_extension_requested"
-    | "document_uploaded"
-    | "document_superseded"
-    | "attestations_updated";
-  /** First-of-month Ymd for month events, null for case-level events. */
-  workMonthYmd: string | null;
-  /** Status-transition snapshot fields; present for case_status_changed. */
-  previousStatus?: import("@shared/schema").BaoDcCaseStatus;
-  status?: import("@shared/schema").BaoDcCaseStatus;
-  reason?: string;
-  actorUserId?: string;
-  createdByUserId?: string | null;
-  /**
-   * True only for the explicit approver return action. Automatic checklist
-   * bounces remain false/absent and therefore do not notify the case creator.
-   */
-  explicitApproverReturn?: boolean;
-}
-
-/**
- * Emitted after a generic BAO case is created or a lifecycle update
- * commits. Carries the committed case row plus the previous/current
- * status identity and event-time display names, so listeners (the
- * `bao_case_status` notifier) can filter genuine transitions and render
- * a message that later case edits cannot rewrite. Emitted via
- * onAfterCommit — never for rolled-back writes.
- */
-export interface BaoCaseStatusSavedPayload {
-  caseId: string;
-  entityType: string;
-  entityId: string;
-  /** The committed case row as this write left it. */
-  row: import("@shared/schema").BaoCase;
-  /** null on creation; the pre-write status id on updates. */
-  previousStatusId: string | null;
-  statusId: string;
-  /** Event-time display names, captured inside the writing transaction. */
-  statusName: string;
-  entityName: string | null;
-  /**
-   * Assignee identity across the write: null previous on creation, the
-   * pre-write assignee on updates. Lets listeners detect a genuine
-   * assignment change (including assignment-only saves where the status
-   * did not move). `assigneeName` is the event-time display name,
-   * captured inside the writing transaction like `statusName`.
-   * `undefined` only on legacy emits that predate these fields.
-   */
-  previousAssigneeUserId?: string | null;
-  assigneeUserId?: string;
-  assigneeName?: string | null;
-  /**
-   * Benefit Appeal facts as the case detail endpoint reports them at this
-   * write (the appealed benefit, the denial reason, and the SPD citation
-   * snapshotted with the denial), captured inside the writing transaction
-   * so a letter quotes what the detail screen showed. All null on a case
-   * that is not an appeal; `undefined` only on legacy emits that predate
-   * these fields.
-   */
-  benefitName?: string | null;
-  denialReasonName?: string | null;
-  spdCitation?: string | null;
-  /**
-   * The effective acting user who performed this write (masquerade-aware:
-   * the masqueraded identity, matching every other actor surface). Null
-   * when the write had no resolvable actor (e.g. system/batch paths).
-   */
-  actorUserId?: string | null;
-  operation: "created" | "updated";
-  /**
-   * A member notice may be initiated for a future lifecycle status while the
-   * case remains in the status represented above. Used by benefit-appeal
-   * submission to mail the Auto-Denied notice before Lob confirms mailing.
-   */
-  memberNoticeTarget?: {
-    statusId: string;
-    statusName: string;
-    deadlineYmd: string;
-  };
-}
-
-/**
- * Emitted after a Disability Credit denial letter is recorded or voided.
- * Same idempotent claim-before-emit contract as BAO_DC_CASE_SAVED.
- */
-export interface BaoDcDenialLetterSavedPayload {
-  denialLetterId: string;
-  workerId: string;
-  dcEventType: "denial_letter_recorded" | "denial_letter_voided";
-  letterYmd: string;
 }
 
 /**
@@ -559,9 +428,8 @@ export interface WorkerEmploymentSavedPayload {
 
 /**
  * Emitted after an employer update commits ONLY when the employer's industry
- * assignment actually changed (set, swapped, or cleared). BAO Buildup and
- * BAO Threshold resolve their hour thresholds through the employer's
- * industry, so this silently changes eligibility math for every worker at
+ * assignment actually changed (set, swapped, or cleared). Eligibility rules
+ * can resolve thresholds through the employer's industry, changing eligibility for workers at
  * the employer; listeners react with an employer-scoped rescan.
  */
 export interface EmployerIndustrySavedPayload {
@@ -744,6 +612,16 @@ export function getEventTypes(): EventName[] {
   return [...Object.values(EventType), ...componentEvents];
 }
 
+/** Committed vendor status facts only; never message contents or a raw vendor response. */
+export interface CommStatusCallbackAppliedPayload {
+  commId: string;
+  medium: string;
+  providerId: string;
+  providerStatus: string;
+  status: string;
+  occurredAt: Date;
+}
+
 export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.CARDCHECK_STATUS_CHANGE_AFTER]: CardcheckStatusChangePayload;
   [EventType.ENTITY_NOTE_SAVE_AFTER]: EntityNoteChangedPayload;
@@ -754,6 +632,7 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.SESSION_DELETE_AFTER]: SessionDeleteAfterPayload;
   [EventType.HOURS_SAVED]: HoursSavedPayload;
   [EventType.PAYMENT_SAVED]: PaymentSavedPayload;
+  [EventType.COMM_STATUS_CALLBACK_APPLIED]: CommStatusCallbackAppliedPayload;
   [EventType.WMB_SAVED]: WmbSavedPayload;
   [EventType.PARTICIPANT_SAVED]: ParticipantSavedPayload;
   [EventType.DISPATCH_STATUS_SAVED]: DispatchStatusSavedPayload;
@@ -769,10 +648,6 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.WORKER_RELATION_SAVED]: WorkerRelationSavedPayload;
   [EventType.CONTACT_ELIGIBILITY_SAVED]: ContactEligibilitySavedPayload;
   [EventType.CARDCHECK_SAVED]: CardcheckSavedPayload;
-  [EventType.BAO_COBRA_CASE_SAVED]: BaoCobraCaseSavedPayload;
-  [EventType.BAO_DC_CASE_SAVED]: BaoDcCaseSavedPayload;
-  [EventType.BAO_DC_DENIAL_LETTER_SAVED]: BaoDcDenialLetterSavedPayload;
-  [EventType.BAO_CASE_STATUS_SAVED]: BaoCaseStatusSavedPayload;
   [EventType.LEDGER_ENTRY_SAVED]: LedgerEntrySavedPayload;
   [EventType.WORKER_EMPLOYMENT_SAVED]: WorkerEmploymentSavedPayload;
   [EventType.EMPLOYER_INDUSTRY_SAVED]: EmployerIndustrySavedPayload;

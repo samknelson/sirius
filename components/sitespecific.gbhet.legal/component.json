@@ -5,7 +5,6 @@
     "server/dashboard.ts",
     "server/plugins/wizards/plugins/gbhet-legal-workers.ts",
     "server/plugins/wizards/plugins/report-gbhet-legal-compliance.ts",
-    "server/plugins/wizards/plugins/bao-monthly-hours.ts",
     "server/plugins/event-notifier/plugins/gbhet-legal-upload-completion.ts",
     "server/plugins/ledger/charge/plugins/gbhetLegalBenefit.ts",
     "server/plugins/ledger/charge/plugins/gbhetLegalHourly.ts",

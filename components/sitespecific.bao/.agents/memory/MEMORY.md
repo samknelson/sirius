@@ -1,0 +1,1 @@
+- [Disabled protection boundaries](disabled-protections.md) — BAO-only protection ends when disabled or removed; generic core authority remains.

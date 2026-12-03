@@ -18,7 +18,7 @@ import type { WizardStepComponentProps } from "./types";
  */
 export function RunProgressView({ wizardId, wizardType, step, data }: WizardStepComponentProps) {
   const { toast } = useToast();
-  const bao = wizardType === "bao_monthly_hours" && step.id === "process";
+  const managedProcess = step.managedProcess === true;
   const tracked = useQuery<any>({
     queryKey: [`/api/wizards/${wizardId}`],
     refetchInterval: query => {
@@ -37,7 +37,7 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
   const failed = status === "failed";
   const diagnostics = useQuery<{ persistenceProblem?: string | null }>({
     queryKey: [`/api/wizards/${wizardId}/dispatch/${step.id}/data`],
-    enabled: bao,
+    enabled: managedProcess,
     refetchInterval: query => running || !query.state.data ? 2000 : false,
     retry: false,
   });
@@ -50,7 +50,7 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
   const heartbeat = Date.parse(progress?.heartbeatAt ?? "");
   const stale = running && (!Number.isFinite(heartbeat) || now - heartbeat > 120_000);
   const persistenceProblem = diagnostics.data?.persistenceProblem;
-  const attempted = bao && (!!status || !!(data as any)?.processResults);
+  const attempted = managedProcess && (!!status || !!(data as any)?.processResults);
   const safeTerminalRetry = step.retrySafe === true && (failed || completed);
   const canStart = !tracked.isError && !!tracked.data && !running &&
     (!status || safeTerminalRetry) && !attempted && !step.runBlocker;
@@ -64,7 +64,7 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
     onError: (err: Error) => {
       toast({
         title: "Error",
-        description: bao ? "Process admission is not confirmed. Refresh status before taking any action; do not automatically resubmit."
+        description: managedProcess ? "Process admission is not confirmed. Refresh status before taking any action; do not automatically resubmit."
           : wizardType === "trust_provider_edi" && /<[^>]+>|^50[234]:/.test(err.message)
             ? "The server could not confirm this request. Refresh status before taking action."
             : err.message || "Failed to start run",
@@ -98,7 +98,7 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
             Cannot read this run's current status. The work may still be running; refresh status before taking action. This is not proof that the run failed.
           </AlertDescription></Alert>
         )}
-        {bao && diagnostics.isError && (
+        {managedProcess && diagnostics.isError && (
           <Alert variant="destructive"><AlertDescription>
             Cannot read Process status. This is a browser polling problem, not proof that processing failed. Polling will continue; do not resubmit.
           </AlertDescription></Alert>
@@ -127,12 +127,12 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
             <WizardProgress label="Run progress" percentComplete={progress?.percentComplete}
               phase={progress?.phase}
               counts={progress?.total > 0
-                ? `${progress.processed ?? 0}/${progress.total}${bao ? " rows" : ""}`
+                ? `${progress.processed ?? 0}/${progress.total}${managedProcess ? " rows" : ""}`
                 : progress?.processed > 0 ? `${progress.processed} processed` : undefined} />
           </div>
         )}
 
-        {bao && completed && !tracked.isError && progress?.partialPostingRisk && <Alert variant="destructive"><AlertDescription>
+        {managedProcess && completed && !tracked.isError && progress?.partialPostingRisk && <Alert variant="destructive"><AlertDescription>
           Process finished with {progress.rowIssues ?? "some"} row issues. Review the saved results; some rows may not be fully posted. Do not resubmit without reconciliation.
         </AlertDescription></Alert>}
         {completed && !tracked.isError && (
@@ -149,7 +149,7 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
               {error && <p>{error}</p>}
-              {bao ? (
+              {managedProcess ? (
                 <p>Some records may already be posted. Do not resubmit; ask an administrator to reconcile this run.</p>
               ) : step.retrySafe ? (
                 <p>This step is marked safe to repeat. Review the saved failure details before choosing Retry run.</p>

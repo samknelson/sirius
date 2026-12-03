@@ -9,12 +9,12 @@ import { queryClient } from "@/lib/queryClient";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ConfigurationLayout from "@/components/layouts/ConfigurationLayout";
-import { configSections } from "@/config/navigation-registry";
+import { getConfigSections } from "@/config/navigation-registry";
 import "@/index.css";
 
 // Fixture-only subsection: production registry rendering and access filtering
 // still own its behavior, while the browser suite can cover both menu depths.
-const trustSection = configSections.find(section => section.id === "trust");
+const trustSection = getConfigSections().find(section => section.id === "trust");
 if (trustSection && !trustSection.subsections?.some(section => section.id === "fixture-subsection")) {
   trustSection.subsections = [
     ...(trustSection.subsections ?? []),

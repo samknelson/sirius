@@ -1,10 +1,12 @@
-import { getClient, onAfterCommit } from './transaction-context';
+import { getClient, onAfterCommit, runInTransaction } from './transaction-context';
 import { eventBus, EventType } from "../services/event-bus";
 import { logger } from "../logger";
 import { entityNotes, users, optionsNoteType, type EntityNote, type InsertEntityNote } from "@shared/schema";
 import { and, desc, eq, getTableName, isNull, sql } from "drizzle-orm";
 import { defineLoggingConfig } from "./middleware/logging";
 import { getNoteContextTable, isNoteContextAvailable } from "./entity-notes-context-tables";
+import { alterHooks } from "@shared/alter";
+import { entityNotesDeleteRefusalHook, EntityNoteDeleteRefusedError } from "../services/entity-notes/extensions";
 
 
 function emitNoteChanged(
@@ -190,10 +192,19 @@ export function createEntityNotesStorage(): EntityNotesStorage {
     },
 
     async delete(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(entityNotes).where(eq(entityNotes.id, id)).returning();
-      if (result.length) emitNoteChanged(EventType.ENTITY_NOTE_DELETE_AFTER, id);
-      return result.length > 0;
+      return runInTransaction(async () => {
+        const client = getClient();
+        // A referencing FK takes KEY SHARE. FOR UPDATE therefore serializes
+        // new links with the refusal check and delete, not just other deletes.
+        const [note] = await client.select().from(entityNotes)
+          .where(eq(entityNotes.id, id)).for("update");
+        if (!note) return false;
+        const refusal = await alterHooks.run(entityNotesDeleteRefusalHook, null, { note });
+        if (refusal !== null) throw new EntityNoteDeleteRefusedError(refusal);
+        const result = await client.delete(entityNotes).where(eq(entityNotes.id, id)).returning();
+        if (result.length) emitNoteChanged(EventType.ENTITY_NOTE_DELETE_AFTER, id);
+        return result.length > 0;
+      });
     },
 
     async countByTypeId(typeId: string): Promise<number> {

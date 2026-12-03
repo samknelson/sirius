@@ -4,7 +4,7 @@ import { componentConfigRoute } from "../../../../client/src/lib/component-route
 import type { ComponentBrowserContributions } from "../../../../client/src/lib/component-contributions";
 import { RECORD_ACTIONS_SLOT } from "../../../../client/src/lib/record-actions";
 import { ELIGIBLE_WORKER_ACTIONS_SLOT } from "../../../../client/src/lib/eligible-worker-actions";
-import { ECHP_INPUTS_SLOT } from "../../../../client/src/lib/echp-inputs";
+import { REQUEST_EFFECTIVE_DATE_INPUTS_SLOT } from "../../../../client/src/lib/request-effective-date-inputs";
 
 export const contributions: ComponentBrowserContributions = {
   routes: [{
@@ -27,6 +27,6 @@ export const contributions: ComponentBrowserContributions = {
   slots: [
     { slot: RECORD_ACTIONS_SLOT, component: "debug", section: lazy(() => import("./components/DebugRecordViewer").then(m => ({ default: m.DebugRecordViewer }))) },
     { slot: ELIGIBLE_WORKER_ACTIONS_SLOT, component: "debug", section: lazy(() => import("./components/EligibleWorkersSql")) },
-    { slot: ECHP_INPUTS_SLOT, component: "debug", section: lazy(() => import("./components/EchpInputs")) },
+    { slot: REQUEST_EFFECTIVE_DATE_INPUTS_SLOT, component: "debug", section: lazy(() => import("./components/RequestEffectiveDateInputs")) },
   ],
 };

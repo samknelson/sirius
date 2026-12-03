@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  configSections,
+  getConfigSections,
   getAccessibleSections,
   getAllPoliciesNeeded,
   resolveConfigSections,
@@ -129,7 +129,7 @@ export function useConfigNavigation(): {
             status: pluginKinds.isLoading ? "loading" : pluginKinds.isError ? "error" : "ready",
           },
         },
-        configSections,
+        getConfigSections(),
       ),
     [
       options.entries,

@@ -15,6 +15,8 @@ import { ENTITY_NOTE_AREAS_CATALOG } from "../services/entity-notes/catalog";
 import { getEntityNotesContextConfig } from "../services/entity-notes/config";
 import { logger } from "../logger";
 import { checkEntityNoteType as checkNoteType } from "../services/entity-notes/validation";
+import { alterHooks } from "@shared/alter";
+import { entityNotesReadHook, EntityNoteDeleteRefusedError } from "../services/entity-notes/extensions";
 
 type AuthMiddleware = (req: Request, res: Response, next: () => void) => void;
 
@@ -33,28 +35,6 @@ const updateNoteApiSchema = z.object({
   body: z.string().nullable().optional(),
   data: z.record(z.unknown()).nullable().optional(),
 });
-
-const BAO_COMPONENT = "sitespecific.bao";
-
-const setNoteTagsApiSchema = z.object({
-  tagIds: z.array(z.string().min(1)).max(200),
-});
-
-function toTagPayload(row: {
-  tagId: string;
-  tagName: string;
-  tagTypeId: string;
-  tagTypeName: string | null;
-  tagTypeSequence: number | null;
-}) {
-  return {
-    id: row.tagId,
-    name: row.tagName,
-    tagTypeId: row.tagTypeId,
-    tagTypeName: row.tagTypeName,
-    tagTypeSequence: row.tagTypeSequence,
-  };
-}
 
 /**
  * The ONE refusal for "this area does not take notes": unknown context or a
@@ -80,7 +60,7 @@ async function resolveContext(
 }
 
 /** Context resolution plus the context's access callback and record existence. */
-async function resolveContextAndAuthorize(
+export async function resolveContextAndAuthorize(
   req: Request,
   res: Response,
   contextId: string,
@@ -166,26 +146,7 @@ export function registerEntityNotesRoutes(app: Express, requireAuth: AuthMiddlew
 
         const notes = await storage.entityNotes.listByEntity(context.id, entityId);
 
-        // BAO-only enrichment: attach each note's tags (grouped/ordered by tag
-        // type) and its case link. For non-BAO deployments the response shape
-        // is unchanged.
-        if (await isComponentEnabled(BAO_COMPONENT)) {
-          const rows = await storage.baoNoteTags.listByNotes(notes.map((n) => n.id));
-          const byNote = new Map<string, typeof rows>();
-          for (const row of rows) {
-            const list = byNote.get(row.noteId) ?? [];
-            list.push(row);
-            byNote.set(row.noteId, list);
-          }
-          const caseLinks = await storage.baoCases.getByNoteIds(notes.map((n) => n.id));
-          return res.json(notes.map((n) => ({
-            ...n,
-            tags: (byNote.get(n.id) ?? []).map(toTagPayload),
-            caseId: caseLinks.get(n.id) ?? null,
-          })));
-        }
-
-        res.json(notes);
+        res.json(await alterHooks.run(entityNotesReadHook, notes, { contextId: context.id, entityId }));
       } catch (error) {
         logger.error("Failed to list notes", {
           service: "entityNotes",
@@ -288,53 +249,6 @@ export function registerEntityNotesRoutes(app: Express, requireAuth: AuthMiddlew
     }
   });
 
-  // Replace a note's tag set. BAO-only: 403 when the component is off (the
-  // join and tag tables belong to it and are absent then). Same context
-  // gate + access callback as the other note writes.
-  app.put("/api/entity-notes/:id/tags", requireAuth, async (req: Request, res: Response) => {
-    try {
-      if (!(await isComponentEnabled(BAO_COMPONENT))) {
-        return res.status(403).json({ message: "Access denied: note tagging requires the BAO feature to be enabled" });
-      }
-      const validated = setNoteTagsApiSchema.parse(req.body);
-      const existing = await storage.entityNotes.get(req.params.id);
-      if (!existing) {
-        return res.status(404).json({ message: "Note not found" });
-      }
-      const context = await resolveContextAndAuthorize(
-        req,
-        res,
-        existing.contextId,
-        existing.entityId,
-        "manage",
-      );
-      if (!context) return;
-
-      // Every id must be a real tag — a bad id must not vanish silently.
-      const tagIds = Array.from(new Set(validated.tagIds));
-      if (tagIds.length > 0) {
-        const optionsStorage = (await import("./options-registry")).getOptionsStorage();
-        const known = new Set((await optionsStorage.list("bao-notes-tag")).map((t: { id: string }) => t.id));
-        const unknown = tagIds.filter((id) => !known.has(id));
-        if (unknown.length > 0) {
-          return res.status(400).json({ message: `Unknown tag id(s): ${unknown.join(", ")}` });
-        }
-      }
-
-      const rows = await storage.baoNoteTags.setForNote(req.params.id, tagIds);
-      res.json(rows.map(toTagPayload));
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid data", details: error.errors });
-      }
-      logger.error("Failed to set note tags", {
-        service: "entityNotes",
-        error: error instanceof Error ? error.message : String(error),
-      });
-      res.status(500).json({ message: "Failed to set note tags" });
-    }
-  });
-
   app.delete("/api/entity-notes/:id", requireAuth, async (req: Request, res: Response) => {
     try {
       const existing = await storage.entityNotes.get(req.params.id);
@@ -350,20 +264,15 @@ export function registerEntityNotesRoutes(app: Express, requireAuth: AuthMiddlew
       );
       if (!context) return;
 
-      if (await isComponentEnabled(BAO_COMPONENT)) {
-        const linked = await storage.baoCases.getByNoteId(existing.id);
-        if (linked) {
-          return res.status(409).json({
-            message: "This note is part of a BAO case and cannot be deleted.",
-          });
-        }
-      }
       const deleted = await storage.entityNotes.delete(req.params.id);
       if (!deleted) {
         return res.status(404).json({ message: "Note not found" });
       }
       res.status(204).send();
     } catch (error) {
+      if (error instanceof EntityNoteDeleteRefusedError) {
+        return res.status(409).json({ message: error.message });
+      }
       logger.error("Failed to delete note", {
         service: "entityNotes",
         error: error instanceof Error ? error.message : String(error),

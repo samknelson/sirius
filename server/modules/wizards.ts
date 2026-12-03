@@ -10,7 +10,7 @@ import { createUnifiedOptionsStorage } from "../storage/unified-options.js";
 import { validateAgainstSchema } from "../utils/json-schema-validator";
 import { deleteWizardWithAttachments, listWizardAttachments } from "../plugins/wizards/attachments";
 import { isEnrollmentWizard } from "../plugins/wizards/enrollment/identity";
-import { historicalEmployerUpload } from "@shared/historical-employer-upload";
+import { getWizardMutationRefusal } from "../plugins/wizards/mutation-policy";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -146,14 +146,16 @@ export function registerWizardRoutes(
       const context = await buildContext(req as any);
       const adminAccess = await checkAccess('admin', context.user);
       let visibleReportTypes: Set<string> | undefined;
-      const exemptionsListing = type === "bao_exemptions";
-      if (exemptionsListing) {
-        const plugin = wizardPluginRegistry.get("bao_exemptions");
-        const gate = plugin && await enforcePluginGating(wizardPluginRegistry.getMetadata(plugin), req as any);
+      const requestedPlugin = typeof type === "string" ? wizardPluginRegistry.get(type) : undefined;
+      const pluginPolicyListing = requestedPlugin?.listByPluginPolicy === true;
+      if (pluginPolicyListing) {
+        const gate = requestedPlugin?.requiredPolicy
+          ? await enforcePluginGating(wizardPluginRegistry.getMetadata(requestedPlugin), req as any)
+          : undefined;
         if (!gate?.ok) return res.status(403).json({ message: "Access denied" });
       }
 
-      if (!adminAccess.granted && !exemptionsListing) {
+      if (!adminAccess.granted && !pluginPolicyListing) {
         if (!entityId) {
           const visible = await wizardPluginRegistry.listVisibleTo(req as any);
           visibleReportTypes = new Set(
@@ -191,7 +193,10 @@ export function registerWizardRoutes(
       const visible = [];
       for (const wizard of wizards) {
         if (visibleReportTypes && (wizard.entityId || !visibleReportTypes.has(wizard.type))) continue;
-        if ((!isEnrollmentWizard(wizard.type) && wizard.type !== "bao_exemptions") ||
+        const plugin = wizardPluginRegistry.get(wizard.type);
+        // Unsupported records have no declared non-admin authority to reuse.
+        if (!plugin && !adminAccess.granted) continue;
+        if ((!isEnrollmentWizard(wizard.type) && !plugin?.listByPluginPolicy) ||
             (await enforceWizardRecordAccess(wizard.id, req as any)).ok) {
           visible.push(wizard);
         }
@@ -253,7 +258,7 @@ export function registerWizardRoutes(
       // Framework (plugin-based) wizards carry a computed manifest so the
       // client can render steps generically and poll progress off this
       // same load route (no bespoke poll route).
-      if (historicalEmployerUpload(wizard.data)) return res.json(wizard);
+      if (await getWizardMutationRefusal(wizard, "manifest")) return res.json(wizard);
       const plugin = wizardPluginRegistry.get(wizard.type);
       if (plugin) {
         const manifest = await wizardPluginRegistry.computeManifest(plugin, wizard);

@@ -11,7 +11,6 @@ import {
   type WorkerRelationSavedPayload,
   type ContactEligibilitySavedPayload,
   type CardcheckSavedPayload,
-  type BaoCobraCaseSavedPayload,
   type LedgerEntrySavedPayload,
   type WorkerEmploymentSavedPayload,
   type EmployerIndustrySavedPayload,
@@ -166,6 +165,11 @@ function dedupeMonths(months: (MonthRef | null)[]): MonthRef[] {
     out.push(ref);
   }
   return out;
+}
+
+/** Bounded affected window, plus the current month, for coverage-change producers. */
+export function coverageWindowMonths(startYmd: string, endYmd: string | null): MonthRef[] {
+  return dedupeMonths([...monthsInRange(startYmd, endYmd), currentMonth()]);
 }
 
 export async function enqueueWorkerMonths(
@@ -532,20 +536,6 @@ async function handleLedgerEntrySaved(payload: LedgerEntrySavedPayload): Promise
   void enqueueWorkerMonths(payload.entityId, months, "ledger_entry_saved", "ledger_entry_saved");
 }
 
-async function handleCobraCaseSaved(payload: BaoCobraCaseSavedPayload): Promise<void> {
-  if (!componentActive()) return;
-  // COBRA case storage defers the emit to after commit and, when an update
-  // moves the coverage window, emits both the old and new windows. The BAO
-  // COBRA rule covers the effective month through the max-period month, so
-  // span that window (capped like elections) plus the current month. The
-  // covered person is the worker whose benefits the case drives.
-  const months = dedupeMonths([
-    ...monthsInRange(payload.cobraEffectiveYmd, payload.maxPeriodYmd),
-    currentMonth(),
-  ]);
-  void enqueueWorkerMonths(payload.coveredPersonWorkerId, months, "cobra_case_saved", "cobra_case_saved");
-}
-
 async function handleContactEligibilitySaved(payload: ContactEligibilitySavedPayload): Promise<void> {
   if (!componentActive()) return;
   // Contact storage defers the emit to after commit and only fires for
@@ -726,12 +716,6 @@ export function initWmbAutoRescan(): void {
       description: "Enqueues an employer-scoped rescan of the current month when an employer's industry assignment changes — BAO thresholds resolve through the industry.",
       event: EventType.EMPLOYER_INDUSTRY_SAVED,
       handler: handleEmployerIndustrySaved,
-    }),
-    eventBus.on({
-      name: "wmb-auto-rescan-cobra-case",
-      description: "Re-scans the covered person's benefits when a BAO COBRA case is created, updated, or deleted (coverage window plus the current month).",
-      event: EventType.BAO_COBRA_CASE_SAVED,
-      handler: handleCobraCaseSaved,
     }),
   );
 

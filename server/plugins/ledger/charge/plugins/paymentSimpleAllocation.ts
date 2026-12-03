@@ -17,6 +17,8 @@ import { createUnifiedOptionsStorage } from "../../../../storage/unified-options
 import type { Ledger, ChargePluginConfig } from "@shared/schema";
 import { getCurrency } from "@shared/currency";
 import { dateToYmd } from "@shared/utils/date";
+import { alterHooks } from "@shared/alter";
+import { paymentSimpleAllocationAllowedHook } from "../../../../modules/ledger/payment-extensions";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
 
@@ -64,11 +66,9 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
     if (paymentContext.status !== "cleared") {
       return null;
     }
-    // Upload-source payments (BAO ER report → EE allocation) are expanded
-    // into per-worker entries by the bao-er-report-to-ee-allocation plugin;
-    // no entity-level allocation entry should exist for them. Returning null
-    // here still lets the reconcile paths delete any stale entries.
-    if ((paymentContext.details as Record<string, unknown> | null | undefined)?.baoUploadSource) {
+    // A contributed allocator may own this payment. Returning null still
+    // reconciles away stale ordinary allocation entries.
+    if (!alterHooks.runSync(paymentSimpleAllocationAllowedHook, true, { payment: paymentContext })) {
       return null;
     }
 

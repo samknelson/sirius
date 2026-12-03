@@ -115,18 +115,11 @@ export interface LedgerEntryFilter {
 export interface LedgerEntryStorage {
   /** Exact, per-EA running balance evidence; rejects failed or unreadable reads. */
   hasNonzeroBalanceHistory(entityType: string, entityId: string, accountIds: string[]): Promise<boolean>;
-  getCobraLifecycleEvidence(workerId: string, accountId: string, caseId: string): Promise<import("@shared/schema/sitespecific/bao/cobra-lifecycle").CobraMonthEvidence[]>;
   /** Zero-sum statement credit attribution, atomic and keyed to the immutable attempt. */
   applyCheckoutCreditTransfers(attemptId: string, eaId: string, transfers: CheckoutCreditTransfer[]): Promise<void>;
   getAll(): Promise<Ledger[]>;
   get(id: string): Promise<Ledger | undefined>;
   getByEaId(eaId: string): Promise<Ledger[]>;
-  /** Posted COBRA evidence on one worker/account/statement month. Money is integer cents. */
-  getCobraStatementMonthEvidence(workerId: string, accountId: string, caseId: string, ym: string): Promise<{
-    balanceCents: number;
-    caseChargeCents: number;
-    hasAllocation: boolean;
-  } | null>;
   getOutstandingStatementMonths(
     eaId: string,
     excluded: { year: number; month: number },
@@ -134,14 +127,6 @@ export interface LedgerEntryStorage {
   getBalancesByEaIds(eaIds: string[]): Promise<Map<string, string>>;
   getBalancesByEntityAndAccount(entityType: string, entityIds: string[], accountIds: string[]): Promise<Array<{ entityId: string; accountId: string; total: string }>>;
   getMonthlyDeltasByEntityAndAccount(entityType: string, entityIds: string[], accountIds: string[], monthKeys: string[]): Promise<Array<{ entityId: string; ym: string; total: string }>>;
-  /** Monthly posted account net and non-payment charge net, kept per account for historical balance checks. */
-  getMonthlyAccountHistoryByEntityAndAccount(
-    entityType: string,
-    entityId: string,
-    accountIds: string[],
-    chargeConfigIds: string[],
-  ): Promise<Array<{ accountId: string; ym: string; balanceDelta: string; chargeTotal: string; hadNonzeroBalance: boolean }>>;
-  getBaoEeAccountIdsByWorker(workerId: string): Promise<string[]>;
   getByReference(referenceType: string, referenceId: string): Promise<Ledger[]>;
   /** All ledger entries whose referenceId is in the given set. Used by the wizard-cancellation preview. */
   getByReferenceIds(referenceIds: string[]): Promise<Ledger[]>;
@@ -1147,93 +1132,6 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         .where(eq(ledger.eaId, eaId));
     },
 
-    async getCobraStatementMonthEvidence(workerId, accountId, caseId, ym) {
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) {
-        throw new Error("COBRA statement month must be YYYY-MM");
-      }
-      const [year, month] = ym.split("-").map(Number);
-      const nextYm = month === 12
-        ? `${year + 1}-01`
-        : `${year}-${String(month + 1).padStart(2, "0")}`;
-      const client = getClient();
-      // Bound the scan by EA and statement date; sum ALL entries for the
-      // month's balance, but only this case's net premium proves a charge.
-      // A reversed premium (base + offsets = 0) is not a live charge.
-      const result = await client.execute(sqlRaw`
-        SELECT
-          SUM(l.amount * 100)::bigint AS balance_cents,
-          SUM(CASE WHEN l.charge_plugin = 'sitespecific-bao-cobra'
-                       AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
-                       AND l.reference_id = ${caseId}
-                   THEN l.amount * 100 ELSE 0 END)::bigint AS case_charge_cents,
-          BOOL_OR(l.charge_plugin = 'sitespecific-bao-cobra'
-                  AND l.reference_type = 'cobra_case'
-                  AND l.reference_id = ${caseId}
-                  AND l.amount > 0) AS has_base_charge,
-          BOOL_OR(l.charge_plugin = 'payment-simple-allocation'
-                  AND l.reference_type = 'payment'
-                  AND l.amount < 0
-                  AND NULLIF(l.data->>'allocationId', '') IS NOT NULL) AS has_allocation
-        FROM ledger_ea ea
-        JOIN ledger l ON l.ea_id = ea.id
-          AND l.statement_ymd >= ${`${ym}-01`}::date
-          AND l.statement_ymd < ${`${nextYm}-01`}::date
-        WHERE ea.entity_type = 'worker'
-          AND ea.entity_id = ${workerId}
-          AND ea.account_id = ${accountId}
-      `);
-      const row = result.rows[0] as {
-        balance_cents: string | null;
-        case_charge_cents: string | null;
-        has_base_charge: boolean | null;
-        has_allocation: boolean | null;
-      } | undefined;
-      if (!row?.balance_cents) return null;
-      return {
-        balanceCents: Number(row.balance_cents),
-        caseChargeCents: row.has_base_charge ? Number(row.case_charge_cents) : 0,
-        hasAllocation: row.has_allocation === true,
-      };
-    },
-
-    async getCobraLifecycleEvidence(workerId, accountId, caseId) {
-      const result = await getClient().execute(sqlRaw`
-        SELECT to_char(l.statement_ymd, 'YYYY-MM') AS ym,
-          SUM(CASE WHEN l.charge_plugin = 'sitespecific-bao-cobra'
-                    AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
-                    AND l.reference_id = ${caseId}
-                   THEN l.amount * 100 ELSE 0 END)::bigint AS charge_cents,
-          BOOL_OR(l.charge_plugin = 'sitespecific-bao-cobra'
-                  AND l.reference_type = 'cobra_case'
-                  AND l.reference_id = ${caseId} AND l.amount > 0) AS has_base,
-          BOOL_OR(l.amount > 0 AND NOT COALESCE((
-            l.charge_plugin = 'sitespecific-bao-cobra'
-            AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
-            AND l.reference_id IS NOT DISTINCT FROM ${caseId}
-          ), false)) AS has_other_obligation,
-          SUM(CASE WHEN l.charge_plugin = 'payment-simple-allocation'
-                    AND l.reference_type = 'payment' AND l.amount < 0
-                    AND NULLIF(l.data->>'allocationId', '') IS NOT NULL
-                    AND p.status = 'cleared' AND pt.direction = 'credit'
-                   THEN -l.amount * 100 ELSE 0 END)::bigint AS payment_cents
-        FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
-        LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
-        LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
-        WHERE ea.entity_type = 'worker' AND ea.entity_id = ${workerId}
-          AND ea.account_id = ${accountId} AND l.statement_ymd IS NOT NULL
-        GROUP BY to_char(l.statement_ymd, 'YYYY-MM')
-        ORDER BY ym
-      `);
-      return (result.rows as unknown as Array<{
-        ym: string; charge_cents: string; has_base: boolean; payment_cents: string; has_other_obligation: boolean;
-      }>).map((row) => ({
-        ym: row.ym,
-        caseChargeCents: row.has_base ? Number(row.charge_cents) : 0,
-        paymentCents: Number(row.payment_cents),
-        hasOtherObligation: row.has_other_obligation === true,
-      }));
-    },
-
     async getOutstandingStatementMonths(
       eaId: string,
       excluded: { year: number; month: number },
@@ -1374,62 +1272,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       }));
     },
 
-    async getBaoEeAccountIdsByWorker(workerId: string): Promise<string[]> {
-      const client = getClient();
-      const rows = await client
-        .selectDistinct({ accountId: ledgerEa.accountId })
-        .from(ledger)
-        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
-        .where(and(
-          eq(ledgerEa.entityType, "worker"),
-          eq(ledgerEa.entityId, workerId),
-          eq(ledger.chargePlugin, "sitespecific-bao-ee-contribution"),
-        ));
-      return rows.map((row) => row.accountId);
-    },
-
     hasNonzeroBalanceHistory,
-
-    async getMonthlyAccountHistoryByEntityAndAccount(entityType: string, entityId: string, accountIds: string[], chargeConfigIds: string[]): Promise<Array<{ accountId: string; ym: string; balanceDelta: string; chargeTotal: string; hadNonzeroBalance: boolean }>> {
-      if (accountIds.length === 0) return [];
-      const client = getClient();
-      const ymExpr = sqlRaw<string>`to_char(${ledger.statementYmd}, 'YYYY-MM')`;
-      // A config can be disabled, moved to another account or deleted after
-      // posting. The posted plugin identity, not today's config list, is the
-      // historical charge classifier.
-      const isBaoEeCharge = sqlRaw`${ledger.chargePlugin} = 'sitespecific-bao-ee-contribution'`;
-      const rows = await client
-        .select({
-          accountId: ledgerEa.accountId,
-          ym: ymExpr,
-          balanceDelta: sum(ledger.amount),
-          chargeTotal: sum(sqlRaw`CASE
-            WHEN ${isBaoEeCharge}
-              AND ${ledger.referenceType} IS DISTINCT FROM 'payment'
-              AND ${ledger.chargePlugin} <> 'payment-simple-allocation'
-            THEN ${ledger.amount}
-            ELSE 0::numeric
-          END`),
-        })
-        .from(ledger)
-        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
-        .where(and(
-          eq(ledgerEa.entityType, entityType),
-          eq(ledgerEa.entityId, entityId),
-          inArray(ledgerEa.accountId, accountIds),
-        ))
-        .groupBy(ledgerEa.accountId, ymExpr);
-      // A charge paid in the same statement month still created a nonzero
-      // balance at one point. Monthly netting alone loses that evidence.
-      const hadNonzeroBalance = await hasNonzeroBalanceHistory(entityType, entityId, accountIds);
-      return rows.map((row) => ({
-        accountId: row.accountId,
-        ym: row.ym,
-        balanceDelta: row.balanceDelta === null ? "0" : String(row.balanceDelta),
-        chargeTotal: row.chargeTotal === null ? "0" : String(row.chargeTotal),
-        hadNonzeroBalance,
-      }));
-    },
 
     async getByReference(referenceType: string, referenceId: string): Promise<Ledger[]> {
       const client = getClient();

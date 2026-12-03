@@ -1,0 +1,6 @@
+{
+  "definition": "shared/component.ts",
+  "server": ["server/plugins/system/oneoff/plugins/s1-migration/index.ts"],
+  "client": "client/src/contributions.tsx",
+  "startup": "server/startup.ts"
+}

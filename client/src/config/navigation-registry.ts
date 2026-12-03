@@ -57,7 +57,7 @@ export interface NavSection {
  * here IS the display order — a new section goes where a reader expects it, not
  * on the end.
  */
-export const configSections: NavSection[] = [
+const baseConfigSections: NavSection[] = [
   {
     id: "system",
     title: "System",
@@ -83,7 +83,6 @@ export const configSections: NavSection[] = [
       { path: "/config/business-calendars", label: "Business Calendars", icon: Calendar, testId: "nav-config-business-calendars", permission: "admin" },
       { path: "/admin/ebs", label: "Event Scheduler", icon: Calendar, testId: "nav-config-ebs", permission: "admin" },
       { path: "/admin/restart", label: "Restart & Reload", icon: Power, testId: "nav-config-restart", permission: "admin" },
-      { path: "/admin/oneoff/s1-migration", label: "S1 Migration", icon: Database, testId: "nav-config-s1-migration", permission: "admin", requiresComponent: "sitespecific.bao.s1migration" },
     ],
   },
   {
@@ -182,14 +181,6 @@ export const configSections: NavSection[] = [
     icon: Building2,
     items: [
       { path: "/config/employers/user-settings", label: "Employer User Settings", icon: Settings, testId: "nav-config-users-employer-settings", permission: "admin" },
-      { path: "/config/sitespecific/bao/employer-rates", label: "BAO Employer Rates", icon: List, testId: "nav-config-bao-employer-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
-      { path: "/config/sitespecific/bao/rate-sources", label: "BAO Rate Sources", icon: List, testId: "nav-config-bao-rate-sources", permission: "admin", requiresComponent: "sitespecific.bao" },
-      { path: "/config/sitespecific/bao/distance-cache", label: "BAO Distance Cache", icon: List, testId: "nav-config-bao-distance-cache", permission: "admin", requiresComponent: "sitespecific.bao" },
-      { path: "/config/sitespecific/bao/cobra-rates", label: "BAO COBRA Rates", icon: List, testId: "nav-config-bao-cobra-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
-      { path: "/config/sitespecific/bao/dp-rates", label: "BAO DP Rates", icon: List, testId: "nav-config-bao-dp-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
-      { path: "/config/sitespecific/bao/premium-rates", label: "BAO Premium Rates", icon: List, testId: "nav-config-bao-premium-rates", permission: "admin", requiresComponent: "sitespecific.bao" },
-      { path: "/config/sitespecific/bao/premium-files", label: "BAO Premium Files", icon: List, testId: "nav-config-bao-premium-files", permission: "staff", requiresComponent: "sitespecific.bao" },
-      { path: "/config/sitespecific/bao/cobra-triggers", label: "BAO COBRA Triggers", icon: List, testId: "nav-config-bao-cobra-triggers", permission: "admin", requiresComponent: "sitespecific.bao" },
     ],
   },
   {
@@ -219,8 +210,6 @@ export const configSections: NavSection[] = [
     icon: Heart,
     items: [
       { path: "/trust-benefits", label: "Trust Benefits", icon: Heart, testId: "nav-trust-benefits", permission: "staff" },
-      { path: "/config/trust/sitespecific/bao/thresholds", label: "Member Status Thresholds", icon: Clock, testId: "nav-config-bao-thresholds", permission: "admin", requiresComponent: "sitespecific.bao" },
-      { path: "/config/trust/open-enrollment-windows", label: "Open Enrollment Windows", icon: CalendarClock, testId: "nav-config-open-enrollment-windows", permission: "admin", requiresComponents: ["sitespecific.bao", "trust.elections"] },
     ],
   },
   {
@@ -370,7 +359,7 @@ export function resolveConfigSections(
     options: { entries: OptionsCatalogEntry[]; status: "loading" | "error" | "ready" };
     pluginKinds: { entries: PluginKindSummary[]; status: "loading" | "error" | "ready" };
   },
-  sections: NavSection[] = configSections,
+  sections: NavSection[] = getConfigSections(),
 ): NavSection[] {
   const byType = new Map(catalogs.options.entries.map(entry => [entry.type, entry]));
 
@@ -453,7 +442,7 @@ export function getAccessibleItems(items: NavItem[], context: AccessContext): Na
 
 export function getAccessibleSections(
   context: AccessContext,
-  sections: NavSection[] = configSections,
+  sections: NavSection[] = getConfigSections(),
 ): NavSection[] {
   return sections
     .map(section => {
@@ -480,7 +469,7 @@ export function getAccessibleSections(
     );
 }
 
-export function getAllNavItems(sections: NavSection[] = configSections): NavItem[] {
+export function getAllNavItems(sections: NavSection[] = getConfigSections()): NavItem[] {
   const items: NavItem[] = [];
   for (const section of sections) {
     items.push(...section.items);
@@ -515,7 +504,7 @@ function pathMatchesItem(path: string, itemPath: string): boolean {
  * matching via prefix. Falls back to the generic parent item when no more
  * specific item exists. Returns `null` when nothing matches.
  */
-export function findActiveItemPath(path: string, sections: NavSection[] = configSections): string | null {
+export function findActiveItemPath(path: string, sections: NavSection[] = getConfigSections()): string | null {
   let best: string | null = null;
   const consider = (itemPath: string) => {
     if (pathMatchesItem(path, itemPath)) {
@@ -589,7 +578,7 @@ const standaloneConfigurationRoutes = new Set([
  */
 export function findConfigurationRouteOwner(
   path: string,
-  sections: NavSection[] = configSections,
+  sections: NavSection[] = getConfigSections(),
 ): string | null {
   const directOwner = findActiveItemPath(path, sections);
   if (directOwner) return directOwner;
@@ -605,7 +594,7 @@ export function findConfigurationRouteOwner(
 /** Whether the authenticated route should retain configuration navigation. */
 export function isConfigurationRoute(
   path: string,
-  sections: NavSection[] = configSections,
+  sections: NavSection[] = getConfigSections(),
 ): boolean {
   return path === "/config"
     || standaloneConfigurationRoutes.has(path)
@@ -633,29 +622,44 @@ export function isPathInSection(activeItemPath: string | null, section: NavSecti
   return false;
 }
 
-// Install whole sections first, so item contributions can target sections
-// supplied by another component regardless of discovery order. Identities are
-// global (including subsections): never silently replace a core/owned section.
-const sectionIds = new Set<string>();
-function registerSectionIds(sections: NavSection[]): void {
-  for (const section of sections) {
-    if (sectionIds.has(section.id)) throw new Error(`Conflicting configuration section: ${section.id}`);
-    sectionIds.add(section.id);
-    registerSectionIds(section.subsections ?? []);
-  }
-}
-registerSectionIds(configSections);
-for (const contribution of componentBrowserContributions) {
-  registerSectionIds(contribution.configSections ?? []);
-  configSections.push(...contribution.configSections ?? []);
-}
-
-for (const contribution of componentBrowserContributions) for (const {section, before, item} of contribution.navigation ?? []) {
-  const find = (sections: NavSection[]): NavSection | undefined => {
-    for (const s of sections) { if (s.id === section) return s; const child = find(s.subsections ?? []); if (child) return child; }
+/** Read after contribution modules initialize; their layouts import this module. */
+export function getConfigSections(): NavSection[] {
+  const clone = (sections: NavSection[]): NavSection[] => sections.map(section => ({
+    ...section,
+    items: [...section.items],
+    ...(section.subsections ? { subsections: clone(section.subsections) } : {}),
+  }));
+  const sections = clone(baseConfigSections);
+  const sectionIds = new Set<string>();
+  const registerSectionIds = (items: NavSection[]): void => {
+    for (const section of items) {
+      if (sectionIds.has(section.id)) throw new Error(`Conflicting configuration section: ${section.id}`);
+      sectionIds.add(section.id);
+      registerSectionIds(section.subsections ?? []);
+    }
   };
-  const target = find(configSections);
-  if (!target) throw new Error(`Unknown component navigation section: ${section}`);
-  const index = before ? target.items.findIndex(existing => existing.path === before) : -1;
-  target.items.splice(index < 0 ? target.items.length : index, 0, item);
+  // Whole sections precede item insertions, independent of discovery order.
+  registerSectionIds(sections);
+  for (const contribution of componentBrowserContributions) {
+    const owned = clone(contribution.configSections ?? []);
+    registerSectionIds(owned);
+    sections.push(...owned);
+  }
+
+  for (const contribution of componentBrowserContributions) {
+    for (const { section, before, item } of contribution.navigation ?? []) {
+      const find = (items: NavSection[]): NavSection | undefined => {
+        for (const entry of items) {
+          if (entry.id === section) return entry;
+          const child = find(entry.subsections ?? []);
+          if (child) return child;
+        }
+      };
+      const target = find(sections);
+      if (!target) throw new Error(`Unknown component navigation section: ${section}`);
+      const index = before ? target.items.findIndex(existing => existing.path === before) : -1;
+      target.items.splice(index < 0 ? target.items.length : index, 0, item);
+    }
+  }
+  return sections;
 }

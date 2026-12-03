@@ -27,3 +27,14 @@ keys, or accidentally make a general domain require its optional consumers.
 
 **How to apply:** Resolve ownership before imports, delete duplicate relocated
 copies, and derive the source-removal closure from the merged declarations.
+
+Resolve relocated imports from their pre-move module identities, not merely
+whether the new relative path exists.
+
+**Why:** Mirrored component directories can make an unchanged import bind to
+a different, valid module. Typechecking can miss that mistake, and a test mock
+can stop intercepting application storage.
+
+**How to apply:** Inventory original destinations, map relocated targets, then
+rebase both ends. Include mock targets, dynamic imports and type imports;
+review imports introduced during the extraction separately.

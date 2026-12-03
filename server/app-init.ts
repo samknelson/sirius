@@ -6,7 +6,11 @@ import "@shared/tab-visibility";
 import "./auth/sign-in-events";
 import "./auth/saml-observation";
 import "./plugins/system/cron/log-cleanup-defaults";
-import "./modules/sitespecific/bao/echp-date";
+import "./services/request-effective-date";
+import "./help/system";
+import "./services/entity-notes/extensions";
+import "./plugins/wizards/enrollment/worker-refusal";
+import "./modules/ledger/payment-extensions";
 import "./services/record-go";
 import "./services/trust-relationships";
 import "./services/participant-worker-facts";
@@ -51,7 +55,7 @@ import { setMetadataComponentGate } from "./storage/entity-metadata-component-ga
 
 // Side-effect imports: trigger plugin / provider / access-policy registration.
 import "./plugins/ledger/charge";
-import { registerWmbChargePluginListener, registerCobraElectionChargeListener } from "./plugins/ledger/charge";
+import { registerWmbChargePluginListener } from "./plugins/ledger/charge";
 import "./plugins/wc-vendors";
 import "./plugins/trust/eligibility";
 
@@ -70,10 +74,6 @@ import { initializeMenuPluginSystem } from "./plugins/menu";
 import { initializeTokenPluginSystem } from "./plugins/tokens";
 import { initDispatchNotifications } from "./services/dispatch/notifications";
 import { initWmbAutoRescan } from "./services/wmb-auto-rescan";
-import { initBaoCobraAutoCase } from "./services/bao-cobra-auto-case";
-import { initBaoCobraLifecycle } from "./services/bao-cobra-lifecycle";
-import { initBaoDpAutoRescan } from "./services/bao-dp-auto-rescan";
-import { initDcGrantReconciliation } from "./services/sitespecific/bao/dc-grant";
 import "@shared/access-policies/loader";
 import { registerEntityAccessModule } from "./modules/entity-access";
 import { isComponentEnabled } from "./modules/components";
@@ -565,19 +565,6 @@ export async function bootstrapApp(
   initWmbAutoRescan();
   logger.info("WMB auto-rescan initialized", { source: "startup" });
 
-  // Initialize automatic COBRA case creation/closing (BAO component)
-  initBaoCobraAutoCase();
-  initBaoCobraLifecycle();
-  logger.info("BAO COBRA auto-case initialized", { source: "startup" });
-
-  // Initialize DP one-month-ahead rescans on DP payments / election changes
-  initBaoDpAutoRescan();
-  logger.info("BAO DP auto-rescan initialized", { source: "startup" });
-
-  // Reconcile granted Disability Credit hours downward as employer reporting arrives
-  initDcGrantReconciliation();
-  logger.info("BAO DC grant reconciliation initialized", { source: "startup" });
-
   // Register charge plugin event listeners.
   // WMB charges are fully event-driven: trust.wmb storage emits WMB_SAVED and
   // this listener runs the WMB charge plugins. Only the WMB listener is enabled
@@ -589,7 +576,6 @@ export async function bootstrapApp(
   // COBRA election-saved fast path: bill (or reverse) a worker's COBRA
   // premiums immediately when a COBRA election is saved, instead of waiting
   // for the nightly COBRA billing cron. Idempotent alongside the cron.
-  registerCobraElectionChargeListener();
 
   // Register cron plugins (kind + adapter + self-registering plugin imports)
   initializeCronPluginSystem();

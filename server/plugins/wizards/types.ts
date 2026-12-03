@@ -52,7 +52,7 @@ export interface WizardStepContext {
   wizard: Wizard;
   /** Ownership token for an asynchronously running step. */
   runId?: string;
-  /** BAO managed processing: execution fence, safe diagnostics, runner-owned save. */
+  /** Leased processing: execution fence, safe diagnostics, runner-owned save. */
   processRun?: import("./process-run").ManagedProcessRun;
   /** Parsed + schema-validated input for submit handlers. */
   input: Record<string, unknown>;
@@ -116,6 +116,8 @@ export interface WizardStepHandler {
   getRunBlocker?: (wizard: Wizard) => string | undefined;
   /** Cheap admission-time validation/actor capture, before background execution. */
   prepareRun?: (ctx: WizardStepContext) => Promise<Record<string, unknown>>;
+  /** Top-level data reset atomically with admission, never in a preliminary write. */
+  startData?: Record<string, unknown>;
   /** Optional RJSF uiSchema companion to `schema`. */
   uiSchema?: Record<string, unknown>;
   /**
@@ -238,6 +240,8 @@ export interface WizardPlugin extends BasePluginMetadata {
   isReport?: boolean;
   /** Monthly feed wizard: surfaced by the employer monthly uploads dashboard. */
   isMonthly?: boolean;
+  /** Guided worker enrollment; the shared identity and staff-only draft rules apply. */
+  isEnrollment?: boolean;
   /**
    * Feed field definitions for feed-backed wizards, surfaced by
    * `/api/wizard-types/:type/fields` and consumed by the benefits step UI.
@@ -280,6 +284,13 @@ export interface WizardPlugin extends BasePluginMetadata {
   ) => Promise<WizardUpdateResult> | WizardUpdateResult;
   /** Restrict top-level PATCH fields for plugins with server-owned lifecycle. */
   allowedRecordUpdates?: string[];
+  mutationPolicy?: import("./mutation-policy").WizardMutationPolicy;
+  /** Leased, non-repeatable processing with a plugin-owned persisted protocol identifier. */
+  managedProcess?: { stepId: string; protocol: string };
+  /** Compare the loaded data snapshot when admitting writes and avoid public response caching. */
+  optimisticDataWrites?: boolean;
+  /** Explicit typed listings use the declared plugin policy instead of the admin-only default. */
+  listByPluginPolicy?: boolean;
   steps: WizardStepHandler[];
 }
 
@@ -301,6 +312,7 @@ export interface WizardStepManifestEntry {
   requiredPolicy?: string;
   /** True only when the handler explicitly permits a retry after a terminal attempt. */
   retrySafe?: boolean;
+  managedProcess?: boolean;
   progress?: {
     status?: string;
     percentComplete?: number;
@@ -329,6 +341,7 @@ export interface WizardManifest {
   displayName: string;
   description: string;
   isReport: boolean;
+  isEnrollment?: boolean;
   currentStep: string;
   steps: WizardStepManifestEntry[];
 }

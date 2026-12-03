@@ -105,7 +105,7 @@ describe("reviewed payment type correction", () => {
     if (kind === "bespoke") mocks.state.entries[0].chargePlugin = "other";
     if (kind === "missing") mocks.state.entries = [];
     if (kind === "extra-config") mocks.state.configs.push({ ...mocks.state.configs[0] });
-    if (kind === "upload") mocks.state.payments[0].details = { baoUploadSource: { wizardIds: ["w1"] } };
+    if (kind === "upload") mocks.state.payments[0].details = { uploadSource: { wizardIds: ["w1"] } };
     if (kind === "online") mocks.state.payments[0].checkoutState = "succeeded";
     if (kind === "gateway") mocks.state.accounts[0].gatewayConfigId = "gateway";
     if (kind === "wrong-key") mocks.state.entries[0].chargePluginKey = "stale";

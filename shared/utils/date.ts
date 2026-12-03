@@ -65,6 +65,13 @@ export function isValidYmd(value: unknown): value is Ymd {
   return typeof value === 'string' && YMD_REGEX.test(value);
 }
 
+/** Strict calendar validity, unlike the formatting-only isValidYmd predicate. */
+export function isCalendarYmd(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number(value.slice(0, 4)) < 1) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export function assertYmd(value: unknown): Ymd {
   if (!isValidYmd(value)) {
     throw new Error(`Invalid Ymd value: ${value}. Expected YYYY-MM-DD format.`);

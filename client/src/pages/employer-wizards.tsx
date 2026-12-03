@@ -12,7 +12,7 @@ import { Wand2, Plus } from "lucide-react";
 import { format } from "@/lib/date-format";
 import { WizardLauncher } from "@/components/wizards/WizardLauncher";
 import { Wizard, WizardType } from "@/lib/wizard-types";
-import { historicalEmployerUpload, isHistoricalCorrection } from "@shared/historical-employer-upload";
+import { ComponentWrappers } from "@/lib/component-contributions";
 
 function EmployerWizardsContent() {
   const { employer } = useEmployerLayout();
@@ -146,8 +146,7 @@ function EmployerWizardsContent() {
           <div className="space-y-3">
             {wizards.map((wizard) => {
               const wizardType = wizardTypes?.find(wt => wt.name === wizard.type);
-              const history = historicalEmployerUpload(wizard.data);
-              const launchArgs = history ?? wizard.data?.launchArguments;
+              const launchArgs = wizard.data?.launchArguments;
               const monthName = launchArgs?.month ? new Date(2000, launchArgs.month - 1).toLocaleString('default', { month: 'long' }) : null;
 
               return (
@@ -162,6 +161,7 @@ function EmployerWizardsContent() {
                       <h4 className="font-medium text-foreground">
                         {wizardType?.displayName || wizard.type}
                       </h4>
+                      <ComponentWrappers name="employer-wizard.labels" props={{ wizard }}>
                       {launchArgs?.year && launchArgs?.month && (
                         <span className="text-xs px-2 py-1 rounded bg-primary/10 text-primary font-medium">
                           {monthName} {launchArgs.year}
@@ -170,9 +170,7 @@ function EmployerWizardsContent() {
                       <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground">
                         {wizard.status}
                       </span>
-                      {history && <span className="text-xs text-muted-foreground">Historical</span>}
-                      {isHistoricalCorrection(history) &&
-                        <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground" data-testid={`badge-correction-${wizard.id}`}>Correction</span>}
+                      </ComponentWrappers>
                     </div>
                     <div className="flex items-center gap-2 mt-1">
                       <p className="text-sm text-muted-foreground">

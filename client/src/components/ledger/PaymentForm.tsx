@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useState, useEffect, useRef } from "react";
 import type { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
+import { ComponentSlot } from "@/lib/component-contributions";
+import type { PaymentAllocationViewProps } from "./payment-contributions";
 import { type StatementSelection } from "@/components/ledger/StatementPicker";
 import {
   ParticipantAllocationBox,
@@ -135,6 +137,7 @@ export function PaymentForm({
 }: PaymentFormProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [customAllocation, setCustomAllocation] = useState(false);
 
   const getTodayString = () => new Date().toISOString().split("T")[0];
   const getEffectiveUserName = () => {
@@ -485,13 +488,6 @@ export function PaymentForm({
     },
   });
 
-  // Upload-source payments (BAO withholding) carry `details.baoUploadSource`
-  // instead of participant allocations; the selection is preserved read-only
-  // in edit mode and per-participant validation does not apply.
-  const isUploadSourcePayment = Boolean(
-    (payment?.details as Record<string, unknown> | null)?.baoUploadSource,
-  );
-
   const onSubmit = form.handleSubmit((data) => {
     if (savedCreateResult && pendingAttachment) {
       const savedPaymentId = savedCreateResult.id;
@@ -524,7 +520,9 @@ export function PaymentForm({
       return;
     }
 
-    if (isUploadSourcePayment) {
+    // An enabled allocation view may preserve opaque owner-managed allocation
+    // details instead of presenting the ordinary participant editor.
+    if (customAllocation) {
       const existingDetails = { ...((payment?.details || {}) as Record<string, unknown>) };
       if (category === "financial") {
         if (merchant) existingDetails.merchant = merchant;
@@ -998,17 +996,10 @@ export function PaymentForm({
           </>
         )}
 
-        {isUploadSourcePayment ? (
-          <div className="rounded-md border p-4 space-y-1" data-testid="text-upload-source-info">
-            <p className="text-sm font-medium">Upload source allocation</p>
-            <p className="text-sm text-muted-foreground">
-              This payment is allocated from BAO hours upload withholding
-              ({(((payment?.details as Record<string, unknown>)?.baoUploadSource as { wizardIds?: string[] })?.wizardIds || []).length} upload(s)).
-              Worker credits are created when the payment clears and reversed when it is voided.
-              The upload selection cannot be changed here.
-            </p>
-          </div>
-        ) : (
+        <ComponentSlot name="ledger-payment.allocation-origin" props={{
+          paymentDetails: payment?.details, onCustomAllocationChange: setCustomAllocation,
+        } satisfies PaymentAllocationViewProps} />
+        {!customAllocation && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-sm font-medium">Participant Allocation</label>

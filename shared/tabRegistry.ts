@@ -102,8 +102,6 @@ export interface TabEntityTypes {
   trust_election: true;
   comm: true;
   contract: true;
-  bao_cobra_case: true;
-  bao_case: true;
   business_calendar: true;
   /** A unified-options type; the entity id is the type slug (e.g. `department`). */
   options: true;
@@ -207,7 +205,6 @@ export const workerTabTree: HierarchicalTab[] = [
   { 
     id: 'benefits', label: 'Benefits', hrefTemplate: '/workers/{id}/benefits/current', policyId: 'worker.view',
     children: [
-      { id: 'benefits-summary', label: 'Summary', hrefTemplate: '/workers/{id}/benefits/summary', policyId: 'worker.mine', component: 'sitespecific.bao' },
       { id: 'benefits-current', label: 'Current', hrefTemplate: '/workers/{id}/benefits/current', policyId: 'worker.view' },
       { id: 'benefits-history', label: 'History', hrefTemplate: '/workers/{id}/benefits/history', policyId: 'worker.view' },
       { id: 'benefits-eligibility', label: 'Eligibility', hrefTemplate: '/workers/{id}/benefits/eligibility', policyId: 'worker.view' },
@@ -237,21 +234,15 @@ export const workerTabTree: HierarchicalTab[] = [
     ]
   },
   { id: 'political', label: 'Political', hrefTemplate: '/workers/{id}/political', permission: 'staff', component: 'sitespecific.btu.political' },
-  { id: 'sitespecific-bao-beneficiaries', label: 'Beneficiaries', hrefTemplate: '/workers/{id}/sitespecific/bao/beneficiaries', policyId: 'worker.view', component: 'sitespecific.bao' },
-  { id: 'sitespecific-bao-cobra', label: 'COBRA', hrefTemplate: '/workers/{id}/sitespecific/bao/cobra', policyId: 'worker.cobra', component: 'sitespecific.bao' },
-  { id: 'sitespecific-bao-dp', label: 'Domestic Partner', hrefTemplate: '/workers/{id}/sitespecific/bao/dp', policyId: 'worker.dp', component: 'sitespecific.bao' },
-  { id: 'sitespecific-bao-dc', label: 'Disability Credit', hrefTemplate: '/workers/{id}/sitespecific/bao/disability-credit', policyId: 'worker.dc', component: 'sitespecific.bao' },
   {
-    id: 'accounting', label: 'Accounting', hrefTemplate: '/workers/{id}/ledger/accounts', policyId: 'worker.mine', component: 'ledger|sitespecific.bao', navigateToFirstAccessibleChild: true,
+    id: 'accounting', label: 'Accounting', hrefTemplate: '/workers/{id}/ledger/accounts', policyId: 'worker.mine', component: 'ledger', navigateToFirstAccessibleChild: true,
     children: [
       { id: 'accounts', label: 'Accounts', hrefTemplate: '/workers/{id}/ledger/accounts', policyId: 'worker.ledger', component: 'ledger' },
       { id: 'payment-methods', label: 'Payment Methods', hrefTemplate: '/workers/{id}/ledger/payment-methods', policyId: 'worker.ledger.methods', component: 'ledger' },
-      { id: 'sitespecific-bao-echp', label: 'Event Center Hours Purchase', hrefTemplate: '/workers/{id}/ledger/sitespecific/bao/echp', policyId: 'worker.mine', component: 'sitespecific.bao' },
     ]
   },
   { id: 'notes', label: 'Notes', hrefTemplate: '/workers/{id}/notes', permission: 'staff', entityContext: { framework: 'entity-notes', contextId: 'worker' } },
   { id: 'files', label: 'Files', hrefTemplate: '/workers/{id}/files', permission: 'staff', entityContext: { framework: 'entity-files', contextId: 'worker' } },
-  { id: 'cases', label: 'Cases', hrefTemplate: '/workers/{id}/cases', permission: 'staff', component: 'sitespecific.bao' },
   { id: 'logs', label: 'Logs', hrefTemplate: '/workers/{id}/logs', permission: 'staff' },
   { id: 'delete', label: 'Delete', hrefTemplate: '/workers/{id}/delete', permission: 'worker.delete', adminBypass: true },
 ];
@@ -272,7 +263,6 @@ export const employerTabTree: HierarchicalTab[] = [
   { id: 'wizards', label: 'Wizards', hrefTemplate: '/employers/{id}/wizards', policyId: 'employer.mine' },
   { id: 'notes', label: 'Notes', hrefTemplate: '/employers/{id}/notes', permission: 'staff', entityContext: { framework: 'entity-notes', contextId: 'employer' } },
   { id: 'files', label: 'Files', hrefTemplate: '/employers/{id}/files', permission: 'staff', entityContext: { framework: 'entity-files', contextId: 'employer' } },
-  { id: 'cases', label: 'Cases', hrefTemplate: '/employers/{id}/cases', permission: 'staff', component: 'sitespecific.bao' },
   { id: 'logs', label: 'Logs', hrefTemplate: '/employers/{id}/logs', permission: 'staff' },
   { 
     id: 'accounting', label: 'Accounting', hrefTemplate: '/employers/{id}/ledger/accounts', policyId: 'employer.ledger', component: 'ledger',
@@ -284,7 +274,6 @@ export const employerTabTree: HierarchicalTab[] = [
   },
   { id: 'dispatch', label: 'Dispatch', hrefTemplate: '/employers/{id}/dispatch', permission: 'staff', component: 'dispatch' },
   { id: 'school-attributes', label: 'School Attributes', hrefTemplate: '/employers/{id}/school-attributes', policyId: 'employer.view', component: 'sitespecific.btu' },
-  { id: 'sitespecific-bao-immediate-eligibility', label: 'Immediate Eligibility', hrefTemplate: '/employers/{id}/sitespecific-bao-immediate-eligibility', permission: 'staff', component: 'sitespecific.bao' },
 ];
 
 /**
@@ -304,10 +293,8 @@ export const providerTabTree: HierarchicalTab[] = [
   { id: 'edit', label: 'Edit', hrefTemplate: '/trust/provider/{id}/edit', permission: 'staff' },
   { id: 'contacts', label: 'Contacts', hrefTemplate: '/trust/provider/{id}/contacts', policyId: 'trust.provider.mine' },
   { id: 'edi', label: 'EDI', hrefTemplate: '/trust/provider/{id}/edi', permission: 'admin', component: 'trust.providers.edi' },
-  { id: 'premium-files', label: 'Premium Files', hrefTemplate: '/trust/provider/{id}/premium-files', permission: 'staff', component: 'sitespecific.bao' },
   { id: 'notes', label: 'Notes', hrefTemplate: '/trust/provider/{id}/notes', permission: 'staff', component: 'trust.providers', entityContext: { framework: 'entity-notes', contextId: 'trust_provider' } },
   { id: 'files', label: 'Files', hrefTemplate: '/trust/provider/{id}/files', permission: 'staff', component: 'trust.providers', entityContext: { framework: 'entity-files', contextId: 'trust_provider' } },
-  { id: 'cases', label: 'Cases', hrefTemplate: '/trust/provider/{id}/cases', permission: 'staff', component: 'sitespecific.bao' },
   { id: 'logs', label: 'Logs', hrefTemplate: '/trust/provider/{id}/logs', permission: 'staff' },
 ];
 
@@ -490,21 +477,6 @@ export const commTabTree: HierarchicalTab[] = [
   { id: 'edit', label: 'Edit', hrefTemplate: '/comm/{id}/edit', permission: 'staff' },
 ];
 
-
-/**
- * BAO COBRA case entity tab tree
- */
-export const baoCobraCaseTabTree: HierarchicalTab[] = [
-  { id: 'details', label: 'Details', hrefTemplate: '/cobra/cases/{id}', permission: 'staff', component: 'sitespecific.bao' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/cobra/cases/{id}/edit', permission: 'staff', component: 'sitespecific.bao' },
-];
-
-/**
- * Generic BAO case entity tab tree
- */
-export const baoCaseTabTree: HierarchicalTab[] = [
-  { id: 'details', label: 'Details', hrefTemplate: '/bao/cases/{id}', permission: 'staff', component: 'sitespecific.bao' },
-];
 
 /**
  * Contract entity tab tree
@@ -788,8 +760,6 @@ export const tabTreeRegistry: Partial<Record<TabEntityType, HierarchicalTab[]>> 
   trust_election: trustElectionTabTree,
   comm: commTabTree,
   contract: contractTabTree,
-  bao_cobra_case: baoCobraCaseTabTree,
-  bao_case: baoCaseTabTree,
   business_calendar: businessCalendarTabTree,
   options: optionsTabTree,
   ws: wsTabTree,

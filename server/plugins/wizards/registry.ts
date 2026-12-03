@@ -153,6 +153,7 @@ export class WizardPluginRegistry extends PluginRegistry<
         requiredComponent: step.requiredComponent,
         requiredPolicy: step.requiredPolicy,
         retrySafe: !!step.run && step.retrySafe === true,
+        managedProcess: plugin.managedProcess?.stepId === step.id,
         progress: progress
           ? {
               status: progress.status,
@@ -184,6 +185,7 @@ export class WizardPluginRegistry extends PluginRegistry<
       displayName: plugin.name,
       description: plugin.description,
       isReport: plugin.isReport ?? false,
+      isEnrollment: plugin.isEnrollment ?? false,
       currentStep,
       steps,
     };

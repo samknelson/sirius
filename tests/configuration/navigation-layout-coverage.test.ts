@@ -1,21 +1,19 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  configSections,
+  getConfigSections,
   findConfigurationRouteOwner,
   findActiveItemPath,
   getAllNavItems,
   isConfigurationRoute,
   optionsCatalogNavItem,
 } from "../../client/src/config/navigation-registry";
+import { componentBrowserContributions } from "../../client/src/generated/component-contributions";
 
 const appSource = readFileSync("client/src/App.tsx", "utf8");
 // Component-owned pages are mounted from each component's route contributions.
-const componentRoutePatterns = readdirSync("components", { withFileTypes: true })
-  .filter(entry => entry.isDirectory())
-  .map(entry => `components/${entry.name}/client/src/contributions.tsx`)
-  .filter(file => existsSync(file))
-  .flatMap(file => Array.from(readFileSync(file, "utf8").matchAll(/\bpath: "(\/[^"]*)"/g), match => match[1]));
+const componentRoutePatterns = componentBrowserContributions
+  .flatMap(contribution => contribution.routes?.map(route => route.path) ?? []);
 const registeredRoutePatterns = [
   ...Array.from(appSource.matchAll(/<Route path="([^"]+)"/g), match => match[1]),
   ...componentRoutePatterns,
@@ -45,7 +43,9 @@ function routePatternMatches(path: string, pattern: string): boolean {
 
 describe("configuration layout boundary", () => {
   it("has an App route for every static configuration navigation destination", () => {
-    for (const item of getAllNavItems(configSections)) {
+    const sections = getConfigSections();
+    expect(getConfigSections()).toEqual(sections);
+    for (const item of getAllNavItems(sections)) {
       expect(
         registeredRoutePatterns.some(pattern => routePatternMatches(item.path, pattern)),
         `No registered route serves ${item.path}`,
@@ -54,7 +54,7 @@ describe("configuration layout boundary", () => {
   });
 
   it("covers every static configuration navigation destination and descendant", () => {
-    for (const item of getAllNavItems(configSections)) {
+    for (const item of getAllNavItems(getConfigSections())) {
       expect(isConfigurationRoute(item.path), item.path).toBe(true);
       expect(findConfigurationRouteOwner(item.path), item.path).toBe(item.path);
       expect(isConfigurationRoute(`${item.path}/example-drill-in`), item.path).toBe(true);
@@ -86,7 +86,6 @@ describe("configuration layout boundary", () => {
       "/config/ledger/accounts/:id",
       "/config/ledger/accounts/:id/edit",
       "/config/ledger/accounts/:id/payments",
-      "/config/s1-migration",
     ]);
 
     for (const route of registeredRouteEntries.filter(({ pattern }) => pattern.startsWith("/config"))) {

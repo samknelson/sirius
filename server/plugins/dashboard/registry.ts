@@ -113,12 +113,13 @@ export async function checkTargetPluginGating(
   plugin: DashboardPlugin,
   target: User,
 ): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
-  if (plugin.requiredComponent && !(await isComponentEnabled(plugin.requiredComponent))) {
-    return {
-      ok: false,
-      status: 403,
-      message: `Component '${plugin.requiredComponent}' not enabled`,
-    };
+  for (const component of [
+    ...(plugin.requiredComponent ? [plugin.requiredComponent] : []),
+    ...(plugin.requiredComponents ?? []),
+  ]) {
+    if (!(await isComponentEnabled(component))) {
+      return { ok: false, status: 403, message: `Component '${component}' not enabled` };
+    }
   }
   if (plugin.requiredPolicy) {
     const policyResult = await checkAccess(plugin.requiredPolicy, target);
@@ -150,34 +151,13 @@ export async function checkTargetPluginGating(
   return { ok: true };
 }
 
-/** Authorize the dashboard coverage action that addresses a staff-selected worker. */
-export async function checkStaffWorkerCoverageAccess(
-  plugin: DashboardPlugin,
-  req: Request,
-  user: User,
-): Promise<{ ok: true; workerId: string } | { ok: false; status: number; message: string }> {
-  const workerId = req.query.workerId;
-  if (typeof workerId !== "string" || !workerId.trim() || req.query.targetUserId) {
-    return { ok: false, status: 400, message: "A workerId is required without targetUserId" };
-  }
-  const staff = await checkAccess("staff", user);
-  const workerAccess = staff.granted
-    ? await checkAccess("worker.view", user, workerId)
-    : { granted: false };
-  if (!staff.granted || !workerAccess.granted) {
-    return { ok: false, status: 403, message: "Staff access to this worker is required" };
-  }
-  const gating = await enforcePluginGating(pluginToMetadata(plugin), req);
-  if (!gating.ok) return gating;
-  return { ok: true, workerId };
-}
-
 function pluginToMetadata(p: DashboardPlugin): BasePluginMetadata {
   return {
     id: p.id,
     name: p.name,
     description: p.description,
     requiredComponent: p.requiredComponent,
+    requiredComponents: p.requiredComponents,
     requiredPolicy: p.requiredPolicy,
     hidden: !p.client, // headless plugins never appear on the manifest
     needsReadOnlyDb: p.needsReadOnlyDb,
@@ -370,7 +350,8 @@ class DashboardPluginRegistry extends PluginRegistry<DashboardPlugin, DashboardM
    * Roles selection per config without an existing row:
    *   - welcome-messages configs adopt ALL still-valid roles from their
    *     legacy `data.roles` list, then have `roles` stripped from `data`.
-   *   - everything else defaults to the first role in the roles table.
+   *   - enabled plugins may supply their initial audience.
+   *   - other available plugins default to the first role in the roles table.
    *
    * Configs that already have a subsidiary row are left untouched, so
    * re-running is a no-op.
@@ -385,23 +366,22 @@ class DashboardPluginRegistry extends PluginRegistry<DashboardPlugin, DashboardM
     }
     const validRoleIds = new Set(roles.map((r) => r.id));
     const firstRoleId = roles[0].id;
-    // This new member-only card must be offered to worker roles on first boot,
-    // not whichever role happens to sort first in the general dashboard seed.
-    const workerRoleIds = (await storage.users.getRolesWithPermission("worker"))
-      .map((role) => role.id);
     const configs = await storage.pluginConfigs.getByKind("dashboard");
     for (const cfg of configs) {
       try {
+        const plugin = this.get(cfg.pluginId);
+        if (!plugin || !(await this.isEnabledAsync(plugin.id))) continue;
         const envelope = await storage.pluginConfigs.getWithSubsidiary(cfg.id);
         if (!envelope || envelope.subsidiary) continue; // already has roles
 
         let roleIds: string[] = [firstRoleId];
         let stripRoles = false;
-        if (cfg.pluginId === "bao-worker-coverage") {
-          roleIds = workerRoleIds;
+        if (plugin.initialRoleIds) {
+          roleIds = [...new Set((await plugin.initialRoleIds({ storage }))
+            .filter(id => validRoleIds.has(id)))];
           if (roleIds.length === 0) {
-            logger.warn("Worker coverage card has no worker-permitted role to seed", {
-              service: SERVICE,
+            logger.warn("Dashboard plugin has no valid initial role to seed", {
+              service: SERVICE, pluginId: plugin.id,
             });
             continue;
           }
@@ -554,7 +534,7 @@ class DashboardPluginRegistry extends PluginRegistry<DashboardPlugin, DashboardM
       resolver = plugin.content;
     } else {
       const key = action ?? "";
-      resolver = plugin.content[key];
+      resolver = Object.hasOwn(plugin.content, key) ? plugin.content[key] : undefined;
       if (!resolver) {
         res.status(404).json({
           message: action
@@ -573,12 +553,16 @@ class DashboardPluginRegistry extends PluginRegistry<DashboardPlugin, DashboardM
       return;
     }
 
-    // Explicit staff worker-record view of the BAO dashboard's own content.
-    // It must not inherit the member-dashboard identity or role-config rules:
-    // the member dashboard is scoped to the linked worker, while this action
-    // is scoped to a worker the administrator may inspect.
-    if (plugin.id === "bao-worker-coverage" && action === "staff-worker") {
-      const access = await checkStaffWorkerCoverageAccess(plugin, req, sessionDbUser);
+    const actionContext = action && Object.hasOwn(plugin.actionContexts ?? {}, action)
+      ? plugin.actionContexts![action]
+      : undefined;
+    if (actionContext) {
+      const gate = await enforcePluginGating(pluginToMetadata(plugin), req);
+      if (!gate.ok) {
+        res.status(gate.status).json({ message: gate.message });
+        return;
+      }
+      const access = await actionContext({ req, dbUser: sessionDbUser, storage });
       if (!access.ok) {
         res.status(access.status).json({ message: access.message });
         return;
@@ -587,8 +571,8 @@ class DashboardPluginRegistry extends PluginRegistry<DashboardPlugin, DashboardM
         userId: sessionDbUser.id,
         dbUser: sessionDbUser,
         userRoles: [],
-        query: { workerId: access.workerId },
-        settings: {},
+        query: access.query,
+        settings: access.settings ?? {},
         req,
         storage,
       }));

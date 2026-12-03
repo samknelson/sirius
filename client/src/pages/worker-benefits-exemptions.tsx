@@ -175,7 +175,7 @@ function ExemptionFormDialog({
         <div className="space-y-4">
           {mode === "edit" && exemption?.source && (
             <p className="text-sm text-muted-foreground" data-testid="text-exemption-source-note">
-              Source: {exemptionSourceLabel(exemption.source)}. Changing this exemption here
+              Source: {exemptionSourceLabel(exemption.source, exemption.sourceLabel)}. Changing this exemption here
               does not change its source record.
             </p>
           )}
@@ -402,7 +402,7 @@ function ExemptionsContent() {
                   <TableCell data-testid={`text-end-${row.id}`}>{ymdFromValue(row.endYmd) || "—"}</TableCell>
                   <TableCell data-testid={`text-description-${row.id}`}>{row.description || "—"}</TableCell>
                   <TableCell>
-                    <ExemptionSourceLabel source={row.source} exemptionId={row.id} />
+                    <ExemptionSourceLabel source={row.source} sourceLabel={row.sourceLabel} exemptionId={row.id} />
                   </TableCell>
                   {canEdit && (
                     <TableCell>
@@ -454,7 +454,7 @@ function ExemptionsContent() {
               This will permanently remove the eligibility exemption. This action cannot be undone.
               {deleteTarget?.source && (
                 <>
-                  {" "}Its source record ({exemptionSourceLabel(deleteTarget.source)}) is not changed or reopened.
+                  {" "}Its source record ({exemptionSourceLabel(deleteTarget.source, deleteTarget.sourceLabel)}) is not changed or reopened.
                 </>
               )}
             </AlertDialogDescription>

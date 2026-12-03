@@ -29,15 +29,9 @@ import "./plugins/btu-dues-allocation";
 import "./plugins/btu-cardcheck-import";
 import "./plugins/btu-cardcheck-sig-import";
 import "./plugins/btu-cardcheck-scrape-import";
-import "./plugins/bao-exemptions";
-import "./plugins/bao-care-incentives";
-import "./plugins/report-bao-dc-net-grants";
-import "./plugins/report-bao-dc-upload-review";
 import "./plugins/employer-onboarding";
 import "./plugins/benefit-election-enrollment";
-import "./plugins/open-enrollment-enrollment";
 import "./plugins/life-event-enrollment";
-import "./plugins/bao-cobra-enrollment";
 
 let kindRegistered = false;
 

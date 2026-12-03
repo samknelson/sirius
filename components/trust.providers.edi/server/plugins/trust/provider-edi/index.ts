@@ -111,8 +111,6 @@ export function initializeTrustProviderEdiSystem(): void {
   });
 }
 // Plugin registrations (side-effect imports — each file self-registers).
-import "./plugins/sitespecific-bao-kaiser";
-import "./plugins/sitespecific-bao-healthnet";
 import "./plugins/sitespecific-smf-local11";
 import "./plugins/sitespecific-smf-hinge";
 import "./plugins/sitespecific-smf-dentwell";

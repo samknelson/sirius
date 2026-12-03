@@ -10,7 +10,7 @@ const { apiRequest, toast } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { firstName: "Test", lastName: "User", email: "test@example.com" } }),
+  useAuth: () => ({ user: { firstName: "Test", lastName: "User", email: "test@example.com" }, hasComponent: () => false }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
 vi.mock("@/lib/queryClient", async () => {

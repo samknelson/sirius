@@ -20,8 +20,22 @@ import type { DashboardPluginProps } from "../plugins/dashboard/registry";
 import type { WizardHeaderProps, WizardStepComponentProps } from "../components/wizards/framework/types";
 import type { WizardLaunchComponentProps } from "../plugins/wizards/registry";
 
+export interface WizardRecordViewContext {
+  id: string;
+  type: string;
+  data?: unknown;
+}
+
+interface WizardRecordView {
+  component: string;
+  redirect?: (wizard: WizardRecordViewContext) => string | undefined;
+  deleteRefusal?: (wizard: WizardRecordViewContext) => string | null;
+}
+
 export interface ComponentBrowserContributions {
   pluginViews?: {
+    wizardRecords?: Record<string, WizardRecordView>;
+    oneoffDashboards?: Record<string, ComponentType<{ configId: string }>>;
     dashboard?: Record<string, ComponentType<DashboardPluginProps>>;
     wizardSteps?: Record<string, ComponentType<WizardStepComponentProps>>;
     wizardLaunches?: Record<string, ComponentType<WizardLaunchComponentProps>>;
@@ -42,6 +56,17 @@ export interface ComponentBrowserContributions {
   slots?: { slot: string; component: string; section: ComponentType<any> }[];
   /** Snapshot renderers keyed by the persisted entity type. */
   snapshotRenderers?: { entityType: string; renderer: ComponentType<any> }[];
+}
+
+/** Active contributions only; no retained client policy after its owner is disabled. */
+export function useWizardRecordView(wizard: WizardRecordViewContext | undefined): WizardRecordView | undefined {
+  const { hasComponent } = useAuth();
+  const views = wizard ? componentBrowserContributions.flatMap(contribution => {
+    const view = contribution.pluginViews?.wizardRecords?.[wizard.type];
+    return view && hasComponent(view.component) ? [view] : [];
+  }) : [];
+  if (views.length > 1) throw new Error(`Duplicate wizard record views for ${wizard?.type}`);
+  return views[0];
 }
 
 /** Renders every enabled component's section for a named page slot, in contribution order. */

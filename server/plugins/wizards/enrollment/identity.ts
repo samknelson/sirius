@@ -1,6 +1,9 @@
 import type { Wizard } from "@shared/schema";
-import { isEnrollmentWizard } from "@shared/enrollment-wizards";
-export { isEnrollmentWizard } from "@shared/enrollment-wizards";
+import { wizardPluginRegistry } from "../registry";
+
+export function isEnrollmentWizard(type: string): boolean {
+  return wizardPluginRegistry.get(type)?.isEnrollment === true;
+}
 
 /** Saved identity is never inferred from request data. Old unscoped drafts
  * remain staff-only, even when their saved worker happens to be the viewer. */

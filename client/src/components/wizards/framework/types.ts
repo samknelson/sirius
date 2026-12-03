@@ -21,6 +21,7 @@ export interface WizardStepManifest {
   requiredComponent?: string;
   requiredPolicy?: string;
   retrySafe?: boolean;
+  managedProcess?: boolean;
   progress?: {
     status?: string;
     percentComplete?: number;
@@ -48,6 +49,7 @@ export interface WizardManifest {
   displayName: string;
   description: string;
   isReport: boolean;
+  isEnrollment?: boolean;
   currentStep: string;
   steps: WizardStepManifest[];
 }

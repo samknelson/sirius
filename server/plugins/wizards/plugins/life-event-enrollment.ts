@@ -16,7 +16,7 @@ import {
   assertEnrollmentEvidence,
   runEnrollmentCreate,
   enrollmentPrepareUpdate,
-  guardNoActiveCobraCase,
+  getEnrollmentWorkerRefusal,
   type DependentEntry,
 } from "../enrollment/foundation";
 import { logger } from "../../../logger";
@@ -394,7 +394,7 @@ async function submitReview(
     throw new Error("The worker's signature is required before posting");
   }
   await assertEnrollmentEvidence(ctx);
-  const cobraBlock = await guardNoActiveCobraCase(ctx.storage, data.workerId);
+  const cobraBlock = await getEnrollmentWorkerRefusal(ctx.storage, data.workerId);
   if (cobraBlock) throw new Error(cobraBlock);
   const activeElection = await ctx.storage.workerTrustElections.getActiveByWorker(data.workerId);
   if (!activeElection || activeElection.id !== data.sourceElectionId) {
@@ -481,6 +481,7 @@ const reviewStep: WizardStepHandler = {
 
 export const lifeEventEnrollmentPlugin: WizardPlugin = {
   id: WIZARD_TYPE,
+  isEnrollment: true,
   name: "Life Event",
   description:
     "Update the dependents on a worker's active trust election after a life event: birth or marriage adds a dependent, divorce or death removes one. The employer, policy, and benefits are carried forward from the current election. Only available when the worker has an active election.",
@@ -505,7 +506,7 @@ export const lifeEventEnrollmentPlugin: WizardPlugin = {
       // election — the inverse of first-time enrollment. Enforced here,
       // server-side, not just behind a disabled launch button.
       guardWorker: async (storage, workerId) => {
-        const cobraBlock = await guardNoActiveCobraCase(storage, workerId);
+        const cobraBlock = await getEnrollmentWorkerRefusal(storage, workerId);
         if (cobraBlock) return cobraBlock;
         const active = await storage.workerTrustElections.getActiveByWorker(
           workerId,

@@ -293,8 +293,8 @@ export function registerFileRoutes(
       }
       if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
       if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
-        const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
-        const refusal = await historicalWizardAttachmentRefusal(existing.entityId);
+        const { wizardAttachmentMutationRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = await wizardAttachmentMutationRefusal(existing.entityId);
         if (refusal) return res.status(409).json({ message: refusal });
       }
 
@@ -335,8 +335,8 @@ export function registerFileRoutes(
       }
       if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
       if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
-        const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
-        const refusal = await historicalWizardAttachmentRefusal(existing.entityId);
+        const { wizardAttachmentMutationRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = await wizardAttachmentMutationRefusal(existing.entityId);
         if (refusal) return res.status(409).json({ message: refusal });
       }
 

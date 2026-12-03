@@ -87,7 +87,6 @@
 - [Credential redaction](credential-redaction-topics.md) — logs, relayed remote answers and vendor replies each leak credentials differently; redact what is relayed, prove with canaries.
 - [Batch-grain logging & lost chronology](logging-batch-grain-and-lost-chronology.md) — whole-set replace: `metadataEntityId: () => undefined` (NOT mode 'none', it kills the host touch); no-provenance rows reorder by a business key; redact before-state too.
 - [Component migration/push parity](component-migration-push-parity.md) — enable-path FKs use Postgres names; prove snapshot-drop-migrate parity and fresh, enabled, retained-disabled, missing-state upgrades.
-- [pdfmake lazy load order](pdfmake-lazy-load-order.md) — pdfmake + vfs_fonts dynamic imports must be sequential (fonts register via a global set at pdfmake's evaluation); Promise.all silently loses them.
 - [Send-path credential minting](send-path-credential-minting.md) — notifier links keyed by a per-entity credential need get-or-create (never set), `{record,issued}` for honest audit, and a throwing second-component check in shouldDispatch.
 - [Vendor put on a shared framework by its registrar](framework-wrapping-at-registration.md) — strip the runnable half into a private map at registration (lint the accessor's importers); the lexical per-file lint goes blind, so check "only handlers reach the vendor" BACKWARDS.
 - [Remote schema bring-up](remote-schema-bringup.md) — shell-less target: env-var-only repairs, pure-leaf console report, fatal migration failures, drift↔migration match is textual + newest-first.
@@ -169,7 +168,6 @@
 - [Bulk enqueue choices](bulk-enqueue-modal-choices.md) — all enqueue modals offer new/existing messages and optional templates; preserve a compliance message's captured report.
 - [Email consent placement](email-consent-placement.md) — manage saved-address opt-in from contact/worker Email tabs as well as Email Comms, with existing staff permissions.
 - [Compliance letter parity](compliance-letter-parity.md) — owner confirmed letter tokens must match the report's current rules, without adding due-date or aging logic.
-- White 500 on a page load — [sendFile/Set-Cookie race](spa-sendfile-headers-race.md) (guard headersSent) and its [sign-in symptom](signin-internal-server-error.md) (stale cookie; clear or incognito).
 - [Charge plugin stale-entry replacement](charge-plugin-stale-entry-replacement.md) — replace corrected entries via in-place UPDATE (executor insert is soft-fail); periodic idempotency key = config+worker+period, never wizard/row.
 - [Data-writing migrations must be shape-aware](data-migrations-shape-aware.md) — publish diff creates tables at FINAL shape; old INSERT backfills must probe columns and branch, else prod boot crash-loops.
 - [Publish diff drops dev-absent tables](publish-diff-drops-dev-absent-tables.md) — prod-only component tables must exist (empty) in dev or every Publish drops them from prod; one-shot migrations can't re-heal.
@@ -188,3 +186,4 @@
 - [Worker Sirius ID model](worker-sirius-id-model.md) — app-defined nullable unique string on every site; DB numbering only when a site opts in with authority 's2'.
 - [BAO-branch notes](bao-branch-notes.md) — index of notes merged from bao-stg (S1 migration, BAO benefits, COBRA/DC, payments, templates); read before editing BAO code.
 - [Long merge copies location](long-merge-workspace-location.md) — keep multi-session merge clones/worktrees in ignored scratch/, never /tmp; a restart wiped one.
+- [Legacy account backfills](legacy-account-backfill.md) — owner approved universal scalar-account adoption, not client/plugin allowlists or a new migration registry.

@@ -7,7 +7,6 @@ import { runOutsideTransaction } from "../../storage/transaction-context";
 import type { WizardStepContext, WizardStepHandler } from "./types";
 import { validationProgressWriter } from "./validation-run";
 
-export const PROCESS_PROTOCOL = "bao-process-v1";
 const SERVICE = "wizard-process";
 const unsaved = new Map<string, { runId: string; message: string }>();
 export function processPersistenceProblem(wizardId: string, runId?: string): string | null {
@@ -26,6 +25,7 @@ export interface ManagedProcessRun {
 export async function startProcessRun(
   wizard: Wizard, step: WizardStepHandler,
   makeContext: (wizard: Wizard, runId: string) => WizardStepContext,
+  protocol: string,
 ): Promise<boolean> {
   const lease = await acquireWizardProcessLock(wizard.id);
   if (!lease) return false;
@@ -34,7 +34,7 @@ export async function startProcessRun(
     const now = new Date().toISOString();
     const started = await withWizardProcessWrite(() => storage.wizards.writeStepProgress(wizard.id, step.id, runId, {
       status: "in_progress", percentComplete: 0, startedAt: now, heartbeatAt: now,
-      phase: "load", protocol: PROCESS_PROTOCOL, error: null, completedAt: null,
+      phase: "load", protocol, error: null, completedAt: null,
       partialPostingRisk: true,
     }, true, {}, undefined, lease.backendPid, wizard.type, "process-once"));
     if (!started) { await lease.release(); return false; }
@@ -62,7 +62,7 @@ export async function startProcessRun(
       }, () => {
         stats.progressFailures++;
         if (stats.progressFailures === 1) logger.warn("Process progress persistence failed; execution is separately leased", {
-          service: SERVICE, wizardId: wizard.id, runId, protocol: PROCESS_PROTOCOL, phase,
+          service: SERVICE, wizardId: wizard.id, runId, protocol, phase,
         });
       }, 1000);
       const report = () => writer.report({ phase, processed, total });
@@ -81,7 +81,7 @@ export async function startProcessRun(
             return;
           } catch {
             logger.warn("Process terminal persistence attempt failed", {
-              service: SERVICE, wizardId: wizard.id, runId, protocol: PROCESS_PROTOCOL, phase, attempt: attempt + 1,
+              service: SERVICE, wizardId: wizard.id, runId, protocol, phase, attempt: attempt + 1,
             });
             if (attempt === 2 || ownershipLost || !lease.isHeld?.()) throw new Error("Process terminal persistence failed");
             await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
@@ -96,13 +96,13 @@ export async function startProcessRun(
             assertOwned();
             phase = next;
             report();
-            logger.info("Process phase", { service: SERVICE, wizardId: wizard.id, runId, protocol: PROCESS_PROTOCOL,
+            logger.info("Process phase", { service: SERVICE, wizardId: wizard.id, runId, protocol,
               phase, processed, total, elapsedMs: Date.now() - startedAt });
           },
           counts(done, count) { processed = done; total = count; report(); },
         };
         ctx.reportProgress = async percentComplete => writer.report({ percentComplete });
-        logger.info("Process admitted", { service: SERVICE, wizardId: wizard.id, runId, protocol: PROCESS_PROTOCOL });
+        logger.info("Process admitted", { service: SERVICE, wizardId: wizard.id, runId, protocol });
         const out = await step.run!(ctx);
         finished = true;
         writer.stop();
@@ -114,7 +114,7 @@ export async function startProcessRun(
       } catch {
         writer.stop();
         logger.error("Process execution or persistence failed", { service: SERVICE, wizardId: wizard.id, runId,
-          protocol: PROCESS_PROTOCOL, phase, processed, total, executionFinished: finished });
+          protocol, phase, processed, total, executionFinished: finished });
         const message = finished
           ? "Processing finished, but results could not be saved. Business records may already be posted. Do not resubmit; ask an administrator to reconcile this run."
           : "Processing failed or lost execution ownership. Some business records may already be posted. Do not resubmit; ask an administrator to reconcile this run.";
@@ -124,18 +124,18 @@ export async function startProcessRun(
         } catch {
           unsaved.set(wizard.id, { runId, message: "The server could not save Process's final status. Results and posting are not confirmed. Do not resubmit; ask an administrator to reconcile this run." });
           if (unsaved.size > 100) unsaved.delete(unsaved.keys().next().value!);
-          logger.error("Process terminal status unsaved", { service: SERVICE, wizardId: wizard.id, runId, protocol: PROCESS_PROTOCOL, phase });
+          logger.error("Process terminal status unsaved", { service: SERVICE, wizardId: wizard.id, runId, protocol, phase });
         }
       } finally {
         writer.stop();
         clearInterval(heartbeat);
         try { await lease.release(); }
         finally {
-          logger.info("Process run finished", { service: SERVICE, wizardId: wizard.id, runId, protocol: PROCESS_PROTOCOL,
+          logger.info("Process run finished", { service: SERVICE, wizardId: wizard.id, runId, protocol,
             phase, processed, total, outcome, durationMs: Date.now() - startedAt, ...stats });
         }
       }
-    }).catch(() => logger.error("Process detached cleanup failed", { service: SERVICE, wizardId: wizard.id, runId, protocol: PROCESS_PROTOCOL }));
+    }).catch(() => logger.error("Process detached cleanup failed", { service: SERVICE, wizardId: wizard.id, runId, protocol }));
     return true;
   } catch (error) {
     await lease.release();

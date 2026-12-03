@@ -1,14 +1,11 @@
-import { useCallback, useRef, type ComponentType, type PropsWithChildren, type ReactNode } from "react";
+import { type ComponentType, type PropsWithChildren, type ReactNode } from "react";
 import { componentBrowserContributions } from "../generated/component-contributions";
 import { useAuth } from "../contexts/AuthContext";
 import type { DispatchJob, JobTypeData } from "@shared/schema";
+import { useFormContributions, type FormParticipant, type RegisterForm } from "./form-contributions";
 
-export interface DispatchFormParticipant {
-  validate?: () => string | null;
-  prepareData?: (data: Record<string, unknown>) => Record<string, unknown>;
-  afterSave?: (id: string) => Promise<void>;
-}
-export type RegisterDispatchForm = (id: string, participant: DispatchFormParticipant) => () => void;
+export type DispatchFormParticipant = FormParticipant;
+export type RegisterDispatchForm = RegisterForm;
 export interface DispatchFormProps {
   recordId?: string;
   data?: unknown;
@@ -32,27 +29,7 @@ export interface DispatchUiContribution {
   };
 }
 export function useDispatchForm() {
-  const participants = useRef(new Map<string, DispatchFormParticipant>());
-  const register: RegisterDispatchForm = useCallback((id, participant) => {
-    if (participants.current.has(id)) throw new Error(`Duplicate dispatch form participant: ${id}`);
-    participants.current.set(id, participant);
-    return () => { participants.current.delete(id); };
-  }, []);
-  return {
-    register,
-    prepareData(data: unknown): Record<string, unknown> {
-      let prepared = { ...(data && typeof data === "object" ? data as Record<string, unknown> : {}) };
-      for (const participant of participants.current.values()) {
-        const error = participant.validate?.();
-        if (error) throw new Error(error);
-        prepared = participant.prepareData?.(prepared) ?? prepared;
-      }
-      return prepared;
-    },
-    async afterSave(id: string): Promise<void> {
-      for (const participant of participants.current.values()) await participant.afterSave?.(id);
-    },
-  };
+  return useFormContributions();
 }
 export function useDispatchUi(): DispatchUiContribution[] {
   const { hasComponent } = useAuth();

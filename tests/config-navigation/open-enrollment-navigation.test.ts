@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { configSections, hasAccessToItem } from "../../client/src/config/navigation-registry";
+import { getConfigSections, hasAccessToItem } from "../../client/src/config/navigation-registry";
 
-const openEnrollmentWindows = configSections
+const openEnrollmentWindows = getConfigSections()
   .flatMap((section) => section.items)
   .find((item) => item.path === "/config/trust/open-enrollment-windows")!;
 

@@ -10,6 +10,7 @@ import type { CommStatusHandler, CommStatusUpdate } from './index';
 import { createCommStorage, createCommSmsStorage, createCommEmailStorage, createCommPostalStorage } from '../../../storage/comm';
 import { storageLogger } from '../../../logger';
 import { runInTransaction } from '../../../storage/transaction-context';
+import { eventBus, EventType } from "../../event-bus";
 
 const commStorage = createCommStorage();
 const commSmsStorage = createCommSmsStorage();
@@ -252,12 +253,13 @@ export async function handleStatusCallback(
       }
     });
 
-    if (providerId === 'lob' && isLobMailingConfirmedEvent(statusUpdate.providerStatus)) {
-      const { storage } = await import('../../../storage');
-      if (await storage.baoCases.tableExists()) {
-        await storage.baoCases.reconcileAppealNoticeComm(commId);
-        await storage.baoCases.promoteAppealAfterConfirmedMailing(commId);
-      }
+    const failures = await eventBus.emitWithFailures(EventType.COMM_STATUS_CALLBACK_APPLIED, {
+      commId, medium: comm.medium, providerId,
+      providerStatus: statusUpdate.providerStatus, status: appliedStatus,
+      occurredAt: statusUpdate.timestamp,
+    });
+    if (failures.length) {
+      throw new AggregateError(failures.map(failure => new Error(failure.message)), "Communication status follow-up failed");
     }
 
     storageLogger.info(`Comm status updated: ${commId}`, {

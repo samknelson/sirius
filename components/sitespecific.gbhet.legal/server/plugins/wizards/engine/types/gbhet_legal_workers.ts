@@ -51,13 +51,10 @@ const runContextStorage = new AsyncLocalStorage<RunContext>();
 export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   entityType = 'employer';
   /**
-   * The GBHET Legal workflow around the shared upload: the benefit-column
+   * The GBHET Legal workflow around its upload: the benefit-column
    * mapping requirement (validate and process), the approved Legal estimate
    * before processing, and the Legal population/completion totals after it.
-   * Subclasses that reuse this engine for a different upload (BAO monthly
-   * hours) turn it off and get the plain feed run.
    */
-  protected readonly legalWorkflow: boolean = true;
   protected async workerCreated(workerId: string) {
     runContextStorage.getStore()?.createdWorkerIds?.add(workerId);
   }
@@ -499,9 +496,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   ): Promise<ValidationResults> {
     const wizard = await storage.wizards.getById(wizardId);
     if (!wizard) throw new Error('Wizard not found');
-    if (this.legalWorkflow) {
-      await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
-    }
+    await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
     const ctx: RunContext = freshRunContext(wizard.entityId || '');
 
     return runContextStorage.run(ctx, () => super.validateFeedData(wizardId, batchSize, onProgress, runId));
@@ -547,20 +542,6 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   ): Promise<ProcessResults> {
     const wizard = await storage.wizards.getById(wizardId);
     if (!wizard) throw new Error('Wizard not found');
-    if (!this.legalWorkflow) {
-      const ctx: RunContext = freshRunContext(wizard.entityId || '');
-      // withChargeConfigCache: memoises getEnabledConfigsForPlugin for the run
-      // (configs are invariant) — turns N×2 DB searches into 2.
-      // withChargeBatchCollector: defers ledger entry INSERTs into a single bulk
-      // INSERT after the loop, replacing N per-row writes.
-      return runContextStorage.run(ctx, () =>
-        withChargeConfigCache(() =>
-          processRun
-            ? super.processFeedData(wizardId, batchSize, onProgress, processRun)
-            : withChargeBatchCollector(() => super.processFeedData(wizardId, batchSize, onProgress))
-        )
-      );
-    }
     await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
     const forecast = await forecastLegalUpload(this, wizard);
     if ((wizard.data as any)?.legalPreviewApproval !== forecast.fingerprint) {
@@ -704,8 +685,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
    * Resolve an employment-status value (direct option ID, normalized name or
    * code, or an employer-scoped source-status mapping) to its option row.
    * Returns undefined when nothing matches. Shared by processing and any
-   * subclass that needs the resolved option (e.g. the BAO FMLA split /
-   * preview).
+   * subclass that needs the resolved option during a preview.
    */
   protected async resolveEmploymentStatusOption(
     employmentStatusValue: unknown,

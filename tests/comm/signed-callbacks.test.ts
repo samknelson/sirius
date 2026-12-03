@@ -27,14 +27,21 @@ vi.mock("../../server/storage", () => ({
 }));
 vi.mock("../../server/storage/comm", () => ({
   createCommStorage: () => ({
+    lockComm: async () => {},
     getCommWithDetails: async () => state.comm,
     updateComm: writes.updateComm,
   }),
   createCommEmailStorage: () => ({ updateCommEmail: writes.updateCommEmail }),
-  createCommPostalStorage: () => ({ updateCommPostal: writes.updateCommPostal }),
+  createCommPostalStorage: () => ({
+    updateCommPostal: writes.updateCommPostal,
+    mergeCommPostalData: writes.updateCommPostal,
+  }),
   createCommSmsStorage: () => ({ updateCommSms: writes.updateCommSms }),
 }));
-vi.mock("../../server/logger", () => ({ storageLogger: logs }));
+vi.mock("../../server/logger", () => ({ storageLogger: logs, logger: { ...logs, debug: vi.fn() } }));
+vi.mock("../../server/storage/transaction-context", () => ({
+  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
+}));
 
 import { SendGridStatusHandler } from "../../server/services/comm/callback-handlers/sendgrid";
 import { LobStatusHandler } from "../../server/services/comm/callback-handlers/lob";

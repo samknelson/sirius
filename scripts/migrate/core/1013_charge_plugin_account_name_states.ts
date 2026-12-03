@@ -5,18 +5,6 @@ import { logger } from "../../../server/logger";
 
 const SERVICE = "migration-1013";
 
-// Plugins that previously stored a single account id in settings.accountId.
-// Their account is backfilled into the new first-class `account` column so
-// existing charge behavior is preserved without admin intervention.
-const SINGLE_ACCOUNT_PLUGIN_IDS = [
-  "hour-fixed",
-  "gbhe-hourly-charge",
-  "gbhet-legal-hourly",
-  "gbhet-legal-benefit",
-  "btu-steward-attendance",
-  "sitespecific-bao-echp",
-];
-
 const PENSION_SLA_PLUGIN_ID = "gbhet-pension-sla-hourly";
 const PENSION_SLA_ACCOUNT_VARIABLE = "gbhet_pension_sla_account_id";
 
@@ -73,17 +61,14 @@ async function up(): Promise<void> {
     logger.info("Added account column to charge_plugin_configs", { service: SERVICE });
   }
 
-  // 3. Backfill account for single-account plugins from settings.accountId
-  //    (only when the referenced ledger account still exists).
+  // 3. A legacy scalar settings.accountId has the same meaning for every
+  //    charge configuration. Preserve an existing account and only adopt a
+  //    legacy reference when that ledger account still exists.
   await db.execute(sql`
     UPDATE charge_plugin_configs c
     SET account = c.settings->>'accountId'
     WHERE c.account IS NULL
       AND c.settings->>'accountId' IS NOT NULL
-      AND c.plugin_id IN (${sql.join(
-        SINGLE_ACCOUNT_PLUGIN_IDS.map((id) => sql`${id}`),
-        sql`, `,
-      )})
       AND EXISTS (SELECT 1 FROM ledger_accounts la WHERE la.id = c.settings->>'accountId')
   `);
 

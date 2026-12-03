@@ -4,6 +4,23 @@ import {
   type OptionsTableMetadata,
   type OptionsTypeName,
 } from "../storage/unified-options";
+import { isComponentEnabledSync } from "../services/component/cache";
+
+export interface OptionsWriteContext {
+  operation: "create" | "update";
+  id?: string;
+  current?: Readonly<Record<string, any>> | null;
+  /** Submitted columns, without replacing omitted fields with defaults. */
+  values: Readonly<Record<string, any>>;
+  /** The resulting row, including the current values of omitted columns. */
+  effective: Readonly<Record<string, any>>;
+}
+export interface OptionsResolvedImport {
+  rows: ReadonlyMap<string, Readonly<Record<string, any>>>;
+  items: readonly {
+    key: string; position: number; existing: boolean; action: string; errors: string[];
+  }[];
+}
 
 /**
  * A component's addition to the options framework: extra fields on an
@@ -14,9 +31,11 @@ import {
 interface OptionsContribution {
   id: string;
   type: OptionsTypeName;
+  component?: string;
   definition?: OptionsTableMetadata<any>;
   fields?: FieldDefinition[];
-  validate?: (data: unknown) => string | null | Promise<string | null>;
+  validate?: (data: unknown, context?: OptionsWriteContext) => string | null | Promise<string | null>;
+  validateResolvedImport?: (context: OptionsResolvedImport) => void | Promise<void>;
   /** Refuse deleting a row the component references without a foreign key. */
   deleteGuard?: (id: string) => Promise<{ status: number; message: string } | null>;
 }
@@ -57,22 +76,32 @@ export function registerOptionsContribution(contribution: OptionsContribution): 
   contributions.set(contribution.id, contribution);
 }
 export function getContributedOptionsFields(type: OptionsTypeName): FieldDefinition[] {
-  return [...contributions.values()].filter(c => c.type === type).flatMap(c => c.fields ?? []);
+  return [...contributions.values()].filter(c => c.type === type && available(c)).flatMap(c => c.fields ?? []);
 }
-export async function validateContributedOptionsData(type: string, data: unknown): Promise<string | null> {
+function available(contribution: OptionsContribution): boolean {
+  return !contribution.component || isComponentEnabledSync(contribution.component);
+}
+export async function validateContributedOptionsData(type: string, data: unknown, context?: OptionsWriteContext): Promise<string | null> {
   for (const contribution of contributions.values()) {
-    if (contribution.type !== type || !contribution.validate) continue;
-    const error = await contribution.validate(data);
+    if (contribution.type !== type || !contribution.validate || !available(contribution)) continue;
+    const error = await contribution.validate(data, context);
     if (error) return error;
   }
   return null;
+}
+export async function validateContributedOptionsImport(type: string, context: OptionsResolvedImport): Promise<void> {
+  for (const contribution of contributions.values()) {
+    if (contribution.type === type && contribution.validateResolvedImport && available(contribution)) {
+      await contribution.validateResolvedImport(context);
+    }
+  }
 }
 export async function checkContributedOptionsDelete(
   type: string,
   id: string,
 ): Promise<{ status: number; message: string } | null> {
   for (const contribution of contributions.values()) {
-    if (contribution.type !== type || !contribution.deleteGuard) continue;
+    if (contribution.type !== type || !contribution.deleteGuard || !available(contribution)) continue;
     const refusal = await contribution.deleteGuard(id);
     if (refusal) return refusal;
   }

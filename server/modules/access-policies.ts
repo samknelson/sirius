@@ -307,7 +307,6 @@ export function registerAccessPolicyRoutes(app: Express) {
         trust_election: 'staff',
         comm: 'comm.view',
         contract: 'staff',
-        bao_cobra_case: 'staff',
         business_calendar: 'admin',
         options: 'admin',
         ws: 'admin',

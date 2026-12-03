@@ -1,7 +1,8 @@
 import { getClient, runInTransaction, onAfterCommit } from '../transaction-context';
 import { eventBus, EventType } from '../../services/event-bus';
 import { trustBenefitEligibilityExemptions, workers, workerIds, trustBenefits, createTrustBenefitEligibilityExemptionRequestSchema, updateTrustBenefitEligibilityExemptionRequestSchema, trustBenefitEligibilityExemptionDataFor, readTrustBenefitEligibilityExemptionSource, type TrustBenefitEligibilityExemption, type TrustBenefitEligibilityExemptionSource, type TrustBenefitEligibilityExemptionView } from '@shared/schema';
-import { isCalendarYmd } from '@shared/bao-exemptions';
+import { isCalendarYmd } from '@shared/utils/date';
+import { readTrustBenefitEligibilityExemptionSourceInfo } from "@shared/trust-exemption-source";
 import { eq, and, asc, desc, sql, type SQL } from 'drizzle-orm';
 import { exemptionCoversRequest } from '@shared/trust-exemption-grant';
 import { defineLoggingConfig } from '../middleware/logging';
@@ -198,7 +199,7 @@ export const trustBenefitEligibilityExemptionsLoggingConfig =
  */
 export function toView(row: TrustBenefitEligibilityExemption): TrustBenefitEligibilityExemptionView {
   const { data: _omit, ...rest } = row;
-  return { ...rest, source: readTrustBenefitEligibilityExemptionSource(row) };
+  return { ...rest, ...readTrustBenefitEligibilityExemptionSourceInfo(row) };
 }
 
 /**

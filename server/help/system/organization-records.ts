@@ -6,11 +6,11 @@ export const organizationRecordHelp: SystemHelpEntry[] = [
   {
     id: "system:entity-notes",
     paths: [...entityRoots.map(root => `${root}/notes`), "/grievance/%/notes"],
-    summary: "Record typed notes for the displayed entity, keeping subjects and tags useful while protecting sensitive information and preserving the intended context.",
+    summary: "Record typed notes for the displayed entity, keeping subjects clear while protecting sensitive information and preserving the intended context.",
     details: `
       <h3>Purpose</h3><p>Use Notes to record follow-up information, not to replace a case decision or a financial transaction.</p>
-      <h3>Before you start</h3><p>You need the entity's note access and its Entity Notes area enabled. Offered note types must apply to this record type; BAO tags are conditional.</p>
-      <h3>How to use this page</h3><ol><li>Check the entity and existing notes, clearing the type filter if needed.</li><li>Choose an applicable note type and enter a Subject and the relevant content.</li><li>Select available tags only when they describe this note.</li><li>Before saving or deleting, review the information and who can access this entity.</li></ol>
+      <h3>Before you start</h3><p>You need the entity's note access and its Entity Notes area enabled. Offered note types must apply to this record type. Additional note fields depend on enabled features.</p>
+      <h3>How to use this page</h3><ol><li>Check the entity and existing notes, clearing the type filter if needed.</li><li>Choose an applicable note type and enter a Subject and the relevant content.</li><li>Before saving or deleting, review the information and who can access this entity.</li></ol>
       <h3>Limitations and common problems</h3><p>A note does not send a message or complete an appeal outcome. Do not put passwords, access links, or payment credentials in notes. A hidden or removed note type may prevent reuse; ask an administrator to check its context rather than choosing an unrelated type.</p>`,
   },
   {

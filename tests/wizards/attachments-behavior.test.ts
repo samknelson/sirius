@@ -43,7 +43,7 @@ vi.mock("../../server/services/entity-files/config", () => ({
   isExtensionAllowed: mocks.extensionAllowed,
 }));
 vi.mock("../../server/plugins/wizards/registry", () => ({
-  wizardPluginRegistry: { get: mocks.pluginGet },
+  wizardPluginRegistry: { get: mocks.pluginGet, list: () => [] },
 }));
 vi.mock("../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: vi.fn(),

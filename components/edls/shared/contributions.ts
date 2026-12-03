@@ -25,7 +25,7 @@ export const edlsSheetTabTree: HierarchicalTab[] = [
 
 export const contributions: ComponentContributions = {
   tabs: [
-    { entity: "worker", before: "sitespecific-bao-beneficiaries", tab: {
+    { entity: "worker", before: "accounting", tab: {
       id: "edls", label: "EDLS", hrefTemplate: "/workers/{id}/edls", policyId: "edls.coordinator", component: "edls", children: [
         { id: "edls-status", label: "Status", hrefTemplate: "/workers/{id}/edls", policyId: "edls.coordinator", component: "edls" },
         { id: "edls-assignments", label: "Assignments", hrefTemplate: "/workers/{id}/edls/assignments", policyId: "edls.coordinator", component: "edls" },

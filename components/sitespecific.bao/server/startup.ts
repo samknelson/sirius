@@ -1,0 +1,55 @@
+import { alterHooks } from "@shared/alter";
+import { systemHelpEntriesHook } from "../../../server/help/system";
+import { baoCareIncentivesHelp } from "./help/system/bao-care-incentives";
+import { baoCobraHelp } from "./help/system/bao-cobra";
+import { baoConfigurationHelp } from "./help/system/bao-configuration";
+import { baoExemptionsHelp } from "./help/system/bao-exemptions";
+import { baoNotesHelp } from "./help/system/bao-notes";
+import { baoPaymentAllocationHelp } from "./help/system/bao-payment-allocation";
+import { tabEntityPolicyHook } from "@shared/tab-visibility";
+import { registerNotes } from "./notes";
+import { registerEnrollment } from "./enrollment";
+import { registerPayments } from "./payments";
+import { registerExemptionSources } from "./exemption-source";
+import { registerBaoDcEntityFileContext } from "./modules/sitespecific/bao/dc-files-context";
+import { registerBaoCaseEntityFileContext } from "./modules/sitespecific/bao/case-files-context";
+import { initBaoCobraAutoCase } from "./services/bao-cobra-auto-case";
+import { initBaoCobraLifecycle } from "./services/bao-cobra-lifecycle";
+import { initBaoDpAutoRescan } from "./services/bao-dp-auto-rescan";
+import { initDcGrantReconciliation } from "./services/sitespecific/bao/dc-grant";
+import { registerCobraElectionChargeListener } from "./services/cobra-election-charge";
+import { registerCobraBenefitsRescan } from "./services/cobra-benefits-rescan";
+import { registerAppealMailStatus } from "./services/appeal-mail-status";
+
+export function register(): void {
+  registerNotes();
+  registerEnrollment();
+  registerPayments();
+  registerExemptionSources();
+  registerBaoDcEntityFileContext();
+  registerBaoCaseEntityFileContext();
+  alterHooks.register(tabEntityPolicyHook, {
+    id: "sitespecific.bao.tabs.entity-policy", component: "sitespecific.bao",
+    priority: 0, metadata: {},
+    description: "Keep COBRA case tab batches staff-only while BAO is enabled",
+    alter: (policy, { entityType }) => entityType === "bao_cobra_case" ? "staff" : policy,
+  });
+  alterHooks.registerSync(systemHelpEntriesHook, {
+    id: "sitespecific.bao.system-help", component: "sitespecific.bao",
+    priority: 10, metadata: {},
+    description: "Offer BAO built-in guidance while the component is enabled",
+    alter: entries => [...entries, baoCareIncentivesHelp, baoCobraHelp, ...baoConfigurationHelp, baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp],
+  });
+}
+export { registerRoutes } from "./routes";
+export { registerEarlyRoutes } from "./early-routes";
+
+export async function start(): Promise<void> {
+  initBaoCobraAutoCase();
+  initBaoCobraLifecycle();
+  initBaoDpAutoRescan();
+  initDcGrantReconciliation();
+  registerCobraElectionChargeListener();
+  registerCobraBenefitsRescan();
+  registerAppealMailStatus();
+}

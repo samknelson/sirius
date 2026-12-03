@@ -15,16 +15,7 @@ async function getWizardDisplayName(type: string | undefined | null): Promise<st
   return type ? wizardPluginRegistry.get(type)?.name : undefined;
 }
 import { runInTransaction } from './transaction-context';
-import { historicalEmployerUpload, HISTORICAL_UPLOAD_REFUSAL } from "@shared/historical-employer-upload";
-
-function historicalMutationAllowed() {
-  return sql`coalesce(${wizards.data}->'historicalEmployerUpload'->>'kind', '') <> 's1-employer-upload'`;
-}
-function refuseHistoryInjection(data: unknown) {
-  if (data && typeof data === "object" && "historicalEmployerUpload" in data) {
-    throw new Error(HISTORICAL_UPLOAD_REFUSAL);
-  }
-}
+import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal } from "../plugins/wizards/mutation-policy";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -44,17 +35,7 @@ function ediMutationAllowed() {
       AND coalesce(${wizards.data} #>> '{progress,coverage,runId}', '') <> '')))`;
 }
 function processDeletionAllowed() {
-  return sql`${historicalMutationAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_exemptions') AND (
-    coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''
-    OR coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1'
-    OR coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults'))`;
-}
-
-/** Exemption inputs freeze on Process admission, including failed attempts. */
-function exemptionsMutationAllowed() {
-  return sql`NOT (${wizards.type} = 'bao_exemptions' AND (
-    coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
-    OR coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''))`;
+  return ediMutationAllowed();
 }
 
 export interface MonthlyWizardCreateParams {
@@ -122,7 +103,7 @@ export function createWizardStorage(): WizardStorage {
       return runInTransaction(async () => {
         const [row] = await getClient().select().from(wizards).where(eq(wizards.id, id)).for('update');
         const progress = (row?.data as any)?.progress?.[step];
-        if (!row || row.type !== 'bao_exemptions' || progress?.status !== 'in_progress' || progress.runId !== runId) {
+        if (!row || progress?.status !== 'in_progress' || progress.runId !== runId) {
           throw new Error('This run no longer owns the wizard');
         }
         return work();
@@ -181,7 +162,7 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async create(insertWizard: InsertWizard): Promise<Wizard> {
-      refuseHistoryInjection(insertWizard.data);
+      await validateContributedWizardInput(insertWizard.data);
       validate.validateOrThrow(insertWizard);
       const client = getClient();
       const [wizard] = await client
@@ -193,7 +174,7 @@ export function createWizardStorage(): WizardStorage {
 
     async createMonthlyWizard(params: MonthlyWizardCreateParams): Promise<Wizard> {
       const { wizard: wizardData, employerId, year, month } = params;
-      refuseHistoryInjection(wizardData.data);
+      await validateContributedWizardInput(wizardData.data);
       return db.transaction(async (tx) => {
         const [wizard] = await tx
           .insert(wizards)
@@ -247,7 +228,7 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async update(id: string, updates: Partial<Omit<InsertWizard, 'id'>>, expectedType?: string, expectedData?: unknown): Promise<Wizard | undefined> {
-      refuseHistoryInjection(updates.data);
+      await validateContributedWizardInput(updates.data);
       validate.validateOrThrow(updates);
       if (updates.type !== undefined && expectedType !== undefined &&
           updates.type !== expectedType &&
@@ -261,12 +242,10 @@ export function createWizardStorage(): WizardStorage {
         .update(wizards)
         .set(updates)
         .where(and(
-          historicalMutationAllowed(),
+          await wizardMutationAllowed({ operation: "update", updates }),
           expectedData !== undefined ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
           updates.data !== undefined ? ediMutationAllowed() : undefined,
-          updates.data !== undefined ? exemptionsMutationAllowed() : undefined,
-          // A type-only PATCH must not turn admitted BAO evidence into an
-          // unprotected wizard. This is checked against the stored row.
+          // Only an empty, unscoped draft can change type. Check the stored row.
           updates.type !== undefined
             ? or(eq(wizards.type, updates.type), sql`${wizards.status} = 'draft'
                 AND ${wizards.currentStep} IS NULL
@@ -279,25 +258,18 @@ export function createWizardStorage(): WizardStorage {
           typeMixedUpdate && !expectedType ? eq(wizards.type, updates.type!) : undefined,
           updates.status === "deleting"
             ? and(eq(wizards.id, id), processDeletionAllowed())
-            : and(eq(wizards.id, id), ne(wizards.status, "deleting"),
-                // A stale whole-data snapshot must never erase a managed run,
-                // even after its terminal write. Navigation/status-only edits
-                // remain available; BAO inputs are immutable after admission.
-                updates.data !== undefined ? sql`NOT (${wizards.type} = 'bao_monthly_hours'
-                  AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')` : undefined),
+            : and(eq(wizards.id, id), ne(wizards.status, "deleting")),
         ))
         .returning();
       return wizard || undefined;
     },
 
     async mergeData(id, patch, activeStep, runId) {
-      refuseHistoryInjection(patch);
+      await validateContributedWizardInput(patch);
       const [wizard] = await getClient().update(wizards)
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
-        .where(and(eq(wizards.id, id), historicalMutationAllowed(), ne(wizards.status, "deleting"),
-          exemptionsMutationAllowed(),
-          sql`NOT (${wizards.type} = 'bao_monthly_hours'
-            AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')`,
+        .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
+          await wizardMutationAllowed({ operation: "merge", patch, activeStep, runId }),
           !(activeStep && runId) ? ediMutationAllowed() : undefined,
           activeStep && runId
             ? sql`${wizards.data} #>> ARRAY['progress', ${activeStep}::text, 'runId']::text[] = ${runId}
@@ -308,7 +280,7 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async writeStepProgress(id, step, runId, patch, start = false, dataPatch = {}, wizardStatus, leasePid, expectedType, startPolicy = "initial", expectedData) {
-      refuseHistoryInjection(dataPatch);
+      await validateContributedWizardInput(dataPatch);
       const current = sql`coalesce(${wizards.data}, '{}'::jsonb)`;
       // A Parameters save deliberately writes JSON null. SQL COALESCE alone
       // does not remove JSON null; null || object creates an array and loses
@@ -328,11 +300,8 @@ export function createWizardStorage(): WizardStorage {
         data: next,
         ...(wizardStatus ? { status: wizardStatus } : {}),
       })
-        .where(and(eq(wizards.id, id), historicalMutationAllowed(), ne(wizards.status, "deleting"),
-          start ? sql`NOT (${wizards.type} = 'bao_exemptions' AND (
-            coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
-            OR coalesce(${wizards.data} #>> '{progress,process,status}', '') = 'in_progress'
-            OR (${step} <> 'process' AND coalesce(${wizards.data} #>> '{progress,process,status}', '') <> '')))` : undefined,
+        .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
+          await wizardMutationAllowed({ operation: "progress", step, patch, start, startPolicy }),
           start && expectedData !== undefined
             ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
           start && expectedType ? eq(wizards.type, expectedType) : undefined,
@@ -340,13 +309,9 @@ export function createWizardStorage(): WizardStorage {
           leasePid !== undefined ? sql`exists (select 1 from pg_locks where locktype = 'advisory'
             and pid = ${leasePid} and granted and classid = 1350
             and objid = hashtext(${'wizard-validation:' + id})::oid and objsubid = 2)` : undefined,
-          step !== "process" ? sql`NOT (${wizards.type} = 'bao_monthly_hours'
-            AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')` : undefined,
           start
-            ? startPolicy === "process-once" || patch.protocol === "bao-process-v1"
-              ? sql`coalesce(${entry}->>'status', '') = ''
-                  AND ${wizards.type} = 'bao_monthly_hours'
-                  AND NOT (coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults')`
+            ? startPolicy === "process-once"
+              ? sql`coalesce(${entry}->>'status', '') = ''`
               : startPolicy === "safe-retry"
                 ? sql`coalesce(${entry}->>'status', '') = ''
                     OR ${entry}->>'status' IN ('failed', 'completed')`
@@ -361,12 +326,14 @@ export function createWizardStorage(): WizardStorage {
 
     async delete(id: string): Promise<boolean> {
       const client = getClient();
-      const result = await client.delete(wizards).where(and(eq(wizards.id, id), processDeletionAllowed())).returning();
+      const result = await client.delete(wizards).where(and(eq(wizards.id, id), processDeletionAllowed(),
+        await wizardMutationAllowed({ operation: "delete" }))).returning();
       return result.length > 0;
     },
 
     async saveReportData(wizardId: string, pk: string, data: any): Promise<WizardReportData> {
-      if (historicalEmployerUpload((await this.getById(wizardId))?.data)) throw new Error(HISTORICAL_UPLOAD_REFUSAL);
+      const refusal = await getWizardMutationRefusal(await this.getById(wizardId), "report-write");
+      if (refusal) throw new Error(refusal);
       const client = getClient();
       const [reportData] = await client
         .insert(wizardReportData)

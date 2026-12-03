@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FeedWizard, type FeedField } from '../../../../server/plugins/wizards/engine/feed';
-import { BaoMonthlyHoursWizard } from '../../server/plugins/wizards/engine/types/bao_monthly_hours';
+import { BaoMonthlyHoursWizard } from '../../../sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours';
 import { GbhetLegalWorkersMonthlyWizard } from '../../server/plugins/wizards/engine/types/gbhet_legal_workers_monthly';
 import { buildStatusMappingValidateStep } from '../../../../server/plugins/wizards/plugins/feed-steps';
 import { storage } from '../../../../server/storage/index';

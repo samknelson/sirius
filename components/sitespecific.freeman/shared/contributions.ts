@@ -2,7 +2,7 @@ import type { ComponentContributions } from "../../../shared/component-contribut
 
 export const contributions: ComponentContributions = {
   tabs: [
-    { entity: "worker", before: "sitespecific-bao-beneficiaries", tab: { id: "sitespecific-freeman-2shift", label: "Second Shift", hrefTemplate: "/workers/{id}/sitespecific-freeman-2shift", policyId: "edls.any", component: "sitespecific.freeman" } },
+    { entity: "worker", before: "accounting", tab: { id: "sitespecific-freeman-2shift", label: "Second Shift", hrefTemplate: "/workers/{id}/sitespecific-freeman-2shift", policyId: "edls.any", component: "sitespecific.freeman" } },
   ],
   menu: [{ parent: "edls", node: {
     id: "edls-freeman-crewleads", label: "Crew Leads", icon: "UserCheck",

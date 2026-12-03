@@ -45,7 +45,6 @@ import { registerTrustProviderContactRoutes } from "./modules/trust/provider/con
 import { registerConsolidatedOptionsRoutes } from "./modules/options-routes";
 import { getOptionsType } from "./modules/options-registry";
 import { registerWorkerIdsRoutes } from "./modules/workers/ids";
-import { registerWorkerMonthlyCoverageHistoryRoute } from "./modules/workers/monthly-coverage-history";
 import { registerWorkerExportRoute } from "./modules/workers/export";
 import { registerAddressValidationRoutes } from "./modules/address-validation";
 import {
@@ -113,30 +112,12 @@ import { registerEntityNoteContexts } from "./modules/entity-notes-contexts";
 import { registerEntityNotesRoutes } from "./modules/entity-notes";
 import { initEntityNotesDeleteCleanup } from "./services/entity-notes/delete-cleanup";
 import { registerWorkerTrustElectionsRoutes } from "./modules/trust/elections";
-import { registerOpenEnrollmentWindowsRoutes } from "./modules/trust/open-enrollment-windows";
 import { getWorkerCurrentBenefits } from "./modules/trust/current-benefits";
 import { registerTrustBenefitEligibilityExemptionsRoutes } from "./modules/trust/eligibility-exemptions";
 import { requireComponent } from "./modules/components";
 import { registerBtuCsgRoutes } from "./modules/sitespecific/btu/csg";
 import { registerBtuTerritoriesRoutes } from "./modules/sitespecific/btu/territories";
 import { registerBtuSchoolRoutes } from "./modules/sitespecific/btu/school";
-import { registerBaoImmediateEligibilityRoutes } from "./modules/sitespecific/bao/immediate-eligibility";
-import { registerBaoEmployerRatesRoutes } from "./modules/sitespecific/bao/employer-rates";
-import { registerBaoRateSourcesRoutes } from "./modules/sitespecific/bao/rate-sources";
-import { registerBaoCobraRoutes } from "./modules/sitespecific/bao/cobra";
-import { registerBaoDisabilityCreditRoutes } from "./modules/sitespecific/bao/disability-credit";
-import { registerBaoDcEntityFileContext } from "./modules/sitespecific/bao/dc-files-context";
-import { registerBaoCaseEntityFileContext } from "./modules/sitespecific/bao/case-files-context";
-import { registerBaoCaseRoutes } from "./modules/sitespecific/bao/cases";
-import { registerBaoDpRatesRoutes } from "./modules/sitespecific/bao/dp-rates";
-import { registerBaoEeContributionRatesRoutes } from "./modules/sitespecific/bao/ee-contribution-rates";
-import { registerBaoDistanceCacheRoutes } from "./modules/sitespecific/bao/distance-cache";
-import { registerBaoBeneficiariesRoutes } from "./modules/sitespecific/bao/beneficiaries";
-import { registerBaoEchpRoutes } from "./modules/sitespecific/bao/echp";
-import { registerBaoDpRoutes } from "./modules/sitespecific/bao/dp";
-import { registerBaoPremiumRatesRoutes } from "./modules/sitespecific/bao/premium-rates";
-import { registerBaoPremiumFilesRoutes } from "./modules/sitespecific/bao/premium-files";
-import { registerBaoWithholdingUploadsRoutes } from "./modules/sitespecific/bao/withholding-uploads";
 import { registerBtuPoliticalRoutes } from "./modules/sitespecific/btu/political";
 import { registerSnapshotsRoutes } from "./modules/snapshots";
 import { registerWebServiceAdminRoutes } from "./modules/webservices/admin";
@@ -166,6 +147,9 @@ import { registerWorkerDeleteRoute } from "./modules/workers/delete";
 const requireAuth = isAuthenticated;
 
 export async function registerRoutes(app: Express, existingServer?: Server): Promise<Server> {
+  for (const contribution of componentStartups) {
+    contribution.registerEarlyRoutes?.(app, requireAuth, requirePermission, requireAccess);
+  }
   // Unauthorized route for failed logins
   app.get("/unauthorized", (req, res) => {
     res.status(401).send(`
@@ -332,8 +316,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // register theirs at startup), subscribe the immediate cleanup that removes
   // a deleted record's attachments, then the generic routes.
   registerEntityFileContexts();
-  registerBaoDcEntityFileContext();
-  registerBaoCaseEntityFileContext();
   registerEntityFileAreasCatalog();
   registerPluginKindsCatalog();
   initEntityFilesDeleteCleanup();
@@ -1429,11 +1411,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Worker Benefits (WMB) routes
 
-  registerWorkerMonthlyCoverageHistoryRoute(
-    app, requireAccess("worker.view", req => req.params.workerId),
-    requireComponent("sitespecific.bao"),
-  );
-
   // GET /api/workers/:workerId/benefits - Get all benefits for a worker (requires worker.view policy: staff or worker with matching email)
   app.get("/api/workers/:workerId/benefits", requireAccess('worker.view', req => req.params.workerId), async (req, res) => {
     try {
@@ -1620,7 +1597,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerWorkerTrustElectionsRoutes(app, requireAuth, requireAccess);
 
   // Register Open Enrollment windows routes (BAO + Trust Elections components)
-  registerOpenEnrollmentWindowsRoutes(app, requireAuth, requirePermission);
 
   // Register trust benefit eligibility exemptions routes (handles all access control internally)
   registerTrustBenefitEligibilityExemptionsRoutes(app, requireAuth, requireAccess);
@@ -1629,21 +1605,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerBtuCsgRoutes(app, requireAuth, requirePermission);
   registerBtuTerritoriesRoutes(app, requireAuth, requirePermission);
   registerBtuSchoolRoutes(app, requireAuth, requirePermission);
-  registerBaoImmediateEligibilityRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoEmployerRatesRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoRateSourcesRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoCobraRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoDisabilityCreditRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoCaseRoutes(app, requireAuth, requireAccess);
-  registerBaoDpRatesRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoEeContributionRatesRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoDistanceCacheRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoBeneficiariesRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoEchpRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoDpRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoPremiumRatesRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoPremiumFilesRoutes(app, requireAuth, requirePermission, requireAccess);
-  registerBaoWithholdingUploadsRoutes(app, requireAuth, requirePermission, requireAccess);
 
   // Register BTU Political Profile routes
   registerBtuPoliticalRoutes(app, requireAuth, requirePermission);
