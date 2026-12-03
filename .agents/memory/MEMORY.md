@@ -186,3 +186,4 @@
 - [Database error inspection](drizzle-045-error-wrapping.md) — explicit shared inspection, never mutated compatibility errors; business handling stays with callers.
 - [Optional container browser](optional-container-browser.md) — owner requires opt-in derived PDF images; ordinary production recipes must stay browser-free.
 - [Worker Sirius ID model](worker-sirius-id-model.md) — app-defined nullable unique string on every site; DB numbering only when a site opts in with authority 's2'.
+- [Long merge copies location](long-merge-workspace-location.md) — keep multi-session merge clones/worktrees in ignored scratch/, never /tmp; a restart wiped one.
