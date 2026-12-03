@@ -49,9 +49,20 @@ async function up(): Promise<void> {
       `);
     }
 
-    const runs = await tx.execute(sql`
-      UPDATE cron_job_runs SET job_name = ${NEW_ID} WHERE job_name = ${OLD_ID}
+    // Run history is `cron_job_runs.job_name` on databases that grew up on
+    // the BAO branch, but `job_runs.plugin_id` once main's 1119 has unified it.
+    const tableRes = await tx.execute(sql`
+      SELECT to_regclass('public.cron_job_runs') IS NOT NULL AS legacy
     `);
+    const legacy = (tableRes.rows?.[0] as { legacy: boolean } | undefined)?.legacy === true;
+    const runs = legacy
+      ? await tx.execute(sql`
+          UPDATE cron_job_runs SET job_name = ${NEW_ID} WHERE job_name = ${OLD_ID}
+        `)
+      : await tx.execute(sql`
+          UPDATE job_runs SET plugin_id = ${NEW_ID}
+          WHERE plugin_kind = 'cron' AND plugin_id = ${OLD_ID}
+        `);
 
     logger.info("Renamed member-status-scan cron to btu-member-status-scan", {
       service: "migration-1139",

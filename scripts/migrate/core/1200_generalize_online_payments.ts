@@ -7,6 +7,14 @@ const migration: Migration = {
   name: "generalize_online_payments",
   description: "Preserve online attempts while adding checkout snapshots and a recoverable gateway inbox.",
   async up() {
+    // Written on the BAO branch before its copy of the wc-vendors rename; on
+    // main-lineage databases main's 1111 has already renamed the subsidiary.
+    const renamed = await db.execute(sql`
+      SELECT to_regclass('public.plugin_configs_wc_vendors') IS NOT NULL AS renamed
+    `);
+    const gatewayTable = (renamed.rows?.[0] as { renamed: boolean } | undefined)?.renamed
+      ? "plugin_configs_wc_vendors"
+      : "plugin_configs_payment_gateway";
     await db.execute(sql.raw(`
       ALTER TABLE ledger_payment_attempts
         ALTER COLUMN worker_id DROP NOT NULL,
@@ -54,7 +62,7 @@ const migration: Migration = {
         ADD CONSTRAINT ledger_payment_attempt_events_attempt_fkey
           FOREIGN KEY (attempt_id) REFERENCES ledger_payment_attempts(id) ON DELETE RESTRICT,
         ADD CONSTRAINT ledger_payment_attempt_events_gateway_fkey
-          FOREIGN KEY (gateway_config_id) REFERENCES plugin_configs_payment_gateway(id) ON DELETE RESTRICT;
+          FOREIGN KEY (gateway_config_id) REFERENCES ${gatewayTable}(id) ON DELETE RESTRICT;
       -- Accommodate both the original inline unique name and the schema name.
       ALTER TABLE ledger_payment_attempt_events
         DROP CONSTRAINT IF EXISTS ledger_payment_attempt_events_provider_event_id_key,
