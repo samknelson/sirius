@@ -14,6 +14,11 @@ real app boot sequence, not an ad-hoc entrypoint.
 **Why:** ES-module circular init order is entrypoint-sensitive; the running
 server boots fine because app-init imports things in the right order.
 
+**Related (storage tree):** the same TDZ crash pattern hits standalone
+scripts that import a storage submodule directly: import the storage
+barrel/singleton first so its module graph finishes initializing before the
+direct submodule import.
+
 **How to apply:** In a one-off verification script, import narrowly instead of
 the barrel:
 - `import "../../server/plugins/system/denorm/plugins/<plugin>"` (registers it)
@@ -21,6 +26,10 @@ the barrel:
 - `import { recomputeStaleDenorm } from ".../denorm/recompute"`
 A plugin with no `requiredComponent` passes `isPluginComponentEnabledSync`
 without an initialized component cache, so backfill/recompute run standalone.
+
+**Durable lesson:** the crash is entrypoint-order, not module-specific — any
+plugin-tree module used as a script's first import can hit it; always import
+the storage barrel first in standalone scripts.
 
 A simpler variant that also works (system-status details tests): a static
 `import "../../server/storage"` as the very FIRST import of the script fixes

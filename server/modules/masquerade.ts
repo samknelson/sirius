@@ -32,6 +32,25 @@ export function registerMasqueradeRoutes(
   requireAuth: AuthMiddleware,
   requirePermission: PermissionMiddleware
 ) {
+  // Search for targets under the same authorization as start/recent. The
+  // general staff user picker is not accessible to masquerade-only users.
+  app.get("/api/auth/masquerade/search", requireAccess('masquerade'), async (req, res) => {
+    try {
+      const query = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+      if (query.length < 2) return res.json([]);
+      const users = await storage.users.searchUsers(query, undefined, 20);
+      res.json(users.filter(user => user.isActive).map(user => ({
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        isActive: user.isActive,
+      })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to search masquerade targets" });
+    }
+  });
+
   // POST /api/auth/masquerade/start - Start masquerading as another user
   app.post("/api/auth/masquerade/start", requireAccess('masquerade'), async (req, res) => {
     try {
@@ -49,10 +68,14 @@ export function registerMasqueradeRoutes(
         return res.status(404).json({ message: "Original user not found" });
       }
       
-      // Verify the target user exists
+      // Search and recent lists are conveniences; the start endpoint is the
+      // authority even when a target was deactivated after being selected.
       const targetUser = await storage.users.getUser(userId);
-      if (!targetUser?.isActive) {
+      if (!targetUser) {
         return res.status(404).json({ message: "Target user not found" });
+      }
+      if (!targetUser.isActive) {
+        return res.status(400).json({ message: "Cannot masquerade as a deactivated user" });
       }
       
       // Prevent masquerading if already masquerading
@@ -252,7 +275,19 @@ export function registerMasqueradeRoutes(
         timestamp: string;
       }>) || [];
       
-      res.json({ recentMasquerades });
+      // Saved history is a snapshot, not evidence that an account is still active.
+      // Do not offer targets that have since been deactivated or deleted.
+      const currentTargets = await Promise.all(recentMasquerades.map(async recent => {
+        const target = await storage.users.getUser(recent.userId);
+        return target?.isActive ? {
+          userId: target.id,
+          email: target.email,
+          firstName: target.firstName,
+          lastName: target.lastName,
+          timestamp: recent.timestamp,
+        } : null;
+      }));
+      res.json({ recentMasquerades: currentTargets.filter(target => target !== null) });
     } catch (error) {
       console.error("Failed to get recent masquerades:", error);
       res.status(500).json({ message: "Failed to get recent masquerades" });

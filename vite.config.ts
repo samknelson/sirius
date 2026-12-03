@@ -6,12 +6,14 @@ import { generateOptionalComponents } from "./scripts/optional-components.ts";
 import { componentBrowserBootstrap } from "./scripts/component-browser-bootstrap";
 
 generateOptionalComponents();
+import { personalDisplaysPlugin } from "./scripts/build/personal-displays";
 
 const clerkProdKey = process.env.VITE_CLERK_PUBLISHABLE_KEY_PROD;
 
 export default defineConfig({
   plugins: [
     componentBrowserBootstrap(),
+    personalDisplaysPlugin(),
     react(),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== "production" &&

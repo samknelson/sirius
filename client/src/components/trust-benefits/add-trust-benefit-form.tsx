@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SimpleHtmlEditor } from "@/components/ui/simple-html-editor";
+import { BenefitColorSelect } from "./benefit-color-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -17,6 +18,8 @@ export function AddTrustBenefitForm() {
   const [name, setName] = useState("");
   const [siriusId, setSiriusId] = useState("");
   const [benefitType, setBenefitType] = useState<string | undefined>(undefined);
+  const [colorOptionId, setColorOptionId] = useState<string | null>(null);
+  const [showOnWorkerList, setShowOnWorkerList] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [description, setDescription] = useState("");
   const { toast } = useToast();
@@ -28,7 +31,7 @@ export function AddTrustBenefitForm() {
   });
 
   const addBenefitMutation = useMutation({
-    mutationFn: async (benefitData: { name: string; siriusId?: string; benefitType?: string; isActive: boolean; description?: string }) => {
+    mutationFn: async (benefitData: { name: string; siriusId?: string; benefitType?: string; colorOptionId: string | null; showOnWorkerList?: boolean; isActive: boolean; description?: string }) => {
       return await apiRequest("POST", "/api/trust-benefits", benefitData);
     },
     onSuccess: () => {
@@ -36,6 +39,8 @@ export function AddTrustBenefitForm() {
       setName("");
       setSiriusId("");
       setBenefitType(undefined);
+      setColorOptionId(null);
+      setShowOnWorkerList(true);
       setIsActive(true);
       setDescription("");
       toast({
@@ -61,6 +66,8 @@ export function AddTrustBenefitForm() {
         name: name.trim(), 
         siriusId: siriusId.trim() || undefined,
         benefitType: benefitType || undefined,
+        colorOptionId,
+        showOnWorkerList,
         isActive,
         description: description.trim() || undefined
       });
@@ -124,6 +131,13 @@ export function AddTrustBenefitForm() {
               </Select>
             </div>
 
+            <BenefitColorSelect
+              id="benefit-color"
+              value={colorOptionId}
+              onChange={setColorOptionId}
+              testId="select-benefit-color"
+            />
+
             <div>
               <Label htmlFor="benefit-description" className="text-sm font-medium text-foreground mb-2 block">
                 Description
@@ -136,6 +150,26 @@ export function AddTrustBenefitForm() {
               />
               <p className="text-xs text-muted-foreground mt-1">
                 Supports basic formatting: bold, italic, lists
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="benefit-show-on-worker-list"
+                  checked={showOnWorkerList}
+                  onCheckedChange={(checked) => setShowOnWorkerList(checked === true)}
+                  data-testid="checkbox-benefit-show-on-worker-list"
+                />
+                <Label
+                  htmlFor="benefit-show-on-worker-list"
+                  className="text-sm font-medium text-foreground cursor-pointer"
+                >
+                  Show in worker list
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                When off, this benefit's icon is hidden from the benefit column of the worker list (useful for supplemental benefits). It still appears everywhere else.
               </p>
             </div>
 

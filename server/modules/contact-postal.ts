@@ -4,6 +4,7 @@ import { insertContactPostalSchema } from "@shared/schema";
 import type { AddressSource } from "../storage/contacts";
 import { addressValidationService } from "../services/comm/validators/address";
 import { isComponentEnabled } from "./components";
+import { checkAccessInline } from "../services/access-policy-evaluator";
 import { isMaintenanceModeError } from "../services/maintenance-flag";
 
 // Type for middleware functions that we'll accept from the main routes
@@ -41,6 +42,7 @@ function extractGeometryFromValidationResponse(validationResponse: any): {
 // never blocks an address from being saved.
 async function geocodeAddressParts(parts: {
   street?: string | null;
+  street2?: string | null;
   city?: string | null;
   state?: string | null;
   postalCode?: string | null;
@@ -52,6 +54,7 @@ async function geocodeAddressParts(parts: {
   try {
     const result = await addressValidationService.geocodeAddress({
       street: parts.street ?? "",
+      street2: parts.street2 ?? "",
       city: parts.city ?? "",
       state: parts.state ?? "",
       postalCode: parts.postalCode ?? "",
@@ -92,7 +95,19 @@ export function registerContactPostalRoutes(
 
     const employerContacts = await storage.employerContacts.listByContactId(req.params.contactId);
     if (employerContacts && employerContacts.length > 0) {
-      return requireAccess('employer.manage', () => employerContacts[0].employerId)(req, res, next);
+      // Multi-link contacts: grant when the actor can manage ANY linked
+      // employer; never authorize against an arbitrary first link.
+      const employerIds = [...new Set(employerContacts.map((ec) => ec.employerId))];
+      for (const employerId of employerIds) {
+        const check = await checkAccessInline(req, 'employer.manage', employerId);
+        if (check.granted) return next();
+      }
+      return res.status(403).json({
+        message: 'Access denied',
+        error: 'ACCESS_DENIED',
+        policy: 'employer.manage',
+        entityId: employerIds[0] ?? null,
+      });
     }
 
     // Facility storage is component-owned, so production databases without
@@ -165,6 +180,7 @@ export function registerContactPostalRoutes(
         contactId,
         {
           street: parsed.street,
+          street2: parsed.street2,
           city: parsed.city,
           state: parsed.state,
           postalCode: parsed.postalCode,
@@ -242,6 +258,7 @@ export function registerContactPostalRoutes(
         contactId,
         {
           street: parsed.street,
+          street2: parsed.street2,
           city: parsed.city,
           state: parsed.state,
           postalCode: parsed.postalCode,
@@ -303,6 +320,7 @@ export function registerContactPostalRoutes(
       const {
         source: _source,
         street: _street,
+        street2: _street2,
         city: _city,
         state: _state,
         postalCode: _pc,

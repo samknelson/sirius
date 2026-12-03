@@ -22,7 +22,7 @@ function TrustProviderContactViewContent() {
   const primaryAddress = addresses.find(a => a.isPrimary && a.isActive);
 
   const formatAddress = (address: ContactPostal) => {
-    return `${address.street}, ${address.city}, ${address.state} ${address.postalCode}`;
+    return `${[address.street, address.street2].filter(Boolean).join(", ")}, ${address.city}, ${address.state} ${address.postalCode}`;
   };
 
   return (
@@ -92,6 +92,15 @@ function TrustProviderContactViewContent() {
               <Separator />
             </>
           )}
+
+          <div>
+            <div className="text-sm font-medium text-muted-foreground mb-1">Position</div>
+            <div className="text-base" data-testid="text-contact-position">
+              {trustProviderContact.position || "None"}
+            </div>
+          </div>
+
+          <Separator />
 
           <div>
             <div className="text-sm font-medium text-muted-foreground mb-1">Contact Type</div>

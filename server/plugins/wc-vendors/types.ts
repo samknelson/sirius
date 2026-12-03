@@ -280,6 +280,38 @@ export interface PaymentTypeOption {
  * told so.
  */
 export interface WcVendorOperations {
+  "payments.configuration.read": {
+    args: void;
+    result: { isTestMode: boolean; paymentTypes: string[]; fingerprint: string; webhookConfigured: boolean };
+  };
+  "payments.session.validate": {
+    args: { input: import("./payment-types").CreatePaymentSessionInput; customerWillBeCreated?: boolean };
+    result: void;
+  };
+  "payments.session.create": {
+    args: import("./payment-types").CreatePaymentSessionInput;
+    result: import("./payment-types").GatewayPaymentSession;
+  };
+  "payments.intent.create": {
+    args: Parameters<NonNullable<import("./payment-types").PaymentVendorImplementation["createPaymentIntent"]>>[1];
+    result: import("./payment-types").GatewayPaymentIntent;
+  };
+  "payments.intent.retrieve": {
+    args: { providerRef: string };
+    result: import("./payment-types").GatewayPaymentIntent;
+  };
+  "payments.payment.retrieve": {
+    args: { providerRef: string };
+    result: import("./payment-types").NormalizedPayment;
+  };
+  "payments.payment.cancel": {
+    args: { providerRef: string; authorization?: { adminAssistedAttemptId: string } };
+    result: import("./payment-types").NormalizedPayment;
+  };
+  "payments.webhook.verify": {
+    args: { rawBody: Buffer; headers: Record<string, string> };
+    result: import("./payment-types").NormalizedGatewayEvent;
+  };
   "service.test-connection": { args: void; result: GatewayConnectionTest };
   "payments.customer.create": { args: CreateCustomerInput; result: GatewayCustomerResult };
   "payments.customer.retrieve": { args: { customerRef: string }; result: { exists: boolean } };
@@ -476,6 +508,7 @@ export interface WcVendorPlugin extends BasePluginMetadata {
    * component registry.
    */
   addComponentId?: string;
+  payComponentId?: string;
   /**
    * Catalog of payment method types this provider supports, surfaced to the
    * provider-generic payment-types editor. The admin picks from this list per
@@ -484,6 +517,8 @@ export interface WcVendorPlugin extends BasePluginMetadata {
    * provider-agnostic (no hardcoded provider knowledge in the UI).
    */
   supportedPaymentTypes?: PaymentTypeOption[];
+  /** Explicit checkout-save capability, distinct from standalone method setup. */
+  reusableCheckoutPaymentTypes?: string[];
 
   /**
    * Per-plugin configuration fields. Rendered by the generic admin config form
@@ -543,6 +578,7 @@ export interface WcVendorManifestEntry {
   description?: string;
   requiredComponent?: string;
   addComponentId?: string;
+  payComponentId?: string;
   credential: WcVendorPlugin["credential"];
   operations: Array<{
     id: string;

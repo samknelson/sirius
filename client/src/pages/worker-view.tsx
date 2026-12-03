@@ -180,7 +180,7 @@ function WorkerDetailsContent() {
             <div className="space-y-2">
               <label className="text-sm font-medium text-muted-foreground">Sirius ID</label>
               <p className="text-foreground font-mono text-sm" data-testid={`text-worker-ids-${worker.id}`}>
-                {worker.siriusId}
+                {worker.siriusId ?? "No Sirius ID"}
               </p>
             </div>
             <div className="space-y-2">
@@ -474,6 +474,7 @@ function WorkerDetailsContent() {
                       </p>
                     )}
                     <p>{primaryAddress.street}</p>
+                    {primaryAddress.street2 && <p>{primaryAddress.street2}</p>}
                     <p>{primaryAddress.city}, {primaryAddress.state} {primaryAddress.postalCode}</p>
                     <p className="text-sm text-muted-foreground">{primaryAddress.country}</p>
                   </div>

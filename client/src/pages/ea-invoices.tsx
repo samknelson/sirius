@@ -1,4 +1,5 @@
-import { EALayout } from "@/components/layouts/EALayout";
+import { EALayout, useEALayout } from "@/components/layouts/EALayout";
+import { EmployerPayAction } from "@/components/ledger/EmployerPayAction";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -221,6 +222,7 @@ function ClickableAmountCell({
 
 function EAInvoicesContent() {
   const { id } = useParams<{ id: string }>();
+  const { ea, employerCheckout } = useEALayout();
   const [modalState, setModalState] = useState<SectionModalState | null>(null);
 
   const { data: invoices, isLoading } = useQuery<InvoiceSummary[]>({
@@ -283,8 +285,8 @@ function EAInvoicesContent() {
                       <Info className="h-3 w-3 text-muted-foreground" />
                     </span>
                   </TableHead>
-                  <TableHead className="text-right">Outgoing Balance</TableHead>
                   <TableHead className="text-right border-l-2 border-border">Payments Applied</TableHead>
+                  <TableHead className="text-right">Outgoing Balance</TableHead>
                   <TableHead className="text-right">
                     <span className="inline-flex items-center gap-1" title="Invoiced Amount + Payments Applied (positive = underpaid)">
                       Invoice Balance
@@ -325,18 +327,18 @@ function EAInvoicesContent() {
                         onClick={() => setModalState({ invoice, section: "invoicedAmount" })}
                         testId={`cell-invoiced-${invoice.year}-${invoice.month}`}
                       />
-                      <TableCell
-                        className={`text-right ${amountClass(invoice.outgoingBalance)}`}
-                        data-testid={`cell-outgoing-${invoice.year}-${invoice.month}`}
-                      >
-                        {formatAmount(invoice.outgoingBalance)}
-                      </TableCell>
                       <ClickableAmountCell
                         amount={invoice.paymentsAppliedSubtotal}
                         onClick={() => setModalState({ invoice, section: "paymentsApplied" })}
                         testId={`cell-applied-${invoice.year}-${invoice.month}`}
                         className="border-l-2 border-border"
                       />
+                      <TableCell
+                        className={`text-right ${amountClass(invoice.outgoingBalance)}`}
+                        data-testid={`cell-outgoing-${invoice.year}-${invoice.month}`}
+                      >
+                        {formatAmount(invoice.outgoingBalance)}
+                      </TableCell>
                       {(() => {
                         const invoiceBalance = (
                           parseFloat(invoicedAmount) + parseFloat(invoice.paymentsAppliedSubtotal)
@@ -363,6 +365,7 @@ function EAInvoicesContent() {
                               <Eye className="h-4 w-4" />
                             </Link>
                           </Button>
+                          {ea?.entityType === "employer" && <EmployerPayAction eaId={id} checkout={employerCheckout} invoiceNumber={invoice.invoiceNumber} />}
                           <Button
                             variant="ghost"
                             size="sm"

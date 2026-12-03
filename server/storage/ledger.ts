@@ -1,28 +1,21 @@
 import { createNoopValidator } from './utils/validation';
-import { getClient } from './transaction-context';
+import { publicPayment } from "@shared/ledger/payment-lifecycle";
+import { getClient, onAfterCommit, runInTransaction } from './transaction-context';
+import { checkoutMinor, type CheckoutCreditTransfer } from "@shared/ledger/checkout-selection";
+import { eventBus, EventType } from "../services/event-bus";
 import { logger } from "../logger";
 import { entityMetadata, ledgerAccounts, ledgerEa, ledgerPayments, ledger, employers, workers, contacts, trustProviders, optionsLedgerPaymentType } from "@shared/schema";
 import { ledgerPaymentBatches, ledgerPaymentBatchAssignments } from "@shared/schema/ledger/payment-batch/schema";
 import type { LedgerPaymentBatch, InsertLedgerPaymentBatch, LedgerPaymentBatchAssignment } from "@shared/schema/ledger/payment-batch/schema";
-import type { 
-  LedgerAccount, 
-  InsertLedgerAccount,
-  SelectLedgerEa,
-  InsertLedgerEa,
-  LedgerPayment,
-  InsertLedgerPayment,
-  LedgerPaymentWithCreatedDate,
-  LedgerPaymentWithEntity,
-  Ledger,
-  InsertLedger
-} from "@shared/schema";
-import { eq, ne, and, desc, or, isNull, asc, sql as sqlRaw, sum, min, max, count, inArray, notInArray, gte, lte, lt } from "drizzle-orm";
+import type { LedgerAccount, InsertLedgerAccount, SelectLedgerEa, InsertLedgerEa, LedgerPayment, InsertLedgerPayment, LedgerPaymentWithCreatedDate, LedgerPaymentWithEntity, Ledger, InsertLedger } from "@shared/schema";
+import { eq, and, desc, asc, sql as sqlRaw, sum, min, max, count, inArray, notInArray, gte, lte, lt, ilike, isNull } from "drizzle-orm";
 import { alias as pgAlias } from "drizzle-orm/pg-core";
 import { defineLoggingConfig, withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
 import { formatAmount, getCurrency } from "@shared/currency";
 import { dateToYmd, ymdToDateForPicker, isValidYmd } from "@shared/utils/date";
 import { EMPLOYER_SUBMITTED } from "@shared/ledger-payment";
-import { runInTransaction } from "./transaction-context";
+import { updateLedgerEaSchema, updateLedgerAccountSchema, type UpdateLedgerEa, type UpdateLedgerAccount } from "@shared/schema";
+import { assertUnchangedLedgerIdentity, EA_IDENTITY_FIELDS, ACCOUNT_IDENTITY_FIELDS, EA_IDENTITY_MESSAGE, ACCOUNT_CURRENCY_MESSAGE } from "@shared/ledger/immutable-identity";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -49,7 +42,7 @@ export interface LedgerEaStorage {
   getOrCreate(entityType: string, entityId: string, accountId: string): Promise<SelectLedgerEa>;
   getBalance(id: string): Promise<string>;
   create(entry: InsertLedgerEa): Promise<SelectLedgerEa>;
-  update(id: string, entry: Partial<InsertLedgerEa>): Promise<SelectLedgerEa | undefined>;
+  update(id: string, entry: UpdateLedgerEa): Promise<SelectLedgerEa | undefined>;
   delete(id: string): Promise<boolean>;
 }
 
@@ -87,6 +80,8 @@ export interface LedgerPaymentStorage {
   ): Promise<{ data: LedgerPaymentWithEntity[]; total: number }>;
   create(payment: InsertLedgerPayment): Promise<LedgerPayment>;
   update(id: string, payment: Partial<InsertLedgerPayment>): Promise<LedgerPayment | undefined>;
+  /** Only the provider settlement path may move a linked online payment. */
+  settleOnline(id: string, status: "cleared" | "canceled" | "error", clearedAt?: Date): Promise<LedgerPayment | undefined>;
   delete(id: string): Promise<boolean>;
 }
 
@@ -95,6 +90,22 @@ export type TransactionFilter =
   | { eaId: string } 
   | { referenceType: string; referenceId: string };
 
+/**
+ * Optional view filters applied server-side on top of a TransactionFilter
+ * scope, so pagination totals/pages and exports reflect the whole filtered
+ * dataset (not just the visible page). amountMin/amountMax are decimal
+ * strings compared numerically against ledger.amount.
+ */
+export interface TransactionViewFilters {
+  entityType?: string;
+  entityName?: string;
+  memo?: string;
+  amountMin?: string;
+  amountMax?: string;
+  dateFrom?: Date;
+  dateTo?: Date;
+}
+
 export interface LedgerEntryFilter {
   chargePlugins?: string[];
   dateFrom?: Date;
@@ -102,23 +113,70 @@ export interface LedgerEntryFilter {
 }
 
 export interface LedgerEntryStorage {
+  /** Exact, per-EA running balance evidence; rejects failed or unreadable reads. */
+  hasNonzeroBalanceHistory(entityType: string, entityId: string, accountIds: string[]): Promise<boolean>;
+  getCobraLifecycleEvidence(workerId: string, accountId: string, caseId: string): Promise<import("@shared/schema/sitespecific/bao/cobra-lifecycle").CobraMonthEvidence[]>;
+  /** Zero-sum statement credit attribution, atomic and keyed to the immutable attempt. */
+  applyCheckoutCreditTransfers(attemptId: string, eaId: string, transfers: CheckoutCreditTransfer[]): Promise<void>;
   getAll(): Promise<Ledger[]>;
   get(id: string): Promise<Ledger | undefined>;
   getByEaId(eaId: string): Promise<Ledger[]>;
+  /** Posted COBRA evidence on one worker/account/statement month. Money is integer cents. */
+  getCobraStatementMonthEvidence(workerId: string, accountId: string, caseId: string, ym: string): Promise<{
+    balanceCents: number;
+    caseChargeCents: number;
+    hasAllocation: boolean;
+  } | null>;
+  getOutstandingStatementMonths(
+    eaId: string,
+    excluded: { year: number; month: number },
+  ): Promise<{ count: number; months: Array<{ year: number; month: number }> }>;
   getBalancesByEaIds(eaIds: string[]): Promise<Map<string, string>>;
   getBalancesByEntityAndAccount(entityType: string, entityIds: string[], accountIds: string[]): Promise<Array<{ entityId: string; accountId: string; total: string }>>;
   getMonthlyDeltasByEntityAndAccount(entityType: string, entityIds: string[], accountIds: string[], monthKeys: string[]): Promise<Array<{ entityId: string; ym: string; total: string }>>;
+  /** Monthly posted account net and non-payment charge net, kept per account for historical balance checks. */
+  getMonthlyAccountHistoryByEntityAndAccount(
+    entityType: string,
+    entityId: string,
+    accountIds: string[],
+    chargeConfigIds: string[],
+  ): Promise<Array<{ accountId: string; ym: string; balanceDelta: string; chargeTotal: string; hadNonzeroBalance: boolean }>>;
+  getBaoEeAccountIdsByWorker(workerId: string): Promise<string[]>;
   getByReference(referenceType: string, referenceId: string): Promise<Ledger[]>;
   /** All ledger entries whose referenceId is in the given set. Used by the wizard-cancellation preview. */
   getByReferenceIds(referenceIds: string[]): Promise<Ledger[]>;
   getByChargePluginKey(chargePlugin: string, chargePluginKey: string): Promise<Ledger | undefined>;
   getByReferenceAndConfig(referenceId: string, chargePluginConfigId: string): Promise<Ledger[]>;
+  /**
+   * Batch variant of `getByReferenceAndConfig`. Entry order within each
+   * reference matches the single-reference loader: database rows first, then
+   * pending collector rows.
+   */
+  getByReferencesAndConfig(referenceIds: string[], chargePluginConfigId: string): Promise<Ledger[]>;
+  /**
+   * Charge entries only (never payments) for one plugin configuration.
+   * Reconciliation plugins use this historical sweep set after a source row
+   * has been deleted.
+   */
+  listByChargePluginAndConfig(
+    chargePlugin: string,
+    chargePluginConfigId: string,
+  ): Promise<Ledger[]>;
+  /** Distinct referenceIds that have entries for a config + reference type. */
+  listReferenceIdsByConfigAndType(chargePluginConfigId: string, referenceType: string): Promise<string[]>;
   getByFilter(filter: LedgerEntryFilter): Promise<Ledger[]>;
   getTransactions(filter: TransactionFilter): Promise<LedgerEntryWithDetails[]>;
-  getTransactionsPaginated(filter: TransactionFilter, limit: number, offset: number): Promise<{ data: LedgerEntryWithDetails[]; total: number }>;
+  /**
+   * Paginated transaction view. `viewFilters` narrows the scoped dataset
+   * server-side; `opts.skipCount` skips the COUNT query (total is -1) for
+   * batched export loops.
+   */
+  getTransactionsPaginated(filter: TransactionFilter, limit: number, offset: number, viewFilters?: TransactionViewFilters, opts?: { skipCount?: boolean }): Promise<{ data: LedgerEntryWithDetails[]; total: number }>;
+  /** Distinct EA entity types present in the given transaction scope (for filter options). */
+  getTransactionEntityTypes(filter: TransactionFilter): Promise<string[]>;
   getByAccountId(accountId: string): Promise<LedgerEntryWithDetails[]>;
   getRawByAccountId(accountId: string): Promise<RawLedgerEntryWithEntity[]>;
-  getByAccountIdPaginated(accountId: string, limit: number, offset: number): Promise<{ data: LedgerEntryWithDetails[]; total: number }>;
+  getByAccountIdPaginated(accountId: string, limit: number, offset: number, viewFilters?: TransactionViewFilters): Promise<{ data: LedgerEntryWithDetails[]; total: number }>;
   getAccountMonthlySummary(
     accountId: string,
     basis: 'cash' | 'accrual',
@@ -131,6 +189,13 @@ export interface LedgerEntryStorage {
     side: 'charges' | 'payments',
   ): Promise<Ledger[]>;
   create(entry: InsertLedger): Promise<Ledger>;
+  /**
+   * Bulk-insert ledger entries in a single statement. Uses
+   * `ON CONFLICT (chargePlugin, chargePluginKey) DO UPDATE` so re-uploading
+   * the same hours row overwrites rather than fails. Called by the
+   * `ChargeTransactionCollector` flush after a bulk-upload processing loop.
+   */
+  bulkCreate(entries: InsertLedger[]): Promise<Ledger[]>;
   update(id: string, entry: Partial<InsertLedger>): Promise<Ledger | undefined>;
   delete(id: string): Promise<boolean>;
   deleteByReference(referenceType: string, referenceId: string): Promise<number>;
@@ -218,9 +283,9 @@ export interface LedgerAccountStorage {
    */
   getBySiriusId(siriusId: string): Promise<LedgerAccount | undefined>;
   create(account: InsertLedgerAccount): Promise<LedgerAccount>;
-  update(id: string, account: Partial<InsertLedgerAccount>): Promise<LedgerAccount | undefined>;
+  update(id: string, account: UpdateLedgerAccount): Promise<LedgerAccount | undefined>;
   delete(id: string): Promise<boolean>;
-  getParticipants(accountId: string, limit: number, offset: number): Promise<{ data: AccountParticipant[]; total: number }>;
+  getParticipants(accountId: string, limit: number, offset: number, workersNonzero?: boolean): Promise<{ data: AccountParticipant[]; total: number }>;
 }
 
 export interface LedgerPaymentBatchStorage {
@@ -241,6 +306,7 @@ export type AssignPaymentResult =
 export interface LedgerPaymentBatchAssignmentStorage {
   getSummaryByBatchId(batchId: string): Promise<{ paymentsCount: number; paymentsTotal: string }>;
   getPaymentsByBatchId(batchId: string): Promise<LedgerPaymentWithAssignment[]>;
+  getBatchIdsByPaymentId(paymentId: string): Promise<string[]>;
   assignPayment(batchId: string, paymentId: string): Promise<AssignPaymentResult>;
   unassign(batchId: string, paymentId: string): Promise<boolean>;
 }
@@ -254,6 +320,27 @@ export interface LedgerStorage {
   invoices: LedgerInvoiceStorage;
   paymentBatches: LedgerPaymentBatchStorage;
   paymentBatchAssignments: LedgerPaymentBatchAssignmentStorage;
+}
+
+/** Shared by monthly history and the lightweight summary visibility read. */
+async function hasNonzeroBalanceHistory(entityType: string, entityId: string, accountIds: string[]): Promise<boolean> {
+  if (accountIds.length === 0) return false;
+  const result = await getClient().execute(sqlRaw`
+    SELECT EXISTS (
+      SELECT 1 FROM (
+        SELECT SUM(l.amount) OVER (
+          PARTITION BY l.ea_id ORDER BY l.date, l.id ROWS UNBOUNDED PRECEDING
+        ) AS running_balance
+        FROM ledger l
+        JOIN ledger_ea ea ON ea.id = l.ea_id
+        WHERE ea.entity_type = ${entityType} AND ea.entity_id = ${entityId}
+          AND ea.account_id IN (${sqlRaw.join(accountIds.map((id) => sqlRaw`${id}`), sqlRaw`, `)})
+      ) history WHERE running_balance <> 0::numeric
+    ) AS had_balance
+  `);
+  const evidence = (result.rows[0] as { had_balance?: unknown } | undefined)?.had_balance;
+  if (typeof evidence !== "boolean") throw new Error("Ledger balance history evidence is unavailable");
+  return evidence;
 }
 
 export function createLedgerPaymentTypeStorage(): LedgerPaymentTypeStorage {
@@ -304,11 +391,17 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
       return account;
     },
 
-    async update(id: string, accountUpdate: Partial<InsertLedgerAccount>): Promise<LedgerAccount | undefined> {
+    async update(id: string, accountUpdate: UpdateLedgerAccount): Promise<LedgerAccount | undefined> {
       validate.validateOrThrow(id);
       const client = getClient();
+      const [existing] = await client.select().from(ledgerAccounts).where(eq(ledgerAccounts.id, id));
+      if (!existing) return undefined;
+      assertUnchangedLedgerIdentity(existing, accountUpdate, ACCOUNT_IDENTITY_FIELDS, ACCOUNT_CURRENCY_MESSAGE);
+      const patch = updateLedgerAccountSchema.parse(accountUpdate);
+      const { currencyCode: _currencyCode, ...editable } = patch;
+      if (Object.values(editable).every(value => value === undefined)) return existing;
       const [account] = await client.update(ledgerAccounts)
-        .set(accountUpdate)
+        .set(editable)
         .where(eq(ledgerAccounts.id, id))
         .returning();
       return account || undefined;
@@ -320,7 +413,7 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
       return result.rowCount ? result.rowCount > 0 : false;
     },
 
-    async getParticipants(accountId: string, limit: number, offset: number): Promise<{ data: AccountParticipant[]; total: number }> {
+    async getParticipants(accountId: string, limit: number, offset: number, workersNonzero = false): Promise<{ data: AccountParticipant[]; total: number }> {
       const client = getClient();
       // First, get all participants with aggregated data (no pagination yet)
       const allParticipants = await client
@@ -335,7 +428,11 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
         })
         .from(ledgerEa)
         .innerJoin(ledger, eq(ledger.eaId, ledgerEa.id))
-        .where(eq(ledgerEa.accountId, accountId))
+        .where(and(
+          eq(ledgerEa.accountId, accountId),
+          ...(workersNonzero ? [eq(ledgerEa.entityType, "worker")] : []),
+        ))
+        .having(workersNonzero ? sqlRaw`SUM(${ledger.amount}) <> 0::numeric` : undefined)
         .groupBy(ledgerEa.id, ledgerEa.entityType, ledgerEa.entityId);
 
       const total = allParticipants.length;
@@ -565,11 +662,17 @@ export function createLedgerEaStorage(): LedgerEaStorage {
       return entry;
     },
 
-    async update(id: string, entryUpdate: Partial<InsertLedgerEa>): Promise<SelectLedgerEa | undefined> {
+    async update(id: string, entryUpdate: UpdateLedgerEa): Promise<SelectLedgerEa | undefined> {
       validate.validateOrThrow(id);
       const client = getClient();
+      const [existing] = await client.select().from(ledgerEa).where(eq(ledgerEa.id, id));
+      if (!existing) return undefined;
+      assertUnchangedLedgerIdentity(existing, entryUpdate, EA_IDENTITY_FIELDS, EA_IDENTITY_MESSAGE);
+      const patch = updateLedgerEaSchema.parse(entryUpdate);
+      // Never pass identity (or runtime-injected id/unknown fields) to SET.
+      if (patch.data === undefined) return existing;
       const [entry] = await client.update(ledgerEa)
-        .set(entryUpdate)
+        .set({ data: patch.data })
         .where(eq(ledgerEa.id, id))
         .returning();
       return entry || undefined;
@@ -645,8 +748,8 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
     },
     async getAll(): Promise<LedgerPayment[]> {
       const client = getClient();
-      return await client.select().from(ledgerPayments)
-        .orderBy(desc(ledgerPayments.id));
+      return (await client.select().from(ledgerPayments)
+        .orderBy(desc(ledgerPayments.id))).map(publicPayment);
     },
 
     async get(id: string): Promise<(LedgerPayment & { dateCreated: Date | null }) | undefined> {
@@ -660,14 +763,14 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
           eq(entityMetadata.entityId, ledgerPayments.id),
         ))
         .where(eq(ledgerPayments.id, id));
-      return row ? { ...row.payment, dateCreated: row.createdDate } : undefined;
+      return row ? { ...publicPayment(row.payment), dateCreated: row.createdDate ?? row.payment.checkoutCreatedAt } : undefined;
     },
 
     async getByIds(ids: string[]): Promise<LedgerPayment[]> {
       if (ids.length === 0) return [];
       const client = getClient();
-      return await client.select().from(ledgerPayments)
-        .where(inArray(ledgerPayments.id, ids));
+      return (await client.select().from(ledgerPayments)
+        .where(inArray(ledgerPayments.id, ids))).map(publicPayment);
     },
 
     async getByLedgerEaId(ledgerEaId: string): Promise<LedgerPaymentWithCreatedDate[]> {
@@ -682,7 +785,7 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
         .where(eq(ledgerPayments.ledgerEaId, ledgerEaId))
         .orderBy(desc(ledgerPayments.id));
 
-      return results.map(row => ({ ...row.payment, createdDate: row.createdDate }));
+      return results.map(row => ({ ...publicPayment(row.payment), createdDate: row.createdDate }));
     },
 
     async getByAccountIdWithEntity(accountId: string): Promise<LedgerPaymentWithEntity[]> {
@@ -711,7 +814,7 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
         .orderBy(desc(ledgerPayments.id));
 
       return results.map(row => ({
-        ...row.payment,
+        ...publicPayment(row.payment),
         createdDate: row.createdDate,
         entityType: row.ea.entityType,
         entityId: row.ea.entityId,
@@ -762,7 +865,7 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
         .offset(offset);
 
       const data = results.map(row => ({
-        ...row.payment,
+        ...publicPayment(row.payment),
         createdDate: row.createdDate,
         entityType: row.ea.entityType,
         entityId: row.ea.entityId,
@@ -774,6 +877,11 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
     },
 
     async create(insertPayment: InsertLedgerPayment): Promise<LedgerPayment> {
+      for (const key of Object.keys(insertPayment)) {
+        if (key.startsWith("checkout")) throw new Error("Checkout fields are server-owned");
+      }
+      if ((insertPayment.details as Record<string, unknown> | null)?.paymentAttemptId)
+        throw new Error("Online payments can only be created through checkout");
       validate.validateOrThrow(insertPayment);
       const client = getClient();
       // Validate currency match between payment type and account
@@ -787,7 +895,8 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
         throw new Error("Account not found");
       }
       
-      const [paymentType] = await client.select().from(optionsLedgerPaymentType).where(eq(optionsLedgerPaymentType.id, insertPayment.paymentType));
+      const [paymentType] = await client.select().from(optionsLedgerPaymentType)
+        .where(eq(optionsLedgerPaymentType.id, insertPayment.paymentType)).for("share");
       if (!paymentType) {
         throw new Error("Payment type not found");
       }
@@ -799,24 +908,30 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
       const [payment] = await client.insert(ledgerPayments)
         .values(insertPayment as any)
         .returning();
-      return payment;
+      return publicPayment(payment);
     },
 
     async update(id: string, paymentUpdate: Partial<InsertLedgerPayment>): Promise<LedgerPayment | undefined> {
+      for (const key of Object.keys(paymentUpdate)) {
+        if (key.startsWith("checkout")) throw new Error("Checkout fields are server-owned");
+      }
       validate.validateOrThrow(id);
       const client = getClient();
-      const [source] = await client.select().from(ledgerPayments).where(eq(ledgerPayments.id, id));
-      if (source?.uploadWizardId && paymentUpdate.ledgerEaId && source.ledgerEaId !== paymentUpdate.ledgerEaId) {
+      const [current] = await client.select().from(ledgerPayments)
+        .where(eq(ledgerPayments.id, id)).for("update");
+      if (!current) return undefined;
+      if ((current.details as Record<string, unknown> | null)?.paymentAttemptId)
+        throw new Error("Online payments are managed by the payment provider and cannot be edited");
+      if (current.uploadWizardId && paymentUpdate.ledgerEaId && current.ledgerEaId !== paymentUpdate.ledgerEaId) {
         throw new Error("An upload-linked payment must remain on its original employer account.");
       }
-      // If payment type is being changed, validate currency match
-      if (paymentUpdate.paymentType) {
-        const [existingPayment] = await client.select().from(ledgerPayments).where(eq(ledgerPayments.id, id));
-        if (!existingPayment) {
-          return undefined;
-        }
+      // If payment type or EA is being changed, validate the effective pair.
+      if (paymentUpdate.paymentType || paymentUpdate.ledgerEaId) {
+        const existingPayment = current;
         
-        const [ea] = await client.select().from(ledgerEa).where(eq(ledgerEa.id, existingPayment.ledgerEaId));
+        const effectiveEaId = paymentUpdate.ledgerEaId ?? existingPayment.ledgerEaId;
+        const effectivePaymentTypeId = paymentUpdate.paymentType ?? existingPayment.paymentType;
+        const [ea] = await client.select().from(ledgerEa).where(eq(ledgerEa.id, effectiveEaId));
         if (!ea) {
           throw new Error("Account entry not found");
         }
@@ -826,9 +941,18 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
           throw new Error("Account not found");
         }
         
-        const [paymentType] = await client.select().from(optionsLedgerPaymentType).where(eq(optionsLedgerPaymentType.id, paymentUpdate.paymentType));
+        const [paymentType] = await client.select().from(optionsLedgerPaymentType)
+          .where(eq(optionsLedgerPaymentType.id, effectivePaymentTypeId)).for("share");
         if (!paymentType) {
           throw new Error("Payment type not found");
+        }
+        if (existingPayment.status === "cleared" && paymentUpdate.paymentType &&
+            paymentUpdate.paymentType !== existingPayment.paymentType) {
+          const [oldType] = await client.select({ direction: optionsLedgerPaymentType.direction })
+            .from(optionsLedgerPaymentType).where(eq(optionsLedgerPaymentType.id, existingPayment.paymentType));
+          if (!oldType || oldType.direction !== paymentType.direction) {
+            throw new Error("Changing the ledger effect of a cleared payment requires an audited historical correction");
+          }
         }
         
         if (paymentType.currencyCode !== account.currencyCode) {
@@ -840,19 +964,37 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
         .set(paymentUpdate as any)
         .where(eq(ledgerPayments.id, id))
         .returning();
-      return payment || undefined;
+      return payment ? publicPayment(payment) : undefined;
+    },
+
+    async settleOnline(id, status, clearedAt) {
+      const [payment] = await getClient().update(ledgerPayments)
+        .set({ status, ...(status === "cleared" ? { dateCleared: clearedAt } : {}) })
+        .where(and(eq(ledgerPayments.id, id),
+          sqlRaw`${ledgerPayments.details}->>'paymentAttemptId' IS NOT NULL`,
+          inArray(ledgerPayments.status, ["pending", "canceled", "error"])))
+        .returning();
+      return payment ? publicPayment(payment) : undefined;
     },
 
     async delete(id: string): Promise<boolean> {
       const client = getClient();
-      const [source] = await client.select({ uploadId: ledgerPayments.uploadWizardId }).from(ledgerPayments).where(eq(ledgerPayments.id, id));
-      if (source?.uploadId) throw new Error("Upload-linked payments must be canceled, not deleted, to preserve their submission identity.");
-      const entriesResult = await client.delete(ledger)
+      const [current] = await client.select().from(ledgerPayments)
+        .where(eq(ledgerPayments.id, id)).for("update");
+      if ((current?.details as Record<string, unknown> | null)?.paymentAttemptId)
+        throw new Error("Online payments are managed by the payment provider and cannot be deleted");
+      if (current?.uploadWizardId) throw new Error("Upload-linked payments must be canceled, not deleted, to preserve their submission identity.");
+      const deletedEntries = await client.delete(ledger)
         .where(and(
           eq(ledger.referenceType, "payment"),
           eq(ledger.referenceId, id)
-        ));
-      const deletedEntriesCount = entriesResult.rowCount || 0;
+        ))
+        .returning({ id: ledger.id, eaId: ledger.eaId, statementYmd: ledger.statementYmd });
+      // Deleting a payment removes its applied/allocation ledger entries;
+      // emitting those deletes re-queues the affected worker months the same
+      // way a payment save does (paid state is computed from ledger entries).
+      await emitLedgerEntryEvents(deletedEntries, "deleted");
+      const deletedEntriesCount = deletedEntries.length;
       if (deletedEntriesCount > 0) {
         logger.info("Deleted ledger entries when deleting payment", {
           service: "ledger-payments",
@@ -862,13 +1004,132 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
       }
       const result = await client.delete(ledgerPayments)
         .where(eq(ledgerPayments.id, id));
-      return result.rowCount ? result.rowCount > 0 : false;
+      const deleted = result.rowCount ? result.rowCount > 0 : false;
+      if (deleted) {
+        // Entity-file cleanup is deliberately announced after the payment
+        // delete commits; a failed handler must never roll back finance data.
+        onAfterCommit(() => {
+          void eventBus.emit(EventType.LEDGER_PAYMENT_DELETE_AFTER, { paymentId: id });
+        });
+      }
+      return deleted;
     }
   };
 }
 
+/**
+ * Emit LEDGER_ENTRY_SAVED (after commit) for each mutated ledger entry whose
+ * EA belongs to a WORKER. This is the single emission point for ledger-entry
+ * mutations, so every code path — routes, charge plugins, payment deletes,
+ * batch flows — is covered. Non-worker EAs (employer, trust provider) are
+ * filtered out here: they don't drive worker eligibility rescans. The EA
+ * lookup runs inside the current transaction; the emit is deferred to after
+ * commit so listeners never enqueue scans for writes that roll back.
+ * Failures are logged and swallowed — an emit problem must never fail the
+ * write itself.
+ */
+async function emitLedgerEntryEvents(
+  rows: Array<{ id: string; eaId: string; statementYmd: string | null }>,
+  operation: "created" | "updated" | "deleted",
+): Promise<void> {
+  if (rows.length === 0) return;
+  try {
+    const client = getClient();
+    const eaIds = Array.from(new Set(rows.map(r => r.eaId)));
+    const eaRows = await client
+      .select({
+        id: ledgerEa.id,
+        accountId: ledgerEa.accountId,
+        entityType: ledgerEa.entityType,
+        entityId: ledgerEa.entityId,
+      })
+      .from(ledgerEa)
+      .where(inArray(ledgerEa.id, eaIds));
+    const eaMap = new Map(eaRows.map(ea => [ea.id, ea]));
+
+    // One emit per distinct (eaId, statement month, operation) — a bulk
+    // delete of many entries in the same month collapses to one event.
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const ea = eaMap.get(row.eaId);
+      if (!ea || ea.entityType !== "worker") continue;
+      const monthKey = row.statementYmd ? row.statementYmd.slice(0, 7) : "";
+      const dedupeKey = `${row.eaId}|${monthKey}|${operation}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      const payload = {
+        entryId: row.id,
+        eaId: row.eaId,
+        accountId: ea.accountId,
+        entityType: ea.entityType,
+        entityId: ea.entityId,
+        statementYmd: row.statementYmd,
+        operation,
+      };
+      onAfterCommit(() => {
+        void eventBus.emit(EventType.LEDGER_ENTRY_SAVED, payload).catch(err => {
+          logger.error("Failed to emit LEDGER_ENTRY_SAVED event", {
+            service: "ledger-storage",
+            entryId: row.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
+      });
+    }
+  } catch (err) {
+    logger.error("Failed to prepare LEDGER_ENTRY_SAVED events", {
+      service: "ledger-storage",
+      operation,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 export function createLedgerEntryStorage(): LedgerEntryStorage {
   return {
+    async applyCheckoutCreditTransfers(attemptId, eaId, transfers) {
+      if (!transfers.length) return;
+      await runInTransaction(async () => {
+        await getClient().execute(sqlRaw`SELECT id FROM ${ledgerEa} WHERE id = ${eaId} FOR UPDATE`);
+        const entries = await this.getByEaId(eaId);
+        const expected = transfers.flatMap((transfer, index) => {
+          const cents = checkoutMinor(transfer.amount);
+          if (cents <= 0 || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(transfer.sourceStatementYmd) ||
+              !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(transfer.targetStatementYmd) ||
+              transfer.sourceStatementYmd === transfer.targetStatementYmd) throw new Error("Invalid checkout credit attribution");
+          return [
+            { key: `${attemptId}:${index}:source`, amount: (cents / 100).toFixed(2), period: transfer.sourceStatementYmd, transfer },
+            { key: `${attemptId}:${index}:target`, amount: (-cents / 100).toFixed(2), period: transfer.targetStatementYmd, transfer },
+          ];
+        });
+        const existing = entries.filter(entry => entry.chargePlugin === "checkout-credit-transfer" && entry.referenceId === attemptId);
+        if (existing.length) {
+          if (existing.length !== expected.length || expected.some(row => !existing.some(entry =>
+            entry.chargePluginKey === row.key && entry.amount === row.amount && entry.statementYmd === row.period))) {
+            throw new Error("Checkout credit attribution snapshot mismatch");
+          }
+          return;
+        }
+        const balances = new Map<string, number>();
+        for (const entry of entries) {
+          const period = `${entry.statementYmd.slice(0, 7)}-01`;
+          balances.set(period, (balances.get(period) ?? 0) + checkoutMinor(entry.amount));
+        }
+        const used = new Map<string, number>();
+        for (const transfer of transfers) used.set(transfer.sourceStatementYmd,
+          (used.get(transfer.sourceStatementYmd) ?? 0) + checkoutMinor(transfer.amount));
+        for (const [period, cents] of used) {
+          if (cents > -(balances.get(period) ?? 0)) throw new Error("Reserved statement credit is no longer available; settlement requires review");
+        }
+        for (const row of expected) await this.create({
+          chargePlugin: "checkout-credit-transfer", chargePluginKey: row.key,
+          eaId, amount: row.amount, statementYmd: row.period, date: new Date(),
+          referenceType: "checkout-credit", referenceId: attemptId,
+          memo: `Checkout credit from ${row.transfer.sourceInvoiceNumber} to ${row.transfer.targetInvoiceNumber}`,
+          data: { paymentAttemptId: attemptId, ...row.transfer },
+        });
+      });
+    },
     async getAll(): Promise<Ledger[]> {
       const client = getClient();
       return await client.select().from(ledger);
@@ -884,6 +1145,139 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       const client = getClient();
       return await client.select().from(ledger)
         .where(eq(ledger.eaId, eaId));
+    },
+
+    async getCobraStatementMonthEvidence(workerId, accountId, caseId, ym) {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) {
+        throw new Error("COBRA statement month must be YYYY-MM");
+      }
+      const [year, month] = ym.split("-").map(Number);
+      const nextYm = month === 12
+        ? `${year + 1}-01`
+        : `${year}-${String(month + 1).padStart(2, "0")}`;
+      const client = getClient();
+      // Bound the scan by EA and statement date; sum ALL entries for the
+      // month's balance, but only this case's net premium proves a charge.
+      // A reversed premium (base + offsets = 0) is not a live charge.
+      const result = await client.execute(sqlRaw`
+        SELECT
+          SUM(l.amount * 100)::bigint AS balance_cents,
+          SUM(CASE WHEN l.charge_plugin = 'sitespecific-bao-cobra'
+                       AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
+                       AND l.reference_id = ${caseId}
+                   THEN l.amount * 100 ELSE 0 END)::bigint AS case_charge_cents,
+          BOOL_OR(l.charge_plugin = 'sitespecific-bao-cobra'
+                  AND l.reference_type = 'cobra_case'
+                  AND l.reference_id = ${caseId}
+                  AND l.amount > 0) AS has_base_charge,
+          BOOL_OR(l.charge_plugin = 'payment-simple-allocation'
+                  AND l.reference_type = 'payment'
+                  AND l.amount < 0
+                  AND NULLIF(l.data->>'allocationId', '') IS NOT NULL) AS has_allocation
+        FROM ledger_ea ea
+        JOIN ledger l ON l.ea_id = ea.id
+          AND l.statement_ymd >= ${`${ym}-01`}::date
+          AND l.statement_ymd < ${`${nextYm}-01`}::date
+        WHERE ea.entity_type = 'worker'
+          AND ea.entity_id = ${workerId}
+          AND ea.account_id = ${accountId}
+      `);
+      const row = result.rows[0] as {
+        balance_cents: string | null;
+        case_charge_cents: string | null;
+        has_base_charge: boolean | null;
+        has_allocation: boolean | null;
+      } | undefined;
+      if (!row?.balance_cents) return null;
+      return {
+        balanceCents: Number(row.balance_cents),
+        caseChargeCents: row.has_base_charge ? Number(row.case_charge_cents) : 0,
+        hasAllocation: row.has_allocation === true,
+      };
+    },
+
+    async getCobraLifecycleEvidence(workerId, accountId, caseId) {
+      const result = await getClient().execute(sqlRaw`
+        SELECT to_char(l.statement_ymd, 'YYYY-MM') AS ym,
+          SUM(CASE WHEN l.charge_plugin = 'sitespecific-bao-cobra'
+                    AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
+                    AND l.reference_id = ${caseId}
+                   THEN l.amount * 100 ELSE 0 END)::bigint AS charge_cents,
+          BOOL_OR(l.charge_plugin = 'sitespecific-bao-cobra'
+                  AND l.reference_type = 'cobra_case'
+                  AND l.reference_id = ${caseId} AND l.amount > 0) AS has_base,
+          BOOL_OR(l.amount > 0 AND NOT COALESCE((
+            l.charge_plugin = 'sitespecific-bao-cobra'
+            AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
+            AND l.reference_id IS NOT DISTINCT FROM ${caseId}
+          ), false)) AS has_other_obligation,
+          SUM(CASE WHEN l.charge_plugin = 'payment-simple-allocation'
+                    AND l.reference_type = 'payment' AND l.amount < 0
+                    AND NULLIF(l.data->>'allocationId', '') IS NOT NULL
+                    AND p.status = 'cleared' AND pt.direction = 'credit'
+                   THEN -l.amount * 100 ELSE 0 END)::bigint AS payment_cents
+        FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
+        LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
+        LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
+        WHERE ea.entity_type = 'worker' AND ea.entity_id = ${workerId}
+          AND ea.account_id = ${accountId} AND l.statement_ymd IS NOT NULL
+        GROUP BY to_char(l.statement_ymd, 'YYYY-MM')
+        ORDER BY ym
+      `);
+      return (result.rows as unknown as Array<{
+        ym: string; charge_cents: string; has_base: boolean; payment_cents: string; has_other_obligation: boolean;
+      }>).map((row) => ({
+        ym: row.ym,
+        caseChargeCents: row.has_base ? Number(row.charge_cents) : 0,
+        paymentCents: Number(row.payment_cents),
+        hasOtherObligation: row.has_other_obligation === true,
+      }));
+    },
+
+    async getOutstandingStatementMonths(
+      eaId: string,
+      excluded: { year: number; month: number },
+    ): Promise<{ count: number; months: Array<{ year: number; month: number }> }> {
+      const client = getClient();
+      const result = await client.execute(sqlRaw`
+        WITH outstanding_months AS (
+          SELECT
+            EXTRACT(YEAR FROM l.statement_ymd)::integer AS year,
+            EXTRACT(MONTH FROM l.statement_ymd)::integer AS month
+          FROM ledger AS l
+          WHERE l.ea_id = ${eaId}
+          GROUP BY
+            EXTRACT(YEAR FROM l.statement_ymd),
+            EXTRACT(MONTH FROM l.statement_ymd)
+          HAVING SUM(l.amount) > 0::numeric
+        ),
+        eligible_months AS (
+          SELECT
+            year,
+            month,
+            COUNT(*) OVER ()::integer AS total_count
+          FROM outstanding_months
+          WHERE NOT (year = ${excluded.year} AND month = ${excluded.month})
+        )
+        SELECT year, month, total_count
+        FROM eligible_months
+        ORDER BY year ASC, month ASC
+        LIMIT 12
+      `);
+
+      const rows = result.rows as Array<{
+        year: number;
+        month: number;
+        total_count: number;
+      }>;
+      if (rows.length === 0) {
+        return { count: 0, months: [] };
+      }
+
+      return {
+        count: Number(rows[0].total_count),
+        months: rows.map(({ year, month }) => ({ year, month })),
+      };
     },
 
     async getBalancesByEaIds(eaIds: string[]): Promise<Map<string, string>> {
@@ -916,7 +1310,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         INNER JOIN ledger l ON l.ea_id = ea.id
         WHERE ea.entity_type = ${entityType}
           AND ea.account_id = ${accountId}
-          AND ea.entity_id = ANY(${entityIds})
+          AND ea.entity_id IN (${sqlRaw.join(entityIds.map((id) => sqlRaw`${id}`), sqlRaw`, `)})
         ORDER BY ea.entity_id, l.date DESC
       `);
       return (result.rows as Array<{ entity_id: string; amount: string; date: string }>).map(row => ({
@@ -977,6 +1371,63 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         entityId: r.entityId,
         ym: r.ym,
         total: r.total ? String(r.total) : "0.00",
+      }));
+    },
+
+    async getBaoEeAccountIdsByWorker(workerId: string): Promise<string[]> {
+      const client = getClient();
+      const rows = await client
+        .selectDistinct({ accountId: ledgerEa.accountId })
+        .from(ledger)
+        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
+        .where(and(
+          eq(ledgerEa.entityType, "worker"),
+          eq(ledgerEa.entityId, workerId),
+          eq(ledger.chargePlugin, "sitespecific-bao-ee-contribution"),
+        ));
+      return rows.map((row) => row.accountId);
+    },
+
+    hasNonzeroBalanceHistory,
+
+    async getMonthlyAccountHistoryByEntityAndAccount(entityType: string, entityId: string, accountIds: string[], chargeConfigIds: string[]): Promise<Array<{ accountId: string; ym: string; balanceDelta: string; chargeTotal: string; hadNonzeroBalance: boolean }>> {
+      if (accountIds.length === 0) return [];
+      const client = getClient();
+      const ymExpr = sqlRaw<string>`to_char(${ledger.statementYmd}, 'YYYY-MM')`;
+      // A config can be disabled, moved to another account or deleted after
+      // posting. The posted plugin identity, not today's config list, is the
+      // historical charge classifier.
+      const isBaoEeCharge = sqlRaw`${ledger.chargePlugin} = 'sitespecific-bao-ee-contribution'`;
+      const rows = await client
+        .select({
+          accountId: ledgerEa.accountId,
+          ym: ymExpr,
+          balanceDelta: sum(ledger.amount),
+          chargeTotal: sum(sqlRaw`CASE
+            WHEN ${isBaoEeCharge}
+              AND ${ledger.referenceType} IS DISTINCT FROM 'payment'
+              AND ${ledger.chargePlugin} <> 'payment-simple-allocation'
+            THEN ${ledger.amount}
+            ELSE 0::numeric
+          END`),
+        })
+        .from(ledger)
+        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
+        .where(and(
+          eq(ledgerEa.entityType, entityType),
+          eq(ledgerEa.entityId, entityId),
+          inArray(ledgerEa.accountId, accountIds),
+        ))
+        .groupBy(ledgerEa.accountId, ymExpr);
+      // A charge paid in the same statement month still created a nonzero
+      // balance at one point. Monthly netting alone loses that evidence.
+      const hadNonzeroBalance = await hasNonzeroBalanceHistory(entityType, entityId, accountIds);
+      return rows.map((row) => ({
+        accountId: row.accountId,
+        ym: row.ym,
+        balanceDelta: row.balanceDelta === null ? "0" : String(row.balanceDelta),
+        chargeTotal: row.chargeTotal === null ? "0" : String(row.chargeTotal),
+        hadNonzeroBalance,
       }));
     },
 
@@ -1183,7 +1634,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       return this.getTransactions({ accountId });
     },
 
-    async getTransactionsPaginated(filter: TransactionFilter, limit: number, offset: number): Promise<{ data: LedgerEntryWithDetails[]; total: number }> {
+    async getTransactionsPaginated(filter: TransactionFilter, limit: number, offset: number, viewFilters?: TransactionViewFilters, opts?: { skipCount?: boolean }): Promise<{ data: LedgerEntryWithDetails[]; total: number }> {
       const client = getClient();
       try {
         const refEmployers = pgAlias(employers, 'ref_employers');
@@ -1191,25 +1642,73 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         const refWorkers = pgAlias(workers, 'ref_workers');
         const refContacts = pgAlias(contacts, 'ref_contacts');
 
-        let whereClause;
+        const conditions = [];
         if ('accountId' in filter) {
-          whereClause = eq(ledgerEa.accountId, filter.accountId);
+          conditions.push(eq(ledgerEa.accountId, filter.accountId));
         } else if ('eaId' in filter) {
-          whereClause = eq(ledger.eaId, filter.eaId);
+          conditions.push(eq(ledger.eaId, filter.eaId));
         } else {
-          whereClause = and(
+          conditions.push(
             eq(ledger.referenceType, filter.referenceType),
             eq(ledger.referenceId, filter.referenceId)
           );
         }
 
-        const [countResult] = await client
-          .select({ count: count() })
-          .from(ledger)
-          .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
-          .where(whereClause);
-        
-        const total = countResult?.count || 0;
+        // Escape ILIKE wildcards so user input matches literally.
+        const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+        const needsEntityJoins = !!viewFilters?.entityName;
+        if (viewFilters) {
+          if (viewFilters.entityType) {
+            conditions.push(eq(ledgerEa.entityType, viewFilters.entityType));
+          }
+          if (viewFilters.memo) {
+            conditions.push(ilike(ledger.memo, `%${escapeLike(viewFilters.memo)}%`));
+          }
+          if (viewFilters.amountMin !== undefined) {
+            conditions.push(gte(ledger.amount, viewFilters.amountMin));
+          }
+          if (viewFilters.amountMax !== undefined) {
+            conditions.push(lte(ledger.amount, viewFilters.amountMax));
+          }
+          if (viewFilters.dateFrom) {
+            conditions.push(gte(ledger.date, viewFilters.dateFrom));
+          }
+          if (viewFilters.dateTo) {
+            conditions.push(lte(ledger.date, viewFilters.dateTo));
+          }
+          if (viewFilters.entityName) {
+            // Mirrors the displayed entityName resolution: employer name →
+            // trust provider name → worker contact name → "Worker #<sirius>"
+            // → "<type> <id-prefix>".
+            const pattern = `%${escapeLike(viewFilters.entityName)}%`;
+            conditions.push(sqlRaw`COALESCE(
+              ${employers.name},
+              ${trustProviders.name},
+              NULLIF(TRIM(COALESCE(${contacts.given}, '') || ' ' || COALESCE(${contacts.family}, '')), ''),
+              CASE WHEN ${workers.siriusId} IS NOT NULL THEN 'Worker #' || ${workers.siriusId}::text END,
+              ${ledgerEa.entityType} || ' ' || left(${ledgerEa.entityId}, 8)
+            ) ILIKE ${pattern}`);
+          }
+        }
+        const whereClause = and(...conditions);
+
+        let total = -1;
+        if (!opts?.skipCount) {
+          let countQuery = client
+            .select({ count: count() })
+            .from(ledger)
+            .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
+            .$dynamic();
+          if (needsEntityJoins) {
+            countQuery = countQuery
+              .leftJoin(employers, and(eq(ledgerEa.entityType, 'employer'), eq(ledgerEa.entityId, employers.id)))
+              .leftJoin(trustProviders, and(eq(ledgerEa.entityType, 'trustProvider'), eq(ledgerEa.entityId, trustProviders.id)))
+              .leftJoin(workers, and(eq(ledgerEa.entityType, 'worker'), eq(ledgerEa.entityId, workers.id)))
+              .leftJoin(contacts, and(eq(ledgerEa.entityType, 'worker'), eq(workers.contactId, contacts.id)));
+          }
+          const [countResult] = await countQuery.where(whereClause);
+          total = countResult?.count || 0;
+        }
 
         const results = await client
           .select({
@@ -1273,9 +1772,9 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             const formattedAmount = formatAmount(parseFloat(row.payment.amount), currencyCode);
             
             if (row.payment.memo) {
-              referenceName = `${currencyLabel} Adjustment: ${formattedAmount} - ${row.payment.memo}`;
+              referenceName = `${currencyLabel} Payment: ${formattedAmount} - ${row.payment.memo}`;
             } else {
-              referenceName = `${currencyLabel} Adjustment: ${formattedAmount}`;
+              referenceName = `${currencyLabel} Payment: ${formattedAmount}`;
             }
           } else if (row.entry.referenceType === 'employer' && row.refEmployer) {
             referenceName = `Employer: ${row.refEmployer.name}`;
@@ -1321,8 +1820,37 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       }
     },
 
-    async getByAccountIdPaginated(accountId: string, limit: number, offset: number): Promise<{ data: LedgerEntryWithDetails[]; total: number }> {
-      return this.getTransactionsPaginated({ accountId }, limit, offset);
+    async getByAccountIdPaginated(accountId: string, limit: number, offset: number, viewFilters?: TransactionViewFilters): Promise<{ data: LedgerEntryWithDetails[]; total: number }> {
+      return this.getTransactionsPaginated({ accountId }, limit, offset, viewFilters);
+    },
+
+    async getTransactionEntityTypes(filter: TransactionFilter): Promise<string[]> {
+      const client = getClient();
+      if ('accountId' in filter) {
+        // All EA entity types under the account — filter options must cover
+        // the whole scope, not just the current page.
+        const rows = await client
+          .selectDistinct({ entityType: ledgerEa.entityType })
+          .from(ledgerEa)
+          .where(eq(ledgerEa.accountId, filter.accountId));
+        return rows.map(r => r.entityType).sort();
+      }
+      if ('eaId' in filter) {
+        const rows = await client
+          .select({ entityType: ledgerEa.entityType })
+          .from(ledgerEa)
+          .where(eq(ledgerEa.id, filter.eaId));
+        return rows.map(r => r.entityType);
+      }
+      const rows = await client
+        .selectDistinct({ entityType: ledgerEa.entityType })
+        .from(ledger)
+        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
+        .where(and(
+          eq(ledger.referenceType, filter.referenceType),
+          eq(ledger.referenceId, filter.referenceId)
+        ));
+      return rows.map(r => r.entityType).sort();
     },
 
     async getAccountMonthlySummary(
@@ -1347,7 +1875,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       const bucketExpr = basis === 'cash'
         ? sqlRaw<string>`to_char(${ledger.date}, 'YYYY-MM')`
         : sqlRaw<string>`to_char(${ledger.statementYmd}, 'YYYY-MM')`;
-      const isPaymentExpr = sqlRaw<boolean>`${ledger.chargePlugin} = 'payment-simple-allocation'`;
+      // referenceType-first: migrated (s1-import) allocations reference a
+      // payment without the payment-simple-allocation charge plugin.
+      const isPaymentExpr = sqlRaw<boolean>`(${ledger.referenceType} = 'payment' OR ${ledger.chargePlugin} = 'payment-simple-allocation')`;
+      // A payment-backed positive entry represents a charge, not a receipt or
+      // credit applied. Adjustment payment types also stay on the charge side
+      // regardless of sign; their invoice classification is more specific.
+      const isPaymentCreditExpr = sqlRaw<boolean>`(${isPaymentExpr} AND ${ledger.amount} < 0 AND COALESCE(${optionsLedgerPaymentType.category}, 'financial') <> 'adjustment')`;
 
       const whereConds = [eq(ledgerEa.accountId, accountId)];
       if (basis === 'cash') {
@@ -1361,13 +1895,18 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       const rows = await client
         .select({
           ym: bucketExpr,
-          isPayment: isPaymentExpr,
+          isPayment: isPaymentCreditExpr,
           total: sum(ledger.amount),
         })
         .from(ledger)
         .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
+        .leftJoin(ledgerPayments, and(
+          eq(ledger.referenceType, 'payment'),
+          eq(ledger.referenceId, ledgerPayments.id),
+        ))
+        .leftJoin(optionsLedgerPaymentType, eq(ledgerPayments.paymentType, optionsLedgerPaymentType.id))
         .where(and(...whereConds))
-        .groupBy(bucketExpr, isPaymentExpr);
+        .groupBy(bucketExpr, isPaymentCreditExpr);
 
       const map = new Map<string, { charges: string; payments: string }>();
       for (const k of monthKeys) map.set(k, { charges: '0.00', payments: '0.00' });
@@ -1398,9 +1937,11 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       const startStr = `${ym}-01`;
       const endExclusiveStr = `${nextYm}-01`;
 
+      const isPaymentExpr = sqlRaw<boolean>`(${ledger.referenceType} = 'payment' OR ${ledger.chargePlugin} = 'payment-simple-allocation')`;
+      const isPaymentCreditExpr = sqlRaw<boolean>`(${isPaymentExpr} AND ${ledger.amount} < 0 AND COALESCE(${optionsLedgerPaymentType.category}, 'financial') <> 'adjustment')`;
       const sideCond = side === 'payments'
-        ? eq(ledger.chargePlugin, 'payment-simple-allocation')
-        : ne(ledger.chargePlugin, 'payment-simple-allocation');
+        ? isPaymentCreditExpr
+        : sqlRaw<boolean>`NOT ${isPaymentCreditExpr}`;
 
       const whereConds = [eq(ledgerEa.accountId, accountId), sideCond];
       if (basis === 'cash') {
@@ -1415,6 +1956,11 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         .select({ entry: ledger })
         .from(ledger)
         .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
+        .leftJoin(ledgerPayments, and(
+          eq(ledger.referenceType, 'payment'),
+          eq(ledger.referenceId, ledgerPayments.id),
+        ))
+        .leftJoin(optionsLedgerPaymentType, eq(ledgerPayments.paymentType, optionsLedgerPaymentType.id))
         .where(and(...whereConds))
         .orderBy(desc(ledger.date), desc(ledger.id))
         .limit(1000);
@@ -1469,6 +2015,10 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           service: "ledger-storage",
           entryId: entry.id,
         });
+        await emitLedgerEntryEvents(
+          [{ id: entry.id, eaId: entry.eaId, statementYmd: entry.statementYmd }],
+          "created",
+        );
         return entry;
       } catch (error) {
         logger.error("Failed to insert ledger entry", {
@@ -1479,6 +2029,80 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         });
         throw error;
       }
+    },
+
+    async bulkCreate(entries: InsertLedger[]): Promise<Ledger[]> {
+      if (entries.length === 0) return [];
+      const now = new Date();
+      const values: Array<typeof ledger.$inferInsert> = entries.map((e) => {
+        const resolvedDate =
+          e.date instanceof Date ? e.date : e.date ? new Date(e.date) : now;
+        const statementYmd = e.statementYmd ?? dateToYmd(resolvedDate);
+        return { ...e, date: resolvedDate, statementYmd };
+      });
+      const client = getClient();
+      const keys = values
+        .map((value) => value.chargePluginKey)
+        .filter((key): key is string => Boolean(key));
+      const beforeRows = keys.length > 0
+        ? await client
+            .select({
+              id: ledger.id,
+              chargePlugin: ledger.chargePlugin,
+              chargePluginKey: ledger.chargePluginKey,
+              eaId: ledger.eaId,
+              statementYmd: ledger.statementYmd,
+            })
+            .from(ledger)
+            .where(inArray(ledger.chargePluginKey, keys))
+        : [];
+      const beforeByKey = new Map(
+        beforeRows.map((row) => [
+          `${row.chargePlugin}::${row.chargePluginKey}`,
+          row,
+        ]),
+      );
+      const inserted = await client
+        .insert(ledger)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [ledger.chargePlugin, ledger.chargePluginKey],
+          set: {
+            amount: sqlRaw`excluded.amount`,
+            chargePluginConfigId: sqlRaw`excluded.charge_plugin_config_id`,
+            eaId: sqlRaw`excluded.ea_id`,
+            memo: sqlRaw`excluded.memo`,
+            data: sqlRaw`excluded.data`,
+            date: sqlRaw`excluded.date`,
+            referenceType: sqlRaw`excluded.reference_type`,
+            referenceId: sqlRaw`excluded.reference_id`,
+            statementYmd: sqlRaw`excluded.statement_ymd`,
+          },
+        })
+        .returning();
+      if (inserted.length > 0) {
+        const created: Array<{ id: string; eaId: string; statementYmd: string | null }> = [];
+        const updated: Array<{ id: string; eaId: string; statementYmd: string | null }> = [];
+        for (const entry of inserted) {
+          const before = beforeByKey.get(
+            `${entry.chargePlugin}::${entry.chargePluginKey}`,
+          );
+          if (!before) {
+            created.push(entry);
+            continue;
+          }
+          updated.push(entry);
+          if (
+            before.eaId !== entry.eaId ||
+            before.statementYmd !== entry.statementYmd
+          ) {
+            updated.push(before);
+          }
+        }
+        await emitLedgerEntryEvents(created, "created");
+        await emitLedgerEntryEvents(updated, "updated");
+      }
+      return inserted;
     },
 
     async update(id: string, entryUpdate: Partial<InsertLedger>): Promise<Ledger | undefined> {
@@ -1493,31 +2117,67 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             : new Date(date);
       }
       const client = getClient();
+      // Read the pre-update row so a statement-month move emits BOTH the old
+      // and the new month (listeners rescan every affected period).
+      const [before] = await client.select({
+        id: ledger.id,
+        eaId: ledger.eaId,
+        statementYmd: ledger.statementYmd,
+      }).from(ledger).where(eq(ledger.id, id));
       const [entry] = await client.update(ledger)
         .set(safeUpdate)
         .where(eq(ledger.id, id))
         .returning();
+      if (entry) {
+        const rows = [{ id: entry.id, eaId: entry.eaId, statementYmd: entry.statementYmd }];
+        if (
+          before &&
+          (before.eaId !== entry.eaId || before.statementYmd !== entry.statementYmd)
+        ) {
+          rows.push(before);
+        }
+        await emitLedgerEntryEvents(rows, "updated");
+      }
       return entry || undefined;
     },
 
     async delete(id: string): Promise<boolean> {
+      // Synthetic ids (created by the collector for pending entries) start with
+      // "pending::". Cancel the queued transaction instead of touching the DB.
+      if (id.startsWith('pending::')) {
+        const { requestContext: rc } = await import("../middleware/request-context");
+        const cancelled = rc.getStore()?.chargeTransactionSink?.cancelBySyntheticId(id) ?? false;
+        return cancelled;
+      }
       const client = getClient();
-      const result = await client.delete(ledger)
-        .where(eq(ledger.id, id));
-      return result.rowCount ? result.rowCount > 0 : false;
+      const deleted = await client.delete(ledger)
+        .where(eq(ledger.id, id))
+        .returning({ id: ledger.id, eaId: ledger.eaId, statementYmd: ledger.statementYmd });
+      await emitLedgerEntryEvents(deleted, "deleted");
+      return deleted.length > 0;
     },
 
     async deleteByReference(referenceType: string, referenceId: string): Promise<number> {
       const client = getClient();
-      const result = await client.delete(ledger)
+      const deleted = await client.delete(ledger)
         .where(and(
           eq(ledger.referenceType, referenceType),
           eq(ledger.referenceId, referenceId)
-        ));
-      return result.rowCount || 0;
+        ))
+        .returning({ id: ledger.id, eaId: ledger.eaId, statementYmd: ledger.statementYmd });
+      await emitLedgerEntryEvents(deleted, "deleted");
+      return deleted.length;
     },
 
     async getByChargePluginKey(chargePlugin: string, chargePluginKey: string): Promise<Ledger | undefined> {
+      // When a charge-batch collector is active, check pending transactions
+      // first. A pending entry is returned as a synthetic Ledger record so the
+      // plugin's delete-path logic (which relies on finding an existing entry
+      // here) can cancel the pending create rather than leaving it orphaned.
+      const { requestContext: rc } = await import("../middleware/request-context");
+      const pending = rc.getStore()?.chargeTransactionSink?.getPendingAsEntry(chargePlugin, chargePluginKey);
+      if (pending) return pending as unknown as Ledger;
+
       const client = getClient();
       const [entry] = await client.select()
         .from(ledger)
@@ -1530,13 +2190,111 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
     },
 
     async getByReferenceAndConfig(referenceId: string, chargePluginConfigId: string): Promise<Ledger[]> {
+      // Merge DB results with any pending synthetic entries from the collector
+      // so that when the plugin's delete loop calls this method it finds entries
+      // that were queued but not yet written to the DB.
+      const { requestContext: rc } = await import("../middleware/request-context");
+      const pendingEntries = rc.getStore()?.chargeTransactionSink?.getPendingByReference(
+        referenceId,
+        chargePluginConfigId,
+      ) ?? [];
+
       const client = getClient();
-      return await client.select()
+      const dbEntries = await client.select()
         .from(ledger)
         .where(and(
           eq(ledger.referenceId, referenceId),
           eq(ledger.chargePluginConfigId, chargePluginConfigId)
         ));
+
+      // Merge: DB entries first, then any pending synthetics not already in DB.
+      const dbKeys = new Set(dbEntries.map(e => e.chargePluginKey));
+      const merged: Ledger[] = [...dbEntries];
+      for (const p of pendingEntries) {
+        if (!dbKeys.has(p.chargePluginKey)) {
+          merged.push(p as unknown as Ledger);
+        }
+      }
+      return merged;
+    },
+
+    async getByReferencesAndConfig(referenceIds: string[], chargePluginConfigId: string): Promise<Ledger[]> {
+      const uniqueReferenceIds = Array.from(new Set(referenceIds));
+      if (uniqueReferenceIds.length === 0) return [];
+
+      const client = getClient();
+      const dbEntries: Ledger[] = [];
+      // Keep well below PostgreSQL's bind-parameter ceiling. This remains a
+      // bounded bulk query per chunk rather than degrading to one query per
+      // reference/worker.
+      const referenceChunkSize = 5_000;
+      for (let start = 0; start < uniqueReferenceIds.length; start += referenceChunkSize) {
+        const chunk = uniqueReferenceIds.slice(start, start + referenceChunkSize);
+        dbEntries.push(...await client.select()
+          .from(ledger)
+          .where(and(
+            inArray(ledger.referenceId, chunk),
+            eq(ledger.chargePluginConfigId, chargePluginConfigId),
+          )));
+      }
+
+      // Match the collector-aware semantics of the single-reference loader
+      // without issuing a database query per reference.
+      const { requestContext: rc } = await import("../middleware/request-context");
+      const sink = rc.getStore()?.chargeTransactionSink;
+      if (!sink) return dbEntries;
+
+      const dbKeys = new Set(dbEntries.map((entry) => entry.chargePluginKey));
+      const pendingEntries: Ledger[] = [];
+      for (const referenceId of uniqueReferenceIds) {
+        for (const pending of sink.getPendingByReference(referenceId, chargePluginConfigId)) {
+          if (!dbKeys.has(pending.chargePluginKey)) {
+            pendingEntries.push(pending as unknown as Ledger);
+          }
+        }
+      }
+
+      // Grouping below restores DB-then-pending order for each reference.
+      const mergedByReference = new Map<string, Ledger[]>(
+        uniqueReferenceIds.map((referenceId) => [referenceId, []]),
+      );
+      for (const entry of [...dbEntries, ...pendingEntries]) {
+        if (entry.referenceId) mergedByReference.get(entry.referenceId)?.push(entry);
+      }
+      return uniqueReferenceIds.flatMap(
+        (referenceId) => mergedByReference.get(referenceId) ?? [],
+      );
+    },
+
+    async listByChargePluginAndConfig(
+      chargePlugin: string,
+      chargePluginConfigId: string,
+    ): Promise<Ledger[]> {
+      const client = getClient();
+      return client
+        .select()
+        .from(ledger)
+        .where(
+          and(
+            eq(ledger.chargePlugin, chargePlugin),
+            eq(ledger.chargePluginConfigId, chargePluginConfigId),
+          ),
+        )
+        .orderBy(asc(ledger.id));
+    },
+
+    async listReferenceIdsByConfigAndType(chargePluginConfigId: string, referenceType: string): Promise<string[]> {
+      const client = getClient();
+      const rows = await client
+        .selectDistinct({ referenceId: ledger.referenceId })
+        .from(ledger)
+        .where(and(
+          eq(ledger.chargePluginConfigId, chargePluginConfigId),
+          eq(ledger.referenceType, referenceType)
+        ));
+      return rows
+        .map((r) => r.referenceId)
+        .filter((id): id is string => !!id);
     },
 
     async getByFilter(filter: LedgerEntryFilter): Promise<Ledger[]> {
@@ -1566,12 +2324,14 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
 
     async deleteByChargePluginKey(chargePlugin: string, chargePluginKey: string): Promise<boolean> {
       const client = getClient();
-      const result = await client.delete(ledger)
+      const deleted = await client.delete(ledger)
         .where(and(
           eq(ledger.chargePlugin, chargePlugin),
           eq(ledger.chargePluginKey, chargePluginKey)
-        ));
-      return result.rowCount ? result.rowCount > 0 : false;
+        ))
+        .returning({ id: ledger.id, eaId: ledger.eaId, statementYmd: ledger.statementYmd });
+      await emitLedgerEntryEvents(deleted, "deleted");
+      return deleted.length > 0;
     },
 
     async deleteOrphansByChargePluginAndKnownKeys(
@@ -1594,8 +2354,10 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       if (knownKeys.size > 0) {
         conditions.push(notInArray(ledger.chargePluginKey, Array.from(knownKeys)));
       }
-      const result = await client.delete(ledger).where(and(...conditions));
-      return result.rowCount || 0;
+      const deleted = await client.delete(ledger).where(and(...conditions))
+        .returning({ id: ledger.id, eaId: ledger.eaId, statementYmd: ledger.statementYmd });
+      await emitLedgerEntryEvents(deleted, "deleted");
+      return deleted.length;
     },
 
     async findByAccountEntityDatePlugin(accountId: string, entityId: string, date: Date, chargePluginId: string, chargePluginConfigId?: string, amount?: string): Promise<Ledger | undefined> {
@@ -1645,7 +2407,7 @@ interface SectionSubtotals {
   paymentsAppliedCents: bigint;
 }
 
-function classifyEntriesForPeriod(
+export function classifyEntriesForPeriod(
   monthEntryIds: Set<string>,
   allEntries: { id: string; amount: string; date: Date | null; statementYmd: string | null; referenceType: string | null; referenceId: string | null }[],
   paymentInfoMap: Map<string, PaymentInfo>,
@@ -1662,20 +2424,27 @@ function classifyEntriesForPeriod(
 
     if (entry.referenceType === 'payment' && entry.referenceId) {
       const payInfo = paymentInfoMap.get(entry.referenceId);
-      if (payInfo?.category !== 'adjustment') {
+      const amountCents = toCents(entry.amount);
+      if (payInfo?.category !== 'adjustment' && amountCents > 0) {
+        // Positive payment-backed ledger entries are charges, not payments.
+        chargesCents += amountCents;
+      } else if (payInfo?.category !== 'adjustment' && amountCents < 0) {
         const stmtYmd = entry.statementYmd;
         const stmtDate = stmtYmd && isValidYmd(stmtYmd) ? ymdToDateForPicker(stmtYmd) : null;
         const entryInPeriod = stmtDate &&
           stmtDate.getMonth() + 1 === month &&
           stmtDate.getFullYear() === year;
-        if (entryInPeriod) {
-          paymentsReceivedCents += toCents(entry.amount);
-        }
+        if (entryInPeriod) paymentsReceivedCents += amountCents;
       }
     } else {
       const amt = parseFloat(entry.amount);
       if (amt > 0) {
         chargesCents += toCents(entry.amount);
+      } else if (amt < 0) {
+        // Negative non-payment entries (e.g. migrated credits without a
+        // resolvable payment reference) surface as adjustments instead of
+        // silently dropping out of every bucket.
+        adjustmentsCents += toCents(entry.amount);
       }
     }
   }
@@ -1691,17 +2460,18 @@ function classifyEntriesForPeriod(
       const stmtMonth = stmtDate ? stmtDate.getMonth() + 1 : null;
       const stmtYear = stmtDate ? stmtDate.getFullYear() : null;
 
+      const amountCents = toCents(entry.amount);
       if (payInfo.category === 'adjustment' &&
           stmtMonth === month && stmtYear === year) {
         if (!sectionedIds.has(entry.id)) {
           sectionedIds.add(entry.id);
-          adjustmentsCents += toCents(entry.amount);
+          adjustmentsCents += amountCents;
         }
       } else if (payInfo.category !== 'adjustment' &&
-          stmtMonth === month && stmtYear === year) {
+          amountCents < 0 && stmtMonth === month && stmtYear === year) {
         if (!sectionedIds.has(entry.id)) {
           sectionedIds.add(entry.id);
-          paymentsAppliedCents += toCents(entry.amount);
+          paymentsAppliedCents += amountCents;
         }
       }
     }
@@ -1973,19 +2743,22 @@ function createLedgerInvoiceStorage(): LedgerInvoiceStorage {
             paymentStatementYear: stmtDate ? stmtDate.getFullYear() : null,
           };
 
-          if (payInfo?.category !== 'adjustment') {
+          const amountCents = toCents(entry.amount);
+          if (payInfo?.category !== 'adjustment' && amountCents > 0) {
+            // Positive payment-backed entries are billed charges.
+            charges.push(sectionEntry);
+          } else if (payInfo?.category !== 'adjustment' && amountCents < 0) {
             const entryInPeriod = stmtDate &&
               stmtDate.getMonth() + 1 === month &&
               stmtDate.getFullYear() === year;
-
-            if (entryInPeriod) {
-              paymentsReceived.push(sectionEntry);
-            }
+            if (entryInPeriod) paymentsReceived.push(sectionEntry);
           }
         } else {
           const amt = parseFloat(entry.amount);
           if (amt > 0) {
             charges.push({ ...entry, paymentTypeCategory: null, paymentStatementMonth: null, paymentStatementYear: null });
+          } else if (amt < 0) {
+            adjustments.push({ ...entry, paymentTypeCategory: null, paymentStatementMonth: null, paymentStatementYear: null });
           }
         }
       }
@@ -2013,6 +2786,7 @@ function createLedgerInvoiceStorage(): LedgerInvoiceStorage {
               });
             }
           } else if (payInfo.category !== 'adjustment' &&
+              toCents(entry.amount) < 0 &&
               stmtMonth === month && stmtYear === year) {
             if (!sectionedEntryIds.has(entry.id)) {
               sectionedEntryIds.add(entry.id);
@@ -2105,7 +2879,13 @@ export function createLedgerPaymentBatchStorage(): LedgerPaymentBatchStorage {
     async delete(id: string): Promise<boolean> {
       const client = getClient();
       const result = await client.delete(ledgerPaymentBatches).where(eq(ledgerPaymentBatches.id, id));
-      return result.rowCount ? result.rowCount > 0 : false;
+      const deleted = result.rowCount ? result.rowCount > 0 : false;
+      if (deleted) {
+        onAfterCommit(() => {
+          void eventBus.emit(EventType.LEDGER_PAYMENT_BATCH_DELETE_AFTER, { batchId: id });
+        });
+      }
+      return deleted;
     },
   };
 }
@@ -2157,7 +2937,7 @@ export function createLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchA
         .orderBy(sqlRaw`${ledgerPayments.dateReceived} DESC NULLS LAST`);
 
       return rows.map((r) => ({
-        ...(r.payment as LedgerPayment),
+        ...publicPayment(r.payment),
         createdDate: r.createdDate,
         entityType: r.ea.entityType,
         entityId: r.ea.entityId,
@@ -2165,6 +2945,15 @@ export function createLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchA
         allocatedEntities: [],
         _assignmentId: r.assignmentId,
       }));
+    },
+
+    async getBatchIdsByPaymentId(paymentId: string): Promise<string[]> {
+      const client = getClient();
+      const rows = await client
+        .select({ batchId: ledgerPaymentBatchAssignments.batchId })
+        .from(ledgerPaymentBatchAssignments)
+        .where(eq(ledgerPaymentBatchAssignments.paymentId, paymentId));
+      return rows.map((row) => row.batchId);
     },
 
     async assignPayment(batchId: string, paymentId: string): Promise<AssignPaymentResult> {

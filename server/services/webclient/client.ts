@@ -62,15 +62,15 @@ export type WcRequestOptions<TValue> = WcTransportRequestOptions<TValue>;
  *   Refused when there is none and when there is more than one assignment.
  */
 export type WcVendorTarget =
-  | { configId: string; pluginId?: never }
-  | { pluginId: string; configId?: never }
+  | { configId: string; pluginId?: never; allowDisabled?: boolean }
+  | { pluginId: string; configId?: never; allowDisabled?: never }
   /**
    * Resolve the one enabled connection assigned to the requested operation.
    * This is deliberately operation-scoped: communication callers must not
    * select a provider for an entire medium when different providers expose
    * different operations.
    */
-  | { any: true; configId?: never; pluginId?: never };
+  | { any: true; configId?: never; pluginId?: never; allowDisabled?: never };
 
 /**
  * Ask a vendor plugin to do one of the things it declares: the framework

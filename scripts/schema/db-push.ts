@@ -46,6 +46,7 @@ import { resolve } from "node:path";
 import * as fullSchema from "../../shared/schema";
 import { getSchemaManagingComponents } from "../../shared/components";
 import { getAbsentComponentTables } from "../../server/services/component/ownership";
+import { resolveDatabaseUrl, describeDatabaseTarget } from "../../shared/database-url";
 import { getEnvironmentVariable, getRawProcessEnv } from "../../server/config/env-registry";
 
 const RUNTIME_SCHEMA_FILE = resolve(process.cwd(), ".drizzle-runtime-schema.ts");
@@ -324,10 +325,17 @@ async function main() {
     process.exit(2);
   }
 
-  const databaseUrl = getEnvironmentVariable("DATABASE_URL");
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL is not set");
-  }
+  // Same resolution rule as server/storage/db.ts and drizzle.config.ts: the
+  // shared resolver in shared/database-url.ts is the single source of truth;
+  // values come through the env registry so this script follows its policy.
+  const resolved = resolveDatabaseUrl({
+    EXTERNAL_DATABASE_URL: getEnvironmentVariable("EXTERNAL_DATABASE_URL"),
+    DATABASE_URL: getEnvironmentVariable("DATABASE_URL"),
+  });
+
+  // Guardrail banner: this tool can run DDL — show which database it resolved
+  // (hostname + path + source variable only; never the full URL/credentials).
+  console.log(`[db:push] Target database: ${describeDatabaseTarget(resolved)}`);
 
   cleanupRuntimeFiles();
 

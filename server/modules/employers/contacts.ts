@@ -2,9 +2,11 @@ import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { isUserEmailConflict } from "@shared/utils/user-email";
 import { storage } from "../../storage";
-import { insertContactSchema } from "@shared/schema";
+import { insertContactSchema, type InsertContact } from "@shared/schema";
 import { requireAccess } from "../../services/access-policy-evaluator";
 import { checkClerkConflict, provisionClerkAccount } from "../../services/clerk-provisioning";
+import { credentialUserInOkta, OktaCredentialingError} from "../../services/okta-credentialing";
+import { isOktaProviderActive } from "../../auth/okta-admin";
 import { z } from "zod";
 import { contactEmailInput } from "@shared/utils/contact-email";
 import { assertContactEmailChange, assertContactEmailDestination, assertContactEmailLink, respondContactEmailError } from "../../services/contact-email-access";
@@ -251,14 +253,15 @@ export function registerEmployerContactRoutes(
       const { employerId } = req.params;
       const parsed = insertContactSchema.extend({ 
         email: contactEmailInput.optional(),
-        contactTypeId: z.string().optional().nullable()
+        contactTypeId: z.string().optional().nullable(),
+        position: z.string().optional().nullable()
       }).safeParse(req.body);
       
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid contact data", errors: parsed.error.errors });
       }
 
-      const { contactTypeId, email: rawEmail, ...contactFields } = parsed.data;
+      const { contactTypeId, position, email: rawEmail, ...contactFields } = parsed.data;
       const email = rawEmail?.trim() || null;
 
       let contact;
@@ -282,12 +285,16 @@ export function registerEmployerContactRoutes(
         contactId: contact.id,
         employerId,
         contactTypeId: contactTypeId || null,
+        position: position ?? null,
       });
 
       res.status(201).json({ employerContact, contact, ...(linked ? { linked: true } : {}) });
     } catch (error: any) {
       if (respondContactEmailError(res, error)) return;
-      if (error?.message === "This contact is already linked to this employer") {
+      if (
+        error?.message === "This contact is already linked to this employer" ||
+        error?.message === "This contact is already linked to this employer with this contact type"
+      ) {
         return res.status(409).json({ message: error.message });
       }
       if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'contacts_email_unique') {
@@ -345,6 +352,7 @@ export function registerEmployerContactRoutes(
       // Validate and parse other fields
       const parsed = z.object({
         contactTypeId: z.string().uuid().nullable().optional(),
+        position: z.string().nullable().optional(),
         email: contactEmailInput.optional(),
       }).safeParse(req.body);
       
@@ -352,13 +360,15 @@ export function registerEmployerContactRoutes(
         return res.status(400).json({ message: "Invalid update data", errors: parsed.error.errors });
       }
       
-      // Handle contactTypeId updates - check this FIRST before email
-      if ("contactTypeId" in req.body) {
-        const updateData = {
-          contactTypeId: parsed.data.contactTypeId === null || parsed.data.contactTypeId === undefined 
-            ? null 
-            : parsed.data.contactTypeId,
-        };
+      // Handle contactTypeId/position updates - check this FIRST before email
+      if ("contactTypeId" in req.body || "position" in req.body) {
+        const updateData: { contactTypeId?: string | null; position?: string | null } = {};
+        if ("contactTypeId" in req.body) {
+          updateData.contactTypeId = parsed.data.contactTypeId ?? null;
+        }
+        if ("position" in req.body) {
+          updateData.position = parsed.data.position ?? null;
+        }
         
         const updated = await storage.employerContacts.update(id, updateData);
         
@@ -385,8 +395,11 @@ export function registerEmployerContactRoutes(
       }
       
       res.status(400).json({ message: "No valid update fields provided" });
-    } catch (error) {
+    } catch (error: any) {
       if (respondContactEmailError(res, error)) return;
+      if (error?.message === "This contact is already linked to this employer with this contact type") {
+        return res.status(409).json({ message: error.message });
+      }
       res.status(500).json({ message: "Failed to update employer contact" });
     }
   });
@@ -598,6 +611,52 @@ export function registerEmployerContactRoutes(
     }
   });
 
+  // POST /api/employer-contacts/:contactId/credential-okta - Admin-driven Okta credentialing
+  app.post("/api/employer-contacts/:contactId/credential-okta", requireAccess('employer.manage', getEmployerIdFromContactId), async (req, res) => {
+    try {
+      if (!isOktaProviderActive()) {
+        return res.status(400).json({
+          message: "Okta is not the active authentication provider for this tenant.",
+        });
+      }
+
+      const { contactId } = req.params;
+      const employerContact = await storage.employerContacts.get(contactId);
+      if (!employerContact) {
+        return res.status(404).json({ message: "Employer contact not found" });
+      }
+      const email = employerContact.contact.email?.trim();
+      if (!email) {
+        return res.status(400).json({
+          message: "Contact must have an email address before credentialing in Okta.",
+        });
+      }
+
+      const user = await storage.users.getUserByEmail(email);
+      if (!user) {
+        return res.status(400).json({
+          message: "Create the Sirius user account first, then credential it in Okta.",
+        });
+      }
+
+      const result = await credentialUserInOkta({
+        userId: user.id,
+        persona: "employer",
+        email,
+        firstName: user.firstName || employerContact.contact.given,
+        lastName: user.lastName || employerContact.contact.family,
+      });
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof OktaCredentialingError) {
+        return res.status(error.status).json({ message: error.message });
+      }
+      console.error("Error credentialing employer contact in Okta:", error);
+      res.status(500).json({ message: "Failed to credential user in Okta" });
+    }
+  });
+
   // GET /api/employer-contacts/:id/employers - Get all employers linked to this contact (staff only - cross-employer view)
   app.get("/api/employer-contacts/:id/employers", requireAuth, requireAccess('staff'), async (req, res) => {
     try {
@@ -620,6 +679,7 @@ export function registerEmployerContactRoutes(
       const parsed = z.object({
         employerId: z.string().uuid(),
         contactTypeId: z.string().uuid().nullable().optional(),
+        position: z.string().nullable().optional(),
       }).safeParse(req.body);
 
       if (!parsed.success) {
@@ -635,11 +695,12 @@ export function registerEmployerContactRoutes(
         contactId: employerContact.contactId,
         employerId: parsed.data.employerId,
         contactTypeId: parsed.data.contactTypeId || null,
+        position: parsed.data.position ?? null,
       });
 
       res.status(201).json(result);
     } catch (error: any) {
-      if (error.message === "This contact is already linked to this employer") {
+      if (error.message === "This contact is already linked to this employer with this contact type") {
         return res.status(409).json({ message: error.message });
       }
       res.status(500).json({ message: "Failed to link contact to employer" });

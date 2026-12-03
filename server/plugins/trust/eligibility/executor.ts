@@ -10,17 +10,27 @@ async function resolvePairAuthority(subscriberWorkerId: string, dependentWorkerI
     throw error;
   }
 }
+async function resolveRelationAuthority(relationId: string) {
+  try {
+    const [row] = await readTrustRelationships({ kind: "ids", ids: [relationId] });
+    return row;
+  } catch (error) {
+    if (error instanceof TrustRelationshipsUnavailableError) throw new EligibilityRelationshipError(error.message);
+    throw error;
+  }
+}
 import type {
   EligibilityContext,
   EligibilityResult,
   EligibilityRule,
   ScanType,
 } from "./types";
-import type { Worker, Contact, Employer, PluginConfig } from "@shared/schema";
+import type { Worker, Contact, Employer, PluginConfig, WorkerTrustElection } from "@shared/schema";
 import { trustBenefitEligibilityExemptions } from "@shared/schema";
 import { and, eq, gte, isNull, lte, or } from "drizzle-orm";
 import { storage } from "../../../storage/database";
 import { logger } from "../../../logger";
+import { isMaintenanceModeError } from "../../../services/maintenance-flag";
 import { getEnabledComponentIds } from "../../../modules/components";
 
 /**
@@ -64,6 +74,7 @@ export class EligibilityRelationshipError extends Error {
 }
 
 export interface EligibilityEvaluationInput {
+  election?: WorkerTrustElection | null;
   scanType: ScanType;
   /** Subscriber worker id (the URL worker on the test page). */
   workerId: string;
@@ -80,6 +91,8 @@ export interface EligibilityEvaluationInput {
    */
   relationship?: {
     dependentWorkerId: string;
+    /** Scan-selected source identity; standalone evaluations may omit it. */
+    relationId?: string;
   };
   /**
    * Optionally evaluate as if the subscriber's employer is this one
@@ -89,6 +102,13 @@ export interface EligibilityEvaluationInput {
    * the context employer is simply absent.
    */
   employerId?: string;
+  /**
+   * Optional authoritative this-month benefit set for the worker; see
+   * `EligibilityContext.presentBenefitIds`. Supplied by the benefits
+   * scan's fixed-point loop so linked-style plugins see same-run
+   * creates/deletes.
+   */
+  presentBenefitIds?: ReadonlySet<string>;
 }
 
 export interface BenefitEligibilityResult {
@@ -286,8 +306,13 @@ async function buildContextParts(
     );
   }
 
-  const row = await resolvePairAuthority(input.workerId, dependentWorkerId, asOfDate(asOfYear, asOfMonth));
-  if (!row) {
+  const asOf = asOfDate(asOfYear, asOfMonth);
+  const row = input.relationship.relationId
+    ? await resolveRelationAuthority(input.relationship.relationId)
+    : await resolvePairAuthority(input.workerId, dependentWorkerId, asOf);
+  const ymd = asOfYmd(asOfYear, asOfMonth);
+  if (!row || row.worker1 !== input.workerId || row.worker2 !== dependentWorkerId ||
+      !row.startYmd || row.startYmd > ymd || (row.endYmd && row.endYmd < ymd)) {
     throw new EligibilityRelationshipError(
       `No active relationship from worker ${input.workerId} to dependent ${dependentWorkerId} as of ${asOfYear}-${String(asOfMonth).padStart(2, "0")}`,
     );
@@ -373,10 +398,12 @@ export async function evaluateEligibilityRules(
     }
 
     const context: EligibilityContext = {
+      election: input.election,
       scanType: input.scanType,
       asOfMonth,
       asOfYear,
       benefitId: input.benefitId,
+      presentBenefitIds: input.presentBenefitIds,
       ...parts,
     };
 
@@ -388,6 +415,10 @@ export async function evaluateEligibilityRules(
         break;
       }
     } catch (error) {
+      // A maintenance refusal is not a verdict about the worker. Turning it
+      // into "ineligible" would let a scan run during maintenance record a
+      // loss of eligibility that nothing about the worker justifies.
+      if (isMaintenanceModeError(error)) throw error;
       logger.error(`Error evaluating eligibility plugin: ${rule.pluginKey}`, {
         service: 'eligibility-executor',
         error: error instanceof Error ? error.message : String(error),
@@ -474,10 +505,12 @@ export async function evaluateBenefitEligibility(
     }
 
     const context: EligibilityContext = {
+      election: input.election,
       scanType: input.scanType,
       asOfMonth,
       asOfYear,
       benefitId,
+      presentBenefitIds: input.presentBenefitIds,
       ...parts,
     };
 

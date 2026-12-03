@@ -58,17 +58,25 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
     configId: string,
     currencyLabel: string,
     paymentTypeName: string,
+    direction: "charge" | "credit",
     statementYmd?: string
   ): ExpectedEntry | null {
     if (paymentContext.status !== "cleared") {
       return null;
     }
+    // Upload-source payments (BAO ER report → EE allocation) are expanded
+    // into per-worker entries by the bao-er-report-to-ee-allocation plugin;
+    // no entity-level allocation entry should exist for them. Returning null
+    // here still lets the reconcile paths delete any stale entries.
+    if ((paymentContext.details as Record<string, unknown> | null | undefined)?.baoUploadSource) {
+      return null;
+    }
 
     const paymentAmount = parseFloat(paymentContext.amount);
-    const allocatedAmount = -paymentAmount;
+    const allocatedAmount = direction === "charge" ? paymentAmount : -paymentAmount;
     const transactionDate = paymentContext.dateReceived || paymentContext.dateCleared || new Date();
     
-    const description = `${currencyLabel} Payment: ${paymentTypeName}`;
+    const description = `${currencyLabel} ${direction === "charge" ? "Charge" : "Payment"}: ${paymentTypeName}`;
 
     const ymdSuffix = statementYmd ? `:${statementYmd}` : "";
     const keySuffix = paymentContext.allocationId
@@ -150,6 +158,9 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
 
       // Look up payment type and currency for description
       const paymentType = await unifiedOptionsStorage.get("ledger-payment-type", paymentContext.paymentTypeId);
+      if (!paymentType || !["charge", "credit"].includes(paymentType.direction)) {
+        throw new Error("Payment type has no valid ledger effect");
+      }
       const paymentTypeName = paymentType?.name || "Unknown";
       const currencyCode = paymentType?.currencyCode || "USD";
       const currency = getCurrency(currencyCode);
@@ -157,7 +168,7 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
 
       const resolvedStatementYmd = paymentContext.allocationStatementYmd || undefined;
 
-      const expectedEntry = this.computeExpectedEntry(paymentContext, config.id, currencyLabel, paymentTypeName, resolvedStatementYmd);
+      const expectedEntry = this.computeExpectedEntry(paymentContext, config.id, currencyLabel, paymentTypeName, paymentType.direction, resolvedStatementYmd);
 
       const notifications: LedgerNotification[] = [];
 
@@ -167,24 +178,18 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
         const matchingKey = `${config.id}:${paymentContext.paymentId}:${paymentContext.ledgerEaId}${resolvedStatementYmd ? `:${resolvedStatementYmd}` : ""}`;
         let existingEntry: Ledger | undefined;
 
-        if (matchingKey) {
-          const allEntries = await storage.ledger.entries.getByReferenceAndConfig(
-            paymentContext.paymentId,
-            config.id
-          );
-          existingEntry = allEntries.find(
-            e => e.chargePlugin === this.metadata.id && e.chargePluginKey === matchingKey
-          );
-        }
+        const allEntries = await storage.ledger.entries.getByReferenceAndConfig(
+          paymentContext.paymentId,
+          config.id
+        );
+        existingEntry = allEntries.find(
+          e => e.chargePlugin === this.metadata.id && e.chargePluginKey === matchingKey
+        );
 
         if (existingEntry) {
-          await storage.ledger.entries.delete(existingEntry.id);
-          logger.info("Deleted existing allocation entry for replacement", {
-            service: "charge-plugin-payment-simple-allocation",
-            paymentId: paymentContext.paymentId,
-            deletedEntryId: existingEntry.id,
-            chargePluginKey: matchingKey,
-          });
+          if (!expectedEntry) {
+            await storage.ledger.entries.delete(existingEntry.id);
+          }
         }
 
         if (!expectedEntry) {
@@ -224,7 +229,7 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
         notifications.push({
           type: actionType,
           amount: expectedEntry.amount,
-          description: `Ledger entry ${actionType}: -$${Math.abs(parseFloat(expectedEntry.amount)).toFixed(2)}`,
+           description: `Ledger entry ${actionType}: ${expectedEntry.amount}`,
         });
 
         return {
@@ -241,18 +246,10 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
       );
       const ourEntries = existingEntries.filter(e => e.chargePlugin === this.metadata.id);
 
-      for (const staleEntry of ourEntries) {
-        await storage.ledger.entries.delete(staleEntry.id);
-        logger.info("Deleted stale ledger entry", {
-          service: "charge-plugin-payment-simple-allocation",
-          paymentId: paymentContext.paymentId,
-          deletedEntryId: staleEntry.id,
-          previousAmount: staleEntry.amount,
-          previousKey: staleEntry.chargePluginKey,
-        });
-      }
-
       if (!expectedEntry) {
+        for (const staleEntry of ourEntries) {
+          await storage.ledger.entries.delete(staleEntry.id);
+        }
         if (ourEntries.length > 0) {
           const totalDeleted = ourEntries.reduce((sum, e) => sum + Math.abs(parseFloat(e.amount)), 0);
           notifications.push({
@@ -289,7 +286,7 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
         metadata: expectedEntry.metadata,
       };
 
-      const actionType = ourEntries.length > 0 ? "recreated" : "created";
+      const actionType = ourEntries.length > 0 ? "updated" : "created";
       logger.info(`${actionType} ledger entry for cleared payment`, {
         service: "charge-plugin-payment-simple-allocation",
         paymentId: paymentContext.paymentId,
@@ -301,8 +298,8 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
         type: ourEntries.length > 0 ? "updated" : "created",
         amount: expectedEntry.amount,
         description: ourEntries.length > 0
-          ? `Ledger entry updated: -$${Math.abs(parseFloat(expectedEntry.amount)).toFixed(2)}`
-          : `Ledger entry created: -$${Math.abs(parseFloat(expectedEntry.amount)).toFixed(2)}`,
+          ? `Ledger entry updated: ${expectedEntry.amount}`
+          : `Ledger entry created: ${expectedEntry.amount}`,
       });
 
       return {
@@ -414,16 +411,20 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
         dateCleared: payment.dateCleared,
         memo: payment.memo,
         paymentTypeId: payment.paymentType,
+        details: payment.details as Record<string, unknown> | null,
       };
 
       // Look up payment type and currency for description
       const verifyPaymentType = await unifiedOptionsStorage.get("ledger-payment-type", payment.paymentType);
+       if (!verifyPaymentType || !["charge", "credit"].includes(verifyPaymentType.direction)) {
+         throw new Error("Payment type has no valid ledger effect");
+       }
       const verifyPaymentTypeName = verifyPaymentType?.name || "Unknown";
       const verifyCurrencyCode = verifyPaymentType?.currencyCode || "USD";
       const verifyCurrency = getCurrency(verifyCurrencyCode);
       const verifyCurrencyLabel = verifyCurrency?.label || verifyCurrencyCode;
 
-      const expectedEntry = this.computeExpectedEntry(paymentContext, config.id, verifyCurrencyLabel, verifyPaymentTypeName);
+       const expectedEntry = this.computeExpectedEntry(paymentContext, config.id, verifyCurrencyLabel, verifyPaymentTypeName, verifyPaymentType.direction);
 
       if (!expectedEntry) {
         return {

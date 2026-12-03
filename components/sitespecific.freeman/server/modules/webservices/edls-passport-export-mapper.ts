@@ -88,7 +88,7 @@ export interface PassportExportAssignmentExtra {
 export interface PassportExportAssignment {
   worker_name: string;
   worker_ms: string | null;
-  worker_id: number | null;
+  worker_id: string;
   worker_empid: string | null;
   assignment_extra: PassportExportAssignmentExtra;
 }
@@ -190,6 +190,15 @@ function formatHourMinute(time: string | null): string | null {
 }
 
 function mapAssignment(assignment: EdlsPassportAssignment): PassportExportAssignment {
+  if (
+    assignment.workerSiriusId == null ||
+    !assignment.workerSiriusId.trim()
+  ) {
+    const name = [assignment.workerFamily, assignment.workerGiven].filter(Boolean).join(", ");
+    throw new Error(
+      `Passport export cannot be generated: worker "${name || assignment.id}" (${assignment.id}) has no Sirius ID.`,
+    );
+  }
   return {
     worker_name: [assignment.workerFamily ?? "", assignment.workerGiven ?? ""].join(", "),
     worker_ms: assignment.memberStatusCode,

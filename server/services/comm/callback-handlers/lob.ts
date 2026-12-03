@@ -1,7 +1,33 @@
 import type { Request } from 'express';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { CommStatusHandler, CommStatusUpdate } from './index';
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { freshTimestamp, verificationConfig, webhookSecret, type CallbackRequest } from "./verification";
+
+const MAILING_CONFIRMED_EVENTS = new Set([
+  'letter.mailed',
+  'letter.in_transit',
+  'letter.in_local_area',
+  'letter.processed_for_delivery',
+  'letter.delivered',
+  'letter.re-routed',
+  'letter.certified.mailed',
+  'letter.certified.in_transit',
+  'letter.certified.in_local_area',
+  'letter.certified.processed_for_delivery',
+  'letter.certified.delivered',
+  'letter.certified.re-routed',
+  'letter.certified.pickup_available',
+]);
+
+export function isLobMailingConfirmedEvent(providerStatus: string): boolean {
+  return MAILING_CONFIRMED_EVENTS.has(providerStatus);
+}
+
+function validDate(value: unknown): Date | undefined {
+  if (typeof value !== 'string') return undefined;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
 
 export class LobStatusHandler implements CommStatusHandler {
   readonly providerId = 'lob';
@@ -92,7 +118,7 @@ export class LobStatusHandler implements CommStatusHandler {
       providerStatus: eventTypeId || 'unknown',
       errorCode: undefined,
       errorMessage,
-      timestamp: date_modified ? new Date(date_modified) : new Date(),
+      timestamp: validDate(date_created) ?? validDate(date_modified) ?? new Date(),
       rawPayload: body,
     };
   }
@@ -101,4 +127,37 @@ export class LobStatusHandler implements CommStatusHandler {
     const body = req.body || {};
     return body.body?.id || body.reference_id;
   }
+}
+
+const LOB_STATUS_STAGE: Record<string, number> = {
+  sending: 0,
+  queued: 1,
+  sent: 2,
+  delivered: 3,
+  undelivered: 3,
+  failed: 3,
+};
+
+/**
+ * Lob callbacks can be duplicated or arrive out of order. Earlier lifecycle
+ * events may enrich provider details, but must not move the displayed status
+ * backward. Terminal outcomes are only replaced by a newer terminal event.
+ */
+export function resolveLobCallbackStatus(
+  currentStatus: string,
+  incomingStatus: CommStatusUpdate['status'],
+  currentTimestamp?: string,
+  incomingTimestamp?: Date,
+): string {
+  if (incomingStatus === 'unknown') return currentStatus;
+
+  const currentStage = LOB_STATUS_STAGE[currentStatus] ?? -1;
+  const incomingStage = LOB_STATUS_STAGE[incomingStatus] ?? -1;
+  if (incomingStage < currentStage) return currentStatus;
+  if (incomingStage > currentStage) return incomingStatus;
+  if (incomingStatus === currentStatus) return currentStatus;
+
+  const previousTime = currentTimestamp ? new Date(currentTimestamp).getTime() : Number.NEGATIVE_INFINITY;
+  const nextTime = incomingTimestamp?.getTime() ?? Number.POSITIVE_INFINITY;
+  return nextTime >= previousTime ? incomingStatus : currentStatus;
 }

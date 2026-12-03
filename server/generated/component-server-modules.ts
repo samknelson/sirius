@@ -66,6 +66,7 @@ import "./../../components/sitespecific.gbhet.legal/server/events";
 import "./../../components/sitespecific.gbhet.legal/server/dashboard";
 import "./../../components/sitespecific.gbhet.legal/server/plugins/wizards/plugins/gbhet-legal-workers";
 import "./../../components/sitespecific.gbhet.legal/server/plugins/wizards/plugins/report-gbhet-legal-compliance";
+import "./../../components/sitespecific.gbhet.legal/server/plugins/wizards/plugins/bao-monthly-hours";
 import "./../../components/sitespecific.gbhet.legal/server/plugins/event-notifier/plugins/gbhet-legal-upload-completion";
 import "./../../components/sitespecific.gbhet.legal/server/plugins/ledger/charge/plugins/gbhetLegalBenefit";
 import "./../../components/sitespecific.gbhet.legal/server/plugins/ledger/charge/plugins/gbhetLegalHourly";
@@ -97,4 +98,5 @@ import "./../../components/system.session_history/server/plugins/event-notifier/
 import "./../../components/system.session_history/server/plugins/system/data-retention/plugins/sessionHistory";
 import "./../../components/trust.providers.edi/server/plugins/wizards/plugins/trust-provider-edi";
 import "./../../components/trust.providers.edi/server/plugins/dashboard/plugins/edi-summary";
+import "./../../components/trust.providers.edi/server/plugins/wizards/plugins/report-trust-coverage-conflicts";
 export {};

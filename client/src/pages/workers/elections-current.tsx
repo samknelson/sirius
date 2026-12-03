@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "wouter";
 import { WorkerLayout, useWorkerLayout } from "@/components/layouts/WorkerLayout";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryClient } from "@/lib/queryClient";
+import { EnrollmentLaunchers } from "@/components/trust/EnrollmentLaunchers";
 import { ElectionFormDialog } from "@/components/trust/ElectionFormDialog";
 import { formatYmd } from "@shared/utils";
 import type { WorkerTrustElectionView } from "@shared/schema";
@@ -27,6 +28,17 @@ function ElectionsCurrentContent() {
     },
   });
 
+  const { data: rows = [], isLoading: isLatestElectionLoading } = useQuery<WorkerTrustElectionView[]>({
+    queryKey: ["/api/workers", worker.id, "trust-elections"],
+    queryFn: async () => {
+      const res = await fetch(`/api/workers/${worker.id}/trust-elections?sort=startDesc`);
+      if (!res.ok) throw new Error("Failed to load");
+      return res.json();
+    },
+  });
+  const latestElection = rows[0] ?? null;
+
+
   if (isLoading) {
     return (
       <Card>
@@ -43,16 +55,23 @@ function ElectionsCurrentContent() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <CardTitle>Current Trust Election</CardTitle>
+          <EnrollmentLaunchers workerId={worker.id} />
           {canEdit && (
-            <Button onClick={() => setIsModalOpen(true)} data-testid="button-create-election">
-              New Election
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => setIsModalOpen(true)}
+                disabled={isLatestElectionLoading}
+                data-testid="button-create-election"
+              >
+                New Election
+              </Button>
+            </div>
           )}
         </div>
         <CardDescription>
-          The worker's currently active trust election. Creating a new election will end-date this one automatically.
+          The worker's trust election whose coverage includes today. Creating a new election will end-date an open one automatically.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -97,7 +116,19 @@ function ElectionsCurrentContent() {
                 <dt className="text-muted-foreground">Relationships</dt>
                 <dd data-testid="text-current-relationships">
                   {current.relationships && current.relationships.length > 0
-                    ? current.relationships.map((r) => r.label).join(", ")
+                    ? current.relationships.map((relation, i) => (
+                        <span key={relation.id}>
+                          {i > 0 && ", "}
+                          {relation.coveredWorkerId ? (
+                            <Link
+                              href={`/workers/${relation.coveredWorkerId}`}
+                              className="text-primary underline-offset-2 hover:underline focus-visible:underline"
+                            >
+                              {relation.label}
+                            </Link>
+                          ) : relation.label}
+                        </span>
+                      ))
                     : "—"}
                 </dd>
               </div>
@@ -105,7 +136,7 @@ function ElectionsCurrentContent() {
           </div>
         ) : (
           <div className="text-center py-6 text-muted-foreground" data-testid="text-no-current-election">
-            No active election for this worker.
+            No current election for this worker.
           </div>
         )}
       </CardContent>
@@ -116,6 +147,7 @@ function ElectionsCurrentContent() {
           onOpenChange={setIsModalOpen}
           mode="create"
           workerId={worker.id}
+          createDefaults={latestElection}
           onSaved={() => {
             queryClient.invalidateQueries({ queryKey: ["/api/workers", worker.id, "trust-elections"] });
           }}

@@ -44,7 +44,7 @@ vi.mock("../../../server/services/trust-relationships", () => ({
 const worker: Worker = {
   id: "subscriber",
   contactId: "contact",
-  siriusId: 1,
+  siriusId: "1",
   ssn: null,
   bargainingUnitId: null,
 };

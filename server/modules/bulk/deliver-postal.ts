@@ -11,12 +11,22 @@ import {
 import type { TokenRootSeed } from "../../plugins/tokens/types";
 import { BULK_POSTAL_MERGE_ROOT_NAMES } from "./token-roots";
 import { parseTokenChain } from "@shared/tokens";
-import { mediumField, tokenCleanerFor } from "../../delivery/shape";
+import {
+  mediumField,
+  shapeRenderedValue,
+  prepareAuthoredValue,
+  tokenCleanerFor,
+} from "../../delivery/shape";
+import { recordBulkUndeliverable } from "./undeliverable";
 import { selectActivePostalAddress } from "./postal-address";
 import type { BulkMessagesPostal } from "../../../shared/schema/bulk/schema";
 
+// By key, never by position — see `deliver-email.ts`. Bulk postal
+// authors a canonical HTML body and an optional description. Legacy
+// vendor template/file records remain valid, but are mutually exclusive
+// with an authored body.
+const BODY_HTML_SPEC = mediumField("postal", "bodyHtml");
 const DESCRIPTION_SPEC = mediumField("postal", "description");
-const BODY_SPEC = mediumField("postal", "body");
 
 export async function resolvePostalAddress(storage: IStorage, contactId: string): Promise<PostalAddress | null> {
   const addresses = await storage.contacts.addresses.getContactPostalByContact(contactId);
@@ -26,6 +36,7 @@ export async function resolvePostalAddress(storage: IStorage, contactId: string)
   return {
     name: contact?.displayName || undefined,
     addressLine1: addr.street,
+    addressLine2: addr.street2 || undefined,
     city: addr.city,
     state: addr.state,
     zip: addr.postalCode,
@@ -71,14 +82,51 @@ export async function deliverPostal(
     country: postalContent.fromCountry || "US",
   } : undefined;
   const ctx = createTokenEvalContext(storage, contactId, { seeds });
+  // A mailing-list export carries no provider content: it prints addresses,
+  // not letters, so only provider sends need exactly one content source.
+  let renderedBody: string | undefined;
+  if (!offlineExport) {
+    const contentSources = [
+      postalContent.bodyHtml?.trim(),
+      postalContent.fileUrl?.trim(),
+      postalContent.templateId?.trim(),
+    ].filter(Boolean);
+    if (contentSources.length === 0) {
+      return { success: false, error: "No postal letter content configured for this message", errorCode: "NO_CONTENT" };
+    }
+    if (contentSources.length > 1) {
+      return {
+        success: false,
+        error: "Choose only one postal content source: a composed letter body, a file, or a Lob template.",
+        errorCode: "VALIDATION_ERROR",
+      };
+    }
+    renderedBody = postalContent.bodyHtml
+      ? shapeRenderedValue(
+          BODY_HTML_SPEC,
+          (
+            await renderTokens(prepareAuthoredValue(BODY_HTML_SPEC, postalContent.bodyHtml), ctx, {
+              strictUnknown: true,
+              clean: tokenCleanerFor(BODY_HTML_SPEC) ?? undefined,
+            })
+          ).output,
+        )
+      : undefined;
+    if (postalContent.bodyHtml && !renderedBody) {
+      return recordBulkUndeliverable("postal", messageId, contactId, ["bodyHtml"], tagIds);
+    }
+  }
   const description = postalContent.description || offlineExport?.fallbackDescription;
   const renderedDescription = description
-    ? (
-        await renderTokens(description, ctx, {
-          strictUnknown: true,
-          clean: tokenCleanerFor(DESCRIPTION_SPEC) ?? undefined,
-        })
-      ).output
+    ? shapeRenderedValue(
+        DESCRIPTION_SPEC,
+        (
+          await renderTokens(description, ctx, {
+            strictUnknown: true,
+            clean: tokenCleanerFor(DESCRIPTION_SPEC) ?? undefined,
+          })
+        ).output,
+      )
     : undefined;
   const baseMerge = (postalContent.mergeVariables as Record<string, string>) || {};
   // Expose the catalog tokens as Lob merge variables, keyed by their
@@ -97,18 +145,15 @@ export async function deliverPostal(
         : entry.defaultValue;
   }
   const mergedVariables = { ...tokenMerge, ...baseMerge };
-  const body = (postalContent.data as { body?: unknown } | null)?.body;
-  const renderedBody = typeof body === "string" && body.trim() && !offlineExport
-    ? (await renderTokens(body, ctx, {
-        strictUnknown: true, clean: tokenCleanerFor(BODY_SPEC) ?? undefined,
-      })).output : undefined;
   const result: SendPostalResult = await sendPostal({
     contactId,
     toAddress: addr,
     fromAddress,
     description: renderedDescription,
+    // sendPostal accepts a composed HTML body through `file`; it applies
+    // the shared sanitizer and canonical letter-page wrapper exactly once.
     file: renderedBody || postalContent.fileUrl || undefined,
-    templateId: renderedBody ? undefined : postalContent.templateId || undefined,
+    templateId: postalContent.templateId || undefined,
     mergeVariables: mergedVariables,
     mailType: postalContent.mailType === "usps_standard" ? "usps_standard" : "usps_first_class",
     color: postalContent.color || undefined,

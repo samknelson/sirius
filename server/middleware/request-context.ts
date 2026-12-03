@@ -34,6 +34,78 @@ export interface RequestContext {
    */
   suppressNotifications?: boolean;
   /**
+   * When true, WMB rows being written in this async scope originate from the
+   * benefits scan itself. The WMB auto-rescan listener checks this flag and
+   * skips enqueuing, so a scan's own creates/deletes never feed back into the
+   * scan queue (no self-amplifying loop). Set only via {@link withWmbScanWrites}
+   * around the scan's execution phase.
+   */
+  wmbScanWrite?: boolean;
+  /**
+   * A bounded per-worker scan transaction's role-history invalidations. WMB
+   * storage adds affected receiver/grantor ids here and the scan flushes them
+   * once before that source transaction commits.
+   */
+  wmbBenefitRoleHistoryWorkerIds?: Set<string>;
+  /** Per-transaction relationship lookup cache paired with the collector. */
+  wmbBenefitRoleHistoryGrantors?: Map<string, string | null>;
+  /**
+   * When true, the charge-plugin executor refuses to run any charge plugin
+   * within this async scope (it logs and returns an empty result instead).
+   * This is the S1→S2 migration mode: bulk loaders (e.g. the T20 hours
+   * loader) write core rows through storage, and those writes must NOT
+   * generate new ledger charges — historical ledger state arrives via its own
+   * loader, so re-running hour-driven plugins would double-bill. Set only via
+   * {@link withChargePluginsSuppressed}; there is deliberately no HTTP header
+   * for this (it is a loader/operator concern, never a client opt-in).
+   */
+  suppressChargePlugins?: boolean;
+  /**
+   * Per-run cache for charge plugin configs, keyed by `${pluginId}|${employerId??''}`.
+   * Populated lazily by the charge executor to avoid repeated identical DB
+   * searches across rows in a single bulk upload or batch job — configs are
+   * invariant within a request / processing run. Absent outside
+   * {@link withChargeConfigCache} scopes; when absent the executor fetches
+   * normally. Never write to this outside the executor.
+   */
+  chargeConfigCache?: Map<string, any[]>;
+  /**
+   * Per-run cache for ledger entity-account (EA) records, keyed by
+   * `${entityType}:${entityId}:${accountId}`. Populated by
+   * `getOrCreateEaCached` in the charge EA-cache helper. Eliminates the
+   * redundant `getOrCreate` DB calls that both the charge plugin (to compute
+   * the `chargePluginKey`) and the executor (to resolve the `eaId` for the
+   * INSERT) issue for every row — within one upload the EA is always the same.
+   * Absent outside {@link withChargeBatchCollector} scopes.
+   */
+  ledgerEaCache?: Map<string, { id: string }>;
+  /**
+   * When set, the charge executor pushes `LedgerTransaction` objects here
+   * instead of writing them immediately to the DB. The sink's `flush()`
+   * method runs inside the same `requestContext.run` scope (so the EA cache
+   * is still live), bulk-inserting accumulated entries in one statement.
+   *
+   * The extended interface also supports collector-aware storage reads so that
+   * the plugin's own delete/adjustment logic (which calls `getByChargePluginKey`
+   * and `getByReferenceAndConfig`) can see pending entries as if they were in
+   * the DB — allowing the plugin to correctly cancel pending creates when an
+   * hours row is deleted or a later duplicate row changes the billing outcome.
+   * `cancelBySyntheticId` is called by the patched `delete(id)` when it
+   * detects a synthetic-id prefix.
+   *
+   * Absent outside {@link withChargeBatchCollector} scopes; executor falls back
+   * to the normal per-row write path when absent.
+   */
+  chargeTransactionSink?: {
+    push(transaction: unknown): void;
+    /** Returns a synthetic Ledger-like record for a pending transaction, or `undefined`. */
+    getPendingAsEntry(chargePlugin: string, chargePluginKey: string): { id: string; amount: string; chargePlugin: string; chargePluginKey: string; chargePluginConfigId: string | null; eaId: null; referenceType: string | null; referenceId: string | null; date: null; memo: string | null; data: unknown; statementYmd: string } | undefined;
+    /** Returns all pending synthetic entries matching a referenceId + configId. */
+    getPendingByReference(referenceId: string, chargePluginConfigId: string): Array<{ id: string; amount: string; chargePlugin: string; chargePluginKey: string; chargePluginConfigId: string | null; eaId: null; referenceType: string | null; referenceId: string | null; date: null; memo: string | null; data: unknown; statementYmd: string }>;
+    /** Cancel a pending entry by its synthetic id. Returns `true` if found. */
+    cancelBySyntheticId(id: string): boolean;
+  };
+  /**
    * When true, storage mutations inside this async scope are writes the
    * framework performs on its own behalf — a boot-time backfill, a self-heal,
    * seeding a row nobody asked for — rather than something a person did. Set
@@ -89,6 +161,92 @@ export function withNotificationsSuppressed<T>(fn: () => Promise<T>): Promise<T>
   const current = requestContext.getStore();
   const next: RequestContext = { ...(current ?? {}), suppressNotifications: true };
   return requestContext.run(next, fn);
+}
+
+/**
+ * Whether charge-plugin execution is suppressed for this async scope
+ * (migration mode). Read by the charge-plugin executor. Returns false when
+ * there is no ambient context (normal requests, crons), preserving the
+ * charge-normally default.
+ */
+export function areChargePluginsSuppressed(): boolean {
+  return requestContext.getStore()?.suppressChargePlugins === true;
+}
+
+/**
+ * Run `fn` in a nested request context with charge-plugin execution turned
+ * OFF (migration mode). Any storage writes inside `fn` that would normally
+ * trigger charge plugins (e.g. worker_hours upserts firing HOURS_SAVED into
+ * the executor) produce no ledger transactions; every other listener (events,
+ * audit, cache invalidation) runs normally. Suppression applies only for the
+ * duration of `fn`; the surrounding context is restored automatically on
+ * return, so the flag can never be accidentally left on.
+ */
+export function withChargePluginsSuppressed<T>(fn: () => Promise<T>): Promise<T> {
+  const current = requestContext.getStore();
+  const next: RequestContext = { ...(current ?? {}), suppressChargePlugins: true };
+  return requestContext.run(next, fn);
+}
+
+/**
+ * Whether the current async scope is executing benefits-scan writes. Read by
+ * the WMB auto-rescan listener to ignore WMB_SAVED events produced by the scan
+ * itself. Returns false when there is no ambient context (normal requests,
+ * crons), so manual admin edits enqueue normally.
+ */
+export function isWmbScanWrite(): boolean {
+  return requestContext.getStore()?.wmbScanWrite === true;
+}
+
+/**
+ * Run `fn` in a nested request context that carries a fresh charge-plugin
+ * config cache. The charge executor populates the cache on the first lookup
+ * for each (pluginId, employerId) pair and reuses it for subsequent rows,
+ * eliminating the repeated `pluginConfigs.search` calls that a bulk upload
+ * fires once per row. Configs are invariant within a single processing run,
+ * so caching them for the lifetime of `fn` produces identical ledger output.
+ * The cache is discarded when `fn` returns; the surrounding context is
+ * restored automatically.
+ */
+export function withChargeConfigCache<T>(fn: () => Promise<T>): Promise<T> {
+  const current = requestContext.getStore();
+  const next: RequestContext = { ...(current ?? {}), chargeConfigCache: new Map() };
+  return requestContext.run(next, fn);
+}
+
+/**
+ * Run `fn` in a nested request context marked as benefits-scan writes. Any
+ * WMB_SAVED events emitted inside `fn` are ignored by the WMB auto-rescan
+ * listener (loop guard); every other listener (charges, audit) runs normally.
+ * The surrounding context is restored automatically on return.
+ */
+export function withWmbScanWrites<T>(fn: () => Promise<T>): Promise<T> {
+  const current = requestContext.getStore();
+  const next: RequestContext = { ...(current ?? {}), wmbScanWrite: true };
+  return requestContext.run(next, fn);
+}
+
+/**
+ * Coalesce role-history invalidations within one bounded source transaction.
+ * The caller supplies the storage flush so this context module never performs
+ * database work itself. A throw skips the flush and lets the surrounding
+ * transaction roll back both source changes and any prior marker writes.
+ */
+export async function withWmbBenefitRoleHistoryInvalidationBatch<T>(
+  flush: (workerIds: string[]) => Promise<void>,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const current = requestContext.getStore();
+  const next: RequestContext = {
+    ...(current ?? {}),
+    wmbBenefitRoleHistoryWorkerIds: new Set<string>(),
+    wmbBenefitRoleHistoryGrantors: new Map<string, string | null>(),
+  };
+  return requestContext.run(next, async () => {
+    const result = await fn();
+    await flush(Array.from(next.wmbBenefitRoleHistoryWorkerIds!));
+    return result;
+  });
 }
 
 /**

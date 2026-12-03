@@ -2,6 +2,17 @@
   "readOnlyFlagExemptFiles": [
     "server/plugins/trust/provider-edi/base.ts",
     "server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet.ts",
-    "server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser.ts"
-  ]
+    "server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser.ts",
+    "server/plugins/trust/provider-edi/coverage-conflict-list.ts",
+    "server/plugins/trust/provider-edi/coverage-database-error.ts",
+    "server/plugins/trust/provider-edi/coverage-evidence.ts",
+    "server/plugins/trust/provider-edi/coverage-readiness.ts",
+    "server/plugins/trust/provider-edi/coverage-starts.ts",
+    "server/plugins/trust/provider-edi/maintained-coverage.ts",
+    "server/plugins/trust/provider-edi/plugins/sitespecific-smf-shared.ts",
+    "server/plugins/trust/provider-edi/termination-population.ts"
+  ],
+  "storageEncapsulationBaseline": {
+    "server/services/coverage-spans/source-readiness.ts": "BAO merge: coverage-source readiness probe builds its sql`` check outside storage; move into the EDI storage module during BAO extraction"
+  }
 }

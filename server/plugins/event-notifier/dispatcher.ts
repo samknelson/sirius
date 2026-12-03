@@ -267,11 +267,16 @@ async function deliver(
       const chosen = active.find((a) => a.isPrimary) ?? active[0];
       if (!chosen) return NOT_SENT;
       if (!(await passesNotificationFlood(medium, recipient.contactId, pluginId))) return NOT_SENT;
+      // The envelope needs an addressee: the provider rejects a letter with
+      // no recipient name, and the address rows carry none.
+      const contact = await storage.contacts.getContact(recipient.contactId);
       const { sendPostal } = await import("../../services/comm/senders/postal");
       const result = await sendPostal({
         contactId: recipient.contactId,
         toAddress: {
+          name: contact?.displayName ?? undefined,
           addressLine1: chosen.street,
+          addressLine2: chosen.street2 || undefined,
           city: chosen.city,
           state: chosen.state,
           zip: chosen.postalCode,
@@ -286,6 +291,21 @@ async function deliver(
         sendKey: content.sendKey,
       });
       if (result.alreadySent) return NOT_SENT;
+      // The postal sender refuses BEFORE its claim insert when the site cannot
+      // mail at all (provider without postal support, no return address, an
+      // address the provider rejects): no comm exists, so nothing downstream
+      // (the notifier's comm hook, the flash tally) can show the letter was
+      // lost. Say so here, or a misconfigured site drops legal notices silently.
+      if (!result.success && !result.comm) {
+        logger.warn("Event-notifier postal send refused before a record was made", {
+          service: SERVICE,
+          pluginId,
+          contactId: recipient.contactId,
+          errorCode: result.errorCode,
+          error: result.error,
+        });
+        return NOT_SENT;
+      }
       return { sent: true, comm: result.comm };
     }
   } catch (error) {
@@ -432,11 +452,19 @@ async function dispatchForConfig(
   const active = mediaSelection.filter((m) => supported.has(m));
   if (active.length === 0) return;
 
-  const resolved = plugin.staffNotification
-    ? await resolveStaffRecipients(staffRecipientUserIds(configData), plugin.id)
-    : plugin.getRecipients
-      ? await plugin.getRecipients(ctx, configData)
-      : [];
+  let resolved: NotifierRecipient[];
+  if (plugin.staffNotification) {
+    // Configured ids, optionally reshaped by the plugin (merging event-derived
+    // users such as a committed current assignee, deduplicated). Staff/admin
+    // eligibility is still enforced inside resolveStaffRecipients either way.
+    const configuredIds = staffRecipientUserIds(configData);
+    const finalIds = plugin.resolveStaffRecipientUserIds
+      ? await plugin.resolveStaffRecipientUserIds(ctx, configData, configuredIds)
+      : configuredIds;
+    resolved = await resolveStaffRecipients(Array.from(new Set(finalIds)), plugin.id);
+  } else {
+    resolved = plugin.getRecipients ? await plugin.getRecipients(ctx, configData) : [];
+  }
   if (resolved.length === 0) return;
 
   // Self-notification suppression: when the user who triggered this event is
@@ -450,7 +478,21 @@ async function dispatchForConfig(
   // operator. `actingUserId` still drives the flash summary below either way;
   // only `suppressionUserId` (nulled for opted-in plugins) drops self-recipients.
   const actingUserId = getRequestContext()?.userId;
-  const suppressionUserId = plugin.notifySelf ? undefined : actingUserId;
+  // Per-config suppression choice, when the plugin declares one: it replaces
+  // the plugin-level `notifySelf` default and may carry the committed write's
+  // effective actor (more reliable than the ambient request context for
+  // deferred deliveries; masquerade-aware because the write captured the
+  // effective user).
+  let suppress = !plugin.notifySelf;
+  let suppressionMatchId = actingUserId;
+  if (plugin.actorSuppression) {
+    const choice = plugin.actorSuppression(ctx, configData);
+    suppress = choice.suppress;
+    if (typeof choice.actorUserId === "string" && choice.actorUserId) {
+      suppressionMatchId = choice.actorUserId;
+    }
+  }
+  const suppressionUserId = suppress ? suppressionMatchId : undefined;
   const recipients = suppressionUserId
     ? resolved.filter((r) => {
         const isSelf = r.userId === suppressionUserId;
@@ -558,6 +600,17 @@ async function dispatchForConfig(
             tagIds,
             sendKey: plugin.getSendKey?.(ctx, recipient, medium),
           });
+        }
+        // A token-templated notifier never sees the composed message, so
+        // its send-once key is asked for separately. The sender's claim
+        // insert is the durable at-most-once boundary: a failed attempt
+        // stays recorded and a replayed event cannot send the same thing
+        // again.
+        if (content && plugin.tokenTemplates.sendKey) {
+          const sendKey = plugin.tokenTemplates.sendKey(ctx, medium, recipient, configData);
+          if (typeof sendKey === "string" && sendKey.trim() !== "") {
+            content = { ...content, sendKey: sendKey.trim() };
+          }
         }
       } else if (plugin.getMessage) {
         content = await plugin.getMessage(medium, recipient, ctx, configData);

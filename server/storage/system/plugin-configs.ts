@@ -2,7 +2,7 @@ import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
 import { componentPluginConfigSubsidiaries } from "../../generated/component-storage";
 import type { ComponentPluginConfigSubsidiaryRows, ComponentSubsidiarySearchParams } from "./plugin-configs-subsidiary";
-import { getClient, onAfterCommit } from '../transaction-context';
+import { getClient, isInTransaction, onAfterCommit, runInTransaction } from '../transaction-context';
 import { defineLoggingConfig } from "../middleware/logging";
 import {
   pluginConfigs,
@@ -18,7 +18,7 @@ import {
   type PluginConfigCron,
   type PluginConfigFlood,
 } from "@shared/schema";
-import { eq, and, type SQL } from "drizzle-orm";
+import { eq, and, sql, type SQL } from "drizzle-orm";
 // Import the cycle-safe `_core` submodule directly (NOT the `_core/index.ts`
 // barrel, which re-exports the singleton seeder that imports storage).
 import { isSingletonPluginType } from "../../plugins/_core/kinds";
@@ -168,6 +168,32 @@ export interface PluginConfigStorage {
   update(id: string, config: Partial<InsertPluginConfig>): Promise<PluginConfig | undefined>;
   delete(id: string): Promise<boolean>;
 
+  // --- Bulk write (transactional) ---------------------------------------
+  /**
+   * Create many base configs, each with an optional subsidiary row, in a
+   * single transaction. Either every row is committed or none are. `type`
+   * selects the subsidiary namespace for the `subsidiary` payloads. Used by
+   * the bulk-create route to fan one plugin+settings across many
+   * benefit × phase combinations atomically.
+   */
+  bulkCreateWithSubsidiary(
+    type: string,
+    rows: Array<{
+      base: InsertPluginConfig;
+      subsidiary?: ({ id?: string } & Record<string, unknown>) | null;
+    }>,
+  ): Promise<PluginConfig[]>;
+
+  /**
+   * Apply a partial base-config patch to many configs in a single
+   * transaction. Either every update is committed or none are. Used by the
+   * bulk apply-settings route to push one settings change across a
+   * multi-selection of existing configs.
+   */
+  bulkUpdate(
+    updates: Array<{ id: string; patch: Partial<InsertPluginConfig> }>,
+  ): Promise<PluginConfig[]>;
+
   // --- Subsidiary access (1:1 by base id) --------------------------------
   /**
    * Generic subsidiary upsert dispatcher — routes a `{ id, ...cols }` row to
@@ -184,6 +210,17 @@ export interface PluginConfigStorage {
   // --- Composed read + generic search ------------------------------------
   getWithSubsidiary(id: string): Promise<PluginConfigWithSubsidiary | undefined>;
   search(type: string, params?: PluginConfigSearchParams): Promise<PluginConfigWithSubsidiary[]>;
+
+  // --- Concurrency guard ---------------------------------------------------
+  /**
+   * Serialize concurrent config writers on a logical key via a Postgres
+   * transaction-scoped advisory lock (`pg_advisory_xact_lock`). Must be
+   * called inside `runInTransaction`; the lock is released automatically at
+   * commit/rollback. Used by the trust-eligibility phase-conflict guard so a
+   * "search then write" check re-run inside the transaction cannot race a
+   * simultaneous writer into creating duplicate benefit × phase configs.
+   */
+  acquireWriteLock(key: string): Promise<void>;
 }
 
 /** How one configuration is named where a person reads the log. */
@@ -421,6 +458,54 @@ export function createPluginConfigStorage(): PluginConfigStorage {
       return deleted;
     },
 
+    // --- Bulk write (transactional) -------------------------------------
+    async bulkCreateWithSubsidiary(
+      type: string,
+      rows: Array<{
+        base: InsertPluginConfig;
+        subsidiary?: ({ id?: string } & Record<string, unknown>) | null;
+      }>,
+    ): Promise<PluginConfig[]> {
+      if (rows.length === 0) return [];
+      const ns = subsidiaries[type];
+      return runInTransaction(async () => {
+        const client = getClient();
+        const created: PluginConfig[] = [];
+        for (const { base, subsidiary } of rows) {
+          validate.validateOrThrow(base);
+          const [row] = await client.insert(pluginConfigs).values(base).returning();
+          if (subsidiary && ns) {
+            await ns.upsert({ ...subsidiary, id: row.id });
+          }
+          emitConfigSaved(row.pluginKind, row.id, "create");
+          created.push(row);
+        }
+        return created;
+      });
+    },
+
+    async bulkUpdate(
+      updates: Array<{ id: string; patch: Partial<InsertPluginConfig> }>,
+    ): Promise<PluginConfig[]> {
+      if (updates.length === 0) return [];
+      return runInTransaction(async () => {
+        const client = getClient();
+        const updated: PluginConfig[] = [];
+        for (const { id, patch } of updates) {
+          const [row] = await client
+            .update(pluginConfigs)
+            .set(patch)
+            .where(eq(pluginConfigs.id, id))
+            .returning();
+          if (row) {
+            emitConfigSaved(row.pluginKind, row.id, "update");
+            updated.push(row);
+          }
+        }
+        return updated;
+      });
+    },
+
     // --- Subsidiary access ----------------------------------------------
     async upsertSubsidiary(
       type: string,
@@ -487,6 +572,60 @@ export function createPluginConfigStorage(): PluginConfigStorage {
         config: r.config,
         subsidiary: (r.subsidiary as PluginConfigSubsidiary) ?? null,
       }));
+    },
+
+    // --- Concurrency guard -----------------------------------------------
+    async acquireWriteLock(key: string): Promise<void> {
+      if (!isInTransaction()) {
+        throw new Error(
+          "acquireWriteLock must be called inside runInTransaction — a transaction-scoped advisory lock is meaningless outside one",
+        );
+      }
+      const client = getClient();
+      // hashtext() maps the logical key to the advisory-lock keyspace; the
+      // lock is released automatically when the transaction commits or rolls
+      // back. Concurrent writers on the same key queue here, so the caller's
+      // in-transaction conflict re-check always sees the previous writer's
+      // committed rows.
+      await client.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
+    },
+  };
+}
+
+/**
+ * Replace raw bulk loops with transactional calls through the already-wrapped
+ * per-record methods, so every base and subsidiary mutation receives the same
+ * audit and entity-metadata treatment as an individual save.
+ */
+export function withAuditedPluginConfigBulkOperations(
+  storage: PluginConfigStorage,
+): PluginConfigStorage {
+  return {
+    ...storage,
+    async bulkCreateWithSubsidiary(type, rows) {
+      if (rows.length === 0) return [];
+      return runInTransaction(async () => {
+        const created: PluginConfig[] = [];
+        for (const { base, subsidiary } of rows) {
+          const row = await storage.create(base);
+          if (subsidiary) {
+            await storage.upsertSubsidiary(type, { ...subsidiary, id: row.id });
+          }
+          created.push(row);
+        }
+        return created;
+      });
+    },
+    async bulkUpdate(updates) {
+      if (updates.length === 0) return [];
+      return runInTransaction(async () => {
+        const updated: PluginConfig[] = [];
+        for (const { id, patch } of updates) {
+          const row = await storage.update(id, patch);
+          if (row) updated.push(row);
+        }
+        return updated;
+      });
     },
   };
 }

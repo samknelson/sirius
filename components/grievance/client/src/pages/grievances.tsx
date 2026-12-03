@@ -42,7 +42,6 @@ export default function Grievances() {
   const { toast } = useToast();
   const [deleteTarget, setDeleteTarget] = useState<GrievanceListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
   const { data: grievances = [], isLoading } = useQuery<GrievanceListItem[]>({
     queryKey: ["/api/grievances"],
   });
@@ -98,12 +97,14 @@ export default function Grievances() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex justify-end mb-4">
-          <Link href="/grievances/add">
-            <Button data-testid="button-add-grievance">
-              <Plus size={16} className="mr-2" />
-              Add Grievance
-            </Button>
-          </Link>
+          <div>
+            <Link href="/grievances/add">
+              <Button data-testid="button-add-grievance">
+                <Plus size={16} className="mr-2" />
+                Add Grievance
+              </Button>
+            </Link>
+          </div>
         </div>
 
         <Card>
@@ -133,7 +134,9 @@ export default function Grievances() {
                   {grievances.map((g) => (
                     <TableRow key={g.id} data-testid={`row-grievance-${g.id}`}>
                       <TableCell className="font-medium" data-testid={`text-grievance-id-${g.id}`}>
-                        {g.siriusId || "—"}
+                        <div className="flex items-center gap-2">
+                          {g.siriusId || "—"}
+                        </div>
                       </TableCell>
                       <TableCell data-testid={`text-grievance-grievant-${g.id}`}>
                         {g.grievantSummary || "—"}

@@ -335,7 +335,8 @@ export async function ensureLocalAdminAccount(): Promise<LocalAdminReport> {
     if (identityForEmail && identityForEmail.userId !== existingUser?.id) {
       refuse(
         report,
-        `a local credential for ${email} already belongs to a different user`,
+        // PII triage: the operator configured the seed email; keep it out of logs.
+        "a local credential for the configured LOCAL_AUTH_EMAIL already belongs to a different user",
         "point LOCAL_AUTH_EMAIL at an address that is not already claimed, or have an admin resolve the duplicate account",
       );
       return publish(report);
@@ -409,9 +410,10 @@ export async function ensureLocalAdminAccount(): Promise<LocalAdminReport> {
  */
 function publish(report: LocalAdminReport): LocalAdminReport {
   if (!isNoteworthy(report)) {
+    // PII triage: userId identifies the account; email stays out of logs.
     logger.debug("Local admin account already satisfies every guarantee", {
       source: "local-admin-account",
-      email: report.email,
+      userId: report.userId,
     });
     return report;
   }
@@ -425,9 +427,9 @@ function publish(report: LocalAdminReport): LocalAdminReport {
       : "Local admin account provisioned from environment variables";
 
   if (report.refusal || report.failure) {
-    logger.error(summary, { source: "local-admin-account", email: report.email });
+    logger.error(summary, { source: "local-admin-account", userId: report.userId });
   } else {
-    logger.warn(summary, { source: "local-admin-account", email: report.email });
+    logger.warn(summary, { source: "local-admin-account", userId: report.userId });
   }
 
   // Best-effort audit trail. The database is the one thing that might be
@@ -440,6 +442,9 @@ function publish(report: LocalAdminReport): LocalAdminReport {
       entity_id: report.userId ?? undefined,
       host_entity_id: report.userId ?? undefined,
       details: {
+        // The audit row keeps the address: a refusal has no userId yet, and
+        // the operator reading the in-app log needs to know WHICH configured
+        // address was refused. Console output above logs the id only.
         email: report.email,
         guarantees: report.guarantees,
         notes: report.notes,

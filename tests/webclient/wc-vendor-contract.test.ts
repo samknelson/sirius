@@ -766,7 +766,7 @@ describe("the wc-vendor plugin contract", () => {
       setupGuidance:
         "The named secret must contain one Stripe secret API key, for example sk_test_<your-key> or sk_live_<your-key>.",
     });
-    expect(plugin("dummy").credential).toEqual({ secretName: "none" });
+    expect(plugin("dummy").credential).toEqual({ secretName: "optional" });
   });
 
   it("shows credential and automatic-operation envelope fields from declarations", () => {
@@ -821,12 +821,12 @@ describe("the wc-vendor plugin contract", () => {
       value: "card",
       label: "Credit/Debit Card",
     });
-    expect(paymentTypes?.options?.choices).not.toContainEqual(
+    expect(paymentTypes?.options?.choices).toContainEqual(
       expect.objectContaining({ value: "paypal" }),
     );
 
     const dummyFields = adapter.envelopeFieldsForPlugin?.(plugin("dummy")) ?? [];
-    expect(dummyFields).not.toEqual(
+    expect(dummyFields).toEqual(
       expect.arrayContaining([expect.objectContaining({ name: "secretName" })]),
     );
     expect(dummyFields).toEqual(
@@ -890,14 +890,7 @@ describe("the wc-vendor plugin contract", () => {
         ...validBase,
         paymentTypes: ["paypal"],
       }),
-    ).toEqual(
-      expect.objectContaining({
-        valid: false,
-        errors: expect.arrayContaining([
-          expect.stringContaining("cannot be saved as reusable methods"),
-        ]),
-      }),
-    );
+    ).toEqual({ valid: true });
   });
 
   it("round-trips accepted payment types as an array without dropping other data", () => {
@@ -930,7 +923,7 @@ describe("the wc-vendor plugin contract", () => {
       data: { secretName: "LEGACY_DUMMY_SECRET", other: "kept" },
       secretName: "CRAFTED_DUMMY_SECRET",
     });
-    expect(dummyRows.base.data).toEqual({ other: "kept" });
+    expect(dummyRows.base.data).toEqual({ other: "kept", secretName: "CRAFTED_DUMMY_SECRET" });
 
     const optionalPlugin = {
       id: "optional-contract-test",

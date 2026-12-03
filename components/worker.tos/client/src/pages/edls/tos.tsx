@@ -36,7 +36,7 @@ const FUTURE_LIMIT = 5;
 
 interface ActiveWorkerTosWorker {
   id: string;
-  siriusId: number | null;
+  siriusId: string | null;
   displayName: string | null;
   given: string | null;
   family: string | null;
@@ -123,7 +123,7 @@ function formatOutDuration(startDate: string): string {
 
 function workerName(w: ActiveWorkerTosWorker): string {
   if (w.family || w.given) return [w.family, w.given].filter(Boolean).join(", ");
-  return w.displayName || `Worker #${w.siriusId ?? "?"}`;
+  return w.displayName || "Worker (No Sirius ID)";
 }
 
 function supervisorName(s: AssignmentForWorker["supervisor"]): string {

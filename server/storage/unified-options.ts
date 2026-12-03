@@ -1,12 +1,13 @@
 import { createNoopValidator } from './utils/validation';
 import { ALTERNATE_TAX_ID, ALTERNATE_TAX_NAME, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
-import { getClient } from './transaction-context';
+import { getClient, runInTransaction, type TransactionClient } from './transaction-context';
 import { eq, asc, getTableName, SQL } from "drizzle-orm";
 import { PgTable, TableConfig } from "drizzle-orm/pg-core";
 import { 
   optionsGender,
   optionsWorkerIdType,
   optionsTrustBenefitType,
+  optionsColor,
   optionsLedgerPaymentType,
   optionsEmployerContactType,
   optionsEmployerType,
@@ -21,6 +22,14 @@ import {
   optionsWorkerMs,
   optionsCommTags,
   optionsWorkerBanType,
+  optionsBaoCobraStatus,
+  optionsBaoCobraQualifyingEvent,
+  optionsBaoCaseStatus,
+  optionsBaoCaseType,
+  optionsBaoCaseResolution,
+  optionsBaoAppealDenialReason,
+  optionsSitespecificBaoNotesTagTypes,
+  optionsSitespecificBaoNotesTags,
   optionsNoteType,
   optionsFileType,
   bulkMediumEnum,
@@ -28,6 +37,7 @@ import {
 import { listEntityNoteContexts } from "../services/entity-notes/registry";
 import { listEntityFileContexts } from "../services/entity-files/registry";
 import { defineLoggingConfig, withStorageLogging } from "./middleware/logging";
+import { validatePaymentTypeWrite } from "../modules/ledger/payment-type-option-validation";
 import type { JsonSchema, UiSchema } from "@shared/json-schema-form";
 
 /**
@@ -60,6 +70,15 @@ export interface OptionsTypeNames {
   "worker-ban-type": true;
   "note-type": true;
   "file-type": true;
+  "color": true;
+  "bao-cobra-status": true;
+  "bao-cobra-qualifying-event": true;
+  "bao-case-status": true;
+  "bao-case-type": true;
+  "bao-case-resolution": true;
+  "bao-appeal-denial-reason": true;
+  "bao-notes-tag-type": true;
+  "bao-notes-tag": true;
 }
 
 export type OptionsTypeName = keyof OptionsTypeNames & string;
@@ -78,7 +97,25 @@ export interface FieldDefinition {
   columnHeader?: string;
   columnWidth?: string;
   dataField?: boolean;
+  /**
+   * Persist this field at a NESTED path inside the JSONB `data` column
+   * instead of a top-level `data` key (e.g. the BAO member-status threshold
+   * lives at data.sitespecific.bao.threshold). Serialized into the schema as
+   * `x-data-path` so the client hydrates/serializes the same location.
+   * Mutually exclusive with `dataField`.
+   */
+  dataPath?: string[];
+  /** For inputType="number": minimum accepted value (schema `minimum`). */
+  min?: number;
   selectOptionsType?: OptionsTypeName;
+  /** Only offer options whose named field equals this sibling form field. */
+  selectOptionsMatchField?: string;
+  /** Exclude the row currently being edited from this options picker. */
+  selectOptionsExcludeEditing?: boolean;
+  /** Exclude closed rows that do not define a default resolution. */
+  selectOptionsRequireClosedDefault?: boolean;
+  /** For select-options fields whose rows come from a non-options API. */
+  selectOptionsEndpoint?: string;
   /** For inputType="multi-enum" or "enum": the allowed string values (and optional human labels). */
   enumOptions?: Array<{ value: string; label?: string }>;
   /**
@@ -160,6 +197,7 @@ export function fieldsToJsonSchema(
         break;
       case "number":
         prop.type = "integer";
+        if (f.min !== undefined) prop.minimum = f.min;
         break;
       case "checkbox":
         prop.type = "boolean";
@@ -177,6 +215,18 @@ export function fieldsToJsonSchema(
         prop.type = "string";
         if (f.selectOptionsType) {
           (prop as Record<string, unknown>)["x-options-resource"] = f.selectOptionsType;
+        }
+        if (f.selectOptionsEndpoint) {
+          (prop as Record<string, unknown>)["x-options-endpoint"] = f.selectOptionsEndpoint;
+        }
+        if (f.selectOptionsMatchField) {
+          (prop as Record<string, unknown>)["x-options-match-field"] = f.selectOptionsMatchField;
+        }
+        if (f.selectOptionsExcludeEditing) {
+          (prop as Record<string, unknown>)["x-options-exclude-editing"] = true;
+        }
+        if (f.selectOptionsRequireClosedDefault) {
+          (prop as Record<string, unknown>)["x-options-require-closed-default"] = true;
         }
         if (f.required) prop.minLength = 1;
         break;
@@ -247,6 +297,10 @@ export function fieldsToJsonSchema(
       (prop as Record<string, unknown>)["x-data-field"] = true;
     }
 
+    if (f.dataPath) {
+      (prop as Record<string, unknown>)["x-data-path"] = f.dataPath;
+    }
+
     properties[f.name] = prop;
     if (f.required) required.push(f.name);
   }
@@ -285,6 +339,14 @@ export interface OptionsWriteSchema {
   partial(): OptionsWriteSchema;
 }
 
+/** Server-only validation, awaited inside the same transaction as persistence.
+ * Throw to refuse a write. Use client for all locking and historical reads.
+ * Values are the submitted storage payload before schema normalization. */
+export type OptionsBeforeWrite = (context: {
+  client: TransactionClient;
+  values: Readonly<Record<string, any>>;
+} & ({ operation: "create"; id?: never } | { operation: "update"; id: string })) => Promise<void>;
+
 export interface OptionsTableMetadata<T extends PgTable<TableConfig>> {
   table: T;
   displayName: string;
@@ -299,6 +361,7 @@ export interface OptionsTableMetadata<T extends PgTable<TableConfig>> {
   supportsSequencing?: boolean;
   requiredComponent?: string;
   writeSchema?: OptionsWriteSchema;
+  beforeWrite?: OptionsBeforeWrite;
   /**
    * Set when this list is administered on its own page instead of the generic
    * options screen — the path of that page. The generic routes still serve the
@@ -408,8 +471,28 @@ const optionsMetadata = {
     optionalFields: ["siriusId", "description", "sequence", "data"],
     supportsSequencing: true,
     fields: [
+      { name: "icon", label: "Icon", inputType: "icon", required: false, placeholder: "Select an icon", showInTable: true, columnHeader: "Icon", columnWidth: "80px", dataField: true },
       { name: "name", label: "Name", inputType: "text", required: true, placeholder: "Benefit type name", showInTable: true, columnHeader: "Name" },
       { name: "siriusId", label: "Sirius ID", inputType: "text", required: false, placeholder: "Optional Sirius ID", showInTable: true, columnHeader: "Sirius ID" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description", showInTable: true, columnHeader: "Description" },
+      { name: "showOnEnrollmentWizards", label: "Show on enrollment wizards", inputType: "checkbox", required: false, default: true, helperText: "When off, benefits of this type are not offered for selection in the enrollment wizards", showInTable: true, columnHeader: "On wizards", dataField: true },
+      { name: "onlyOne", label: "Only one of this type", inputType: "checkbox", required: false, default: false, helperText: "When on, a worker can select at most one benefit of this type in the enrollment wizards", showInTable: true, columnHeader: "One only", dataField: true },
+    ],
+  },
+  "color": {
+    table: optionsColor,
+    displayName: "Benefit Colors",
+    description: "Manage named colors used to tint trust benefit icons",
+    singularName: "Benefit Color",
+    pluralName: "Benefit Colors",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.colors",
+    requiredFields: ["name", "color"],
+    optionalFields: ["description", "sequence", "data"],
+    supportsSequencing: true,
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "Color name", showInTable: true, columnHeader: "Name" },
+      { name: "color", label: "Color", inputType: "color", required: true, helperText: "Choose a six-digit hex color", showInTable: true, columnHeader: "Color" },
       { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description", showInTable: true, columnHeader: "Description" },
     ],
   },
@@ -462,6 +545,7 @@ const optionsMetadata = {
       { name: "code", label: "Code", inputType: "text", required: false, placeholder: "Optional code", showInTable: true, columnHeader: "Code" },
       { name: "siriusId", label: "Sirius ID", inputType: "text", required: false, placeholder: "Optional Sirius ID", showInTable: true, columnHeader: "Sirius ID" },
       { name: "industryId", label: "Industry", inputType: "select-options", required: true, selectOptionsType: "industry", showInTable: true, columnHeader: "Industry" },
+      { name: "baoThreshold", label: "Hours Threshold", inputType: "number", min: 0, required: false, placeholder: "Default when blank", helperText: "Qualifying hours required each examined month for BAO eligibility under this status. Leave blank to use the plugin default.", showInTable: true, columnHeader: "Hours Threshold", dataPath: ["sitespecific", "bao", "threshold"] },
       { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description", showInTable: false },
     ],
   },
@@ -520,6 +604,7 @@ const optionsMetadata = {
   },
   "ledger-payment-type": {
     table: optionsLedgerPaymentType,
+    beforeWrite: validatePaymentTypeWrite,
     displayName: "Ledger Payment Type",
     description: "Manage payment type options for ledger entries",
     singularName: "Ledger Payment Type",
@@ -528,11 +613,12 @@ const optionsMetadata = {
     loggingModule: "options.ledgerPaymentTypes",
     bespokePath: "/config/ledger/payment-types",
     requiredFields: ["name", "category"],
-    optionalFields: ["description", "sequence", "currencyCode", "data"],
+    optionalFields: ["description", "sequence", "currencyCode", "direction", "data"],
     supportsSequencing: true,
     fields: [
       { name: "name", label: "Name", inputType: "text", required: true, placeholder: "Payment type name", showInTable: true, columnHeader: "Name" },
       { name: "category", label: "Category", inputType: "text", required: true, placeholder: "Payment category", showInTable: true, columnHeader: "Category" },
+      { name: "direction", label: "Ledger Effect", inputType: "enum", required: false, enumOptions: [{ value: "credit", label: "Credit" }, { value: "charge", label: "Charge" }], showInTable: true, columnHeader: "Ledger Effect" },
       { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description", showInTable: false },
       { name: "currencyCode", label: "Currency Code", inputType: "text", required: false, placeholder: "e.g., USD", showInTable: true, columnHeader: "Currency" },
     ],
@@ -672,6 +758,152 @@ const optionsMetadata = {
       { name: "siriusId", label: "Sirius ID", inputType: "text", required: false, placeholder: "External ID", showInTable: true, columnHeader: "Sirius ID" },
     ],
   },
+  "bao-cobra-status": {
+    table: optionsBaoCobraStatus,
+    displayName: "COBRA Status Options",
+    description: "Manage status options for COBRA cases",
+    singularName: "Status Option",
+    pluralName: "Status Options",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoCobraStatus",
+    requiredFields: ["name"],
+    optionalFields: ["description", "closed", "sequence", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "e.g., New, Enrolled, Closed", showInTable: true, columnHeader: "Name" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description of this status", showInTable: true, columnHeader: "Description" },
+      { name: "closed", label: "Closed", inputType: "checkbox", required: false, helperText: "Marks whether a case in this status is closed (no longer active)", showInTable: true, columnHeader: "Closed" },
+    ],
+  },
+  "bao-cobra-qualifying-event": {
+    table: optionsBaoCobraQualifyingEvent,
+    displayName: "COBRA Qualifying Event Options",
+    description: "Manage qualifying event options for COBRA cases",
+    singularName: "Qualifying Event",
+    pluralName: "Qualifying Events",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoCobraQualifyingEvent",
+    requiredFields: ["name"],
+    optionalFields: ["description", "sequence", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "e.g., Low Hours, Age Out, Death, Divorce", showInTable: true, columnHeader: "Name" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description of this qualifying event", showInTable: true, columnHeader: "Description" },
+    ],
+  },
+  "bao-case-status": {
+    table: optionsBaoCaseStatus,
+    displayName: "BAO Case Statuses",
+    description: "Statuses for BAO cases. Closed statuses move cases to history.",
+    singularName: "Case Status",
+    pluralName: "Case Statuses",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoCaseStatus",
+     requiredFields: ["name", "caseTypeId"],
+     optionalFields: ["description", "closed", "sequence", "durationDays", "workflowStep", "defaultResolutionId", "lapseStatusId", "requiresOutreachNote", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, showInTable: true, columnHeader: "Name" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, showInTable: true, columnHeader: "Description" },
+      { name: "caseTypeId", label: "Case type", inputType: "select-options", selectOptionsType: "bao-case-type", required: true, showInTable: true, columnHeader: "Case type" },
+      { name: "closed", label: "Closed", inputType: "checkbox", required: false, helperText: "Closed cases appear in Historical views and require resolution details", showInTable: true, columnHeader: "Closed" },
+      { name: "defaultResolutionId", label: "Default resolution when closed", inputType: "select-options", selectOptionsType: "bao-case-resolution", required: false, helperText: "For closed statuses, choose the resolution applied when a case moves here automatically", showInTable: false },
+      { name: "durationDays", label: "Duration (days)", inputType: "number", min: 1, required: false, helperText: "Sets the case deadline this many days after entering this status", showInTable: true, columnHeader: "Duration" },
+      { name: "lapseStatusId", label: "When deadline lapses, move to", inputType: "select-options", selectOptionsType: "bao-case-status", selectOptionsMatchField: "caseTypeId", selectOptionsExcludeEditing: true, selectOptionsRequireClosedDefault: true, required: false, showInTable: true, columnHeader: "Lapse status" },
+    ],
+  },
+  "bao-case-type": {
+    table: optionsBaoCaseType,
+    displayName: "BAO Case Types",
+    description: "Workflow types for BAO cases.",
+    singularName: "Case Type",
+    pluralName: "Case Types",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoCaseType",
+    requiredFields: ["name", "workflowCode"],
+    optionalFields: ["description", "sequence", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, showInTable: true, columnHeader: "Name" },
+      { name: "workflowCode", label: "Workflow code", inputType: "enum", required: true, showInTable: true, columnHeader: "Workflow", enumOptions: [{ value: "general", label: "General" }, { value: "benefit_appeal", label: "Benefit Appeal" }] },
+      { name: "description", label: "Description", inputType: "textarea", required: false, showInTable: true, columnHeader: "Description" },
+    ],
+  },
+  "bao-case-resolution": {
+    table: optionsBaoCaseResolution,
+    displayName: "BAO Case Resolutions",
+    description: "Resolution outcomes required when BAO cases are closed.",
+    singularName: "Case Resolution",
+    pluralName: "Case Resolutions",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoCaseResolution",
+    requiredFields: ["name"],
+    optionalFields: ["description", "sequence", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, showInTable: true, columnHeader: "Name" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, showInTable: true, columnHeader: "Description" },
+    ],
+  },
+  "bao-appeal-denial-reason": {
+    table: optionsBaoAppealDenialReason,
+    displayName: "Appeal Denial Reasons",
+    description: "Reasons used when a Benefit Appeal is automatically denied.",
+    singularName: "Appeal Denial Reason",
+    pluralName: "Appeal Denial Reasons",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoAppealDenialReason",
+    requiredFields: ["name"],
+    optionalFields: ["description", "sequence", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, showInTable: true, columnHeader: "Name" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, showInTable: true, columnHeader: "Description" },
+      { name: "benefitId", label: "Benefit whose eligibility checks are exempted on approval", inputType: "select-options", required: false, dataField: true, selectOptionsEndpoint: "/api/trust-benefits", showInTable: false },
+      { name: "spdCitation", label: "SPD citation", inputType: "textarea", required: false, dataField: true, showInTable: false },
+    ],
+  },
+  "bao-notes-tag-type": {
+    table: optionsSitespecificBaoNotesTagTypes,
+    displayName: "Note Tag Types",
+    description: "Categories that organize note tags. Each note tag belongs to one tag type.",
+    singularName: "Note Tag Type",
+    pluralName: "Note Tag Types",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoNotesTagTypes",
+    requiredFields: ["name"],
+    optionalFields: ["description", "sequence", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "e.g., Department, Priority", showInTable: true, columnHeader: "Name" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description of this tag type", showInTable: true, columnHeader: "Description" },
+    ],
+  },
+  "bao-notes-tag": {
+    table: optionsSitespecificBaoNotesTags,
+    displayName: "Note Tags",
+    description: "Tags staff can attach to notes, organized under tag types.",
+    singularName: "Note Tag",
+    pluralName: "Note Tags",
+    orderByColumn: "sequence" as const,
+    loggingModule: "options.baoNotesTags",
+    requiredFields: ["name", "tagTypeId"],
+    optionalFields: ["description", "sequence", "data"],
+    supportsSequencing: true,
+    requiredComponent: "sitespecific.bao",
+    fields: [
+      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "e.g., Urgent, Billing", showInTable: true, columnHeader: "Name" },
+      { name: "tagTypeId", label: "Tag Type", inputType: "select-options", required: true, selectOptionsType: "bao-notes-tag-type", helperText: "The tag type this tag is organized under", showInTable: true, columnHeader: "Tag Type" },
+      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description of this tag", showInTable: true, columnHeader: "Description" },
+    ],
+  },
 } as unknown as Record<OptionsTypeName, OptionsTableMetadata<any>>; // component-declared types are installed at registration
 
 export type OptionsMetadataMap = typeof optionsMetadata;
@@ -724,20 +956,26 @@ function createUnifiedOptionsStorageImpl(): UnifiedOptionsStorage {
       }
       validate.validateOrThrow(type);
       const metadata = getTable(type) as any;
-      if (metadata.writeSchema) data = metadata.writeSchema.parse(data);
-      
-      if (metadata.supportsParent && data.parent) {
-        const allItems = await this.list(type);
-        const parentExists = allItems.some((item: any) => item.id === data.parent);
-        if (!parentExists) {
-          throw new Error("Parent does not exist");
+      const write = async () => {
+        if (metadata.beforeWrite) {
+          await metadata.beforeWrite({ operation: "create", values: data, client: getClient() as TransactionClient });
         }
-      }
-      
-      const client = getClient();
-      const { table } = getTable(type);
-      const [result] = (await client.insert(table as any).values(data as any).returning()) as any[];
-      return result;
+        if (metadata.writeSchema) data = metadata.writeSchema.parse(data);
+
+        if (metadata.supportsParent && data.parent) {
+          const allItems = await this.list(type);
+          const parentExists = allItems.some((item: any) => item.id === data.parent);
+          if (!parentExists) {
+            throw new Error("Parent does not exist");
+          }
+        }
+
+        const client = getClient();
+        const { table } = getTable(type);
+        const [result] = (await client.insert(table as any).values(data as any).returning()) as any[];
+        return result;
+      };
+      return metadata.beforeWrite ? runInTransaction(write) : write();
     },
 
     async update(type: OptionsTypeName, id: string, data: Record<string, any>): Promise<any | undefined> {
@@ -747,6 +985,10 @@ function createUnifiedOptionsStorageImpl(): UnifiedOptionsStorage {
       }
       validate.validateOrThrow(type);
       const metadata = getTable(type) as any;
+      const write = async () => {
+      if (metadata.beforeWrite) {
+        await metadata.beforeWrite({ operation: "update", id, values: data, client: getClient() as TransactionClient });
+      }
       if (metadata.writeSchema) data = metadata.writeSchema.partial().parse(data);
       
       if (metadata.supportsParent && data.parent !== undefined) {
@@ -792,6 +1034,8 @@ function createUnifiedOptionsStorageImpl(): UnifiedOptionsStorage {
         .where(eq(tableAny.id, id))
         .returning();
       return result || undefined;
+      };
+      return metadata.beforeWrite ? runInTransaction(write) : write();
     },
 
     async delete(type: OptionsTypeName, id: string): Promise<boolean> {

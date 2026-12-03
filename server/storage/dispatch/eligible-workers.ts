@@ -23,13 +23,13 @@ export const validate = createNoopValidator();
 
 export interface EligibleWorker {
   id: string;
-  siriusId: number;
+  siriusId: string | null;
   displayName: string;
   seniorityDate: Date | null;
 }
 
 export interface EligibleWorkersFilters {
-  siriusId?: number;
+  siriusId?: string;
   name?: string;
   excludeWithDispatches?: boolean; // Exclude workers who already have a dispatch for this job
   /**
@@ -62,7 +62,7 @@ export interface PluginCheckResult {
 export interface WorkerEligibilityCheckResult {
   workerId: string;
   workerName: string;
-  workerSiriusId: number;
+  workerSiriusId: string | null;
   isEligible: boolean;
   seniorityPosition: number | null;
   totalEligible: number | null;
@@ -838,7 +838,7 @@ export function createDispatchEligibleWorkersStorage(): DispatchEligibleWorkersS
 
       return {
         workerId: worker.id,
-        workerName: worker.displayName || `Worker #${worker.siriusId}`,
+        workerName: worker.displayName || "Unnamed worker",
         workerSiriusId: worker.siriusId,
         isEligible,
         seniorityPosition,

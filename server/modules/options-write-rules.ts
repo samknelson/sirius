@@ -10,8 +10,9 @@ import { getEntityNoteContext } from "../services/entity-notes/registry";
 import { getEntityFileContext } from "../services/entity-files/registry";
 import { checkContributedOptionsDelete, validateContributedOptionsData } from "./options-contributions";
 import { storage } from "../storage";
-import type { OptionsTypeConfig } from "./options-registry";
+import { getOptionsStorage, type OptionsTypeConfig } from "./options-registry";
 import { getDatabaseError, type DatabaseErrorInfo } from "@shared/utils/database-error";
+import { isValidHexColor } from "@shared/utils/color";
 
 /**
  * Map a caught database error to a clear, user-facing message (or null if
@@ -126,6 +127,78 @@ export async function validateOptionTypeSpecificData(
   return null;
 }
 
+/** Validate fields whose values have domain-specific formats beyond JSON Schema. */
+export function validateOptionTypeSpecificFields(
+  type: string,
+  values: Record<string, unknown>,
+): string | null {
+  if (type === "color" && values.color !== undefined && !isValidHexColor(values.color)) {
+    return "Color must be a six-digit hex value such as #336699";
+  }
+  return null;
+}
+
+export async function validateBaoCaseStatusWrite(
+  values: Record<string, any>,
+  currentId?: string,
+  current?: Record<string, any> | null,
+): Promise<string | null> {
+  const duration = values.durationDays;
+  if (duration !== undefined && duration !== null &&
+      (typeof duration !== "number" || !Number.isInteger(duration) || duration < 1)) {
+    return "Duration must be a positive whole number of days";
+  }
+
+  const statuses = await getOptionsStorage().list("bao-case-status");
+  const nextCaseTypeId = values.caseTypeId ?? current?.caseTypeId;
+  if (currentId && values.caseTypeId !== undefined && values.caseTypeId !== current?.caseTypeId) {
+    const inUse = await storage.baoCases.countByStatus(currentId);
+    if (inUse > 0) {
+      return "A BAO case status that is in use cannot change case type";
+    }
+    const mismatchedInbound = statuses.some((status: any) =>
+      status.id !== currentId &&
+      status.lapseStatusId === currentId &&
+      status.caseTypeId !== nextCaseTypeId,
+    );
+    if (mismatchedInbound) {
+      return "A BAO case status used as a lapse destination cannot change to an incompatible case type";
+    }
+  }
+  const effectiveClosed = values.closed ?? current?.closed;
+  const effectiveDefaultResolutionId =
+    values.defaultResolutionId !== undefined
+      ? values.defaultResolutionId
+      : current?.defaultResolutionId;
+  if (currentId && effectiveClosed === true && !effectiveDefaultResolutionId) {
+    const inbound = statuses.some((status: any) =>
+      status.id !== currentId && status.lapseStatusId === currentId,
+    );
+    if (inbound) {
+      return "A status used as a lapse destination cannot be closed without a default resolution";
+    }
+  }
+
+  const lapseStatusId =
+    values.lapseStatusId !== undefined ? values.lapseStatusId : current?.lapseStatusId;
+  if (lapseStatusId === undefined || lapseStatusId === null) return null;
+  if (typeof lapseStatusId !== "string" || lapseStatusId.trim() === "") {
+    return "Lapse status must be a valid BAO case status";
+  }
+  if (currentId && lapseStatusId === currentId) {
+    return "A status cannot lapse to itself";
+  }
+
+  const target = statuses.find((status: any) => status.id === lapseStatusId);
+  if (!target || target.caseTypeId !== nextCaseTypeId) {
+    return "Lapse status must belong to the same case type";
+  }
+  if (target.closed && !target.defaultResolutionId) {
+    return "A closed lapse status must have a default resolution";
+  }
+  return null;
+}
+
 /**
  * Enforce fixed-value (enum) fields so no write path can persist a value
  * outside the allowed set.
@@ -230,6 +303,15 @@ export async function checkOptionDeleteGuard(
   type: string,
   id: string,
 ): Promise<{ status: number; message: string } | null> {
+  // A benefit references its color without a foreign key, so refuse deleting
+  // a color still in use.
+  if (type === "color" && await storage.trustBenefits.isColorOptionReferenced(id)) {
+    return {
+      status: 409,
+      message: "This benefit color is in use and cannot be deleted. Choose another color or No color on each benefit that uses it.",
+    };
+  }
+
   // A component's own guard (for a list it declares or extends) runs first.
   const contributed = await checkContributedOptionsDelete(type, id);
   if (contributed) return contributed;
@@ -271,6 +353,42 @@ export async function checkOptionDeleteGuard(
         message:
           "This ban type is used by one or more worker bans and cannot be deleted. Remove or retype those bans first.",
       };
+    }
+  }
+
+  // A note tag type with tags under it cannot be deleted — the FK would
+  // cascade the tags (and their note assignments) away silently, so we
+  // guard here and tell the admin what to remove first.
+  if (type === "bao-notes-tag-type") {
+    const tags = await getOptionsStorage().list("bao-notes-tag");
+    const inUse = tags.filter((t: any) => t.tagTypeId === id).length;
+    if (inUse > 0) {
+      return {
+        status: 409,
+        message: `This tag type has ${inUse} tag${inUse === 1 ? "" : "s"} under it and cannot be deleted. Delete or re-type those tags first.`,
+      };
+    }
+  }
+
+  // BAO case statuses/resolutions are live case state (sitespecific.bao).
+  if (type === "bao-case-status") {
+    const inUse = await storage.baoCases.countByStatus(id);
+    if (inUse > 0) {
+      return { status: 409, message: "This BAO case status is in use and cannot be deleted." };
+    }
+    const statuses = await getOptionsStorage().list("bao-case-status");
+    const inbound = statuses.filter((status: any) => status.lapseStatusId === id);
+    if (inbound.length > 0) {
+      return {
+        status: 409,
+        message: `This BAO case status is the lapse destination for ${inbound.length} other status${inbound.length === 1 ? "" : "es"} and cannot be deleted. Clear those lapse settings first.`,
+      };
+    }
+  }
+  if (type === "bao-case-resolution") {
+    const inUse = await storage.baoCases.countByResolution(id);
+    if (inUse > 0) {
+      return { status: 409, message: "This BAO case resolution is in use and cannot be deleted." };
     }
   }
 

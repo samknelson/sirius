@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { getEnvironmentVariable } from "../../server/config/env-registry";
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), components: null as Record<string, boolean> | null }));
 vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => ({ execute: mocks.execute }), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
-vi.mock("../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
+vi.mock("../../server/services/component/cache", () => ({ isComponentEnabledSync: (id: string) => mocks.components?.[id] ?? (mocks.components === null) }));
 vi.mock("../../server/services/event-bus", () => ({ eventBus: {}, EventType: {}, registerComponentEvent: (name: string) => name }));
 vi.mock("../../server/storage/system/entity-metadata-order", () => ({ provenanceCreatedDate: vi.fn() }));
 vi.mock("../../server/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
@@ -12,7 +12,29 @@ vi.mock("../../server/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(),
 import { workerCommsDefinitionSchema, type BenefitPeriod, type WorkerCommsDefinition } from "../../shared/worker-comms-compliance";
 import { createWorkerCommsComplianceStorage } from "../../server/storage/worker-comms-compliance";
 
-describe.skipIf(!getEnvironmentVariable("DATABASE_URL") || getEnvironmentVariable("NODE_ENV") === "production")("benefit-history SQL integration", () => {
+const databaseUrl = getEnvironmentVariable("DATABASE_URL");
+const localDevDatabase = databaseUrl && ["helium", "localhost", "127.0.0.1"].includes(new URL(databaseUrl).hostname);
+describe.skipIf(!localDevDatabase || getEnvironmentVariable("NODE_ENV") === "production")("benefit-history SQL integration", () => {
+  it("runs options and report SQL against the real development schema without writing data", async () => {
+    const { db } = await import("../../server/storage/db");
+    await db.transaction(async tx => {
+      await tx.execute(sql`SET TRANSACTION READ ONLY`);
+      await tx.execute(sql`SET LOCAL statement_timeout = '20s'`);
+      const result = await tx.execute(sql`SELECT value FROM variables WHERE name = 'components'`);
+      mocks.components = (result.rows[0]?.value ?? {}) as Record<string, boolean>;
+      mocks.execute.mockImplementation(query => tx.execute(query));
+      const storage = createWorkerCommsComplianceStorage();
+      const options = await storage.options();
+      const definition = { ...workerCommsDefinitionSchema.parse({
+        name: "Compatibility probe", population: {}, commTagId: "__nonexistent_compatibility_tag__", statuses: ["delivered"],
+      }), id: "compatibility" };
+      const report = await storage.report(definition, "all", 1, 1);
+      expect(report.counts.with + report.counts.without).toBe(report.counts.population);
+      expect(report.counts.with).toBe(0);
+      expect(options.tags).toBeInstanceOf(Array);
+    });
+    mocks.components = null;
+  });
   it("matches real month rows and keeps report counts, evidence and bulk recipients aligned", async () => {
     const { db, pool } = await import("../../server/storage/db");
     const rollback = new Error("rollback isolated fixture");

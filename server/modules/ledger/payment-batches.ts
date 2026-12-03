@@ -9,6 +9,9 @@ import {
   createPaymentFromRequestBody,
   triggerPaymentChargePlugins,
   enrichWithAllocatedEntities,
+  cleanupUploadSourcePaymentArtifacts,
+  getPaymentAllocationAuditSummary,
+  logBatchPaymentActivity,
 } from "./payments";
 import type { LedgerNotification } from "../../plugins/ledger/charge/types";
 import type { LedgerPayment } from "@shared/schema";
@@ -46,6 +49,11 @@ export function registerLedgerPaymentBatchRoutes(app: Express) {
 
   app.post("/api/ledger-payment-batches", requireComponent("ledger.payment.batch"), requireAccess('staff'), async (req, res) => {
     try {
+      if (Object.prototype.hasOwnProperty.call(req.body ?? {}, "attachmentFileId")) {
+        return res.status(400).json({
+          message: "attachmentFileId is retired; use the Entity Files area for payment batch attachments",
+        });
+      }
       const validatedData = insertLedgerPaymentBatchSchema.parse(req.body);
       const account = await storage.ledger.accounts.get(validatedData.accountId);
       if (!account) {
@@ -65,6 +73,11 @@ export function registerLedgerPaymentBatchRoutes(app: Express) {
 
   app.patch("/api/ledger-payment-batches/:id", requireComponent("ledger.payment.batch"), requireAccess('staff'), async (req, res) => {
     try {
+      if (Object.prototype.hasOwnProperty.call(req.body ?? {}, "attachmentFileId")) {
+        return res.status(400).json({
+          message: "attachmentFileId is retired; use the Entity Files area for payment batch attachments",
+        });
+      }
       const existing = await storage.ledger.paymentBatches.get(req.params.id);
       if (!existing) {
         res.status(404).json({ message: "Payment batch not found" });
@@ -145,8 +158,8 @@ export function registerLedgerPaymentBatchRoutes(app: Express) {
         }
 
         type AttachOutcome =
-          | { kind: "created"; paymentId: string; assignment: LedgerPaymentBatchAssignment; createdPayment: LedgerPayment }
-          | { kind: "attached"; paymentId: string; assignment: LedgerPaymentBatchAssignment }
+          | { kind: "created"; paymentId: string; assignment: LedgerPaymentBatchAssignment; createdPayment: LedgerPayment; notifications: LedgerNotification[]; enrichedPayment: LedgerPayment & { allocatedEntities: any[] }; auditSummary: Awaited<ReturnType<typeof getPaymentAllocationAuditSummary>> }
+          | { kind: "attached"; paymentId: string; assignment: LedgerPaymentBatchAssignment; enrichedPayment: LedgerPayment & { allocatedEntities: any[] }; auditSummary: Awaited<ReturnType<typeof getPaymentAllocationAuditSummary>> }
           | { kind: "conflict"; assignment: LedgerPaymentBatchAssignment };
         type AttachError = { status: number; message: string };
 
@@ -190,9 +203,32 @@ export function registerLedgerPaymentBatchRoutes(app: Express) {
               paymentIdLocal,
             );
             if (assignResult.kind === "created") {
-              return createdPayment
-                ? { kind: "created", paymentId: paymentIdLocal, assignment: assignResult.assignment, createdPayment }
-                : { kind: "attached", paymentId: paymentIdLocal, assignment: assignResult.assignment };
+              const savedPayment = createdPayment
+                ?? await storage.ledger.payments.get(paymentIdLocal);
+              if (!savedPayment) {
+                throw new Error("Assigned payment could not be reloaded");
+              }
+              const [enrichedPayment] = await enrichWithAllocatedEntities([savedPayment]);
+              const auditSummary = await getPaymentAllocationAuditSummary(savedPayment);
+              if (createdPayment) {
+                const notifications = await triggerPaymentChargePlugins(createdPayment);
+                return {
+                  kind: "created",
+                  paymentId: paymentIdLocal,
+                  assignment: assignResult.assignment,
+                  createdPayment,
+                  notifications,
+                  enrichedPayment,
+                  auditSummary,
+                };
+              }
+              return {
+                kind: "attached",
+                paymentId: paymentIdLocal,
+                assignment: assignResult.assignment,
+                enrichedPayment,
+                auditSummary,
+              };
             }
             // Conflict: for an attach (no create), this is a 409. For a create attempt,
             // throwing forces the whole transaction (including the payment insert) to roll back.
@@ -221,17 +257,16 @@ export function registerLedgerPaymentBatchRoutes(app: Express) {
           return;
         }
 
-        // Trigger charge plugins AFTER the transaction has committed, so we never produce
-        // ledger side-effects for a payment whose assignment failed.
-        let createdNotifications: LedgerNotification[] = [];
         if (outcome.kind === "created") {
-          createdNotifications = await triggerPaymentChargePlugins(outcome.createdPayment);
+          logBatchPaymentActivity(batch.id, "createPayment", outcome.auditSummary);
         }
+        logBatchPaymentActivity(batch.id, "assignPayment", outcome.auditSummary);
 
         res.status(201).json({
           assignment: outcome.assignment,
           paymentId: outcome.paymentId,
-          ledgerNotifications: createdNotifications,
+          payment: outcome.enrichedPayment,
+          ledgerNotifications: outcome.kind === "created" ? outcome.notifications : [],
         });
       } catch (error) {
         if (error instanceof Error && error.name === "ZodError") {
@@ -261,14 +296,36 @@ export function registerLedgerPaymentBatchRoutes(app: Express) {
           return;
         }
 
-        const removed = await storage.ledger.paymentBatchAssignments.unassign(id, paymentId);
-        if (!removed) {
+        const removal = await runInTransaction(async () => {
+          const paymentBefore = await storage.ledger.payments.get(paymentId);
+          const auditSummary = paymentBefore
+            ? await getPaymentAllocationAuditSummary(paymentBefore)
+            : undefined;
+          const removed = await storage.ledger.paymentBatchAssignments.unassign(id, paymentId);
+          if (!removed) return { removed: false, auditSummary: undefined };
+
+          if (deletePayment) {
+            const payment = await storage.ledger.payments.get(paymentId);
+            if (payment) {
+              await cleanupUploadSourcePaymentArtifacts(
+                paymentId,
+                payment.details as Record<string, unknown> | null,
+              );
+            }
+            await storage.ledger.payments.delete(paymentId);
+          }
+          return { removed: true, auditSummary };
+        });
+        if (!removal.removed) {
           res.status(404).json({ message: "Assignment not found" });
           return;
         }
 
-        if (deletePayment) {
-          await storage.ledger.payments.delete(paymentId);
+        if (removal.auditSummary) {
+          logBatchPaymentActivity(id, "removePayment", removal.auditSummary);
+          if (deletePayment) {
+            logBatchPaymentActivity(id, "deletePayment", removal.auditSummary);
+          }
         }
 
         res.status(204).send();

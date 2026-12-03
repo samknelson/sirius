@@ -17,7 +17,7 @@ import { componentBrowserContributions } from "../generated/component-contributi
 import { useAuth } from "../contexts/AuthContext";
 import type { DispatchUiContribution } from "./dispatch-contributions";
 import type { DashboardPluginProps } from "../plugins/dashboard/registry";
-import type { WizardStepComponentProps } from "../components/wizards/framework/types";
+import type { WizardHeaderProps, WizardStepComponentProps } from "../components/wizards/framework/types";
 import type { WizardLaunchComponentProps } from "../plugins/wizards/registry";
 
 export interface ComponentBrowserContributions {
@@ -25,6 +25,8 @@ export interface ComponentBrowserContributions {
     dashboard?: Record<string, ComponentType<DashboardPluginProps>>;
     wizardSteps?: Record<string, ComponentType<WizardStepComponentProps>>;
     wizardLaunches?: Record<string, ComponentType<WizardLaunchComponentProps>>;
+    /** Keyed `<wizardType>:Header`; shown above the active step of that wizard type. */
+    wizardHeaders?: Record<string, ComponentType<WizardHeaderProps>>;
   };
   dispatchUi?: DispatchUiContribution[];
   /** Headless observers owned by removable components (e.g. identity cleanup). */

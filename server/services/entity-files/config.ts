@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { storage } from "../../storage";
-import { isFileSystemConfigured, listFileSystemConfigs } from "../files";
+import { isFileSystemConfigured, listFileSystemConfigs, getFileSystemConfig } from "../files";
 import { getEntityFileContext, listEntityFileContexts } from "./registry";
 
 /**
@@ -78,12 +78,21 @@ export const entityFilesConfigSchema = z
         });
       }
       const tokensInDirectory = config.directory.match(/:[a-z0-9-]+/gi) ?? [];
+      if (context.publishedAsset) {
+        if (isFileSystemConfigured(config.file_system) && getFileSystemConfig(config.file_system).access !== "public") {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [contextId, "file_system"], message: "Public image areas require a public filesystem." });
+        }
+        if (!config.allowed?.length || config.allowed.some((ext) => !["png", "jpg", "jpeg"].includes(ext))) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [contextId, "allowed"], message: "Public image areas require an explicit PNG/JPEG extension list." });
+        }
+      }
       for (const token of tokensInDirectory) {
-        if (token !== ENTITY_FILES_DIRECTORY_TOKEN) {
+        const allowed = [ENTITY_FILES_DIRECTORY_TOKEN, ...(context.tokens ?? [])];
+        if (!allowed.includes(token)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: [contextId, "directory"],
-            message: `Unknown token "${token}". The only directory token is "${ENTITY_FILES_DIRECTORY_TOKEN}".`,
+            message: `Unknown token "${token}". Available for this context: ${allowed.join(", ")}.`,
           });
         }
       }
@@ -121,6 +130,12 @@ export async function resolveUsableContextConfig(
       reason: `The configured filesystem "${config.file_system}" is not defined in the FILESYSTEMS environment configuration.`,
     };
   }
+  if (getEntityFileContext(contextId)?.publishedAsset) {
+    if (getFileSystemConfig(config.file_system).access !== "public") return { reason: "Public image areas require a public filesystem." };
+    if (!config.allowed?.length || config.allowed.some((ext) => !["png", "jpg", "jpeg"].includes(ext))) {
+      return { reason: "Public image areas require an explicit PNG/JPEG extension list." };
+    }
+  }
   return { config };
 }
 
@@ -133,13 +148,22 @@ export async function resolveUsableContextConfig(
  * already rejects such a template on save; this is the second, unskippable
  * check on the upload path.
  */
-export function expandDirectoryTemplate(directory: string, entityId: string): string {
-  // The entity id comes from our own storage; sanitize anyway.
-  const safe = entityId.replace(/[^\w.\-]+/g, "_");
-  const expanded = directory
-    .split(ENTITY_FILES_DIRECTORY_TOKEN)
-    .join(safe)
-    .replace(/^\/+|\/+$/g, "");
+export function expandDirectoryTemplate(
+  directory: string,
+  entityId: string,
+  /** Context-resolved extra tokens (fork extension; see registry `tokens`). */
+  extraTokens: Record<string, string> = {},
+): string {
+  // Token values come from our own storage (entity ids); sanitize anyway.
+  const sanitize = (value: string) => value.replace(/[^\w.\-]+/g, "_");
+  // Context-declared tokens expand FIRST so a context may redefine the
+  // framework token (bao-case spells its parent record as ":entity-id").
+  let expanded = directory;
+  for (const [token, value] of Object.entries(extraTokens)) {
+    expanded = expanded.split(token).join(sanitize(value));
+  }
+  expanded = expanded.split(ENTITY_FILES_DIRECTORY_TOKEN).join(sanitize(entityId));
+  expanded = expanded.replace(/^\/+|\/+$/g, "");
   const leftover = expanded.match(/:[a-z0-9-]+/i);
   if (leftover) {
     throw new Error(

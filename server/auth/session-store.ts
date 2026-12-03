@@ -1,6 +1,7 @@
 import session from "express-session";
 import { logger } from "../logger";
 import { storage } from "../storage";
+import { createHash } from "node:crypto";
 import {
   getSessionIdleTimeoutSettings,
   type SessionIdleTimeoutSettings,
@@ -8,6 +9,8 @@ import {
 import { currentSessionAccounts } from "./account-authority";
 
 const getStorage = () => storage;
+type ObservedSessionData = session.SessionData & { _presentationObserved?: string };
+const observedKey = (sid: string) => createHash("sha256").update(sid).digest("hex");
 
 /**
  * express-session Store backed by the storage layer (storage.sessions.*),
@@ -76,7 +79,9 @@ export class StorageSessionStore extends session.Store {
     (sess as any).sessionIdleLastActivityAt = new Date(now).toISOString();
     const expire = this.getAcceptedActivityExpireTime(settings);
     sess.cookie.expires = expire;
-    await getStorage().sessions.upsertSession(sid, sess, expire);
+    const { _presentationObserved, ...payload } = sess as ObservedSessionData;
+    await getStorage().sessions.upsertSession(sid, payload, expire,
+      _presentationObserved === observedKey(sid));
     return sess;
   }
 
@@ -89,7 +94,9 @@ export class StorageSessionStore extends session.Store {
         const settings = await getSessionIdleTimeoutSettings(getStorage());
         return this.applyAuthenticatedActivity(sid, sess, settings, false);
       })
-      .then((sess) => callback(null, sess))
+      .then((sess) => callback(null, sess
+        ? { ...sess, _presentationObserved: observedKey(sid) } as ObservedSessionData
+        : null))
       .catch((err: unknown) => {
         logger.error("Session store get failed", { service: "session-store", error: err instanceof Error ? err.message : String(err) });
         callback(err);
@@ -104,7 +111,9 @@ export class StorageSessionStore extends session.Store {
           return;
         }
         if (!this.isAuthenticated(sess)) {
-          await getStorage().sessions.upsertSession(sid, sess, this.getExpireTime(sess));
+          const { _presentationObserved, ...payload } = sess as ObservedSessionData;
+          await getStorage().sessions.upsertSession(sid, payload, this.getExpireTime(sess),
+            _presentationObserved === observedKey(sid));
           return;
         }
         await this.applyAuthenticatedActivity(sid, sess, settings, true);

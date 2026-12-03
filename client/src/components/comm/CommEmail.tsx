@@ -22,6 +22,7 @@ import {
 } from "./ComposeTemplateStudio";
 import type { ComposeTemplateTarget } from "@shared/comm-compose";
 import EmailOptinSettings from "@/components/comm/EmailOptinSettings";
+import { EffectiveEmailPreview } from "./EffectiveEmailPreview";
 
 interface CommEmailProps {
   contactId: string;
@@ -209,6 +210,7 @@ export function CommEmail({ contactId, email, contactName, onSendSuccess, compos
           <Label htmlFor="body">Message</Label>
           <div data-testid="input-email-body">
             <SimpleHtmlEditor
+              templateMode="email"
               value={bodyHtml}
               onChange={setBodyHtml}
               placeholder="Type your message here..."
@@ -221,6 +223,10 @@ export function CommEmail({ contactId, email, contactName, onSendSuccess, compos
         </div>
 
         <CommTagPicker medium="email" value={tagIds} onChange={setTagIds} />
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Delivery preview</summary>
+          <EffectiveEmailPreview bodyHtml={bodyHtml} />
+        </details>
       </CardContent>
       <CardFooter className="flex justify-end gap-2">
         <Button

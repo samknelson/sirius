@@ -182,6 +182,7 @@ export const wcVendorRegistry = new PluginRegistry<
     description: p.description,
     requiredComponent: p.requiredComponent,
     addComponentId: p.addComponentId,
+    payComponentId: p.payComponentId,
     credential: p.credential,
     endpointPolicy: p.endpointPolicy,
     operations: getWcVendorOperationManifest(p),

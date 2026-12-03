@@ -16,7 +16,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { stringify } from "csv-stringify/browser/esm/sync";
 import { formatAmount } from "@shared/currency";
 import { isValidYmd, ymdToDateForPicker } from "@shared/utils/date";
-import { paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
+import { paymentFilterStatuses as paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
+import { hasPendingOnlinePayment } from "@/lib/online-payment-refresh";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -68,6 +69,8 @@ function EAPaymentsContent() {
 
   const { data: payments, isLoading } = useQuery<LedgerPaymentWithCreatedDate[]>({
     queryKey: ["/api/ledger/payments/ea", id],
+    refetchOnMount: "always",
+    refetchInterval: query => hasPendingOnlinePayment(query.state.data) ? 5000 : false,
   });
 
   const { data: paymentTypes = [] } = useQuery<LedgerPaymentType[]>({
@@ -80,6 +83,7 @@ function EAPaymentsContent() {
       case "cleared":
         return "default";
       case "draft":
+      case "pending":
         return "secondary";
       case "canceled":
         return "outline";
@@ -623,7 +627,10 @@ function EAPaymentsContent() {
                         {formatAmount(parseFloat(payment.amount), currencyCode)}
                       </TableCell>
                       <TableCell data-testid={`text-payment-type-${payment.id}`}>
-                        {paymentType?.name || "-"}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{paymentType?.name || "-"}</span>
+                          {details?.adminTest === true && <Badge variant="outline" data-testid={`badge-admin-test-payment-${payment.id}`}>Admin test</Badge>}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge variant={getStatusBadgeVariant(payment.status)} data-testid={`badge-status-${payment.id}`}>

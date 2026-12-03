@@ -7,6 +7,7 @@ import { storage } from "../storage";
 import { requireComponent, isComponentEnabled } from "./components";
 import { getComponentById } from "../../shared/components";
 import { logger } from "../logger";
+import { registerPaymentTypeCorrectionRoutes } from "./ledger/payment-type-correction";
 import {
   buildOptionCreateData,
   buildOptionUpdateData,
@@ -14,8 +15,14 @@ import {
   optionDbErrorMessage,
   optionInUseDeleteMessage,
   validateOptionTypeSpecificData,
+  validateOptionTypeSpecificFields,
+  validateBaoCaseStatusWrite,
 } from "./options-write-rules";
 import { registerOptionsTransferRoutes, getDisabledOptionFieldNames } from "./options-transfer";
+import {
+  mergeOptionData,
+  validateWorkerMsDataThreshold,
+} from "@shared/worker-ms-threshold";
 
 /**
  * Middleware for the generic `/api/options/:type*` routes that rejects
@@ -91,6 +98,7 @@ async function filterDefinitionFieldsByComponent(definition: any): Promise<any> 
 }
 
 export function registerConsolidatedOptionsRoutes(app: Express) {
+  registerPaymentTypeCorrectionRoutes(app);
   // Export / import routes. Registered FIRST so their literal path segments
   // (`export`, `import/preview`, `import/apply`) match before the generic
   // `/api/options/:type/:id` route swallows them.
@@ -386,11 +394,34 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
       }
       const { data } = built;
 
+      const fieldValidationError = validateOptionTypeSpecificFields(type, data);
+      if (fieldValidationError) {
+        return res.status(400).json({ message: fieldValidationError });
+      }
       const validationError = await validateOptionTypeSpecificData(type, data.data);
       if (validationError) {
         return res.status(400).json({ message: validationError });
       }
-      
+      if (type === "bao-case-status" && data.closed !== undefined && typeof data.closed !== "boolean") {
+        return res.status(400).json({ message: "closed must be a boolean" });
+      }
+      if (type === "bao-case-status") {
+        const error = await validateBaoCaseStatusWrite(data);
+        if (error) return res.status(400).json({ message: error });
+      }
+
+      // Member statuses: the BAO hours threshold lives at the canonical
+      // nested path data.sitespecific.bao.threshold. Validate it and
+      // canonicalize the payload (null leaves — the "cleared" signal from
+      // the form — are pruned rather than persisted).
+      if (type === "worker-ms" && data.data !== undefined && data.data !== null) {
+        const thresholdError = validateWorkerMsDataThreshold(data.data);
+        if (thresholdError) {
+          return res.status(400).json({ message: thresholdError });
+        }
+        data.data = mergeOptionData({}, data.data as Record<string, unknown>);
+      }
+
       const item = await config.create(data);
       res.status(201).json(item);
     } catch (error: any) {
@@ -422,6 +453,11 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
         return res.status(400).json({ message: built.error });
       }
       const { updates } = built;
+
+      const fieldValidationError = validateOptionTypeSpecificFields(type, updates);
+      if (fieldValidationError) {
+        return res.status(400).json({ message: fieldValidationError });
+      }
       
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "No valid fields to update" });
@@ -433,8 +469,55 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
           return res.status(400).json({ message: validationError });
         }
       }
+      if (type === "bao-case-status") {
+        const current = await getOptionsStorage().get(type as OptionsTypeName, id);
+        if (!current) return res.status(404).json({ message: `${config.name} not found` });
+        const error = await validateBaoCaseStatusWrite(updates, id, current as any);
+        if (error) return res.status(400).json({ message: error });
+      }
+
+      // Member statuses: a `data` update is a DEEP MERGE into the row's
+      // current JSON, never a whole-column replacement — saving the managed
+      // threshold (or any other worker-ms field) must not erase unrelated
+      // member-status JSON (e.g. loader-carried keys). An explicit `null`
+      // LEAF deletes that key; a top-level `data: null` whole-column erase is
+      // rejected outright — there is no supported way to wipe the JSON in one
+      // call. The threshold slot itself is validated as a non-negative whole
+      // number of hours.
+      if (type === "worker-ms" && updates.data !== undefined) {
+        if (updates.data === null) {
+          return res.status(400).json({
+            message:
+              "data cannot be null: member-status JSON updates are merged, not replaced. Clear individual keys with explicit null leaves instead.",
+          });
+        }
+        const thresholdError = validateWorkerMsDataThreshold(updates.data);
+        if (thresholdError) {
+          return res.status(400).json({ message: thresholdError });
+        }
+        const current = await config.get(id);
+        if (!current) {
+          return res.status(404).json({ message: `${config.name} not found` });
+        }
+        updates.data = mergeOptionData(current.data, updates.data as Record<string, unknown>);
+      }
+
+      // Status classification is live case state, not presentation metadata.
+      // Refuse a flip that would leave an existing case with the wrong
+      // resolution shape (closing without one, or opening while retaining it).
+      if (type === "bao-case-status" && updates.closed !== undefined) {
+        if (typeof updates.closed !== "boolean") {
+          return res.status(400).json({ message: "closed must be a boolean" });
+        }
+      }
       
-      const item = await config.update(id, updates);
+      // BAO status classification is synchronized with case writes using the
+      // status-row lock in baoCases. Do not split its conflict check from the
+      // update: a case create/update otherwise could race the classification.
+      const item = type === "bao-case-status" &&
+          (updates.closed !== undefined || updates.caseTypeId !== undefined)
+        ? await storage.baoCases.updateStatusClassificationAtomically(id, updates)
+        : await config.update(id, updates);
 
       // Editing a ban type's behaviors changes what every existing ban of
       // that type enforces, so re-emit WORKER_BAN_SAVED for each affected
@@ -464,6 +547,20 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
       
       res.json(item);
     } catch (error: any) {
+      if (error?.message === "STATUS_CLASSIFICATION_CONFLICT") {
+        return res.status(409).json({
+          message: "This classification change would invalidate existing BAO cases. Transition those cases first.",
+        });
+      }
+      if (error?.message === "STATUS_CASE_TYPE_IN_USE") {
+        return res.status(409).json({
+          message: "A BAO case status that is in use cannot change case type.",
+        });
+      }
+      if (req.params.type === "ledger-payment-type" &&
+          error?.message === "This type has cleared payments. Changing its ledger effect requires an audited historical correction.") {
+        return res.status(409).json({ message: error.message });
+      }
       const mapped = optionDbErrorMessage(error);
       if (mapped) {
         return res.status(mapped.status).json({ message: mapped.message });

@@ -12,18 +12,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Trash2, Plus, ExternalLink } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Loader2, Plus, ExternalLink } from "lucide-react";
 import { WorkerLayout } from "@/components/layouts/WorkerLayout";
+import { useAuth } from "@/contexts/AuthContext";
 
 const formSchema = insertLedgerEaSchema.omit({ data: true });
 
@@ -34,7 +25,8 @@ type LedgerEaWithBalance = SelectLedgerEa & { balance: string };
 function WorkerLedgerAccountsContent() {
   const { id: workerId } = useParams<{ id: string }>();
   const { toast } = useToast();
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const { hasPermission } = useAuth();
+  const isAdmin = hasPermission("admin");
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   const { data: entries = [], isLoading } = useQuery<LedgerEaWithBalance[]>({
@@ -43,6 +35,11 @@ function WorkerLedgerAccountsContent() {
 
   const { data: accounts = [] } = useQuery<LedgerAccount[]>({
     queryKey: ["/api/ledger/accounts"],
+  });
+  const { data: payableAccounts = [] } = useQuery<Array<{ eaId: string; available: string }>>({
+    queryKey: ["worker-online-pay-accounts", workerId],
+    queryFn: () => apiRequest("GET", `/api/ledger/pay-accounts/worker/${workerId}`),
+    retry: false,
   });
 
   const form = useForm<FormData>({
@@ -80,27 +77,6 @@ function WorkerLedgerAccountsContent() {
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `/api/ledger/ea/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/ledger/ea/entity/worker/${workerId}`] });
-      toast({
-        title: "Success",
-        description: "Ledger account entry deleted successfully",
-      });
-      setDeleteId(null);
-    },
-    onError: (error) => {
-      toast({
-        title: "Error",
-        description: getApiErrorMessage(error, "Failed to delete ledger account entry"),
-        variant: "destructive",
-      });
-    },
-  });
-
   const onSubmit = (data: FormData) => {
     createMutation.mutate(data);
   };
@@ -124,7 +100,7 @@ function WorkerLedgerAccountsContent() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
-            <div>
+             <div>
               <CardTitle>Accounts</CardTitle>
               <CardDescription>Manage ledger account entries for this worker</CardDescription>
             </div>
@@ -136,7 +112,7 @@ function WorkerLedgerAccountsContent() {
                 Cancel
               </Button>
             ) : (
-              <Button
+               <Button
                 onClick={() => setIsFormOpen(true)}
                 data-testid="button-toggle-form"
               >
@@ -229,10 +205,10 @@ function WorkerLedgerAccountsContent() {
                     className="border rounded-lg p-4 hover:border-primary/50 transition-colors"
                     data-testid={`card-entry-${entry.id}`}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <Link
                         href={`/ea/${entry.id}`}
-                        className="flex-1 hover:opacity-80 transition-opacity"
+                        className="min-w-0 flex-[1_1_10rem] hover:opacity-80 transition-opacity"
                         data-testid={`link-entry-${entry.id}`}
                       >
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -245,21 +221,31 @@ function WorkerLedgerAccountsContent() {
                           <p className="text-sm text-muted-foreground mt-1">{account.description}</p>
                         )}
                       </Link>
-                      <div className="flex items-center gap-2">
+                      <div className="ml-auto flex items-center gap-2">
                         <span 
                           className={`font-mono text-sm ${balanceNum < 0 ? "text-destructive" : "text-foreground"}`}
                           data-testid={`text-balance-${entry.id}`}
                         >
                           {formatAmount(balanceNum, currencyCode)}
                         </span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeleteId(entry.id)}
-                          data-testid={`button-delete-${entry.id}`}
+                          {payableAccounts.some(payable => payable.eaId === entry.id && Number(payable.available) > 0) && <Button
+                          asChild
+                           variant="outline"
+                           size="sm"
+                          data-testid={`button-pay-entry-${entry.id}`}
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                          <Link
+                            href={`/pay/${encodeURIComponent(entry.id)}`}
+                            aria-label={`Pay ${account?.name || "account"} balance`}
+                          >
+                             Pay Balance
+                          </Link>
+                         </Button>}
+                          {isAdmin && <Button asChild variant="outline" size="sm" data-testid={`button-admin-payment-${entry.id}`}>
+                            <Link href={`/admin-pay/worker/${encodeURIComponent(workerId)}/${encodeURIComponent(entry.id)}`}>
+                              Make payment
+                            </Link>
+                          </Button>}
                       </div>
                     </div>
                   </div>
@@ -270,27 +256,6 @@ function WorkerLedgerAccountsContent() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Ledger Account Entry</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this ledger account entry? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => deleteId && deleteMutation.mutate(deleteId)}
-              disabled={deleteMutation.isPending}
-              data-testid="button-confirm-delete"
-            >
-              {deleteMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

@@ -4,11 +4,16 @@ import { resolve } from "node:path";
 import { generateOptionalComponents } from "./scripts/optional-components";
 
 generateOptionalComponents();
+import { resolveDatabaseUrl, describeDatabaseTarget } from "./shared/database-url";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL must be set, ensure the database is provisioned");
-}
+// Same resolution rule as server/storage/db.ts: the shared resolver in
+// shared/database-url.ts is the single source of truth, so drizzle-kit can
+// never diff/mutate a different database than the one the app runs against.
+const resolved = resolveDatabaseUrl();
+const databaseUrl = resolved.url;
+
+// Guardrail: show which database drizzle-kit will target (never credentials).
+console.log(`[drizzle] Target database: ${describeDatabaseTarget(resolved)}`);
 
 // `scripts/db-push.ts` writes `.drizzle-runtime.json` (and a companion
 // `.drizzle-runtime-schema.ts`) before invoking drizzle-kit so we can hide

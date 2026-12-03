@@ -50,10 +50,6 @@ export async function applyEnqueueTemplates(storage: IStorage, message: BulkMess
     const existing = await channel.getByBulkId(message.id);
     const fields = { ...template.fields };
     const data = { ...(existing?.data as Record<string, unknown> | null), letterTemplateId: template.id };
-    if (template.medium === "postal") {
-      Object.assign(data, { body: fields.body });
-      delete fields.body;
-    }
     if (existing) await channel.update(existing.id, { ...fields, data });
     else await channel.create({ bulkId: message.id, ...fields, data });
   }

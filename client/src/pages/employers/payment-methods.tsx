@@ -54,6 +54,7 @@ interface PaymentMethod {
    * one added moments ago, whose history is written just after it is saved.
    */
   createdDate: string | null;
+  addedByName: string | null;
   providerDetails?: {
     type: string;
     card?: {
@@ -87,6 +88,11 @@ interface SetupResponse {
   componentId: string | null;
   publicConfig: Record<string, unknown>;
 }
+interface PaymentConsent {
+  version: string;
+  text: string;
+  accepted: true;
+}
 
 function PaymentMethodsContent() {
   const { employer } = useEmployerLayout();
@@ -104,6 +110,7 @@ function PaymentMethodsContent() {
   const [publicConfig, setPublicConfig] = useState<Record<string, unknown>>({});
   const [isLoadingSetup, setIsLoadingSetup] = useState(false);
   const [confirmedMethodToken, setConfirmedMethodToken] = useState<string | null>(null);
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [providerDetails, setProviderDetails] = useState<any>(null);
@@ -118,6 +125,17 @@ function PaymentMethodsContent() {
     queryKey: [PM_BASE, ENTITY_TYPE, entityId, "gateways"],
     enabled: !!entityId,
   });
+  const { data: methodCapabilities, error: methodCapabilitiesError } = useQuery<{ canManageMethods: boolean }>({
+    queryKey: [PM_BASE, ENTITY_TYPE, entityId, "capabilities"],
+    queryFn: () => apiRequest("GET", `${PM_BASE}/${ENTITY_TYPE}/${entityId}/capabilities`),
+    enabled: !!entityId,
+  });
+  const { data: checkoutAuthorization } = useQuery<{ authorization: PaymentConsent | null }>({
+    queryKey: [PM_BASE, ENTITY_TYPE, entityId, "authorization"],
+    queryFn: () => apiRequest("GET", `${PM_BASE}/${ENTITY_TYPE}/${entityId}/authorization`),
+    enabled: !!entityId && methodCapabilities?.canManageMethods === true,
+  });
+  const canManageMethods = methodCapabilities?.canManageMethods === true;
 
   const toggleActiveMutation = useMutation({
     mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
@@ -174,7 +192,9 @@ function PaymentMethodsContent() {
 
   const addPaymentMethodMutation = useMutation({
     mutationFn: async ({ gatewayConfigId, methodToken }: { gatewayConfigId: string; methodToken: string }) => {
-      return apiRequest("POST", `${PM_BASE}/${ENTITY_TYPE}/${entityId}`, { gatewayConfigId, methodToken });
+      const consent = checkoutAuthorization?.authorization;
+      if (!consent || !consentAccepted) throw new Error("Current payment authorization must be accepted.");
+      return apiRequest("POST", `${PM_BASE}/${ENTITY_TYPE}/${entityId}`, { gatewayConfigId, methodToken, consent: { ...consent, accepted: true } });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: listKey });
@@ -197,6 +217,7 @@ function PaymentMethodsContent() {
     setAddComponentId(null);
     setPublicConfig({});
     setConfirmedMethodToken(null);
+    setConsentAccepted(false);
   };
 
   const handleDelete = (pm: PaymentMethod) => {
@@ -214,20 +235,19 @@ function PaymentMethodsContent() {
     setAddDialogOpen(true);
     setConfirmedMethodToken(null);
     setClientSecret(null);
-    // Auto-select the only gateway, otherwise let the user pick.
-    if (gateways && gateways.length === 1) {
-      void startSetup(gateways[0].id);
-    } else {
-      setSelectedGatewayId(null);
-    }
+    // The authorization must be explicitly accepted before setup can create
+    // a provider customer, so gateway selection remains user-driven.
+    setSelectedGatewayId(null);
   };
 
   const startSetup = async (gatewayConfigId: string) => {
     setSelectedGatewayId(gatewayConfigId);
     setIsLoadingSetup(true);
     try {
+      const consent = checkoutAuthorization?.authorization;
+      if (!consent || !consentAccepted) throw new Error("Current payment authorization must be accepted.");
       const data: SetupResponse = await apiRequest("POST", `${PM_BASE}/${ENTITY_TYPE}/${entityId}/setup`, {
-        gatewayConfigId,
+        gatewayConfigId, consent: { ...consent, accepted: true },
       });
       setClientSecret(data.clientSecret);
       setAddComponentId(data.componentId);
@@ -358,17 +378,35 @@ function PaymentMethodsContent() {
               <CardTitle>Payment Methods</CardTitle>
               <CardDescription>Manage saved payment methods for this employer</CardDescription>
             </div>
-            <Button
-              data-testid="button-add-payment-method"
-              onClick={handleOpenAddDialog}
-              disabled={!hasGateways}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add Payment Method
-            </Button>
+            {canManageMethods && (
+              <Button
+                data-testid="button-add-payment-method"
+                onClick={handleOpenAddDialog}
+                disabled={!hasGateways}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Add Payment Method
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
+          {methodCapabilities?.canManageMethods === false && (
+            <Alert className="mb-6" data-testid="alert-payment-methods-view-only">
+              <AlertDescription>
+                You can view saved payment methods. Managing them requires employer.ledger.methods.manage.own
+                and a current contact assignment to this employer. Ask an administrator to review your roles
+                and assignment. Payment permission is separate.
+              </AlertDescription>
+            </Alert>
+          )}
+          {methodCapabilitiesError && (
+            <Alert className="mb-6" variant="destructive" data-testid="alert-payment-methods-permissions-error">
+              <AlertDescription>
+                Unable to verify payment method permissions. Management controls are unavailable.
+              </AlertDescription>
+            </Alert>
+          )}
           {!hasGateways && (
             <Alert className="mb-6" variant="destructive">
               <AlertDescription data-testid="text-no-gateways">
@@ -481,18 +519,16 @@ function PaymentMethodsContent() {
                             <p className="text-sm text-muted-foreground">{pm.paymentMethod}</p>
                           </>
                         )}
-                        {pm.createdDate && (
-                          <p
-                            className="text-sm text-muted-foreground"
-                            data-testid={`text-added-${pm.id}`}
-                          >
-                            Added {new Date(pm.createdDate).toLocaleDateString()}
-                          </p>
-                        )}
+                        <p className="text-sm text-muted-foreground" data-testid={`text-added-${pm.id}`}>
+                          Added by {pm.addedByName || "Unavailable"} ·{" "}
+                          {pm.createdDate && !Number.isNaN(new Date(pm.createdDate).getTime())
+                            ? new Date(pm.createdDate).toLocaleDateString()
+                            : "Date unavailable"}
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-center space-x-2">
-                      {pm.isActive ? (
+                      {canManageMethods && (pm.isActive ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -514,8 +550,8 @@ function PaymentMethodsContent() {
                           <Check className="mr-2 h-4 w-4" />
                           Enable
                         </Button>
-                      )}
-                      {!pm.isDefault && pm.isActive && (
+                      ))}
+                      {canManageMethods && !pm.isDefault && pm.isActive && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -537,15 +573,17 @@ function PaymentMethodsContent() {
                           <Eye className="h-4 w-4" />
                         </Button>
                       )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleDelete(pm)}
-                        disabled={deleteMutation.isPending}
-                        data-testid={`button-delete-${pm.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {canManageMethods && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleDelete(pm)}
+                          disabled={deleteMutation.isPending}
+                          data-testid={`button-delete-${pm.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -812,6 +850,10 @@ function PaymentMethodsContent() {
             </div>
           ) : !clientSecret ? (
             <div className="space-y-4 py-2">
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={consentAccepted} onChange={(event) => setConsentAccepted(event.target.checked)} disabled={!checkoutAuthorization?.authorization} data-testid="checkbox-employer-payment-consent" />
+                <span>{checkoutAuthorization?.authorization?.text || "Loading payment authorization…"}</span>
+              </label>
               <Select value={selectedGatewayId ?? undefined} onValueChange={(v) => void startSetup(v)}>
                 <SelectTrigger data-testid="select-gateway">
                   <SelectValue placeholder="Select a payment gateway" />

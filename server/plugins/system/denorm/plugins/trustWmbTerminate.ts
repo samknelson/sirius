@@ -6,11 +6,13 @@ import type { TrustWmbEventInput } from "../../../../storage/trust/wmb-events";
 
 /**
  * Denorm payload: the worker's "terminate" events — one per
- * [benefit, year, month] where a WMB scan decided the benefit should stop
- * (a `continue` scan with a `delete` action), EXCLUDING months where the
- * worker currently has coverage for that benefit (a benefit cannot terminate
- * in a month it is covered). The event's `data` carries the eligibility
- * plugins that failed in that scan.
+ * [benefit, year, month] where a WMB scan decided the benefit should not
+ * continue (a `continue` scan that came back ineligible, whether or not a
+ * coverage row existed to delete), excluding explicitly recorded current-only
+ * scans and months where the worker
+ * currently has coverage for that benefit (a benefit cannot terminate in a
+ * month it is covered). The event's `data` carries the eligibility plugins
+ * that failed in that scan.
  */
 export interface TrustWmbTerminateDenorm {
   events: TrustWmbEventInput[];
@@ -22,6 +24,9 @@ interface ScanSummaryAction {
   benefitId?: string;
   scanType?: string;
   action?: string;
+  eligible?: boolean;
+  /** Derived by storage from the matching person's persisted scan snapshot. */
+  previousMonthCovered?: boolean;
   pluginResults?: Array<{
     pluginKey?: string;
     eligible?: boolean;
@@ -39,7 +44,9 @@ interface ScanSummaryAction {
  * event). Compute rebuilds the full terminate set from the PERSISTED scan
  * queue result summaries (`trust_wmb_scan_queue.result_summary`), which is
  * also exactly what backfill replays — event path and backfill share one code
- * path. The table is shared with the sibling trust-wmb-start /
+ * path. Storage preserves coverage-inferred terminations not present in the
+ * scan result set; confirmed scan events replace inferred rows on collision.
+ * The table is shared with the sibling trust-wmb-start /
  * trust-wmb-restart plugins (each owns its own `event_type` slice), hence
  * `soleWriter: false`.
  */
@@ -87,7 +94,19 @@ const trustWmbTerminateDenormPlugin: DenormPlugin<TrustWmbTerminateDenorm> = {
         : [];
       for (const action of actions) {
         if (!action.benefitId) continue;
-        if (action.scanType !== "continue" || action.action !== "delete") continue;
+        // "continue" also includes current-month-only coverage. Such a
+        // deletion cannot establish a prior month's ending. Exclude it only
+        // when the saved person/source snapshot explicitly proves absence.
+        // Unknown legacy snapshots retain their evidence and downstream
+        // consistency checks; today's coverage must not rewrite scan history.
+        if (action.previousMonthCovered === false) continue;
+        // This covers both `action: "delete"` (an existing coverage row
+        // was removed) and `action: "none"` where the failure left nothing to
+        // remove because the month had not been computed yet.
+        // (`action === "delete"` is kept as a fallback for any legacy
+        // summary rows that predate the `eligible` field.)
+        if (action.scanType !== "continue") continue;
+        if (action.eligible !== false && action.action !== "delete") continue;
 
         const key = `${action.benefitId}:${row.year}:${row.month}`;
         // A month with current coverage for the benefit cannot terminate.

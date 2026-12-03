@@ -14,6 +14,19 @@ import { buildTimeZoneContext, getTimeZonePolicy } from "./system/timezone";
 import { requireAccess, clearAccessCache } from "../services/access-policy-evaluator";
 import { checkClerkConflict, provisionClerkAccount } from "../services/clerk-provisioning";
 import { isUserEmailConflict } from "@shared/utils/user-email";
+import {
+  credentialUserInOkta,
+  OktaCredentialingError,
+} from "../services/okta-credentialing";
+import { isOktaProviderActive, type OktaPersona } from "../auth/okta-admin";
+
+async function derivePersonaForUser(userId: string): Promise<OktaPersona> {
+  const workerId = await storage.authIdentities.getWorkerIdForUser(userId);
+  if (workerId) return "member";
+  const isEmployerContact = await storage.employerContacts.isLinkedToEmployerContact(userId);
+  if (isEmployerContact) return "employer";
+  return "staff";
+}
 
 // Type for middleware functions that we'll accept from the main routes
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
@@ -273,6 +286,42 @@ export function registerUserRoutes(
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user details" });
+    }
+  });
+
+  // POST /api/admin/users/:id/credential-okta - Admin-driven Okta credentialing for a Sirius user
+  app.post("/api/admin/users/:id/credential-okta", requireAccess('admin'), async (req, res) => {
+    try {
+      if (!isOktaProviderActive()) {
+        return res.status(400).json({
+          message: "Okta is not the active authentication provider for this tenant.",
+        });
+      }
+      const { id } = req.params;
+      const user = await storage.users.getUser(id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (!user.email) {
+        return res.status(400).json({
+          message: "User must have an email address before credentialing in Okta.",
+        });
+      }
+      const persona = await derivePersonaForUser(user.id);
+      const result = await credentialUserInOkta({
+        userId: user.id,
+        persona,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+      });
+      res.json({ ...result, persona });
+    } catch (error) {
+      if (error instanceof OktaCredentialingError) {
+        return res.status(error.status).json({ message: error.message });
+      }
+      console.error("Error credentialing user in Okta:", error);
+      res.status(500).json({ message: "Failed to credential user in Okta" });
     }
   });
 

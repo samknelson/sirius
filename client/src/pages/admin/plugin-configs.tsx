@@ -121,6 +121,13 @@ interface ManifestEntry {
   description?: string;
   configSchema?: JsonSchema;
   uiSchema?: UiSchema;
+  /**
+   * Envelope field names the server DERIVES from the plugin's settings on
+   * every save (e.g. cron `schedule` for derive-schedule plugins). Rendered
+   * read-only with a hint instead of an editable/required input, and omitted
+   * from the save payload.
+   */
+  derivedEnvelopeFields?: string[];
   operations?: Array<{
     id: string;
     description: string;
@@ -147,6 +154,11 @@ type SortDirection = "asc" | "desc";
 const SORT_PLUGIN = "plugin";
 const SORT_NAME = "name";
 const SORT_ENABLED = "enabled";
+
+// Name of the synthetic client-side Enabled/Disabled filter. Kept in the same
+// `filters` state as the server-driven filters so Clear behaves uniformly, but
+// never forwarded to the search endpoint.
+const ENABLED_FILTER_NAME = "enabled";
 const SORT_ORDER = "order";
 const SORT_SIRIUS_ID = "siriusId";
 
@@ -245,7 +257,7 @@ export default function GenericPluginConfigsPage({
     staleTime: 0,
     refetchOnMount: "always",
   });
-  const envelopeFields = meta?.envelopeFields ?? [];
+  const envelopeFields = meta?.envelopeFields ?? NO_PLUGIN_FIELDS;
   const pluginFieldsByPlugin = meta?.pluginFields ?? {};
   // Per-plugin narrowing of the SAME envelope fields (e.g. an event notifier's
   // Media limited to the media it can actually send). The edit dialog prefers
@@ -258,17 +270,24 @@ export default function GenericPluginConfigsPage({
   );
 
   // Drop empty selections so an unset filter contributes no search condition.
+  // The synthetic "enabled" filter is applied client-side (the `enabled`
+  // column is universal to every kind but is not part of any kind's search
+  // schema), so it is excluded from the server search params.
   // Locked filters are always applied and cannot be cleared by the user.
   const searchParams: Record<string, string> = { ...lockedFilters };
   for (const [name, value] of Object.entries(filters)) {
-    if (value && !(name in lockedFilters)) searchParams[name] = value;
+    if (value && name !== ENABLED_FILTER_NAME && !(name in lockedFilters)) {
+      searchParams[name] = value;
+    }
   }
   const hasActiveFilters = Object.keys(searchParams).length > 0;
+  const enabledFilter = filters[ENABLED_FILTER_NAME] ?? "";
   // "User-clearable filters active" drives the empty-state copy: with only
   // locked filters applied, an empty list still reads as "no configs yet".
-  const hasUserFilters = Object.entries(filters).some(
-    ([name, value]) => value && !(name in lockedFilters),
-  );
+  const hasUserFilters =
+    Object.entries(filters).some(
+      ([name, value]) => value && !(name in lockedFilters),
+    ) || !!enabledFilter;
 
   const { data: configs = [], isLoading: isLoadingConfigs, isFetching: isFetchingConfigs } = useQuery<PluginConfigRow[]>({
     // With no filters we hit the plain list endpoint so the unfiltered view
@@ -402,6 +421,9 @@ export default function GenericPluginConfigsPage({
   // missing from the manifest are dropped.
   const rows = configs
     .filter((c) => pluginById.has(c.pluginId))
+    .filter((c) =>
+      enabledFilter === "" ? true : c.enabled === (enabledFilter === "true"),
+    )
     .sort(defaultCompare);
 
   // The comparable value for a config in a given column, using the value the
@@ -715,7 +737,19 @@ function FilterBar({
       choices: plugins.map((p) => ({ value: p.id, label: p.name })),
     },
   };
-  const controls = [pluginField, ...filterableFields];
+  // Synthetic client-side Enabled/Disabled filter — universal to every kind.
+  const enabledField: PluginConfigEnvelopeField = {
+    name: ENABLED_FILTER_NAME,
+    label: "Enabled?",
+    type: "string",
+    options: {
+      choices: [
+        { value: "true", label: "Enabled" },
+        { value: "false", label: "Disabled" },
+      ],
+    },
+  };
+  const controls = [pluginField, enabledField, ...filterableFields];
   const hasActive = Object.values(filters).some((v) => v);
 
   return (
@@ -1030,14 +1064,56 @@ function GenericConfigDialog({
   const settingsSchema = plugin.configSchema ?? { type: "object", properties: {} };
   const settingsUiSchema = plugin.uiSchema;
 
-  const [name, setName] = useState("");
-  const [enabled, setEnabled] = useState(false);
-  const [ordering, setOrdering] = useState(0);
-  const [siriusId, setSiriusId] = useState("");
-  const [settings, setSettings] = useState<Record<string, unknown>>({});
-  const [envelope, setEnvelope] = useState<Record<string, string>>({});
+  // Seed all state SYNCHRONOUSLY from the config on first mount (lazy
+  // initializers). Seeding only in the effect below is not enough: on the
+  // very first open after a page load the dialog mounts with empty settings,
+  // the RJSF form instance mounts with that empty formData, and RJSF v6
+  // fires a mount-time onChange when merging schema defaults changes the
+  // form data. That onChange lands AFTER the seeding effect and clobbers
+  // the saved data back to defaults-only — "settings appear cleared on the
+  // first edit after a refresh". With lazy seeding, the first form instance
+  // already carries the saved data, so its mount-time onChange is harmless.
+  const [name, setName] = useState(() => config?.name ?? "");
+  const [enabled, setEnabled] = useState(() => config?.enabled ?? false);
+  const [ordering, setOrdering] = useState(() => config?.ordering ?? 0);
+  const [siriusId, setSiriusId] = useState(() =>
+    config?.siriusId === null || config?.siriusId === undefined
+      ? ""
+      : String(config.siriusId),
+  );
+  const [settings, setSettings] = useState<Record<string, unknown>>(() =>
+    config
+      ? sortArrayTableSettings(
+          settingsSchema,
+          (config.data as Record<string, unknown>) ?? {},
+        )
+      : {},
+  );
+  const [envelope, setEnvelope] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      envelopeFields.map((f) => {
+        const v = config?.[f.name];
+        return [f.name, v === null || v === undefined ? "" : String(v)];
+      }),
+    ),
+  );
   // Per-plugin field values, seeded from / persisted into the config's `data`.
-  const [pluginData, setPluginData] = useState<Record<string, string>>({});
+  const [pluginData, setPluginData] = useState<Record<string, string>>(() => {
+    const data = (config?.data as Record<string, unknown>) ?? {};
+    return Object.fromEntries(
+      pluginFields.map((f) => {
+        const v = data[f.name];
+        return [f.name, v === null || v === undefined ? "" : String(v)];
+      }),
+    );
+  });
+  // Bumped after (re)seeding `settings` so the RJSF form remounts and
+  // initializes from the seeded values. RJSF v6 does not reliably re-sync
+  // custom `ui:field` components when the `formData` prop changes after
+  // mount, so seeding state in an effect AFTER the form mounted left saved
+  // selections (e.g. staff recipients) invisible on reopen. A key-based
+  // remount guarantees the form's initial formData is the saved data.
+  const [formSeedKey, setFormSeedKey] = useState(0);
   const [policyLoading, setPolicyLoading] = useState(false);
   const [policyError, setPolicyError] = useState(false);
   const [refreshedPolicy, setRefreshedPolicy] = useState<WcVendorDestinationPolicyView>();
@@ -1131,13 +1207,20 @@ function GenericConfigDialog({
       );
       setPluginData(Object.fromEntries(pluginFields.map((f) => [f.name, ""])));
     }
+    setFormSeedKey((k) => k + 1);
   });
+
+  // Envelope fields the server derives from the plugin's settings on every
+  // save (e.g. cron `schedule` for derive-schedule plugins): shown read-only,
+  // never required client-side, and omitted from the save payload.
+  const derivedFieldNames = new Set(plugin.derivedEnvelopeFields ?? []);
 
   const handleSubmit = (validSettings: Record<string, unknown>) => {
     // Block save if any required envelope field is empty (client-side mirror of
     // the server-side adapter validation, e.g. charge's required account).
     const missing = envelopeFields.find(
-      (f) => f.required && !(envelope[f.name] ?? "").trim(),
+      (f) =>
+        f.required && !derivedFieldNames.has(f.name) && !(envelope[f.name] ?? "").trim(),
     );
     if (missing) {
       toast({
@@ -1168,6 +1251,9 @@ function GenericConfigDialog({
       // Empty string → null for optional fields; coerce number-typed fields.
       const envelopeBody: Record<string, unknown> = {};
       for (const f of envelopeFields) {
+        // Derived fields are computed server-side from the settings; sending
+        // a stale value would be ignored anyway, so omit them entirely.
+        if (derivedFieldNames.has(f.name)) continue;
         const raw = envelope[f.name] ?? "";
         if (f.multiple && (f.multipleStorage === "array" || f.options?.endpoint)) {
           // Array-backed multi-selects persist as real arrays; endpoint-backed
@@ -1317,9 +1403,24 @@ function GenericConfigDialog({
                     <div className="space-y-1" key={field.name}>
                       <Label>
                         {field.label}
-                        {field.required && <span className="text-destructive"> *</span>}
+                        {field.required && !derivedFieldNames.has(field.name) && (
+                          <span className="text-destructive"> *</span>
+                        )}
                       </Label>
-                      {field.type === "boolean" ? (
+                      {derivedFieldNames.has(field.name) ? (
+                        <div className="space-y-1">
+                          <Input
+                            value={envelope[field.name] || "(derived on save)"}
+                            readOnly
+                            disabled
+                            data-testid={`input-envelope-${field.name}-derived`}
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Derived automatically from this plugin's settings below —
+                            it updates when you save.
+                          </p>
+                        </div>
+                      ) : field.type === "boolean" ? (
                         <Switch
                           aria-label={field.label}
                           checked={envelope[field.name] === "true"}
@@ -1401,6 +1502,7 @@ function GenericConfigDialog({
 
           <div className="border-t pt-4">
             <SchemaForm
+              key={formSeedKey}
               schema={settingsSchema}
               uiSchema={settingsUiSchema}
               formData={settings}

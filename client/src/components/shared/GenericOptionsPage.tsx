@@ -37,10 +37,10 @@ import {
 } from "@/components/ui/dialog";
 import { SchemaFormDialog } from "@/components/json-schema-form";
 import {
-  splitPayloadByDataField,
   type JsonSchema,
   type UiSchema,
 } from "@shared/json-schema-form";
+import { formDataToPayload } from "./options-form-payload";
 
 interface FieldDefinition {
   name: string;
@@ -63,6 +63,8 @@ interface FieldDefinition {
   columnHeader?: string;
   columnWidth?: string;
   dataField?: boolean;
+  dataPath?: string[];
+  default?: boolean;
   selectOptionsType?: string;
   enumOptions?: Array<{ value: string; label?: string }>;
 }
@@ -137,6 +139,16 @@ function buildHierarchy(items: OptionItem[], useSequence: boolean): ItemWithLeve
  * map (the `x-data-field` markers in the schema let us split it back
  * out on save).
  */
+/** Read a value at a nested path inside a row's JSONB `data` blob. */
+function readAtDataPath(data: unknown, path: string[]): unknown {
+  let cursor: unknown = data;
+  for (const key of path) {
+    if (typeof cursor !== "object" || cursor === null) return undefined;
+    cursor = (cursor as Record<string, unknown>)[key];
+  }
+  return cursor;
+}
+
 function rowToFormData(
   item: OptionItem | null,
   fields: FieldDefinition[],
@@ -144,39 +156,15 @@ function rowToFormData(
   if (!item) return {};
   const out: Record<string, unknown> = {};
   for (const f of fields) {
-    const v = f.dataField ? item.data?.[f.name] : item[f.name];
+    const v = f.dataPath
+      ? readAtDataPath(item.data, f.dataPath)
+      : f.dataField
+        ? item.data?.[f.name]
+        : item[f.name];
     if (v === null || v === undefined) continue;
     out[f.name] = v;
   }
   return out;
-}
-
-/**
- * Take a flat form payload and split it into top-level columns + a
- * `data` JSONB blob using the schema's `x-data-field` markers.
- *
- * Behavioral parity with the old inline-edit form: optional text
- * fields cleared in the UI must be persisted as explicit `null` so the
- * server actually clears the column on update (dropping the key would
- * leave the previous value in place).
- */
-function formDataToPayload(
-  formData: Record<string, unknown>,
-  schema: JsonSchema,
-): Record<string, unknown> {
-  const { columnFields, dataFields } = splitPayloadByDataField(schema, formData);
-  const payload: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(columnFields)) {
-    if (typeof v === "string" && v.trim() === "") {
-      payload[k] = null;
-    } else {
-      payload[k] = v;
-    }
-  }
-  if (Object.keys(dataFields).length > 0) {
-    payload.data = dataFields;
-  }
-  return payload;
 }
 
 export function GenericOptionsPage({ optionsType }: GenericOptionsPageProps) {
@@ -275,7 +263,7 @@ export function GenericOptionsPage({ optionsType }: GenericOptionsPageProps) {
       formData: Record<string, unknown>;
     }) => {
       if (!definition) throw new Error("Definition not loaded");
-      const payload = formDataToPayload(formData, definition.schema);
+      const payload = formDataToPayload(formData, definition.schema, editingFormData);
       return apiRequest("PUT", `/api/options/${optionsType}/${id}`, payload);
     },
     onSuccess: () => {
@@ -320,6 +308,7 @@ export function GenericOptionsPage({ optionsType }: GenericOptionsPageProps) {
   }
 
   function getFieldValue(item: OptionItem, field: FieldDefinition): any {
+    if (field.dataPath) return readAtDataPath(item.data, field.dataPath);
     return field.dataField ? item.data?.[field.name] : item[field.name];
   }
 
@@ -327,7 +316,7 @@ export function GenericOptionsPage({ optionsType }: GenericOptionsPageProps) {
     const value = getFieldValue(item, field);
 
     if (field.inputType === "checkbox") {
-      return value ? "Yes" : "No";
+      return (value ?? field.default) ? "Yes" : "No";
     }
     if (field.inputType === "icon") {
       return value ? renderIcon(value, "h-5 w-5") : (
@@ -439,6 +428,9 @@ export function GenericOptionsPage({ optionsType }: GenericOptionsPageProps) {
             <Table>
               <TableHeader>
                 <TableRow>
+                  {definition.supportsSequencing && (
+                    <TableHead className="w-[80px]">Order</TableHead>
+                  )}
                   {tableFields.map((f) => (
                     <TableHead key={f.name} style={f.columnWidth ? { width: f.columnWidth } : undefined}>
                       {f.columnHeader || f.label}
@@ -450,6 +442,14 @@ export function GenericOptionsPage({ optionsType }: GenericOptionsPageProps) {
               <TableBody>
                 {displayItems.map((item, index) => (
                   <TableRow key={item.id} data-testid={`row-item-${item.id}`}>
+                    {definition.supportsSequencing && (
+                      <TableCell
+                        className="font-mono text-muted-foreground tabular-nums"
+                        data-testid={`cell-sequence-${item.id}`}
+                      >
+                        {item.sequence ?? 0}
+                      </TableCell>
+                    )}
                     {tableFields.map((f) => (
                       <TableCell key={f.name} data-testid={`cell-${f.name}-${item.id}`}>
                         {renderCell(item, f)}

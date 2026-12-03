@@ -9,17 +9,26 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertLedgerPaymentSchema, type LedgerPayment, type LedgerPaymentType } from "@shared/schema";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, getApiErrorMessage, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
-import { Plus } from "lucide-react";
 import { type StatementSelection } from "@/components/ledger/StatementPicker";
-import { ParticipantAllocationBox, type ParticipantBoxState } from "@/components/ledger/ParticipantAllocationBox";
+import {
+  ParticipantAllocationBox,
+  type ParticipantBoxState,
+  type ParticipantBoxUpdate,
+} from "@/components/ledger/ParticipantAllocationBox";
 import { isValidYmd, ymdToDateForPicker, dateToYmd } from "@shared/utils/date";
 import { paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
+import { Loader2, Plus } from "lucide-react";
+import { PaymentAttachmentPicker } from "@/components/ledger/PaymentAttachmentPicker";
+import {
+  EntityFileManager,
+  uploadEntityFile,
+} from "@/components/entity-files/EntityFileManager";
 
 const EMPTY_PARTICIPANT_BOX: ParticipantBoxState = {
   eaId: "",
@@ -28,6 +37,12 @@ const EMPTY_PARTICIPANT_BOX: ParticipantBoxState = {
   manualMonth: "",
   manualYear: "",
 };
+
+let nextParticipantBoxId = 1;
+
+function withParticipantBoxId(box: ParticipantBoxState): ParticipantBoxState {
+  return box._id ? box : { ...box, _id: nextParticipantBoxId++ };
+}
 
 type EAListItem = {
   id: string;
@@ -46,6 +61,7 @@ export interface LedgerNotification {
 }
 
 type PaymentCategory = "financial" | "adjustment";
+type PaymentTypeWithDirection = LedgerPaymentType & { direction?: "charge" | "credit" };
 
 interface StatementAllocationEntry {
   month: number;
@@ -73,6 +89,7 @@ interface PaymentDetails {
 
 export interface PaymentFormSubmitResult {
   id: string;
+  payment?: LedgerPayment;
   ledgerNotifications?: LedgerNotification[];
   [key: string]: unknown;
 }
@@ -148,9 +165,16 @@ export function PaymentForm({
   const [dateEntered, setDateEntered] = useState("");
   const [effectiveDate, setEffectiveDate] = useState("");
   const [participantBoxes, setParticipantBoxes] = useState<ParticipantBoxState[]>([
-    { ...EMPTY_PARTICIPANT_BOX, amount: mode === "create" ? "0.00" : "" },
+    withParticipantBoxId({
+      ...EMPTY_PARTICIPANT_BOX,
+      amount: mode === "create" ? "0.00" : "",
+    }),
   ]);
-  const [boxesLoaded, setBoxesLoaded] = useState(mode === "create");
+  const hydratedEditSessionRef = useRef<string | null>(null);
+  const [hydratedEditSession, setHydratedEditSession] = useState<string | null>(null);
+  const [pendingAttachment, setPendingAttachment] = useState<File | null>(null);
+  const [savedCreateResult, setSavedCreateResult] = useState<PaymentFormSubmitResult | null>(null);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
   // ---- Edit mode: load payment + derive accountId ----
   const { data: payment, isLoading: isPaymentLoading } = useQuery<LedgerPayment>({
@@ -158,7 +182,7 @@ export function PaymentForm({
     enabled: mode === "edit" && !!paymentId,
   });
 
-  const { data: paymentTypes = [] } = useQuery<LedgerPaymentType[]>({
+  const { data: paymentTypes = [] } = useQuery<PaymentTypeWithDirection[]>({
     queryKey: ["/api/ledger/payment-types"],
   });
 
@@ -193,35 +217,17 @@ export function PaymentForm({
 
   const form = useForm<z.infer<typeof insertLedgerPaymentSchema>>({
     resolver: zodResolver(insertLedgerPaymentSchema),
-    ...(mode === "edit"
-      ? {
-          values: payment
-            ? {
-                status: payment.status,
-                allocated: payment.allocated,
-                amount: payment.amount,
-                paymentType: payment.paymentType,
-                ledgerEaId: payment.ledgerEaId,
-                details: payment.details as PaymentDetails,
-                dateReceived: payment.dateReceived ? new Date(payment.dateReceived) : null,
-                dateCleared: payment.dateCleared ? new Date(payment.dateCleared) : null,
-                memo: payment.memo,
-              }
-            : undefined,
-        }
-      : {
-          defaultValues: {
-            status: "draft",
-            allocated: false,
-            amount: "0.00",
-            paymentType: "",
-            ledgerEaId: "",
-            details: null,
-            dateReceived: new Date(),
-            dateCleared: null,
-            memo: null,
-          },
-        }),
+    defaultValues: {
+      status: "draft",
+      allocated: false,
+      amount: mode === "create" ? "0.00" : "",
+      paymentType: "",
+      ledgerEaId: "",
+      details: null,
+      dateReceived: mode === "create" ? new Date() : null,
+      dateCleared: null,
+      memo: null,
+    },
   });
 
   // Default the paymentType in create mode once types load
@@ -234,23 +240,17 @@ export function PaymentForm({
   const watchedPaymentType = form.watch("paymentType");
   const selectedPaymentType = paymentTypes.find((pt) => pt.id === watchedPaymentType);
   const category: PaymentCategory = (selectedPaymentType?.category as PaymentCategory) || "financial";
+  const direction = selectedPaymentType?.direction || "credit";
 
-  // Edit mode: prefill detail strings
-  useEffect(() => {
-    if (mode !== "edit" || !payment) return;
-    const details = payment.details as PaymentDetails | null;
-    if (details) {
-      setMerchant(details.merchant || "");
-      setCheckTransactionNumber(details.checkTransactionNumber || "");
-      setAdjustmentUser(details.adjustmentUser || "");
-      setDateEntered(details.dateEntered || "");
-      setEffectiveDate(details.effectiveDate || "");
-    }
-  }, [mode, payment]);
+  const editSessionKey =
+    mode === "edit" && payment
+      ? [mode, paymentId || "", accountIdProp || "", batchId || ""].join(":")
+      : null;
 
-  // Edit mode: hydrate participantBoxes from payment.details.proposedAllocation
+  // Hydrate once per explicit edit session. Background query refreshes and the
+  // post-save cache write must not replace fields the user is still editing.
   useEffect(() => {
-    if (mode !== "edit" || !payment || boxesLoaded) return;
+    if (!payment || !editSessionKey || hydratedEditSessionRef.current === editSessionKey) return;
     const details = payment.details as PaymentDetails | null;
     const detailsRecord = details as Record<string, unknown> | null;
     const proposedAllocation =
@@ -285,7 +285,7 @@ export function PaymentForm({
         if (b.eaId === primaryEaId && a.eaId !== primaryEaId) return 1;
         return 0;
       });
-      const boxes: ParticipantBoxState[] = sortedGroups.map((group) => ({
+      const boxes: ParticipantBoxState[] = sortedGroups.map((group) => withParticipantBoxId({
         eaId: group.eaId,
         amount: group.totalAmount.toFixed(2),
         statementSelections: group.selections,
@@ -303,17 +303,34 @@ export function PaymentForm({
         }));
       }
       setParticipantBoxes([
-        {
+        withParticipantBoxId({
           eaId: payment.ledgerEaId,
           amount: payment.amount,
           statementSelections,
           manualMonth: "",
           manualYear: "",
-        },
+        }),
       ]);
     }
-    setBoxesLoaded(true);
-  }, [mode, payment, boxesLoaded]);
+    form.reset({
+      status: payment.status,
+      allocated: payment.allocated,
+      amount: payment.amount,
+      paymentType: payment.paymentType,
+      ledgerEaId: payment.ledgerEaId,
+      details: payment.details as PaymentDetails,
+      dateReceived: payment.dateReceived ? new Date(payment.dateReceived) : null,
+      dateCleared: payment.dateCleared ? new Date(payment.dateCleared) : null,
+      memo: payment.memo,
+    });
+    setMerchant(details?.merchant || "");
+    setCheckTransactionNumber(details?.checkTransactionNumber || "");
+    setAdjustmentUser(details?.adjustmentUser || "");
+    setDateEntered(details?.dateEntered || "");
+    setEffectiveDate(details?.effectiveDate || "");
+    hydratedEditSessionRef.current = editSessionKey;
+    setHydratedEditSession(editSessionKey);
+  }, [editSessionKey, form, payment]);
 
   // Default adjustment fields
   useEffect(() => {
@@ -325,14 +342,20 @@ export function PaymentForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category, payment, user]);
 
-  const updateParticipantBox = (index: number, updated: ParticipantBoxState) => {
-    setParticipantBoxes((prev) => prev.map((b, i) => (i === index ? updated : b)));
+  const updateParticipantBox = (rowId: number, update: ParticipantBoxUpdate) => {
+    setParticipantBoxes((prev) =>
+      prev.map((box) => {
+        if (box._id !== rowId) return box;
+        const patch = typeof update === "function" ? update(box) : update;
+        return patch === box ? box : { ...box, ...patch, _id: box._id };
+      }),
+    );
   };
-  const removeParticipantBox = (index: number) => {
-    setParticipantBoxes((prev) => prev.filter((_, i) => i !== index));
+  const removeParticipantBox = (rowId: number) => {
+    setParticipantBoxes((prev) => prev.filter((box) => box._id !== rowId));
   };
   const addParticipantBox = () => {
-    setParticipantBoxes((prev) => [...prev, { ...EMPTY_PARTICIPANT_BOX }]);
+    setParticipantBoxes((prev) => [...prev, withParticipantBoxId({ ...EMPTY_PARTICIPANT_BOX })]);
   };
 
   const submitMutation = useMutation({
@@ -344,33 +367,113 @@ export function PaymentForm({
         const res = await apiRequest("POST", `/api/ledger-payment-batches/${batchId}/payments`, {
           payment: data,
         });
-        return { id: res.paymentId, ledgerNotifications: res.ledgerNotifications };
+        return {
+          ...res.payment,
+          id: res.paymentId,
+          payment: res.payment,
+          ledgerNotifications: res.ledgerNotifications,
+        };
       }
       return await apiRequest("POST", "/api/ledger/payments", data);
     },
-    onSuccess: (data) => {
-      const successTitle = mode === "edit" ? "Payment updated" : "Payment created";
-      toast({
-        title: successTitle,
-        description:
-          mode === "edit"
-            ? "The payment has been updated successfully."
-            : "The payment has been created successfully.",
-      });
-      // Invalidate caches
-      queryClient.invalidateQueries({ queryKey: ["/api/ledger/payments", paymentId] });
-      if (paymentId) {
-        queryClient.invalidateQueries({ queryKey: [`/api/ledger/payments/${paymentId}/transactions`] });
+    onSuccess: async (data) => {
+      const savedPayment = data.payment ?? data;
+      const savedPaymentData = { ...savedPayment } as Record<string, unknown>;
+      delete savedPaymentData.ledgerNotifications;
+      delete savedPaymentData.payment;
+      // The edit response is the authoritative saved payment. Replace its
+      // cache synchronously so reopening it cannot first hydrate allocations
+      // from the pre-save value, even if its query became inactive meanwhile.
+      if (mode === "edit" && paymentId) {
+        queryClient.setQueryData(
+          ["/api/ledger/payments", paymentId],
+          savedPaymentData as unknown as LedgerPayment,
+        );
+      }
+
+      const refreshes: Array<Promise<unknown>> = [];
+      const savedPaymentId = data.id || paymentId;
+      if (savedPaymentId) {
+        queryClient.setQueryData(
+          ["/api/ledger/payments", savedPaymentId],
+          savedPaymentData as unknown as LedgerPayment,
+        );
+        refreshes.push(queryClient.refetchQueries({
+          queryKey: [`/api/ledger/payments/${savedPaymentId}/transactions`],
+          type: "all",
+        }, { throwOnError: true }));
       }
       if (accountId) {
-        queryClient.invalidateQueries({ queryKey: ["/api/ledger/accounts", accountId, "payments"] });
+        refreshes.push(queryClient.refetchQueries({
+          queryKey: ["/api/ledger/accounts", accountId, "payments"],
+          type: "all",
+        }, { throwOnError: true }));
       }
       if (batchId) {
-        queryClient.invalidateQueries({ queryKey: [`/api/ledger-payment-batches/${batchId}`] });
-        queryClient.invalidateQueries({ queryKey: [`/api/ledger-payment-batches/${batchId}/payments`] });
+        refreshes.push(
+          queryClient.refetchQueries({
+            queryKey: [`/api/ledger-payment-batches/${batchId}`],
+            type: "all",
+          }, { throwOnError: true }),
+          queryClient.refetchQueries({
+            queryKey: [`/api/ledger-payment-batches/${batchId}/payments`],
+            type: "all",
+          }, { throwOnError: true }),
+        );
       }
-      if (payment?.ledgerEaId) {
-        queryClient.invalidateQueries({ queryKey: ["/api/ledger/payments/ea", payment.ledgerEaId] });
+      const affectedEaIds = new Set<string>();
+      if (payment?.ledgerEaId) affectedEaIds.add(payment.ledgerEaId);
+      if (savedPaymentData.ledgerEaId) affectedEaIds.add(String(savedPaymentData.ledgerEaId));
+      for (const eaId of affectedEaIds) {
+        refreshes.push(queryClient.refetchQueries({
+          queryKey: ["/api/ledger/payments/ea", eaId],
+          type: "all",
+        }, { throwOnError: true }));
+      }
+      const refreshResults = await Promise.allSettled(refreshes);
+      const refreshFailed = refreshResults.some((result) => result.status === "rejected");
+
+      if (mode === "create" && pendingAttachment && savedPaymentId) {
+        setSavedCreateResult(data);
+        setIsUploadingAttachment(true);
+        try {
+          await uploadEntityFile({
+            context: "ledger_payment",
+            entityId: savedPaymentId,
+            file: pendingAttachment,
+          });
+          setPendingAttachment(null);
+          setSavedCreateResult(null);
+          queryClient.invalidateQueries({
+            queryKey: ["/api/entity-files", "ledger_payment", savedPaymentId],
+          });
+        } catch (error) {
+          toast({
+            title: "Payment saved, attachment not uploaded",
+            description: `${getApiErrorMessage(error, "The attachment could not be uploaded.")} Retry below; the payment will not be created again.`,
+            variant: "destructive",
+          });
+          showLedgerNotifications(data?.ledgerNotifications);
+          return;
+        } finally {
+          setIsUploadingAttachment(false);
+        }
+      }
+      if (refreshFailed) {
+        toast({
+          title: "Payment saved",
+          description: "The payment was saved, but one or more payment views could not be refreshed.",
+          variant: "destructive",
+        });
+      } else {
+        const successTitle = mode === "edit" ? "Payment updated" : "Payment created";
+        toast({
+          title: successTitle,
+          description:
+            mode === "edit"
+              ? "The payment has been updated successfully."
+              : "The payment has been created successfully.",
+        });
       }
       showLedgerNotifications(data?.ledgerNotifications);
       onSuccess?.(data);
@@ -382,7 +485,69 @@ export function PaymentForm({
     },
   });
 
+  // Upload-source payments (BAO withholding) carry `details.baoUploadSource`
+  // instead of participant allocations; the selection is preserved read-only
+  // in edit mode and per-participant validation does not apply.
+  const isUploadSourcePayment = Boolean(
+    (payment?.details as Record<string, unknown> | null)?.baoUploadSource,
+  );
+
   const onSubmit = form.handleSubmit((data) => {
+    if (savedCreateResult && pendingAttachment) {
+      const savedPaymentId = savedCreateResult.id;
+      setIsUploadingAttachment(true);
+      uploadEntityFile({
+        context: "ledger_payment",
+        entityId: savedPaymentId,
+        file: pendingAttachment,
+      })
+        .then(() => {
+          queryClient.invalidateQueries({
+            queryKey: ["/api/entity-files", "ledger_payment", savedPaymentId],
+          });
+          setPendingAttachment(null);
+          setSavedCreateResult(null);
+          toast({
+            title: "Attachment uploaded",
+            description: "The image has been attached to the saved payment.",
+          });
+          onSuccess?.(savedCreateResult);
+        })
+        .catch((error) => {
+          toast({
+            title: "Attachment still not uploaded",
+            description: getApiErrorMessage(error, "The attachment could not be uploaded. Please try again."),
+            variant: "destructive",
+          });
+        })
+        .finally(() => setIsUploadingAttachment(false));
+      return;
+    }
+
+    if (isUploadSourcePayment) {
+      const existingDetails = { ...((payment?.details || {}) as Record<string, unknown>) };
+      if (category === "financial") {
+        if (merchant) existingDetails.merchant = merchant;
+        else delete existingDetails.merchant;
+        if (checkTransactionNumber) existingDetails.checkTransactionNumber = checkTransactionNumber;
+        else delete existingDetails.checkTransactionNumber;
+      } else {
+        if (adjustmentUser) existingDetails.adjustmentUser = adjustmentUser;
+        else delete existingDetails.adjustmentUser;
+        if (dateEntered) existingDetails.dateEntered = dateEntered;
+        else delete existingDetails.dateEntered;
+        if (effectiveDate) existingDetails.effectiveDate = effectiveDate;
+        else delete existingDetails.effectiveDate;
+      }
+      submitMutation.mutate({
+        ...data,
+        ledgerEaId: payment?.ledgerEaId,
+        details: existingDetails,
+        status: category === "adjustment" ? "cleared" : data.status,
+      });
+      return;
+    }
+
     for (let i = 0; i < participantBoxes.length; i++) {
       const box = participantBoxes[i];
       if (!box.eaId) {
@@ -511,7 +676,10 @@ export function PaymentForm({
     submitMutation.mutate(submissionData);
   });
 
-  if (mode === "edit" && isPaymentLoading) {
+  if (
+    mode === "edit" &&
+    (isPaymentLoading || (!!payment && (!editSessionKey || hydratedEditSession !== editSessionKey)))
+  ) {
     const inner = (
       <div className="space-y-4">
         <Skeleton className="h-10 w-full" />
@@ -566,6 +734,9 @@ export function PaymentForm({
                   </SelectContent>
                 </Select>
                 <FormMessage />
+                <p className="text-xs text-muted-foreground" data-testid="text-payment-direction">
+                  Effect: <span className="font-medium text-foreground">{direction === "charge" ? "Charge" : "Credit"}</span>
+                </p>
               </FormItem>
             )}
           />
@@ -587,10 +758,7 @@ export function PaymentForm({
                     onChange={(e) => {
                       field.onChange(e);
                       if (participantBoxes.length === 1) {
-                        updateParticipantBox(0, {
-                          ...participantBoxes[0],
-                          amount: e.target.value,
-                        });
+                        updateParticipantBox(participantBoxes[0]._id!, { amount: e.target.value });
                       }
                     }}
                   />
@@ -815,6 +983,32 @@ export function PaymentForm({
           )}
         />
 
+        {mode === "create" && !batchId && (
+          <>
+            <PaymentAttachmentPicker
+              file={pendingAttachment}
+              onChange={setPendingAttachment}
+              disabled={submitMutation.isPending || isUploadingAttachment || !!savedCreateResult}
+            />
+            {savedCreateResult && (
+              <p className="text-sm text-destructive" data-testid="text-payment-attachment-retry">
+                The payment was saved. Retry the attachment or continue to the saved payment.
+              </p>
+            )}
+          </>
+        )}
+
+        {isUploadSourcePayment ? (
+          <div className="rounded-md border p-4 space-y-1" data-testid="text-upload-source-info">
+            <p className="text-sm font-medium">Upload source allocation</p>
+            <p className="text-sm text-muted-foreground">
+              This payment is allocated from BAO hours upload withholding
+              ({(((payment?.details as Record<string, unknown>)?.baoUploadSource as { wizardIds?: string[] })?.wizardIds || []).length} upload(s)).
+              Worker credits are created when the payment clears and reversed when it is voided.
+              The upload selection cannot be changed here.
+            </p>
+          </div>
+        ) : (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-sm font-medium">Participant Allocation</label>
@@ -842,10 +1036,10 @@ export function PaymentForm({
 
           {participantBoxes.map((box, idx) => (
             <ParticipantAllocationBox
-              key={idx}
+              key={box._id}
               state={box}
-              onChange={(updated) => updateParticipantBox(idx, updated)}
-              onRemove={participantBoxes.length > 1 ? () => removeParticipantBox(idx) : undefined}
+              onChange={(update) => updateParticipantBox(box._id!, update)}
+              onRemove={participantBoxes.length > 1 ? () => removeParticipantBox(box._id!) : undefined}
               eaOptions={accountEAs}
               currencyCode={currencyCode}
               index={idx}
@@ -869,26 +1063,62 @@ export function PaymentForm({
             </Button>
           )}
         </div>
+        )}
 
         <div className="flex gap-2">
-          {onCancel && (
+          {onCancel && !savedCreateResult && (
             <Button type="button" variant="outline" onClick={onCancel} data-testid="button-cancel">
               Cancel
             </Button>
           )}
-          <Button type="submit" disabled={submitMutation.isPending} data-testid="button-save">
-            {submitMutation.isPending
+          {savedCreateResult && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isUploadingAttachment}
+              onClick={() => onSuccess?.(savedCreateResult)}
+              data-testid="button-continue-saved-payment"
+            >
+              Continue without image
+            </Button>
+          )}
+          <Button
+            type="submit"
+            disabled={submitMutation.isPending || isUploadingAttachment}
+            data-testid="button-save"
+          >
+            {isUploadingAttachment
+              ? "Uploading image..."
+              : submitMutation.isPending
               ? mode === "edit"
                 ? "Saving..."
                 : "Creating..."
-              : submitLabel || (mode === "edit" ? "Save Changes" : "Create Payment")}
+              : savedCreateResult
+                ? "Retry attachment"
+                : submitLabel || (mode === "edit" ? "Save Changes" : "Create Payment")}
           </Button>
         </div>
       </form>
     </Form>
   );
 
-  if (hideCardWrapper) return formBody;
+  const entityFiles = mode === "edit" && paymentId ? (
+    <EntityFileManager context="ledger_payment" entityId={paymentId} />
+  ) : null;
+  const providerManaged = mode === "edit" &&
+    Boolean((payment?.details as Record<string, unknown> | null)?.paymentAttemptId);
+  const editableContent = providerManaged
+    ? <p className="text-sm text-muted-foreground">This online payment is managed by the payment provider. Its status, dates, and allocations cannot be edited here.</p>
+    : formBody;
+
+  if (hideCardWrapper) {
+    return (
+      <div className="space-y-6">
+        {editableContent}
+        {entityFiles}
+      </div>
+    );
+  }
 
   return (
     <Card>
@@ -901,7 +1131,10 @@ export function PaymentForm({
               : "Create a new payment for a participant in this account.")}
         </CardDescription>
       </CardHeader>
-      <CardContent>{formBody}</CardContent>
+      <CardContent className="space-y-6">
+        {editableContent}
+        {entityFiles}
+      </CardContent>
     </Card>
   );
 }

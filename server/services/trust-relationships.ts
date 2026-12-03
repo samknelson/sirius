@@ -12,7 +12,9 @@ export interface TrustRelationship {
 export type TrustRelationshipQuery =
   | { kind: "pair"; subscriberWorkerId: string; dependentWorkerId: string; asOfDate: Date }
   | { kind: "ids"; ids: readonly string[] }
-  | { kind: "subscriber"; subscriberWorkerId: string };
+  | { kind: "subscriber"; subscriberWorkerId: string }
+  /** Every relationship with either side among the given workers, any dates. */
+  | { kind: "touching"; workerIds: readonly string[] };
 export const trustRelationshipsHook = alterHooks.declare<
   readonly TrustRelationship[] | null, { readonly query: TrustRelationshipQuery }, Record<string, never>
 >({
@@ -25,6 +27,7 @@ export class TrustRelationshipsUnavailableError extends Error {
 }
 export async function readTrustRelationships(query: TrustRelationshipQuery): Promise<readonly TrustRelationship[]> {
   if (query.kind === "ids" && query.ids.length === 0) return [];
+  if (query.kind === "touching" && query.workerIds.length === 0) return [];
   const rows = await alterHooks.run(trustRelationshipsHook, null, { query });
   if (rows === null) throw new TrustRelationshipsUnavailableError();
   return rows;

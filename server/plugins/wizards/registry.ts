@@ -142,18 +142,39 @@ export class WizardPluginRegistry extends PluginRegistry<
         description: step.description,
         kind: step.kind,
         schema: step.getSchema ? step.getSchema(wizard) : step.schema,
+        formData: step.getFormData?.(wizard),
+        runBlocker: step.getRunBlocker?.(wizard),
         uiSchema: step.uiSchema,
+        submitOnNext: step.submitOnNext,
         component: step.component
           ? `${plugin.id}:${step.component}`
           : undefined,
         state: await this.stepState(plugin, step, wizard),
         requiredComponent: step.requiredComponent,
         requiredPolicy: step.requiredPolicy,
+        retrySafe: !!step.run && step.retrySafe === true,
         progress: progress
           ? {
               status: progress.status,
               percentComplete: progress.percentComplete,
               error: progress.error,
+              heartbeatAt: progress.heartbeatAt,
+              runId: progress.runId,
+              protocol: progress.protocol,
+              phase: progress.phase,
+              processed: progress.processed,
+              rowIssues: progress.rowIssues,
+              partialPostingRisk: progress.partialPostingRisk,
+              total: progress.total,
+              attempts: Array.isArray(progress.attempts)
+                ? progress.attempts.map((attempt: any) => ({
+                    runId: attempt.runId,
+                    status: attempt.status,
+                    error: attempt.error,
+                    startedAt: attempt.startedAt,
+                    completedAt: attempt.completedAt,
+                  }))
+                : undefined,
             }
           : undefined,
       };

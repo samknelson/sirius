@@ -23,17 +23,25 @@ import pg from 'pg';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import ws from "ws";
 import * as schema from "@shared/schema";
+import {
+  resolveDatabaseUrl,
+  describeDatabaseTarget,
+  rewriteNeonPoolerUrl,
+} from "@shared/database-url";
 import { getEnvironmentVariable } from "../config/env-registry";
 import { getDatabaseUrlSource, isIamAuth } from "../config/assemble-database-url";
 import { recordDatabaseIdentity, type BringUpDatabaseIdentity } from "../services/boot/bringup-report";
 import { buildPgPoolConfig, parseConnectionUrl } from "./pg-pool-config";
 
-const databaseUrl = getEnvironmentVariable("DATABASE_URL");
-if (!databaseUrl) {
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
-  );
-}
+// Resolution order (BAO external-database pattern): EXTERNAL_DATABASE_URL is
+// authoritative for EVERY DB consumer — the shared resolver in
+// shared/database-url.ts is the single source of truth (enforced by
+// scripts/dev/check-db-url-resolution.ts).
+const resolvedDatabaseUrl = resolveDatabaseUrl();
+const databaseUrl = resolvedDatabaseUrl.url;
+// Guardrail banner: same format as drizzle.config.ts / scripts/db-push.ts so
+// the CI check can compare all consumers' targets verbatim.
+console.log(`[db] Target database: ${describeDatabaseTarget(resolvedDatabaseUrl)}`);
 
 type DriverKind = "neon" | "pg";
 
@@ -161,7 +169,7 @@ function iamPasswordProvider(url: string): () => Promise<string> {
 
   let signer: { getAuthToken: () => Promise<string> } | undefined;
 
-  return async () => {
+  return async function iamSignerPassword() {
     if (!signer) {
       const { Signer } = await import("@aws-sdk/rds-signer");
       signer = new Signer({ hostname, port, username, region });
@@ -197,9 +205,18 @@ const connectionTimeoutMillis = (() => {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 15_000;
 })();
 
+// The EFFECTIVE connection string (post pooler-rewrite for Neon). Used only
+// to derive credential-free display info below.
+let effectiveDatabaseUrl = databaseUrl;
+
 if (driverKind === "neon") {
   neonConfig.webSocketConstructor = ws;
-  poolInstance = new NeonPool({ connectionString: databaseUrl, connectionTimeoutMillis });
+  const neonUrl = rewriteNeonPoolerUrl(databaseUrl);
+  if (neonUrl !== databaseUrl) {
+    console.log("[db] Neon pooler URL detected; rewriting to direct endpoint for serverless driver.");
+  }
+  effectiveDatabaseUrl = neonUrl;
+  poolInstance = new NeonPool({ connectionString: neonUrl, connectionTimeoutMillis });
   dbInstance = drizzleNeon({ client: poolInstance as NeonPool, schema });
   tlsDescription = "TLS terminated by the Neon WebSocket proxy";
   console.log("[db] driver=neon (serverless/WebSocket)");
@@ -405,3 +422,91 @@ async function initializeCheckout(client: pg.PoolClient): Promise<void> {
 // The Neon Pool is a runtime drop-in for the node-postgres API surface.
 export const pool = poolInstance as pg.Pool;
 export const db = dbInstance;
+
+/**
+ * Create a small, independent pool for infrastructure protocols that must
+ * hold session-scoped state (for example advisory locks) across application
+ * work. Keeping these clients out of the main storage pool prevents a set of
+ * long-lived leases from consuming every connection handlers need to finish.
+ */
+export function createInfrastructurePool(options: { max: number; connectionTimeoutMillis?: number; idleTimeoutMillis?: number }): pg.Pool {
+  let infrastructurePool: NeonPool | pg.Pool;
+  if (driverKind === "neon") {
+    infrastructurePool = new NeonPool({
+      connectionString: effectiveDatabaseUrl,
+      max: options.max,
+      connectionTimeoutMillis: options.connectionTimeoutMillis ?? connectionTimeoutMillis,
+      idleTimeoutMillis: options.idleTimeoutMillis,
+    });
+  } else {
+    const infrastructureIamAuth = isIamAuth();
+    infrastructurePool = new pg.Pool({
+      ...buildPgPoolConfig(
+        databaseUrl,
+        sslConfigFromUrl(databaseUrl),
+        infrastructureIamAuth,
+        infrastructureIamAuth ? iamPasswordProvider(databaseUrl) : (async () => ""),
+        stripSslParams,
+      ),
+      max: options.max,
+      connectionTimeoutMillis: options.connectionTimeoutMillis ?? connectionTimeoutMillis,
+      idleTimeoutMillis: options.idleTimeoutMillis,
+    });
+  }
+  infrastructurePool.on("error", (err: Error) => {
+    console.error("PG infrastructure pool error (idle client terminated, recovering):", err.message);
+  });
+  return infrastructurePool as pg.Pool;
+}
+
+/**
+ * Credential-free description of the resolved database target, for admin
+ * display (Task #178). Derived from the EFFECTIVE connection string (after
+ * the Neon pooler rewrite), so the Neon endpoint ID matches the endpoint the
+ * app actually connects to. Never includes username, password, or the full
+ * connection string.
+ */
+export interface DatabaseSourceInfo {
+  /** Effective hostname the app connects to. */
+  host: string;
+  /** Database name (URL path without leading slash). */
+  database: string;
+  /** Which env var supplied the connection string. */
+  source: "EXTERNAL_DATABASE_URL" | "DATABASE_URL";
+  /** Selected driver: Neon serverless (WebSocket) or node-postgres (TCP). */
+  driver: DriverKind;
+  /** Neon endpoint ID (`ep-…` hostname prefix) when the host is a Neon endpoint. */
+  neonEndpointId: string | null;
+  /** True when the original URL targeted the `-pooler.` endpoint and was rewritten. */
+  poolerRewritten: boolean;
+}
+
+export const databaseSourceInfo: DatabaseSourceInfo = (() => {
+  let host = "<unparseable>";
+  let database = "<unparseable>";
+  try {
+    const u = new URL(effectiveDatabaseUrl);
+    host = u.hostname;
+    database = u.pathname.replace(/^\//, "");
+  } catch {
+    // leave placeholders — never fall back to the raw string (credentials).
+  }
+  const isNeonHost = host.endsWith(".neon.tech");
+  const neonEndpointId =
+    isNeonHost && host.startsWith("ep-") ? host.split(".")[0] : null;
+  let poolerRewritten = false;
+  try {
+    poolerRewritten =
+      new URL(databaseUrl).hostname !== host && isNeonHost;
+  } catch {
+    poolerRewritten = false;
+  }
+  return {
+    host,
+    database,
+    source: resolvedDatabaseUrl.source,
+    driver: driverKind,
+    neonEndpointId,
+    poolerRewritten,
+  };
+})();

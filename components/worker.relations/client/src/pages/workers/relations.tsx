@@ -42,7 +42,7 @@ import { Plus, Pencil, Trash2, Users } from "lucide-react";
 
 interface OtherWorker {
   id: string;
-  siriusId: number | null;
+  siriusId: string | null;
   displayName: string | null;
   given: string | null;
   family: string | null;
@@ -68,14 +68,14 @@ interface WorkerRelationType {
 }
 
 interface WorkerSearchResult {
-  workers: Array<{ id: string; siriusId: number; displayName: string }>;
+  workers: Array<{ id: string; siriusId: string | null; displayName: string }>;
   total: number;
 }
 
 function formatWorkerName(w: OtherWorker | null): string {
   if (!w) return "Unknown worker";
   const built = [w.given, w.family].filter(Boolean).join(" ").trim();
-  return built || w.displayName || `Worker #${w.siriusId ?? ""}`.trim();
+  return built || w.displayName || "Worker (No Sirius ID)";
 }
 
 function todayYmd(): string {
@@ -112,7 +112,7 @@ function RelationsContent() {
   const currentWorkerLabel =
     [contact?.given, contact?.family].filter(Boolean).join(" ").trim() ||
     contact?.displayName ||
-    (worker.siriusId ? `Worker #${worker.siriusId}` : worker.id);
+    (worker.siriusId != null ? `Worker #${worker.siriusId}` : "Worker (No Sirius ID)");
 
   const { data: relations = [], isLoading } = useQuery<WorkerRelationRow[]>({
     queryKey: ["/api/workers", worker.id, "relations"],
@@ -289,14 +289,7 @@ function RelationsContent() {
     );
   }
 
-  function renderTable(rows: WorkerRelationRow[], emptyText: string, testIdPrefix: string) {
-    if (rows.length === 0) {
-      return (
-        <div className="text-center py-6 text-muted-foreground" data-testid={`text-${testIdPrefix}-empty`}>
-          {emptyText}
-        </div>
-      );
-    }
+  function renderTable(rows: WorkerRelationRow[], testIdPrefix: string) {
     return (
       <Table>
         <TableHeader>
@@ -402,43 +395,61 @@ function RelationsContent() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <section>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-base font-semibold">From this worker</h3>
-              <Badge variant="outline" data-testid="badge-from-count">
-                {fromMeActive.length} active · {fromMeInactive.length} inactive
-              </Badge>
+          {relations.length === 0 && (
+            <div className="text-center py-6 text-muted-foreground" data-testid="text-relations-empty">
+              This worker has no relations.
             </div>
-            <div className="space-y-3">
-              <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-2">Active</h4>
-                {renderTable(fromMeActive, "No active relations from this worker.", "from-active")}
-              </div>
-              <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-2">Inactive</h4>
-                {renderTable(fromMeInactive, "No inactive relations from this worker.", "from-inactive")}
-              </div>
-            </div>
-          </section>
+          )}
 
-          <section>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-base font-semibold">To this worker</h3>
-              <Badge variant="outline" data-testid="badge-to-count">
-                {toMeActive.length} active · {toMeInactive.length} inactive
-              </Badge>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-2">Active</h4>
-                {renderTable(toMeActive, "No active relations pointing to this worker.", "to-active")}
+          {fromMe.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-base font-semibold">From this worker</h3>
+                <Badge variant="outline" data-testid="badge-from-count">
+                  {fromMeActive.length} active · {fromMeInactive.length} inactive
+                </Badge>
               </div>
-              <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-2">Inactive</h4>
-                {renderTable(toMeInactive, "No inactive relations pointing to this worker.", "to-inactive")}
+              <div className="space-y-3">
+                {fromMeActive.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2">Active</h4>
+                    {renderTable(fromMeActive, "from-active")}
+                  </div>
+                )}
+                {fromMeInactive.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2">Inactive</h4>
+                    {renderTable(fromMeInactive, "from-inactive")}
+                  </div>
+                )}
               </div>
-            </div>
-          </section>
+            </section>
+          )}
+
+          {toMe.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-base font-semibold">To this worker</h3>
+                <Badge variant="outline" data-testid="badge-to-count">
+                  {toMeActive.length} active · {toMeInactive.length} inactive
+                </Badge>
+              </div>
+              <div className="space-y-3">
+                {toMeActive.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2">Active</h4>
+                    {renderTable(toMeActive, "to-active")}
+                  </div>
+                )}
+                {toMeInactive.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2">Inactive</h4>
+                    {renderTable(toMeInactive, "to-inactive")}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
         </CardContent>
       </Card>
 
@@ -502,13 +513,17 @@ function RelationsContent() {
                                 type="button"
                                 onClick={() => {
                                   setFormOtherWorkerId(w.id);
-                                  setFormOtherWorkerLabel(w.displayName || `Worker #${w.siriusId}`);
+                                  setFormOtherWorkerLabel(w.displayName || "Worker (No Sirius ID)");
                                 }}
                                 className="w-full px-3 py-2 text-left text-sm hover:bg-accent"
                                 data-testid={`option-worker-${w.id}`}
                               >
-                                {w.displayName || `Worker #${w.siriusId}`}
-                                {w.siriusId ? <span className="text-muted-foreground"> · #{w.siriusId}</span> : null}
+                                {w.displayName || "Worker"}
+                                {w.siriusId != null ? (
+                                  <span className="text-muted-foreground"> · #{w.siriusId}</span>
+                                ) : (
+                                  <span className="text-muted-foreground"> · No Sirius ID</span>
+                                )}
                               </button>
                             ))}
                           {(workerSearchResults?.workers ?? []).length === 0 && (

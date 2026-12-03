@@ -1,10 +1,12 @@
 import type { Express } from "express";
 import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from "../../storage";
-import { insertLedgerAccountSchema, ledgerAccountDataSchema } from "@shared/schema";
+import { insertLedgerAccountSchema, updateLedgerAccountSchema, ledgerAccountDataSchema } from "@shared/schema";
+import { assertUnchangedLedgerIdentity, ACCOUNT_IDENTITY_FIELDS, ACCOUNT_CURRENCY_MESSAGE, ledgerIdentityConflictMessage } from "@shared/ledger/immutable-identity";
 import { getAllCurrencies, hasCurrency } from "@shared/currency";
 import { requireAccess } from "../../services/access-policy-evaluator";
 import { requireComponent } from "../components";
+import { respondWithTransactions } from "./transaction-query";
 import { checkPaymentGatewayConfig } from "./payment-gateway-capability";
 
 const SIRIUS_ID_UNIQUE_CONSTRAINT = "ledger_accounts_sirius_id_unique";
@@ -109,8 +111,11 @@ export function registerLedgerAccountRoutes(app: Express) {
   app.put("/api/ledger/accounts/:id", requireComponent("ledger"), requireAccess('staff'), async (req, res) => {
     try {
       const { id } = req.params;
-      const validatedData = insertLedgerAccountSchema.partial().parse(req.body);
-      
+      const existing = await storage.ledger.accounts.get(id);
+      if (!existing) return void res.status(404).json({ message: "Ledger account not found" });
+      assertUnchangedLedgerIdentity(existing, req.body ?? {}, ACCOUNT_IDENTITY_FIELDS, ACCOUNT_CURRENCY_MESSAGE);
+      const validatedData = updateLedgerAccountSchema.parse(req.body);
+
       // Prevent currencyCode from being updated - it's immutable after creation
       const { currencyCode, ...safeUpdateData } = validatedData;
 
@@ -138,7 +143,8 @@ export function registerLedgerAccountRoutes(app: Express) {
       } else if (isDuplicateSiriusId(error)) {
         res.status(409).json({ message: DUPLICATE_SIRIUS_ID_MESSAGE });
       } else {
-        res.status(500).json({ message: "Failed to update ledger account" });
+        const conflict = ledgerIdentityConflictMessage(error);
+        res.status(conflict ? 409 : 500).json({ message: conflict ?? "Failed to update ledger account" });
       }
     }
   });
@@ -148,6 +154,10 @@ export function registerLedgerAccountRoutes(app: Express) {
     try {
       const { id } = req.params;
       const { data } = req.body;
+      // PATCH edits settings, but must not silently discard a currency change.
+      const existing = await storage.ledger.accounts.get(id);
+      if (!existing) return void res.status(404).json({ message: "Ledger account not found" });
+      assertUnchangedLedgerIdentity(existing, req.body ?? {}, ACCOUNT_IDENTITY_FIELDS, ACCOUNT_CURRENCY_MESSAGE);
       
       // Validate the data structure - explicitly handle undefined and null
       let validatedData;
@@ -169,7 +179,8 @@ export function registerLedgerAccountRoutes(app: Express) {
       if (error instanceof Error && error.name === "ZodError") {
         res.status(400).json({ message: "Invalid account data format" });
       } else {
-        res.status(500).json({ message: "Failed to update ledger account settings" });
+        const conflict = ledgerIdentityConflictMessage(error);
+        res.status(conflict ? 409 : 500).json({ message: conflict ?? "Failed to update ledger account settings" });
       }
     }
   });
@@ -198,7 +209,8 @@ export function registerLedgerAccountRoutes(app: Express) {
       const limit = parseInt(req.query.limit as string) || 20;
       const offset = parseInt(req.query.offset as string) || 0;
 
-      const result = await storage.ledger.accounts.getParticipants(id, limit, offset);
+      const workersNonzero = req.query.workersNonzero === "true";
+      const result = await storage.ledger.accounts.getParticipants(id, limit, offset, workersNonzero);
       res.json(result);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch account participants" });
@@ -282,14 +294,12 @@ export function registerLedgerAccountRoutes(app: Express) {
     }
   });
 
-  // GET /api/ledger/accounts/:id/transactions - Get ledger entries for an account (paginated)
+  // GET /api/ledger/accounts/:id/transactions - Get ledger entries for an account
+  // (paginated, server-side filters; format=csv streams the full filtered set)
   app.get("/api/ledger/accounts/:id/transactions", requireComponent("ledger"), requireAccess('staff'), async (req, res) => {
     try {
       const { id } = req.params;
-      const maxLimit = req.query.export === 'true' ? 100000 : 200;
-      const limit = Math.min(parseInt(req.query.limit as string) || 50, maxLimit);
-      const offset = parseInt(req.query.offset as string) || 0;
-      
+
       // Check if account exists
       const account = await storage.ledger.accounts.get(id);
       if (!account) {
@@ -297,12 +307,12 @@ export function registerLedgerAccountRoutes(app: Express) {
         return;
       }
 
-      // Get paginated transactions for this account
-      const result = await storage.ledger.entries.getByAccountIdPaginated(id, limit, offset);
-      res.json(result);
+      await respondWithTransactions(req, res, { accountId: id }, "account-transactions");
     } catch (error) {
       console.error("Error fetching ledger transactions:", error);
-      res.status(500).json({ message: "Failed to fetch ledger transactions" });
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to fetch ledger transactions" });
+      }
     }
   });
 }

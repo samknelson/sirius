@@ -1,5 +1,6 @@
 import winston from "winston";
 import { LogsTransport } from "./services/logs-transport";
+import { resolveDatabaseUrlOptional } from "@shared/database-url";
 import { getEnvironmentVariable } from "./config/env-registry";
 
 const isDevelopment = getEnvironmentVariable("NODE_ENV") === "development";
@@ -44,7 +45,10 @@ const storageTransports: winston.transport[] = [
 ];
 
 // Add custom logs transport for storage operations (writes via logs storage, emits LOG events)
-if (getEnvironmentVariable("DATABASE_URL")) {
+// Same resolution rule as server/storage/db.ts (shared/database-url.ts is
+// the single source of truth): only attach the DB-backed transport when the
+// resolver finds a connection string.
+if (resolveDatabaseUrlOptional()) {
   try {
     const logsTransport = new LogsTransport({
       level: "info",
@@ -112,6 +116,9 @@ export function logWsRequest(data: WsRequestLogData): void {
   const level = data.status >= 500 ? 'error' : data.status >= 400 ? 'warn' : 'info';
   const message = `WS ${data.method} ${data.path} ${data.status} ${data.duration}ms`;
   
+  // PII triage (accepted): ip_address is part of the web-service request
+  // audit trail (client authentication + abuse investigation). No other PII
+  // fields are logged here.
   storageLogger.log(level, message, {
     source: 'ws_request',
     module: 'webservices',

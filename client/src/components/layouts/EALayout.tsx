@@ -4,7 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, FileText } from "lucide-react";
 import { Loader2 } from "lucide-react";
 import { usePageTitle } from "@/contexts/PageTitleContext";
+import { usePersonalDisplay } from "@/privacy/MaskMode";
 import { RecordTitleBar } from "@/components/shared/RecordTitleBar";
+import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
+import { EmployerPayAction, type EmployerCheckout } from "@/components/ledger/EmployerPayAction";
 
 interface EALayoutProps {
   activeTab: string;
@@ -35,6 +38,7 @@ interface EALayoutContextValue {
   ea: LedgerEA | undefined;
   account: LedgerAccount | undefined;
   currencyCode: string;
+  employerCheckout: EmployerCheckout | undefined;
 }
 
 const EALayoutContext = createContext<EALayoutContextValue | null>(null);
@@ -48,6 +52,7 @@ export function useEALayout() {
 }
 
 export function EALayout({ activeTab, children }: EALayoutProps) {
+  const personal = usePersonalDisplay();
   const { id } = useParams<{ id: string }>();
 
   const { data: ea, isLoading: eaLoading } = useQuery<LedgerEA>({
@@ -68,6 +73,13 @@ export function EALayout({ activeTab, children }: EALayoutProps) {
   const { data: worker } = useQuery<{ id: string; firstName: string; lastName: string }>({
     queryKey: ['/api/workers', ea?.entityId],
     enabled: !!ea?.entityId && ea?.entityType === 'worker',
+  });
+  const checkout = useQuery<EmployerCheckout>({
+    queryKey: ["employer-checkout-entry", ea?.entityId, id],
+    queryFn: () => apiRequest("GET", `/api/ledger/checkout/employer/${encodeURIComponent(ea!.entityId)}/${encodeURIComponent(id)}`),
+    enabled: ea?.entityType === "employer",
+    retry: false,
+    refetchOnMount: "always",
   });
 
   // Set page title based on account name
@@ -90,6 +102,7 @@ export function EALayout({ activeTab, children }: EALayoutProps) {
   }
 
   const entityName = employer?.name || (worker ? `${worker.firstName} ${worker.lastName}` : null);
+  const screenEntityName = worker && !employer ? personal(entityName ?? "") : entityName;
   const entityBackLink = employer 
     ? `/employers/${employer.id}/ledger/accounts`
     : worker 
@@ -102,7 +115,7 @@ export function EALayout({ activeTab, children }: EALayoutProps) {
       <RecordTitleBar
         variant="page"
         icon={<FileText className="h-6 w-6 text-primary" />}
-        title={entityName && account ? `${entityName} - ${account.name}` : account?.name || "Account Entry"}
+        title={screenEntityName && account ? `${screenEntityName} - ${account.name}` : account?.name || "Account Entry"}
         titleTestId="heading-ea"
         subtitle={
           account?.description && (
@@ -215,7 +228,18 @@ export function EALayout({ activeTab, children }: EALayoutProps) {
         </nav>
       </div>
 
-      <EALayoutContext.Provider value={{ ea, account, currencyCode: account?.currencyCode || "USD" }}>
+      {ea.entityType === "employer" && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <EmployerPayAction eaId={ea.id} checkout={checkout.data} />
+          {checkout.isError && <p className="text-sm text-muted-foreground" data-testid="employer-payment-guidance">
+            {(checkout.error as { status?: number })?.status === 403
+              ? "Billing contact status alone does not grant payment access. Ask an administrator to enable online payments for your contact at this employer."
+              : getApiErrorMessage(checkout.error, "Online payment is unavailable for this account.")}
+          </p>}
+          {checkout.data && Number(checkout.data.available) <= 0 && <p className="text-sm text-muted-foreground">No amount is currently available to pay online.</p>}
+        </div>
+      )}
+      <EALayoutContext.Provider value={{ ea, account, currencyCode: account?.currencyCode || "USD", employerCheckout: checkout.data }}>
         {children}
       </EALayoutContext.Provider>
     </div>

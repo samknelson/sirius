@@ -12,7 +12,9 @@ import { storage } from "./storage";
 import { pickFirstByAccountOrder, toChargeConfig } from "./plugins/ledger/charge/charge-config-resolution";
 import { insertWorkerSchema, type WorkerId, type ContactPostal, type PhoneNumber } from "@shared/schema";
 import { z } from "zod";
+import { normalizeWorkerDirectoryFilters, WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
 import { registerUserRoutes } from "./modules/users";
+import { resolveLinkedWorkerId } from "./auth/worker-link";
 import { registerVariableRoutes } from "./modules/system/variables";
 import { buildTimeZoneContext } from "./modules/system/timezone";
 import { registerAuthSettingsRoutes } from "./modules/auth-settings";
@@ -22,6 +24,7 @@ import { registerDenormRoutes } from "./modules/system/denorm";
 import { registerContactPostalRoutes } from "./modules/contact-postal";
 import { registerPhoneNumberRoutes } from "./modules/phone-numbers";
 import { registerCommRoutes } from "./modules/comm";
+import { registerCommPostalPreviewRoutes } from "./modules/comm-postal-preview";
 import { registerEntityFileContexts } from "./modules/entity-files-contexts";
 import { registerCatalogRoutes } from "./modules/catalogs";
 import { registerEntityFileAreasCatalog } from "./services/entity-files/catalog";
@@ -42,8 +45,9 @@ import { registerTrustProviderContactRoutes } from "./modules/trust/provider/con
 import { registerConsolidatedOptionsRoutes } from "./modules/options-routes";
 import { getOptionsType } from "./modules/options-registry";
 import { registerWorkerIdsRoutes } from "./modules/workers/ids";
+import { registerWorkerMonthlyCoverageHistoryRoute } from "./modules/workers/monthly-coverage-history";
+import { registerWorkerExportRoute } from "./modules/workers/export";
 import { registerAddressValidationRoutes } from "./modules/address-validation";
-import { buildContentDisposition } from "./utils/content-disposition";
 import {
   registerMasqueradeRoutes,
   getEffectiveUser,
@@ -64,6 +68,7 @@ import { registerLedgerAccountRoutes } from "./modules/ledger/accounts";
 import { registerLedgerEaRoutes } from "./modules/ledger/ea";
 import { registerLedgerPaymentRoutes } from "./modules/ledger/payments";
 import { registerLedgerPaymentBatchRoutes } from "./modules/ledger/payment-batches";
+import { registerLedgerPaymentAttemptRoutes } from "./modules/ledger/payment-attempts";
 import { registerAccessPolicyRoutes } from "./modules/access-policies";
 import { registerLogRoutes } from "./modules/system/logs";
 import { registerProcessRoutes } from "./modules/system/processes";
@@ -72,6 +77,7 @@ import { registerWorkerMshRoutes } from "./modules/worker-msh";
 import { registerWorkerHoursRoutes } from "./modules/worker-hours";
 import { registerCronJobRoutes } from "./modules/system/cron";
 import { registerEbsInspectionRoutes } from "./modules/system/ebs";
+import { registerSystemInfoRoutes } from "./modules/system/system-info";
 import { registerWcCacheAdminRoutes } from "./modules/system/wc-cache";
 import { registerEligibilityPluginRoutes } from "./modules/eligibility-plugins";
 import { registerBootstrapRoutes } from "./modules/system/bootstrap";
@@ -107,14 +113,30 @@ import { registerEntityNoteContexts } from "./modules/entity-notes-contexts";
 import { registerEntityNotesRoutes } from "./modules/entity-notes";
 import { initEntityNotesDeleteCleanup } from "./services/entity-notes/delete-cleanup";
 import { registerWorkerTrustElectionsRoutes } from "./modules/trust/elections";
+import { registerOpenEnrollmentWindowsRoutes } from "./modules/trust/open-enrollment-windows";
+import { getWorkerCurrentBenefits } from "./modules/trust/current-benefits";
 import { registerTrustBenefitEligibilityExemptionsRoutes } from "./modules/trust/eligibility-exemptions";
 import { requireComponent } from "./modules/components";
 import { registerBtuCsgRoutes } from "./modules/sitespecific/btu/csg";
 import { registerBtuTerritoriesRoutes } from "./modules/sitespecific/btu/territories";
 import { registerBtuSchoolRoutes } from "./modules/sitespecific/btu/school";
 import { registerBaoImmediateEligibilityRoutes } from "./modules/sitespecific/bao/immediate-eligibility";
+import { registerBaoEmployerRatesRoutes } from "./modules/sitespecific/bao/employer-rates";
+import { registerBaoRateSourcesRoutes } from "./modules/sitespecific/bao/rate-sources";
+import { registerBaoCobraRoutes } from "./modules/sitespecific/bao/cobra";
+import { registerBaoDisabilityCreditRoutes } from "./modules/sitespecific/bao/disability-credit";
+import { registerBaoDcEntityFileContext } from "./modules/sitespecific/bao/dc-files-context";
+import { registerBaoCaseEntityFileContext } from "./modules/sitespecific/bao/case-files-context";
+import { registerBaoCaseRoutes } from "./modules/sitespecific/bao/cases";
+import { registerBaoDpRatesRoutes } from "./modules/sitespecific/bao/dp-rates";
+import { registerBaoEeContributionRatesRoutes } from "./modules/sitespecific/bao/ee-contribution-rates";
+import { registerBaoDistanceCacheRoutes } from "./modules/sitespecific/bao/distance-cache";
 import { registerBaoBeneficiariesRoutes } from "./modules/sitespecific/bao/beneficiaries";
 import { registerBaoEchpRoutes } from "./modules/sitespecific/bao/echp";
+import { registerBaoDpRoutes } from "./modules/sitespecific/bao/dp";
+import { registerBaoPremiumRatesRoutes } from "./modules/sitespecific/bao/premium-rates";
+import { registerBaoPremiumFilesRoutes } from "./modules/sitespecific/bao/premium-files";
+import { registerBaoWithholdingUploadsRoutes } from "./modules/sitespecific/bao/withholding-uploads";
 import { registerBtuPoliticalRoutes } from "./modules/sitespecific/btu/political";
 import { registerSnapshotsRoutes } from "./modules/snapshots";
 import { registerWebServiceAdminRoutes } from "./modules/webservices/admin";
@@ -129,6 +151,14 @@ import { authorizeRecordGoRequest } from "./services/record-go-access";
 import { addressValidationService } from "./services/comm/validators/address";
 import { isAuthenticated } from "./auth";
 import { sendIfMaintenanceRefusal } from "./services/maintenance-flag";
+import {
+  normalizeWorkerBenefitRoleFilters,
+  WorkerBenefitRoleFilterError,
+} from "@shared/worker-benefit-role-filters";
+import {
+  isCacheInitialized,
+  isComponentEnabledSync,
+} from "./services/component/cache";
 import { requirePermission, requirePermissionOrAdmin } from "./middleware/require-permission";
 import { registerWorkerDeleteRoute } from "./modules/workers/delete";
 
@@ -196,14 +226,11 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       const userPermissions = await storage.users.getUserPermissions(dbUser.id);
       const enabledComponents = await getEnabledComponentIds();
       
-      // Get user's associated worker if they have one
-      let workerId: string | null = null;
-      if (dbUser.email) {
-        const worker = await storage.workers.getWorkerByContactEmail(dbUser.email);
-        if (worker) {
-          workerId = worker.id;
-        }
-      }
+      // Get user's associated worker. Prefers auth_identities.metadata.workerId;
+      // contact-email fallback applies only to legacy non-migrated accounts
+      // (S1-migrated accounts must never email-link a worker — see
+      // server/auth/worker-link.ts).
+      const workerId: string | null = await resolveLinkedWorkerId(dbUser);
       
       res.json({
         user: {
@@ -298,12 +325,15 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Register communication routes
   registerCommRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerCommPostalPreviewRoutes(app, requireAuth, requireAccess);
 
 
   // Entity file attachments framework: register core contexts (components
   // register theirs at startup), subscribe the immediate cleanup that removes
   // a deleted record's attachments, then the generic routes.
   registerEntityFileContexts();
+  registerBaoDcEntityFileContext();
+  registerBaoCaseEntityFileContext();
   registerEntityFileAreasCatalog();
   registerPluginKindsCatalog();
   initEntityFilesDeleteCleanup();
@@ -397,11 +427,13 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   const { registerFileBrowserRoutes } = await import("./modules/file-browser");
   registerFileBrowserRoutes(app, requireAuth);
 
+  // S1 → S2 migration dashboard (read-only, component-gated for BAO)
+
   // Register component configuration routes
   registerComponentRoutes(app, requireAuth, requirePermission);
 
   // Register provider-generic ledger payment-method routes
-  registerLedgerPaymentMethodRoutes(app);
+  registerLedgerPaymentMethodRoutes(app, requireAuth);
 
   // Register the ledger-owned wc-vendors routes (accepted payment types). The
   // component-neutral vendor list + connection test are registered separately,
@@ -420,6 +452,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Register ledger/payment-batches routes
   registerLedgerPaymentBatchRoutes(app);
+  registerLedgerPaymentAttemptRoutes(app, requireAuth);
 
   // Register log management routes
   registerLogRoutes(app, requireAuth, requirePermission, requireAccess);
@@ -437,6 +470,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Register read-only EBS (deferred event bus) inspection routes (admin)
   registerEbsInspectionRoutes(app);
 
+  // Read-only admin system info (database source) routes
+  registerSystemInfoRoutes(app);
   // Register web client cache viewer routes (admin): what we asked third
   // parties, what they answered, and a per-entry force-expire.
   registerWcCacheAdminRoutes(app);
@@ -542,7 +577,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Shared parser for the workers-with-details listing filters. Both the paginated
   // listing and the "all matching IDs" endpoint route through this single helper
   // so the two query interpretations cannot drift.
-  const parseWorkersWithDetailsFilters = (query: Request['query']) => {
+  const parseWorkersWithDetailsFilters = (query: Record<string, unknown>) => {
+    const directoryFilters = normalizeWorkerDirectoryFilters(query);
     const nameIdSearch = typeof query.nameIdSearch === 'string' ? query.nameIdSearch : undefined;
     const contactSearch = typeof query.contactSearch === 'string' ? query.contactSearch : undefined;
     const sortOrderParam = query.sortOrder as string;
@@ -560,10 +596,14 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     const contactStatusParam = query.contactStatus as string;
     const validContactStatuses = ['all', 'has_email', 'missing_email', 'has_phone', 'missing_phone', 'has_address', 'missing_address', 'complete', 'incomplete'];
     const contactStatus = validContactStatuses.includes(contactStatusParam) ? (contactStatusParam as any) : 'all';
-    const hasMultipleEmployers = query.hasMultipleEmployers === 'true';
+     const hasMultipleEmployers = query.hasMultipleEmployers === 'true' || query.hasMultipleEmployers === true;
     const jobTitle = typeof query.jobTitle === 'string' && query.jobTitle.trim() ? query.jobTitle.trim() : undefined;
     const memberStatusId = typeof query.memberStatusId === 'string' && query.memberStatusId !== 'all' ? query.memberStatusId : undefined;
     const representativeId = typeof query.representativeId === 'string' && query.representativeId !== 'all' ? query.representativeId : undefined;
+    const roleFilters = normalizeWorkerBenefitRoleFilters(
+      query,
+      isCacheInitialized() && isComponentEnabledSync("trust.benefits"),
+    );
 
     return {
       nameIdSearch,
@@ -579,12 +619,15 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       jobTitle,
       memberStatusId,
       representativeId,
+      ...directoryFilters,
+      ...roleFilters,
     };
   };
 
   // GET /api/workers/with-details/paginated - Get paginated workers with contact data
   app.get("/api/workers/with-details/paginated", requireAccess("worker.list"), async (req, res) => {
     try {
+      if ('ssn' in req.query || 'ssnFilter' in req.query) return res.status(400).json({ message: "SSN filters require a secure request body" });
       const rawPage = parseInt(req.query.page as string);
       const rawPageSize = parseInt(req.query.pageSize as string);
       const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
@@ -598,6 +641,9 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       });
       res.json(result);
     } catch (error) {
+      if (error instanceof WorkerBenefitRoleFilterError || error instanceof WorkerDirectoryFilterError) {
+        return res.status(400).json({ message: error.message });
+      }
       console.error("Failed to fetch paginated workers:", error);
       res.status(500).json({ message: "Failed to fetch workers" });
     }
@@ -606,14 +652,26 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // GET /api/workers/with-details/all-ids - Return all matching contact IDs for the same filters as the paginated list
   app.get("/api/workers/with-details/all-ids", requireAuth, requirePermission("staff"), async (req, res) => {
     try {
+      if ('ssn' in req.query || 'ssnFilter' in req.query) return res.status(400).json({ message: "SSN filters require a secure request body" });
       const filters = parseWorkersWithDetailsFilters(req.query);
       const contactIds = await storage.workers.getAllMatchingContactIds(filters);
       res.json({ contactIds, total: contactIds.length });
     } catch (error) {
+      if (error instanceof WorkerBenefitRoleFilterError || error instanceof WorkerDirectoryFilterError) {
+        return res.status(400).json({ message: error.message });
+      }
       console.error("Failed to fetch matching worker contact IDs:", error);
       res.status(500).json({ message: "Failed to fetch matching workers" });
     }
   });
+
+  // Sensitive searches are exclusively POSTed and authorized against the
+  // effective (possibly masqueraded) user before any database read.
+  const { registerWorkerSsnListRoutes } = await import("./modules/workers/ssn-list-routes");
+  registerWorkerSsnListRoutes(
+    app, requireAccess("worker.list"), requireAuth, requirePermission,
+    storage.workers, parseWorkersWithDetailsFilters,
+  );
 
   // POST /api/workers/latest-dues - Get latest dues payment info for a batch of workers
   app.post("/api/workers/latest-dues", requireAuth, requirePermission("staff"), async (req, res) => {
@@ -623,19 +681,33 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         return res.json({});
       }
       const limitedWorkerIds = workerIds.slice(0, 100);
-      const config = pickFirstByAccountOrder(
-        (await storage.pluginConfigs.search("charge", {
-          pluginId: 'btu-dues-allocation',
-          enabled: true,
-        })).map(toChargeConfig),
-      );
-      const settings = (config?.settings ?? null) as { accountIds?: string[] } | null;
-      const duesAccountId = settings?.accountIds?.[0];
-      const duesMap: Record<string, { amount: string; date: string }> = {};
+      // Account resolution: the worker-list membership-column config (when it
+      // names an account) wins; otherwise fall back to the legacy behavior of
+      // the first enabled btu-dues-allocation charge config's account.
+      const { getMembershipColumnSettings } = await import("./plugins/worker-list/settings");
+      const wlSettings = await getMembershipColumnSettings();
+      let duesAccountId = wlSettings?.accountId;
+      if (!duesAccountId) {
+        const config = pickFirstByAccountOrder(
+          (await storage.pluginConfigs.search("charge", {
+            pluginId: 'btu-dues-allocation',
+            enabled: true,
+          })).map(toChargeConfig),
+        );
+        const settings = (config?.settings ?? null) as { accountIds?: string[] } | null;
+        duesAccountId = settings?.accountIds?.[0];
+      }
+      const duesMap: Record<string, { amount?: string; date?: string; balance?: string }> = {};
       if (duesAccountId) {
-        const latest = await storage.ledger.entries.getLatestByAccountAndEntities(duesAccountId, 'worker', limitedWorkerIds);
+        const [latest, balances] = await Promise.all([
+          storage.ledger.entries.getLatestByAccountAndEntities(duesAccountId, 'worker', limitedWorkerIds),
+          storage.ledger.entries.getBalancesByEntityAndAccount('worker', limitedWorkerIds, [duesAccountId]),
+        ]);
         for (const row of latest) {
           duesMap[row.entityId] = { amount: row.amount, date: row.date };
+        }
+        for (const row of balances) {
+          duesMap[row.entityId] = { ...(duesMap[row.entityId] ?? {}), balance: row.total };
         }
       }
       res.json(duesMap);
@@ -645,167 +717,95 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     }
   });
 
-  // GET /api/workers/export - Export workers to CSV with filters
-  app.get("/api/workers/export", requireAuth, requirePermission("staff"), async (req, res) => {
+  // GET /api/workers/list-settings - Effective worker-list column settings for
+  // staff viewers (the admin-gated /api/plugins/worker-list/configs surface is
+  // not readable by plain staff, so the list page reads this instead).
+  app.get("/api/workers/list-settings", requireAuth, requirePermission("staff"), async (req, res) => {
     try {
-      const nameIdSearch = typeof req.query.nameIdSearch === 'string' ? req.query.nameIdSearch : undefined;
-      const contactSearch = typeof req.query.contactSearch === 'string' ? req.query.contactSearch : undefined;
-      const sortOrderParam = req.query.sortOrder as string;
-      const sortOrder = sortOrderParam === 'desc' ? 'desc' : 'asc';
-      
-      // Filter parameters
-      const employerId = typeof req.query.employerId === 'string' && req.query.employerId !== 'all' ? req.query.employerId : undefined;
-      const employerTypeId = typeof req.query.employerTypeId === 'string' && req.query.employerTypeId !== 'all' ? req.query.employerTypeId : undefined;
-      const bargainingUnitId = typeof req.query.bargainingUnitId === 'string' && req.query.bargainingUnitId !== 'all' ? req.query.bargainingUnitId : undefined;
-      const benefitId = typeof req.query.benefitId === 'string' && req.query.benefitId !== 'all' ? req.query.benefitId : undefined;
-      const contactStatusParam = req.query.contactStatus as string;
-      const validContactStatuses = ['all', 'has_email', 'missing_email', 'has_phone', 'missing_phone', 'has_address', 'missing_address', 'complete', 'incomplete'];
-      const contactStatus = validContactStatuses.includes(contactStatusParam) ? contactStatusParam as any : 'all';
-      const jobTitle = typeof req.query.jobTitle === 'string' && req.query.jobTitle.trim() ? req.query.jobTitle.trim() : undefined;
-      const memberStatusId = typeof req.query.memberStatusId === 'string' && req.query.memberStatusId !== 'all' ? req.query.memberStatusId : undefined;
-      const representativeId = typeof req.query.representativeId === 'string' && req.query.representativeId !== 'all' ? req.query.representativeId : undefined;
-      const includeBenefits = req.query.includeBenefits === 'true';
-      
-      // Get all workers matching filters
-      const workers = await storage.workers.getWorkersForExport({
-        nameIdSearch,
-        contactSearch,
-        sortOrder,
-        employerId,
-        employerTypeId,
-        bargainingUnitId,
-        benefitId,
-        contactStatus,
-        jobTitle,
-        memberStatusId,
-        representativeId,
+      const { getMembershipColumnSettings } = await import("./plugins/worker-list/settings");
+      const settings = await getMembershipColumnSettings();
+      res.json({
+        displayMode: settings?.displayMode ?? "member-status",
+        accountConfigured: !!settings?.accountId,
+        cardcheckDefinitionIds: settings?.cardcheckDefinitionIds ?? [],
       });
-      
-      // Helper to format SSN
-      const formatSSN = (ssn: string | null) => {
-        if (!ssn) return '';
-        const digits = ssn.replace(/\D/g, '');
-        if (digits.length === 9) {
-          return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
-        }
-        return ssn;
-      };
-
-      const workerIdsList = workers.map(w => w.id);
-
-      const [showOnListsTypes, workerIdRecords, allEmployers, memberStatusOptions] = await Promise.all([
-        storage.workerIds.getShowOnListsIdTypes(),
-        workerIdsList.length > 0 ? storage.workerIds.getWorkerIdsForListByWorkerIds(workerIdsList) : Promise.resolve([]),
-        storage.employers.getAllEmployers(),
-        (async () => {
-          const config = getOptionsType("worker-ms");
-          return config ? config.getAll() : [];
-        })(),
-      ]);
-
-      const employerNameMap = new Map<string, string>();
-      for (const emp of allEmployers) {
-        employerNameMap.set(emp.id, emp.name);
-      }
-
-      const memberStatusNameMap = new Map<string, string>();
-      for (const ms of memberStatusOptions) {
-        memberStatusNameMap.set(ms.id, ms.name);
-      }
-
-      const workerIdMap = new Map<string, Map<string, string>>();
-      for (const wid of workerIdRecords) {
-        if (!workerIdMap.has(wid.workerId)) {
-          workerIdMap.set(wid.workerId, new Map());
-        }
-        workerIdMap.get(wid.workerId)!.set(wid.typeId, wid.value);
-      }
-
-      // Build CSV data
-      const csvData = workers.map(worker => {
-        const baseData: Record<string, string> = {
-          'First Name': worker.given || '',
-          'Middle Name': worker.middle || '',
-          'Last Name': worker.family || '',
-          'SSN': formatSSN(worker.ssn),
-        };
-
-        for (const idType of showOnListsTypes) {
-          const idValue = workerIdMap.get(worker.id)?.get(idType.id) || '';
-          baseData[idType.name] = idValue;
-        }
-
-        baseData['Job Title'] = (worker as any).denorm_job_title || '';
-        baseData['Bargaining Unit'] = (worker as any).bargaining_unit_name || '';
-
-        const msIds: string[] = (worker as any).denorm_ms_ids || [];
-        const msNames = msIds
-          .map(id => memberStatusNameMap.get(id))
-          .filter((n): n is string => !!n);
-        baseData['Member Status'] = msNames.join('; ');
-
-        const employerIds: string[] = (worker as any).denorm_employer_ids || [];
-        const empNames = employerIds
-          .map(id => employerNameMap.get(id))
-          .filter((n): n is string => !!n);
-        baseData['Employer(s)'] = empNames.join('; ');
-
-        baseData['Street'] = worker.address_street || '';
-        baseData['City'] = worker.address_city || '';
-        baseData['State'] = worker.address_state || '';
-        baseData['Postal Code'] = worker.address_postal_code || '';
-        baseData['Country'] = worker.address_country || '';
-        baseData['Email'] = worker.contact_email || '';
-        baseData['Phone Number'] = worker.phone_number || '';
-        
-        if (includeBenefits) {
-          const benefits = worker.benefits || [];
-          const benefitsString = benefits
-            .filter((b: any) => b && b.name)
-            .map((b: any) => b.name)
-            .join('; ');
-          baseData['Current Benefits'] = benefitsString;
-        }
-        
-        return baseData;
-      });
-      
-      // Define columns
-      const columns = [
-        'First Name',
-        'Middle Name',
-        'Last Name',
-        'SSN',
-        ...showOnListsTypes.map(t => t.name),
-        'Job Title',
-        'Bargaining Unit',
-        'Member Status',
-        'Employer(s)',
-        'Street',
-        'City',
-        'State',
-        'Postal Code',
-        'Country',
-        'Email',
-        'Phone Number',
-        ...(includeBenefits ? ['Current Benefits'] : [])
-      ];
-      
-      // Generate CSV
-      const csv = stringify(csvData, {
-        header: true,
-        columns
-      });
-      
-      // Send CSV response
-      const filename = `workers_export_${new Date().toISOString().split('T')[0]}.csv`;
-      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', buildContentDisposition('attachment', filename));
-      res.send(csv);
     } catch (error) {
-      console.error("Failed to export workers:", error);
-      res.status(500).json({ message: "Failed to export workers" });
+      console.error("Failed to fetch worker list settings:", error);
+      res.status(500).json({ message: "Failed to fetch worker list settings" });
     }
+  });
+
+  // POST /api/workers/cardcheck-authorizations - Batch "has a signed cardcheck
+  // of a configured definition" lookup for the displayed workers (authorization
+  // display mode of the Membership column).
+  app.post("/api/workers/cardcheck-authorizations", requireAuth, requirePermission("staff"), async (req, res) => {
+    try {
+      const { workerIds } = req.body;
+      if (!Array.isArray(workerIds) || workerIds.length === 0) {
+        return res.json({});
+      }
+      const limitedWorkerIds = workerIds.slice(0, 100);
+      const { getMembershipColumnSettings } = await import("./plugins/worker-list/settings");
+      const settings = await getMembershipColumnSettings();
+      const signedIds = await storage.cardchecks.getSignedWorkerIds(
+        limitedWorkerIds,
+        settings?.cardcheckDefinitionIds ?? [],
+      );
+      const signedSet = new Set(signedIds);
+      const out: Record<string, boolean> = {};
+      for (const id of limitedWorkerIds) {
+        out[id] = signedSet.has(id);
+      }
+      res.json(out);
+    } catch (error) {
+      console.error("Failed to fetch cardcheck authorizations:", error);
+      res.status(500).json({ message: "Failed to fetch cardcheck authorizations" });
+    }
+  });
+
+  // POST /api/workers/election-policies - Batch active-election + resolved
+  // policy lookup for the displayed workers (authorization display mode of
+  // the Membership column). Policy comes from the hydrated election view,
+  // which derives it via the policy-resolution service (the stored
+  // policy_id is legacy/audit only). Returns {} unless the membership-column
+  // config is in authorization mode.
+  app.post("/api/workers/election-policies", requireAuth, requirePermission("staff"), async (req, res) => {
+    try {
+      const { workerIds } = req.body;
+      if (!Array.isArray(workerIds) || workerIds.length === 0) {
+        return res.json({});
+      }
+      const { getMembershipColumnSettings } = await import("./plugins/worker-list/settings");
+      const settings = await getMembershipColumnSettings();
+      if (settings?.displayMode !== "authorization") {
+        return res.json({});
+      }
+      const limitedWorkerIds = workerIds
+        .filter((id: unknown): id is string => typeof id === "string")
+        .slice(0, 100);
+      const views = await storage.workerTrustElections.getActiveViewsByWorkers(limitedWorkerIds);
+      const out: Record<string, { hasActiveElection: boolean; policyName: string | null }> = {};
+      for (const id of limitedWorkerIds) {
+        out[id] = { hasActiveElection: false, policyName: null };
+      }
+      for (const view of views) {
+        out[view.workerId] = { hasActiveElection: true, policyName: view.policyName ?? null };
+      }
+      res.json(out);
+    } catch (error) {
+      console.error("Failed to fetch election policies:", error);
+      res.status(500).json({ message: "Failed to fetch election policies" });
+    }
+  });
+
+  registerWorkerExportRoute(app, requireAuth, requirePermission, {
+    workers: storage.workers,
+    workerIds: storage.workerIds,
+    employers: storage.employers,
+    getMemberStatusOptions: async () => {
+      const config = getOptionsType("worker-ms");
+      return config ? config.getAll() : [];
+    },
   });
 
   const contactExportUpload = multer({
@@ -932,6 +932,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
           'Email': w.email || '',
           'Phone': w.phone_number || '',
           'Street': w.address_street || '',
+          'Address Line 2': w.address_street2 || '',
           'City': w.address_city || '',
           'State': w.address_state || '',
           'Postal Code': w.address_postal_code || '',
@@ -1405,10 +1406,11 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // POST /api/geocode - Geocode an address
   app.post("/api/geocode", requireAuth, async (req, res) => {
     try {
-      const { street, city, state, postalCode, country } = req.body;
+      const { street, street2, city, state, postalCode, country } = req.body;
 
       const result = await addressValidationService.geocodeAddress({
         street: street || "",
+        street2: street2 || "",
         city: city || "",
         state: state || "",
         postalCode: postalCode || "",
@@ -1427,15 +1429,98 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Worker Benefits (WMB) routes
 
+  registerWorkerMonthlyCoverageHistoryRoute(
+    app, requireAccess("worker.view", req => req.params.workerId),
+    requireComponent("sitespecific.bao"),
+  );
+
   // GET /api/workers/:workerId/benefits - Get all benefits for a worker (requires worker.view policy: staff or worker with matching email)
   app.get("/api/workers/:workerId/benefits", requireAccess('worker.view', req => req.params.workerId), async (req, res) => {
     try {
       const { workerId } = req.params;
       const benefits = await storage.trust.wmb.getWorkerBenefits(workerId);
-      res.json(benefits);
+
+      // Enrich relation-sourced rows with the source worker's name and the
+      // relation-type label. worker_relations is owned by the optional
+      // worker.relations component, so only resolve when it is enabled;
+      // otherwise sourceRelation stays null (the raw id is still returned).
+      const { isComponentEnabledSync } = await import("./services/component/cache");
+      const relationIds = Array.from(
+        new Set(
+          benefits
+            .map((b: any) => b.sourceRelationId)
+            .filter((id: string | null): id is string => !!id),
+        ),
+      );
+      const sourceRelationById = new Map<string, { id: string; relationTypeName: string | null; sourceWorkerId: string | null; sourceWorkerName: string }>();
+      if (relationIds.length > 0 && isComponentEnabledSync("worker.relations")) {
+        const relations = await storage.workerRelations.listByIdsWithType(relationIds);
+        const nameByWorkerId = new Map<string, { id: string | null; name: string }>();
+        for (const rel of relations) {
+          if (!nameByWorkerId.has(rel.worker1)) {
+            const worker = await storage.workers.getWorker(rel.worker1);
+            nameByWorkerId.set(rel.worker1, worker
+              ? { id: rel.worker1, name: await storage.workers.getWorkerDisplayName(rel.worker1) }
+              : { id: null, name: "Unknown worker" });
+          }
+          sourceRelationById.set(rel.id, {
+            id: rel.id,
+            relationTypeName: rel.relationTypeName,
+            sourceWorkerId: nameByWorkerId.get(rel.worker1)!.id,
+            sourceWorkerName: nameByWorkerId.get(rel.worker1)!.name,
+          });
+        }
+      }
+      res.json(
+        benefits.map((b: any) => ({
+          ...b,
+          sourceRelation: b.sourceRelationId
+            ? sourceRelationById.get(b.sourceRelationId) ?? null
+            : null,
+        })),
+      );
     } catch (error) {
       console.error("Failed to fetch worker benefits:", error);
       res.status(500).json({ message: "Failed to fetch worker benefits" });
+    }
+  });
+
+  // GET /api/workers/:workerId/benefits/current - Summarize the benefits a worker currently holds (requires worker.view policy)
+  app.get("/api/workers/:workerId/benefits/current", requireAccess('worker.view', req => req.params.workerId), async (req, res) => {
+    try {
+      const { workerId } = req.params;
+      const rows = await getWorkerCurrentBenefits(workerId);
+      res.json(rows);
+    } catch (error) {
+      console.error("Failed to fetch current worker benefits:", error);
+      res.status(500).json({ message: "Failed to fetch current worker benefits" });
+    }
+  });
+
+  // GET /api/workers/:workerId/wmb-scan-state - Last completed benefit scan + currently queued months (requires worker.view policy)
+  app.get("/api/workers/:workerId/wmb-scan-state", requireAccess('worker.view', req => req.params.workerId), async (req, res) => {
+    try {
+      const { workerId } = req.params;
+      const state = await storage.wmbScanQueue.getWorkerScanState(workerId);
+      res.json({
+        lastScan: state.lastScan
+          ? {
+              month: state.lastScan.month,
+              year: state.lastScan.year,
+              status: state.lastScan.status,
+              completedAt: state.lastScan.completedAt,
+              triggerSource: state.lastScan.triggerSource,
+            }
+          : null,
+        queued: state.queued.map((q) => ({
+          month: q.month,
+          year: q.year,
+          status: q.status,
+        })),
+      });
+    } catch (error) {
+      console.error("Failed to fetch worker scan state:", error);
+      res.status(500).json({ message: "Failed to fetch worker scan state" });
     }
   });
 
@@ -1534,6 +1619,9 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Register worker trust elections routes (handles all access control internally)
   registerWorkerTrustElectionsRoutes(app, requireAuth, requireAccess);
 
+  // Register Open Enrollment windows routes (BAO + Trust Elections components)
+  registerOpenEnrollmentWindowsRoutes(app, requireAuth, requirePermission);
+
   // Register trust benefit eligibility exemptions routes (handles all access control internally)
   registerTrustBenefitEligibilityExemptionsRoutes(app, requireAuth, requireAccess);
 
@@ -1542,8 +1630,20 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerBtuTerritoriesRoutes(app, requireAuth, requirePermission);
   registerBtuSchoolRoutes(app, requireAuth, requirePermission);
   registerBaoImmediateEligibilityRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoEmployerRatesRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoRateSourcesRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoCobraRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoDisabilityCreditRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoCaseRoutes(app, requireAuth, requireAccess);
+  registerBaoDpRatesRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoEeContributionRatesRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoDistanceCacheRoutes(app, requireAuth, requirePermission, requireAccess);
   registerBaoBeneficiariesRoutes(app, requireAuth, requirePermission, requireAccess);
   registerBaoEchpRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoDpRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoPremiumRatesRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoPremiumFilesRoutes(app, requireAuth, requirePermission, requireAccess);
+  registerBaoWithholdingUploadsRoutes(app, requireAuth, requirePermission, requireAccess);
 
   // Register BTU Political Profile routes
   registerBtuPoliticalRoutes(app, requireAuth, requirePermission);

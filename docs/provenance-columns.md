@@ -101,6 +101,8 @@ its own rows from this table and from the allowlist.
 | `sitespecific_btu_csg` | `created_at`, `updated_at` | Retire BTU Table Timestamps |
 | `sitespecific_btu_political_officials` | `created_at`, `updated_at` | Retire BTU Table Timestamps |
 | `sitespecific_btu_political_worker_reps` | `created_at` | Retire BTU Table Timestamps |
+| `sitespecific_bao_cases`, `sitespecific_bao_case_documents`, `sitespecific_bao_case_comms` | `created_at` | Retire BAO Case Timestamps |
+| `sitespecific_bao_dc_cases`, `sitespecific_bao_dc_case_months`, `sitespecific_bao_dc_denial_letters`, `sitespecific_bao_dc_documents`, `sitespecific_bao_dc_events` | `created_at` | Retire BAO DC Timestamps |
 
 The process-table entries in the KEEP table below are intentionally not
 record-history columns. They are local facts owned by their process rows, and
@@ -111,6 +113,11 @@ The BTU tables belong to an optional component and do not exist where it is
 off. Their seeding migration relies on the routine's stated skip.
 
 ## KEEP — operational timestamps, not provenance
+
+Online payment attempts retain `created_at` as the 10-minute recovery and
+24-hour cancellation threshold, and `updated_at` as the recovery scan's
+ordering key. These are operational provider-state clocks, not a displayed
+record-history answer.
 
 These stay. They are business data that happens to be a timestamp: something
 *reads* each one to decide what to do. The lint rule allowlists the ones whose

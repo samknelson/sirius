@@ -12,6 +12,9 @@ import { measureLegalPopulation } from "../../gbhet-legal-population";
 import type { LegalPopulation } from "../../../../../shared/legal-payment";
 import { mergeEnabledChargeConfigs, toChargeConfig } from "../../../../../../../server/plugins/ledger/charge/charge-config-resolution";
 import { legalBenefitPrice } from "../../../ledger/charge/gbhet-legal-pricing";
+import { withChargeConfigCache } from '../../../../../../../server/middleware/request-context.js';
+import { withChargeBatchCollector } from '../../../../../../../server/plugins/ledger/charge/charge-batch.js';
+import type { ManagedProcessRun } from '../../../../../../../server/plugins/wizards/process-run';
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
 
@@ -34,12 +37,27 @@ interface RunContext {
   contactFailures?: Set<string>;
   benefitFailures?: Set<string>;
   unpriceableGrants?: number | null;
+  // Per-run caches for option lists that were previously fetched per row.
+  employmentStatusOptions?: Array<{ id: string; name: string; code: string; employed: boolean }>;
+  workStatusOptions?: Array<{ id: string; name: string }>;
+}
+
+function freshRunContext(employerId: string): RunContext {
+  return { employerId, mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set() };
 }
 
 const runContextStorage = new AsyncLocalStorage<RunContext>();
 
 export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   entityType = 'employer';
+  /**
+   * The GBHET Legal workflow around the shared upload: the benefit-column
+   * mapping requirement (validate and process), the approved Legal estimate
+   * before processing, and the Legal population/completion totals after it.
+   * Subclasses that reuse this engine for a different upload (BAO monthly
+   * hours) turn it off and get the plain feed run.
+   */
+  protected readonly legalWorkflow: boolean = true;
   protected async workerCreated(workerId: string) {
     runContextStorage.getStore()?.createdWorkerIds?.add(workerId);
   }
@@ -332,12 +350,16 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   /**
    * Get employment status options from the database
    */
-  private async getEmploymentStatusOptions(): Promise<Array<{ id: string; name: string; code: string; employed: boolean }>> {
+  protected async getEmploymentStatusOptions(): Promise<Array<{ id: string; name: string; code: string; employed: boolean }>> {
+    const ctx = runContextStorage.getStore();
+    if (ctx?.employmentStatusOptions) return ctx.employmentStatusOptions;
     const statuses = await unifiedOptionsStorage.list("employment-status");
-    return statuses.map(s => ({ id: s.id, name: s.name, code: s.code, employed: s.employed }));
+    const options = statuses.map(s => ({ id: s.id, name: s.name, code: s.code, employed: s.employed }));
+    if (ctx) ctx.employmentStatusOptions = options;
+    return options;
   }
 
-  private async getEmployerStatusMappings(): Promise<Array<{ sourceStatus: string; targetStatusId: string }>> {
+  protected async getEmployerStatusMappings(): Promise<Array<{ sourceStatus: string; targetStatusId: string }>> {
     const ctx = runContextStorage.getStore();
     if (!ctx) return [];
     if (ctx.mappings) return ctx.mappings;
@@ -350,8 +372,12 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
    * Get work status options from the database
    */
   private async getWorkStatusOptions(): Promise<Array<{ id: string; name: string }>> {
+    const ctx = runContextStorage.getStore();
+    if (ctx?.workStatusOptions) return ctx.workStatusOptions;
     const statuses = await unifiedOptionsStorage.list("worker-ws");
-    return statuses.map(s => ({ id: s.id, name: s.name }));
+    const options = statuses.map(s => ({ id: s.id, name: s.name }));
+    if (ctx) ctx.workStatusOptions = options;
+    return options;
   }
 
   /**
@@ -385,8 +411,15 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
     // Get current work status name if it exists
     let currentWorkStatusName: string | null = null;
     if (worker.denormWsId) {
-      const currentWs = await unifiedOptionsStorage.get("worker-ws", worker.denormWsId);
-      currentWorkStatusName = currentWs?.name || null;
+      // Resolve from the (run-cached) options list; fall back to a direct
+      // get only if the id is somehow absent from the list.
+      const cached = (await this.getWorkStatusOptions()).find(ws => ws.id === worker.denormWsId);
+      if (cached) {
+        currentWorkStatusName = cached.name;
+      } else {
+        const currentWs = await unifiedOptionsStorage.get("worker-ws", worker.denormWsId);
+        currentWorkStatusName = currentWs?.name || null;
+      }
     }
 
     // Rule: Never change if current status is "Deceased" (using robust pattern matching)
@@ -461,50 +494,39 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   async validateFeedData(
     wizardId: string,
     batchSize: number = 100,
-    onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void
+    onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void,
+    runId?: string,
   ): Promise<ValidationResults> {
     const wizard = await storage.wizards.getById(wizardId);
     if (!wizard) throw new Error('Wizard not found');
-    await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
-    const ctx: RunContext = { employerId: wizard?.entityId || '', mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set() };
+    if (this.legalWorkflow) {
+      await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
+    }
+    const ctx: RunContext = freshRunContext(wizard.entityId || '');
 
-    return runContextStorage.run(ctx, async () => {
-      const results = await super.validateFeedData(wizardId, batchSize, onProgress);
+    return runContextStorage.run(ctx, () => super.validateFeedData(wizardId, batchSize, onProgress, runId));
+  }
 
-      let needsResave = false;
+  protected finalizeValidationResults(results: ValidationResults): void {
+    const ctx = runContextStorage.getStore();
+    if (!ctx) return;
+    if (ctx.unmappedValues.size > 0) {
+      results.unmappedStatuses = Array.from(ctx.unmappedValues);
 
-      if (ctx.unmappedValues.size > 0) {
-        results.unmappedStatuses = Array.from(ctx.unmappedValues);
+      results.errors = results.errors.filter(
+        e => !(e.field === 'employmentStatus' && e.message === 'unmapped_employment_status')
+      );
 
-        results.errors = results.errors.filter(
-          e => !(e.field === 'employmentStatus' && e.message === 'unmapped_employment_status')
-        );
+      const reclassifiedCount = ctx.unmappedOnlyRows.size;
+      results.invalidRows -= reclassifiedCount;
+      results.validRows += reclassifiedCount;
 
-        const reclassifiedCount = ctx.unmappedOnlyRows.size;
-        results.invalidRows -= reclassifiedCount;
-        results.validRows += reclassifiedCount;
-
-        for (const key of Object.keys(results.errorSummary)) {
-          if (key.includes('unmapped_employment_status')) {
-            delete results.errorSummary[key];
-          }
-        }
-
-        needsResave = true;
-      }
-
-      if (needsResave) {
-        const wizardObj = await storage.wizards.getById(wizardId);
-        if (wizardObj) {
-          const wizardData = wizardObj.data as any;
-          await storage.wizards.update(wizardId, {
-            data: { ...wizardData, validationResults: results }
-          });
+      for (const key of Object.keys(results.errorSummary)) {
+        if (key.includes('unmapped_employment_status')) {
+          delete results.errorSummary[key];
         }
       }
-
-      return results;
-    });
+    }
   }
 
   async processFeedData(
@@ -520,16 +542,31 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       currentRow?: { index: number; status: 'success' | 'error'; error?: string };
       phase?: string;
       phaseMessage?: string;
-    }) => void
+    }) => void,
+    processRun?: ManagedProcessRun,
   ): Promise<ProcessResults> {
     const wizard = await storage.wizards.getById(wizardId);
     if (!wizard) throw new Error('Wizard not found');
+    if (!this.legalWorkflow) {
+      const ctx: RunContext = freshRunContext(wizard.entityId || '');
+      // withChargeConfigCache: memoises getEnabledConfigsForPlugin for the run
+      // (configs are invariant) — turns N×2 DB searches into 2.
+      // withChargeBatchCollector: defers ledger entry INSERTs into a single bulk
+      // INSERT after the loop, replacing N per-row writes.
+      return runContextStorage.run(ctx, () =>
+        withChargeConfigCache(() =>
+          processRun
+            ? super.processFeedData(wizardId, batchSize, onProgress, processRun)
+            : withChargeBatchCollector(() => super.processFeedData(wizardId, batchSize, onProgress))
+        )
+      );
+    }
     await assertGbhetBenefitConfiguration(storage, this.getFields(), (wizard.data ?? {}) as Record<string, any>);
     const forecast = await forecastLegalUpload(this, wizard);
     if ((wizard.data as any)?.legalPreviewApproval !== forecast.fingerprint) {
       throw new Error("Review and approve the current Legal estimate before processing.");
     }
-    const ctx: RunContext = { employerId: wizard?.entityId || '', mappings: null, unmappedValues: new Set(), unmappedOnlyRows: new Set() };
+    const ctx: RunContext = freshRunContext(wizard.entityId || '');
     ctx.createdWorkerIds = new Set();
     ctx.grantedWorkerIds = new Set();
     ctx.createdWmbIds = new Set();
@@ -555,12 +592,12 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
     let processedRows = 0, failedRows = 0;
     return runContextStorage.run(ctx, () => captureChargeFailures(billing, async () => {
       try {
-        return await super.processFeedData(wizardId, batchSize, progress => {
+        return await withChargeConfigCache(() => super.processFeedData(wizardId, batchSize, progress => {
           processedRows = progress.processed;
           failedRows = progress.failureCount;
           if (progress.currentRow?.status === "success") successfulRows.add(progress.currentRow.index);
           return onProgress?.(progress);
-        });
+        }, processRun));
       } finally {
         // Even an aborted run can have committed workers/grants. Publish its
         // actual partial work, never the pre-run estimate as an actual total.
@@ -635,16 +672,73 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       }
     }
     
+    this.classifyUnmappedRow(rowIndex, errors);
+    return errors;
+  }
+
+  /** Subclasses may adjust errors after parent validation; classify the final row again. */
+  protected classifyUnmappedRow(rowIndex: number, errors: ValidationError[]): void {
     const ctx = runContextStorage.getStore();
-    if (ctx && errors.length > 0) {
+    if (ctx) {
       const hasUnmapped = errors.some(e => e.message === 'unmapped_employment_status');
       const hasOtherErrors = errors.some(e => e.message !== 'unmapped_employment_status');
       if (hasUnmapped && !hasOtherErrors) {
         ctx.unmappedOnlyRows.add(rowIndex);
+      } else {
+        ctx.unmappedOnlyRows.delete(rowIndex);
+      }
+    }
+  }
+
+  /**
+   * Run `fn` inside a fresh employment-status RunContext for `employerId` so
+   * employer-scoped status mappings resolve outside the validate/process
+   * wrappers (e.g. during a read-only preview computation).
+   */
+  protected async runWithEmployerStatusContext<T>(employerId: string, fn: () => Promise<T>): Promise<T> {
+    const ctx: RunContext = freshRunContext(employerId);
+    return runContextStorage.run(ctx, fn);
+  }
+
+  /**
+   * Resolve an employment-status value (direct option ID, normalized name or
+   * code, or an employer-scoped source-status mapping) to its option row.
+   * Returns undefined when nothing matches. Shared by processing and any
+   * subclass that needs the resolved option (e.g. the BAO FMLA split /
+   * preview).
+   */
+  protected async resolveEmploymentStatusOption(
+    employmentStatusValue: unknown,
+  ): Promise<{ id: string; name: string; code: string; employed: boolean } | undefined> {
+    const employmentStatusOptions = await this.getEmploymentStatusOptions();
+
+    // First, check if the value is a direct ID match
+    let matchingOption = employmentStatusOptions.find(option => option.id === employmentStatusValue);
+
+    // If not a direct ID, try normalized name/code matching
+    if (!matchingOption) {
+      const normalizedInput = normalizeForComparison(String(employmentStatusValue));
+      matchingOption = employmentStatusOptions.find(option => {
+        if (normalizeForComparison(option.name) === normalizedInput) {
+          return true;
+        }
+        if (option.code && normalizeForComparison(option.code) === normalizedInput) {
+          return true;
+        }
+        return false;
+      });
+    }
+
+    if (!matchingOption) {
+      const mappings = await this.getEmployerStatusMappings();
+      const normalizedInput2 = normalizeForComparison(String(employmentStatusValue));
+      const mappedEntry = mappings.find(m => normalizeForComparison(m.sourceStatus) === normalizedInput2);
+      if (mappedEntry) {
+        matchingOption = employmentStatusOptions.find(o => o.id === mappedEntry.targetStatusId);
       }
     }
 
-    return errors;
+    return matchingOption;
   }
 
   /**
@@ -692,40 +786,16 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
     }
 
     // Look up employment status ID by direct ID, name, or code
-    const employmentStatusOptions = await this.getEmploymentStatusOptions();
-    
-    // First, check if the value is a direct ID match
-    let matchingOption = employmentStatusOptions.find(option => option.id === employmentStatusValue);
-    
-    // If not a direct ID, try normalized name/code matching
-    if (!matchingOption) {
-      const normalizedInput = normalizeForComparison(String(employmentStatusValue));
-      matchingOption = employmentStatusOptions.find(option => {
-        if (normalizeForComparison(option.name) === normalizedInput) {
-          return true;
-        }
-        if (option.code && normalizeForComparison(option.code) === normalizedInput) {
-          return true;
-        }
-        return false;
-      });
-    }
-
-    if (!matchingOption) {
-      const mappings = await this.getEmployerStatusMappings();
-      const normalizedInput2 = normalizeForComparison(String(employmentStatusValue));
-      const mappedEntry = mappings.find(m => normalizeForComparison(m.sourceStatus) === normalizedInput2);
-      if (mappedEntry) {
-        matchingOption = employmentStatusOptions.find(o => o.id === mappedEntry.targetStatusId);
-      }
-    }
-
+    const matchingOption = await this.resolveEmploymentStatusOption(employmentStatusValue);
     if (!matchingOption) {
       throw new Error(`Employment status "${employmentStatusValue}" not found; verify name, code, or ID`);
     }
 
     const jobTitle = row.jobTitle?.toString().trim() || null;
 
+    // skipHomeEmployerEvent: bulk uploads never set the `home` flag, so the
+    // pre/post deriveHomeEmployerId derivation is always a no-op — skip the
+    // 2 extra DISTINCT ON queries per row for identical output.
     await storage.workerHours.upsertWorkerHours({
       workerId,
       employerId,
@@ -734,7 +804,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       month,
       hours,
       jobTitle
-    });
+    }, { skipHomeEmployerEvent: true });
 
     // Sync work status from employment status
     await this.syncWorkStatusFromEmployment(workerId, matchingOption, year, month);

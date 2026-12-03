@@ -5,19 +5,26 @@ import type { AuthProvider, ClerkProviderConfig, AuthenticatedUser } from "../ty
 import { storage } from "../../storage";
 import { storageLogger, logger } from "../../logger";
 import { getRequestContext } from "../../middleware/request-context";
+import { verifyWorkerIdentity } from "../identity-verification";
+import {
+  registerPreVerifyWorkerRoute,
+  linkWorkerToAuthIdentity,
+  isWorkerSelfRegistrationEnabled,
+} from "../worker-provisioning";
+import {
+  isMigratedAccount,
+  getMigratedWorkerId,
+  resolveLinkedWorkerId,
+  reconcileMigrationIdentityLink,
+} from "../worker-link";
 import { maybeProvisionUser } from "../provisioning";
 import { createHash } from "node:crypto";
 import { runWithSessionAuthentication } from "../session-authentication-context";
-import { parseSSN } from "@shared/utils/ssn";
-import { z } from "zod";
 import { recordAccountRefusal, type AccountAccessResult } from "./account-refusal";
 
 function logLoginEvent(user: any, externalId: string, accountLinked: boolean) {
-  const userName =
-    user.firstName && user.lastName
-      ? `${user.firstName} ${user.lastName}`
-      : user.email;
-
+  // PII triage: audit login events carry userId + provider externalId only;
+  // names/emails stay out of routine logs.
   setImmediate(() => {
     const context = getRequestContext();
     storageLogger.info("Authentication event: login", {
@@ -25,14 +32,12 @@ function logLoginEvent(user: any, externalId: string, accountLinked: boolean) {
       operation: "login",
       entity_id: user.id,
       description: accountLinked
-        ? `User logged in (account linked): ${userName}`
-        : `User logged in: ${userName}`,
+        ? "User logged in (account linked)"
+        : "User logged in",
       user_id: user.id,
-      user_email: user.email,
       ip_address: context?.ipAddress,
       meta: {
         userId: user.id,
-        email: user.email,
         externalId,
         accountLinked,
         provider: "clerk",
@@ -41,7 +46,9 @@ function logLoginEvent(user: any, externalId: string, accountLinked: boolean) {
   });
 }
 
-async function resolveClerkUser(
+// Exported for the T27 first-login smoke harness (fabricated identities);
+// runtime callers stay inside this module.
+export async function resolveClerkUser(
   clerkUserId: string,
   clerkUserData: {
     email?: string;
@@ -52,11 +59,9 @@ async function resolveClerkUser(
 ): Promise<AccountAccessResult> {
   const { email, firstName, lastName, profileImageUrl } = clerkUserData;
 
+  // PII triage: log only the provider externalId; email/name stay out of logs.
   logger.info("Clerk auth attempt", {
     externalId: clerkUserId,
-    email,
-    firstName,
-    lastName,
   });
 
   let identity = await storage.authIdentities.getByProviderAndExternalId("clerk", clerkUserId);
@@ -71,6 +76,16 @@ async function resolveClerkUser(
     if (!user.isActive) {
       logger.info("User account is inactive", { userId: user.id });
       return { allowed: false, reason: "inactive_account" };
+    }
+
+    // T27 reconciliation: a migration-owned identity worker link must match
+    // the authoritative recorded link on the user row (shared with the Okta
+    // provider via worker-link.ts).
+    if (await reconcileMigrationIdentityLink(identity, user)) {
+      logger.warn("Reconciled stale migration-owned identity worker link", {
+        identityId: identity.id,
+        userId: user.id,
+      });
     }
 
     await storage.authIdentities.update(identity.id, {
@@ -89,22 +104,21 @@ async function resolveClerkUser(
 
     if (email && email !== user.email) {
       try {
-        const meta = identity.metadata as Record<string, any> | null;
-        let linkedWorker = null;
-        if (meta?.workerId) {
-          linkedWorker = await storage.workers.getWorker(meta.workerId);
-        }
-        if (!linkedWorker && user.email) {
-          linkedWorker = await storage.workers.getWorkerByContactEmail(user.email);
-        }
+        // Shared resolver: validated identity metadata first; email fallback
+        // is prohibited for migrated (S1-provenance) accounts, so a stale
+        // migration link can never redirect the sync to the wrong worker.
+        const resolvedWorkerId = await resolveLinkedWorkerId(user);
+        const linkedWorker = resolvedWorkerId
+          ? await storage.workers.getWorker(resolvedWorkerId)
+          : null;
         if (linkedWorker) {
           const contact = await storage.contacts.getContact(linkedWorker.contactId);
           if (contact && contact.email !== email) {
             await storage.contacts.updateEmail(linkedWorker.contactId, email);
+            // PII triage: ids identify the rows; the emails themselves stay out of logs.
             logger.info("Synced updated Clerk email to worker contact on login", {
               workerId: linkedWorker.id,
-              previousEmail: contact.email,
-              newEmail: email,
+              contactId: linkedWorker.contactId,
             });
           }
         }
@@ -136,7 +150,8 @@ async function resolveClerkUser(
       profileImageUrl,
     });
     if (!provisioned) {
-      logger.info("No provisioned account found for email", { email });
+      // PII triage: identify the failed attempt by provider externalId, not email.
+      logger.info("No provisioned account found for email", { clerkUserId });
       return { allowed: false, reason: "no_provisioned_account" };
     }
 
@@ -153,7 +168,37 @@ async function resolveClerkUser(
   logger.info("Linking Clerk account to provisioned user", { userId: user.id });
 
   let linkedWorkerId: string | null = null;
-  if (email) {
+  let migrationOwnedLink = false;
+  if (isMigratedAccount(user)) {
+    // T27: migrated accounts NEVER email-discover a worker. Only the
+    // loader-recorded deterministic link may associate a worker, and it must
+    // resolve — a recorded link to a missing worker fails closed.
+    const recorded = getMigratedWorkerId(user);
+    if (recorded) {
+      let worker = null;
+      try {
+        worker = await storage.workers.getWorker(recorded);
+      } catch (err) {
+        logger.error("Recorded migration worker lookup failed; denying login", {
+          userId: user.id,
+          workerId: recorded,
+          error: err,
+        });
+        return { allowed: false, reason: "migrated_worker_link_unavailable" };
+      }
+      if (!worker) {
+        logger.error("Recorded migration worker missing; denying login", {
+          userId: user.id,
+          workerId: recorded,
+        });
+        return { allowed: false, reason: "migrated_worker_link_unavailable" };
+      }
+      linkedWorkerId = recorded;
+      migrationOwnedLink = true;
+    }
+    // else: unlinked migrated account — links WITHOUT worker association;
+    // SSN+DOB self-verification remains the only way to attach a worker.
+  } else if (email) {
     const worker = await storage.workers.getWorkerByContactEmail(email);
     if (worker) {
       linkedWorkerId = worker.id;
@@ -167,7 +212,11 @@ async function resolveClerkUser(
     email: email,
     displayName: `${firstName || ""} ${lastName || ""}`.trim() || undefined,
     profileImageUrl: profileImageUrl || undefined,
-    metadata: linkedWorkerId ? { workerId: linkedWorkerId } : undefined,
+    metadata: linkedWorkerId
+      ? migrationOwnedLink
+        ? { workerId: linkedWorkerId, source: "s1-user-migration" }
+        : { workerId: linkedWorkerId }
+      : undefined,
   });
 
   const linkedUser = await storage.users.updateUser(user.id, {
@@ -278,6 +327,9 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
           if (identity) {
             const user = await storage.users.getUser(identity.userId);
             if (user && user.isActive) {
+              // T27: strip stale migration-owned worker links before the
+              // session is (re-)established.
+              await reconcileMigrationIdentityLink(identity, user);
               await storage.authIdentities.updateLastUsed(identity.id);
               await storage.users.updateUserLastLogin(user.id);
 
@@ -372,113 +424,14 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
         }
       });
 
-      const verifyWorkerSchema = z.object({
-        firstName: z.string().min(1, "First name is required"),
-        lastName: z.string().min(1, "Last name is required"),
-        ssn: z.string().min(1, "SSN is required"),
-        dateOfBirth: z.string().min(1, "Date of birth is required"),
-      });
-
-      app.post("/api/auth/pre-verify-worker", async (req, res) => {
-        try {
-          if (req.isAuthenticated?.() && req.user) {
-            return res.status(400).json({ message: "Already provisioned" });
-          }
-
-          const validation = verifyWorkerSchema.safeParse(req.body);
-          if (!validation.success) {
-            return res.status(400).json({
-              message: "Invalid input",
-              errors: validation.error.errors.map((e) => e.message),
-            });
-          }
-
-          const { firstName, lastName, ssn, dateOfBirth } = validation.data;
-
-          let normalizedSSN: string;
-          try {
-            normalizedSSN = parseSSN(ssn);
-          } catch {
-            return res.status(400).json({ message: "Invalid SSN format" });
-          }
-
-          const worker = await storage.workers.getWorkerBySSN(normalizedSSN);
-          if (!worker) {
-            logger.info("Worker pre-verification failed: no worker found for SSN");
-            return res.status(404).json({
-              message: "We could not verify your identity. Please check your information and try again, or contact your administrator.",
-            });
-          }
-
-          const contact = await storage.contacts.getContact(worker.contactId);
-          if (!contact) {
-            // Do not log identifiers derived from the SSN lookup — keeps any
-            // SSN-tainted dataflow out of the logs entirely.
-            logger.warn("Worker pre-verification failed: contact not found");
-            return res.status(404).json({
-              message: "We could not verify your identity. Please contact your administrator.",
-            });
-          }
-
-          const fnMatch = (contact.given || "").toLowerCase().trim() === firstName.toLowerCase().trim();
-          const lnMatch = (contact.family || "").toLowerCase().trim() === lastName.toLowerCase().trim();
-          const dobMatch = contact.birthDate === dateOfBirth;
-
-          if (!fnMatch || !lnMatch || !dobMatch) {
-            logger.info("Worker pre-verification failed: field mismatch", {
-              fnMatch,
-              lnMatch,
-              dobMatch,
-            });
-            return res.status(404).json({
-              message: "We could not verify your identity. Please check your information and try again, or contact your administrator.",
-            });
-          }
-
-          const existingIdentities = contact.email
-            ? await storage.users.getUserByEmail(contact.email)
-            : null;
-          if (existingIdentities) {
-            const identities = await storage.authIdentities.getByUserId(existingIdentities.id);
-            if (identities.some((i) => i.providerType === "clerk")) {
-              logger.info("Worker pre-verification blocked: already registered");
-              return res.status(409).json({
-                message: "This worker already has an account. Please use the Sign In button instead.",
-              });
-            }
-          }
-
-          (req.session as any).verifiedWorker = {
-            workerId: worker.id,
-            contactId: worker.contactId,
-            verifiedAt: Date.now(),
-          };
-
-          await new Promise<void>((resolve, reject) => {
-            req.session.save((err) => {
-              if (err) reject(err);
-              else resolve();
-            });
-          });
-
-          logger.info("Worker pre-verification successful");
-
-          res.json({
-            success: true,
-            verified: true,
-            workerName: `${contact.given || ""} ${contact.family || ""}`.trim(),
-          });
-        } catch (error) {
-          // Log only the error message — never the raw error/request objects,
-          // which could carry PII (SSN, DOB) from the verification payload.
-          logger.error("Worker pre-verification error", {
-            error: error instanceof Error ? error.message : String(error),
-          });
-          res.status(500).json({ message: "An unexpected error occurred. Please try again." });
-        }
-      });
+      registerPreVerifyWorkerRoute(app, { providerType: "clerk" });
 
       app.post("/api/auth/complete-registration", async (req, res) => {
+        if (!isWorkerSelfRegistrationEnabled()) {
+          return res.status(403).json({
+            message: "Worker self-registration is not enabled. Please contact your administrator.",
+          });
+        }
         try {
           const auth = getAuth(req);
           if (!auth?.userId) {
@@ -526,46 +479,32 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
           let verifiedWorker = (req.session as any).verifiedWorker;
 
           if (!verifiedWorker || !verifiedWorker.workerId) {
-            const { firstName: vfn, lastName: vln, ssn: vssn, dateOfBirth: vdob } = req.body || {};
-            if (vfn && vln && vssn && vdob) {
-              logger.info("Session lost during registration, re-verifying inline", {
+            logger.info("Session lost during registration, re-verifying inline", {
+              clerkUserId: auth.userId,
+            });
+
+            const result = await verifyWorkerIdentity(req.body);
+
+            if (result.status === "invalid_ssn") {
+              return res.status(400).json({ message: "Invalid SSN format" });
+            }
+
+            if (result.status === "verified") {
+              verifiedWorker = {
+                workerId: result.workerId,
+                contactId: result.contactId,
+                verifiedAt: Date.now(),
+              };
+              logger.info("Inline re-verification successful", {
                 clerkUserId: auth.userId,
               });
-
-              let normalizedSSN: string;
-              try {
-                normalizedSSN = parseSSN(vssn);
-              } catch {
-                return res.status(400).json({ message: "Invalid SSN format" });
-              }
-
-              const worker = await storage.workers.getWorkerBySSN(normalizedSSN);
-              if (worker) {
-                const contact = await storage.contacts.getContact(worker.contactId);
-                if (contact) {
-                  const fnMatch = (contact.given || "").toLowerCase().trim() === vfn.toLowerCase().trim();
-                  const lnMatch = (contact.family || "").toLowerCase().trim() === vln.toLowerCase().trim();
-                  const dobMatch = contact.birthDate === vdob;
-
-                  if (fnMatch && lnMatch && dobMatch) {
-                    verifiedWorker = {
-                      workerId: worker.id,
-                      contactId: worker.contactId,
-                      verifiedAt: Date.now(),
-                    };
-                    logger.info("Inline re-verification successful", {
-                      clerkUserId: auth.userId,
-                    });
-                  } else {
-                    logger.warn("Inline re-verification failed: field mismatch", {
-                      clerkUserId: auth.userId,
-                      fnMatch,
-                      lnMatch,
-                      dobMatch,
-                    });
-                  }
-                }
-              }
+            } else if (result.status === "field_mismatch") {
+              logger.warn("Inline re-verification failed: field mismatch", {
+                clerkUserId: auth.userId,
+                fnMatch: result.fnMatch,
+                lnMatch: result.lnMatch,
+                dobMatch: result.dobMatch,
+              });
             }
           }
 
@@ -608,80 +547,29 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
               (p: any) => p.id === clerkUser.primaryPhoneNumberId
             )?.phoneNumber;
 
-          let user = await storage.users.getUserByEmail(primaryEmail || "");
-
-          if (!user && contact.email) {
-            user = await storage.users.getUserByEmail(contact.email);
-          }
-
-          if (!user) {
-            user = await storage.users.createUser({
-              email: primaryEmail || contact.email || "",
-              firstName: contact.given || clerkUser.firstName || "",
-              lastName: contact.family || clerkUser.lastName || "",
-              isActive: true,
-              accountStatus: "active",
+          let linkedUser: any;
+          let user: any;
+          try {
+            const linkResult = await linkWorkerToAuthIdentity({
+              providerType: "clerk",
+              externalId: auth.userId,
+              workerId: worker.id,
+              email: primaryEmail || contact.email || undefined,
+              firstName: clerkUser.firstName || undefined,
+              lastName: clerkUser.lastName || undefined,
+              profileImageUrl: clerkUser.imageUrl || undefined,
             });
-          } else if (!user.isActive) {
-            return res.status(403).json({
-              message: "Your account has been deactivated. Please contact your administrator.",
-            });
-          }
-
-          const workerRole = await storage.users.getRoleByName("worker");
-          if (workerRole) {
-            const currentRoles = await storage.users.getUserRoles(user.id);
-            if (!currentRoles.some((r) => r.id === workerRole.id)) {
-              await storage.users.assignRoleToUser({
-                userId: user.id,
-                roleId: workerRole.id,
+            linkedUser = linkResult.user;
+            user = linkResult.user;
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            if (message.includes("deactivated")) {
+              return res.status(403).json({
+                message: "Your account has been deactivated. Please contact your administrator.",
               });
             }
-          }
-
-          const requiredVariable = await storage.variables.getByName("worker_user_roles_required");
-          const requiredRoleIds: string[] = (
-            Array.isArray(requiredVariable?.value) ? requiredVariable.value : []
-          ) as string[];
-          const currentRoles = await storage.users.getUserRoles(user.id);
-          const currentRoleIds = currentRoles.map((r) => r.id);
-          for (const roleId of requiredRoleIds) {
-            if (!currentRoleIds.includes(roleId)) {
-              await storage.users.assignRoleToUser({ userId: user.id, roleId });
-            }
-          }
-
-          await storage.authIdentities.create({
-            userId: user.id,
-            providerType: "clerk",
-            externalId: auth.userId,
-            email: primaryEmail || contact.email || undefined,
-            displayName:
-              `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() || undefined,
-            profileImageUrl: clerkUser.imageUrl || undefined,
-            metadata: { workerId: worker.id },
-          });
-
-          const linkedUser = await storage.users.updateUser(user.id, {
-            email: primaryEmail || contact.email || undefined,
-            firstName: contact.given || clerkUser.firstName || "",
-            lastName: contact.family || clerkUser.lastName || "",
-            profileImageUrl: clerkUser.imageUrl || undefined,
-            accountStatus: "linked",
-          });
-
-          if (primaryEmail && primaryEmail !== contact.email) {
-            try {
-              await storage.contacts.updateEmail(worker.contactId, primaryEmail);
-              logger.info("Synced Clerk email to worker contact", {
-                workerId: worker.id,
-                contactId: worker.contactId,
-                previousEmail: contact.email || "(none)",
-                newEmail: primaryEmail,
-              });
-            } catch (emailErr) {
-              logger.warn("Failed to sync email to worker contact", { error: emailErr });
-            }
+            logger.error("Worker registration linking failed", { error: err });
+            return res.status(500).json({ message: "An unexpected error occurred. Please try again." });
           }
 
           if (primaryPhone) {
@@ -707,8 +595,6 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
               logger.warn("Failed to sync phone to worker contact", { error: phoneErr });
             }
           }
-
-          await storage.users.updateUserLastLogin(user.id);
 
           delete (req.session as any).verifiedWorker;
           unlinkedUserCache.delete(auth.userId);
@@ -784,39 +670,28 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
         const user = req.user as AuthenticatedUser | undefined;
         let logData: {
           userId?: string;
-          email?: string;
-          firstName?: string;
-          lastName?: string;
         } | null = null;
 
         if (user?.dbUser) {
           logData = {
             userId: user.dbUser.id,
-            email: user.dbUser.email,
-            firstName: user.dbUser.firstName || undefined,
-            lastName: user.dbUser.lastName || undefined,
           };
         }
 
         req.logout(() => {
           if (logData) {
             setImmediate(() => {
-              const name =
-                logData!.firstName && logData!.lastName
-                  ? `${logData!.firstName} ${logData!.lastName}`
-                  : logData!.email;
+              // PII triage: audit logout events carry userId only.
               const context = getRequestContext();
               storageLogger.info("Authentication event: logout", {
                 module: "auth",
                 operation: "logout",
                 entity_id: logData!.userId,
-                description: `User logged out: ${name}`,
+                description: "User logged out",
                 user_id: logData!.userId,
-                user_email: logData!.email,
                 ip_address: context?.ipAddress,
                 meta: {
                   userId: logData!.userId,
-                  email: logData!.email,
                   provider: "clerk",
                 },
               });

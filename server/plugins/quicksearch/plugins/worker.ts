@@ -34,8 +34,8 @@ export type SsnPlan = { mode: "full" | "last4"; digits: string };
 export interface WorkerSearchPlan {
   /** Contains-match on the display name. Always applies. */
   name: string;
-  /** The whole worker number, or null when the input is not one. */
-  siriusId: number | null;
+  /** Exact worker Sirius ID, or null when the input is empty. */
+  siriusId: string | null;
   /** Configured id types to look in — empty means the clause is dropped. */
   workerIdTypeIds: string[];
   /** The exact identifier to look for, or null when the clause is dropped. */
@@ -69,9 +69,6 @@ export function planWorkerSearch(
     ? settings.idTypeIds.filter((v): v is string => typeof v === "string" && v.length > 0)
     : [];
 
-  // The worker number is the whole number, never a prefix of one.
-  const numeric = /^\d+$/.test(query) && Number.isSafeInteger(Number(query));
-
   // A worker ID matches exactly. A partial identifier is not an identifier, so
   // there is deliberately no prefix search here.
   const workerIdValue = idTypeIds.length > 0 && query.length > 0 ? query : null;
@@ -92,7 +89,7 @@ export function planWorkerSearch(
 
   return {
     name: query,
-    siriusId: numeric ? Number(query) : null,
+    siriusId: query || null,
     workerIdTypeIds: idTypeIds,
     workerIdValue,
     phoneDigits,
@@ -325,7 +322,9 @@ export const workerQuicksearchPlugin: QuicksearchPlugin = {
       const detail = idDetails.get(r.id) ?? null;
       const phone = phoneDetails.get(r.id) ?? null;
 
-      const subtitle: string[] = [`#${r.siriusId}`];
+      const subtitle: string[] = [
+        r.siriusId == null ? "No Sirius ID" : `#${r.siriusId}`,
+      ];
       if (flags.matchedWorkerId && detail) {
         subtitle.push(`${detail.typeName ?? "ID"} ${detail.value}`);
       }
@@ -337,7 +336,7 @@ export const workerQuicksearchPlugin: QuicksearchPlugin = {
 
       return {
         id: r.id,
-        title: r.displayName || `Worker #${r.siriusId}`,
+        title: r.displayName || "Worker",
         subtitle: subtitle.join(" · "),
         matchedOn: describeMatch(flags, detail?.typeName ?? null),
       };

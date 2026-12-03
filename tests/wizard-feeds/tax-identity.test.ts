@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALTERNATE_TAX_ID, classifyTaxIdentity, normalizeAlternateTaxId } from "../../shared/utils/worker-tax-identity";
 import { findTaxIdentityConflicts, resolveTaxIdentity, type TaxIdentityReader } from "../../server/storage/workers/tax-identity";
 
-const worker = { id: "worker", ssn: "123456789", contactId: "contact", siriusId: 1, bargainingUnitId: null, data: null };
+const worker = { id: "worker", ssn: "123456789", contactId: "contact", siriusId: "1", bargainingUnitId: null, data: null };
 function reader(): TaxIdentityReader {
   return {
     workers: {

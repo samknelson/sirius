@@ -168,7 +168,7 @@ describe("session idle timeout settings", () => {
     fakes.sessionData = { cookie: {} };
 
     await expect(getSession(new StorageSessionStore({ ttlMs: 60_000 })))
-      .resolves.toEqual({ cookie: {} });
+      .resolves.toEqual({ cookie: {}, _presentationObserved: expect.any(String) });
     expect(fakes.upsertSession).not.toHaveBeenCalled();
     expect(fakes.deleteSession).not.toHaveBeenCalled();
   });

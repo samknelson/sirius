@@ -18,7 +18,7 @@ import { UserPlus, Search } from "lucide-react";
 
 interface WorkerWithDetails {
   id: string;
-  sirius_id: number | null;
+  sirius_id: string | null;
   contact_id: string;
   contact_name: string | null;
   given: string | null;
@@ -139,7 +139,8 @@ function EventRegisterContent() {
                         value={worker.contact_id}
                         data-testid={`select-worker-option-${worker.id}`}
                       >
-                        {worker.contact_name || "Unknown"} (#{worker.sirius_id})
+                        {worker.contact_name || "Unknown"} (
+                        {worker.sirius_id != null ? `#${worker.sirius_id}` : "No Sirius ID"})
                       </SelectItem>
                     ))
                   )}

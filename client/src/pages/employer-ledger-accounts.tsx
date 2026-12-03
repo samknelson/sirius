@@ -12,6 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, Trash2, Plus, ExternalLink } from "lucide-react";
 import {
   AlertDialog,
@@ -31,6 +32,8 @@ type FormData = z.infer<typeof formSchema>;
 export default function EmployerLedgerAccounts() {
   const { id: employerId } = useParams<{ id: string }>();
   const { toast } = useToast();
+  const { hasPermission } = useAuth();
+  const isAdmin = hasPermission("admin");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
@@ -40,6 +43,13 @@ export default function EmployerLedgerAccounts() {
 
   const { data: accounts = [] } = useQuery<LedgerAccount[]>({
     queryKey: ["/api/ledger/accounts"],
+  });
+  const payable = useQuery<Array<{ eaId: string; available: string }>>({
+    queryKey: ["employer-online-pay-accounts", employerId],
+    queryFn: () => apiRequest("GET", `/api/ledger/pay-accounts/employer/${encodeURIComponent(employerId)}`),
+    enabled: !!employerId,
+    retry: false,
+    refetchOnMount: "always",
   });
 
   const form = useForm<FormData>({
@@ -143,6 +153,11 @@ export default function EmployerLedgerAccounts() {
         </div>
       </CardHeader>
       <CardContent>
+        {payable.isError && <p className="mb-4 text-sm text-muted-foreground" data-testid="employer-payment-guidance">
+          {(payable.error as { status?: number })?.status === 403
+            ? "To pay, you need employer.ledger.pay.own and a current contact assignment to this employer. Ask an administrator to review your roles and assignment; Billing contact type alone does not authorize payment."
+            : getApiErrorMessage(payable.error, "Online payment is unavailable right now.")}
+        </p>}
         {isFormOpen && (
           <Card className="mb-6" data-testid="card-add-entry-form">
             <CardHeader>
@@ -223,7 +238,7 @@ export default function EmployerLedgerAccounts() {
                   className="border rounded-lg p-4 hover:border-primary/50 transition-colors"
                   data-testid={`card-entry-${entry.id}`}
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <Link
                       href={`/ea/${entry.id}`}
                       className="flex-1 hover:opacity-80 transition-opacity"
@@ -239,6 +254,14 @@ export default function EmployerLedgerAccounts() {
                         <p className="text-sm text-muted-foreground mt-1">{account.description}</p>
                       )}
                     </Link>
+                    {Number(payable.data?.find(p => p.eaId === entry.id)?.available ?? 0) > 0 && (
+                      <Button asChild size="sm"><Link href={`/pay/${encodeURIComponent(entry.id)}`}>Pay online</Link></Button>
+                    )}
+                    {isAdmin && <Button asChild variant="outline" size="sm" data-testid={`button-admin-test-payment-${entry.id}`}>
+                      <Link href={`/admin-test-pay/employer/${encodeURIComponent(employerId)}/${encodeURIComponent(entry.id)}`}>
+                        Test payment
+                      </Link>
+                    </Button>}
                     <Button
                       variant="ghost"
                       size="icon"

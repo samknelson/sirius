@@ -1,24 +1,18 @@
 ---
-name: Author-time migration check vs untracked files
-description: check-migrations now sees untracked files; the startup drift gate remains the runtime enforcement
+name: Migration inventory during local renames
+description: Distinguish the live local inventory from deployed migration history.
 ---
 
-# Author-time migration check and untracked files
+Local migration validation must include untracked replacements and exclude
+deleted tracked paths, for both core and component migrations. The deployment
+branch inventory must remain intact even if those paths no longer exist locally.
 
-`scripts/check-migrations.ts` historically detected changes only via
-`git diff` (tracked changes), so a newly written, still-untracked
-migration file caused a false "schema change without migration"
-failure — and an untracked new schema file was invisible entirely.
+**Why:** Git can report the committed pre-rename path as newly added against a
+deployment branch while the working tree already contains its replacement.
+Counting both produces a false collision. Filtering deployment history instead
+would hide a real high-water mark and permit a migration that never executes.
 
-**Fixed (July 2026):** `changedFiles()` now also includes
-`git ls-files --others --exclude-standard`, so untracked migration
-files count as accompanying migrations and untracked `shared/schema*`
-files trigger the check.
-
-**How to apply:** a check-migrations failure is now a real signal even
-mid-task before any commit. The check (plus `check-constraint-names`
-and `check-storage-encapsulation`) is registered as an automated
-validation that runs on task completion — see replit.md Run & Operate.
-The authoritative runtime verification remains the startup schema
-drift gate (`server/services/schema-drift-check.ts`): restart the
-`Start application` workflow and confirm "Schema drift check passed".
+**How to apply:** treat rename destinations as additions regardless of Git's
+similarity classification. Validate unstaged and staged renames, duplicate live versions,
+and a locally deleted deployment migration together. Renumbering must also
+update source-level migration rehearsal readers, not just registry imports.

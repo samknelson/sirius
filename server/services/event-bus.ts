@@ -3,6 +3,7 @@ import { logger } from "../logger";
 
 import type {
   DispatchJob,
+  EnrollmentType,
   WorkerDispatchStatus,
 } from "@shared/schema";
 
@@ -77,6 +78,18 @@ export enum EventType {
   WORKER_WS_CHANGED = "worker.ws.changed",
   WORKER_WSH_SAVED = "worker.wsh.saved",
   WORKER_MSH_SAVED = "worker.msh.saved",
+  TRUST_ELECTION_SAVED = "trust.election.saved",
+  TRUST_EXEMPTION_SAVED = "trust.exemption.saved",
+  WORKER_RELATION_SAVED = "worker.relation.saved",
+  CONTACT_ELIGIBILITY_SAVED = "contact.eligibility.saved",
+  CARDCHECK_SAVED = "cardcheck.saved",
+  BAO_COBRA_CASE_SAVED = "bao.cobra.case.saved",
+  BAO_DC_CASE_SAVED = "bao.dc.case.saved",
+  BAO_DC_DENIAL_LETTER_SAVED = "bao.dc.denial-letter.saved",
+  BAO_CASE_STATUS_SAVED = "bao.case.status.saved",
+  LEDGER_ENTRY_SAVED = "ledger.entry.saved",
+  WORKER_EMPLOYMENT_SAVED = "worker.employment.saved",
+  EMPLOYER_INDUSTRY_SAVED = "employer.industry.saved",
   TRUST_WMB_SCAN_COMPLETED = "trust.wmb.scan.completed",
   TRUST_WMB_SCAN_WORKER_COMPLETED = "trust.wmb.scan.worker.completed",
   // Wall-clock heartbeats from the tick emitter cron; see CronTickPayload.
@@ -95,6 +108,8 @@ export enum EventType {
   WORKER_DELETE_AFTER = "worker.delete.after",
   EMPLOYER_DELETE_AFTER = "employer.delete.after",
   TRUST_PROVIDER_DELETE_AFTER = "trust.provider.delete.after",
+  LEDGER_PAYMENT_DELETE_AFTER = "ledger.payment.delete.after",
+  LEDGER_PAYMENT_BATCH_DELETE_AFTER = "ledger.payment-batch.delete.after",
   CRON = "cron",
   LOG = "log",
 }
@@ -165,8 +180,6 @@ export interface PaymentSavedPayload {
   /** The saving route already awaited charge reconciliation. Other listeners
    * still receive the committed event, but billing must not execute it twice. */
   chargesHandled?: boolean;
-  allocationId?: string;
-  allocationStatementYmd?: string;
   paymentId: string;
   amount: string;
   status: string;
@@ -178,6 +191,16 @@ export interface PaymentSavedPayload {
   dateCleared: Date | null;
   memo: string | null;
   paymentTypeId: string;
+  /** Per-allocation dispatch identity (proposedAllocation path only). */
+  allocationId?: string;
+  allocationStatementYmd?: string;
+  /**
+   * The payment's `details` JSON. Must be included on every emission so
+   * detail-marker-driven plugins (e.g. `baoUploadSource` → the BAO ER-report
+   * allocation plugin) behave identically on the async event-bus path and
+   * the synchronous executor path.
+   */
+  details?: Record<string, unknown> | null;
 }
 
 export interface WmbSavedPayload {
@@ -187,6 +210,12 @@ export interface WmbSavedPayload {
   benefitId: string;
   year: number;
   month: number;
+  /**
+   * Which worker_relations row sourced the WMB (NULL/absent = the worker's
+   * own subscriber row; set = dependent coverage). Lets charge plugins
+   * retarget dependent-row saves to the subscriber's charge.
+   */
+  sourceRelationId?: string | null;
   isDeleted?: boolean;
 }
 
@@ -273,10 +302,272 @@ export interface WorkerWsChangedPayload {
 
 export interface WorkerWshSavedPayload {
   workerId: string;
+  /**
+   * Earliest effective date (YYYY-MM-DD) touched by the change. For updates
+   * that move the date, this is the earlier of the old and new dates so
+   * listeners can rescan every affected period. Null when unknown.
+   */
+  effectiveYmd?: string | null;
 }
 
 export interface WorkerMshSavedPayload {
   workerId: string;
+  /**
+   * Earliest effective date (YYYY-MM-DD) touched by the change. For updates
+   * that move the date, this is the earlier of the old and new dates so
+   * listeners can rescan every affected period. Null when unknown.
+   */
+  effectiveYmd?: string | null;
+}
+
+export interface TrustElectionSavedPayload {
+  electionId: string;
+  workerId: string;
+  /**
+   * Which enrollment stream this election belongs to. May be null for legacy
+   * or manually-created elections that carry no type; per-type notifiers skip
+   * those via `shouldDispatch`.
+   */
+  enrollmentType: EnrollmentType | null;
+  /** Effective period of the election (YYYY-MM-DD); endYmd null = open-ended. */
+  startYmd: string;
+  endYmd: string | null;
+  operation: "created" | "updated" | "deleted";
+}
+
+export interface TrustExemptionSavedPayload {
+  exemptionId: string;
+  workerId: string;
+  benefitId: string;
+  startYmd: string;
+  endYmd: string | null;
+  operation: "created" | "updated" | "deleted";
+}
+
+/**
+ * Emitted after a worker relationship (subscriber → dependent) create,
+ * update, or delete commits. When an update moves the date range, storage
+ * emits BOTH the old and the new range (two events) so listeners can cover
+ * every affected period — mirroring the trust-election pattern. `startYmd`
+ * may be null on legacy rows that predate date tracking.
+ */
+export interface WorkerRelationSavedPayload {
+  relationId: string;
+  /** worker_1 — the subscriber whose dependent coverage is affected. */
+  subscriberWorkerId: string;
+  /** worker_2 — the dependent side of the relation. */
+  dependentWorkerId: string;
+  startYmd: string | null;
+  endYmd: string | null;
+  operation: "created" | "updated" | "deleted";
+}
+
+/**
+ * Emitted after a contact edit that can affect trust eligibility commits:
+ * a birth-date change (read by the Ageout rule) or a change to the
+ * contact's PRIMARY postal address situation — a primary added, replaced,
+ * deactivated, or its coordinates arriving via geocoding (read by the
+ * geographic BAO Start rules). Non-eligibility contact edits (name, phone,
+ * email) intentionally do NOT emit this event.
+ */
+export interface ContactEligibilitySavedPayload {
+  contactId: string;
+  field: "birthDate" | "address";
+}
+
+/**
+ * Emitted after a cardcheck write that changes the worker's signed-cardcheck
+ * situation commits: a create with status "signed", an update that moves the
+ * status to or from "signed" (sign / revoke), or a delete. Pure metadata
+ * edits that leave signed-ness unchanged do NOT emit. `signedYmd` is the
+ * cardcheck's signed date (the effective month for eligibility), null when
+ * the card was never signed.
+ */
+export interface CardcheckSavedPayload {
+  cardcheckId: string;
+  workerId: string;
+  status: string;
+  signedYmd: string | null;
+  operation: "created" | "updated" | "deleted";
+}
+
+/**
+ * Emitted after a BAO COBRA case create, update, or delete commits. When an
+ * update moves the coverage window, storage emits BOTH the old and the new
+ * window (two events) so listeners can cover every affected period —
+ * mirroring the worker-relation pattern. The covered person (not the
+ * subscriber) is the worker whose benefits the case drives.
+ */
+export interface BaoCobraCaseSavedPayload {
+  caseId: string;
+  coveredPersonWorkerId: string;
+  cobraEffectiveYmd: string;
+  maxPeriodYmd: string | null;
+  operation: "created" | "updated" | "deleted";
+}
+
+/**
+ * Emitted after a Disability Credit case lifecycle change commits: case
+ * opened/closed/voided, or a case month added/voided. Storage is the single
+ * emission point; every emission is backed by a claimed row in the
+ * append-only `sitespecific_bao_dc_events` table (unique dedupe key), so a
+ * repeated operation NEVER emits twice.
+ */
+export interface BaoDcCaseSavedPayload {
+  caseId: string;
+  workerId: string;
+  dcEventType:
+    | "case_month_granted"
+    | "case_month_queued"
+    | "case_month_released"
+    | "case_month_reconciled"
+    | "case_opened"
+    | "case_closed"
+    | "case_voided"
+    | "case_month_added"
+    | "case_month_voided"
+    | "case_status_changed"
+    | "case_extension_requested"
+    | "document_uploaded"
+    | "document_superseded"
+    | "attestations_updated";
+  /** First-of-month Ymd for month events, null for case-level events. */
+  workMonthYmd: string | null;
+  /** Status-transition snapshot fields; present for case_status_changed. */
+  previousStatus?: import("@shared/schema").BaoDcCaseStatus;
+  status?: import("@shared/schema").BaoDcCaseStatus;
+  reason?: string;
+  actorUserId?: string;
+  createdByUserId?: string | null;
+  /**
+   * True only for the explicit approver return action. Automatic checklist
+   * bounces remain false/absent and therefore do not notify the case creator.
+   */
+  explicitApproverReturn?: boolean;
+}
+
+/**
+ * Emitted after a generic BAO case is created or a lifecycle update
+ * commits. Carries the committed case row plus the previous/current
+ * status identity and event-time display names, so listeners (the
+ * `bao_case_status` notifier) can filter genuine transitions and render
+ * a message that later case edits cannot rewrite. Emitted via
+ * onAfterCommit — never for rolled-back writes.
+ */
+export interface BaoCaseStatusSavedPayload {
+  caseId: string;
+  entityType: string;
+  entityId: string;
+  /** The committed case row as this write left it. */
+  row: import("@shared/schema").BaoCase;
+  /** null on creation; the pre-write status id on updates. */
+  previousStatusId: string | null;
+  statusId: string;
+  /** Event-time display names, captured inside the writing transaction. */
+  statusName: string;
+  entityName: string | null;
+  /**
+   * Assignee identity across the write: null previous on creation, the
+   * pre-write assignee on updates. Lets listeners detect a genuine
+   * assignment change (including assignment-only saves where the status
+   * did not move). `assigneeName` is the event-time display name,
+   * captured inside the writing transaction like `statusName`.
+   * `undefined` only on legacy emits that predate these fields.
+   */
+  previousAssigneeUserId?: string | null;
+  assigneeUserId?: string;
+  assigneeName?: string | null;
+  /**
+   * Benefit Appeal facts as the case detail endpoint reports them at this
+   * write (the appealed benefit, the denial reason, and the SPD citation
+   * snapshotted with the denial), captured inside the writing transaction
+   * so a letter quotes what the detail screen showed. All null on a case
+   * that is not an appeal; `undefined` only on legacy emits that predate
+   * these fields.
+   */
+  benefitName?: string | null;
+  denialReasonName?: string | null;
+  spdCitation?: string | null;
+  /**
+   * The effective acting user who performed this write (masquerade-aware:
+   * the masqueraded identity, matching every other actor surface). Null
+   * when the write had no resolvable actor (e.g. system/batch paths).
+   */
+  actorUserId?: string | null;
+  operation: "created" | "updated";
+  /**
+   * A member notice may be initiated for a future lifecycle status while the
+   * case remains in the status represented above. Used by benefit-appeal
+   * submission to mail the Auto-Denied notice before Lob confirms mailing.
+   */
+  memberNoticeTarget?: {
+    statusId: string;
+    statusName: string;
+    deadlineYmd: string;
+  };
+}
+
+/**
+ * Emitted after a Disability Credit denial letter is recorded or voided.
+ * Same idempotent claim-before-emit contract as BAO_DC_CASE_SAVED.
+ */
+export interface BaoDcDenialLetterSavedPayload {
+  denialLetterId: string;
+  workerId: string;
+  dcEventType: "denial_letter_recorded" | "denial_letter_voided";
+  letterYmd: string;
+}
+
+/**
+ * Emitted after a ledger entry (charge, adjustment, or payment-allocation
+ * row) create, update, or delete commits on a WORKER-owned ledger account.
+ * Storage is the single emission point, so every code path that mutates
+ * ledger entries — routes, charge plugins, payment deletes, batch flows —
+ * is covered. When an update moves the statement month, storage emits BOTH
+ * the old and the new month (two events). Non-worker accounts (employer,
+ * trust provider) never emit: they don't affect worker eligibility rescans.
+ * `statementYmd` is the entry's statement date (the accrual month), null
+ * only for legacy rows without one.
+ */
+export interface LedgerEntrySavedPayload {
+  entryId: string;
+  eaId: string;
+  accountId: string;
+  entityType: string;
+  entityId: string;
+  statementYmd: string | null;
+  operation: "created" | "updated" | "deleted";
+}
+
+/**
+ * Emitted after a worker-hours mutation commits ONLY when it changed the
+ * worker's derived home employer (the home employer is derived from hours
+ * history: the first employer, by employer-id ordering, whose latest hours
+ * row is flagged home). Covers a home employer being added (null → id),
+ * ended (id → null), or changed (id → different id). Ordinary hours edits
+ * that leave the home employer unchanged do NOT emit — HOURS_SAVED covers
+ * those. `effectiveYmd` is the first day of the earliest hours month touched
+ * by the mutation (old + new for month moves), so listeners can rescan every
+ * period from the change onward.
+ */
+export interface WorkerEmploymentSavedPayload {
+  workerId: string;
+  previousHomeEmployerId: string | null;
+  newHomeEmployerId: string | null;
+  effectiveYmd: string | null;
+}
+
+/**
+ * Emitted after an employer update commits ONLY when the employer's industry
+ * assignment actually changed (set, swapped, or cleared). BAO Buildup and
+ * BAO Threshold resolve their hour thresholds through the employer's
+ * industry, so this silently changes eligibility math for every worker at
+ * the employer; listeners react with an employer-scoped rescan.
+ */
+export interface EmployerIndustrySavedPayload {
+  employerId: string;
+  previousIndustryId: string | null;
+  newIndustryId: string | null;
 }
 
 
@@ -379,7 +670,7 @@ export interface EmployerMonthlyPayload {
 /**
  * One record has been deleted, and the delete has committed.
  *
- * These exist so the polymorphic areas that hang off a record — its
+ * These events exist so the polymorphic areas that hang off a record — its
  * notes (`entity_notes`) and its file attachments (`entity_files`), neither
  * of which has a foreign key back to the record — can clean up at the moment
  * of deletion instead of waiting for a nightly sweep. A handler runs after
@@ -400,6 +691,14 @@ export interface EmployerDeleteAfterPayload {
 
 export interface TrustProviderDeleteAfterPayload {
   trustProviderId: string;
+}
+
+export interface LedgerPaymentDeleteAfterPayload {
+  paymentId: string;
+}
+
+export interface LedgerPaymentBatchDeleteAfterPayload {
+  batchId: string;
 }
 
 export interface CronPayload {
@@ -465,6 +764,18 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.WORKER_WS_CHANGED]: WorkerWsChangedPayload;
   [EventType.WORKER_WSH_SAVED]: WorkerWshSavedPayload;
   [EventType.WORKER_MSH_SAVED]: WorkerMshSavedPayload;
+  [EventType.TRUST_ELECTION_SAVED]: TrustElectionSavedPayload;
+  [EventType.TRUST_EXEMPTION_SAVED]: TrustExemptionSavedPayload;
+  [EventType.WORKER_RELATION_SAVED]: WorkerRelationSavedPayload;
+  [EventType.CONTACT_ELIGIBILITY_SAVED]: ContactEligibilitySavedPayload;
+  [EventType.CARDCHECK_SAVED]: CardcheckSavedPayload;
+  [EventType.BAO_COBRA_CASE_SAVED]: BaoCobraCaseSavedPayload;
+  [EventType.BAO_DC_CASE_SAVED]: BaoDcCaseSavedPayload;
+  [EventType.BAO_DC_DENIAL_LETTER_SAVED]: BaoDcDenialLetterSavedPayload;
+  [EventType.BAO_CASE_STATUS_SAVED]: BaoCaseStatusSavedPayload;
+  [EventType.LEDGER_ENTRY_SAVED]: LedgerEntrySavedPayload;
+  [EventType.WORKER_EMPLOYMENT_SAVED]: WorkerEmploymentSavedPayload;
+  [EventType.EMPLOYER_INDUSTRY_SAVED]: EmployerIndustrySavedPayload;
   [EventType.TRUST_WMB_SCAN_COMPLETED]: TrustWmbScanCompletedPayload;
   [EventType.TRUST_WMB_SCAN_WORKER_COMPLETED]: TrustWmbScanWorkerCompletedPayload;
   [EventType.CRON_TICK_10M]: CronTickPayload;
@@ -478,6 +789,8 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.WORKER_DELETE_AFTER]: WorkerDeleteAfterPayload;
   [EventType.EMPLOYER_DELETE_AFTER]: EmployerDeleteAfterPayload;
   [EventType.TRUST_PROVIDER_DELETE_AFTER]: TrustProviderDeleteAfterPayload;
+  [EventType.LEDGER_PAYMENT_DELETE_AFTER]: LedgerPaymentDeleteAfterPayload;
+  [EventType.LEDGER_PAYMENT_BATCH_DELETE_AFTER]: LedgerPaymentBatchDeleteAfterPayload;
   [EventType.CRON]: CronPayload;
   [EventType.LOG]: LogPayload;
 }

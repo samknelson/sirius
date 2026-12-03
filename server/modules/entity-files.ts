@@ -1,8 +1,8 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import multer from "multer";
-import { requireAccess, buildContext } from "../services/access-policy-evaluator";
+import { requireAccess } from "../services/access-policy-evaluator";
 import { isComponentEnabled } from "./components";
-import { fileSystemService, listFileSystemConfigs, FileSystemNotConfiguredError } from "../services/files";
+import { listFileSystemConfigs, FileSystemNotConfiguredError } from "../services/files";
 import {
   getEntityFileContext,
   type EntityFileContext,
@@ -14,14 +14,14 @@ import { ENTITY_FILE_AREAS_CATALOG } from "../services/entity-files/catalog";
 import {
   getEntityFilesContextConfig,
   resolveUsableContextConfig,
-  expandDirectoryTemplate,
-  isExtensionAllowed,
   ENTITY_FILES_DIRECTORY_TOKEN,
 } from "../services/entity-files/config";
 import { storage } from "../storage";
-import { insertFileSchema } from "@shared/schema";
 import { logger } from "../logger";
 import { z } from "zod";
+import { uploadEntityAttachment } from "../services/entity-files/upload";
+import { AttachmentError } from "../services/entity-files/template-assets";
+import { getEffectiveUser } from "./masquerade";
 
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 
@@ -51,6 +51,11 @@ async function checkFileType(
   context: EntityFileContext,
 ): Promise<{ status: number; message: string } | null> {
   if (typeId === null || typeId === undefined) return null;
+  // Adapter-backed contexts (fork extension) keep their own document
+  // classification (e.g. DC docType) and carry no file type.
+  if (context.adapter) {
+    return { status: 400, message: `${context.recordLabel} documents do not take a file type` };
+  }
   const optionsStorage = (await import("./options-registry")).getOptionsStorage();
   const fileType = await optionsStorage.get("file-type", typeId);
   if (!fileType) {
@@ -126,15 +131,22 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
         }
 
         const contexts = await Promise.all(
-          declared.catalog.entries.map(async (entry) => ({
-            id: entry.id,
-            label: entry.name,
-            component: entry.component ?? null,
-            componentEnabled: entry.component
-              ? await isComponentEnabled(entry.component)
-              : true,
-            config: (await getEntityFilesContextConfig(entry.id)) ?? null,
-          })),
+          declared.catalog.entries.map(async (entry) => {
+            const context = getEntityFileContext(entry.id);
+            return {
+              id: entry.id,
+              label: entry.name,
+              component: entry.component ?? null,
+              componentEnabled: entry.component
+                ? await isComponentEnabled(entry.component)
+                : true,
+              // BAO fork extension: extra directory tokens this context expands
+              // (may include the framework token when the context redefines it).
+              tokens: context?.tokens ?? [],
+              publishedAsset: context?.publishedAsset ?? false,
+              config: (await getEntityFilesContextConfig(entry.id)) ?? null,
+            };
+          }),
         );
         const fileSystems = listFileSystemConfigs().map((fs) => ({
           id: fs.id,
@@ -157,7 +169,9 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
       const context = await resolveContextAndAuthorize(req, res, "view");
       if (!context) return;
       const [files, usable] = await Promise.all([
-        storage.entityFiles.list(context.id, req.params.entityId),
+        context.adapter
+          ? context.adapter.list(req.params.entityId)
+          : storage.entityFiles.list(context.id, req.params.entityId),
         resolveUsableContextConfig(context.id),
       ]);
       res.json({
@@ -186,19 +200,18 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
       try {
         const context = await resolveContextAndAuthorize(req, res, "manage");
         if (!context) return;
+        if (context.id === "wizard") {
+          // Also refused inside createWizardAttachmentRecord; answer it as a conflict here.
+          const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+          const refusal = await historicalWizardAttachmentRefusal(req.params.entityId);
+          if (refusal) return res.status(409).json({ message: refusal });
+        }
+        if (req.body?.purpose === "published-image" && !context.publishedAsset) {
+          return res.status(400).json({ message: "This area does not accept published images." });
+        }
         if (!req.file) {
           return res.status(400).json({ message: "No file provided" });
         }
-        const usable = await resolveUsableContextConfig(context.id);
-        if (!usable.config) {
-          return res.status(503).json({ message: usable.reason });
-        }
-        if (!isExtensionAllowed(req.file.originalname, usable.config.allowed)) {
-          return res.status(400).json({
-            message: `File type not allowed. Allowed extensions: ${usable.config.allowed!.join(", ")}`,
-          });
-        }
-
         // Multipart carries everything as a string; an empty field means
         // "no type". Checked BEFORE any bytes are uploaded.
         const rawTypeId = typeof req.body?.typeId === "string" ? req.body.typeId.trim() : "";
@@ -208,60 +221,19 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
           return res.status(typeError.status).json({ message: typeError.message });
         }
 
-        const accessContext = await buildContext(req);
-        const uploaderId = accessContext.user?.id;
-        if (!uploaderId) {
+        const { dbUser } = await getEffectiveUser(req.session ?? {}, req.user);
+        const uploaderId = dbUser?.id;
+        if (!uploaderId || !dbUser.isActive) {
           return res.status(401).json({ message: "Could not determine the current user for this upload. Please sign in again." });
         }
-
-        // Throws when the stored template names a token the framework does
-        // not supply — refuse the upload rather than write a path with a
-        // literal ":something" segment in it.
-        let directory: string;
-        try {
-          directory = expandDirectoryTemplate(usable.config.directory, req.params.entityId);
-        } catch (error) {
-          return res.status(503).json({
-            message: `${error instanceof Error ? error.message : String(error)} An administrator must fix it under Config → Entity Files.`,
-          });
-        }
-        const safeName = req.file.originalname.split(/[/\\]/).pop() || "file";
-        const customPath = `${directory ? directory + "/" : ""}${Date.now()}-${safeName.replace(/[^\w.\-]+/g, "_").slice(0, 200)}`;
-
-        const uploadResult = await fileSystemService.upload({
-          fileSystemId: usable.config.file_system,
-          fileName: req.file.originalname,
-          fileContent: req.file.buffer,
-          mimeType: req.file.mimetype,
-          customPath,
+        const record = await uploadEntityAttachment({
+          context, entityId: req.params.entityId, file: req.file,
+          uploadedBy: uploaderId, typeId,
+          name: typeof req.body?.name === "string" ? req.body.name : undefined,
         });
-
-        const displayName =
-          typeof req.body?.name === "string" && req.body.name.trim()
-            ? req.body.name.trim().slice(0, 255)
-            : req.file.originalname.slice(0, 255);
-
-        const fileData = insertFileSchema.parse({
-          fileName: req.file.originalname,
-          storagePath: uploadResult.storagePath,
-          mimeType: req.file.mimetype,
-          size: uploadResult.size,
-          uploadedBy: uploaderId,
-          entityType: `entity-files:${context.id}`,
-          entityId: req.params.entityId,
-          fileSystemId: usable.config.file_system,
-          metadata: null,
-        });
-
-        const record = await storage.entityFiles.createWithFile(
-          context.id,
-          req.params.entityId,
-          fileData,
-          displayName,
-          typeId,
-        );
         res.status(201).json(record);
       } catch (error) {
+        if (error instanceof AttachmentError) return res.status(error.status).json({ message: error.message });
         logger.error("Entity file upload failed", {
           service: "entityFiles",
           context: req.params.context,
@@ -297,6 +269,12 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
       try {
         const context = await resolveContextAndAuthorize(req, res, "manage");
         if (!context) return;
+        if (context.publishedAsset) return res.status(409).json({ message: "Published template images are retained and immutable." });
+        if (context.id === "wizard") {
+          const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+          const refusal = await historicalWizardAttachmentRefusal(req.params.entityId);
+          if (refusal) return res.status(409).json({ message: refusal });
+        }
         const parsed = updateSchema.safeParse(req.body);
         if (!parsed.success) {
           return res.status(400).json({ message: "Invalid update", errors: parsed.error.issues });
@@ -305,12 +283,14 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
         if (typeError) {
           return res.status(typeError.status).json({ message: typeError.message });
         }
-        const record = await storage.entityFiles.update(
-          context.id,
-          req.params.entityId,
-          req.params.attachmentId,
-          parsed.data,
-        );
+        const record = context.adapter
+          ? await context.adapter.update(req.params.entityId, req.params.attachmentId, parsed.data)
+          : await storage.entityFiles.update(
+              context.id,
+              req.params.entityId,
+              req.params.attachmentId,
+              parsed.data,
+            );
         if (!record) {
           return res.status(404).json({ message: "File not found" });
         }
@@ -335,11 +315,19 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
       try {
         const context = await resolveContextAndAuthorize(req, res, "manage");
         if (!context) return;
-        const removed = await storage.entityFiles.deleteWithFile(
-          context.id,
-          req.params.entityId,
-          req.params.attachmentId,
-        );
+        if (context.publishedAsset) return res.status(409).json({ message: "Published template images are retained and immutable." });
+        if (context.id === "wizard") {
+          const { historicalWizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+          const refusal = await historicalWizardAttachmentRefusal(req.params.entityId);
+          if (refusal) return res.status(409).json({ message: refusal });
+        }
+        const removed = context.adapter
+          ? await context.adapter.remove(req.params.entityId, req.params.attachmentId)
+          : await storage.entityFiles.deleteWithFile(
+              context.id,
+              req.params.entityId,
+              req.params.attachmentId,
+            );
         if (!removed) {
           return res.status(404).json({ message: "File not found" });
         }

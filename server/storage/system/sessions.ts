@@ -1,7 +1,10 @@
 import { createNoopValidator } from '../utils/validation';
+import { storageLogger } from "../../logger";
 import { getClient, runInTransaction, onAfterCommit, runOutsideTransaction } from '../transaction-context';
 import { allowInMaintenanceMode } from '../maintenance';
 import { sessions } from "@shared/schema";
+import { readMaskState, preserveMaskState, type MaskPolicy } from "@shared/privacy/mask-mode";
+import { lockMaskComponent, readMaskComponent } from "./mask-component";
 import { eq, sql } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../middleware/logging";
 import { getRequestContext } from "../../middleware/request-context";
@@ -29,6 +32,8 @@ export interface SessionWithUser {
 }
 
 export interface SessionStorage {
+  /** Row-locked CAS; never accepts arbitrary session fields. */
+  transitionMaskMode(sid: string, expectedRevision: number, mode: "on" | "off"): Promise<MaskPolicy | null>;
   getSessions(): Promise<SessionWithUser[]>;
   /**
    * Delete one session row. Logged ("Deleted session ..."); the optional
@@ -54,7 +59,7 @@ export interface SessionStorage {
    * the same statement), so ownership changes — login (NONE→user), logout
    * strip (user→NONE), and anomalous user→user swaps — are loggable 1:1.
    */
-  upsertSession(sid: string, sess: unknown, expire: Date): Promise<{
+  upsertSession(sid: string, sess: unknown, expire: Date, existingOnly?: boolean): Promise<{
     created: boolean;
     oldUserId?: string;
     newUserId?: string;
@@ -75,6 +80,39 @@ export interface SessionStorage {
 
 export function createSessionStorage(): SessionStorage {
   const storage: SessionStorage = {
+
+    async transitionMaskMode(sid, expectedRevision, mode) {
+      return allowInMaintenanceMode(() => runInTransaction(async () => {
+        await lockMaskComponent();
+        const component = await readMaskComponent();
+        if (!component.enabled) return null;
+        const client = getClient();
+        const rows = await client.execute(sql`
+          SELECT sess FROM sessions
+          WHERE sid = ${sid} AND expire > now() FOR UPDATE
+        `);
+        const row = rows.rows[0] as { sess: { maskMode?: unknown; maskModeEpoch?: string; maskModeRevoked?: boolean } } | undefined;
+        if (!row) return null;
+        const before = readMaskState(row.sess.maskMode);
+        if (before.revision !== expectedRevision || before.revision >= Number.MAX_SAFE_INTEGER) return null;
+        const after: MaskPolicy = { version: 1, revision: before.revision + 1, mode };
+        await client.update(sessions).set({
+          sess: sql`jsonb_set(${sessions.sess}::jsonb - 'maskModeRevoked' - 'maskModeEpoch', '{maskMode}', ${JSON.stringify(after)}::jsonb)`,
+        }).where(eq(sessions.sid, sid));
+        const ownerId = sessionUserId(rows.rows[0].sess);
+        const effectiveId = (rows.rows[0].sess as any)?.masqueradeUserId ?? ownerId;
+        onAfterCommit(() => storageLogger.info("Screen masking preference changed", {
+          module: "privacy", operation: "mask_mode_transition",
+          user_id: effectiveId, host_entity_id: ownerId,
+          meta: {
+            mode, revision: after.revision,
+            ...(effectiveId !== ownerId ? { masqueradedBy: ownerId } : {}),
+          },
+        }));
+        return after;
+      }));
+    },
+
     async getSessions(): Promise<SessionWithUser[]> {
       const client = getClient();
       const now = new Date();
@@ -147,7 +185,7 @@ export function createSessionStorage(): SessionStorage {
       return row?.sess;
     },
 
-    async upsertSession(sid: string, sess: unknown, expire: Date): Promise<{
+    async upsertSession(sid: string, sess: unknown, expire: Date, existingOnly = false): Promise<{
       created: boolean;
       oldUserId?: string;
       newUserId?: string;
@@ -184,7 +222,7 @@ export function createSessionStorage(): SessionStorage {
             const userAgent = suppliedSessionUserAgent(getRequestContext()?.userAgent) ?? previousUserAgent;
             await client
               .update(sessions)
-              .set({ sess: { ...(withSessionClientDetails(sess, ip, userAgent) as object), _socketAuthorityVersion: generation }, expire })
+              .set({ sess: { ...(withSessionClientDetails(preserveMaskState(sess, previous.old_sess), ip, userAgent) as object), _socketAuthorityVersion: generation }, expire })
               .where(eq(sessions.sid, sid));
             if (changed) onAfterCommit(() => endSessionSocketAuthority(sid));
             announceSessionMutation(EventType.SESSION_SAVE_AFTER, {
@@ -201,11 +239,22 @@ export function createSessionStorage(): SessionStorage {
               newUserId,
             };
           }
+          if (existingOnly) throw new Error("Session ended before it could be saved");
           const ip = normalizeSessionIp(getRequestContext()?.ipAddress);
           const userAgent = suppliedSessionUserAgent(getRequestContext()?.userAgent);
           const inserted = await client
             .insert(sessions)
-            .values({ sid, sess: { ...(withSessionClientDetails(sess, ip, userAgent) as object), _socketAuthorityVersion: randomUUID() }, expire })
+            .values({
+              sid,
+              // A new login starts mask mode OFF; other logins/users remain independent.
+              sess: {
+                ...(withSessionClientDetails(newUserId
+                  ? { ...preserveMaskState(sess, {}), maskMode: { version: 1, mode: "off", revision: 1 } }
+                  : preserveMaskState(sess, {}), ip, userAgent) as object),
+                _socketAuthorityVersion: randomUUID(),
+              },
+              expire,
+            })
             .onConflictDoNothing()
             .returning({ sid: sessions.sid });
           if (inserted.length > 0) {

@@ -28,9 +28,11 @@ import { clearLoginDestination } from '@/lib/login-destination';
 
 const CLERK_ENABLED = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
+type ProviderInfo = { type: string; isDefault: boolean };
 interface ProvidersResponse {
-  providers: { type: string; isDefault: boolean }[];
+  providers: ProviderInfo[];
   defaultProvider?: string;
+  workerRegistrationEnabled?: boolean;
 }
 
 /**
@@ -221,6 +223,7 @@ export default function LoginPage() {
   });
 
   const localEnabled = !!providersData?.providers?.some((p) => p.type === 'local');
+  const workerRegistrationEnabled = !!providersData?.workerRegistrationEnabled;
   const buttonProviders = (providersData?.providers ?? []).filter(
     (p) => !NON_BUTTON_PROVIDERS.has(p.type),
   );
@@ -268,19 +271,21 @@ export default function LoginPage() {
                 },
               }}
             />
-            <div className="mt-4 space-y-4">
-              <OrDivider />
-              <Button
-                variant="outline"
-                className="w-full"
-                size="lg"
-                onClick={() => setLocation('/register')}
-                data-testid="button-login-register"
-              >
-                <UserPlus className="mr-2 h-5 w-5" />
-                Register as a Worker
-              </Button>
-            </div>
+            {workerRegistrationEnabled && (
+              <div className="mt-4 space-y-4">
+                <OrDivider />
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  size="lg"
+                  onClick={() => setLocation('/register')}
+                  data-testid="button-login-register"
+                >
+                  <UserPlus className="mr-2 h-5 w-5" />
+                  Register as a Worker
+                </Button>
+              </div>
+            )}
           </Show>
           <Show when="signed-in">
             <ClerkNotProvisionedMessage />
@@ -365,6 +370,28 @@ export default function LoginPage() {
           )}
         </CardHeader>
         <CardContent className="space-y-4">
+          {/*
+          {errorCode && (
+            <div
+              className="p-3 bg-destructive/10 border border-destructive/30 rounded-md text-sm text-destructive"
+              data-testid="text-login-error"
+            >
+              <div className="font-medium">Sign-in failed: {errorCode}</div>
+              {errorDescription && <div className="mt-1 text-xs">{errorDescription}</div>}
+            </div>
+          )}
+
+          {localEnabled && <LocalLoginForm />}
+
+          {localEnabled && CLERK_ENABLED && (
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">or</span>
+              </div>
+          */}
           {sections.length === 0 && !providersData && !providersError ? (
             <div className="flex justify-center py-2" data-testid="loader-login-providers">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -378,6 +405,118 @@ export default function LoginPage() {
             ))
           )}
 
+          {/*
+          {CLERK_ENABLED ? (
+            <>
+              <SignedOut>
+                <SignIn
+                  routing="hash"
+                  appearance={{
+                    elements: {
+                      rootBox: "w-full",
+                      card: "shadow-none w-full",
+                    }
+                  }}
+                />
+
+                {workerRegistrationEnabled && (
+                  <>
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-card px-2 text-muted-foreground">or</span>
+                      </div>
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      size="lg"
+                      onClick={() => setLocation("/register")}
+                      data-testid="button-login-register"
+                    >
+                      <UserPlus className="mr-2 h-5 w-5" />
+                      Register as a Worker
+                    </Button>
+                  </>
+                )}
+              </SignedOut>
+              <SignedIn>
+                <ClerkNotProvisionedMessage />
+              </SignedIn>
+            </>
+          ) : (
+            <>
+              {providers.length === 0 && (
+                <div className="p-4 bg-muted rounded-lg text-sm text-center text-muted-foreground" data-testid="text-no-providers">
+                  No sign-in providers are configured. Please contact your administrator.
+                </div>
+              )}
+              {replitEnabled && (
+                <Button
+                  onClick={login}
+                  className="w-full"
+                  size="lg"
+                  data-testid="button-login"
+                >
+                  <LogIn className="mr-2 h-5 w-5" />
+                  Sign in with Replit
+                </Button>
+              )}
+              {oktaEnabled && (
+                <Button
+                  onClick={() => {
+                    window.location.href = '/api/login?provider=okta';
+                  }}
+                  variant={replitEnabled ? 'outline' : 'default'}
+                  className="w-full"
+                  size="lg"
+                  data-testid="button-login-okta"
+                >
+                  <LogIn className="mr-2 h-5 w-5" />
+                  Sign in with Okta
+                </Button>
+              )}
+              {samlEnabled && (
+                <Button
+                  onClick={() => {
+                    window.location.href = '/api/login?provider=saml';
+                  }}
+                  variant="outline"
+                  className="w-full"
+                  size="lg"
+                  data-testid="button-login-saml"
+                >
+                  <LogIn className="mr-2 h-5 w-5" />
+                  Sign in with SAML
+                </Button>
+              )}
+              {oktaEnabled && workerRegistrationEnabled && (
+                <>
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">or</span>
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    size="lg"
+                    onClick={() => setLocation('/register')}
+                    data-testid="button-login-register"
+                  >
+                    <UserPlus className="mr-2 h-5 w-5" />
+                    Register as a Worker
+                  </Button>
+                </>
+              )}
+            </>
+          */}
           {sections.length === 0 && providersError && (
             // Provider list unavailable — still give the user a way in via
             // the server-side default provider.

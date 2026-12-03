@@ -1,6 +1,6 @@
 import type { PgTable, TableConfig } from "drizzle-orm/pg-core";
 import type { Request } from "express";
-import type { File } from "@shared/schema";
+import type { File, InsertFile } from "@shared/schema";
 import type { PolicyContext } from "@shared/access-policies";
 
 /**
@@ -29,6 +29,51 @@ import type { PolicyContext } from "@shared/access-policies";
  */
 
 export type EntityFilesVerb = "view" | "manage";
+
+/**
+ * One attachment as the generic routes present it. The shared-table path
+ * (storage.entityFiles) returns a superset of this; an adapter-backed context
+ * (see `EntityFilesAdapter`) builds it from its own rows.
+ */
+export interface EntityFileRecord {
+  id: string;
+  entityId: string;
+  fileId: string;
+  /** User-editable display name. */
+  name: string;
+  data: unknown;
+  file: File;
+  /** File-type name; adapter-backed contexts carry no file type. */
+  typeName?: string | null;
+}
+
+/**
+ * FORK EXTENSION (BAO): join-table adapter for a context whose attachment
+ * rows live in the ENTITY'S OWN tables rather than the shared `entity_files`
+ * table — BAO Disability Credit and BAO case documents, which carry their
+ * own lifecycle (supersession, never-delete, dedicated reclassify routes).
+ * Upstream retired this model in favour of the shared table; it is kept
+ * here as an OPT-IN so those contexts keep their semantics and data.
+ *
+ * Contract: `attach` and `remove` are transactional over BOTH the join row
+ * and the files row; bytes are uploaded by the route BEFORE `attach` (a
+ * failed insert leaves a sweepable orphan object, never a row without
+ * bytes). An adapter context takes no part in the shared-table orphan sweep
+ * or delete cleanup — its FKs own that.
+ */
+export interface EntityFilesAdapter {
+  list(entityId: string): Promise<EntityFileRecord[]>;
+  get(entityId: string, attachmentId: string): Promise<EntityFileRecord | undefined>;
+  /** Used by /api/files/:id/download to serve the display name. */
+  getByFileId(entityId: string, fileId: string): Promise<EntityFileRecord | undefined>;
+  attach(entityId: string, file: InsertFile, name: string): Promise<EntityFileRecord>;
+  update(
+    entityId: string,
+    attachmentId: string,
+    updates: { name?: string; data?: unknown },
+  ): Promise<EntityFileRecord | undefined>;
+  remove(entityId: string, attachmentId: string): Promise<{ file: File } | undefined>;
+}
 
 export interface EntityFileContext {
   /** Stable id used in URLs and as the key in entity_files_config. */
@@ -60,6 +105,18 @@ export interface EntityFileContext {
     entityId: string,
     ctx: PolicyContext,
   ): Promise<boolean>;
+  /**
+   * FORK EXTENSION (BAO): extra directory-template tokens this context can
+   * resolve beyond the framework's `:entity-id` (e.g. ":worker-id"). Config
+   * validation accepts them for this context only; `resolveTokens` supplies
+   * their values at upload time. Both optional; absent = framework token only.
+   */
+  tokens?: string[];
+  resolveTokens?(entityId: string): Promise<Record<string, string>>;
+  /** FORK EXTENSION (BAO): see `EntityFilesAdapter`. Absent = shared table. */
+  adapter?: EntityFilesAdapter;
+  /** Published reusable assets: public storage, raster-only uploads, no mutations. */
+  publishedAsset?: boolean;
 }
 
 const contexts = new Map<string, EntityFileContext>();

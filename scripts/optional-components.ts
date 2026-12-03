@@ -394,7 +394,11 @@ const GENERATED_FILES = ["scripts/migrate/generated-components.ts"];
  * while that component is core-registered (transitional); otherwise the
  * generated registration modules are the one bridge.
  */
-export function checkComponentImports(root = resolve(import.meta.dirname, "..")): string[] {
+export function checkComponentImports(
+  root = resolve(import.meta.dirname, ".."),
+  /** Shrink-only core exceptions keyed `"<core file> -> <component id>"`; value = reason. */
+  coreExceptions: Readonly<Record<string, string>> = {},
+): string[] {
   const components = discoverComponentDirectories(root);
   const byId = new Map(components.map(c => [c.id, c]));
   const componentsDirectory = resolve(root, "components") + sep;
@@ -416,19 +420,26 @@ export function checkComponentImports(root = resolve(import.meta.dirname, ".."))
   }
   const generated = GENERATED_DIRECTORIES.map(d => resolve(root, d) + sep);
   const generatedFiles = new Set(GENERATED_FILES.map(f => resolve(root, f)));
+  const usedExceptions = new Set<string>();
   for (const coreRoot of CORE_SOURCE_ROOTS) {
     const absoluteRoot = resolve(root, coreRoot);
     if (!existsSync(absoluteRoot)) continue;
     for (const file of sourceFiles(absoluteRoot)) {
       if (generatedFiles.has(file) || generated.some(d => file.startsWith(d))) continue;
+      const path = relative(root, file).split(sep).join("/");
       for (const { specifier, line } of relativeSpecifiers(file)) {
         const target = resolve(dirname(file), specifier);
         if (!target.startsWith(componentsDirectory)) continue;
         const owner = target.slice(componentsDirectory.length).split(sep)[0];
         if (byId.get(owner)?.coreRegistered) continue;
-        violations.push(`${relative(root, file).split(sep).join("/")}:${line} imports from components/${owner}. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.`);
+        const exceptionKey = `${path} -> ${owner}`;
+        if (Object.hasOwn(coreExceptions, exceptionKey)) { usedExceptions.add(exceptionKey); continue; }
+        violations.push(`${path}:${line} imports from components/${owner}. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.`);
       }
     }
+  }
+  for (const key of Object.keys(coreExceptions)) {
+    if (!usedExceptions.has(key)) violations.push(`Stale core import exception "${key}": the file no longer imports that component. Delete the entry (the list only shrinks).`);
   }
   return violations;
 }

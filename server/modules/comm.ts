@@ -6,7 +6,7 @@ import { sendSms } from "../services/comm/senders/sms";
 import { sendEmail } from "../services/comm/senders/email";
 import { sendPostal } from "../services/comm/senders/postal";
 import { sendInapp, markInappAsRead, markAllInappAsRead } from "../services/comm/senders/inapp";
-import { handleStatusCallback } from "../services/comm/callback-handlers/handler";
+import { handleLobStatusCallback, handleStatusCallback } from "../services/comm/callback-handlers/handler";
 import type { PostalAddress } from "../services/comm/providers/postal";
 import { verifyPostalAddress } from "../services/comm/validators/address-verification";
 import { mapVerificationToDeliverabilityStatus, isTerminalDeliverabilityStatus } from "../services/comm/validators/address";
@@ -18,6 +18,8 @@ import { sendIfMaintenanceRefusal } from "../services/maintenance-flag";
 import { deriveEmailPlainText, isSafeRelativePath } from "../delivery/shape";
 import { wcRequest } from "../services/webclient";
 import { WcVendorError } from "../services/webclient/wc-vendor-context";
+import { registerEmailConfigRoutes } from "./email-config";
+import { registerPostalConfigRoutes } from "./postal-config";
 import type { PostalVendorTypesLoaded } from "../plugins/wc-vendors/postal-types";
 void (undefined as unknown as PostalVendorTypesLoaded);
 
@@ -105,8 +107,8 @@ const sendPostalSchema = z.object({
   doubleSided: z.boolean().optional(),
   tagIds: tagIdsSchema,
   sendOffline: z.boolean().optional(),
-}).refine(data => data.file || data.templateId, {
-  message: "Either file or templateId is required",
+}).refine(data => Boolean(data.file?.trim()) !== Boolean(data.templateId?.trim()), {
+  message: "Exactly one of file or templateId is required",
 });
 
 const sendInappSchema = z.object({
@@ -146,7 +148,8 @@ export function registerCommRoutes(
   requirePermission: PermissionMiddleware,
   requireAccess: PolicyMiddleware
 ) {
-  
+  registerEmailConfigRoutes(app);
+  registerPostalConfigRoutes(app);
   // GET /api/contacts/:contactId/comm - Get communication records for a contact (worker.view policy)
   app.get("/api/contacts/:contactId/comm", requireAuth, requireAccess ? requireAccess('worker.view', async (req: any) => {
     // Resolve the owning worker ID from the contact
@@ -183,6 +186,19 @@ export function registerCommRoutes(
     } catch (error) {
       console.error("Failed to fetch comm record:", error);
       res.status(500).json({ message: "Failed to fetch communication record" });
+    }
+  });
+
+  app.get("/api/comm/:id/postal-preview", requireAuth, requirePermission("staff"), async (req, res) => {
+    try {
+      const record = await commStorage.getCommWithDetails(req.params.id);
+      if (!record?.postalDetails?.body) return res.status(404).json({ message: "Recorded letter not found." });
+      const { renderRecordedLetter } = await import("../services/comm/recorded-letter");
+      const pdf = await renderRecordedLetter(record.postalDetails);
+      return res.set("Cache-Control", "no-store").type("application/pdf").send(pdf);
+    } catch (error) {
+      if (sendIfMaintenanceRefusal(res, error)) return;
+      return res.status(422).json({ message: "Unable to render the recorded letter. Its saved content and layout snapshot have not changed." });
     }
   });
 
@@ -396,7 +412,7 @@ export function registerCommRoutes(
       }
 
       res.status(201).json({
-        message: "Postal mail sent successfully",
+        message: "Postal mail accepted and queued for mailing",
         comm: result.comm,
         commPostal: result.commPostal,
         letterId: result.letterId,
@@ -502,6 +518,12 @@ export function registerCommRoutes(
     }
   });
 
+  // Retired manual call/visit creation. Respond explicitly rather than letting
+  // the SPA fallback return index.html with a misleading 200 for old clients.
+  app.post("/api/contacts/:contactId/interaction", (_req, res) => {
+    res.status(410).json({ message: "Manual interaction logging is no longer available" });
+  });
+
   app.get("/api/phone-numbers/:phoneNumber/sms-optin", requireAuth, requirePermission("staff"), async (req, res) => {
     try {
       const { phoneNumber } = req.params;
@@ -526,6 +548,10 @@ export function registerCommRoutes(
       console.error("Failed to fetch SMS opt-in status:", error);
       res.status(500).json({ message: "Failed to fetch SMS opt-in status" });
     }
+  });
+
+  app.post("/api/comm/statuscallback/lob", async (req, res) => {
+    await handleLobStatusCallback(req, res);
   });
 
   app.post("/api/comm/statuscallback/:commId", async (req, res) => {

@@ -127,10 +127,7 @@ export function registerWcVendorPluginKind(): void {
         }
       }
       const paymentCatalog = vendor.supportedPaymentTypes ?? [];
-      const eligiblePaymentTypes = paymentCatalog.filter(
-        (option) => option.setupEligible !== false,
-      );
-      if (isPaymentGatewayPlugin(vendor) && eligiblePaymentTypes.length > 0) {
+      if (isPaymentGatewayPlugin(vendor) && paymentCatalog.length > 0) {
         if (
           !Array.isArray(data.paymentTypes) ||
           data.paymentTypes.length === 0 ||
@@ -152,23 +149,6 @@ export function registerWcVendorPluginKind(): void {
           return {
             valid: false,
             errors: [`Unknown payment type(s): ${unknown.join(", ")}.`],
-          };
-        }
-        const ineligibleIds = new Set(
-          paymentCatalog
-            .filter((option) => option.setupEligible === false)
-            .map((option) => option.id),
-        );
-        const ineligible = data.paymentTypes.filter(
-          (paymentType): paymentType is string =>
-            typeof paymentType === "string" && ineligibleIds.has(paymentType),
-        );
-        if (ineligible.length > 0) {
-          return {
-            valid: false,
-            errors: [
-              `Payment type(s) cannot be saved as reusable methods: ${ineligible.join(", ")}.`,
-            ],
           };
         }
       }
@@ -314,21 +294,19 @@ export function registerWcVendorPluginKind(): void {
           example: credential.setupExample,
         });
       }
-      const eligiblePaymentTypes = (vendor.supportedPaymentTypes ?? []).filter(
-        (option) => option.setupEligible !== false,
-      );
-      if (isPaymentGatewayPlugin(vendor) && eligiblePaymentTypes.length > 0) {
+      const paymentTypes = vendor.supportedPaymentTypes ?? [];
+      if (isPaymentGatewayPlugin(vendor) && paymentTypes.length > 0) {
         fields.push({
           name: "paymentTypes",
           label: "Accepted Payment Types",
           description:
-            "Payment method types this configuration accepts when adding a reusable payment method.",
+            "Payment types accepted for checkout. Reusable-method setup offers only eligible types from this selection.",
           type: "string",
           required: true,
           multiple: true,
           multipleStorage: "array",
           options: {
-            choices: eligiblePaymentTypes.map((option) => ({
+            choices: paymentTypes.map((option) => ({
               value: option.id,
               label: option.name,
             })),

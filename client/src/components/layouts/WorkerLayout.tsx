@@ -1,6 +1,6 @@
 import { createContext, useContext, ReactNode, useMemo } from "react";
 import { User } from "lucide-react";
-import { Link, useParams } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Worker, Contact } from "@shared/schema";
 import { ComponentSlot } from "@/lib/component-contributions";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RECORD_ACTIONS_SLOT, type RecordActionsProps } from "@/lib/record-actions";
 import { useWorkerTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
+import { usePersonalDisplay } from "@/privacy/MaskMode";
 import { useAuth } from "@/contexts/AuthContext";
 import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
 import {
@@ -49,6 +50,13 @@ interface WorkerLayoutProps {
 
 export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
   const { id } = useParams<{ id: string }>();
+  const [location] = useLocation();
+  // The payment page is shared by the account payment flow and the saved
+  // payment-methods tab. Its page component predates the split tab and still
+  // supplies "accounts", so use the canonical URL to highlight the correct
+  // child without changing that page's payment behavior.
+  const effectiveActiveTab =
+    location === `/workers/${id}/ledger/payment-methods` ? "payment-methods" : activeTab;
   
   const { 
     tabs,
@@ -101,14 +109,15 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
   const workerName = contact
     ? `${contact.given || ""} ${contact.family || ""}`.trim()
     : worker?.id || "";
-  usePageTitle(workerName || undefined);
+  const personal = usePersonalDisplay();
+  usePageTitle(workerName ? personal(workerName) : undefined);
 
   // Terminology is now applied centrally in useTabAccess hook
   const mainTabs = tabs;
   
   const activeRoot = useMemo(() => {
-    return getActiveRoot(activeTab);
-  }, [activeTab, getActiveRoot]);
+    return getActiveRoot(effectiveActiveTab);
+  }, [effectiveActiveTab, getActiveRoot]);
 
   const subTabs = useMemo(() => {
     let children = activeRoot?.children;
@@ -197,9 +206,10 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
           recordId={worker.id}
         />
 
+        {/* Shared navigation replaces the fork markup; retain resolved BAO tab selection. */}
         <EntityTabNavigation
           tabs={mainTabs}
-          activeTab={activeTab}
+          activeTab={effectiveActiveTab}
           activeRootId={activeRoot?.id}
           subTabs={subTabs}
           testIdPrefix="button-worker-"

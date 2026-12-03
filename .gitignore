@@ -12,6 +12,9 @@ vite.config.ts.*
 *.tar.gz
 *.tar.gz.replit
 .cache/
+/generated-artifacts/
+screenshots/postal-template-failure.png
+screenshots/postal-template-regression.png
 __replit_disk_meta.json
 .drizzle-runtime.json
 .drizzle-runtime-schema.ts
@@ -19,4 +22,9 @@ __replit_disk_meta.json
 # Deployment-only directories: tracked on owning package branches, never on main
 .github/
 deploy/
+
+# S1 raw pasted evidence (prod connection details / record-level data; never track — tripwire against re-uploads)
+attached_assets/06-strategy-revision*
+attached_assets/Pasted--ledger-*
+attached_assets/Pasted--payment-*
 /generated-artifacts/

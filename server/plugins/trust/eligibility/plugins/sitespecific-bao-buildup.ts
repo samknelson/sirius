@@ -7,6 +7,14 @@ import {
 } from "../types";
 import { registerEligibilityPlugin } from "../registry";
 import { storage } from "../../../../storage/database";
+import {
+  lastDayOfMonthYmd,
+  monthName,
+  toOrdinal,
+  fromOrdinal,
+  resolveBaoThreshold,
+  resolveLowestActiveEmployerThreshold,
+} from "./bao-shared";
 
 /**
  * Defaults that mirror the legacy PHP implementation:
@@ -20,12 +28,20 @@ const DEFAULT_THRESHOLD = 100;
 const DEFAULT_BUILDUP_MONTHS = 3;
 const DEFAULT_BREAK_MONTHS = 12;
 const DEFAULT_WARNING_BREAK_COUNT = 10;
+/**
+ * Months between the last qualifying month and the month coverage begins.
+ * The BAO rule is "3 consecutive qualifying months, then coverage on the 6th
+ * month" — e.g. Jan/Feb/Mar qualifying → coverage in June. That is a 3-month
+ * look-back from the coverage (as-of) month to the last qualifying month.
+ */
+const DEFAULT_LAG_MONTHS = 3;
 
 interface BaoBuildupConfig extends BaseEligibilityConfig {
   defaultThreshold?: number;
   buildupMonths?: number;
   breakMonths?: number;
   warningBreakCount?: number;
+  lagMonths?: number;
 }
 
 /**
@@ -74,11 +90,18 @@ export interface BuildupStatus {
 
 export interface FetchBuildupOptions {
   /**
-   * When true, the benefit month is the as-of month itself (an election /
-   * enrollment). When false/omitted (an ongoing scan), the benefit month is
-   * three months earlier.
+   * Legacy benefit-month selector retained for the ECHP charge callers that
+   * rely on it: when true the benefit month is the as-of month itself, when
+   * false/omitted it is three months earlier. Ignored when `lagMonths` is set.
    */
   isElection?: boolean;
+  /**
+   * Explicit number of months to look back from the as-of (coverage) month to
+   * the last qualifying month. When provided it overrides `isElection`. The
+   * BAO eligibility rule passes this (default 3) so the lag applies on both
+   * first-time and ongoing scans.
+   */
+  lagMonths?: number;
   /** Explicit threshold override; when set, the employer→industry→status chain is skipped. */
   threshold?: number;
   /** Employer whose industry drives threshold resolution when no explicit threshold is given. */
@@ -88,72 +111,6 @@ export interface FetchBuildupOptions {
   buildupMonths?: number;
   breakMonths?: number;
   warningBreakCount?: number;
-}
-
-/** Read a non-negative integer threshold from a member status option's JSON. */
-function readThresholdFromMs(ms: unknown): number | undefined {
-  const value = (ms as { data?: { sitespecific?: { bao?: { threshold?: unknown } } } } | null)
-    ?.data?.sitespecific?.bao?.threshold;
-  return typeof value === "number" && Number.isInteger(value) && value >= 0
-    ? value
-    : undefined;
-}
-
-/** Last day of the given month, as a YYYY-MM-DD string. */
-function lastDayOfMonthYmd(year: number, month: number): string {
-  const d = new Date(year, month, 0);
-  const yr = d.getFullYear();
-  const mo = String(d.getMonth() + 1).padStart(2, "0");
-  const dy = String(d.getDate()).padStart(2, "0");
-  return `${yr}-${mo}-${dy}`;
-}
-
-function monthName(month: number): string {
-  return new Date(2000, month - 1, 1).toLocaleString("default", { month: "long" });
-}
-
-/** year/month → a single comparable ordinal (months since year 0). */
-function toOrdinal(year: number, month: number): number {
-  return year * 12 + (month - 1);
-}
-
-function fromOrdinal(ord: number): { year: number; month: number } {
-  return { year: Math.floor(ord / 12), month: (ord % 12) + 1 };
-}
-
-/**
- * Resolve the hours threshold for a worker by walking employer → industry →
- * the worker's member status in that industry as of the date → the threshold
- * stored on that member status's JSON. Falls back to {@link DEFAULT_THRESHOLD}
- * (or a caller-supplied default) when any link is missing.
- */
-async function resolveThreshold(
-  workerId: string,
-  employerId: string | undefined,
-  asOfYmd: string,
-  defaultThreshold: number,
-): Promise<{ threshold: number; resolved: boolean }> {
-  if (!employerId) return { threshold: defaultThreshold, resolved: false };
-
-  const employer = await storage.employers.getEmployer(employerId);
-  const industryId = employer?.industryId;
-  if (!industryId) return { threshold: defaultThreshold, resolved: false };
-
-  // History is ordered by date descending, so the first row matching the
-  // industry and dated on or before the as-of date is the status in effect.
-  const history = await storage.workerMsh.getWorkerMsh(workerId);
-  const asOf = history.find(
-    (row) =>
-      row.industryId === industryId &&
-      typeof row.date === "string" &&
-      row.date <= asOfYmd,
-  );
-  if (!asOf) return { threshold: defaultThreshold, resolved: false };
-
-  const threshold = readThresholdFromMs(asOf.ms);
-  if (threshold === undefined) return { threshold: defaultThreshold, resolved: false };
-
-  return { threshold, resolved: true };
 }
 
 /**
@@ -174,15 +131,17 @@ export async function fetchBuildupStatus(
   const asofYear = asOf.year;
   const asofMonth = asOf.month;
 
-  // Benefit month: three months prior for ongoing scans, the as-of month
-  // itself for elections.
-  const benefitOrdinal =
-    toOrdinal(asofYear, asofMonth) - (options.isElection ? 0 : 3);
+  // Benefit (last qualifying) month, derived from the as-of/coverage month by
+  // applying the configured lag. An explicit `lagMonths` wins; otherwise fall
+  // back to the legacy ECHP behavior (as-of month for elections, else three
+  // months prior).
+  const lagOffset = options.lagMonths ?? (options.isElection ? 0 : 3);
+  const benefitOrdinal = toOrdinal(asofYear, asofMonth) - lagOffset;
   const { year: threemonthsprevYear, month: threemonthsprevMonth } =
     fromOrdinal(benefitOrdinal);
 
   const asOfYmd = lastDayOfMonthYmd(asofYear, asofMonth);
-  const { threshold, resolved } = await resolveThreshold(
+  const { threshold, resolved } = await resolveBaoThreshold(
     workerId,
     options.threshold === undefined ? options.employerId : undefined,
     asOfYmd,
@@ -352,7 +311,7 @@ class BaoBuildupPlugin extends EligibilityPlugin<BaoBuildupConfig> {
     id: "sitespecific-bao-buildup",
     name: "BAO - Buildup",
     description:
-      "A subscriber is eligible once they have completed buildup: at least the configured number of consecutive months (default 3) with hours at or above the threshold, counting back from the benefit month (the as-of month for elections, otherwise three months earlier). " +
+      "A subscriber is eligible once they have completed buildup: at least the configured number of consecutive months (default 3) with hours at or above the threshold, counting back from the last qualifying month, which is the configured lag (default 3 months) before the coverage month — so qualifying in Jan/Feb/Mar grants coverage in June. " +
       "The threshold is resolved per worker from the employer's industry and the worker's member status in that industry as of the evaluated date (defaulting to 100 when none is set). " +
       "A subscriber is ineligible if hours stayed below threshold for the configured number of consecutive months (default 12) before any buildup completed. A long current low-hours stretch is reported as a non-blocking warning.",
     requiredComponent: "sitespecific.bao",
@@ -391,38 +350,89 @@ class BaoBuildupPlugin extends EligibilityPlugin<BaoBuildupConfig> {
           minimum: 0,
           default: DEFAULT_WARNING_BREAK_COUNT,
         },
+        lagMonths: {
+          type: "integer",
+          title: "Lag months",
+          description:
+            "Months between the last qualifying buildup month and the month coverage begins. With the default of 3, three consecutive qualifying months (e.g. Jan/Feb/Mar) grant coverage on the 6th month (June).",
+          minimum: 0,
+          default: DEFAULT_LAG_MONTHS,
+        },
       },
     },
   };
+
+  /**
+   * The buildup walk starts `lagMonths` before the coverage month and steps
+   * backward until a buildup or a break completes. A change to month M's
+   * hours can therefore affect any coverage month whose walk reaches M, and
+   * mixed above/below-threshold patterns can keep the walk going
+   * indefinitely — no finite function of the config truly bounds the forward
+   * impact. Report an effectively unbounded impact and let the auto-rescan
+   * service cap it at its per-event span limit (the conservative documented
+   * constant covering the widest look-back).
+   */
+  hoursForwardImpactMonths(_config: BaoBuildupConfig): number {
+    return Number.MAX_SAFE_INTEGER;
+  }
 
   async evaluate(
     context: EligibilityContext,
     config: BaoBuildupConfig,
   ): Promise<EligibilityResult> {
+    const lagMonths = config.lagMonths ?? DEFAULT_LAG_MONTHS;
+    const defaultThreshold = config.defaultThreshold ?? DEFAULT_THRESHOLD;
+
+    // Normally the threshold comes from the resolved employer's industry. When
+    // no employer could be resolved (no active election / explicit employer),
+    // fall back to the worker's own hours: pick the lowest threshold across the
+    // employers they still actively work for that have hours in the buildup
+    // window. Only when even that yields nothing do we keep the old failure.
+    let fallbackThreshold: number | undefined;
+    let fallbackDerived = false;
     if (!context.employer) {
-      return {
-        eligible: false,
-        reason:
-          "No employer could be resolved for the subscriber on the evaluated date, so the hours threshold cannot be determined.",
-      };
+      const benefitOrdinal =
+        toOrdinal(context.asOfYear, context.asOfMonth) - lagMonths;
+      const benefit = fromOrdinal(benefitOrdinal);
+      const asOfYmd = lastDayOfMonthYmd(context.asOfYear, context.asOfMonth);
+      const derived = await resolveLowestActiveEmployerThreshold(
+        context.subscriberWorker.id,
+        asOfYmd,
+        benefit,
+        defaultThreshold,
+      );
+      if (!derived) {
+        return {
+          eligible: false,
+          reason:
+            "No employer could be resolved for the subscriber on the evaluated date, so the hours threshold cannot be determined.",
+        };
+      }
+      fallbackThreshold = derived.threshold;
+      fallbackDerived = true;
     }
 
     const status = await fetchBuildupStatus(
       context.subscriberWorker.id,
       { year: context.asOfYear, month: context.asOfMonth },
       {
-        isElection: context.scanType === "start",
-        employerId: context.employer.id,
-        defaultThreshold: config.defaultThreshold ?? DEFAULT_THRESHOLD,
+        lagMonths,
+        threshold: fallbackThreshold,
+        employerId: context.employer?.id,
+        defaultThreshold,
         buildupMonths: config.buildupMonths ?? DEFAULT_BUILDUP_MONTHS,
         breakMonths: config.breakMonths ?? DEFAULT_BREAK_MONTHS,
         warningBreakCount: config.warningBreakCount ?? DEFAULT_WARNING_BREAK_COUNT,
       },
     );
 
+    const reason = fallbackDerived
+      ? `${status.reason} (No trust election employer was found, so this threshold was derived from the worker's active hours.)`
+      : status.reason;
+
     const result: EligibilityResult = {
       eligible: status.success,
-      reason: status.reason,
+      reason,
     };
 
     if (status.warning) {

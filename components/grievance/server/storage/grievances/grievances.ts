@@ -107,7 +107,7 @@ export interface GrievanceListItem extends Grievance {
 
 export interface GrievanceLinkedWorker {
   workerId: string;
-  siriusId: number | null;
+  siriusId: string | null;
   displayName: string | null;
   primary: boolean;
 }
@@ -306,7 +306,6 @@ export function createGrievanceStorage(): GrievanceStorage {
           ),
         );
       }
-
       const baseQuery = client
         .select({
           id: grievances.id,

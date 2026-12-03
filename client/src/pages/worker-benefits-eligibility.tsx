@@ -1,9 +1,10 @@
 import { ComponentWrappers } from "@/lib/component-contributions";
 import { formatEmployerLabel, sortEmployerOptions } from "@/lib/employer-options";
 import { pluginManifestQueryKey, pluginSearch } from "@/plugins/_core";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Policy, TrustBenefit, Employer, Variable } from "@shared/schema";
+import type { WorkerTrustElectionView, TrustWmb } from "@shared/schema";
 import { WorkerLayout, useWorkerLayout } from "@/components/layouts/WorkerLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,10 @@ import { apiRequest } from "@/lib/queryClient";
 
 interface PolicyData {
   benefitIds?: string[];
+}
+
+interface WorkerBenefitHistoryRow extends Pick<TrustWmb, "benefitId" | "year" | "month"> {
+  benefit: Pick<TrustBenefit, "benefitType"> | null;
 }
 
 interface EligibilityRule {
@@ -76,7 +81,7 @@ interface WorkerRelationOption {
   relationTypeName: string | null;
   otherWorker: {
     id: string;
-    siriusId: number | null;
+    siriusId: string | null;
     displayName: string | null;
     given: string | null;
     family: string | null;
@@ -114,12 +119,15 @@ function WorkerBenefitsEligibilityContent() {
   const [selectedYear, setSelectedYear] = useState<string>(new Date().getFullYear().toString());
   const [selectedMonth, setSelectedMonth] = useState<string>((new Date().getMonth() + 1).toString());
   const [selectedBenefitId, setSelectedBenefitId] = useState<string>("");
+  const benefitDefaultResolved = useRef(false);
   const [selectedScanType, setSelectedScanType] = useState<"start" | "continue">("start");
   const [selectedDependentId, setSelectedDependentId] = useState<string>(NO_DEPENDENT);
   const [selectedEmployerId, setSelectedEmployerId] = useState<string>(USE_RESOLVED_EMPLOYER);
   const [evaluatedSubscriberName, setEvaluatedSubscriberName] = useState<string | null>(null);
   const [evaluatedDependentName, setEvaluatedDependentName] = useState<string | null>(null);
   const [eligibilityResult, setEligibilityResult] = useState<BenefitEligibilityResult | null>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   const asOfDateIso = lastDayOfMonthIso(parseInt(selectedYear), parseInt(selectedMonth));
 
@@ -161,12 +169,25 @@ function WorkerBenefitsEligibilityContent() {
     }
   }, [dependentRelations, selectedDependentId]);
 
-  const { data: policies = [] } = useQuery<Policy[]>({
+  const { data: policies = [], isLoading: policiesLoading } = useQuery<Policy[]>({
     queryKey: ["/api/policies"],
   });
 
-  const { data: allBenefits = [] } = useQuery<TrustBenefit[]>({
+  const { data: allBenefits = [], isSuccess: benefitsReady } = useQuery<TrustBenefit[]>({
     queryKey: ["/api/trust-benefits"],
+  });
+
+  const { data: benefitTypes = [], isSuccess: benefitTypesReady } = useQuery<Array<{ id: string; name: string }>>({
+    queryKey: ["/api/options/trust-benefit-type"],
+  });
+
+  const { data: benefitHistory = [], isSuccess: benefitHistoryReady } = useQuery<WorkerBenefitHistoryRow[]>({
+    queryKey: ["/api/workers", worker.id, "benefits"],
+    queryFn: async () => {
+      const response = await fetch(`/api/workers/${worker.id}/benefits`);
+      if (!response.ok) throw new Error("Failed to fetch worker benefits");
+      return response.json();
+    },
   });
 
   const { data: plugins = [] } = useQuery<EligibilityPlugin[]>({
@@ -177,7 +198,7 @@ function WorkerBenefitsEligibilityContent() {
     queryKey: ["/api/options/worker-ws"],
   });
 
-  const { data: homeEmployer } = useQuery<Employer>({
+  const { data: homeEmployer, isLoading: homeEmployerLoading } = useQuery<Employer>({
     queryKey: ["/api/employers", worker.denormHomeEmployerId],
     enabled: !!worker.denormHomeEmployerId,
   });
@@ -186,7 +207,7 @@ function WorkerBenefitsEligibilityContent() {
     queryKey: ["/api/employers/lookup"],
   });
 
-  const { data: defaultPolicyVariable } = useQuery<Variable | null>({
+  const { data: defaultPolicyVariable, isLoading: defaultPolicyVariableLoading } = useQuery<Variable | null>({
     queryKey: ["/api/variables/by-name", "policy_default"],
     queryFn: async () => {
       try {
@@ -200,26 +221,88 @@ function WorkerBenefitsEligibilityContent() {
     },
   });
 
+  const { data: elections, isLoading: electionsLoading } = useQuery<WorkerTrustElectionView[]>({
+    queryKey: ["/api/workers", worker.id, "trust-elections", { sort: "startDesc" }],
+    queryFn: async () => {
+      const response = await fetch(
+        `/api/workers/${worker.id}/trust-elections?sort=startDesc`,
+      );
+      if (!response.ok) throw new Error("Failed to fetch trust elections");
+      return response.json();
+    },
+  });
+
   useEffect(() => {
-    if (selectedPolicyId || policies.length === 0) return;
-    
-    let workerPolicyId: string | null = null;
-    
-    if (homeEmployer?.denormPolicyId) {
-      workerPolicyId = homeEmployer.denormPolicyId;
-    } else if (defaultPolicyVariable?.value) {
-      workerPolicyId = defaultPolicyVariable.value as string;
+    if (
+      selectedPolicyId ||
+      policiesLoading ||
+      electionsLoading ||
+      homeEmployerLoading ||
+      defaultPolicyVariableLoading
+    ) {
+      return;
     }
-    
-    if (workerPolicyId) {
-      setSelectedPolicyId(workerPolicyId);
-    }
-  }, [policies, homeEmployer, defaultPolicyVariable, selectedPolicyId]);
+
+    const candidatePolicyIds = [
+      elections?.[0]?.effectivePolicyId,
+      homeEmployer?.denormPolicyId,
+      typeof defaultPolicyVariable?.value === "string"
+        ? defaultPolicyVariable.value
+        : null,
+    ];
+    const initialPolicyId = candidatePolicyIds.find(
+      (policyId): policyId is string =>
+        !!policyId && policies.some((policy) => policy.id === policyId),
+    );
+    if (initialPolicyId) setSelectedPolicyId(initialPolicyId);
+  }, [
+    selectedPolicyId,
+    policies,
+    policiesLoading,
+    elections,
+    electionsLoading,
+    homeEmployer,
+    homeEmployerLoading,
+    defaultPolicyVariable,
+    defaultPolicyVariableLoading,
+  ]);
 
   const selectedPolicy = policies.find((p) => p.id === selectedPolicyId);
   const policyData = (selectedPolicy?.data as PolicyData) || {};
   const policyBenefitIds = policyData.benefitIds || [];
   const policyBenefits = allBenefits.filter((b) => policyBenefitIds.includes(b.id));
+
+  useEffect(() => {
+    if (
+      !selectedPolicy || benefitDefaultResolved.current || selectedBenefitId ||
+      !benefitsReady || !benefitTypesReady || !benefitHistoryReady
+    ) return;
+
+    // Resolve once per policy choice, including an empty match. Background
+    // refreshes must not change the inputs of an already evaluated test.
+    benefitDefaultResolved.current = true;
+    const medicalTypeIds = new Set(
+      benefitTypes.filter((type) => type.name === "Medical").map((type) => type.id),
+    );
+    const latestMedical = benefitHistory.reduce<(typeof benefitHistory)[number] | undefined>(
+      (latest, row) => {
+        // History includes inactive benefits too; the selector's active-only
+        // catalog must not cause an older Medical record to look newest.
+        if (!row.benefit?.benefitType || !medicalTypeIds.has(row.benefit.benefitType)) return latest;
+        return !latest || row.year > latest.year ||
+          (row.year === latest.year && row.month > latest.month) ? row : latest;
+      },
+      undefined,
+    );
+    // Find the latest Medical record first; never fall back to an older
+    // policy-compatible benefit when the latest one isn't offered.
+    if (latestMedical && policyBenefits.some((benefit) => benefit.id === latestMedical.benefitId)) {
+      setSelectedBenefitId(latestMedical.benefitId);
+    }
+  }, [
+    selectedPolicy, selectedBenefitId, policyBenefits,
+    benefitTypes, benefitHistory, benefitsReady, benefitTypesReady, benefitHistoryReady,
+  ]);
 
   // Eligibility rules live in the unified plugin_configs table; load the rows
   // for the selected policy + benefit (ordered by the dispatcher).
@@ -271,6 +354,25 @@ function WorkerBenefitsEligibilityContent() {
       }
     },
   });
+
+  useEffect(() => {
+    const target =
+      evaluateMutation.status === "success"
+        ? resultsRef.current
+        : evaluateMutation.status === "error"
+          ? errorRef.current
+          : null;
+    if (!target) return;
+
+    target.focus({ preventScroll: true });
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [evaluateMutation.status]);
 
   const handleEvaluate = () => {
     if (!selectedPolicyId || !selectedBenefitId) return;
@@ -344,6 +446,7 @@ function WorkerBenefitsEligibilityContent() {
               <Select
                 value={selectedPolicyId}
                 onValueChange={(value) => {
+                  benefitDefaultResolved.current = false;
                   setSelectedPolicyId(value);
                   setSelectedBenefitId("");
                   setEligibilityResult(null);
@@ -367,6 +470,7 @@ function WorkerBenefitsEligibilityContent() {
               <Select
                 value={selectedBenefitId}
                 onValueChange={(value) => {
+                  benefitDefaultResolved.current = true;
                   setSelectedBenefitId(value);
                   setEligibilityResult(null);
                 }}
@@ -557,7 +661,13 @@ function WorkerBenefitsEligibilityContent() {
       </Card>
 
       {eligibilityResult && (
-        <Card>
+        <Card
+          ref={resultsRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Eligibility evaluation results"
+          data-testid="eligibility-results"
+        >
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -687,7 +797,14 @@ function WorkerBenefitsEligibilityContent() {
       )}
 
       {evaluateMutation.isError && (
-        <Card className="border-destructive">
+        <Card
+          ref={errorRef}
+          tabIndex={-1}
+          role="alert"
+          aria-label="Eligibility evaluation error"
+          className="border-destructive"
+          data-testid="eligibility-error"
+        >
           <CardContent className="pt-6">
             <div className="flex items-center gap-2 text-destructive">
               <AlertCircle className="h-5 w-5" />

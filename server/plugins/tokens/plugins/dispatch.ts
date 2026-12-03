@@ -148,7 +148,6 @@ registerTokenPlugin({
     return null;
   },
 });
-
 /**
  * Dispatch worker status descriptor — a worker's dispatch availability row.
  * `action` is a derived extra the notifier merges onto the row.

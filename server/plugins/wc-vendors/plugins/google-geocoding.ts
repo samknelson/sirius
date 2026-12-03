@@ -1,4 +1,5 @@
 import { registerEnvironmentVariables } from "../../../config/env-registry";
+import type { Coordinates } from "@shared/utils/geocode";
 import type { WcAnswer } from "../../../services/webclient";
 import { registerWcVendorPlugin } from "../registry";
 import type { WcVendorContext } from "../types";
@@ -11,6 +12,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const GOOGLE_GEOCODING_PLUGIN_ID = "google-geocoding";
 export const GOOGLE_GEOCODE_OPERATION = "geography.address.geocode";
+export const GOOGLE_DRIVING_DISTANCE_OPERATION = "geography.routes.driving-distance";
+
+export interface GoogleDrivingDistanceArgs {
+  origin: Coordinates;
+  destination: Coordinates;
+}
 
 export interface GoogleGeocodeArgs {
   address: string;
@@ -46,6 +53,10 @@ export interface GoogleGeocodeResponse {
 
 declare module "../types" {
   interface WcVendorOperations {
+    "geography.routes.driving-distance": {
+      args: GoogleDrivingDistanceArgs;
+      result: number;
+    };
     "geography.address.geocode": {
       args: GoogleGeocodeArgs;
       result: GoogleGeocodeResponse;
@@ -135,6 +146,41 @@ async function geocode(
   };
 }
 
+async function drivingDistance(ctx: WcVendorContext, args: GoogleDrivingDistanceArgs): Promise<number> {
+  const location = (point: Coordinates) => ({
+    location: { latLng: { latitude: point.latitude, longitude: point.longitude } },
+  });
+  try {
+    const response = await ctx.http.fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": ctx.credential.value,
+        "X-Goog-FieldMask": "routes.distanceMeters",
+      },
+      body: JSON.stringify({
+        origin: location(args.origin), destination: location(args.destination),
+        travelMode: "DRIVE", units: "IMPERIAL",
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error(`Google Routes API returned ${response.status}`);
+    const data = await response.json() as { routes?: { distanceMeters?: number }[] };
+    const meters = data.routes?.[0]?.distanceMeters;
+    if (typeof meters !== "number" || !Number.isFinite(meters) || meters < 0) {
+      throw new Error("Google Routes API returned no route between the points");
+    }
+    return meters;
+  } catch (error) {
+    throw new Error(redactCredentialText(
+      error instanceof Error && error.name === "TimeoutError"
+        ? "Google Routes API request timed out"
+        : `Google Routes API request failed: ${error instanceof Error ? error.message : String(error)}`,
+      ctx.credential.value,
+    ));
+  }
+}
+
 registerWcVendorPlugin({
   id: GOOGLE_GEOCODING_PLUGIN_ID,
   httpTransport: "webclient",
@@ -147,6 +193,14 @@ registerWcVendorPlugin({
   },
   service: "Google",
   operations: {
+    // Fork paid lookup: callers own the durable distance cache. Never add a
+    // second framework cache, and never spend while its answer cannot be saved.
+    [GOOGLE_DRIVING_DISTANCE_OPERATION]: {
+      description: "compute a driving distance",
+      needsWritableDatabase: true,
+      cache: { mode: "uncached" },
+      run: drivingDistance,
+    },
     "service.test-connection": {
       description: "test the Google Geocoding connection",
       needsWritableDatabase: false,

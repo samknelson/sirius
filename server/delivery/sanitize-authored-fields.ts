@@ -1,5 +1,6 @@
 import { MEDIUM_FIELDS, type MediumName } from "@shared/delivery-fields";
 import { sanitizeTemplateHtml } from "@shared/utils/html/sanitize";
+import { normalizeTemplateHtml } from "@shared/utils/html/template";
 
 /**
  * Save-time defense, not delivery shaping: no token evaluation, trimming,
@@ -13,7 +14,11 @@ export function sanitizeAuthoredFields<T extends Record<string, unknown>>(
   const clean: Record<string, unknown> = { ...content };
   for (const field of MEDIUM_FIELDS[medium]) {
     if (field.syntax === "html" && typeof clean[field.key] === "string") {
-      clean[field.key] = sanitizeTemplateHtml(clean[field.key] as string);
+      // Letter-page fields ("template-html") keep their document styling and
+      // token placeholders; their own normalizer is the sanitizer for them.
+      clean[field.key] = field.htmlPolicy === "template-html"
+        ? normalizeTemplateHtml(clean[field.key] as string)
+        : sanitizeTemplateHtml(clean[field.key] as string);
     }
   }
   return clean as T;

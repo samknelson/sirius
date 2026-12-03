@@ -22,6 +22,15 @@ import {
   TIMEZONE_POLICY_VARIABLE_NAME,
   timeZonePolicySchema,
 } from "@shared/utils/timezone";
+import {
+  WORKER_SIRIUS_ID_AUTHORITY_VARIABLE,
+  workerSiriusIdAuthoritySchema,
+} from "@shared/worker-sirius-id-authority";
+import {
+  ONLINE_PAYMENT_AUTHORIZATION_VARIABLE,
+  onlinePaymentAuthorizationTextsSchema,
+} from "@shared/ledger/online-payments";
+import { emailMessageDefaultsSchema, postalMessageDefaultsSchema } from "@shared/message-defaults";
 
 /**
  * Unified per-variable registry.
@@ -73,6 +82,8 @@ const terminologyValueSchema = terminologySchema.transform((terms) => {
 });
 
 const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
+  "message_defaults:email": { readTier: "admin", writeTier: "admin", schema: emailMessageDefaultsSchema },
+  "message_defaults:postal": { readTier: "admin", writeTier: "admin", schema: postalMessageDefaultsSchema },
   // Role assignments for externally scoped users (admin read/write).
   // The generic variable routes own persistence for the Roles page tabs.
   worker_user_roles_required: {
@@ -116,6 +127,15 @@ const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
   // Entity notes framework: the areas notes are switched on for (admin
   // read/write). A context's PRESENCE is the setting; unknown ids rejected.
   entity_notes_config: { schema: entityNotesConfigSchema },
+
+  // Versioned ACH/save-method authorization language. There is deliberately
+  // no source-code fallback: a checkout cannot collect consent until an admin
+  // has configured both the consumer and business text.
+  [ONLINE_PAYMENT_AUTHORIZATION_VARIABLE]: {
+    readTier: "authenticated",
+    component: "ledger",
+    schema: onlinePaymentAuthorizationTextsSchema,
+  },
 
   // Fully public — needed by logged-out pages (login screen, header badge)
   system_mode: {
@@ -167,6 +187,13 @@ const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
   // Any authenticated user may read it; admins write it. The /api/menu
   // resolver falls back to "default" for unset/unknown values.
   site_menu_plugin: { readTier: "authenticated", schema: z.string() },
+
+  // Worker SID allocation is externally authoritative while S1 is in use.
+  // S2 allocation is an explicit, admin-only cutover decision; the database
+  // default independently enforces the same value for direct SQL inserts.
+  [WORKER_SIRIUS_ID_AUTHORITY_VARIABLE]: {
+    schema: workerSiriusIdAuthoritySchema,
+  },
 };
 
 /**

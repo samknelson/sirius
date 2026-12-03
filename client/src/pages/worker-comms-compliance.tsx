@@ -24,15 +24,14 @@ import { CommsDefinitionEditor } from "@/components/workers/comms-definition-edi
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { formatYmdMonth } from "@shared/utils/date";
 
 const PAGE_SIZE = 50;
 const REPORT_KEY = "/api/worker-comms-compliance/report";
 
 function formatMonth(month: string) {
-  const date = new Date(`${month}-01T12:00:00`);
-  return Number.isNaN(date.getTime())
-    ? month
-    : date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  // A month is a calendar value, not an instant in the viewer's zone.
+  return formatYmdMonth(`${month}-01`);
 }
 
 function reportUrl(id: string, view: ComplianceView, page: number) {

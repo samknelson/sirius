@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,9 +18,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest, queryClient, getApiErrorMessage } from "@/lib/queryClient";
-import { NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, NotebookPen, Plus } from "lucide-react";
 import {
   ALL_TYPES,
   TypeFilter,
@@ -29,8 +30,14 @@ import {
   typeFilterMatches,
   type TypeFilterChoice,
 } from "@/components/type-filter";
-import { parseISO, isValid } from "date-fns";
-import { format } from "@/lib/date-format";
+import NoteCard, { type NoteRow } from "./NoteCard";
+import {
+  collapseAll,
+  expandAll,
+  initialNotesDisplayState,
+  isNoteExpanded,
+  toggleNote,
+} from "./note-display";
 import { recordFocusElementId, useRecordFocus } from "@/hooks/use-record-focus";
 
 interface NoteTypeOption {
@@ -40,17 +47,17 @@ interface NoteTypeOption {
   data: { contextIds?: string[] } | null;
 }
 
-interface NoteRow {
+interface NoteTagOption {
   id: string;
-  contextId: string;
-  entityId: string;
-  typeId: string;
-  subject: string;
-  body: string | null;
-  timestamp: string;
-  userId: string | null;
-  typeName: string | null;
-  authorName: string | null;
+  name: string;
+  tagTypeId: string;
+  sequence: number;
+}
+
+interface NoteTagTypeOption {
+  id: string;
+  name: string;
+  sequence: number;
 }
 
 interface NotesPanelProps {
@@ -61,11 +68,6 @@ interface NotesPanelProps {
   /** Contexts with separate view/manage policies hide unavailable controls. */
   canManage?: boolean;
   description?: string;
-}
-
-function formatTimestamp(value: string): string {
-  const parsed = parseISO(value);
-  return isValid(parsed) ? format(parsed, "MMM d, yyyy h:mm a") : value;
 }
 
 /**
@@ -80,12 +82,20 @@ function formatTimestamp(value: string): string {
  */
 export default function EntityNotesPanel({ contextId, entityId, canManage = true, description = "Staff-only notes on this record." }: NotesPanelProps) {
   const { toast } = useToast();
+  const auth = useAuth();
+  // Note tagging is BAO-only: no tag UI (and no tag queries) elsewhere.
+  const tagsEnabled = auth?.hasComponent("sitespecific.bao") ?? false;
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<NoteRow | null>(null);
   const [deletingNote, setDeletingNote] = useState<NoteRow | null>(null);
   const [formTypeId, setFormTypeId] = useState("");
   const [formSubject, setFormSubject] = useState("");
   const [formBody, setFormBody] = useState("");
+  const [formTagIds, setFormTagIds] = useState<string[]>([]);
+  // Body display state: full text by default; Collapse/Expand all reset every
+  // note, later per-note toggles override just that note. Never persisted.
+  const [displayState, setDisplayState] = useState(initialNotesDisplayState);
+
   const [typeFilter, setTypeFilter] = useState<TypeFilterChoice>(ALL_TYPES);
 
   const notesQueryKey = ["/api/entity-notes", contextId, entityId];
@@ -103,8 +113,8 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
     queryKey: ["/api/options/note-type"],
   });
 
-  // Only types that declare this context are offerable; the server enforces
-  // the same pairing on save.
+  // Only types that declare this record type are offerable; the server
+  // enforces the same pairing on save.
   const noteTypes = useMemo(
     () => allNoteTypes.filter((t) => (t.data?.contextIds ?? []).includes(contextId)),
     [allNoteTypes, contextId],
@@ -118,12 +128,46 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
     [notes, typeFilter],
   );
 
+  const { data: tagOptions = [] } = useQuery<NoteTagOption[]>({
+    queryKey: ["/api/options/bao-notes-tag"],
+    enabled: tagsEnabled,
+  });
+  const { data: tagTypes = [] } = useQuery<NoteTagTypeOption[]>({
+    queryKey: ["/api/options/bao-notes-tag-type"],
+    enabled: tagsEnabled,
+  });
+
+  // The picker groups tags by tag type, ordered by tag type sequence then
+  // tag sequence/name.
+  const tagGroups = useMemo(() => {
+    if (!tagsEnabled || tagOptions.length === 0) return [];
+    const sortedTypes = [...tagTypes].sort(
+      (a, b) => a.sequence - b.sequence || a.name.localeCompare(b.name),
+    );
+    const byType = new Map<string, NoteTagOption[]>();
+    for (const tag of tagOptions) {
+      const list = byType.get(tag.tagTypeId) ?? [];
+      list.push(tag);
+      byType.set(tag.tagTypeId, list);
+    }
+    const groups: { id: string; name: string; tags: NoteTagOption[] }[] = [];
+    for (const type of sortedTypes) {
+      const tags = (byType.get(type.id) ?? []).sort(
+        (a, b) => a.sequence - b.sequence || a.name.localeCompare(b.name),
+      );
+      if (tags.length > 0) groups.push({ id: type.id, name: type.name, tags });
+      byType.delete(type.id);
+    }
+    return groups;
+  }, [tagsEnabled, tagOptions, tagTypes]);
+
   const closeDialog = () => {
     setIsDialogOpen(false);
     setEditingNote(null);
     setFormTypeId("");
     setFormSubject("");
     setFormBody("");
+    setFormTagIds([]);
   };
 
   const invalidate = () => {
@@ -137,8 +181,14 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
   };
 
   const createMutation = useMutation({
-    mutationFn: async (data: { typeId: string; subject: string; body: string | null }) =>
-      apiRequest("POST", "/api/entity-notes", { contextId, entityId, ...data }),
+    mutationFn: async (data: { typeId: string; subject: string; body: string | null; tagIds: string[] }) => {
+      const { tagIds, ...note } = data;
+      const created = await apiRequest("POST", "/api/entity-notes", { contextId, entityId, ...note });
+      if (tagsEnabled && tagIds.length > 0 && created?.id) {
+        await apiRequest("PUT", `/api/entity-notes/${created.id}/tags`, { tagIds });
+      }
+      return created;
+    },
     onSuccess: () => {
       invalidate();
       toast({ title: "Note added" });
@@ -150,8 +200,14 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: { typeId: string; subject: string; body: string | null } }) =>
-      apiRequest("PUT", `/api/entity-notes/${id}`, data),
+    mutationFn: async ({ id, data }: { id: string; data: { typeId: string; subject: string; body: string | null; tagIds: string[] } }) => {
+      const { tagIds, ...note } = data;
+      const updated = await apiRequest("PUT", `/api/entity-notes/${id}`, note);
+      if (tagsEnabled) {
+        await apiRequest("PUT", `/api/entity-notes/${id}/tags`, { tagIds });
+      }
+      return updated;
+    },
     onSuccess: () => {
       invalidate();
       toast({ title: "Note updated" });
@@ -180,6 +236,7 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
     setFormTypeId(noteTypes[0]?.id ?? "");
     setFormSubject("");
     setFormBody("");
+    setFormTagIds([]);
     setIsDialogOpen(true);
   };
 
@@ -188,7 +245,14 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
     setFormTypeId(note.typeId);
     setFormSubject(note.subject);
     setFormBody(note.body ?? "");
+    setFormTagIds((note.tags ?? []).map((t) => t.id));
     setIsDialogOpen(true);
+  };
+
+  const toggleFormTag = (tagId: string, checked: boolean) => {
+    setFormTagIds((prev) =>
+      checked ? Array.from(new Set([...prev, tagId])) : prev.filter((id) => id !== tagId),
+    );
   };
 
   const handleSave = () => {
@@ -204,6 +268,7 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
       typeId: formTypeId,
       subject: formSubject.trim(),
       body: formBody.trim() === "" ? null : formBody,
+      tagIds: formTagIds,
     };
     if (editingNote) {
       updateMutation.mutate({ id: editingNote.id, data: payload });
@@ -269,53 +334,41 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
             </p>
           ) : (
             <div className="space-y-3">
-              {visibleNotes.map((note) => (
-                <div
-                  key={note.id}
-                  id={recordFocusElementId(note.id)}
-                  tabIndex={-1}
-                  className={`rounded-md border p-4 space-y-2 ${focus.matches(note.id) ? "bg-accent ring-2 ring-primary" : ""}`}
-                  data-testid={`card-note-${note.id}`}
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDisplayState(collapseAll())}
+                  data-testid="button-collapse-all-notes"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary" data-testid={`badge-note-type-${note.id}`}>
-                          {note.typeName ?? "Unknown type"}
-                        </Badge>
-                        <span className="font-medium" data-testid={`text-note-subject-${note.id}`}>
-                          {note.subject}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground" data-testid={`text-note-meta-${note.id}`}>
-                        {formatTimestamp(note.timestamp)}
-                        {note.authorName ? ` · ${note.authorName}` : ""}
-                      </p>
-                    </div>
-                    {canManage && <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditDialog(note)}
-                        data-testid={`button-edit-note-${note.id}`}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeletingNote(note)}
-                        data-testid={`button-delete-note-${note.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>}
-                  </div>
-                  {note.body && (
-                    <p className="text-sm whitespace-pre-wrap" data-testid={`text-note-body-${note.id}`}>
-                      {note.body}
-                    </p>
-                  )}
+                  <ChevronsDownUp className="h-4 w-4 mr-2" />
+                  Collapse all
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDisplayState(expandAll())}
+                  data-testid="button-expand-all-notes"
+                >
+                  <ChevronsUpDown className="h-4 w-4 mr-2" />
+                  Expand all
+                </Button>
+              </div>
+              {visibleNotes.map((note) => (
+                <div key={note.id} id={recordFocusElementId(note.id)} tabIndex={-1}
+                  className={focus.matches(note.id) ? "rounded-md ring-2 ring-primary" : ""}>
+                <NoteCard
+                  key={note.id}
+                  note={note}
+                  tagsEnabled={tagsEnabled}
+                  contextId={contextId}
+                  entityId={entityId}
+                  expanded={focus.matches(note.id) || isNoteExpanded(displayState, note.id)}
+                  onToggleExpanded={() => setDisplayState((prev) => toggleNote(prev, note.id))}
+                  canManage={canManage}
+                  onEdit={() => openEditDialog(note)}
+                  onDelete={() => setDeletingNote(note)}
+                />
                 </div>
               ))}
             </div>
@@ -357,6 +410,32 @@ export default function EntityNotesPanel({ contextId, entityId, canManage = true
                 data-testid="input-note-subject"
               />
             </div>
+            {tagsEnabled && tagGroups.length > 0 && (
+              <div className="space-y-2">
+                <Label>Tags</Label>
+                <div className="rounded-md border p-3 space-y-3 max-h-56 overflow-y-auto" data-testid="picker-note-tags">
+                  {tagGroups.map((group) => (
+                    <div key={group.id} className="space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                        {group.name}
+                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                        {group.tags.map((tag) => (
+                          <label key={tag.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <Checkbox
+                              checked={formTagIds.includes(tag.id)}
+                              onCheckedChange={(checked) => toggleFormTag(tag.id, checked === true)}
+                              data-testid={`checkbox-note-tag-${tag.id}`}
+                            />
+                            {tag.name}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="note-body">Note (optional)</Label>
               <Textarea

@@ -12,14 +12,34 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertLedgerPaymentSchema, type LedgerPaymentType } from "@shared/schema";
 import { apiRequest, queryClient, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import type { z } from "zod";
 import { useAuth } from "@/contexts/AuthContext";
 import { StatementPicker, type StatementSelection } from "@/components/ledger/StatementPicker";
 import { dateToYmd } from "@shared/utils/date";
 import { paymentStatuses, paymentStatusLabel } from "@shared/ledger-payment";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { PaymentAttachmentPicker } from "@/components/ledger/PaymentAttachmentPicker";
+import { uploadEntityFile } from "@/components/entity-files/EntityFileManager";
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+interface WithholdingUpload {
+  wizardId: string;
+  year: number;
+  month: number;
+  totalAmount: string;
+  allocationCount: number;
+  consumedByPaymentId: string | null;
+}
 
 type PaymentCategory = "financial" | "adjustment";
+type PaymentTypeWithDirection = LedgerPaymentType & { direction?: "charge" | "credit" };
 
 interface LedgerNotification {
   type: string;
@@ -42,6 +62,16 @@ function EAPaymentCreateContent() {
   const [statementMonth, setStatementMonth] = useState<string>("");
   const [statementYear, setStatementYear] = useState<string>("");
   const [statementSelections, setStatementSelections] = useState<StatementSelection[]>([]);
+  const [allocationMethod, setAllocationMethod] = useState<"statement" | "uploadSource">("statement");
+  const [selectedUploadIds, setSelectedUploadIds] = useState<string[]>([]);
+  const [pendingAttachment, setPendingAttachment] = useState<File | null>(null);
+  const [savedPaymentId, setSavedPaymentId] = useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  // React state alone cannot guard two submissions in the same render.
+  const submissionLocked = useRef(false);
+  const savedPaymentIdRef = useRef<string | null>(null);
+  const uploadLocked = useRef(false);
 
   const { data: eaData } = useQuery<{ id: string; accountId: string; entityName?: string; entityType?: string }>({
     queryKey: ["/api/ledger/ea", eaId],
@@ -53,11 +83,34 @@ function EAPaymentCreateContent() {
   });
   const currencyCode = accountData?.currencyCode || "USD";
 
-  const { data: paymentTypes = [] } = useQuery<LedgerPaymentType[]>({
+  const { data: paymentTypes = [] } = useQuery<PaymentTypeWithDirection[]>({
     queryKey: ["/api/ledger/payment-types"],
   });
 
-  const filteredPaymentTypes = paymentTypes.filter(pt => pt.currencyCode === currencyCode);
+  // BAO withholding uploads eligible as a payment's allocation source
+  // (employer EAs only; empty/error hides the "Upload source" method).
+  const { data: withholdingUploads = [] } = useQuery<WithholdingUpload[]>({
+    queryKey: ["/api/sitespecific/bao/withholding-uploads", { eaId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/sitespecific/bao/withholding-uploads?eaId=${encodeURIComponent(eaId || "")}`, {
+        credentials: "include",
+      });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!eaId && eaData?.entityType === "employer",
+    retry: false,
+  });
+
+  const selectedUploads = withholdingUploads.filter((u) => selectedUploadIds.includes(u.wizardId));
+  const selectedUploadsTotal = selectedUploads
+    .reduce((sum, u) => sum + parseFloat(u.totalAmount), 0)
+    .toFixed(2);
+
+  const filteredPaymentTypes = useMemo(
+    () => paymentTypes.filter(pt => pt.currencyCode === currencyCode),
+    [paymentTypes, currencyCode],
+  );
 
   const getTodayString = () => new Date().toISOString().split("T")[0];
   const getEffectiveUserName = () => {
@@ -108,6 +161,7 @@ function EAPaymentCreateContent() {
   const watchedPaymentType = form.watch("paymentType");
   const selectedPaymentType = paymentTypes.find(pt => pt.id === watchedPaymentType);
   const category: PaymentCategory = (selectedPaymentType?.category as PaymentCategory) || "financial";
+  const direction = selectedPaymentType?.direction || "credit";
 
   useEffect(() => {
     if (category === "adjustment") {
@@ -123,18 +177,43 @@ function EAPaymentCreateContent() {
     }
   }, [category, user]);
 
+  const attachToSavedPayment = async (paymentId: string, file: File) => {
+    if (uploadLocked.current) return;
+    uploadLocked.current = true;
+    setIsUploadingAttachment(true);
+    setAttachmentError(null);
+    try {
+      await uploadEntityFile({ context: "ledger_payment", entityId: paymentId, file });
+      queryClient.invalidateQueries({ queryKey: ["/api/entity-files", "ledger_payment", paymentId] });
+      setLocation(`/ledger/payment/${paymentId}`);
+    } catch (error) {
+      setAttachmentError(getApiErrorMessage(error, "The attachment could not be uploaded. Please try again."));
+    } finally {
+      uploadLocked.current = false;
+      setIsUploadingAttachment(false);
+    }
+  };
+
   const createPaymentMutation = useMutation({
     mutationFn: async (data: Record<string, unknown>) => {
       return await apiRequest("POST", "/api/ledger/payments", data);
     },
-    onSuccess: (data: Record<string, unknown>) => {
+    onSuccess: async (data: Record<string, unknown>) => {
+      const paymentId = typeof data.id === "string" ? data.id : null;
+      // Once creation succeeds, financial submission stays locked even if the
+      // attachment fails. Recovery may only upload to this returned ID.
+      savedPaymentIdRef.current = paymentId;
+      setSavedPaymentId(paymentId);
       queryClient.invalidateQueries({ queryKey: ["/api/ledger/payments/ea", eaId] });
       toast({
         title: "Payment created",
         description: "The payment has been created successfully.",
       });
       showLedgerNotifications(data?.ledgerNotifications as LedgerNotification[] | undefined);
-      const paymentId = (data as Record<string, unknown>)?.id;
+      if (pendingAttachment && paymentId) {
+        await attachToSavedPayment(paymentId, pendingAttachment);
+        return;
+      }
       if (paymentId) {
         setLocation(`/ledger/payment/${paymentId}`);
       } else {
@@ -142,6 +221,7 @@ function EAPaymentCreateContent() {
       }
     },
     onError: (error) => {
+      submissionLocked.current = false;
       toast({
         title: "Error",
         description: getApiErrorMessage(error, "Failed to create payment. Please try again."),
@@ -188,6 +268,47 @@ function EAPaymentCreateContent() {
   };
 
   const onCreateSubmit = form.handleSubmit((data) => {
+    if (submissionLocked.current || savedPaymentIdRef.current || uploadLocked.current) return;
+    if (allocationMethod === "uploadSource") {
+      if (selectedUploadIds.length === 0) {
+        toast({
+          title: "Upload selection required",
+          description: "Select at least one upload as the payment's allocation source.",
+          variant: "destructive",
+        });
+        return;
+      }
+      const paymentAmount = parseFloat(data.amount) || 0;
+      if (Math.abs(paymentAmount - parseFloat(selectedUploadsTotal)) > 0.005) {
+        toast({
+          title: "Amount mismatch",
+          description: `Payment amount must exactly equal the selected uploads' total withholding of $${selectedUploadsTotal}.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const details: Record<string, unknown> = {};
+      if (category === "financial") {
+        if (merchant) details.merchant = merchant;
+        if (checkTransactionNumber) details.checkTransactionNumber = checkTransactionNumber;
+      } else {
+        if (adjustmentUser) details.adjustmentUser = adjustmentUser;
+        if (dateEntered) details.dateEntered = dateEntered;
+        if (effectiveDate) details.effectiveDate = effectiveDate;
+      }
+      details.baoUploadSource = { wizardIds: selectedUploadIds };
+
+      submissionLocked.current = true;
+      createPaymentMutation.mutate({
+        ...data,
+        ledgerEaId: eaId,
+        details,
+        status: category === "adjustment" ? "cleared" : data.status,
+      });
+      return;
+    }
+
     if (statementSelections.length > 1) {
       const missingAmounts = statementSelections.some(
         (s) => !s.amount || isNaN(parseFloat(s.amount)) || parseFloat(s.amount) <= 0
@@ -256,10 +377,13 @@ function EAPaymentCreateContent() {
       status: category === "adjustment" ? "cleared" : data.status,
     };
 
+    submissionLocked.current = true;
     createPaymentMutation.mutate(submissionData);
   });
 
   const entityLabel = eaData?.entityName || eaData?.entityType || "Entity";
+  const busy = createPaymentMutation.isPending || isUploadingAttachment;
+  const formLocked = busy || !!savedPaymentId;
 
   return (
     <Card className="max-w-3xl mx-auto">
@@ -272,6 +396,7 @@ function EAPaymentCreateContent() {
       <CardContent>
         <Form {...form}>
           <form onSubmit={onCreateSubmit} className="space-y-6">
+            <fieldset disabled={formLocked} {...(formLocked ? { inert: "" } : {})} className="space-y-6">
             <div className="grid grid-cols-3 gap-4">
               <FormField
                 control={form.control}
@@ -294,6 +419,9 @@ function EAPaymentCreateContent() {
                       </SelectContent>
                     </Select>
                     <FormMessage />
+                    <p className="text-xs text-muted-foreground" data-testid="text-payment-direction">
+                      Effect: <span className="font-medium text-foreground">{direction === "charge" ? "Charge" : "Credit"}</span>
+                    </p>
                   </FormItem>
                 )}
               />
@@ -505,30 +633,116 @@ function EAPaymentCreateContent() {
               )}
             />
 
-            <StatementPicker
-              eaId={eaId || null}
-              currencyCode={currencyCode}
-              paymentAmount={form.watch("amount") || "0"}
-              selections={statementSelections}
-              onSelectionsChange={setStatementSelections}
-              manualMonth={statementMonth}
-              manualYear={statementYear}
-              onManualMonthChange={setStatementMonth}
-              onManualYearChange={setStatementYear}
-            />
+            {withholdingUploads.length > 0 && (
+              <div className="space-y-2">
+                <Label>Allocation Method</Label>
+                <RadioGroup
+                  value={allocationMethod}
+                  onValueChange={(v) => setAllocationMethod(v as "statement" | "uploadSource")}
+                  className="flex gap-6"
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="statement" id="alloc-statement" data-testid="radio-alloc-statement" />
+                    <Label htmlFor="alloc-statement" className="font-normal">Statement</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="uploadSource" id="alloc-upload-source" data-testid="radio-alloc-upload-source" />
+                    <Label htmlFor="alloc-upload-source" className="font-normal">Upload source</Label>
+                  </div>
+                </RadioGroup>
+              </div>
+            )}
 
+            {allocationMethod === "uploadSource" ? (
+              <div className="space-y-2 rounded-md border p-4">
+                <Label>Hours Uploads (employee withholding)</Label>
+                <p className="text-sm text-muted-foreground">
+                  Select the upload(s) this payment covers. The payment amount must exactly
+                  equal the selected uploads' total withholding; each worker's share is
+                  credited to their ledger when the payment clears.
+                </p>
+                <div className="space-y-2">
+                  {withholdingUploads.map((upload) => (
+                    <div key={upload.wizardId} className="flex items-center gap-3">
+                      <Checkbox
+                        id={`upload-${upload.wizardId}`}
+                        data-testid={`checkbox-upload-${upload.wizardId}`}
+                        checked={selectedUploadIds.includes(upload.wizardId)}
+                        onCheckedChange={(checked) => {
+                          setSelectedUploadIds((prev) =>
+                            checked
+                              ? [...prev, upload.wizardId]
+                              : prev.filter((id) => id !== upload.wizardId),
+                          );
+                        }}
+                      />
+                      <Label htmlFor={`upload-${upload.wizardId}`} className="font-normal">
+                        {MONTH_NAMES[upload.month - 1]} {upload.year} — ${upload.totalAmount}
+                        {" "}({upload.allocationCount} worker{upload.allocationCount === 1 ? "" : "s"})
+                      </Label>
+                    </div>
+                  ))}
+                </div>
+                {selectedUploadIds.length > 0 && (
+                  <p className="text-sm font-medium" data-testid="text-uploads-total">
+                    Selected total: ${selectedUploadsTotal}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <StatementPicker
+                eaId={eaId || null}
+                currencyCode={currencyCode}
+                paymentAmount={form.watch("amount") || "0"}
+                selections={statementSelections}
+                onSelectionsChange={setStatementSelections}
+                manualMonth={statementMonth}
+                manualYear={statementYear}
+                onManualMonthChange={setStatementMonth}
+                onManualYearChange={setStatementYear}
+              />
+            )}
+
+            <PaymentAttachmentPicker file={pendingAttachment} onChange={setPendingAttachment} disabled={formLocked} />
+            </fieldset>
+
+            {savedPaymentId && (
+              <div role={attachmentError ? "alert" : "status"} className="space-y-2 rounded-md border p-4" data-testid="text-payment-attachment-retry">
+                <p>The payment was saved. {isUploadingAttachment ? "Uploading attachment…" : "The attachment was not uploaded."}</p>
+                {attachmentError && <p className="text-sm text-destructive">{attachmentError}</p>}
+                {!isUploadingAttachment && <p className="text-sm">Retry the attachment or continue to the saved payment and manage its Files there. If configuration is missing, ask an administrator to configure Payments under Config → Entity Files. Do not create the payment again.</p>}
+              </div>
+            )}
             <div className="flex gap-2 pt-4">
+              {savedPaymentId ? (
+                <>
+                  <Button type="button" variant="outline" disabled={busy}
+                    onClick={() => setLocation(`/ledger/payment/${savedPaymentId}`)} data-testid="button-continue-saved-payment">
+                    Continue to saved payment
+                  </Button>
+                  <Button type="button" disabled={busy || !pendingAttachment}
+                    onClick={() => {
+                      if (pendingAttachment) void attachToSavedPayment(savedPaymentId, pendingAttachment);
+                    }} data-testid="button-retry-attachment">
+                    {isUploadingAttachment ? "Uploading…" : "Retry attachment"}
+                  </Button>
+                </>
+              ) : (
+                <>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setLocation(`/ea/${eaId}/payments`)}
+                disabled={busy}
                 data-testid="button-cancel"
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={createPaymentMutation.isPending} data-testid="button-submit">
+              <Button type="submit" disabled={busy} data-testid="button-submit">
                 {createPaymentMutation.isPending ? "Creating..." : "Create Payment"}
               </Button>
+                </>
+              )}
             </div>
           </form>
         </Form>
