@@ -448,7 +448,7 @@ const runStep: WizardStepHandler = {
     let evidence: CoverageEvidence | undefined;
     let acknowledgement: EdiCoverageAcknowledgement | null = null;
     if (plugin.benefitSiriusIds?.length) {
-      evidence = await readCoverageEvidence(ediCtx, plugin, ctx.reportProgress);
+      evidence = await readCoverageEvidence(ediCtx, plugin, ctx.reportProgress, "first-read");
       acknowledgement = acknowledgementFor(ctx.wizard.data, evidence.exclusionDigest, evidence.rule);
       // Leaving a member out of a replacement membership file can make the
       // carrier end their coverage, so an administrator accepts the exact list.
@@ -456,9 +456,10 @@ const runStep: WizardStepHandler = {
         throw new Error(`This file would leave out ${evidence.exclusions.length} coverage record group(s) that no administrator has acknowledged, or the list changed since it was acknowledged. Check Coverage sources, review the exclusion list and acknowledge it, then generate again.`);
       ediCtx.coverageEvidence = evidence;
     }
+    const budget = evidence?.budget;
     // The registry guarantees getPrimaryKeys (default filled at registration).
-    const keys = await plugin.getPrimaryKeys!(ediCtx);
-    evidence?.budget.check(keys.length);
+    let keys = await plugin.getPrimaryKeys!(ediCtx);
+    budget?.check(keys.length);
     await ctx.reportProgress(null, { phase: "Generating file rows" });
     const columns = plugin.getColumns();
 
@@ -474,7 +475,7 @@ const runStep: WizardStepHandler = {
     for (let i = 0; i < keys.length; i += BATCH) {
       const batch = keys.slice(i, i + BATCH);
       const rows = await plugin.processBatch(batch, ediCtx);
-      for (const row of rows) evidence?.budget.retain(row, false);
+      for (const row of rows) budget?.retain(row, false);
       for (const row of rows) {
         const pk = String(row.pk ?? "");
         if (!pk) continue;
@@ -492,7 +493,9 @@ const runStep: WizardStepHandler = {
         if (row.terminationRole === "dependent") terminationCounts.dependents++;
         if (row.terminationEvidence === "coverage inferred") terminationCounts.inferred++;
       }
-      for (const row of rows) evidence?.budget.release(row);
+      for (const row of rows) budget?.release(row);
+      // Confirms (or refuses) a high heap reading between batches.
+      await budget?.yield();
       processed += batch.length;
       if (keys.length > 0) {
         await ctx.reportProgress(
@@ -500,7 +503,7 @@ const runStep: WizardStepHandler = {
         );
       }
     }
-    evidence?.budget.log("phase-end", "Generating file rows", { milliseconds: Math.round(performance.now() - started), rowsSaved: saved });
+    budget?.log("phase-end", "Generating file rows", { milliseconds: Math.round(performance.now() - started), rowsSaved: saved });
 
     // A dependent is never sent without its subscriber (operator rule, every
     // carrier): its rows are held back from the file and listed on Deliver.
@@ -524,17 +527,33 @@ const runStep: WizardStepHandler = {
       dependents: orphans.slice(0, FAMILY_WARNING_LIMIT),
     };
 
+    // Generation scratch is finished with. Release it, and the first read's
+    // working evidence (start dates, excluded ids, candidates), before the
+    // final validation reads everything again: only what the comparison and
+    // the run summary need is kept, so the two reads never share the heap.
+    keys = [];
+    families.length = 0;
+    savedIds.clear();
+    ediCtx.coverageEvidence = undefined;
+    const firstRead = evidence && {
+      rule: evidence.rule, exclusions: evidence.exclusions, warnings: evidence.warnings,
+      fingerprint: evidence.fingerprint, exclusionDigest: evidence.exclusionDigest,
+    };
+    evidence = undefined;
+
     let coverage: EdiCoverageRunSummary | null = null;
-    if (evidence) {
+    if (firstRead) {
       // The complete list travels with the run, however long it is.
-      const entries: EdiCoverageEntry[] = [...evidence.exclusions, ...evidence.warnings];
+      const entries: EdiCoverageEntry[] = [...firstRead.exclusions, ...firstRead.warnings];
       for (let i = 0; i < entries.length; i++)
         await ctx.storage.wizards.saveReportData(ctx.wizardId, `${COVERAGE_ENTRY_PK}${String(i).padStart(7, "0")}`, { coverageEntry: entries[i] });
-      const fresh = await readCoverageEvidence(ediCtx, plugin,
-        (percent, details) => ctx.reportProgress(percent, { ...details, phase: `Final evidence validation: ${details?.phase ?? ""}` }));
-      if (fresh.fingerprint !== evidence.fingerprint)
+      // Only the fingerprint of the final read is kept.
+      const freshFingerprint = (await readCoverageEvidence(ediCtx, plugin,
+        (percent, details) => ctx.reportProgress(percent, { ...details, phase: `Final evidence validation: ${details?.phase ?? ""}` }),
+        "final-validation")).fingerprint;
+      if (freshFingerprint !== firstRead.fingerprint)
         throw new Error("Coverage evidence changed during generation. Check Coverage sources and regenerate; these rows are not available for delivery.");
-      coverage = coverageSummary(evidence, acknowledgement);
+      coverage = coverageSummary(firstRead, acknowledgement);
     }
     return {
       status: "completed",

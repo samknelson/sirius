@@ -5,7 +5,7 @@ import {
 import type { EdiCoverageEntry, EdiCoverageEntryReason } from "@shared/edi-coverage-choices";
 import type { TrustProviderEdiContext, TrustProviderEdiPlugin } from "./registry";
 import { effectiveBenefitSiriusIds, readAsOfYmd, resolveBenefitIds } from "./base";
-import { CoverageBudget, COVERAGE_LIMITS, readBudgetedPages } from "./coverage-budget";
+import { CoverageBudget, COVERAGE_LIMITS, readBudgetedPages, type CoverageCorrelation } from "./coverage-budget";
 import {
   applyConflictRule, competingSources, correctionRequired, coverageKey, evidenceHashRecords, exclusionDigest, relationCoversMonth,
   type CoverageEvidence, type EvidenceRelation, type EvidenceRow, type ExcludedGroup,
@@ -44,8 +44,9 @@ function* pages<T>(values: readonly T[]): Generator<T[]> {
  */
 export async function readCoverageEvidence(
   ctx: TrustProviderEdiContext, plugin: TrustProviderEdiPlugin, report: CoverageProgress = () => {},
+  pass: NonNullable<CoverageCorrelation["evidencePass"]> = "coverage-check",
 ): Promise<CoverageEvidence> {
-  const budget = new CoverageBudget(ctx.coverageCorrelation);
+  const budget = new CoverageBudget({ ...ctx.coverageCorrelation, evidencePass: pass });
   const limit = { statementTimeoutMs: COVERAGE_LIMITS.queryMs };
   const read: TrustProviderEdiContext["storage"]["readOnly"]["query"] = fn => ctx.storage.readOnly.query(fn, limit);
   const rule = conflictRuleInForce();
@@ -289,20 +290,26 @@ export async function readCoverageEvidence(
       ({ ...candidate, start: starts.get(memberWmbId)!.coverageStartYmd! }))
     : null;
   const digest = exclusionDigest(rule, exclusions);
+  // Sorted in place: these arrays are this read's own and are not used in
+  // their read order again. Lazy filters and maps stream into the hash rather
+  // than building another full copy; the bytes hashed are unchanged.
+  const where = function* <T>(rows: readonly T[], keep: (row: T) => boolean) { for (const row of rows) if (keep(row)) yield row; };
+  const map = function* <T, U>(rows: readonly T[], to: (row: T) => U) { for (const row of rows) yield to(row); };
+  const kept = (row: EvidenceRow) => !excludedIds.has(row.id);
   const fingerprint = await phase("Fingerprinting evidence", () => evidenceHashRecords({
     context: [{ configId: ctx.configId, data: ctx.configData, input: ctx.input, policy, rule, revision }],
-    coverage: [...retained].sort(byId),
+    coverage: retained.sort(byId),
     relations: [...relations.values()].sort(byId),
-    terminationEvents: [...termination.events].sort(byId).map(e => ({ id: e.id, workerId: e.workerId,
+    terminationEvents: map(termination.events.sort(byId), e => ({ id: e.id, workerId: e.workerId,
       benefitId: e.benefitId, year: e.year, month: e.month,
       provenance: (e.data as Record<string, unknown> | null)?.provenance ?? null })),
-    terminationCoverage: [...termination.coverage].sort(byId),
-    families: familyRows.filter(r => !excludedIds.has(r.id)).sort(byId),
+    terminationCoverage: termination.coverage.sort(byId),
+    families: where(familyRows.sort(byId), kept),
     terminations: terminationCandidates ?? [],
-    supplemental: supplementalRows.filter(r => !excludedIds.has(r.id)).sort(byId),
-    starts: anchors.sort().map(id => ({ id, start: starts.get(id)!.coverageStartYmd, isCobra: starts.get(id)!.isCobra })),
+    supplemental: where(supplementalRows.sort(byId), kept),
+    starts: map(anchors.sort(), id => ({ id, start: starts.get(id)!.coverageStartYmd, isCobra: starts.get(id)!.isCobra })),
     exclusions: [digest],
-    warnings: warnings.map(w => `${w.workerId}|${w.benefitId}|${w.month}|${w.records.map(r => r.id).join(",")}`),
+    warnings: map(warnings, w => `${w.workerId}|${w.benefitId}|${w.month}|${w.records.map(r => r.id).join(",")}`),
   }));
   const finalReadiness = await assertCoverageEventsReady(ctx, benefitIds,
     terminations ? window.firstEnd : window.report, window.report, terminations);

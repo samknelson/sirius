@@ -1140,3 +1140,10 @@ accepted and no carrier file was generated or delivered. The heap ceiling
 measures the whole API process (`process.memoryUsage().heapUsed`), not only
 the evidence retained by this run, so it is a separate generation-capacity
 issue outside this incident's scope.
+
+The heap refusal itself is addressed separately: the heap dimension now
+compares memory still in use after a full collection with 75% of the process's
+own heap ceiling, and Generate releases its first-pass evidence before final
+validation. See "Heap safeguard and Generate final validation" in
+`docs/edi-evidence-background-verification.md`. Staging confirmation of
+Generate for this configuration remains open.

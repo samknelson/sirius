@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ediReadFixture, requireEdiPlugin, segmentStartRow } from "./fixtures/harness";
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
-import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS } from "../../server/plugins/trust/provider-edi/coverage-budget";
+import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS, heapLimitBytes, heapSizeLimit } from "../../server/plugins/trust/provider-edi/coverage-budget";
 import type { EvidenceRow } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
 import { CoverageDatabaseError } from "../../server/plugins/trust/provider-edi/coverage-database-error";
 import { logger } from "../../server/logger";
@@ -283,5 +283,43 @@ describe("earlier conflicts are budgeted before they are read", () => {
     expect(evidence.starts.get("member-11")).toMatchObject({ coverageStartYmd: "2026-01-01" });
     expect(evidence.warnings).toMatchObject([{ kind: "warning", reason: "in-run-conflict", workerId: "member", month: "2026-06",
       records: [{ id: "member-6", isCobra: false }, { id: "member-6-cobra", isCobra: true }] }]);
+  });
+});
+
+describe("the heap dimension refuses live memory near the real heap ceiling, not garbage", () => {
+  // The budget prefers an exposed `gc`; this one stands in for a full collection.
+  const memory = { heapUsed: 0, afterCollection: 0, collections: 0 };
+  (globalThis as { gc?: () => void }).gc = () => { memory.collections++; memory.heapUsed = memory.afterCollection; };
+  const reading = (heapUsed: number, afterCollection: number) => {
+    Object.assign(memory, { heapUsed, afterCollection, collections: 0 });
+    vi.spyOn(process, "memoryUsage").mockImplementation(() => ({
+      rss: 1, heapTotal: memory.heapUsed, heapUsed: memory.heapUsed, external: 0, arrayBuffers: 0 }) as NodeJS.MemoryUsage);
+  };
+  afterEach(() => vi.restoreAllMocks());
+  it("derives its limit from this process's V8 heap ceiling", () => {
+    expect(heapLimitBytes()).toBe(Math.floor(heapSizeLimit() * COVERAGE_LIMITS.heapLimitShare));
+  });
+  it("continues when a high reading was collectable garbage", async () => {
+    reading(heapLimitBytes() + 1, heapLimitBytes() - 1);
+    const budget = new CoverageBudget({ evidencePass: "first-read" });
+    budget.check();
+    await expect(budget.yield()).resolves.toBeUndefined();
+    expect(memory.collections).toBe(1);
+  });
+  it("refuses live memory that survives a full collection, naming the pass", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => logger);
+    reading(heapLimitBytes() + 10, heapLimitBytes() + 5);
+    const budget = new CoverageBudget({ wizardId: "wizard", runId: "run", evidencePass: "final-validation" });
+    budget.log("phase-start", "Fingerprinting evidence");
+    const refusal = await budget.yield().catch(error => error);
+    expect(refusal).toBeInstanceOf(CoverageBudgetError);
+    expect(refusal.diagnostics).toMatchObject({
+      wizardId: "wizard", runId: "run", evidencePass: "final-validation",
+      phase: "Final evidence validation: Fingerprinting evidence",
+      exceeded: [{ dimension: "heapBytes", observed: heapLimitBytes() + 5, limit: heapLimitBytes() }],
+    });
+    expect(refusal.message).toMatch(/heapBytes .* Phase: Final evidence validation: Fingerprinting evidence\. Reference: /);
+    expect(logger.warn).toHaveBeenCalledWith("EDI coverage resources", expect.objectContaining({
+      event: "budget-exceeded", evidencePass: "final-validation", heapBeforeCollection: heapLimitBytes() + 10, collected: true }));
   });
 });

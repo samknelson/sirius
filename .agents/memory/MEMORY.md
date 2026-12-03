@@ -144,13 +144,10 @@
 - [Feed validation final-error classification](feed-validation-final-error-classification.md) — classify unmapped-only rows after subclass error adjustments, not before BAO removes accepted dollar-format errors.
 - [Validation heartbeat vs ownership](validation-heartbeat-ownership.md) — missing persisted progress does not prove stopped work; fence execution separately and cancel blocked writes in PostgreSQL.
 - [Mockup artifact install timing](mockup-artifact-install-timing.md) — artifact workflow can start before scaffold dependencies are ready; wait for install before diagnosing missing Vite.
-- [Worker coverage month relationship](worker-coverage-month-relationship.md) — user prefers explicit work-month → coverage-month mapping and “Hours grant coverage in”; future thresholds remain separate from decisions.
-- [Monthly coverage history direction](monthly-coverage-history-direction.md) — user chose status-run accordions; sole recorded No Election is Unenrolled, never inferred from missing evidence.
+- Coverage UI directions — [work→coverage month](worker-coverage-month-relationship.md), [status-run history](monthly-coverage-history-direction.md), [grouped eras](benefit-history-design-direction.md) (design only, not production approval).
+- Template assets — [editor engine](template-editor-engine-compatibility.md) needs lossless fixture proof; [published images](published-template-image-retention.md) are never deleted on removal.
 - [Historical coverage evidence](coverage-history-evidence.md) — past BAO months must not borrow today's home employer or EE charge account after either changes.
-- [Benefit History design direction](benefit-history-design-direction.md) — user chose grouped coverage eras for further design; this is not production approval, and dependent-provided benefits remain separate.
 - ContentEditable objects — [selection](contenteditable-object-selection.md) can report adjacent carets; [linked-image moves](linked-image-contenteditable-move.md) must move the whole anchor at release.
-- [Template editor engine compatibility](template-editor-engine-compatibility.md) — do not migrate stored email/postal HTML to a schema editor until its fixture proves lossless import/export and source parity.
-- [Published template image retention](published-template-image-retention.md) — sent emails and copied HTML outlive templates; cancellation/removal cannot authorize deleting an uploaded asset.
 - [Flex toolbar width measurement](flex-toolbar-width-measurement.md) — computed auto margins consume the remaining width; exclude them when budgeting optional controls.
 - [Editor menus inside dialogs](editor-menus-inside-dialogs.md) — Escape can close the outer Radix dialog even when React handles it in an inner menu; prevent dialog dismissal while that menu is open.
 - [Isolated renderer cancellation](isolated-renderer-cancellation.md) — timeout must stop CPU work and await exit; native conversion and inherited worker CLI flags can defeat isolation assumptions.
@@ -196,3 +193,4 @@
 - [S2 environment data flow](s2-environment-data-flow.md) — S1 sync/migration ECS task writes S2 PROD; bao-stg is only reset from prod, never synced.
 - [EDI family file order](edi-family-file-order.md) — readback orders families subscriber-first; dependents without a subscriber row are held back (QMSCO exempt), never sent alone.
 - [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts is approved; removing evidence or weakening the strict rule is not.
+- [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.

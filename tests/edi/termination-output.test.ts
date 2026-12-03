@@ -39,7 +39,7 @@ vi.mock("../../server/plugins/trust/provider-edi/coverage-evidence", () => ({
   readCoverageEvidence: async () => ({
     rule: "exclude-conflicting", excludedIds: new Set(), starts: new Map(), terminationCandidates: null,
     exclusions: [], warnings: [], exclusionDigest: "none", fingerprint: "fixture", population: 2, timings: [],
-    budget: { check: () => {}, retain: () => {}, release: () => {}, log: () => {} },
+    budget: { check: () => {}, retain: () => {}, release: () => {}, log: () => {}, yield: async () => {} },
   }),
 }));
 import { registeredEdiPlugins, requireEdiPlugin } from "./fixtures/harness";

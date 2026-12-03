@@ -9,7 +9,7 @@ const evidence = vi.hoisted(() => (over: Record<string, unknown> = {}) => ({
   rule: "exclude-conflicting", excludedIds: new Set<string>(), starts: new Map(), terminationCandidates: null,
   exclusions: [] as unknown[], warnings: [] as unknown[], exclusionDigest: "nothing-excluded", fingerprint: "fixture",
   population: 1, timings: [{ phase: "Reading report-month coverage", milliseconds: 1 }],
-  budget: { check: () => {}, retain: () => {}, release: () => {}, log: () => {} },
+  budget: { check: () => {}, retain: () => {}, release: () => {}, log: () => {}, yield: async () => {} },
   ...over,
 }));
 vi.mock("../../server/plugins/trust/provider-edi/coverage-evidence", () => ({
@@ -215,13 +215,19 @@ describe("authorized, read-only Deliver exports", () => {
     const digest = excluding();
     const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(["member"]);
-    const process = vi.spyOn(plugin, "processBatch").mockResolvedValue([{ pk: "member", firstName: "Fixture" }]);
+    // Captured during the call: Generate releases the evidence before final validation.
+    let excludedIds: unknown;
+    const process = vi.spyOn(plugin, "processBatch").mockImplementation(async (_keys, ctx) => {
+      excludedIds = new Set(ctx.coverageEvidence?.excludedIds);
+      return [{ pk: "member", firstName: "Fixture" }];
+    });
     state.wizard.data.coverageAcknowledgement = { acknowledgedBy: "fixture-user", acknowledgedAt: "2026-10-01T00:00:00.000Z",
       exclusionDigest: digest, exclusionCount: 1, rule: "exclude-conflicting" };
     try {
       const result = await runGenerate();
       // Every membership reader worked from the one evidence read.
-      expect((process.mock.calls[0][1] as any).coverageEvidence.excludedIds).toEqual(new Set(["cobra", "own"]));
+      expect(process).toHaveBeenCalled();
+      expect(excludedIds).toEqual(new Set(["cobra", "own"]));
       expect(result?.data?.reportMeta).toMatchObject({ recordCount: 1, coverage: {
         rule: "exclude-conflicting", exclusionCount: 1, warningCount: 0, exclusionDigest: digest,
         acknowledgement: { acknowledgedBy: "fixture-user" } } });

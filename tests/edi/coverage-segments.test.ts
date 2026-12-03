@@ -67,6 +67,14 @@ describe("membership EDI classification", () => {
     expect(await evidenceHashRecords(input)).toBe(evidenceHash(input));
     expect(yielded).toBe(true);
   });
+  it("streams the same canonical bytes for every value shape evidence rows can hold", async () => {
+    // Saved fingerprints and acknowledgements depend on these bytes never changing.
+    const wide = { z: "é", a: null, "10": 1, "2": [undefined, () => 1, new Date(0), NaN, -0], É: { y: undefined, x: [[]] },
+      data: { "nested key": "quote \" \\ \u2028", list: [{ b: 1, a: 2 }], empty: {} }, "01": true, "4294967295": "not an index" };
+    const input = { rows: [wide, wide, null, "text", 3], other: Array.from({ length: 3000 }, (_, i) => ({ id: `r-${i}`, n: i })) };
+    expect(await evidenceHashRecords(input)).toBe(evidenceHash(input));
+    expect(await evidenceHashRecords({ lazy: (function* () { yield* input.rows; })() })).toBe(evidenceHash({ lazy: input.rows }));
+  });
   it("uses only the two confirmed Sirius IDs", () => {
     expect(["COBRA", "13226164"].map(isEdiCobra)).toEqual([true, true]);
     expect([null, undefined, "cobra", "cobra-uuid", "100"].map(isEdiCobra)).toEqual([false, false, false, false, false]);

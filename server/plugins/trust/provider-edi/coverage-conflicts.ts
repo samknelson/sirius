@@ -122,23 +122,69 @@ function canonical(v: unknown): unknown {
   return v;
 }
 
-/** Same canonical bytes as evidenceHash, without one large synchronous copy. */
+/** An own key `Object.fromEntries` places first: an array index (0 … 2³²−2). */
+const isArrayIndex = (key: string) => /^(?:0|[1-9]\d*)$/.test(key) && Number(key) < 4294967295;
+
+/**
+ * `JSON.stringify(canonical(value))`, byte for byte, written directly: no
+ * canonical copy of the object, its entry arrays or its re-created objects.
+ * Keys keep canonical's order — localeCompare, with array-index keys first in
+ * numeric order, as the copy made by `Object.fromEntries` would hold them.
+ * Like JSON.stringify, undefined/function members are omitted from objects
+ * and written as null in arrays. Not for values with a `toJSON` member.
+ */
+function canonicalJson(v: unknown): string | undefined {
+  if (Array.isArray(v)) {
+    let out = "[";
+    for (let i = 0; i < v.length; i++) out += `${i ? "," : ""}${canonicalJson(v[i]) ?? "null"}`;
+    return `${out}]`;
+  }
+  if (v && typeof v === "object") {
+    const keys = Object.keys(v).sort((a, b) => a.localeCompare(b));
+    const ordered = keys.some(isArrayIndex)
+      ? [...keys.filter(isArrayIndex).sort((a, b) => Number(a) - Number(b)), ...keys.filter(k => !isArrayIndex(k))]
+      : keys;
+    let out = "{";
+    let first = true;
+    for (const key of ordered) {
+      const value = canonicalJson((v as Record<string, unknown>)[key]);
+      if (value === undefined) continue;
+      out += `${first ? "" : ","}${JSON.stringify(key)}:${value}`;
+      first = false;
+    }
+    return `${out}}`;
+  }
+  return JSON.stringify(v);
+}
+
+/** Hash input buffered to this many characters before one `update`. */
+const HASH_CHUNK = 64 * 1024;
+/**
+ * Same canonical bytes as evidenceHash, without one large synchronous copy.
+ * Rows are serialized one at a time in the order each iterable yields them, so
+ * callers can pass lazy (filtered/mapped) iterables over already-sorted arrays.
+ */
 export async function evidenceHashRecords(records: Record<string, Iterable<unknown>>): Promise<string> {
   const hash = createHash("sha256");
-  hash.update("{");
+  let chunk = "{";
+  const write = (text: string) => {
+    chunk += text;
+    if (chunk.length >= HASH_CHUNK) { hash.update(chunk); chunk = ""; }
+  };
   let first = true;
   for (const key of Object.keys(records).sort()) {
-    hash.update(`${first ? "" : ","}${JSON.stringify(key)}:[`);
+    write(`${first ? "" : ","}${JSON.stringify(key)}:[`);
     first = false;
     let i = 0;
     for (const row of records[key]) {
-      hash.update(`${i ? "," : ""}${JSON.stringify(canonical(row))}`);
+      write(`${i ? "," : ""}${canonicalJson(row)}`);
       if (i % 500 === 0) await new Promise<void>(resolve => setImmediate(resolve));
       i++;
     }
-    hash.update("]");
+    write("]");
   }
-  return hash.update("}").digest("hex");
+  hash.update(`${chunk}}`);
+  return hash.digest("hex");
 }
 
 /** What a generated run was told to leave out. Order-independent. */

@@ -1,5 +1,131 @@
 # Coverage evidence background verification
 
+## Heap safeguard and Generate final validation (2026-12-03)
+
+**Incident.** Carelon Generate refused with `heapBytes 408716360 > 402653184`,
+phase *Fingerprinting evidence*, reference
+`8e4740bf-38c8-4b74-a8cf-dc7cc605f0a9` (an earlier attempt:
+`02e7557e-d31b-4542-a823-d13235142292`). Only the heap dimension tripped; rows,
+evidence bytes, coordinate keys and RSS were within their limits. No server
+logs or deployment memory settings were available to this work, so it is not
+established whether the refusal came from the first evidence read or from the
+final validation read: the phase name did not say, and the deployed V8 heap
+limit is unknown. Both causes below were addressed.
+
+**What the heap dimension measured.** It compared whole-process
+`heapUsed` — including other users' requests and garbage not yet collected —
+with a fixed 384 MiB constant copied from the test harness's heap ceiling.
+Fingerprinting creates many short-lived strings, so a reading could cross that
+line just before a collection would have reclaimed most of it.
+
+**Current safeguard** (`COVERAGE_LIMITS` in
+`server/plugins/trust/provider-edi/coverage-budget.ts`):
+
+- The limit is **75% of this process's own V8 heap ceiling**
+  (`v8.getHeapStatistics().heap_size_limit`), read at runtime, not a constant.
+  Under `--max-old-space-size=384` that is 0.75 × 432 MiB = 324 MiB.
+- A reading above the limit is only noted. At the next cooperative pause the
+  budget runs a **full collection and re-measures**; it refuses only if the
+  memory still in use after collection exceeds the limit. The refusal reports
+  that post-collection value. The log also records the reading before
+  collection, the limit, the heap ceiling and whether a collection was available
+  (if the runtime refuses to provide one, the plain re-measurement decides).
+- A reading confirmed safe is trusted for 2 seconds so collections stay rare,
+  except that any reading at or above 90% of the heap ceiling is re-confirmed at
+  once, so fast growth cannot reach an out-of-memory crash unchecked.
+- The 25% remainder is transient headroom: the young generation, the page of
+  rows being read, and fingerprint/row-generation scratch. Measured below, a
+  whole Generate at 30,000 subscribers peaked about 83 MiB above the idle
+  baseline (live evidence and transient scratch together), within the 108 MiB
+  remainder at a 432 MiB ceiling.
+- RSS (768 MiB), retained records, evidence bytes, coordinate keys and the query
+  deadline are unchanged and still refuse synchronously. Where the process runs
+  without an explicit heap setting, V8's default ceiling is normally larger
+  than 1 GiB, so 75% of it exceeds the RSS limit and **RSS remains the binding
+  memory limit** there. No deployment memory or `NODE_OPTIONS` was changed.
+
+**Generate's peak.** Generate now releases the primary-key list, family
+records, saved-row map, the evidence object on the generation context and the
+first read's start dates/excluded ids before the final validation read. Only
+the rule, exclusion and warning lists, fingerprint and exclusion digest are
+kept for the comparison and the saved run summary. The final validation keeps
+only its fingerprint. The final fingerprint check still runs on every
+Generate and still rejects changed evidence.
+
+**Fingerprinting.** `evidenceHashRecords` now writes canonical JSON directly
+into the hash in 64 KiB chunks instead of building a canonical copy of every
+record; filtered and mapped inputs stream from arrays sorted in place instead
+of extra full copies. The hashed bytes are **identical** to before (same key
+order, including integer-like keys, and the same `JSON.stringify` handling of
+undefined, functions, dates and non-finite numbers), so existing reviews and
+acknowledgements remain valid; no fingerprint version change was needed. A unit
+test compares it with the original `evidenceHash` across those shapes.
+
+**Pass attribution.** Each evidence read is tagged `coverage-check`,
+`first-read` or `final-validation`. Every `EDI coverage resources` log line
+and refusal diagnostic carries `evidencePass`, and a final-validation refusal's
+phase reads `Final evidence validation: <phase>` in the message as well.
+
+### Local measurement (isolated PostgreSQL, 384 MiB heap ceiling)
+
+Opt-in fixture `tests/edi/generate-heap-postgres.test.ts` (replaces the removed
+`coverage-ingestion-postgres` fixture) runs the real Generate step — first
+read, Carelon file rows, final validation — on fictional people: N subscribers
+with Carelon and medical coverage, every third with a covered spouse.
+
+```
+EDI_GENERATE_HEAP_PG=1 EDI_GENERATE_HEAP_PEOPLE=30000 NODE_OPTIONS=--max-old-space-size=384 \
+  npx vitest run -c vitest.wizard-isolated.config.ts tests/edi/generate-heap-postgres.test.ts
+```
+
+30,000 subscribers (40,000 Carelon rows, 30,000 medical rows; heap ceiling
+432 MiB, idle baseline about 73 MiB after collection):
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Live heap at the start of final validation (after full collection) | 98.0 MiB | 74.7 MiB |
+| Peak used heap during final validation | 164.5 MiB | 129.7 MiB |
+| Peak RSS during final validation | 255.7 MiB | 232.8 MiB |
+| Peak used heap, whole Generate | 164.5 MiB | 156.5 MiB |
+| Peak RSS, whole Generate | 255.7 MiB | 250.1 MiB |
+
+Before, the whole run's heap peak *was* the final validation, stacked on the
+first pass's retained ~25 MiB; after, final validation starts at the idle
+baseline and the whole-run peak moves to row generation. Peaks are sampled at
+progress reports and a 5 ms timer, so they are lower bounds. The isolated
+fixture's rows are narrower than production records and the process holds no
+other users' work, so these numbers do not predict the serving process's
+absolute heap; they show the change in Generate's own footprint.
+
+The same fixture (default 3,000 subscribers) also proves:
+
+- **Changed evidence is still rejected:** a coverage record changed after the
+  file rows are built fails with "Coverage evidence changed during generation"
+  and no report metadata.
+- **Really oversized runs are still refused:** live, uncollectable memory held
+  past 75% of the ceiling during fingerprinting is refused after one
+  confirmation (peak 352 MiB used heap, well short of the 432 MiB ceiling), in
+  the first read and in final validation, with `evidencePass` logged, the
+  dimension, post-collection value, limit, phase and reference in the message,
+  and no report metadata; a first-read refusal leaves no file rows.
+
+Existing EDI coverage, segment, termination-output, deliver-export, help and
+wizard progress tests pass; `coverage-starts-postgres` (opt-in) passes.
+
+### Recovery from a heap refusal
+
+Do not repeatedly retry an unchanged run. An administrator should find the
+reference in the server console's `EDI coverage resources` entries, check
+`evidencePass`, `heapBeforeCollection`, the post-collection value,
+`heapSizeLimit` and `peakHeapUsed`, and whether other heavy work was running.
+If the process's heap ceiling is too small for the population, raising it is a
+deployment decision requiring approval; this change does not make it.
+
+**Staging confirmation remains open.** After merge, an authorized operator
+should run Generate once on the affected Carelon configuration on bao-stg and
+record the run's `heapSizeLimit`, peak, any `heap-confirmation` entries and the
+final-validation result.
+
 ## Spill-backed historical families (2026-11-18)
 
 The later supplied scan `f1a586e2-2b6a-455e-acda-102c54c46f04`
@@ -43,7 +169,9 @@ the Node 20 workspace, not in the affected deployed image.
   files for the next acquisition. No restart-resume promise is made.
 - The 120-second evidence budget, 10-second query deadline, 125,000 live-record
   ceiling and 64 MiB accounted live-evidence ceiling remain. Whole-process
-  checks also refuse above 768 MiB RSS or 384 MiB used heap. These include
+  checks also refuse above 768 MiB RSS or (historically) 384 MiB used heap;
+  the heap check is now relative to the real heap ceiling — see the 2026-12-03
+  section. These include
   unrelated application allocations; isolated measurements do not prove
   serving-process headroom.
 - Each stored value is limited to 4 MiB, each coordinate to 10,000 candidates,
