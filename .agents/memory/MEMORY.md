@@ -195,3 +195,4 @@
 - [Coverage span direction](coverage-span-direction.md) — maintained denorm spans supersede event-only feed reconstruction for both continuity and endings; Carelon staging is distinct from synthetic proof.
 - [S2 environment data flow](s2-environment-data-flow.md) — S1 sync/migration ECS task writes S2 PROD; bao-stg is only reset from prod, never synced.
 - [EDI family file order](edi-family-file-order.md) — readback orders families subscriber-first; dependents without a subscriber row are held back (QMSCO exempt), never sent alone.
+- [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts is approved; removing evidence or weakening the strict rule is not.

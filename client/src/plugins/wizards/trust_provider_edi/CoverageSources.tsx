@@ -16,8 +16,20 @@ import {
 } from "@shared/edi-coverage-choices";
 import { useCoverageReview } from "./use-coverage-review";
 import { CoverageEntryList, ExclusionDownload, RULE_TEXT, formatWhen } from "./CoverageEntries";
+import { CoverageEntityLink, coverageRecordHref, workerHref } from "./CoverageEntityLink";
 
 function CandidateDetails({ candidate }: { candidate: EdiCoverageCandidate }) {
+  const person = candidate.workerId ? workerHref(candidate.workerId) : undefined;
+  const subscriber = candidate.subscriberWorkerId ? workerHref(candidate.subscriberWorkerId) : undefined;
+  const employer = candidate.employerId ? `/employers/${encodeURIComponent(candidate.employerId)}` : undefined;
+  const benefit = candidate.benefitId ? `/trust-benefits/${encodeURIComponent(candidate.benefitId)}` : undefined;
+  const links: Record<string, string | undefined> = {
+    "Candidate ID": candidate.workerId && candidate.id ? coverageRecordHref(candidate.workerId, candidate.id) : undefined,
+    "Person": person, "Worker ID": person, "Benefit": benefit, "Benefit ID": benefit,
+    "Employer": employer, "Employer ID": employer, "Employer Sirius ID": employer,
+    "Subscriber": subscriber, "Subscriber worker ID": subscriber,
+    "Source relation ID": subscriber ? `${subscriber}/relations` : undefined,
+  };
   const fields: [string, string | number | null][] = [
     ["Candidate ID", candidate.id],
     ["Person", candidate.personLabel], ["Worker ID", candidate.workerId],
@@ -33,7 +45,7 @@ function CandidateDetails({ candidate }: { candidate: EdiCoverageCandidate }) {
   return <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 text-sm md:grid-cols-2">
     {fields.map(([label, value]) => <div key={label} className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-words">{value === null || value === "" ? "None" : value}</dd>
+      <dd className="break-words"><CoverageEntityLink href={value == null || value === "" ? undefined : links[label]}>{value == null || value === "" ? "None" : value}</CoverageEntityLink></dd>
     </div>)}
   </dl>;
 }
@@ -51,11 +63,15 @@ function Audit({ decision }: { decision: EdiCoverageDecision }) {
 }
 
 function Snapshot({ decision }: { decision: EdiCoverageDecision }) {
+  const selected = decision.candidates.find(candidate => candidate.id === decision.selectedId);
   return <details className="rounded-md border bg-muted/20 p-4">
     <summary className="cursor-pointer break-words text-sm font-medium">{decision.key}</summary>
     <div className="mt-4 space-y-3">
       <Audit decision={decision} />
-      <p className="break-all text-xs text-muted-foreground">Selected candidate ID: {decision.selectedId}</p>
+      <p className="break-all text-xs text-muted-foreground">Selected candidate ID: <CoverageEntityLink
+        href={selected?.workerId
+          ? coverageRecordHref(selected.workerId, decision.selectedId)
+          : undefined}>{decision.selectedId}</CoverageEntityLink></p>
       {decision.candidates.map(candidate => <div key={candidate.id} className="rounded-md border p-3">
         <Badge variant={candidate.id === decision.selectedId ? "secondary" : "outline"}>
           {candidate.id === decision.selectedId ? "Source chosen at the time" : "Source not chosen"}
@@ -111,6 +127,12 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
   const locked = running || start.isPending || !ready || data?.progress?.run?.status === "in_progress" || statusUnavailable || review.isFetching || review.isError;
   const current = ready && review.data?.applicable ? review.data : null;
   const reasons = Object.entries(current?.byReason ?? {}) as [EdiCoverageEntryReason, number][];
+  const historicalEntries = current?.warnings.filter(entry => entry.reason === "in-run-conflict") ?? [];
+  const warnings = current?.warnings.filter(entry => entry.reason !== "in-run-conflict") ?? [];
+  // Full saved reason counts, not the shortened screen list, own the totals.
+  const historicalCount = current?.byReason?.["in-run-conflict"] ?? historicalEntries.length;
+  const warningCount = Math.max(0, (current?.warningCount ?? 0) - historicalCount);
+  const prominentReasons = reasons.filter(([reason]) => reason !== "in-run-conflict");
   return <div className="space-y-5">
     <Card>
       <CardHeader>
@@ -166,12 +188,12 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
             {current.exclusionCount
               ? `${current.exclusionCount} coverage record group${current.exclusionCount === 1 ? " is" : "s are"} left out of this file.`
               : "No coverage is left out of this file. You can continue to Generate."}
-            {!!current.warningCount && ` ${current.warningCount} warning${current.warningCount === 1 ? "" : "s"} to review (not excluded).`}
+            {!!warningCount && ` ${warningCount} warning${warningCount === 1 ? "" : "s"} to review (not excluded).`}
             {current.population != null && ` Checked ${current.population} ${current.population === 1 ? "person" : "people"}`}
             {current.checkedAt && <> on <time dateTime={current.checkedAt}>{formatWhen(current.checkedAt)}</time>.</>}
           </p>
-          {!!reasons.length && <ul className="flex flex-wrap gap-2">
-            {reasons.map(([reason, count]) => <li key={reason}><Badge variant="outline">{EDI_COVERAGE_REASONS[reason].label}: {count}</Badge></li>)}
+          {!!prominentReasons.length && <ul className="flex flex-wrap gap-2">
+            {prominentReasons.map(([reason, count]) => <li key={reason}><Badge variant="outline">{EDI_COVERAGE_REASONS[reason].label}: {count}</Badge></li>)}
           </ul>}
           {(!!current.exclusionCount || !!current.warningCount) && <ExclusionDownload wizardId={wizardId} stepId="coverage" />}
           {!!current.exclusionCount && <Acknowledgement key={current.exclusionDigest} review={current}
@@ -179,14 +201,29 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
         </div>}
       </CardContent>
     </Card>
-    {current && (!!current.exclusionCount || !!current.warningCount) && <Card>
+    {current && (!!current.exclusionCount || !!warningCount) && <Card>
       <CardContent className="space-y-8 pt-6">
         <CoverageEntryList title="Excluded from this file" entries={current.exclusions} total={current.exclusionCount ?? 0}
-          empty="Nothing is excluded." />
-        <CoverageEntryList title="Warnings (not excluded)" entries={current.warnings} total={current.warningCount ?? 0}
-          empty="No warnings." />
+          empty="Nothing is excluded." entityLinks />
+        {!!warningCount && <CoverageEntryList title="Warnings (not excluded)" entries={warnings} total={warningCount}
+          empty="No warnings." entityLinks />}
       </CardContent>
     </Card>}
+    {current && historicalCount > 0 && <details key={current.fingerprint} className="rounded-md border p-4" data-testid="historical-conflicts">
+      <summary className="cursor-pointer rounded-sm text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        Historical conflicts — no effect on this file ({historicalCount})
+      </summary>
+      <div className="mt-4 space-y-4">
+        <p className="text-sm text-muted-foreground">
+          These earlier competing records are within uninterrupted coverage, not a generation job.
+          Matching-class evidence preserves the start date and the member stays in this file under the exclusion rule.
+          Membership and start dates are unchanged. No acknowledgement is needed for these notices.
+          The stricter conflict rule can still refuse historical conflicts.
+        </p>
+        <CoverageEntryList title="Historical conflict details" entries={historicalEntries} total={historicalCount}
+          empty="No historical conflicts." entityLinks />
+      </div>
+    </details>}
     {current?.generated && <Card>
       <CardHeader><CardTitle className="text-base">Generated file</CardTitle>
         <CardDescription>

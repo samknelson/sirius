@@ -12,6 +12,7 @@ import {
   type EdiCoverageRule, type EdiCoverageRunSummary,
 } from "@shared/edi-coverage-choices";
 import { downloadStepExport } from "./use-coverage-review";
+import { CoverageEntityLink, coverageRecordHref, workerHref } from "./CoverageEntityLink";
 
 const PAGE = 25;
 
@@ -28,19 +29,26 @@ export function formatWhen(value?: string) {
 /** A feed run's entry, or a conflict listed outside any run (no kind, no reason). */
 type Listed = EdiCoverageConflict & Partial<Pick<EdiCoverageEntry, "kind" | "reason">>;
 
-function Entry({ entry, personHref }: { entry: Listed; personHref?: (workerId: string) => string }) {
+function Entry({ entry, personHref, entityLinks = false }: {
+  entry: Listed; personHref?: (workerId: string) => string; entityLinks?: boolean;
+}) {
   const reason = entry.reason && EDI_COVERAGE_REASONS[entry.reason];
+  const person = entityLinks && entry.workerId ? workerHref(entry.workerId) : personHref?.(entry.workerId);
+  const benefit = entityLinks && entry.benefitId ? `/trust-benefits/${encodeURIComponent(entry.benefitId)}` : undefined;
   return <li className="rounded-md border p-4" data-testid={`coverage-entry-${entry.workerId}-${entry.benefitId}-${entry.month}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <p className="min-w-0 break-words font-medium">
-        {personHref
-          ? <Link href={personHref(entry.workerId)} className="text-primary hover:underline">{entry.personLabel}</Link>
-          : entry.personLabel} · {entry.benefitLabel} · {entry.month}
+        {person
+          ? <Link href={person} className="rounded-sm text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{entry.personLabel}</Link>
+          : entry.personLabel || "Person not recorded"} · <CoverageEntityLink href={benefit}>{entry.benefitLabel}</CoverageEntityLink> · {entry.month}
       </p>
       {reason && <Badge variant={entry.kind === "exclusion" ? "destructive" : "outline"}>{reason.label}</Badge>}
     </div>
     {reason && <p className="mt-1 text-sm text-muted-foreground">{reason.meaning}</p>}
-    <p className="mt-1 break-all text-xs text-muted-foreground">Person ID {entry.workerId} · Benefit ID {entry.benefitId}</p>
+    <p className="mt-1 break-all text-xs text-muted-foreground">
+      Person ID <CoverageEntityLink href={entityLinks && entry.workerId ? workerHref(entry.workerId) : undefined}>{entry.workerId}</CoverageEntityLink>
+      {" · "}Benefit ID <CoverageEntityLink href={benefit}>{entry.benefitId}</CoverageEntityLink>
+    </p>
     <div className="mt-3 overflow-x-auto">
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead className="text-xs text-muted-foreground">
@@ -53,16 +61,24 @@ function Entry({ entry, personHref }: { entry: Listed; personHref?: (workerId: s
         </thead>
         <tbody>
           {entry.records.map(record => <tr key={record.id} className="border-t align-top">
-            <td className="break-all py-2 pr-4 font-mono text-xs">{record.id}</td>
-            <td className="py-2 pr-4">{record.employerLabel}
+            <td className="break-all py-2 pr-4 font-mono text-xs">
+              <CoverageEntityLink href={entityLinks && entry.workerId && record.id ? coverageRecordHref(entry.workerId, record.id) : undefined}>{record.id}</CoverageEntityLink>
+            </td>
+            <td className="py-2 pr-4"><CoverageEntityLink href={entityLinks && record.employerId ? `/employers/${encodeURIComponent(record.employerId)}` : undefined}>{record.employerLabel}</CoverageEntityLink>
               <span className="block break-all text-xs text-muted-foreground">
-                {record.employerSiriusId ? `Sirius ID ${record.employerSiriusId}` : `ID ${record.employerId}`}
+                <CoverageEntityLink href={entityLinks && record.employerId ? `/employers/${encodeURIComponent(record.employerId)}` : undefined}>
+                  {record.employerSiriusId ? `Sirius ID ${record.employerSiriusId}` : `ID ${record.employerId || "not recorded"}`}
+                </CoverageEntityLink>
               </span>
             </td>
             <td className="py-2 pr-4">{record.sourceRelationId
-              ? <>Dependent of {record.subscriberLabel}
-                <span className="block break-all text-xs text-muted-foreground">Relationship {record.sourceRelationId}</span></>
-              : "Subscriber (own coverage)"}
+              ? <>Dependent of <CoverageEntityLink href={entityLinks && record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberLabel}</CoverageEntityLink>
+                {entityLinks && <span className="block break-all text-xs text-muted-foreground">Subscriber worker ID <CoverageEntityLink href={record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberWorkerId}</CoverageEntityLink></span>}
+                <span className="block break-all text-xs text-muted-foreground">Relationship <CoverageEntityLink href={entityLinks && record.subscriberWorkerId ? `${workerHref(record.subscriberWorkerId)}/relations` : undefined}>{record.sourceRelationId}</CoverageEntityLink></span></>
+              : <>Subscriber (own coverage){entityLinks && <span className="block break-all text-xs text-muted-foreground">
+                <CoverageEntityLink href={record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberLabel}</CoverageEntityLink>
+                {" · Worker ID "}<CoverageEntityLink href={record.subscriberWorkerId ? workerHref(record.subscriberWorkerId) : undefined}>{record.subscriberWorkerId}</CoverageEntityLink>
+              </span>}</>}
             </td>
             <td className="py-2">{record.isCobra ? "COBRA" : "Non-COBRA"}</td>
           </tr>)}
@@ -73,10 +89,12 @@ function Entry({ entry, personHref }: { entry: Listed; personHref?: (workerId: s
 }
 
 /** Paged and filterable, so a long list stays reviewable. */
-export function CoverageEntryList({ title, entries, total, empty, personHref }: {
+export function CoverageEntryList({ title, entries, total, empty, personHref, entityLinks = false }: {
   title: string; entries: Listed[]; total: number; empty: string;
   /** When given, each person's name links there. */
   personHref?: (workerId: string) => string;
+  /** Opt in only on Coverage sources; preserve the report's existing navigation. */
+  entityLinks?: boolean;
 }) {
   const [reason, setReason] = useState<EdiCoverageEntryReason | "">("");
   const [search, setSearch] = useState("");
@@ -101,7 +119,7 @@ export function CoverageEntryList({ title, entries, total, empty, personHref }: 
     {entries.length > PAGE && <div className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
         <Label htmlFor={`${id}-search`}>Find a person, month or record ID</Label>
-        <Input id={`${id}-search`} value={search} className="w-72"
+        <Input id={`${id}-search`} value={search} className="w-72 max-w-full"
           onChange={event => { setSearch(event.target.value); setPage(0); }} />
       </div>
       {reasons.length > 1 && <div className="space-y-1">
@@ -116,7 +134,7 @@ export function CoverageEntryList({ title, entries, total, empty, personHref }: 
     {!!entries.length && !filtered.length && <p className="text-sm text-muted-foreground">No entries match this filter.</p>}
     <ul className="space-y-3">
       {filtered.slice(current * PAGE, current * PAGE + PAGE).map(entry =>
-        <Entry key={`${entry.reason ?? ""}|${entry.workerId}|${entry.benefitId}|${entry.month}`} entry={entry} personHref={personHref} />)}
+        <Entry key={`${entry.reason ?? ""}|${entry.workerId}|${entry.benefitId}|${entry.month}`} entry={entry} personHref={personHref} entityLinks={entityLinks} />)}
     </ul>
     {pages > 1 && <div className="flex items-center gap-3 text-sm">
       <Button variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</Button>

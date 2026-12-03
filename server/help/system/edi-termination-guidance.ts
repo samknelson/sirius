@@ -135,6 +135,9 @@ export const ediTerminationGuidance = `
     <li>Review <strong>Excluded from this file</strong> and <strong>Warnings (not excluded)</strong>.
     Each entry names the person, benefit, coverage month, coverage record IDs, employer,
     subscriber or relationship source, COBRA classification and the reason.</li>
+    <li>For earlier conflicts that do not affect this file, expand
+    <strong>Historical conflicts — no effect on this file</strong>. Its count includes
+    all saved historical notices, even when the screen shows only the first entries.</li>
     <li>Select <strong>Download exclusion list</strong> if you need the complete list as a
     CSV file. The file contains personal information; handle it as you handle the carrier file.</li>
     <li>When anything is excluded, tick the confirmation and select
@@ -146,6 +149,22 @@ export const ediTerminationGuidance = `
   <ul>
 ${REASON_ITEMS}
   </ul>
+  <p><strong>Historical conflicts — no effect on this file</strong> is collapsed by
+  default. These notices describe competing records earlier in uninterrupted coverage.
+  A <strong>coverage run</strong> means that uninterrupted coverage period, not a file
+  generation job. Matching-class evidence preserves the coverage start date and the member
+  remains in the file under the exclusion rule. These notices require no acknowledgement;
+  when nothing is excluded, you can continue to Generate. Other warnings and actual
+  exclusions remain outside this section. The stricter conflict rule can still stop a
+  check for historical conflicts; collapsing them does not relax validation.</p>
+  <p>In Coverage sources, person and worker ID links open that person's worker profile.
+  Employer names and displayed IDs open the employer; benefit names and IDs open the
+  benefit. Relationship IDs open the saved subscriber's Relationships tab. Coverage record
+  IDs open the owning worker's <strong>Benefit History</strong>, scroll to the exact record,
+  and highlight its ID. A deleted or missing record shows a not-found message rather than
+  selecting a different record. Missing saved identities are not links. Links can be opened
+  in another tab, retain destination access checks, and do not acknowledge exclusions,
+  change records or generate a file.</p>
   <p>Warnings do not remove anyone from the file. Long lists show the first entries on
   screen with a search box, a reason filter and pages; the download always contains
   every entry. An hours-only file shows <strong>Not applicable</strong> and does not

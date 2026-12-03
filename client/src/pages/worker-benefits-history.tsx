@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { TrustWmb, TrustBenefit, Employer } from "@shared/schema";
 import { WorkerLayout, useWorkerLayout } from "@/components/layouts/WorkerLayout";
@@ -19,7 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 
 interface WorkerBenefit extends TrustWmb {
   benefit: TrustBenefit;
@@ -41,10 +41,16 @@ function WorkerBenefitsContent() {
   const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [selectedBenefitId, setSelectedBenefitId] = useState<string>("");
   const [selectedEmployerId, setSelectedEmployerId] = useState<string>("");
+  const search = useSearch();
+  const targetedRecord = new URLSearchParams(search).get("coverageRecord");
+  const targetRow = useRef<HTMLTableRowElement>(null);
 
   // Fetch worker benefits
-  const { data: benefits = [], isLoading } = useQuery<WorkerBenefit[]>({
-    queryKey: ["/api/workers", worker.id, "benefits"],
+  const { data: benefits = [], isLoading, isError, isFetching } = useQuery<WorkerBenefit[]>({
+    queryKey: ["/api/workers", worker.id, "benefits", ...(targetedRecord ? [{ coverageRecord: targetedRecord }] : [])],
+    // A saved case can outlive its record. Do not confirm an old cached row.
+    staleTime: targetedRecord ? 0 : Infinity,
+    refetchOnMount: targetedRecord ? "always" : true,
     queryFn: async () => {
       const response = await fetch(`/api/workers/${worker.id}/benefits`);
       if (!response.ok) {
@@ -53,6 +59,14 @@ function WorkerBenefitsContent() {
       return response.json();
     },
   });
+  const checkingTarget = !!targetedRecord && isFetching;
+  const targetFound = !!targetedRecord && !checkingTarget && !isError && benefits.some(benefit => benefit.id === targetedRecord);
+  useEffect(() => {
+    if (targetFound) {
+      targetRow.current?.scrollIntoView({ block: "center" });
+      targetRow.current?.focus({ preventScroll: true });
+    }
+  }, [worker.id, targetedRecord, targetFound]);
 
   // Fetch all available benefits
   const { data: allBenefits = [] } = useQuery<TrustBenefit[]>({
@@ -278,7 +292,12 @@ function WorkerBenefitsContent() {
         </div>
       </CardHeader>
       <CardContent>
-        {isLoading ? (
+        {targetedRecord && !isLoading && !checkingTarget && !isError && <p role="status" className="mb-4 break-all rounded-md border p-3 text-sm" data-testid="coverage-record-status">
+          {targetFound ? "Highlighted coverage record: " : "Coverage record not found for this worker: "}
+          <span className="font-mono">{targetedRecord}</span>
+          {!targetFound && ". It may have been deleted or no longer belongs to this worker. No other record has been selected."}
+        </p>}
+        {isError ? <p role="alert" className="py-4 text-destructive">Could not load Benefit History. The requested coverage record could not be checked. Reload to try again.</p> : isLoading || checkingTarget ? (
           <div className="text-center py-8 text-muted-foreground">Loading benefits...</div>
         ) : benefits.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground" data-testid="text-no-benefits">
@@ -298,11 +317,17 @@ function WorkerBenefitsContent() {
             </TableHeader>
             <TableBody>
               {benefits.map((benefit) => (
-                <TableRow key={benefit.id} data-testid={`row-benefit-${benefit.id}`}>
+                <TableRow key={benefit.id} data-testid={`row-benefit-${benefit.id}`}
+                  ref={benefit.id === targetedRecord ? targetRow : undefined}
+                  tabIndex={benefit.id === targetedRecord ? -1 : undefined}
+                  className={benefit.id === targetedRecord ? "bg-primary/10 ring-2 ring-inset ring-primary focus:outline-none" : undefined}>
                   <TableCell>{benefit.year}</TableCell>
                   <TableCell>{getMonthName(benefit.month)}</TableCell>
                   <TableCell>
                     <Badge variant="outline">{benefit.benefit.name}</Badge>
+                    {benefit.id === targetedRecord && <span className="mt-1 block break-all text-xs font-medium">
+                      Requested coverage record: <span className="font-mono">{benefit.id}</span>
+                    </span>}
                   </TableCell>
                   <TableCell data-testid={`text-benefit-source-${benefit.id}`}>
                     {benefit.sourceRelationId ? (
