@@ -305,6 +305,12 @@ doesn't match. It must never point at production.
   `contacts.data`/`contacts.language` schema addition that doesn't exist yet —
   duplicate emails currently live only in the run report.
 
+- `load-worker-merges.ts` — S1 merge follow (Part C): replays S1 merge-wizard
+  logs and the one-time `data/manual-worker-merges.csv` through the S2 worker
+  merge engine, oldest first, right after contacts-workers. Report-only until
+  the sync profile setting `workerMerges.live` is true. Status per merge in
+  `s1_staging.worker_merge_replays`.
+
   **Diagnosing a missing worker-loader result:** the reported production-profile
   aggregate showed exit 1 after 59.4 seconds with no result envelope, not a
   child exception. Child output is inherited by the sync process and is not
