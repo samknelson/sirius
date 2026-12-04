@@ -558,6 +558,32 @@ export async function stagedRecordMetadata(
 }
 
 /**
+ * The staged payload values of a few fields (the daily watched-field check).
+ * A field absent from a payload is absent from the returned object.
+ */
+export async function stagedFieldValues(
+  bundle: string,
+  nids: number[],
+  fieldNames: string[],
+): Promise<Map<number, Record<string, unknown>>> {
+  if (nids.length === 0 || fieldNames.length === 0) return new Map();
+  const res = await db.execute(sql`
+    SELECT nid, COALESCE((
+      SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(fields) e
+       WHERE e.key IN (${sql.join(fieldNames.map((f) => sql`${f}`), sql`, `)})
+    ), '{}'::jsonb) AS watched
+      FROM s1_staging.records
+     WHERE bundle = ${bundle}
+       AND nid IN (${sql.join(nids.map((nid) => sql`${nid}`), sql`, `)})
+  `);
+  const rows = (res as unknown as { rows: Array<{ nid: number | string; watched: unknown }> }).rows;
+  return new Map(rows.map((row) => {
+    const watched = typeof row.watched === "string" ? JSON.parse(row.watched) : row.watched;
+    return [Number(row.nid), (watched ?? {}) as Record<string, unknown>];
+  }));
+}
+
+/**
  * Mark every identity observed by the daily source key scan as present in this
  * staging generation. The caller must only run stale cleanup after every batch
  * has completed, so a failed/incomplete scan can never masquerade as deletes.

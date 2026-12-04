@@ -1564,6 +1564,81 @@ npx tsx scripts/s1-migration/repair-hour-links.ts --wet    # rerun: linked=0, ad
   `--skip-duplicates` to link only. Aggregate-only output — no worker
   names/nids/amounts printed.
 
+**S1 statement month, "Defer to S2" and category (rulings R1–R4, 2026-12-04).**
+S1 payments carry `field_sirius_statement_month`, `field_sirius_statement_defer`
+and `field_sirius_payment_category` (the category lives only on payments and
+AR rows of "Health Fund - Employee Contributions"). The read rules live in ONE
+module, `lib/s1-payment-fields.ts`, shared by T19, T18 and balance parity:
+
+- *Statement month*: valid only when the first 7 characters are `YYYY-MM`
+  (year 1900–2200, month 01–12). Taken by substring — never parsed as an
+  instant, never zone-shifted. A present-but-invalid month is finding
+  `statement_month_invalid` (counted, not rejected).
+- *Deferred*: flag `Yes` AND no valid month (the month wins over the flag).
+- *Category read rule*: an AR row's own `ledger_json.category` stamp, else the
+  referenced payment's category, else uncategorized. Unparseable
+  `ledger_json` → no stamp + finding `ledger_json_unparsed`.
+- *Account*: an AR row referencing a payment always sits on that payment's
+  account (payment category wins); a disagreeing stamp is finding
+  `category_conflict` (ledger_id only). Unknown category values stay on
+  Employee Contributions (`category_unknown`).
+- **R1**: only `statement_ymd` follows the payment's valid month. T19 never
+  changes `date_received`/`date_cleared`/creation time; T18 never changes
+  `ledger.date`. Both verify this.
+
+T19 writes `details.s1StatementMonth` / `s1StatementDefer` / `s1Category`
+(LOGIC_VERSION 3). T18 writes `data.s1StatementMonthSource`
+(`payment`|`ts`), `s1StatementDefer`, `s1Category` and folds the referenced
+payment's month/defer/category into its fingerprint (LOGIC_VERSION 4); a
+re-evaluated mapped row whose desired content already matches is NOT
+rewritten (`detail.skippedEqual`). `--dry-run` reports
+`statementMonthMoves` (worker / employer / other EAs) and
+`categoryAccountMoves` per category before anything is written.
+
+*Category accounts setting* — migration env var `S1_CATEGORY_ACCOUNTS`
+(registered, in-app overridable), JSON mapping every category to an S2
+ledger account **id or sirius_id** (never a name):
+
+```
+{"cobra":"<id|sirius_id>","domestic_partnership":"…","ee_hours_purchase":"…",
+ "ee_contribution":"…","s1AccountNid":<optional S1 account nid>}
+```
+
+Preflight runs on EVERY T19/T18/parity run (dry runs included) before any
+write and stops with a clear error when: the setting is unset/invalid, a
+mapped account is missing, inactive or not USD, a mapping disagrees with what
+S2 itself bills that category to (`resolveCobraAccountId`,
+`resolveDpAccountId`, the enabled `sitespecific-bao-echp` config account), a
+plugin resolves to no account or to more than one, or the S1 category account
+cannot be identified (derived as the one staged S1 account that maps to the
+ee_contribution account unless `s1AccountNid` is set). There is no fallback to
+Employee Contributions for categorized rows.
+
+*Drift guard*: a category move is auto-approved (and counted) only when the
+payer is unchanged, the S1 account is the category account, and the new S2
+account is exactly the mapped target for the row's category. Every other
+account/payer change still needs `--approve-financial-links`.
+
+*Balance parity* attributes S1 category-account rows/payments to their
+category's S2 account, reports `perCategory` (AR and payments, cents-exact),
+and checks `categoryAccountTotal`: the four S2 accounts together equal the S1
+account total, with nothing outside them.
+
+*Watched-field staging*: the daily incremental stage re-reads the watched
+fields (`sirius_payment`: the three above) for each identity-scan range and
+refreshes a staged payload whenever a value differs, including a field being
+added or removed — S1 edits to these fields do not change the node's scalar
+watermark. Counts appear as `watchedFieldRefreshes` per bundle.
+
+*One-time payload rebuild*: `npx tsx scripts/s1-migration/stage.ts --mode daily
+--refresh-payloads sirius_payment` re-extracts every staged `sirius_payment`
+payload once (use after first deploying this change, so already-staged
+payments gain the new fields). Daily-only; the bundle must be in the run's
+targets. Never use final-freeze for this.
+
+The four findings are registered in `sync-config.ts` and allowed in both
+daily profiles; final-freeze blocks on them.
+
 **Standard result envelope.** Converted loaders emit (stdout JSON, plus a
 file when `S1_RESULT_JSON_PATH` is set — for orchestration):
 

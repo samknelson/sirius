@@ -44,6 +44,12 @@ export const KNOWN_FINDING_KINDS = [
   // status after S2 work started on it (handoff rule, 2026-12-03 ruling). The
   // loader refreshes only provenance; staff reconcile the S2 record by hand.
   "s2_owned_source_changed",
+  // S1 statement month / category (R1–R4): counted per row by T19/T18, never
+  // rejected. Daily surfaces them for triage; final-freeze blocks on them.
+  "statement_month_invalid", // payment month present but not a valid YYYY-MM
+  "category_unknown", // category outside the four known values → stays on EE Contributions
+  "category_conflict", // AR stamp disagrees with its referenced payment's category
+  "ledger_json_unparsed", // AR ledger_json not parseable → no stamp
 ] as const;
 export type FindingKind = (typeof KNOWN_FINDING_KINDS)[number];
 
@@ -242,9 +248,9 @@ export const FLEET: FleetStep[] = [
     id: "payments",
     script: "load-payments.ts",
     loader: "t19-payments",
-    logicVersion: 2,
+    logicVersion: 3,
     supportsForceReconcile: true,
-    supportsAllowFindings: false,
+    supportsAllowFindings: true,
     supportsAllowRejects: true,
   },
   {
@@ -261,9 +267,9 @@ export const FLEET: FleetStep[] = [
     id: "ledger",
     script: "load-ledger.ts",
     loader: "t18-ledger",
-    logicVersion: 3,
+    logicVersion: 4,
     supportsForceReconcile: true,
-    supportsAllowFindings: false,
+    supportsAllowFindings: true,
     supportsAllowRejects: true,
   },
   {
@@ -441,6 +447,11 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "source_worker_missing",
       "pending_retention",
       "s2_owned_source_changed",
+      // R1–R4 (Mitchell, 2026-12-04): counted, surfaced for triage, never rejected.
+      "statement_month_invalid",
+      "category_unknown",
+      "category_conflict",
+      "ledger_json_unparsed",
     ],
     steps: {
       files: {},
@@ -541,6 +552,11 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "source_worker_missing",
       "pending_retention",
       "s2_owned_source_changed",
+      // R1–R4 (Mitchell, 2026-12-04): counted, surfaced for triage, never rejected.
+      "statement_month_invalid",
+      "category_unknown",
+      "category_conflict",
+      "ledger_json_unparsed",
     ],
     steps: {
       "seed-trust-config": {},

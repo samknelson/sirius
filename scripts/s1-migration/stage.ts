@@ -6,6 +6,7 @@
  *   npx tsx scripts/s1-migration/stage.ts --mode final-freeze
  *   npx tsx scripts/s1-migration/stage.ts --mode daily --bundles sirius_worker,sirius_contact
  *   npx tsx scripts/s1-migration/stage.ts --mode daily --skip-terms --batch 1000
+ *   npx tsx scripts/s1-migration/stage.ts --mode daily --refresh-payloads sirius_payment   (one-time payload rebuild)
  *
  * Output is AGGREGATES ONLY (counts, durations, anomaly tallies) — never row
  * values; the production run happens inside the HIPAA boundary and this
@@ -28,6 +29,7 @@ import {
   makeProgressLogger,
   type BundleExtractReport,
   type IncrementalBundleHooks,
+  readFieldValuesForNodes,
 } from "./lib/extract";
 import {
   ensureStagingSchema,
@@ -57,6 +59,7 @@ import {
   type RawUserTable,
   nulSanitizedCount,
   stagedRecordMetadata,
+  stagedFieldValues,
   markStagedRecordsSeen,
   recordRangeEvidence,
   listRangeEvidence,
@@ -65,7 +68,7 @@ import {
   reconcileVerifiedRange,
 } from "./lib/staging";
 import { assessCountEvidence, formatShardLogSummary, type CountEvidence, type StageMode } from "./lib/stage-evidence";
-import { shouldRefreshNodePayload } from "./lib/incremental-node";
+import { shouldRefreshNodePayload, watchedFieldsDiffer, watchedFieldsFor } from "./lib/incremental-node";
 import { isValidTimeZone } from "../../shared/utils/timezone";
 import { pool as pgPool } from "../../server/storage/db";
 import type { Pool } from "mysql2/promise";
@@ -129,6 +132,9 @@ interface CliArgs {
   rangeSize: number;
   resumeGeneration: string | null;
   bundleConcurrency: number;
+  /** Daily only: rebuild EVERY payload of these bundles once (one-time
+   * catch-up for payloads staged before newly added fields existed). */
+  refreshPayloads: string[];
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -144,6 +150,7 @@ function parseArgs(argv: string[]): CliArgs {
     bundleConcurrency: 2,
     rangeSize: 50_000,
     resumeGeneration: null,
+    refreshPayloads: [],
   };
   for (let i = 0; i < argv.length; i++) {
     switch (argv[i]) {
@@ -188,6 +195,10 @@ function parseArgs(argv: string[]): CliArgs {
       case "--resume-generation":
         args.resumeGeneration = String(argv[++i] ?? "");
         if (!args.resumeGeneration) throw new Error("--resume-generation requires a generation id");
+        break;
+      case "--refresh-payloads":
+        args.refreshPayloads = String(argv[++i] ?? "").split(",").map((b) => b.trim()).filter(Boolean);
+        if (args.refreshPayloads.length === 0) throw new Error("--refresh-payloads requires a bundle list (e.g. sirius_payment)");
         break;
       default:
         throw new Error(`Unknown argument: ${argv[i]}`);
@@ -462,6 +473,7 @@ async function stageNodeBundle(params: {
   generation: string;
   resumeGeneration: string | null;
   observationThroughNid: number;
+  refreshAllPayloads?: boolean;
 }): Promise<{ report: BundleExtractReport; evidence: NamedCountEvidence }> {
   const { s1, bundle, fields, batch, mode, heavyShards, rangeSize, generation } = params;
   const extractionStartedAt = new Date();
@@ -471,6 +483,7 @@ async function stageNodeBundle(params: {
   let identityVerificationAttempts = 0;
   let rangeCleanupPerformed = false;
   const skipRanges = new Set<number>();
+  let watchedFieldRefreshes = 0;
   const completedRangeReports = new Map<number, BundleExtractReport>();
 
   if (mode === "daily") {
@@ -522,12 +535,32 @@ async function stageNodeBundle(params: {
       rangeCleanupPerformed = true;
     }
     watermark = await stagingNow();
+    const watchedNames = watchedFieldsFor(bundle);
+    const watchedInstances = fields.filter((f) => watchedNames.includes(f.fieldName));
     const incrementalHooks: IncrementalBundleHooks = {
       selectPayloadIds: async (nodes) => {
-        const prior = await stagedRecordMetadata(bundle, nodes.map((node) => node.nid));
+        const nids = nodes.map((node) => node.nid);
+        const prior = await stagedRecordMetadata(bundle, nids);
         const selected = new Set<number>();
         for (const node of nodes) {
-          if (shouldRefreshNodePayload(node, prior.get(node.nid))) selected.add(node.nid);
+          if (params.refreshAllPayloads || shouldRefreshNodePayload(node, prior.get(node.nid))) selected.add(node.nid);
+        }
+        // Watched fields: compare current source values with the staged
+        // payload for nodes the scalar check would otherwise skip. The names
+        // (not just catalog instances) are compared, so a watched field that
+        // left the catalog still removes its stale staged value.
+        const unselected = nids.filter((nid) => !selected.has(nid) && prior.has(nid));
+        if (watchedNames.length > 0 && unselected.length > 0) {
+          const [current, staged] = await Promise.all([
+            readFieldValuesForNodes(s1, bundle, watchedInstances, unselected),
+            stagedFieldValues(bundle, unselected, [...watchedNames]),
+          ]);
+          for (const nid of unselected) {
+            if (watchedFieldsDiffer(watchedNames, current.get(nid), staged.get(nid))) {
+              selected.add(nid);
+              watchedFieldRefreshes++;
+            }
+          }
         }
         await markStagedRecordsSeen(bundle, nodes.map((node) => node.nid), watermark);
         return selected;
@@ -569,6 +602,7 @@ async function stageNodeBundle(params: {
       planned.length, params.observationThroughNid,
     );
     identityVerified = true;
+    if (watchedFieldsFor(bundle).length > 0) report.watchedFieldRefreshes = watchedFieldRefreshes;
   } else {
     report = await extractBundle(s1, bundle, fields, batch, upsertRecords);
   }
@@ -612,6 +646,7 @@ async function stageNodeBundle(params: {
     .map(([field, rows]) => `${field}=${rows}`)
     .join(" ");
   if (fieldSummary) console.log(`  field rows: ${fieldSummary}`);
+  if (report.watchedFieldRefreshes != null) console.log(`  watchedFieldRefreshes=${report.watchedFieldRefreshes}`);
   logAnomalies(report.anomalies);
   return { report, evidence };
 }
@@ -621,6 +656,9 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.mode === "final-freeze" && args.resumeGeneration) {
     throw new Error("--resume-generation is daily-only; final-freeze always performs a new exact whole-source extraction");
+  }
+  if (args.refreshPayloads.length > 0 && args.mode !== "daily") {
+    throw new Error("--refresh-payloads is daily-only (use it with --mode daily; final-freeze is not the one-time payload rebuild)");
   }
   const generation = args.resumeGeneration ?? `daily-${Date.now()}-${process.pid}`;
   if (args.mode === "daily") console.log(`[stage] generation=${generation}`);
@@ -673,6 +711,11 @@ async function main() {
     console.log(
       `${s.bundle}: DOCUMENTED SKIP reason=${s.reason} s1=${s.s1NodeCount} (ruled DROP — see docs/n3-employer-payperiod-drop.md)`,
     );
+  }
+
+  const refreshMissing = args.refreshPayloads.filter((b) => !targets.includes(b));
+  if (refreshMissing.length > 0) {
+    throw new Error(`--refresh-payloads bundle(s) not in this run's targets: ${refreshMissing.join(", ")}`);
   }
 
   let generationPlans = args.resumeGeneration
@@ -773,6 +816,7 @@ async function main() {
       generation,
       resumeGeneration: args.resumeGeneration,
       observationThroughNid: generationPlans?.find((plan) => plan.bundle === bundle)?.maxNid ?? args.rangeSize,
+      refreshAllPayloads: args.refreshPayloads.includes(bundle),
     });
   const bundleResults: Array<{ report: BundleExtractReport; evidence: NamedCountEvidence }> = [];
   if (args.mode === "daily") {
@@ -858,6 +902,9 @@ async function main() {
 
   await recordRun(startedAt, args as unknown as Record<string, unknown>, {
     reports,
+    watchedFieldRefreshes: Object.fromEntries(
+      reports.filter((r) => r.watchedFieldRefreshes != null).map((r) => [r.bundle, r.watchedFieldRefreshes]),
+    ),
     mismatches,
     acceptedLiveDrifts,
     countEvidence,
@@ -882,6 +929,9 @@ async function main() {
         acceptedLiveDrifts,
         countEvidence,
         bundles: reports.length,
+        watchedFieldRefreshes: Object.fromEntries(
+          reports.filter((r) => r.watchedFieldRefreshes != null).map((r) => [r.bundle, r.watchedFieldRefreshes]),
+        ),
         nulSanitizedValues: nulSanitizedCount(),
         rawLedgerStaged: rawLedgerReport?.staged ?? null,
         rawUserTables: rawUserReports?.length ?? null,

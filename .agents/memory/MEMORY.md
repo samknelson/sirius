@@ -93,7 +93,7 @@
 - Merges/migrations — [upstream playbook](upstream-merge-playbook.md) (renumber above fork counter; [looped assertions](loop-assertion-hides-later-failures.md)) + [version collisions](migration-version-collision.md) are silently skipped.
 - [Entity-files adapter fork extension](entity-files-adapter-fork-extension.md) — BAO DC/case documents retain adapter-backed lifecycle semantics while upstream uses shared entity_files.
 - [Notifier postal templates](notifier-postal-template-channel.md) — postal is a first-class token-template channel; preserve its HTML letter wrapping when adopting shared delivery shaping.
-- S1 — [loader mechanics](s1-loader-run-order.md), [SID authority](s1-sirius-id-authority.md), [monthly corrections](bao-monthly-corrections.md) (own type; status reads monthly only).
+- S1 — [loader mechanics](s1-loader-run-order.md), [SID authority](s1-sirius-id-authority.md), [monthly corrections](bao-monthly-corrections.md), [category routing](s1-category-routing.md) (payment category wins; preflight fails closed).
 - [Migrated S1 uploads](s1-migrated-uploads.md) — runnable, undeletable, Process-gated until cutover; loaders own them only until S2 starts (handoff rule).
 - [Address parsing evidence](address-parsing-evidence.md) — comma count does not prove a second line; separate state/ZIP segments and building-only vendor answers need independent locality evidence.
 - [EDLS schedule answer authority](edls-schedule-answer-authority.md) — an AAT bearer link intentionally authorizes its worker’s final EDLS accept/decline response; legacy schedule links remain read-only.

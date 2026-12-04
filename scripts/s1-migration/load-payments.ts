@@ -84,7 +84,10 @@ import { sameFinancialCoordinate } from "./lib/financial-identity-plan";
 import { acquireMigrationSeedLock } from "./lib/migration-lock";
 import { inventoryFinancialLinks, publicFinancialInventory } from "./lib/financial-link-inventory";
 import { authorizeFinancialSyncLinks, isApprovedFinancialRebind } from "./lib/financial-sync-approval";
+import { readPaymentStatementFields } from "./lib/s1-payment-fields";
+import { preflightCategoryAccounts, targetAccountForCategory, isQualifyingCategoryMove } from "./lib/category-accounts";
 import {
+  type SyncFinding,
   classifyRow,
   parseForceReconcile,
   parseAllowedFindings,
@@ -98,7 +101,7 @@ import {
 const LOADER = "t19-payments";
 const BUNDLE = "sirius_payment";
 const ENTITY = "payment";
-const LOGIC_VERSION = 2; // Exact source contact → worker identity, including unchanged targets.
+const LOGIC_VERSION = 3; // S1 statement month / defer / category in details + category account routing (R1/R2).
 const DRY_RUN = process.argv.includes("--dry-run");
 const FORCE_RECONCILE = parseForceReconcile();
 const ALLOWED_FINDINGS = parseAllowedFindings();
@@ -146,6 +149,11 @@ async function main() {
   // heartbeat: aggregates only (counts/elapsed/rate — never row contents)
   const progress = makeProgressLogger(LOADER, detail.staged as number);
   progress.phase("pre-scan");
+
+  // ---- category account preflight (R2) — before ANY write, dry runs too.
+  // Reads the S1→S2 account map without creating anything.
+  const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(LOADER, true)).map);
+  detail.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
 
   // ---- accounts (T18a shared policy: id_map → adopt by name → create) ----
   const accounts = await ensureLedgerAccounts(LOADER, DRY_RUN);
@@ -198,6 +206,11 @@ async function main() {
   let verifyFailures = 0;
   let fingerprintsAdvanced = 0;
   const verifySamples: Array<Record<string, unknown>> = [];
+  const findings: SyncFinding[] = [];
+  const statementMonths = { withMonth: 0, deferred: 0, neither: 0, invalid: 0 };
+  const byCategory: Record<string, number> = {};
+  const unknownCategoryValues: Record<string, number> = {};
+  const categoryAccountMoves: Record<string, number> = {};
   const perStatus: Record<string, number> = {};
   const eaCache = new Map<string, string>();
   let pages = 0;
@@ -244,6 +257,10 @@ async function main() {
       status: S2PaymentStatus;
       allocated: boolean;
       ledgerEaId: string;
+      details: { s1StatementMonth?: string; s1StatementDefer?: true; s1Category?: string };
+      dateCreated: Date;
+      dateReceived: Date | null;
+      dateCleared: Date | null;
     }> = [];
     // fingerprints advanced after the page verify, minus failed rows
     const pendingAdvance: Array<{ s1Id: number; fingerprint: string | null }> = [];
@@ -294,11 +311,18 @@ async function main() {
       rejects.add("account_ref_missing", { nid }, nid);
       continue;
     }
-    const accountId = accounts.map.get(accountNid);
-    if (!accountId) {
+    const s1AccountId = accounts.map.get(accountNid);
+    if (!s1AccountId) {
       rejects.add("account_unensured", { nid, accountNid, reason: accounts.failed.get(accountNid) ?? "unstaged" }, nid);
       continue;
     }
+    // S1 statement fields (shared read rule) + category account routing (R2):
+    // only payments on the S1 category account move; uncategorized/unknown
+    // stay on Employee Contributions. Dates are never derived from these (R1).
+    const stmt = readPaymentStatementFields(f);
+    const onCategoryAccount = accountNid === routing.s1AccountNid;
+    const route = onCategoryAccount ? targetAccountForCategory(routing, stmt.category) : null;
+    const accountId = route ? route.accountId : s1AccountId;
 
     const payerRefs = financialReferenceNids(f.field_sirius_payer);
     const payerNid = payerRefs.length === 1 ? payerRefs[0] : null;
@@ -336,6 +360,27 @@ async function main() {
     }
 
     perStatus[mapped.status] = (perStatus[mapped.status] ?? 0) + 1;
+    if (stmt.month) statementMonths.withMonth++;
+    else if (stmt.deferred) statementMonths.deferred++;
+    else statementMonths.neither++;
+    if (stmt.monthInvalid) {
+      statementMonths.invalid++;
+      findings.push({ kind: "statement_month_invalid", entity: ENTITY, s1Id: nid });
+    }
+    if (stmt.category) byCategory[stmt.category] = (byCategory[stmt.category] ?? 0) + 1;
+    if (route?.unknown && stmt.category) {
+      unknownCategoryValues[stmt.category] = (unknownCategoryValues[stmt.category] ?? 0) + 1;
+      findings.push({ kind: "category_unknown", entity: ENTITY, s1Id: nid, detail: { category: stmt.category } });
+    }
+    const expectedDetails: { s1StatementMonth?: string; s1StatementDefer?: true; s1Category?: string } = {};
+    if (stmt.month) expectedDetails.s1StatementMonth = stmt.month;
+    if (stmt.deferred) expectedDetails.s1StatementDefer = true;
+    if (stmt.category) expectedDetails.s1Category = stmt.category;
+    const expectedDates = {
+      dateCreated,
+      dateReceived: mapped.setReceived ? dateCreated : null,
+      dateCleared: mapped.setCleared ? dateCreated : null,
+    };
 
     // ---- sync classification ----
     const mapping = paymentMap.get(nid);
@@ -346,16 +391,26 @@ async function main() {
       throw new Error("Payment mapping ownership conflict; review before sync");
     }
     const identityDrift = !!current && !sameFinancialCoordinate(entity, accountId, current);
-    if (current && identityDrift && !isApprovedFinancialRebind(approvedLinks, current.id, current.ledgerEaId, entity, accountId)) {
+    // A category move (same payer, S1 category account, EXACT mapped target
+    // for the current category) is approved by the routing itself; every
+    // other account/payer change still needs the reviewed approval.
+    const categoryMove = !!current && identityDrift && isQualifyingCategoryMove({
+      routing, s1AccountNid: accountNid, category: stmt.category,
+      sameEntity: current.entityType === entity.entityType && current.entityId === entity.entityId,
+      newAccountId: accountId, oldAccountId: current.accountId,
+    });
+    if (current && identityDrift && !categoryMove && !isApprovedFinancialRebind(approvedLinks, current.id, current.ledgerEaId, entity, accountId)) {
       if (!DRY_RUN) throw new Error("Historical financial identity drift: review repair-financial-links dry run before wet sync");
       rejects.add("historical_identity_repair_required", { nid }, nid);
       continue;
     }
+    if (categoryMove && route) categoryAccountMoves[route.bucket] = (categoryAccountMoves[route.bucket] ?? 0) + 1;
 
     if (disposition === "unchanged" && current && !identityDrift) {
       summary.unchanged++;
       expectations.push({ nid, s2Id: current.id, amount, status: mapped.status,
-        allocated: mapped.status === "cleared", ledgerEaId: current.ledgerEaId });
+        allocated: mapped.status === "cleared", ledgerEaId: current.ledgerEaId,
+        details: expectedDetails, ...expectedDates });
       continue;
     }
 
@@ -395,6 +450,7 @@ async function main() {
       const alloc = strOf(f, "field_sirius_ledger_allocated");
       if (alloc) details.s1LedgerAllocated = alloc;
       if (isNegative) details.s1NegativeAmount = true;
+      Object.assign(details, expectedDetails);
 
       const allocated = mapped.status === "cleared";
 
@@ -410,9 +466,7 @@ async function main() {
               paymentType: paymentTypeId!,
               ledgerEaId: eaId!,
               details,
-              dateCreated,
-              dateReceived: mapped.setReceived ? dateCreated : null,
-              dateCleared: mapped.setCleared ? dateCreated : null,
+              ...expectedDates,
             }),
           ),
         );
@@ -423,7 +477,8 @@ async function main() {
           continue;
         }
         summary.updated++;
-        expectations.push({ nid, s2Id: row.id, amount, status: mapped.status, allocated, ledgerEaId: eaId! });
+        expectations.push({ nid, s2Id: row.id, amount, status: mapped.status, allocated, ledgerEaId: eaId!,
+          details: expectedDetails, ...expectedDates });
         pendingAdvance.push({ s1Id: nid, fingerprint: s.contentHash ?? null });
         if (viaProvenance) { /* counted above */ }
         continue;
@@ -438,9 +493,7 @@ async function main() {
             paymentType: paymentTypeId!,
             ledgerEaId: eaId!,
             details,
-            dateCreated,
-            dateReceived: mapped.setReceived ? dateCreated : null,
-            dateCleared: mapped.setCleared ? dateCreated : null,
+            ...expectedDates,
             memo: null,
           }),
         ),
@@ -452,7 +505,8 @@ async function main() {
         logicVersion: LOGIC_VERSION,
       });
       summary.created++;
-      expectations.push({ nid, s2Id: winner, amount, status: mapped.status, allocated, ledgerEaId: row.ledgerEaId });
+      expectations.push({ nid, s2Id: winner, amount, status: mapped.status, allocated, ledgerEaId: row.ledgerEaId,
+        details: expectedDetails, ...expectedDates });
     } catch {
       rejects.add(targetId ? "payment_update_failed" : "payment_create_failed", { nid }, nid);
     }
@@ -476,6 +530,16 @@ async function main() {
           if (row.status !== ex.status) mismatches.push("status");
           if (row.allocated !== ex.allocated) mismatches.push("allocated");
           if (row.ledgerEaId !== ex.ledgerEaId) mismatches.push("ledgerEaId");
+          const d = (row.details ?? {}) as Record<string, unknown>;
+          if ((d.s1StatementMonth ?? undefined) !== ex.details.s1StatementMonth) mismatches.push("s1StatementMonth");
+          if ((d.s1StatementDefer ?? undefined) !== ex.details.s1StatementDefer) mismatches.push("s1StatementDefer");
+          if ((d.s1Category ?? undefined) !== ex.details.s1Category) mismatches.push("s1Category");
+          // R1: the statement month never reaches a date column (creation
+          // time lives in record history, not a ledger_payments column).
+          const sameInstant = (a: unknown, b: Date | null) =>
+            a == null ? b == null : b != null && new Date(a as string | Date).getTime() === b.getTime();
+          if (!sameInstant(row.dateReceived, ex.dateReceived)) mismatches.push("dateReceived");
+          if (!sameInstant(row.dateCleared, ex.dateCleared)) mismatches.push("dateCleared");
         }
         if (mismatches.length > 0) {
           verifyFailures++;
@@ -556,6 +620,10 @@ async function main() {
   detail.payerContactEAs = payerContactEAs;
   detail.staleFingerprintRows = staleFingerprintRows;
   detail.fingerprintsAdvanced = fingerprintsAdvanced;
+  detail.statementMonths = statementMonths;
+  detail.byCategory = byCategory;
+  detail.unknownCategoryValues = unknownCategoryValues;
+  detail.categoryAccountMoves = categoryAccountMoves;
 
   // ---- per-account aggregate parity (loaded s1 payments vs staged) ----
   const loadedAgg = (
@@ -585,7 +653,7 @@ async function main() {
     rejects,
     allowedRejects: ALLOWED_REJECTS,
     verifyFailures,
-    findings: sweep.findings,
+    findings: [...sweep.findings, ...findings],
     allowedFindings: ALLOWED_FINDINGS,
     detail,
   });

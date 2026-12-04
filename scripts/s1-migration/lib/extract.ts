@@ -59,6 +59,9 @@ export interface BundleExtractReport {
   fieldRowCounts: Record<string, number>;
   anomalies: ExtractAnomalies;
   durationMs: number;
+  /** Daily only: payloads rebuilt because a watched field differed while
+   * every node scalar (vid/changed/…) stayed the same. */
+  watchedFieldRefreshes?: number;
 }
 
 function emptyAnomalies(): ExtractAnomalies {
@@ -149,6 +152,27 @@ async function mergeFieldsForBatch(
       }
     }
   }
+}
+
+/**
+ * Read the CURRENT merged payload values of a few fields for a set of nodes,
+ * using exactly the same row preference and shape as full payload staging
+ * (deleted=0, `und` first, then language, then revision_id; cardinality-1
+ * fields collapse to one value). A node with no row for a field has no key.
+ * Used by the daily stage's watched-field check (S1 stub saves via
+ * field_attach_update never move node.changed / node.vid).
+ */
+export async function readFieldValuesForNodes(
+  pool: Pool,
+  bundle: string,
+  fields: S1FieldInstance[],
+  nids: number[],
+): Promise<Map<number, Record<string, unknown>>> {
+  const byEntity = new Map<number, Record<string, unknown>>();
+  for (const nid of nids) byEntity.set(nid, {});
+  if (nids.length === 0 || fields.length === 0) return byEntity;
+  await mergeFieldsForBatch(pool, "node", bundle, fields, nids, byEntity, {}, emptyAnomalies());
+  return byEntity;
 }
 
 export async function extractBundle(

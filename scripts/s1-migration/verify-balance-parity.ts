@@ -67,7 +67,13 @@ import { writeFileSync } from "node:fs";
 import { getEnvironmentVariable } from "./lib/script-env";
 import { db, pool as pgPool } from "../../server/storage/db";
 import { sql } from "drizzle-orm";
-import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, ensureRawLedgerTable } from "./lib/staging";
+import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, ensureRawLedgerTable, stagedFieldValues } from "./lib/staging";
+import { ensureLedgerAccounts } from "./lib/resolvers";
+import {
+  STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, readPaymentStatementFields,
+} from "./lib/s1-payment-fields";
+import { preflightCategoryAccounts } from "./lib/category-accounts";
+import { CategoryParity, routeCategoryAr, routeCategoryPayment } from "./lib/category-parity";
 import { ensureIdMap, getMappings } from "./lib/idmap";
 import { RejectLog, LOADER_PAGE_SIZE, pagedStaged, stagedCountOf, chunk, strOf, targetNidOf } from "./lib/loader-utils";
 import { inventoryFinancialLinks, publicFinancialInventory } from "./lib/financial-link-inventory";
@@ -123,6 +129,15 @@ async function main() {
   // still count toward the aggregate gate via this bucket.
   const unattributed = { ar: emptyStream(), pay: emptyStream() };
 
+  // ---- S1 category account (R2): S1 holds all four categories on ONE
+  // account; S2 holds each on its own. The S1 side of every row/payment on
+  // that account is attributed to its category's S2 account (same read rule
+  // as T18/T19), and tracked per category for the dedicated comparison below.
+  const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(HARNESS, true)).map);
+  report.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
+  const categoryParity = new CategoryParity(routing);
+  const targetAccountIds = new Set(Object.values(routing.targets));
+
   // =========================================================================
   // AR stream — forward pass: staged Cleared rows → s1-import ledger entries
   // =========================================================================
@@ -142,6 +157,12 @@ async function main() {
     const accountMap = await getMappings(
       "ledger-account",
       cleared.map((r) => r.account).filter((n): n is number => n != null),
+    );
+
+    const refNids = [...new Set(cleared.filter((r) => r.account === routing.s1AccountNid && r.reference != null).map((r) => r.reference!))];
+    const paymentFields = new Map(
+      [...(await stagedFieldValues(PAYMENT_BUNDLE, refNids, [STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD]))]
+        .map(([nid, f]) => [nid, readPaymentStatementFields(f)] as const),
     );
 
     // batched existence + amount + account fetch for the page's keys
@@ -177,8 +198,18 @@ async function main() {
         if (!allowed.has("ar_account_unmapped")) addS1(unattributed.ar, cents);
         continue;
       }
+      let bucket: string | null = null;
+      if (r.account === routing.s1AccountNid) {
+        const route = routeCategoryAr(routing, {
+          json: r.json, paymentFields: r.reference != null ? paymentFields.get(r.reference) : undefined,
+        });
+        accountId = route.accountId;
+        bucket = route.bucket;
+        categoryParity.addS1("ar", bucket, cents);
+      }
 
       const got = existing.get(`ar-${id}`);
+      if (bucket && got && got.cents != null) categoryParity.addS2("ar", bucket, accountId, got.accountId, got.cents);
       if (!got) {
         mismatches.add("ar_missing_in_s2", { ledgerId: id }, id);
         if (!allowed.has("ar_missing_in_s2")) addS1(acct(accountId).ar, cents);
@@ -341,14 +372,28 @@ async function main() {
         if (!allowed.has("payment_account_ref_missing") && mapped.status === "cleared") addS1(unattributed.pay, signedCents);
         continue;
       }
-      const accountId = accountMap.get(accountNid)?.s2Id ?? null;
+      let accountId = accountMap.get(accountNid)?.s2Id ?? null;
       if (!accountId) {
         mismatches.add("payment_account_unmapped", { nid, accountNid }, nid);
         if (!allowed.has("payment_account_unmapped") && mapped.status === "cleared") addS1(unattributed.pay, signedCents);
         continue;
       }
+      let bucket: string | null = null;
+      if (accountNid === routing.s1AccountNid) {
+        const route = routeCategoryPayment(routing, s.fields);
+        accountId = route.accountId;
+        bucket = route.bucket;
+        if (mapped.status === "cleared") categoryParity.addS1("pay", bucket, signedCents);
+      }
 
       const got = loadedByNid.get(nid);
+      if (bucket && got && got.status === "cleared") {
+        const c = toCents(got.amount);
+        if (c != null) {
+          const eff = got.neg === "true" ? -c : c;
+          categoryParity.addS2("pay", bucket, accountId, got.account_id, eff);
+        }
+      }
       if (!got) {
         mismatches.add("payment_missing_in_s2", { nid }, nid);
         if (!allowed.has("payment_missing_in_s2") && mapped.status === "cleared") addS1(acct(accountId).pay, signedCents);
@@ -454,6 +499,26 @@ async function main() {
   checkDrift("aggregate", aggregate);
 
   report.perAccount = perAccountReport;
+
+  // ---- per-category parity (R2): S1 category-account rows/payments of each
+  // category vs the S2 rows sitting on that category's account, plus the
+  // conserved total — the four S2 accounts together equal the S1 account.
+  // S2 side of the total counts only rows that landed on one of the four targets.
+  const onTargets = (
+    (await db.execute(sql`
+      SELECT
+        (SELECT coalesce(sum(l.amount), 0)::text FROM ledger l JOIN ledger_ea ea ON ea.id = l.ea_id
+           JOIN s1_staging.raw_ledger_ar r ON l.charge_plugin_key = 'ar-' || r.ledger_id::text
+          WHERE l.charge_plugin = ${CHARGE_PLUGIN} AND r.ledger_account = ${routing.s1AccountNid}
+            AND lower(trim(coalesce(r.ledger_status, ''))) = 'cleared'
+            AND ea.account_id NOT IN (${sql.join([...targetAccountIds].map((id) => sql`${id}`), sql`, `)})) AS ar_outside
+    `)) as unknown as { rows: Array<{ ar_outside: string }> }
+  ).rows[0];
+  const arOutsideCents = toCents(onTargets?.ar_outside ?? "0") ?? 0;
+  const categoryResult = categoryParity.evaluate(TOLERANCE_CENTS, arOutsideCents);
+  report.perCategory = categoryResult.perCategory;
+  report.categoryAccountTotal = categoryResult.categoryAccountTotal;
+  failures.push(...categoryResult.failures);
   report.aggregate = {
     ar: streamReport(aggregate.ar),
     payments: streamReport(aggregate.pay),

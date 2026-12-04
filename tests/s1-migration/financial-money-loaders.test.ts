@@ -49,6 +49,7 @@ vi.mock("../../scripts/s1-migration/lib/progress", () => ({
 vi.mock("../../scripts/s1-migration/lib/staging", () => ({
   ensureStagingSchema: async () => {}, ensureRawLedgerTable: async () => {}, recordRun: async () => 1,
   stagedRawLedgerCount: async () => 2,
+  stagedFieldValues: async () => new Map(),
   pagedRawLedger: async function* () {
     yield [1, 2].map(id => ({ ledgerId: id, participant: payer, account: 301,
       status: "Cleared", amount: id === 1 ? "-10.00" : "10.00", ts: 1767225600,
@@ -76,6 +77,15 @@ vi.mock("../../scripts/s1-migration/lib/resolvers", async importOriginal => ({
   ...await importOriginal<typeof import("../../scripts/s1-migration/lib/resolvers")>(),
   ensureLedgerAccounts: async () => ({ map: new Map([[301, "fund"]]), failed: new Map() }),
 }));
+// Category routing: these fixtures carry no S1 category account (nid 999 is
+// never staged), so identity behavior is exercised without category moves.
+vi.mock("../../scripts/s1-migration/lib/category-accounts", async importOriginal => ({
+  ...await importOriginal<typeof import("../../scripts/s1-migration/lib/category-accounts")>(),
+  preflightCategoryAccounts: async () => ({
+    s1AccountNid: 999, eeAccountId: "fund",
+    targets: { cobra: "cobra", domestic_partnership: "dp", ee_hours_purchase: "echp", ee_contribution: "fund" },
+  }),
+}));
 vi.mock("../../scripts/s1-migration/lib/sync", async importOriginal => ({
   ...await importOriginal<typeof import("../../scripts/s1-migration/lib/sync")>(),
   emitLoaderResult: io.result,
@@ -98,7 +108,7 @@ const coordinate = (eaId: string) => {
   return { entityType, entityId, accountId: "fund" };
 };
 const makeMapping = (id: string) => ({ s2Id: id, consumedFingerprint: "same-source",
-  logicVersion: stream === "payment" ? 2 : 3, stub: false });
+  logicVersion: stream === "payment" ? 3 : 4, stub: false });
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
@@ -142,7 +152,9 @@ beforeEach(() => {
     const { sql, params } = dialect.sqlToQuery(query);
     const text = sql.replace(/\s+/g, " ").trim();
     let rows: Row[];
-    if (text.includes("jsonb_build_object")) {
+    if (text.includes("JOIN s1_staging.records r") || text.includes("JOIN s1_staging.raw_ledger_ar r ON")) {
+      rows = text.includes("count(*)::int AS n FROM ledger l JOIN s1_staging") ? [{ n: 0 }] : [];
+    } else if (text.includes("jsonb_build_object")) {
       rows = [{ nid: 101, fields: { field_sirius_contact: [{ target_id: 11 }] } }];
     } else if (text.includes("SELECT entity, s1_id")) {
       rows = [

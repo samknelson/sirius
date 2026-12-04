@@ -55,6 +55,23 @@ export interface LedgerPaymentTypeStorage {
   getByIds(ids: string[]): Promise<LedgerPaymentTypeRow[]>;
 }
 
+/** One row of the staff "Payments deferred from S1" list. */
+export interface S1DeferredPaymentRow {
+  id: string;
+  amount: string;
+  status: string;
+  dateReceived: Date | null;
+  dateCleared: Date | null;
+  createdDate: Date | null;
+  entityType: string;
+  entityId: string;
+  entityName: string | null;
+  accountId: string;
+  accountName: string;
+  currencyCode: string;
+  s1Category: string | null;
+}
+
 export interface LedgerPaymentStorage {
   getAll(): Promise<LedgerPayment[]>;
   get(id: string): Promise<(LedgerPayment & { dateCreated: Date | null }) | undefined>;
@@ -66,6 +83,12 @@ export interface LedgerPaymentStorage {
    */
   getByLedgerEaId(ledgerEaId: string): Promise<LedgerPaymentWithCreatedDate[]>;
   getByAccountIdWithEntity(accountId: string): Promise<LedgerPaymentWithEntity[]>;
+  /**
+   * Payments S1 marked "Defer to S2" with no statement month (migration
+   * `details.s1StatementDefer`), for the staff deferred list: payer, account,
+   * amount and the payment's dates. Read-only; newest first.
+   */
+  getS1Deferred(): Promise<S1DeferredPaymentRow[]>;
   getByAccountIdWithEntityPaginated(
     accountId: string, 
     limit: number, 
@@ -719,6 +742,60 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
         .orderBy(desc(ledgerPayments.id));
 
       return results.map(row => ({ ...publicPayment(row.payment), createdDate: row.createdDate }));
+    },
+
+    async getS1Deferred(): Promise<S1DeferredPaymentRow[]> {
+      const client = getClient();
+      const workerContacts = pgAlias(contacts, "worker_contacts");
+      const rows = await client
+        .select({
+          id: ledgerPayments.id,
+          amount: ledgerPayments.amount,
+          status: ledgerPayments.status,
+          details: ledgerPayments.details,
+          dateReceived: ledgerPayments.dateReceived,
+          dateCleared: ledgerPayments.dateCleared,
+          createdDate: entityMetadata.createdDate,
+          entityType: ledgerEa.entityType,
+          entityId: ledgerEa.entityId,
+          accountId: ledgerAccounts.id,
+          accountName: ledgerAccounts.name,
+          currencyCode: ledgerAccounts.currencyCode,
+          employerName: employers.name,
+          workerName: workerContacts.displayName,
+          contactName: contacts.displayName,
+        })
+        .from(ledgerPayments)
+        .innerJoin(ledgerEa, eq(ledgerPayments.ledgerEaId, ledgerEa.id))
+        .innerJoin(ledgerAccounts, eq(ledgerEa.accountId, ledgerAccounts.id))
+        .leftJoin(entityMetadata, and(
+          eq(entityMetadata.contextId, "ledger_payments"),
+          eq(entityMetadata.entityId, ledgerPayments.id),
+        ))
+        .leftJoin(employers, and(eq(ledgerEa.entityType, "employer"), eq(ledgerEa.entityId, employers.id)))
+        .leftJoin(workers, and(eq(ledgerEa.entityType, "worker"), eq(ledgerEa.entityId, workers.id)))
+        .leftJoin(workerContacts, eq(workers.contactId, workerContacts.id))
+        .leftJoin(contacts, and(eq(ledgerEa.entityType, "contact"), eq(ledgerEa.entityId, contacts.id)))
+        .where(sqlRaw`${ledgerPayments.details}->>'s1StatementDefer' = 'true'`)
+        .orderBy(desc(ledgerPayments.dateReceived), desc(ledgerPayments.id));
+      return rows.map((r) => {
+        const details = (r.details ?? {}) as Record<string, unknown>;
+        return {
+          id: r.id,
+          amount: r.amount,
+          status: r.status,
+          dateReceived: r.dateReceived,
+          dateCleared: r.dateCleared,
+          createdDate: r.createdDate,
+          entityType: r.entityType,
+          entityId: r.entityId,
+          entityName: r.employerName ?? r.workerName ?? r.contactName ?? null,
+          accountId: r.accountId,
+          accountName: r.accountName,
+          currencyCode: r.currencyCode,
+          s1Category: typeof details.s1Category === "string" ? details.s1Category : null,
+        };
+      });
     },
 
     async getByAccountIdWithEntity(accountId: string): Promise<LedgerPaymentWithEntity[]> {
