@@ -191,9 +191,8 @@
 - [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
 - [S1 category routing](s1-category-routing.md) — separate S2 accounts per S1 category, imported COBRA/DP history counting, and native DP skipping S1-billed months.
-- [ContentEditable selection](contenteditable-object-selection.md) — caret can report adjacent; [linked images](linked-image-contenteditable-move.md) move whole anchor.
-- [Width probes](nav-measurement-scrollwidth.md) — clip absolute probes; [flex auto margins](flex-toolbar-width-measurement.md) stay out of budgets.
+- Editor/layout — [ContentEditable selection](contenteditable-object-selection.md), [linked images](linked-image-contenteditable-move.md), [width probes](nav-measurement-scrollwidth.md), [flex auto margins](flex-toolbar-width-measurement.md).
 - [Duplicate-worker matching](worker-match-index.md) — index refresh in source tx; nightly pairs are never deleted/reopened; S1 deletions are unstamped; side tables need merge rules.
-- Worker merges — [catalog](worker-merge-catalog.md) (every FK needs a rule; ledger never moves) + [S1 follow](s1-merge-follow.md) (merge step owns merged-away workers, not the sweep).
+- Worker merges — [catalog](worker-merge-catalog.md) (every FK rule; ledger never moves), [S1 follow](s1-merge-follow.md), [upload-row hours move](upload-hours-move.md) (refuse ambiguous attribution).
 - [BAO stale employment](bao-stale-employment-authority.md) — twelve full intervening work months, then historical day-one termination; authoritative history, not a display lookback.
 - [Upload verify-step privacy](upload-verify-privacy.md) — upload wizard data is employer-readable and client-patchable; identity decisions are server-owned.

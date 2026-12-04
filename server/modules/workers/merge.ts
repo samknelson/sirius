@@ -10,12 +10,27 @@ import {
   runWorkerMerge,
   searchWorkersForMerge,
 } from "../../services/worker-merge/merge";
+import { previewUploadHoursMove, runUploadHoursMove } from "../../services/worker-merge/move-upload-hours";
 
 type Middleware = (req: Request, res: Response, next: NextFunction) => unknown;
 type PermissionMiddleware = (permission: string) => Middleware;
 
 const pairSchema = z.object({ keepId: z.string().min(1), removeId: z.string().min(1) });
 const runSchema = pairSchema.extend({
+  note: z.string().trim().min(1, "A reason is required.").max(2000),
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+const uploadMoveSchema = z.object({
+  wizardId: z.string().min(1),
+  rowIndex: z.number().int().min(0),
+  fromWorkerId: z.string().min(1),
+  to: z.union([
+    z.object({ workerId: z.string().min(1) }).strict(),
+    z.object({ newWorker: z.object({ given: z.string().trim().max(200).nullable(), family: z.string().trim().max(200).nullable() }) }).strict(),
+  ]),
+});
+const uploadMoveRunSchema = uploadMoveSchema.extend({
   note: z.string().trim().min(1, "A reason is required.").max(2000),
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
@@ -97,6 +112,29 @@ export function registerWorkerMergeRoutes(
       res.json(result);
     } catch (error) {
       fail(res, error, "The merge could not complete safely. Nothing was changed.");
+    }
+  });
+
+  // Move one upload row's hours to another worker (existing or new).
+  app.post("/api/worker-merge/upload-hours/preview", ...guard, async (req, res) => {
+    try {
+      res.json(await previewUploadHoursMove(uploadMoveSchema.parse(req.body)));
+    } catch (error) {
+      fail(res, error, "The move preview could not be built. Nothing was changed.");
+    }
+  });
+
+  app.post("/api/worker-merge/upload-hours/run", ...guard, async (req, res) => {
+    try {
+      const { note, fingerprint, ...request } = uploadMoveRunSchema.parse(req.body);
+      const user = await actor(req);
+      res.json(await runUploadHoursMove(request, {
+        actorUserId: user?.id ?? null,
+        note,
+        expectedFingerprint: fingerprint,
+      }));
+    } catch (error) {
+      fail(res, error, "The hours could not be moved safely. Nothing was changed.");
     }
   });
 }

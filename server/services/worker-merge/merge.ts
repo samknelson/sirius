@@ -66,16 +66,16 @@ export interface RunWorkerMergeOptions {
 // SQL helpers
 // ---------------------------------------------------------------------------
 
-function ident(name: string): SQL {
+export function ident(name: string): SQL {
   return sql.raw(`"${name.replace(/"/g, '""')}"`);
 }
 
-async function rows<T = any>(query: SQL): Promise<T[]> {
+export async function rows<T = any>(query: SQL): Promise<T[]> {
   const result: any = await getClient().execute(query);
   return (result.rows ?? result) as T[];
 }
 
-function list(values: string[]): SQL {
+export function list(values: string[]): SQL {
   return sql.join(values.map((v) => sql`${v}`), sql`, `);
 }
 
@@ -92,7 +92,7 @@ export function replaceIdsDeep(value: unknown, map: Map<string, string>): unknow
   return value;
 }
 
-class SchemaInfo {
+export class SchemaInfo {
   private columns = new Map<string, Set<string> | null>();
   async columnsOf(table: string): Promise<Set<string> | null> {
     if (!this.columns.has(table)) {
@@ -118,7 +118,7 @@ async function schemaExists(schema: string, table: string): Promise<boolean> {
 // Inventory
 // ---------------------------------------------------------------------------
 
-interface WorkerRow {
+export interface WorkerRow {
   id: string;
   contact_id: string;
   sirius_id: string | null;
@@ -193,12 +193,12 @@ interface Inventory {
   hoursRows: { keep: number; remove: number };
 }
 
-function displayName(w: WorkerRow): string {
+export function displayName(w: WorkerRow): string {
   const name = w.display_name || [w.given, w.family].filter(Boolean).join(" ");
   return name || `Worker ${w.id.slice(0, 8)}`;
 }
 
-async function loadWorker(id: string, lock: boolean): Promise<WorkerRow | null> {
+export async function loadWorker(id: string, lock: boolean): Promise<WorkerRow | null> {
   const [row] = await rows<WorkerRow>(sql`
     SELECT w.id, w.contact_id, w.sirius_id, w.ssn, c.display_name, c.given, c.family, c.email,
            c.birth_date::text AS birth_date
@@ -284,7 +284,7 @@ function sameExcept(a: Record<string, any>, b: Record<string, any>, ignore: stri
   return true;
 }
 
-async function employerName(id: string | null | undefined): Promise<string> {
+export async function employerName(id: string | null | undefined): Promise<string> {
   if (!id) return "an unknown employer";
   const [row] = await rows<{ name: string }>(sql`SELECT name FROM employers WHERE id = ${id}`);
   return row?.name ?? id;
@@ -333,7 +333,7 @@ async function findLogins(worker: WorkerRow, schema: SchemaInfo): Promise<LoginR
   }));
 }
 
-async function workerNoteTypeId(schema: SchemaInfo): Promise<string | null> {
+export async function workerNoteTypeId(schema: SchemaInfo): Promise<string | null> {
   if (!(await schema.has("options_note_type"))) return null;
   const types = await rows<{ id: string; name: string; data: any }>(sql`SELECT id, name, data FROM options_note_type ORDER BY name`);
   const applicable = types.filter((t) => {
@@ -670,14 +670,30 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
 // Ledger guard
 // ---------------------------------------------------------------------------
 
-interface LedgerSnapshot {
+export interface LedgerSnapshot {
   balances: WorkerMergeBalance[];
   rows: number;
 }
 
 async function captureLedger(inv: Inventory, schema: SchemaInfo): Promise<LedgerSnapshot> {
-  if (!(await schema.has("ledger_ea")) || !(await schema.has("ledger"))) return { balances: [], rows: 0 };
   const ids = [inv.keep.id, inv.remove.id, inv.keep.contact_id, inv.remove.contact_id, ...inv.employerIds];
+  return captureLedgerFor(ids, schema, (r) =>
+    r.entity_id === inv.keep.id ? `${displayName(inv.keep)} (kept)`
+      : r.entity_id === inv.remove.id ? `${displayName(inv.remove)} (duplicate)`
+      : r.entity_id === inv.keep.contact_id || r.entity_id === inv.remove.contact_id ? "Worker contact"
+      : r.employer_name ?? r.entity_id);
+}
+
+/**
+ * Balances and entry counts of every ledger account owned by `ids`
+ * (workers, contacts, employers). `owner` labels each account.
+ */
+export async function captureLedgerFor(
+  ids: string[],
+  schema: SchemaInfo,
+  owner: (r: { entity_id: string; employer_name: string | null }) => string,
+): Promise<LedgerSnapshot> {
+  if (!ids.length || !(await schema.has("ledger_ea")) || !(await schema.has("ledger"))) return { balances: [], rows: 0 };
   const hasAccounts = await schema.has("ledger_accounts");
   const found = await rows<{ id: string; entity_type: string; entity_id: string; account_name: string | null; n: number; bal: string; employer_name: string | null }>(sql`
     SELECT ea.id, ea.entity_type, ea.entity_id,
@@ -686,24 +702,22 @@ async function captureLedger(inv: Inventory, schema: SchemaInfo): Promise<Ledger
            (SELECT coalesce(sum(l.amount), 0)::numeric(14,2)::text FROM ledger l WHERE l.ea_id = ea.id) AS bal,
            ${await schema.has("employers") ? sql`(SELECT e.name FROM employers e WHERE e.id = ea.entity_id)` : sql`NULL::text`} AS employer_name
     FROM ledger_ea ea WHERE ea.entity_id IN (${list(ids)}) ORDER BY ea.id`);
-  const owner = (r: { entity_id: string; employer_name: string | null }) =>
-    r.entity_id === inv.keep.id ? `${displayName(inv.keep)} (kept)`
-      : r.entity_id === inv.remove.id ? `${displayName(inv.remove)} (duplicate)`
-      : r.entity_id === inv.keep.contact_id || r.entity_id === inv.remove.contact_id ? "Worker contact"
-      : r.employer_name ?? r.entity_id;
   return {
     balances: found.map((r) => ({ eaId: r.id, accountName: r.account_name ?? "Account", owner: owner(r), balance: r.bal, entryCount: Number(r.n) })),
     rows: found.reduce((n, r) => n + Number(r.n), 0),
   };
 }
 
-async function ledgerRowsWrittenHere(schema: SchemaInfo): Promise<number> {
+export async function ledgerRowsWrittenHere(schema: SchemaInfo, allowedEaIds: string[] = []): Promise<number> {
   let total = 0;
   for (const table of ["ledger", "ledger_ea", "ledger_payments"]) {
     if (!(await schema.has(table))) continue;
+    // A ledger_ea row created on purpose by the caller (an empty account,
+    // no entries) is not a ledger change; every other write here is.
+    const allowed = table === "ledger_ea" && allowedEaIds.length ? sql`AND id NOT IN (${list(allowedEaIds)})` : sql``;
     const [r] = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM ${ident(table)}
-      WHERE xmin::text = (pg_current_xact_id()::text::bigint % 4294967296)::text`);
+      WHERE xmin::text = (pg_current_xact_id()::text::bigint % 4294967296)::text ${allowed}`);
     total += Number(r?.n ?? 0);
   }
   return total;
@@ -826,7 +840,7 @@ export async function compareWorkers(aId: string, bId: string): Promise<WorkerMe
 // Run
 // ---------------------------------------------------------------------------
 
-async function actorLabel(actorUserId: string | null): Promise<string> {
+export async function actorLabel(actorUserId: string | null): Promise<string> {
   if (!actorUserId) return "the system";
   const [u] = await rows<{ first_name: string | null; last_name: string | null; email: string | null }>(sql`
     SELECT first_name, last_name, email FROM users WHERE id = ${actorUserId}`);

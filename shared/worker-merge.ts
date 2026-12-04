@@ -114,6 +114,113 @@ export interface WorkerMergeResult {
   log: string[];
 }
 
+// ---------------------------------------------------------------------------
+// Move one upload row's hours to another worker (reassign path).
+// ---------------------------------------------------------------------------
+
+/** Where the hours go: an existing worker, or a worker created by the move. */
+export type UploadHoursMoveDestination =
+  | { workerId: string }
+  | { newWorker: { given: string | null; family: string | null } };
+
+export interface UploadHoursMoveRequest {
+  wizardId: string;
+  /** Zero-based row index in the upload (the row result's rowIndex). */
+  rowIndex: number;
+  /** The worker the row was attached to. */
+  fromWorkerId: string;
+  to: UploadHoursMoveDestination;
+}
+
+export interface UploadHoursMoveRow {
+  hoursId: string;
+  employerId: string;
+  employerName: string;
+  year: number;
+  month: number;
+  day: number;
+  hours: number;
+  employmentStatusId: string | null;
+  employmentStatusName: string | null;
+  /** True for the FMLA top-up row of an FMLA split. */
+  fmlaTopUp: boolean;
+}
+
+/** A ledger entry recorded against one of the moving hours rows. */
+export interface UploadHoursMoveCharge {
+  ledgerId: string;
+  chargePlugin: string;
+  amount: string;
+  accountName: string;
+  owner: string;
+  /**
+   * worker-dependent: the amount depends on the worker (ECHP election and
+   * buildup threshold, or any entry on a worker account). The move refuses.
+   * employer: employer billing; it stays exactly as posted.
+   */
+  kind: "worker-dependent" | "employer";
+  message: string;
+}
+
+export interface UploadHoursMoveWithholding {
+  allocationId: string;
+  amount: string;
+  consumedByPaymentId: string | null;
+  /** True when the allocation follows the hours to the destination worker. */
+  moves: boolean;
+}
+
+export interface UploadHoursMovePreview {
+  wizardId: string;
+  rowIndex: number;
+  employerId: string;
+  employerName: string;
+  year: number;
+  month: number;
+  from: { id: string; name: string; siriusId: string | null };
+  to: { id: string | null; name: string; siriusId: string | null; created: boolean };
+  rows: UploadHoursMoveRow[];
+  totalHours: number;
+  /** Months whose eligibility is recalculated (hours month onward). */
+  months: string[];
+  charges: UploadHoursMoveCharge[];
+  withholding: UploadHoursMoveWithholding | null;
+  blocks: WorkerMergeMessage[];
+  warnings: WorkerMergeMessage[];
+  notices: WorkerMergeMessage[];
+  manual: WorkerMergeMessage[];
+  /** Employer and worker balances now, and after the move (must match). */
+  balancesBefore: WorkerMergeBalance[];
+  balancesAfter: WorkerMergeBalance[];
+  balancesMatch: boolean;
+  fingerprint: string;
+  canMove: boolean;
+}
+
+export interface UploadHoursMoveResult {
+  wizardId: string;
+  rowIndex: number;
+  employerId: string;
+  year: number;
+  month: number;
+  fromWorkerId: string;
+  toWorkerId: string;
+  toWorkerCreated: boolean;
+  fromName: string;
+  toName: string;
+  movedHoursIds: string[];
+  totalHours: number;
+  withholdingMoved: boolean;
+  movedAt: string;
+  movedBy: string;
+  note: string;
+  ledger: WorkerMergeLedgerCheck;
+  noteIds: { from: string; to: string };
+  warnings: WorkerMergeMessage[];
+  manual: WorkerMergeMessage[];
+  log: string[];
+}
+
 export const WORKER_MERGE_PERMISSION = "worker.merge";
 
 /** Wizard URL for a preselected pair (the duplicates report links here). */
