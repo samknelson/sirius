@@ -28,3 +28,11 @@ ownership is independent of provider EDI.
 
 **How to apply:** preserve the declared prerequisite and existing runtime checks;
 do not automatically change saved component settings to satisfy it.
+
+Readiness summaries are operator visibility, not new lifecycle enforcement.
+
+**Why:** The owner scoped prerequisite visibility separately from enable/disable
+rules and explicitly retained administrator-controlled actions without cascades.
+
+**How to apply:** Show unavailable prerequisites without changing saved flags,
+automatically repairing tables, or introducing additional refusal rules.

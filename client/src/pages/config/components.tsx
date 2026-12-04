@@ -40,6 +40,16 @@ interface PendingAction {
   schemaInfo?: SchemaInfo;
 }
 
+interface ComponentReadiness {
+  componentId: string;
+  missingDependencies: Array<{
+    componentId: string;
+    componentName: string;
+    reason: "disabled" | "tables-missing";
+    missingTables: string[];
+  }>;
+}
+
 export default function ComponentsConfigPage() {
   usePageTitle("Components");
   const { toast } = useToast();
@@ -66,6 +76,26 @@ export default function ComponentsConfigPage() {
     componentConfigs.flatMap(config => config.definition ? [config.definition] : []), [componentConfigs]);
   const catalogIncomplete = allComponents.length !== componentConfigs.length;
   const states = new Map(componentConfigs.map(config => [config.componentId, config.enabled]));
+
+  const readiness = useQuery<ComponentReadiness[]>({
+    queryKey: ["/api/components/readiness"],
+    queryFn: async () => {
+      const results = await apiRequest("GET", "/api/components/readiness");
+      if (!Array.isArray(results) || results.some(result =>
+        typeof result?.componentId !== "string" || !Array.isArray(result.missingDependencies) ||
+        result.missingDependencies.some((dep: ComponentReadiness["missingDependencies"][number]) =>
+          typeof dep?.componentId !== "string" || typeof dep.componentName !== "string" ||
+          !["disabled", "tables-missing"].includes(dep.reason) || !Array.isArray(dep.missingTables) ||
+          dep.missingTables.some(table => typeof table !== "string")))) {
+        throw new Error("The server returned invalid prerequisite readiness.");
+      }
+      return results;
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+  const readinessByComponent = new Map(readiness.data?.map(result => [result.componentId, result]));
 
   // Declared env vars, linked to components by declaration.category ===
   // component.id (a convention — "core"/"platform" and any category that
@@ -104,6 +134,7 @@ export default function ComponentsConfigPage() {
   } | null>(null);
 
   const refreshConfirmedState = async (componentId: string, enabled: boolean): Promise<boolean> => {
+    void queryClient.invalidateQueries({ queryKey: ["/api/components/readiness"] });
     await queryClient.cancelQueries({ queryKey: ["/api/components/config"] });
     // Patch only the confirmed flag; never replace unrelated switches optimistically.
     queryClient.setQueryData<ComponentConfig[]>(["/api/components/config"], previous =>
@@ -166,6 +197,7 @@ export default function ComponentsConfigPage() {
       // A failed lifecycle operation may already have safely disabled the flag.
       // Re-read it instead of assuming that the requested change was reversed.
       await queryClient.invalidateQueries({ queryKey: ["/api/components/config"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/components/readiness"] });
       setPendingAction(null);
       setConfirmText("");
       setDataAction("retain");
@@ -208,6 +240,7 @@ export default function ComponentsConfigPage() {
         variant: "destructive",
       });
       await queryClient.invalidateQueries({ queryKey: ["/api/components/config"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/components/readiness"] });
     },
     onSettled: () => { actionLock.current = false; },
   });
@@ -349,6 +382,19 @@ export default function ComponentsConfigPage() {
         Checking component status directly from storage…
         {componentConfigs.length > 0 && " Displayed values are last-confirmed until this check finishes."}
       </p>}
+      <p className="text-sm text-muted-foreground">
+        Prerequisite readiness checks declared dependencies of enabled components only, not overall feature health.
+        It does not change settings or enable prerequisites automatically.
+        <Button variant="outline" size="sm" className="ml-2" disabled={readiness.isFetching}
+          onClick={() => void readiness.refetch()}>Refresh prerequisites</Button>
+      </p>
+      {readiness.isError && (
+        <Alert variant="destructive" data-testid="alert-prerequisite-readiness">
+          <AlertDescription>
+            Prerequisite readiness is unavailable. Use Refresh prerequisites to retry; component settings are unchanged.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {lastError && (
         <Alert variant="destructive" data-testid="alert-component-error">
@@ -452,6 +498,8 @@ export default function ComponentsConfigPage() {
               {sortedComponents.flatMap((component) => {
                 const config = componentConfigs.find(config => config.componentId === component.id);
                 const absent = config?.installed === false;
+                const needsReadiness = config?.enabled && !absent && !!component.dependsOnComponents?.length;
+                const prerequisiteStatus = readinessByComponent.get(component.id);
                 const isExpanded = !!expandedRows[component.id];
                 const tables = component.schemaManifest?.tables ?? [];
                 const permissions = component.permissions ?? [];
@@ -512,6 +560,34 @@ export default function ComponentsConfigPage() {
                       </TableCell>
                       <TableCell className="font-medium">
                         {component.name}
+                        {needsReadiness && (
+                          <div className="mt-2 text-sm font-normal break-words" data-testid={`readiness-${component.id}`}>
+                            {readiness.isError || (!readiness.isFetching && !readiness.isPending && !prerequisiteStatus) ? (
+                              <span className="text-muted-foreground">Prerequisite readiness unavailable</span>
+                            ) : readiness.isFetching || !prerequisiteStatus ? (
+                              <span className="text-muted-foreground" role="status">Checking prerequisites…</span>
+                            ) : prerequisiteStatus.missingDependencies.length === 0 ? (
+                              <span className="text-muted-foreground">Declared prerequisites ready</span>
+                            ) : (
+                              <div className="space-y-1">
+                                <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
+                                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                  Prerequisites unavailable
+                                </span>
+                                <ul className="list-disc pl-4 space-y-1">
+                                  {prerequisiteStatus.missingDependencies.map(dep => (
+                                    <li key={dep.componentId}>
+                                      {dep.componentName} <span className="font-mono text-xs">({dep.componentId})</span>
+                                      {dep.reason === "disabled"
+                                        ? " — not enabled. Enable this prerequisite separately."
+                                        : ` — enabled but missing tables: ${dep.missingTables.join(", ")}. Database setup needs attention.`}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
                         {absent && <div className="mt-1 text-sm font-normal">
                           <Badge variant="outline">Not installed</Badge>
                           <p className="mt-1 text-muted-foreground">

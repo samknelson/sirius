@@ -26,7 +26,7 @@ vi.mock("../../server/services/component/permissions", () => ({ syncComponentPer
 vi.mock("../../server/services/access-policy-evaluator", () => ({
   requireAccess: () => vi.fn(), clearAccessCache: vi.fn(),
 }));
-import { checkComponentDependents, disableComponentSchema } from "../../server/services/component/lifecycle";
+import { checkComponentDependencies, checkComponentDependents, disableComponentSchema } from "../../server/services/component/lifecycle";
 import { registerComponentRoutes } from "../../server/modules/components";
 
 const definition = (id: string, extra: Partial<ComponentDefinition> = {}): ComponentDefinition => ({
@@ -44,6 +44,24 @@ beforeEach(() => {
 });
 
 describe("refusing component disables with enabled dependents", () => {
+  it("checks snapshot prerequisites without a runtime cache or any writes", async () => {
+    mocks.components[0].schemaManifest = { version: 1, schemaPath: "unused", tables: ["present", "missing"] };
+    mocks.components[1].dependsOnComponents = ["base", "not-installed"];
+    mocks.tableExists.mockImplementation(async (name: string) => name === "present");
+    expect(await checkComponentDependencies(mocks.components[1], new Map([["base", true]]))).toEqual([
+      { componentId: "base", componentName: "BASE", reason: "tables-missing", missingTables: ["missing"] },
+      { componentId: "not-installed", componentName: "not-installed", reason: "disabled", missingTables: [] },
+    ]);
+    mocks.tableExists.mockClear();
+    expect(await checkComponentDependencies(mocks.components[1], new Map([["base", false]]))).toEqual([
+      { componentId: "base", componentName: "BASE", reason: "disabled", missingTables: [] },
+      { componentId: "not-installed", componentName: "not-installed", reason: "disabled", missingTables: [] },
+    ]);
+    expect(mocks.tableExists).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
+
   it("uses the declared list and effective flags, not dotted names or disabled consumers", async () => {
     expect(await checkComponentDependents("base")).toEqual([{ componentId: "consumer", componentName: "CONSUMER" }]);
     mocks.read.mockResolvedValue({ state: { consumer: false, off: true } });

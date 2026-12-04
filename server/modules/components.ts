@@ -92,6 +92,26 @@ export function registerComponentRoutes(
     }
   });
 
+  // Read-only operator visibility; never enables prerequisites or repairs tables.
+  app.get("/api/components/readiness", requireAccess('admin'), async (_req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const configs = await getComponentConfigsFromStorage();
+      const enabledStates = new Map(configs.map(config => [config.componentId, config.enabled]));
+      const readiness = [];
+      for (const config of configs) {
+        if (!config.enabled || config.installed === false || !config.definition?.dependsOnComponents?.length) continue;
+        readiness.push({
+          componentId: config.componentId,
+          missingDependencies: await checkComponentDependencies(config.definition, enabledStates),
+        });
+      }
+      res.json(readiness);
+    } catch (error) {
+      res.status(503).json({ message: "Prerequisite readiness is unavailable. No component settings were changed." });
+    }
+  });
+
   // GET /api/components/env-vars - Declared environment variables (metadata +
   // presence only, never values). Declarations link to components by
   // convention: declaration.category === component.id. Admin-only because

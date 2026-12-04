@@ -136,21 +136,24 @@ function logLifecycleFailure(
  * enabling fails with a clear message instead of a raw FK error or a feature
  * that silently reads another component's missing data. Build-time discovery
  * reads the same list (scripts/optional-components.ts).
+ * Read-only summaries may supply a storage snapshot so every row uses the
+ * same effective flags without depending on the runtime cache.
  */
 export async function checkComponentDependencies(
   component: ComponentDefinition,
+  enabledStates?: ReadonlyMap<string, boolean>,
 ): Promise<MissingDependency[]> {
   const deps = component.dependsOnComponents ?? [];
   if (deps.length === 0) return [];
 
-  await loadComponentCache();
+  if (!enabledStates) await loadComponentCache();
 
   const missing: MissingDependency[] = [];
   for (const depId of deps) {
     const dep = getComponentById(depId);
     const depName = dep?.name ?? depId;
 
-    if (!isComponentEnabledSync(depId)) {
+    if (!(enabledStates ? enabledStates.get(depId) === true : isComponentEnabledSync(depId))) {
       missing.push({ componentId: depId, componentName: depName, reason: "disabled", missingTables: [] });
       continue;
     }
