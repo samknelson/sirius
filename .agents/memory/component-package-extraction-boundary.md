@@ -62,9 +62,10 @@ working directory.
 Generated container commands must explicitly establish their documented working
 directory rather than assume it was inherited from the configuration shell.
 
-Storage operations that exist only to serve a temporary migration belong with
-that migration, rather than remaining in an entity owner's permanent API for
-hypothetical future reuse.
+Migration-only write operations belong with the temporary migration rather
+than remaining in an entity owner's permanent API for hypothetical future
+reuse. The owner explicitly allows harmless, read-only lookups to remain:
+exclusive migration usage alone does not justify moving them.
 
 **Why:** The owner intends to delete temporary migration components entirely,
 including infrastructure elsewhere that exists solely to serve them.
@@ -73,3 +74,5 @@ including infrastructure elsewhere that exists solely to serve them.
 delegation and test-only references before deciding ownership. Keep genuinely
 shared operations with their entity. Flag embedded cross-cutting mechanisms for
 an architecture discussion rather than presenting them as simple method moves.
+Put migration-only unlogged direct database writes in the existing S1 migration
+oneoff plugin, not a new storage facade or registry.

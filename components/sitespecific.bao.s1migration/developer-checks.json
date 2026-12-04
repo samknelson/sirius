@@ -11,6 +11,7 @@
     "server/plugins/system/oneoff/plugins/s1-migration/index.ts": "Intentional oneoff direct database access",
     "server/plugins/system/oneoff/plugins/s1-migration/payments.ts": "Intentional oneoff direct database access",
     "server/plugins/system/oneoff/plugins/s1-migration/routes.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/scan-queue.ts": "Owner-approved migration-only unlogged bulk scan reset, moved out of permanent storage into the oneoff plugin",
     "server/plugins/system/oneoff/plugins/s1-migration/sirius-id-ownership.ts": "Intentional oneoff direct database access",
     "server/plugins/system/oneoff/plugins/s1-migration/users.ts": "Intentional oneoff direct database access",
     "server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts": "Intentional oneoff direct database access",

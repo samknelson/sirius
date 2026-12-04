@@ -1,4 +1,5 @@
 import { s1WorkerHours } from '../../server/plugins/system/oneoff/plugins/s1-migration/worker-hours';
+import { invalidateWorkerScansBulk } from '../../server/plugins/system/oneoff/plugins/s1-migration/scan-queue';
 /**
  * T20 loader — sirius_payperiod (staged) → S2 worker_hours. Milestone 1.
  *
@@ -586,7 +587,7 @@ async function main() {
       workersInvalidated += flushWorkerIds.length;
       // (a) WMB scan-queue invalidation — replaces per-row
       // onWorkerDataChanged → invalidateWorkerScans.
-      scanQueueRowsReset += await storage.wmbScanQueue.invalidateWorkerScansBulk(flushWorkerIds);
+      scanQueueRowsReset += await invalidateWorkerScansBulk(flushWorkerIds);
       // (b) worker_employment denorm — replaces the HOURS_SAVED-driven
       // recompute (a no-op in this process anyway): mark every touched
       // worker stale; the app's denorm cron recomputes from current rows.

@@ -158,8 +158,11 @@ validation and runtime behavior are unchanged.
 
 Retain shared imported-coverage evidence reads, normal WMB denorm methods,
 generic CRUD, ordinary ledger validation, employer-rate bulk CRUD,
-Sirius-ID lookup, denorm batch invalidation, `invalidateWorkerScansBulk`, and
-`setStorageLogSampling`. Freeman, core schema migrations, and generic boot
+Sirius-ID lookup, denorm batch invalidation, and `setStorageLogSampling`.
+The migration-only `invalidateWorkerScansBulk` helper now belongs to the S1
+migration oneoff plugin, alongside its other unlogged direct database writes;
+it is no longer part of the shared scan-queue storage API.
+Freeman, core schema migrations, and generic boot
 reconciliation are not part of this move.
 
 ## Shared helper and test adjustments

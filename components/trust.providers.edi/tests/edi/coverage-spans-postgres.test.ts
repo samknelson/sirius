@@ -411,7 +411,7 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("stale");
     expect((await createCoverageSpanSourceStorage().read("worker")).events[0].decision).toBe("unsupported");
   });
-  it.each(["month", "single-invalidation", "bulk-invalidation"] as const)(
+  it.each(["month", "single-invalidation"] as const)(
     "%s preserves former people/actions recipients before removing scan evidence", async mode => {
       await pool.query(`INSERT INTO workers VALUES ('old-dependent'),('action-dependent') ON CONFLICT DO NOTHING`);
       const now = new Date(), month = now.getMonth() + 1, year = now.getFullYear();
@@ -435,7 +435,6 @@ describe("maintained coverage on isolated PostgreSQL", () => {
         vi.spyOn(queue, "getSubscriberIdsForMonth").mockResolvedValue(["worker"]);
         await queue.enqueueMonth(month, year);
       } else if (mode === "single-invalidation") await queue.invalidateWorkerScans("worker");
-      else await queue.invalidateWorkerScansBulk(["worker"]);
       expect((await pool.query("SELECT result_summary FROM trust_wmb_scan_queue")).rows[0].result_summary).toBeNull();
       for (const entityId of ["worker", "old-dependent", "action-dependent"])
         expect((await status.get(entityId, "config"))?.status).toBe("stale");
