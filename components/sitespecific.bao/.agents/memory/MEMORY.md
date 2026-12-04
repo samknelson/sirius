@@ -1,4 +1,4 @@
-- [Availability prerequisites](availability-prerequisites.md) — owner requires Facilities and Elections installed and enabled; retained disabled data is not an exception.
+- [Availability prerequisites](availability-prerequisites.md) — owner requires Facilities, Elections and Benefit Scan enabled; retained disabled data is not an exception.
 - [Benefit rescan ownership](benefit-rescan-boundary.md) — extend the shared drainer through existing hooks, rather than splitting processing groups.
 - [Disabled protection boundaries](disabled-protections.md) — BAO-only protection ends when disabled or removed; generic core authority remains.
 - [Open Enrollment ownership](open-enrollment-ownership.md) — the unbranded workflow is BAO-owned; keep its offers and guidance removable with BAO.

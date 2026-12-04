@@ -59,7 +59,7 @@ current source.
 | `dispatch.asi`, `dispatch.dnc`, `dispatch.eba`, `dispatch.hfe`, `dispatch.ban`, `dispatch.singleshift` | `dispatch` | owner-confirmed functional dependencies; these features require dispatch even without an FK |
 | `trust.benefits.scan` (core) | `trust.benefits`, `trust.elections` | benefit eligibility scanning; scan policy resolution and queue discovery unconditionally consume elections |
 | `trust.benefits.eligibility.exemptions` (core) | `trust.benefits` | owner-confirmed functional dependency: benefit eligibility plugin exemptions |
-| `sitespecific.bao` | `facility`, `trust.elections` | owner-confirmed functional prerequisites: service-area validation, enrollment, coverage and billing; no disabled retained-data exception |
+| `sitespecific.bao` | `ledger`, `trust.benefits`, `trust.providers.edi`, `worker.relations`, `facility`, `trust.elections`, `trust.benefits.scan` | functional prerequisites include service-area validation, enrollment, coverage, billing, automatic benefit rescans and scan history; no disabled retained-data exception |
 | `sitespecific.t631.interviews` | `dispatch` | FK into `dispatch_jobs`, queries, raw SQL |
 | `grievance.contract` | `grievance`, `contract` | FKs into `grievances`, `contract_sections`; client calls `/api/grievances` |
 | `grievance.settlement` | `grievance` | FK into `grievances`; client calls `/api/grievances` |
@@ -148,13 +148,17 @@ settings, or change scan runtime behavior.
 
 ### BAO availability decision (2026-12-04)
 
-The owner explicitly requires both Facilities (`facility`) and Trust Elections
-(`trust.elections`) to be installed and enabled for BAO. This applies across
+The owner explicitly requires Facilities (`facility`), Trust Elections
+(`trust.elections`), and Trust Benefit Scan (`trust.benefits.scan`) to be
+installed and enabled for BAO. This applies across
 facility options, geographic configuration validation and evaluation, and all
 election-backed BAO consumers, including COBRA lifecycle evaluation. Existing
 caller-specific authorization and component gates remain in force. The BAO
 facility-options alias that bypassed Facilities availability is removed; the
 ordinary authenticated Facilities options route supplies the same records.
+BAO enqueues benefit rescans after employer industry changes and consumes scan
+status and coverage history. The owner chose requiring Scan rather than a
+scan-disabled or historical-only BAO mode.
 
 The single dependency declaration governs source discovery, enable readiness
 and reverse disable checks. Missing source is a discovery/build error; enabling
@@ -162,9 +166,13 @@ requires an enabled provider with its declared tables present. A fresh disabled
 provider without tables and a disabled provider retaining rows both fail that
 requirement. Retaining data does not permit disabling a provider while BAO is
 enabled. No settings are automatically enabled and no retained rows are deleted.
-BAO also checks the two newly approved providers against the same declaration
+BAO also checks these three providers against the same declaration
 at startup before starting its listeners: an already-enabled installation with
-unavailable Facilities or Trust Elections refuses startup instead of continuing
+unavailable Facilities, Trust Elections, or Trust Benefit Scan refuses startup instead of continuing
 with partial coverage or billing behavior. Enable these providers before
-upgrading such an installation. Other, pre-existing dependencies retain their
+upgrading such an installation, including enabling Benefit Scan before this
+upgrade. To disable Scan, first disable BAO and any other enabled dependents,
+even when retaining data; there is no automatic cascade. This requirement does
+not change scan scheduling, eligibility, billing, or queue processing and does
+not clean up or replay queued work. Other, pre-existing dependencies retain their
 existing lifecycle behavior; this decision does not add unrelated startup refusals.

@@ -3,12 +3,12 @@ import type { ComponentDefinition } from "../../../shared/components";
 export const component: ComponentDefinition = {
   id: "sitespecific.bao",
   name: "BAO Customization",
-  description: "Custom functionality for Unite Here Local 11 Health Benefits Administration. Requires Facilities and Trust Elections to be enabled, along with the other declared prerequisites.",
+  description: "Custom functionality for Unite Here Local 11 Health Benefits Administration. Requires Facilities, Trust Elections, and Trust Benefit Scan to be enabled, along with the other declared prerequisites.",
   enabledByDefault: false,
   category: "site-specific",
-  // Functional prerequisites, including service-area validation and election-backed
-  // coverage/billing. Retained provider tables are not a substitute for enabling them.
-  dependsOnComponents: ["ledger", "trust.benefits", "trust.providers.edi", "worker.relations", "facility", "trust.elections"],
+  // Functional prerequisites, including service-area validation, election-backed
+  // coverage/billing, and benefit rescans/history. Retained tables do not replace enabling them.
+  dependsOnComponents: ["ledger", "trust.benefits", "trust.providers.edi", "worker.relations", "facility", "trust.elections", "trust.benefits.scan"],
   permissions: [
     { key: "bao.case.assign", description: "Assign BAO cases to other staff users (self-assignment never requires this)" },
     { key: "bao.dc.approve", description: "Approve, deny, or return queued Disability Credit cases (designated approvers)" },
