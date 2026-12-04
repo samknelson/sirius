@@ -3,8 +3,12 @@ name: Working review documents
 description: Owner chose one tracked scratch directory after repeated isolated-report losses.
 ---
 
-**Rule:** The owner explicitly replaced the no-reports-in-Git policy on 2026-12-04: use the existing `scratch/` as the ONE home for non-product working material, retain working contents in Git so isolated tasks transfer the actual files, and never create another root working directory. This supersedes older advice to keep reports Git-ignored. The consolidation was requested as a plan; do not infer that the migration has already run.
+**Rule:** The owner explicitly replaced the no-reports-in-Git policy on 2026-12-04: use the existing `scratch/` as the ONE home for temporary, non-public and development working material, retain working contents in Git so isolated tasks transfer the actual files, and ask explicitly before creating any new root directory for scratch/temporary work. This supersedes older advice to keep reports Git-ignored.
 
 **Why:** This failure recurred: an isolated dependency audit published Library metadata, but its ignored report and evidence inventory were absent from the main workspace. The later review could not read the report. The owner explicitly repeated that long reports must be written into `scratch/` and kept there. Saving to isolated scratch did not satisfy that requirement. Stronger instructions alone then failed to prevent the same delivery failure for a security assessment: retention needs an actual content-transfer mechanism, not just a directory convention.
 
 **How to apply:** Track the actual working deliverables, not just attachment metadata, and verify main-workspace read-back after task application. Keep scratch excluded from publishing and Docker; Git retention does not imply deployment inclusion. Maintained product documentation remains source, not scratch. Inventory dependencies, nested repositories, caches, credentials and large files before migrating existing material; never use bulk staging to commit secrets or dependency installations.
+
+**Docker policy:** The owner specifically requires both a scratch-local Docker ignore marker and exclusion in EVERY effective Docker ignore variant. Preserve that local protective marker as an intentional exception when centralizing deployment recipes; it is not another maintained build variant.
+
+**Long-review delivery:** Prove report tracking and committed-content read-back before expensive isolated review work, checkpoint findings as work proceeds, and verify the full final report plus evidence in a fresh Git extraction. A task-ready report is not yet verified delivery to main.
