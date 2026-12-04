@@ -21,6 +21,18 @@ vi.mock("../../server/storage/database", () => ({
 vi.mock("../../server/middleware/request-context", () => ({
   withNotificationsSuppressed: fake.suppress, withChargePluginsSuppressed: fake.suppress,
 }));
+// Category routing (S1 statement month & category sync). By default the S1
+// category account is NOT the fixture's account 301, so the original
+// single-mapping behavior is exercised; category tests point it at 301.
+const routingFixture = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }));
+const DEFAULT_ROUTING = {
+  s1AccountNid: 999, eeAccountId: "ee-elsewhere",
+  targets: { cobra: "c-x", domestic_partnership: "d-x", ee_hours_purchase: "h-x", ee_contribution: "ee-elsewhere" },
+};
+vi.mock("../../scripts/s1-migration/lib/category-accounts", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../scripts/s1-migration/lib/category-accounts")>(),
+  preflightCategoryAccounts: async () => routingFixture.current ?? DEFAULT_ROUTING,
+}));
 vi.mock("../../scripts/s1-migration/lib/sync", () => ({
   canonicalJson: (v: unknown) => JSON.stringify(v),
 }));
@@ -52,6 +64,7 @@ const target = (row: Entry | Payment, stream: "ar" | "payment") => {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  routingFixture.current = null;
   fake.queries = [];
   workers = [{ id: "w1", contactId: "c1" }, { id: "w2", contactId: "c2" }];
   sourceWorkers = [
@@ -103,6 +116,9 @@ beforeEach(() => {
     fake.queries.push(text);
     const rows = (() => {
       if (/^(SET|LOCK)/.test(text)) return [];
+      if (text.includes("bundle = 'sirius_payment' AND nid IN")) return stagedPayments
+        .filter((r) => params.includes(Number(r.nid))).map((r) => ({ nid: r.nid, fields: r.fields }));
+      if (text.startsWith("SELECT s1_id, s2_id FROM s1_staging.id_map")) return mappings.filter((m) => m.entity === "ledger-account");
       if (text.includes("jsonb_build_object")) return sourceWorkers;
       if (text.includes("SELECT entity, s1_id")) return mappings.filter((m) => m.entity !== "ledger-account" && params.includes(Number(m.s1_id)));
       if (text.includes("SELECT s1_id, s2_id, to_jsonb(m)")) return mappings
@@ -286,5 +302,67 @@ describe("read-only source-shaped financial inventory and approved link-only rep
     expect(result.counts.payment_missing_target).toBe(1);
     expect(result.blocked).toBe(0);
     expect(result.mismatched).toBe(1);
+  });
+});
+
+describe("financial inventory follows S1 category routing", () => {
+  const COBRA_ROUTING = {
+    s1AccountNid: 301, eeAccountId: "fund",
+    targets: { cobra: "cobra-fund", domestic_partnership: "dp-fund", ee_hours_purchase: "echp-fund", ee_contribution: "fund" },
+  };
+  beforeEach(() => {
+    routingFixture.current = COBRA_ROUTING;
+    eas.push(
+      { id: "w1-cobra-ea", entityType: "worker", entityId: "w1", accountId: "cobra-fund" },
+      { id: "w2-cobra-ea", entityType: "worker", entityId: "w2", accountId: "cobra-fund" },
+      { id: "w1-other-ea", entityType: "worker", entityId: "w1", accountId: "other-fund" },
+    );
+    // Payment 1001 is COBRA in S1; its allocation (ledger 1) references it.
+    stagedPayments[0].fields.field_sirius_payment_category = [{ value: "cobra" }];
+    stagedPayments[0].snapshot = { ...stagedPayments[0].snapshot, fields: stagedPayments[0].fields };
+    stagedAr[0].snapshot = { ...stagedAr[0].snapshot, ledger_reference: 1001, ledger_json: null };
+    // Correct payer (w1) on the routed account; uncategorized rows stay on EE.
+    entries[0].ea_id = "w1-cobra-ea";
+    payments[0].ledger_ea_id = "w1-cobra-ea";
+  });
+
+  it("passes rows and payments that sit on their category's account with the right payer", async () => {
+    const result = await inventoryFinancialLinks(checkpoint);
+    expect(result).toMatchObject({ blocked: 0, mismatched: 0 });
+    expect(result.counts.attribution_mismatches).toBe(0);
+    expect(result.counts.ar_matched).toBe(2);
+    expect(result.counts.payment_matched).toBe(2);
+    // The same evidence through the loaders' explicit routing.
+    expect((await inventoryFinancialLinks(checkpoint, { routing: COBRA_ROUTING })).evidenceHash).toBe(result.evidenceHash);
+  });
+
+  it("blocks a routed row on an account outside the category accounts", async () => {
+    payments[0].ledger_ea_id = "w1-other-ea";
+    const result = await inventoryFinancialLinks(checkpoint, { streams: ["payment"] });
+    expect(result.counts.payment_fund_mismatch).toBe(1);
+    expect(result.blocked).toBe(1);
+  });
+
+  it("reports a not-yet-moved category row as a mismatch the loader resolves, never a rebind", async () => {
+    entries[0].ea_id = "w1-ea"; // still on Employee Contributions
+    const result = await inventoryFinancialLinks(checkpoint, { streams: ["ar"] });
+    expect(result.counts.ar_category_move_pending).toBe(1);
+    expect(result).toMatchObject({ blocked: 0, mismatched: 1 });
+    expect(result.rebinds).toEqual([]);
+  });
+
+  it("flags the wrong payer on the right category account and plans the routed coordinate", async () => {
+    payments[0].ledger_ea_id = "w2-cobra-ea";
+    const result = await inventoryFinancialLinks(checkpoint, { streams: ["payment"] });
+    expect(result.counts.payment_identity_mismatch).toBe(1);
+    expect(result.mismatched).toBe(1);
+    expect(result.rebinds).toEqual([expect.objectContaining({ id: "p1", accountId: "cobra-fund",
+      entity: expect.objectContaining({ entityId: "w1" }) })]);
+  });
+
+  it("changes the evidence when a payment's category changes", async () => {
+    const before = await inventoryFinancialLinks(checkpoint);
+    stagedPayments[0].fields.field_sirius_payment_category = [{ value: "domestic_partnership" }];
+    expect((await inventoryFinancialLinks(checkpoint)).evidenceHash).not.toBe(before.evidenceHash);
   });
 });

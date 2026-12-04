@@ -1619,6 +1619,14 @@ payer is unchanged, the S1 account is the category account, and the new S2
 account is exactly the mapped target for the row's category. Every other
 account/payer change still needs `--approve-financial-links`.
 
+*Financial identity audit* (loader verify, parity, `--approve-financial-links`
+evidence, `repair-financial-links`) expects category-account rows on their
+category's account by the same rule (payment category wins for allocations).
+A same-payer row still on another category account counts
+`<stream>_category_move_pending` (a mismatch the next loader run fixes, never
+a repair rebind); any other account is `fund_mismatch` and blocks. Standalone
+repair runs the same `S1_CATEGORY_ACCOUNTS` preflight and stops if it fails.
+
 *Balance parity* attributes S1 category-account rows/payments to their
 category's S2 account, reports `perCategory` (AR and payments, cents-exact),
 and checks `categoryAccountTotal`: the four S2 accounts together equal the S1

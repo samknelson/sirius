@@ -312,7 +312,6 @@ async function main() {
   const rejects = new RejectLog();
   const summary = emptySummary();
   const financialSource = await loadFinancialSourceIndex();
-  const approvedLinks = await authorizeFinancialSyncLinks("ar");
 
   detail.staged = await stagedRawLedgerCount();
   const byStatus: Record<string, number> = {};
@@ -324,6 +323,8 @@ async function main() {
   // ---- category account preflight (R2) — before ANY write, dry runs too.
   const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(LOADER, true)).map);
   detail.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
+  // Approval evidence is audited with the same category routing the writes use.
+  const approvedLinks = await authorizeFinancialSyncLinks("ar", process.argv, routing);
 
   // ---- accounts (T18a: id_map → adopt-by-name → create) ----
   const accounts = await ensureLedgerAccounts(LOADER, DRY_RUN);
@@ -912,7 +913,7 @@ async function main() {
       + extra.categoryAccountsOutsideTargets;
   }
   if (!DRY_RUN) {
-    const identity = await inventoryFinancialLinks("current-local-staging", { streams: ["ar"], retainRebinds: false });
+    const identity = await inventoryFinancialLinks("current-local-staging", { streams: ["ar"], retainRebinds: false, routing });
     detail.financialIdentity = publicFinancialInventory(identity);
     verifyFailures += identity.blocked + identity.mismatched + (identity.counts.attribution_mismatches ?? 0);
   }

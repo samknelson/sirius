@@ -448,7 +448,7 @@ async function main() {
   const failures: string[] = [];
   // Independent of money allow-lists/tolerance and source fingerprints:
   // equal fund totals cannot excuse attribution to the wrong person.
-  const identity = await inventoryFinancialLinks("current-local-staging", { retainRebinds: false });
+  const identity = await inventoryFinancialLinks("current-local-staging", { retainRebinds: false, routing });
   report.financialIdentity = publicFinancialInventory(identity);
   if (identity.blocked || identity.mismatched || identity.counts.attribution_mismatches) {
     failures.push("financial participant/payer identity or per-entity/account attribution mismatch");

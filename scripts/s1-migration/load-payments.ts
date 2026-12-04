@@ -143,7 +143,6 @@ async function main() {
   const rejects = new RejectLog();
   const summary = emptySummary();
   const financialSource = await loadFinancialSourceIndex();
-  const approvedLinks = await authorizeFinancialSyncLinks("payment");
   detail.staged = await stagedCountOf(BUNDLE);
 
   // heartbeat: aggregates only (counts/elapsed/rate — never row contents)
@@ -154,6 +153,8 @@ async function main() {
   // Reads the S1→S2 account map without creating anything.
   const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(LOADER, true)).map);
   detail.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
+  // Approval evidence is audited with the same category routing the writes use.
+  const approvedLinks = await authorizeFinancialSyncLinks("payment", process.argv, routing);
 
   // ---- accounts (T18a shared policy: id_map → adopt by name → create) ----
   const accounts = await ensureLedgerAccounts(LOADER, DRY_RUN);
@@ -636,7 +637,7 @@ async function main() {
   ).rows;
   detail.loadedPerAccount = loadedAgg;
   if (!DRY_RUN) {
-    const identity = await inventoryFinancialLinks("current-local-staging", { streams: ["payment"], retainRebinds: false });
+    const identity = await inventoryFinancialLinks("current-local-staging", { streams: ["payment"], retainRebinds: false, routing });
     detail.financialIdentity = publicFinancialInventory(identity);
     verifyFailures += identity.blocked + identity.mismatched + (identity.counts.attribution_mismatches ?? 0);
   }

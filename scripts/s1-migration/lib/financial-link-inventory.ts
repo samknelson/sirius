@@ -5,6 +5,11 @@ import { canonicalJson } from "./sync";
 import { financialReferenceNids, loadFinancialSourceIndex, resolveFinancialPage, rowsOf } from "./financial-identity";
 import { sameFinancialCoordinate, type FinancialEntity } from "./financial-identity-plan";
 import { toCents } from "./parity";
+import type { CategoryRouting } from "./category-accounts";
+import { routeCategoryAr, routeCategoryPayment } from "./category-parity";
+import {
+  readPaymentStatementFields, STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
+} from "./s1-payment-fields";
 
 export interface FinancialRebind {
   stream: "ar" | "payment";
@@ -24,18 +29,38 @@ export interface FinancialLinkInventory {
 const inList = (values: Array<string | number>) => sql.join(values.map((v) => sql`${v}`), sql`, `);
 
 /**
+ * Category routing for callers that did not run the loader preflight (repair,
+ * standalone audits). Same fail-closed preflight, fed by the live
+ * ledger-account id_map, so the audit never falls back to the S1 account's
+ * single mapping for categorized rows.
+ */
+async function resolveInventoryRouting(): Promise<CategoryRouting> {
+  const rows = rowsOf<{ s1_id: string; s2_id: string }>(await getClient().execute(sql`
+    SELECT s1_id, s2_id FROM s1_staging.id_map
+    WHERE entity = 'ledger-account' AND s1_deleted_at IS NULL AND s2_id IS NOT NULL
+  `));
+  const { preflightCategoryAccounts } = await import("./category-accounts");
+  return preflightCategoryAccounts(new Map(rows.map((r) => [Number(r.s1_id), r.s2_id])));
+}
+
+/**
  * Read-only inventory: NO staging bootstrap, mapping adoption, run-report
  * insert or EA creation. Exact source/target evidence remains inside the
  * process; only the digest and aggregate counters may be printed.
  */
 export async function inventoryFinancialLinks(
   checkpoint: string,
-  options: { streams?: Array<"ar" | "payment">; retainRebinds?: boolean } = {},
+  options: { streams?: Array<"ar" | "payment">; retainRebinds?: boolean; routing?: CategoryRouting } = {},
 ): Promise<FinancialLinkInventory> {
   if (!checkpoint.trim()) throw new Error("A reviewed common source/staging checkpoint is required");
+  // Rows on the S1 category account are expected on their category's S2
+  // account (the same rule T19/T18 write with), not the S1 account's mapping.
+  const routing = options.routing ?? await resolveInventoryRouting();
+  const categoryTargets = new Set([...Object.values(routing.targets), routing.eeAccountId]);
   const hash = createHash("sha256");
   const add = (v: unknown) => hash.update(canonicalJson(v) + "\n");
   add({ contract: "s1-contact-financial-identity-v1", checkpoint, streams: options.streams ?? ["ar", "payment"] });
+  add({ categoryRouting: { s1AccountNid: routing.s1AccountNid, targets: routing.targets, eeAccountId: routing.eeAccountId } });
   const source = await loadFinancialSourceIndex();
   add([...source.byWorker]);
   const result: FinancialLinkInventory = {
@@ -124,6 +149,32 @@ export async function inventoryFinancialLinks(
             ORDER BY p.id
           `));
       add(targets);
+      // Referenced payments' statement fields decide a category-account A/R
+      // row's account (payment category wins over the row's own stamp).
+      const snap = (row: { snapshot: unknown }) => row.snapshot as Record<string, unknown>;
+      const refNids = stream === "ar"
+        ? [...new Set(staged.filter((r) => Number(r.account) === routing.s1AccountNid && snap(r).ledger_reference != null)
+            .map((r) => Number(snap(r).ledger_reference)))]
+        : [];
+      const refPayments = new Map(refNids.length ? rowsOf<{ nid: string; fields: Record<string, unknown> }>(await getClient().execute(sql`
+        SELECT nid, jsonb_build_object(
+            ${STATEMENT_MONTH_FIELD}::text, fields->${STATEMENT_MONTH_FIELD}::text,
+            ${STATEMENT_DEFER_FIELD}::text, fields->${STATEMENT_DEFER_FIELD}::text,
+            ${PAYMENT_CATEGORY_FIELD}::text, fields->${PAYMENT_CATEGORY_FIELD}::text) AS fields
+        FROM s1_staging.records WHERE bundle = 'sirius_payment' AND nid IN (${inList(refNids)})
+        ORDER BY nid
+      `)).map((r) => [Number(r.nid), r.fields] as const) : []);
+      add([...refPayments]);
+      const expectedAccountOf = (row: (typeof staged)[number], mapped: string): string => {
+        if (Number(row.account) !== routing.s1AccountNid) return mapped;
+        if (stream === "payment") return routeCategoryPayment(routing, (row as unknown as { fields: Record<string, unknown> }).fields).accountId;
+        const ref = snap(row).ledger_reference;
+        const pf = ref != null ? refPayments.get(Number(ref)) : undefined;
+        return routeCategoryAr(routing, {
+          json: (snap(row).ledger_json as string | null) ?? null,
+          paymentFields: pf ? readPaymentStatementFields(pf) : undefined,
+        }).accountId;
+      };
       for (const row of staged) {
         count(`${stream}_staged`);
         add([stream, row.snapshot, evidence.get(Number(row.participant))]);
@@ -151,7 +202,15 @@ export async function inventoryFinancialLinks(
         if (!target.owned || !target.ea || target.mappedId && target.mappedId !== target.id) {
           count(`${stream}_ownership_or_mapping_conflict`); result.blocked++; continue;
         }
-        if (target.accountId !== account.s2_id) {
+        const expectedAccountId = expectedAccountOf(row, account.s2_id);
+        if (target.accountId !== expectedAccountId) {
+          // A category the loader has not yet moved (still on another of the
+          // category accounts, same payer) is the loader's own qualifying move:
+          // a mismatch to resolve, not an unsafe fund conflict or a rebind.
+          if (Number(row.account) === routing.s1AccountNid && categoryTargets.has(target.accountId)
+            && sameFinancialCoordinate(decision.entity, target.accountId, target)) {
+            count(`${stream}_category_move_pending`); result.mismatched++; continue;
+          }
           count(`${stream}_fund_mismatch`); result.blocked++; continue;
         }
         const snapshot = row.snapshot as Record<string, unknown>;
@@ -161,16 +220,16 @@ export async function inventoryFinancialLinks(
         const value = scalar && typeof scalar === "object" ? (scalar as Record<string, unknown>).value : scalar;
         const cents = toCents(String(value ?? ""));
         const targetCents = toCents(String((target.snapshot as Record<string, unknown>).amount ?? ""));
-        attribute(`${stream}|${decision.entity.entityType}|${decision.entity.entityId}|${account.s2_id}`, "expected",
+        attribute(`${stream}|${decision.entity.entityType}|${decision.entity.entityId}|${expectedAccountId}`, "expected",
           stream === "payment" && cents != null ? Math.abs(cents) : cents);
         attribute(`${stream}|${target.entityType}|${target.entityId}|${target.accountId}`, "actual", targetCents);
-        if (sameFinancialCoordinate(decision.entity, account.s2_id, target)) {
+        if (sameFinancialCoordinate(decision.entity, expectedAccountId, target)) {
           count(`${stream}_matched`); continue;
         }
         count(`${stream}_identity_mismatch`);
         result.mismatched++;
         if (options.retainRebinds !== false) result.rebinds.push({ stream, id: target.id, oldEaId: target.eaId,
-          accountId: account.s2_id, entity: decision.entity });
+          accountId: expectedAccountId, entity: decision.entity });
       }
     }
   }
