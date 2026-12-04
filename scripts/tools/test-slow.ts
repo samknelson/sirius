@@ -13,14 +13,22 @@ function main(): number {
   const filters: string[] = [];
   let report: string | undefined;
   let save: string | undefined;
+  let importLimit: number | undefined;
   const args = process.argv.slice(2);
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--help") {
-      console.log("test:slow [--save-report path] [Vitest filters/options]\ntest:slow --report path\nSee docs/test-slow.md. Budgets are advisory.");
+      console.log("test:slow [--imports 1..1000] [--save-report path] [Vitest filters/options]\ntest:slow --report path\nSee docs/test-slow.md. Budgets and import rankings are advisory.");
       return 0;
     }
-    if (arg === "--report" || arg === "--save-report") {
+    if (arg === "--imports" || arg.startsWith("--imports=")) {
+      if (importLimit !== undefined) throw new Error("Use --imports only once");
+      const value = arg === "--imports" ? args[++i] : arg.slice("--imports=".length);
+      if (!value || !/^[1-9]\d*$/.test(value) || Number(value) > 1000) {
+        throw new Error("--imports needs an integer from 1 to 1000 (per test module)");
+      }
+      importLimit = Number(value);
+    } else if (arg === "--report" || arg === "--save-report") {
       const value = args[++i];
       if (!value || value.startsWith("--")) throw new Error(`${arg} needs a path`);
       if (arg === "--report") {
@@ -35,11 +43,14 @@ function main(): number {
       if (/^--(?:reporter|outputFile|watch|ui|run|save-report|report)(?:[.=]|$)/.test(arg) || arg === "-w") {
         throw new Error(`Unsupported wrapper option: ${arg}. See --help.`);
       }
+      if (/^--(?:no-)?experimental(?:$|=|\.importDurations(?:[.=]|$))/.test(arg)) {
+        throw new Error("Use --imports for advisory import measurement, not raw experimental.importDurations options");
+      }
       filters.push(arg);
     }
   }
   if (report) {
-    if (save || filters.length) throw new Error("--report cannot be combined with run options");
+    if (save || filters.length || importLimit !== undefined) throw new Error("--report cannot be combined with run options");
     summarize(JSON.parse(readFileSync(report, "utf8")));
     return 0; // Reading evidence succeeds independently of the saved test outcome.
   }
@@ -51,6 +62,11 @@ function main(): number {
     const started = performance.now();
     const result = spawnSync(process.execPath, [
       "node_modules/vitest/vitest.mjs", "run", ...filters,
+      ...(importLimit === undefined ? [] : [
+        `--experimental.importDurations.limit=${importLimit}`,
+        "--experimental.importDurations.print=false",
+        "--experimental.importDurations.failOnDanger=false",
+      ]),
       "--reporter=default", `--reporter=${resolve("scripts/tools/test-slow-reporter.ts")}`,
       `--outputFile=${output}`,
     ], { stdio: "inherit", env: getRawProcessEnv() });

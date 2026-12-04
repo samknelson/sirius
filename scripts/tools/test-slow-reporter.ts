@@ -24,10 +24,20 @@ export default class SlowReporter extends JsonReporter {
     const report = JSON.parse(readFileSync(path, "utf8"));
     report.slowProfile = {
       version: 1,
+      // Keep run settings even if no module could be collected.
+      importMeasurement: this.ctx.config.experimental.importDurations,
       modules: modules.map(mod => ({
         file: mod.moduleId,
         state: mod.state(),
         diagnostic: mod.diagnostic(),
+        // Resolve per project, not just the root config. Additive v1 evidence.
+        importMeasurement: {
+          ...mod.project.config.experimental.importDurations,
+          isolate: mod.project.config.isolate,
+          pool: mod.project.config.pool,
+          viteModuleRunner: mod.project.config.experimental.viteModuleRunner ?? true,
+          project: mod.project.name,
+        },
         errors: [
           ...mod.errors(),
           ...Array.from(mod.children.allSuites()).flatMap(suite => suite.errors()),

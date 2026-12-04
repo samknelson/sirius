@@ -18,3 +18,17 @@ failure evidence must not be mistaken for a second failed test invocation.
 
 **How to apply:** Keep evidence-read errors distinct from recorded test outcomes,
 and never fall back from unreadable evidence to executing tests.
+
+An empty experimental diagnostic is not proof that the installed runner cannot
+measure it; verify its enablement/default retention with a bounded known chain.
+Keep elapsed inclusive import time distinct from self time and never reconcile
+either into CPU or additive collection/wall time.
+
+**Why:** The original audit saw empty dependency rankings with default zero
+retention. A positive cap exposed useful sequential-chain timings, but opaque
+externalized imports included their hidden children and async waits counted.
+
+**How to apply:** Inspect the installed implementation when revisiting runner
+diagnostics; validate a known isolated chain without application credentials.
+Retain settings alongside evidence and disclose truncation, caches, snapshot
+scope and externalized dependency boundaries.

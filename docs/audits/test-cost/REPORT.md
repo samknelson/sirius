@@ -3,6 +3,9 @@
 **Tooling update:** This document preserves the original audit findings.
 The slow-report limitation described below has since been addressed; see
 [single-run usage](../../test-slow.md) for retained reports and timing boundaries.
+That tooling now also supports opt-in dependency rankings via `--imports N`.
+The bounded Vitest 5.1.1 experiment and externalization/inclusive-time limits
+are documented there; the historical sample below was not re-executed.
 
 **Decision requested:** review the evidence before implementing selection or consolidation changes. **No tests, application code, runner defaults, or completion gates changed.**
 
@@ -89,7 +92,7 @@ Times are seconds. Collection includes module evaluation and can include transfo
 
 Successful-module diagnostics total 9.561/7.053 seconds collection and 8.641/8.495 seconds tests/hooks, cold/warm respectively. These are module aggregates, not elapsed time. Failed collection time, runner startup, process coordination, transforms and shutdown prevent a complete additive attribution.
 
-The separate collection-only probe confirmed nonzero work with no cases running: EDI 0.941 seconds, help coverage 0.662 seconds and navigation/layout 1.616 seconds collecting. Per-dependency `importDurations` was empty in this installed reporter output: dependency-level import rankings are **unavailable**, so none are invented.
+The separate collection-only probe confirmed nonzero work with no cases running: EDI 0.941 seconds, help coverage 0.662 seconds and navigation/layout 1.616 seconds collecting. Per-dependency `importDurations` was empty in that reporter output: dependency-level import rankings are **unavailable for this historical sample**, so none are invented. A later bounded investigation confirmed the installed runner defaults to zero retained entries; an explicitly positive experimental limit yields useful advisory measurements in new runs (see the tooling update above).
 
 ### Fixture lifecycle and cleanup
 
