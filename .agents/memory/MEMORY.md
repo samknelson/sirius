@@ -188,3 +188,4 @@
 - [Legacy account backfills](legacy-account-backfill.md) — owner approved universal scalar-account adoption, not client/plugin allowlists or a new migration registry.
 - [Recovery source isolation](recovery-source-isolation.md) — automatic checkpoints may contain partial work; preserve the full tree and verify released source before preparing a recovery.
 - [Drizzle SQL predicate grouping](drizzle-sql-predicate-grouping.md) — raw OR fragments need parentheses; and() groups the whole expression, not each fragment.
+- [Post-merge migration base](post-merge-migration-base.md) — on main, the post-merge collision check compares to origin/main; the BAO deployment branches lack main’s lineage.

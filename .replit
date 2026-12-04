@@ -142,4 +142,4 @@ defaultBucketID = "replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca"
 
 [postMerge]
 path = "scripts/post-merge.sh"
-timeoutMs = 180000
+timeoutMs = 300000

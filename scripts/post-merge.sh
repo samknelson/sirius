@@ -43,11 +43,10 @@ else
 fi
 
 # Core-migration version-counter collision guard (the 1117/1120 incident).
-# Checks every newly added scripts/migrate/core file against BOTH deployment
-# branches, so a merge into either deployment target
-# cannot introduce a migration numbered at or below the target branch's max —
-# which a deployed database's shared migrations_version counter would
-# silently skip, stranding prod at the drift gate.
+# Checks every newly added scripts/migrate/core file against origin/main, so a
+# merge cannot introduce a migration numbered at or below main's max — which a
+# deployed database's shared migrations_version counter would silently skip,
+# stranding prod at the drift gate.
 echo "[post-merge] Checking core migration version collisions"
 bash scripts/dev/check-migrations-merge.sh
 
