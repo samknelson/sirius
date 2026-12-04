@@ -359,7 +359,7 @@ export const componentRegistry: ComponentDefinition[] = [
     id: "trust.benefits.scan",
     name: "Trust Benefit Scan",
     description: "Automated scanning for worker benefit eligibility",
-    dependsOnComponents: ["trust.benefits"],
+    dependsOnComponents: ["trust.benefits", "trust.elections"],
     enabledByDefault: false,
     category: "trust.benefits"
   },

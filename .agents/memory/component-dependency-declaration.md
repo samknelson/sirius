@@ -19,3 +19,12 @@ Component disabling refuses enabled dependents rather than cascading, even when 
 **Why:** keeping a table does not keep the dependency's features available, and an implicit cascade would turn off unrelated features without separate administrator consent.
 
 **How to apply:** use the same declared dependency edges in reverse; administrators disable dependents explicitly before their prerequisites.
+
+Benefit Scan's Elections prerequisite is owner-approved; do not replace it with
+an election-free fallback or infer that Provider Data Interchange is required.
+
+**Why:** scan policy resolution and queue discovery rely on Elections, whose
+ownership is independent of provider EDI.
+
+**How to apply:** preserve the declared prerequisite and existing runtime checks;
+do not automatically change saved component settings to satisfy it.

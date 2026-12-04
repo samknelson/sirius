@@ -57,7 +57,8 @@ current source.
 | `edls` | `dispatch.job_group`, `facility` | FKs from `edls_sheets`, migrations, queries |
 | `dispatch.bullpen`, `dispatch.department`, `dispatch.fore` | `dispatch` | FKs into `dispatch_jobs`, migrations, queries |
 | `dispatch.asi`, `dispatch.dnc`, `dispatch.eba`, `dispatch.hfe`, `dispatch.ban`, `dispatch.singleshift` | `dispatch` | owner-confirmed functional dependencies; these features require dispatch even without an FK |
-| `trust.benefits.scan`, `trust.benefits.eligibility.exemptions` (core) | `trust.benefits` | owner-confirmed functional dependencies: benefit eligibility scanning and plugin exemptions |
+| `trust.benefits.scan` (core) | `trust.benefits`, `trust.elections` | benefit eligibility scanning; scan policy resolution and queue discovery unconditionally consume elections |
+| `trust.benefits.eligibility.exemptions` (core) | `trust.benefits` | owner-confirmed functional dependency: benefit eligibility plugin exemptions |
 | `sitespecific.bao` | `facility`, `trust.elections` | owner-confirmed functional prerequisites: service-area validation, enrollment, coverage and billing; no disabled retained-data exception |
 | `sitespecific.t631.interviews` | `dispatch` | FK into `dispatch_jobs`, queries, raw SQL |
 | `grievance.contract` | `grievance`, `contract` | FKs into `grievances`, `contract_sections`; client calls `/api/grievances` |
@@ -126,6 +127,24 @@ All four previously pending questions are resolved:
 These are explicit declarations, not a change to the dotted-ID hierarchy
 rule. They do not automatically enable components or change saved settings.
 There are no remaining owner-review items from this audit.
+
+### Benefit Scan Elections prerequisite (2026-12-04)
+
+Benefit Scan (`trust.benefits.scan`) directly requires both Trust Benefits
+(`trust.benefits`) and Trust Elections (`trust.elections`). Scan policy resolution
+and queue discovery unconditionally consume elections, so the owner chose a
+declared prerequisite rather than an election-free fallback or an additional
+runtime-only check. Both Scan and Elections are core-defined; Elections is not
+owned by Provider Data Interchange (`trust.providers.edi`), and scanning does not
+require EDI.
+
+The existing enable checks refuse Scan when either prerequisite is disabled or
+its declared tables are missing, identifying the unavailable prerequisite.
+Elections cannot be disabled while Scan is enabled, even when retaining data;
+administrators must disable Scan first. Scan does not manage its own schema, so
+the existing schema-repair operation is not applicable to it and refuses without
+changes. This declaration does not automatically enable components, alter saved
+settings, or change scan runtime behavior.
 
 ### BAO availability decision (2026-12-04)
 
