@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import multer from "multer";
+import { createBoundedUpload } from "../../../../../../server/middleware/bounded-upload";
 import crypto from "crypto";
 import { requireComponent } from "../../../../../../server/modules/components";
 import { storage } from "../../../../../../server/storage";
@@ -78,10 +78,7 @@ const monthsSchema = z.object({
   months: z.array(z.string().regex(/^\d{4}-\d{2}-01$/)).max(60),
 });
 
-const intakeUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
-});
+const intakeUpload = createBoundedUpload(50 * 1024 * 1024);
 
 const attestationsSchema = z.object({
   dcFormOnFile: z.boolean().optional(),

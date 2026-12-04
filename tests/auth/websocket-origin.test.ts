@@ -84,7 +84,7 @@ afterEach(() => {
   setEnvironmentVariableOverride("NODE_ENV", null);
 });
 
-function upgrade(headers: Record<string, string | string[]> = {}, path = "/ws") {
+function upgrade(headers: Record<string, string | string[]> = {}, path = "/ws", head = Buffer.alloc(0)) {
   const socket = new UpgradeSocket();
   sockets.push(socket);
   const req = new IncomingMessage(new Socket());
@@ -99,7 +99,7 @@ function upgrade(headers: Record<string, string | string[]> = {}, path = "/ws") 
     cookie: "signed-session=canary",
     ...headers,
   };
-  server.emit("upgrade", req, socket, Buffer.alloc(0));
+  server.emit("upgrade", req, socket, head);
   return socket;
 }
 
@@ -138,6 +138,61 @@ describe.each(["development", "production"])("%s application socket origin bound
     await settled();
     expect(getConnectionCount()).toBe(0);
     expect(socket.output).not.toContain('"type":"connected"');
+    expect(socket.output).toContain("401 Unauthorized");
+    expect(socket.output).not.toContain("101 Switching Protocols");
+  });
+
+  it("does not construct a WebSocket receiver while session restoration is pending", async () => {
+    let finish!: () => void;
+    session.mockImplementationOnce((req, _res, next) => {
+      req.sessionID = "session-one";
+      req.session = persisted.get("session-one");
+      req.sessionStore = { get: storeGet };
+      finish = next;
+    });
+    const socket = upgrade({ origin });
+    expect(socket.output).toBe("");
+    expect(socket.isPaused()).toBe(true);
+    expect(appWss.clients.size).toBe(0);
+    finish();
+    await settled();
+    expect(socket.output).toContain("101 Switching Protocols");
+    expect(getConnectionCount()).toBe(1);
+    expect(appWss.options.maxPayload).toBe(4096);
+    expect(appWss.options.perMessageDeflate).toBe(false);
+  });
+
+  it("bounds outstanding authority checks and times out without releasing hung lookups for reuse", async () => {
+    vi.useFakeTimers();
+    session.mockImplementation(() => {}); // one small batch, no network or DB.
+    const pending = Array.from({ length: 4 }, () => upgrade({ origin }));
+    expect(upgrade({ origin }).output).toContain("429 Too Many Requests");
+    expect(session).toHaveBeenCalledTimes(4);
+    vi.advanceTimersByTime(5001);
+    expect(pending.every(socket => socket.destroyed)).toBe(true);
+    expect(appWss.clients.size).toBe(0);
+    expect(upgrade({ origin }).output).toContain("429 Too Many Requests");
+    expect(session).toHaveBeenCalledTimes(4);
+  });
+
+  it("refuses excessive upgrade head bytes before session or WebSocket parsing", () => {
+    const socket = upgrade({ origin }, "/ws", Buffer.alloc(4097));
+    expect(socket.output).toContain("413 Payload Too Large");
+    expect(session).not.toHaveBeenCalled();
+    expect(appWss.clients.size).toBe(0);
+  });
+
+  it("rejects oversized authenticated messages using the real receiver", async () => {
+    const socket = upgrade({ origin });
+    await settled();
+    // A synthetic masked binary frame, just one byte beyond the 4 KiB ceiling.
+    const frame = Buffer.alloc(8 + 4097);
+    frame[0] = 0x82;
+    frame[1] = 0x80 | 126;
+    frame.writeUInt16BE(4097, 2);
+    socket.push(frame);
+    await settled();
+    expect(getConnectionCount()).toBe(0);
   });
 
   it.each<Record<string, string | string[]>>([
@@ -259,6 +314,23 @@ describe.each(["development", "production"])("%s application socket origin bound
     expect(newSocket.output).not.toContain("owner-only");
   });
 
+  it("preserves a normal burst of summary acknowledgements with one live authority check", async () => {
+    const ack = vi.fn();
+    onNotificationSummaryAck(ack);
+    upgrade({ origin });
+    await settled();
+    storeGet.mockClear();
+    const ws = [...appWss.clients][0];
+    for (const id of ["first", "second"]) {
+      ws.emit("message", Buffer.from(JSON.stringify({ type: "notification_summary_ack", id })));
+    }
+    await settled();
+    expect(ack).toHaveBeenCalledWith("private-user", "first");
+    expect(ack).toHaveBeenCalledWith("private-user", "second");
+    expect(storeGet).toHaveBeenCalledOnce();
+    expect(getConnectionCount()).toBe(1);
+  });
+
   it("does not register a peer that closes during the sign-in check", async () => {
     let finish!: () => void;
     session.mockImplementation((req, _res, next) => {
@@ -267,8 +339,9 @@ describe.each(["development", "production"])("%s application socket origin bound
       req.sessionStore = { get: storeGet };
       finish = next;
     });
-    upgrade({ origin });
-    [...appWss.clients][0].terminate();
+    const socket = upgrade({ origin });
+    expect(appWss.clients.size).toBe(0);
+    socket.destroy();
     finish();
     await settled();
     expect(getConnectionCount()).toBe(0);
@@ -289,7 +362,7 @@ describe.each(["development", "production"])("%s application socket origin bound
     setEnvironmentVariableOverride("PUBLIC_URL", () => "https://new.example.test");
     expect(upgrade({ origin }).output).toContain("403 Forbidden");
     const socket = upgrade({ origin: "https://new.example.test" });
-    await Promise.resolve();
+    await settled();
     expect(socket.output).toContain("101 Switching Protocols");
     expect(session).toHaveBeenCalledOnce();
   });
@@ -297,7 +370,7 @@ describe.each(["development", "production"])("%s application socket origin bound
   it("preserves an explicitly configured local HTTP development origin and port", async () => {
     setEnvironmentVariableOverride("PUBLIC_URL", () => "http://localhost:5000");
     const socket = upgrade({ origin: "http://localhost:5000" });
-    await Promise.resolve();
+    await settled();
     expect(socket.output).toContain("101 Switching Protocols");
     expect(upgrade({ origin: "http://localhost:5001" }).output).toContain("403 Forbidden");
     expect(session).toHaveBeenCalledOnce();

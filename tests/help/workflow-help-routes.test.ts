@@ -44,6 +44,9 @@ describe("backfilled guidance through existing authenticated read handlers", () 
     expect(local.delete).not.toHaveBeenCalled();
   });
   it.each([
+    ["/wizards/example", "system:upload-limits"],
+    ["/workers/example/files", "system:upload-limits"],
+    ["/admin/file-browser/private", "system:upload-limits"],
     ["/workers/example/benefits/scan", "system:benefits-scan"],
     ["/ledger/payment/example/edit", "system:staff-payment-entry"],
     ["/admin/letter-templates/example", "system:letter-template-studio"],

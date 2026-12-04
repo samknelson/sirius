@@ -5,7 +5,7 @@ import { respondContactEmailError } from "./services/contact-email-access";
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { stringify } from "csv-stringify/sync";
-import multer from "multer";
+import { createBoundedUpload } from "./middleware/bounded-upload";
 import { sql } from "drizzle-orm";
 import { ALTERNATE_TAX_ID } from "@shared/utils/worker-tax-identity";
 import { storage } from "./storage";
@@ -791,10 +791,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     },
   });
 
-  const contactExportUpload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024 },
-  });
+  const contactExportUpload = createBoundedUpload(5 * 1024 * 1024);
 
   app.post("/api/workers/contact-export", requireAuth, requirePermission("staff"), contactExportUpload.single("file"), async (req, res) => {
     try {

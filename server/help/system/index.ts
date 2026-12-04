@@ -14,6 +14,7 @@ import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp,
 import { workerPaymentMethodsHelp } from "./worker-payment-methods";
 import { benefitsWorkflowHelp } from "./benefits-workflows";
 import { financeUploadHelp } from "./finance-uploads";
+import { uploadLimitsHelp } from "./upload-limits";
 import { messagingConfigurationHelp } from "./messaging-configuration";
 import { workerRecordHelp } from "./worker-records";
 import { organizationRecordHelp } from "./organization-records";
@@ -70,6 +71,7 @@ const entries: SystemHelpEntry[] = [
   composeMessageDefaultsHelp,
   ...benefitsWorkflowHelp,
   ...financeUploadHelp,
+  uploadLimitsHelp,
   ...messagingConfigurationHelp,
   ...workerRecordHelp,
   ...organizationRecordHelp,

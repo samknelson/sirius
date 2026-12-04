@@ -7,6 +7,7 @@ import { hasTrustedExplicitOrigin } from "../middleware/browser-request-protecti
 import { onSessionAuthorityEnded, sessionSocketIdentity } from "../auth/socket-authority";
 import { runOutsideTransaction } from "../storage/transaction-context";
 import { currentSessionAccounts, withRequestAccounts } from "../auth/account-authority";
+import { ParserBudget } from "../middleware/parser-budget";
 
 interface SocketAuthority {
   sid: string;
@@ -115,22 +116,89 @@ export function initializeWebSocket(
 ): WebSocketServer {
   // The automatic { server, path } listener rejects other listeners' paths.
   // Own only /ws, in every environment; Vite HMR keeps its own upgrade path.
-  const appWss = new WebSocketServer({ noServer: true, path: "/ws" });
+  // ws 8.23 also bounds fragment/chunk bookkeeping independently of payload bytes.
+  const socketOptions = {
+    noServer: true, path: "/ws", maxPayload: 4096,
+    perMessageDeflate: false, maxFragments: 128, maxBufferedChunks: 128,
+    closeTimeout: 1000,
+  };
+  const appWss = new WebSocketServer(socketOptions);
+  const pendingBudget = new ParserBudget({
+    active: 32, perKey: 4, attempts: 120, totalAttempts: 600, keys: 4096,
+  });
+  const connectionBudget = new ParserBudget({
+    active: 1024, perKey: 8, attempts: 60, totalAttempts: 600, keys: 4096,
+  });
+  const pending = new Set<Duplex>();
+  const authorized = new WeakMap<IncomingMessage, SocketAuthority>();
   const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (req.url?.split("?")[0] !== "/ws") return;
+    const refuse = (status: string) => {
+      const timer = setTimeout(() => socket.destroy(), 1000);
+      timer.unref();
+      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => {
+        clearTimeout(timer);
+        socket.destroy();
+      });
+    };
     // This session-authorized endpoint requires an explicit canonical Origin
     // even for non-browser clients. No Referer, Host, forwarded-header, or
     // missing-Origin exemption: Origin is a browser boundary, not client auth.
     if (!hasTrustedExplicitOrigin(req.headers.origin)) {
-      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      refuse("403 Forbidden");
       return;
     }
-    appWss.handleUpgrade(req, socket, head, (ws) => {
-      appWss.emit("connection", ws, req);
-    });
+    if (head.length > 4096) return refuse("413 Payload Too Large");
+    // Transport address only: arbitrary X-Forwarded-For is not a rate identity.
+    const release = pendingBudget.acquire(req.socket.remoteAddress ?? "unknown");
+    if (!release) return refuse("429 Too Many Requests");
+    socket.pause();
+    pending.add(socket);
+    let stopped = false;
+    const stop = () => { stopped = true; pending.delete(socket); };
+    const onError = () => { stop(); socket.destroy(); };
+    socket.once("close", stop);
+    socket.once("error", onError);
+    const timer = setTimeout(() => {
+      stop();
+      socket.destroy();
+    }, 5000);
+    timer.unref();
+    // No ws receiver exists until session AND durable account authority pass.
+    void (async () => {
+      try {
+        const authority = await authenticateConnection(req, sessionMiddleware);
+        if (stopped || socket.destroyed || wss !== appWss) return;
+        if (!authority || !await validateAuthority(authority)) return refuse("401 Unauthorized");
+        if (stopped || socket.destroyed || wss !== appWss) return;
+        const releaseConnection = connectionBudget.acquire(authority.userId);
+        if (!releaseConnection) return refuse("429 Too Many Requests");
+        socket.once("close", releaseConnection);
+        authorized.set(req, authority);
+        appWss.handleUpgrade(req, socket, head, ws => {
+          ws.once("close", releaseConnection);
+          appWss.emit("connection", ws, req);
+        });
+        socket.resume();
+      } catch {
+        if (!stopped && !socket.destroyed) refuse("401 Unauthorized");
+      } finally {
+        clearTimeout(timer);
+        pending.delete(socket);
+        socket.off("close", stop);
+        socket.off("error", onError);
+        // Keep a hung authority lookup counted even after timeout/disconnect:
+        // otherwise repeated disconnects create unlimited outstanding DB work.
+        release();
+      }
+    })();
   };
   server.on("upgrade", onUpgrade);
-  removeUpgradeListener = () => server.off("upgrade", onUpgrade);
+  removeUpgradeListener = () => {
+    server.off("upgrade", onUpgrade);
+    pending.forEach(socket => socket.destroy());
+    pending.clear();
+  };
   wss = appWss;
 
   wss.on("connection", async (ws: WebSocket, req: IncomingMessage) => {
@@ -144,7 +212,8 @@ export function initializeWebSocket(
       if (connection) removeConnection(connection.userId, connection);
     });
     try {
-      const authority = await authenticateConnection(req, sessionMiddleware);
+      const authority = authorized.get(req);
+      authorized.delete(req);
       
       if (!authority || ws.readyState !== WebSocket.OPEN) {
         ws.close(4001, "Unauthorized");
@@ -175,7 +244,21 @@ export function initializeWebSocket(
         userId 
       });
 
+      let messageWindow = Date.now();
+      let messageCount = 0;
+      let pendingMessages = 0;
+      let messageAuthorityCheck: Promise<boolean> | undefined;
       ws.on("message", async (data) => {
+        if (Date.now() - messageWindow >= 60_000) {
+          messageWindow = Date.now();
+          messageCount = 0;
+        }
+        // Bound JSON work and asynchronous authority reads, not only frame bytes.
+        if (++messageCount > 120 || pendingMessages >= 16) {
+          refuseConnection(established);
+          return;
+        }
+        pendingMessages++;
         try {
           const message = JSON.parse(data.toString());
           if (message.type === "pong") {
@@ -183,15 +266,22 @@ export function initializeWebSocket(
             established.lastPing = Date.now();
           } else if (
             message.type === "notification_summary_ack" &&
-            typeof message.id === "string" &&
-            await validateConnection(established) && established.active
+            typeof message.id === "string"
           ) {
+            // A normal burst of toast acknowledgements shares one live
+            // authority read, rather than disconnecting or dropping siblings.
+            messageAuthorityCheck ??= validateConnection(established).finally(() => {
+              messageAuthorityCheck = undefined;
+            });
+            if (!await messageAuthorityCheck || !established.active) return;
             // The client confirmed it rendered this summary; let the outbox
             // drop it so it is not re-sent on the next reconnect.
             notifyAckListeners(userId, message.id);
           }
         } catch {
           // Ignore invalid messages
+        } finally {
+          pendingMessages--;
         }
       });
 
@@ -282,8 +372,7 @@ function refuseConnection(connection: UserConnection): void {
 }
 
 /** Re-read persisted authority, never touch/renew it or trust a client pong. */
-async function validateConnection(connection: UserConnection): Promise<boolean> {
-  if (!connection.active || connection.ws.readyState !== WebSocket.OPEN) return false;
+async function validateAuthority(connection: SocketAuthority): Promise<boolean> {
   try {
     const sess = await runOutsideTransaction(() => new Promise<any>((resolve, reject) => {
       connection.store.get(connection.sid, (error, value) => error ? reject(error) : resolve(value));
@@ -297,21 +386,27 @@ async function validateConnection(connection: UserConnection): Promise<boolean> 
       (expiresAt != null && (!Number.isFinite(Number(expiresAt)) || Date.now() >= Number(expiresAt) * 1000)) ||
       (cookieExpires != null && (!Number.isFinite(Date.parse(cookieExpires)) || Date.now() >= Date.parse(cookieExpires)))
     ) {
-      refuseConnection(connection);
       return false;
     }
     // Each delivery observes live database state, not the HTTP request's cache.
     const authority = await withRequestAccounts(() => currentSessionAccounts(sess));
     if (!authority) {
-      refuseConnection(connection);
       return false;
     }
-    return connection.active && connection.ws.readyState === WebSocket.OPEN;
+    return true;
   } catch {
     // A failed authority read is not permission to deliver private data.
+    return false;
+  }
+}
+
+async function validateConnection(connection: UserConnection): Promise<boolean> {
+  if (!connection.active || connection.ws.readyState !== WebSocket.OPEN) return false;
+  if (!await validateAuthority(connection)) {
     refuseConnection(connection);
     return false;
   }
+  return connection.active && connection.ws.readyState === WebSocket.OPEN;
 }
 
 function addConnection(userId: string, connection: UserConnection): void {

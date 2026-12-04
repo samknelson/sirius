@@ -11,7 +11,7 @@ import {
   FilePathTraversalError,
 } from "../services/files";
 import { LocalFileSystemProvider } from "../services/files/providers/local";
-import multer from "multer";
+import { createBoundedUpload } from "../middleware/bounded-upload";
 import { logger } from "../logger";
 import { buildContentDisposition } from "../utils/content-disposition";
 import { getEntityFileContext } from "../services/entity-files/registry";
@@ -53,12 +53,7 @@ async function resolveDownloadName(file: {
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 type PermissionMiddleware = (permissionKey: string) => (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 
-const upload = multer({ 
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 50 * 1024 * 1024,
-  }
-});
+const upload = createBoundedUpload(50 * 1024 * 1024);
 
 export function registerFileRoutes(
   app: Express, 
@@ -66,8 +61,8 @@ export function registerFileRoutes(
   requirePermission: PermissionMiddleware
 ) {
   app.post("/api/files", 
-    upload.single('file'),
     requireAuth,
+    upload.single('file'),
     async (req, res) => {
       try {
         if (!req.file) {

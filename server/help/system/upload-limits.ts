@@ -1,0 +1,22 @@
+import type { SystemHelpEntry } from "./index";
+
+export const uploadLimitsHelp: SystemHelpEntry = {
+  id: "system:upload-limits",
+  paths: [
+    "/wizards/%", "/workers/%/files", "/employers/%/files",
+    "/trust/provider/%/files", "/admin/file-browser", "/admin/file-browser/%",
+    "/config/entity-files",
+  ],
+  summary: "Upload one file at a time while signed in; size, time, and shared capacity limits protect other users.",
+  details: `
+    <h3>Purpose</h3>
+    <p>Keep file transfers within the site's shared upload capacity.</p>
+    <h3>Before you start</h3>
+    <p>Sign in and confirm you have access to the destination. Existing file-type, component, and filesystem requirements still apply.</p>
+    <h3>How to upload</h3>
+    <ol><li>Select one file and complete the form.</li><li>Wait for the result before starting another upload.</li></ol>
+    <h3>Limitations and common problems</h3>
+    <p>File ceilings remain 50 MiB for ordinary attachments, 100 MiB in the administrative file browser, 20 MiB for signature documents, 5 MiB for contact exports, and 500 MiB for wizard uploads. A specific workflow can impose a smaller limit.</p>
+    <p>Uploads allow at most 16 text fields of 64 KiB each. Ordinary uploads must finish transferring within two minutes; wizard uploads allow up to ten minutes. Your deployment's HTTP server or proxy may impose a shorter deadline. A size or multipart-limit error requires a smaller file or form. A timeout requires a faster connection or smaller file.</p>
+    <p>Shared capacity may refuse an upload even below its file ceiling. Each signed-in account can start up to 20 uploads per minute and have two active uploads; the server also limits total active uploads and reserved memory. If capacity or the rate limit is reached, wait one minute and retry. Check the destination before retrying an upload whose result was interrupted.</p>`,
+};

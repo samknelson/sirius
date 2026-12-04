@@ -140,6 +140,61 @@ work from uploads, public authentication protocols, and document processing.
 - Dependency advisories MUST be reassessed against the current authoritative
   lockfile and actual input reachability.
 
+#### Implemented upload and socket admission boundaries
+
+- Mounted multipart parsers use `server/middleware/bounded-upload.ts` after
+  authentication. The BAO rate-source attachment route also checks its component
+  and admin policy before parsing; wizard dispatch and administrative filesystem
+  uploads retain their existing pre-parser authorization. Entity attachment
+  policies that depend on form fields still run after bounded parsing.
+- Each request permits one file, 16 fields (64 KiB each), 17 parts, 100-byte
+  field names and 64 header pairs. Aggregate streamed bytes are bounded to the
+  file ceiling plus 1 MiB of fields and 64 KiB framing, even without Content-Length.
+  Existing file ceilings are retained: contact export 5 MiB, signature document
+  20 MiB, ordinary/entity/BAO attachments 50 MiB, admin filesystem 100 MiB,
+  wizard dispatcher 500 MiB. Transfer deadlines are two minutes, or ten minutes
+  for the large wizard dispatcher. Parser errors return 400/413; timeout returns
+  408; refused requests close the connection rather than drain an unbounded body.
+- Upload admission is per process: four active handlers, two per authenticated
+  account, 20 starts/account/minute and 120 starts/process/minute. A 1200 MiB
+  reservation pool accounts for twice the maximum aggregate body size to cover
+  buffering/copy overhead; a large wizard upload therefore excludes another large
+  upload. Reservations last through response closure. Bookkeeping holds at most
+  4096 identities. Capacity/rate refusals return 429 and Retry-After: 60.
+- Browser provenance remains mandatory, but is not authentication. Mounted upload
+  paths accept only multipart bodies before global JSON/urlencoded middleware.
+  Reviewed mounted paths include files, entity files, filesystem administration,
+  signature documents, worker contact export, wizard dispatch, and the optional
+  BAO intake/rate-source routes. The old BTU signature/building-rep upload route
+  definitions have no runtime registrars and are not live endpoints; their
+  replacement wizard uploads use the dispatcher budget.
+- `/ws` alone owns its upgrade listener; other upgrade paths, including Vite HMR,
+  remain untouched. Canonical Origin is checked first. Sockets pause before
+  session restoration, persisted-session validation, and live owner/masquerade
+  account checks; no WebSocket receiver or 101 reply exists before those pass.
+  Upgrade head bytes are capped at 4 KiB and pending authentication at five
+  seconds. Outstanding checks have process/per-transport-address concurrency
+  limits of 32/4 and start limits of 600/120 per minute, with 4096 address slots.
+  Timed-out or disconnected checks remain counted until their promises settle,
+  preventing repeated disconnects from multiplying outstanding database work.
+- Established sockets are capped at 1024/process and eight/account, with
+  600/process and 60/account starts per minute. Incoming messages are limited to
+  4 KiB, 128 fragments and 128 buffered chunks; compression is disabled.
+  Application messages are limited to 120/minute/socket and 16 pending messages,
+  sharing one concurrent acknowledgement authority check. Live session/account revocation checks
+  and notification acknowledgement authority remain in place.
+- Multer 2.5.0 and ws 8.23.1 replace the vulnerable direct lockfile resolutions;
+  no automatic force fixes or incompatible major upgrades are involved.
+
+These are local safety limits, not distributed quotas or a complete availability
+guarantee. A reverse proxy may group callers under one transport address; forwarded
+headers are deliberately not trusted as independent rate identities. Deployments
+still need edge connection/header/rate controls across replicas. Global non-upload
+JSON/form parsing (currently up to 50 MiB), archive expansion, downstream document
+processing, and vendor/storage latency are separate boundaries, not protected by
+the multipart transfer deadline. Verification uses small isolated synthetic
+requests and in-memory sockets, not production/vendor traffic or load testing.
+
 ### Elevation of Privilege
 
 The many role, relationship, component, and plugin combinations make indirect

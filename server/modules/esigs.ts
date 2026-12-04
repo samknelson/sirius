@@ -2,14 +2,10 @@ import type { Express } from "express";
 import type { IStorage } from "../storage/database";
 import { insertEsigSchema, insertFileSchema } from "@shared/schema";
 import { fileSystemService, FileSystemNotConfiguredError } from "../services/files";
-import multer from "multer";
+import { createBoundedUpload } from "../middleware/bounded-upload";
 import crypto from "crypto";
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 20 * 1024 * 1024, // 20MB limit for documents
-  },
+const upload = createBoundedUpload(20 * 1024 * 1024, {
   fileFilter: (req, file, cb) => {
     const allowedMimes = [
       "application/pdf",

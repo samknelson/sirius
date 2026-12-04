@@ -160,6 +160,15 @@ describe("request body contracts", () => {
     expect(await response.json()).toEqual({ size: 7 });
   });
 
+  it.each([
+    "/api/files", "/api/entity-files/workers/example",
+    "/api/sitespecific/bao/rate-sources/example/attachments",
+    "/api/workers/example/sitespecific/bao/dc/intake",
+  ])("rejects non-multipart %s before the global parsers, even with a forged trusted Origin", async path => {
+    expect((await request(path, { Origin: origin })).status).toBe(415);
+    noWork();
+  });
+
   it("protects local login even before a session exists", async () => {
     expect((await request("/api/auth/local/login", { Cookie: "" })).status).toBe(403);
     noWork();

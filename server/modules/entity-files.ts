@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import multer from "multer";
+import { createBoundedUpload } from "../middleware/bounded-upload";
 import { requireAccess } from "../services/access-policy-evaluator";
 import { isComponentEnabled } from "./components";
 import { listFileSystemConfigs, FileSystemNotConfiguredError } from "../services/files";
@@ -25,10 +25,7 @@ import { getEffectiveUser } from "./masquerade";
 
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
-});
+const upload = createBoundedUpload(50 * 1024 * 1024);
 
 const updateSchema = z
   .object({

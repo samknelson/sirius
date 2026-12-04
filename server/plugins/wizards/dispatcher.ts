@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import multer from "multer";
+import { createBoundedUpload } from "../../middleware/bounded-upload";
 import { storage } from "../../storage";
 import { logger } from "../../logger";
 import { validateAgainstSchema } from "../../utils/json-schema-validator";
@@ -36,10 +36,7 @@ const SERVICE = "wizard-dispatcher";
 // import ships a ZIP of PDF signature images, which the legacy route
 // allowed up to 500MB — keep parity here so consolidating onto the
 // dispatcher does not silently shrink that ceiling.
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 500 * 1024 * 1024 },
-});
+const upload = createBoundedUpload(500 * 1024 * 1024);
 
 /**
  * Load the wizard, confirm it is driven by a registered wizard plugin,

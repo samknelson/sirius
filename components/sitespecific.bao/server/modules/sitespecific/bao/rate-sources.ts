@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import multer from "multer";
+import { createBoundedUpload } from "../../../../../../server/middleware/bounded-upload";
 import { requireComponent } from "../../../../../../server/modules/components";
 import { storage } from "../../../../../../server/storage";
 import { fileSystemService } from "../../../../../../server/services/files";
@@ -24,10 +24,7 @@ const TABLE_MISSING_MESSAGE =
 export const BAO_RATE_SOURCE_FILE_ENTITY_TYPE = "bao_rate_source";
 const RATE_SOURCE_FILE_SYSTEM_ID = "private";
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
-});
+const upload = createBoundedUpload(50 * 1024 * 1024);
 
 const ATTACHMENT_MIME_RE = /^(image\/.+|application\/pdf)$/;
 
@@ -235,10 +232,10 @@ export function registerBaoRateSourcesRoutes(
 
   app.post(
     "/api/sitespecific/bao/rate-sources/:id/attachments",
-    upload.single("file"),
     requireAuth,
     componentMiddleware,
     requireAccess("admin"),
+    upload.single("file"),
     async (req, res) => {
       try {
         if (!(await sourcesStorage.tableExists())) {

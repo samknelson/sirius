@@ -41,8 +41,8 @@ function isUpload(req: Request, path: string): boolean {
   return path === "/api/files" ||
     path === "/api/workers/contact-export" ||
     path === "/api/esigs/upload-document" ||
-    path === "/api/btu-sig-import/upload-zip" ||
-    path === "/api/btu-building-rep-import/upload-preview" ||
+    /^\/api\/sitespecific\/bao\/rate-sources\/[^/]+\/attachments$/.test(path) ||
+    /^\/api\/workers\/[^/]+\/sitespecific\/bao\/dc\/intake$/.test(path) ||
     /^\/api\/entity-files\/[^/]+\/[^/]+$/.test(path) ||
     /^\/api\/admin\/filesystems\/[^/]+\/upload$/.test(path) ||
     /^\/api\/wizards\/[^/]+\/dispatch\/[^/]+\/upload$/.test(path);
@@ -87,6 +87,11 @@ export function createBrowserRequestProtection(
     // Bodyless actions need no content type. Multipart is accepted only on
     // actual upload routes, and still has to pass the origin check above.
     const hasBody = !!req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0) > 0;
+    // Upload routes have no JSON/urlencoded body contract. Refuse before the
+    // global parsers; a forged Origin must not buy anonymous 50 MiB JSON parsing.
+    if (hasBody && isUpload(req, path) && !req.is("multipart/form-data")) {
+      return res.status(415).json({ message: "This endpoint requires a multipart/form-data request body." });
+    }
     if (!safeMethod && hasBody && !req.is("application/json") &&
         !(isUpload(req, path) && req.is("multipart/form-data"))) {
       return res.status(415).json({
