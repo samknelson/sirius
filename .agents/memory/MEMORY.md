@@ -1,4 +1,5 @@
 - [Working review documents](working-review-documents.md) — tracked scratch by default; docs stay; security review explicitly goes in docs/audits/security and must survive task closure.
+- [File inline trust](file-inline-trust.md) — approval is not application authority; retain isolation even for approved documents and check native PDF rendering visually.
 - [Component-owned guidance](component-owned-guidance.md) — feature-specific decisions move with their removable owner; read its local memory before editing.
 - [BTU Organizing ownership](btu-organizing-ownership.md) — intentionally BTU-only, not optional Card Check enrichment; the Card Check prerequisite belongs to this report alone.
 - [Contract Chat direction](contract-chat-direction.md) — thin vendor-neutral wrapper for contract-specific chat; Foray is the first provider, not the only intended one.
@@ -119,7 +120,6 @@
 - [Context-filtered picker resend](context-filtered-picker-resend.md) — seed a scoped picker from the OFFERED set and omit the field when the control isn't rendered; resending a de-scoped id 400s unrelated edits.
 - [Task dependency ordering hole](task-dependency-ordering-hole.md) — dependsOn is refused once a task is ASSIGNED (Drafts→Drafts links are fine); create a chain in ONE batch with aliases, or a consumer ships dependency-less.
 - [Medium message fields](medium-message-field-declaration.md) — one declaration per medium; a surface supplies only the keys it authors; blank required field = recorded failure per recipient; email plain text is derived, never authored.
-- [One shared route, many gates](shared-route-context-gate.md) — a route answering for every surface resolves its policy from the resource NAMED in the request (fail closed, no fallback, refusal must match the catalog's availability); splitting one fetch in two reorders readiness and needs two failure surfaces.
 - [Shared catalog framework](catalog-framework.md) — catalogs are serializable code-supplied offers; executable registries may be their declaration source; derive on read, offer≠vocabulary.
 - [Application-managed data columns](application-managed-data-columns.md) — generic `data` columns are extension space for site-specific/features; core admin forms must not display, edit, or overwrite them.
 - [A plugin kind id is stored data](plugin-kind-id-is-data.md) — the id IS the plugin_kind discriminator + subsidiary table name, so renaming one is a data migration; drift gate matches FK/PK/unique STRUCTURALLY, so declared names can be fiction.

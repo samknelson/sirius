@@ -210,6 +210,7 @@ import "./core/1225_denorm_spans";
 import "./core/1226_reconcile_denorm_spans";
 import "./core/1227_coverage_readiness_work";
 import "./core/1229_postal_template_body_html";
+import "./core/1231_file_inline_trust";
 import "./baseline/sirius-dev-20260518";
 import "./baseline/sirius-dev-20260524";
 import "./baseline/sirius-dev-20260704";

@@ -1,0 +1,45 @@
+import {
+  ENV_RELEASE_SENTINEL,
+  PUBLIC_URL_LOCAL_FALLBACK,
+  getConfiguredEnvironmentValue,
+  getEnvironmentVariable,
+  getPlatformEnvironmentVariable,
+  getRawProcessEnv,
+  init_env_registry,
+  isEnvironmentValuePlantedFromOverride,
+  isEnvironmentVariableOverridable,
+  isEnvironmentVariableRegistered,
+  isEnvironmentVariableReleased,
+  isEnvironmentVariableSecret,
+  isEnvironmentVariableSetInProcess,
+  listEnvironmentVariables,
+  listPresentEnvironmentVariableNames,
+  registerEnvironmentVariable,
+  registerEnvironmentVariables,
+  setEnvironmentVariable,
+  setEnvironmentVariableOverride,
+  setEnvironmentVariableOverrideSource
+} from "./chunk-LZMCWIKB.js";
+import "./chunk-R4ZCV5SP.js";
+init_env_registry();
+export {
+  ENV_RELEASE_SENTINEL,
+  PUBLIC_URL_LOCAL_FALLBACK,
+  getConfiguredEnvironmentValue,
+  getEnvironmentVariable,
+  getPlatformEnvironmentVariable,
+  getRawProcessEnv,
+  isEnvironmentValuePlantedFromOverride,
+  isEnvironmentVariableOverridable,
+  isEnvironmentVariableRegistered,
+  isEnvironmentVariableReleased,
+  isEnvironmentVariableSecret,
+  isEnvironmentVariableSetInProcess,
+  listEnvironmentVariables,
+  listPresentEnvironmentVariableNames,
+  registerEnvironmentVariable,
+  registerEnvironmentVariables,
+  setEnvironmentVariable,
+  setEnvironmentVariableOverride,
+  setEnvironmentVariableOverrideSource
+};

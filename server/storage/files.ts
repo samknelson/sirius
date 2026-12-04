@@ -27,6 +27,8 @@ export interface FileStorage {
   getByStoragePaths(storagePaths: string[], fileSystemId?: string): Promise<Map<string, File>>;
   create(file: InsertFile): Promise<File>;
   update(id: string, updates: Partial<Omit<InsertFile, 'id' | 'uploadedAt'>>): Promise<File | undefined>;
+  updateInlineApproval(id: string, approved: boolean, snapshot: { fileSystemId: string; storagePath: string; hash: string }): Promise<File | undefined>;
+  invalidateInlineApproval(fileSystemId: string, storagePath: string): Promise<void>;
   delete(id: string): Promise<boolean>;
   /** Distinct file_system_id values referenced by rows — used by the boot warning. */
   listDistinctFileSystemIds(): Promise<string[]>;
@@ -65,6 +67,7 @@ export const fileLoggingConfig = defineLoggingConfig<FileStorage>({
     // We preserve that emitted shape by leaving getHostEntityId unset and
     // omitting `hostEntityIdField`.
     update: {},
+    updateInlineApproval: {},
     delete: {},
   },
 });
@@ -141,7 +144,7 @@ export function createFileStorage(): FileStorage {
       const client = getClient();
       const [file] = await client
         .insert(files)
-        .values(insertFile)
+        .values({ ...insertFile, trusted: false, trustedContentHash: null })
         .returning();
       return file;
     },
@@ -152,12 +155,36 @@ export function createFileStorage(): FileStorage {
       if (current && isTemplateAsset(current) && Object.keys(updates).some((key) => key !== "status")) refuseTemplateAssetMutation();
       validate.validateOrThrow(updates);
       const client = getClient();
+      // Runtime stripping as well as the public schema/type exclusion: ordinary
+      // callers cannot approve, including callers passing a spread DB record.
+      const { trusted: _trusted, trustedContentHash: _hash, ...safe } = updates as typeof updates & { trusted?: unknown; trustedContentHash?: unknown };
+      const retargeted = (safe.storagePath !== undefined && safe.storagePath !== current?.storagePath) ||
+        (safe.fileSystemId !== undefined && safe.fileSystemId !== current?.fileSystemId) ||
+        (safe.size !== undefined && safe.size !== current?.size);
       const [file] = await client
         .update(files)
-        .set(updates)
+        .set({ ...safe, ...(retargeted ? { trusted: false, trustedContentHash: null } : {}) })
         .where(eq(files.id, id))
         .returning();
       return file || undefined;
+    },
+
+    async updateInlineApproval(id, approved, snapshot) {
+      const current = await this.getById(id);
+      if (current && isTemplateAsset(current)) refuseTemplateAssetMutation();
+      const [file] = await getClient().update(files).set({
+        trusted: approved,
+        trustedContentHash: approved ? snapshot.hash : null,
+      }).where(and(
+        eq(files.id, id), eq(files.fileSystemId, snapshot.fileSystemId),
+        eq(files.storagePath, snapshot.storagePath), eq(files.status, "live"),
+      )).returning();
+      return file;
+    },
+
+    async invalidateInlineApproval(fileSystemId, storagePath) {
+      await getClient().update(files).set({ trusted: false, trustedContentHash: null })
+        .where(and(eq(files.fileSystemId, fileSystemId), eq(files.storagePath, storagePath)));
     },
 
     async delete(id: string): Promise<boolean> {
@@ -208,6 +235,8 @@ export function createFileStorage(): FileStorage {
         .update(files)
         .set({
           storagePath: sql`${to} || substring(${files.storagePath} from ${from.length + 1}::int)`,
+          trusted: false,
+          trustedContentHash: null,
         })
         .where(
           and(

@@ -1083,6 +1083,10 @@ export const files = pgTable("files", {
   fileName: varchar("file_name").notNull(),
   storagePath: varchar("storage_path").notNull(),
   mimeType: varchar("mime_type"),
+  /** Explicit inline approval, NOT read access or a veto of automatic eligibility. */
+  trusted: boolean("trusted").notNull().default(false),
+  /** SHA-256 of the exact approved bytes; security-owned, never client editable. */
+  trustedContentHash: varchar("trusted_content_hash"),
   size: integer("size").notNull(),
   uploadedBy: varchar("uploaded_by").notNull(),
   uploadedAt: timestamp("uploaded_at").default(sql`now()`).notNull(),
@@ -1908,6 +1912,8 @@ export const insertFileSchema = createInsertSchema(files, {
 }).omit({
   id: true,
   uploadedAt: true,
+  trusted: true,
+  trustedContentHash: true,
 });
 
 export const insertEsigSchema = createInsertSchema(esigs).omit({

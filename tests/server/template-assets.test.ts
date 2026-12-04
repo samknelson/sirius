@@ -3,6 +3,18 @@ import express from "express";
 import http from "node:http";
 import { z } from "zod";
 
+// This subject verifies publication rules, not process-wide upload admission.
+// Keep actual multipart parsing and size checks without sharing a per-user
+// request budget across the many independently rebuilt synthetic apps below.
+vi.mock("../../server/middleware/bounded-upload", async () => {
+  const { default: multer } = await import("multer");
+  return {
+    createBoundedUpload: (fileSize: number) => multer({
+      storage: multer.memoryStorage(), limits: { fileSize },
+    }),
+  };
+});
+
 const state = vi.hoisted(() => {
   const data = {
     publicUrl: "https://app.example" as string | undefined,
