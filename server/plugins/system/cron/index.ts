@@ -42,7 +42,7 @@ function registerCronKind(): void {
       // Optional plugin-level cross-field validation (e.g. "weekly requires
       // day_of_week") that JSON Schema alone cannot express.
       if (plugin.validateSettings) {
-        const settingsResult = plugin.validateSettings(
+        const settingsResult = await plugin.validateSettings(
           (config ?? {}) as Record<string, unknown>,
         );
         if (!settingsResult.valid) return settingsResult;
@@ -200,6 +200,7 @@ import "./plugins/baoCobraBilling";
 import "./plugins/baoDpBilling";
 import "./plugins/baoCobraStatusScan";
 import "./plugins/baoMemberStatusScan";
+import "./plugins/baoStaleEmploymentTermination";
 import "./plugins/baoCobraCaseReconcile";
 import "./plugins/baoDcReleaseQueued";
 import "./plugins/baoCaseDeadlineLapse";

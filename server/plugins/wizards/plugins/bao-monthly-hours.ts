@@ -24,6 +24,7 @@ import {
 } from "@shared/s1-imported-upload";
 import { getEnvironmentVariable } from "../../../config/env-registry";
 import { logger } from "../../../logger";
+import { baoEmployerHoursLock } from "../../../services/bao-stale-employment-calendar";
 import {
   BAO_MONTHLY_HOURS_CORRECTION_TYPE,
   CORRECTION_REQUIRES_COMPLETED_MONTHLY,
@@ -427,7 +428,17 @@ function buildBaoProcessStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
     if (!lock) throw new Error(MONTH_POSTING_BUSY);
     let out: WizardStepResult | void;
     try {
-      out = await baseRun(ctx);
+      // Coordinate the WHOLE multi-row replacement + charge flush with stale
+      // termination, not merely individual inserts or the same upload month.
+      const employerLock = await ctx.storage.advisoryLock.tryAcquireSession(
+        baoEmployerHoursLock(ctx.wizard.entityId!), { timeoutMs: MONTH_POSTING_WAIT_MS },
+      );
+      if (!employerLock) throw new Error(MONTH_POSTING_BUSY);
+      try {
+        out = await baseRun(ctx);
+      } finally {
+        await employerLock.release();
+      }
     } finally {
       await lock.release();
     }

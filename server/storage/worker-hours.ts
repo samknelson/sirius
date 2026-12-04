@@ -1,5 +1,5 @@
 import { createNoopValidator } from './utils/validation';
-import { getClient } from './transaction-context';
+import { getClient, onAfterCommit, runInTransaction, runOutsideTransaction } from './transaction-context';
 import { workerHours, employers, optionsEmploymentStatus, type WorkerHours } from "@shared/schema";
 import { eq, sql, and, desc, inArray } from "drizzle-orm";
 import type { WorkerEmploymentRow } from "./system/worker-employment-denorm";
@@ -7,6 +7,21 @@ import { type StorageLoggingConfig } from "./middleware/logging";
 import { storageLogger as logger } from "../logger";
 import type { LedgerNotification } from "../plugins/ledger/charge/types";
 import { eventBus, EventType } from "../services/event-bus";
+import { siteWorkMonth, staleEmploymentMonth } from "../services/bao-stale-employment-calendar";
+
+export interface StaleEmploymentCandidate {
+  id: string;
+  workerId: string;
+  employerId: string;
+  year: number;
+  month: number;
+  day: number;
+}
+
+export type TerminationHoursInput = Parameters<WorkerHoursStorage["createWorkerHours"]>[0];
+
+export const TERMINATION_STATUS_REFUSAL =
+  "Choose an existing Termination status with Employed=false in BAO Stale Employment Termination settings, then retry.";
 
 
 /**
@@ -30,6 +45,12 @@ export interface EmployerWorkerCount {
 }
 
 export interface WorkerHoursStorage {
+  assertTerminationStatus(statusId: unknown): Promise<string>;
+  getStaleEmploymentCandidates(asOf: Date, after?: { workerId: string; employerId: string }, limit?: number): Promise<StaleEmploymentCandidate[]>;
+  withStaleEmploymentRecheck(
+    candidate: StaleEmploymentCandidate, statusId: string, asOf: Date,
+    insert: (data: TerminationHoursInput) => Promise<unknown>,
+  ): Promise<"created" | "skipped" | "conflicted">;
   getDistinctWorkerCountsByEmployer(): Promise<EmployerWorkerCount[]>;
   /**
    * Compute a worker's current employment from hours history: one row per
@@ -46,7 +67,7 @@ export interface WorkerHoursStorage {
   getWorkerHoursHistory(workerId: string): Promise<any[]>;
   getWorkerHoursMonthly(workerId: string): Promise<any[]>;
   getWorkerYearlyHoursTotal(workerId: string, year: number): Promise<number>;
-  createWorkerHours(data: { workerId: string; month: number; year: number; day: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean; jobTitle?: string | null }): Promise<WorkerHoursResult>;
+  createWorkerHours(data: { workerId: string; month: number; year: number; day: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean; jobTitle?: string | null }, options?: { strictCharges: boolean }): Promise<WorkerHoursResult>;
   updateWorkerHours(id: string, data: { year?: number; month?: number; day?: number; employerId?: string; employmentStatusId?: string; hours?: number | null; home?: boolean; jobTitle?: string | null }): Promise<WorkerHoursResult | undefined>;
   deleteWorkerHours(id: string): Promise<WorkerHoursDeleteResult>;
   /**
@@ -157,6 +178,70 @@ export function createWorkerHoursStorage(
   }
 
   const storage: WorkerHoursStorage = {
+    async assertTerminationStatus(statusId) {
+      if (typeof statusId !== "string" || !statusId.trim()) throw new Error(TERMINATION_STATUS_REFUSAL);
+      const [status] = await getClient().select({ employed: optionsEmploymentStatus.employed })
+        .from(optionsEmploymentStatus).where(eq(optionsEmploymentStatus.id, statusId));
+      if (status?.employed !== false) throw new Error(TERMINATION_STATUS_REFUSAL);
+      return statusId;
+    },
+
+    async getStaleEmploymentCandidates(asOf, after, limit = 200) {
+      const result = await getClient().execute(sql`
+        WITH latest AS (
+          SELECT DISTINCT ON (worker_id, employer_id)
+            id, worker_id, employer_id, year, month, day, employment_status_id
+          FROM worker_hours
+          ${after ? sql`WHERE (worker_id, employer_id) > (${after.workerId}, ${after.employerId})` : sql``}
+          ORDER BY worker_id, employer_id, year DESC, month DESC, day DESC
+        )
+        SELECT l.id, l.worker_id AS "workerId", l.employer_id AS "employerId", l.year, l.month, l.day
+        FROM latest l JOIN options_employment_status s ON s.id = l.employment_status_id
+        WHERE s.employed IS TRUE AND l.year * 12 + l.month - 1 + 13 <= ${siteWorkMonth(asOf)}
+        ORDER BY l.worker_id, l.employer_id LIMIT ${Math.max(1, Math.min(500, limit))}
+      `);
+      return result.rows as unknown as StaleEmploymentCandidate[];
+    },
+
+    async withStaleEmploymentRecheck(candidate, statusId, asOf, insert) {
+      return runInTransaction(async () => {
+        const client = getClient();
+        await client.execute(sql`SET LOCAL lock_timeout = '5s'`);
+        // PostgreSQL's DML lock protocol covers ALL hours writers, including
+        // hand edits and imports that do not take our employer advisory lease.
+        // Kept to one insert/transaction; do not hold across a batch.
+        await client.execute(sql`LOCK TABLE worker_hours IN SHARE ROW EXCLUSIVE MODE`);
+        // A status edit/delete cannot invalidate its authority mid-insert.
+        const status = await client.execute(sql`
+          SELECT id FROM options_employment_status
+          WHERE id = ${statusId} AND employed IS FALSE FOR SHARE
+        `);
+        if (!status.rows.length) throw new Error(TERMINATION_STATUS_REFUSAL);
+        const [latest] = await client.select().from(workerHours)
+          .where(and(eq(workerHours.workerId, candidate.workerId), eq(workerHours.employerId, candidate.employerId)))
+          .orderBy(desc(workerHours.year), desc(workerHours.month), desc(workerHours.day)).limit(1);
+        const effective = staleEmploymentMonth(candidate.year, candidate.month);
+        const [collision] = await client.select({ id: workerHours.id }).from(workerHours).where(and(
+          eq(workerHours.workerId, candidate.workerId), eq(workerHours.employerId, candidate.employerId),
+          eq(workerHours.year, effective.year), eq(workerHours.month, effective.month), eq(workerHours.day, 1),
+        ));
+        if (collision) return "conflicted";
+        if (!latest || latest.id !== candidate.id || latest.year !== candidate.year ||
+          latest.month !== candidate.month || latest.day !== candidate.day ||
+          effective.year * 12 + effective.month - 1 > siteWorkMonth(asOf)) return "skipped";
+        const [sourceStatus] = await client.select({ employed: optionsEmploymentStatus.employed })
+          .from(optionsEmploymentStatus).where(eq(optionsEmploymentStatus.id, latest.employmentStatusId)).for("share");
+        if (sourceStatus?.employed !== true) return "skipped";
+        await insert({
+          workerId: candidate.workerId, employerId: candidate.employerId, ...effective,
+          hours: 0, employmentStatusId: statusId,
+          // Non-employed is not the same thing as changing the home employer.
+          home: latest.home, jobTitle: latest.jobTitle,
+        });
+        return "created";
+      });
+    },
+
     async getDistinctWorkerCountsByEmployer(): Promise<EmployerWorkerCount[]> {
       const client = getClient();
       const result = await client.execute(sql`
@@ -455,7 +540,7 @@ export function createWorkerHoursStorage(
       return Number(result?.totalHours || 0);
     },
 
-    async createWorkerHours(data: { workerId: string; month: number; year: number; day: number; employerId: string; employmentStatusId: string; hours: number | null; home?: boolean }): Promise<WorkerHoursResult> {
+    async createWorkerHours(data, options): Promise<WorkerHoursResult> {
       validate.validateOrThrow(data);
       const client = getClient();
       const preHomeEmployerId = await deriveHomeEmployerId(data.workerId);
@@ -480,13 +565,15 @@ export function createWorkerHoursStorage(
         };
 
         // Emit event for any listeners (future notification plugins, etc.)
-        eventBus.emit(EventType.HOURS_SAVED, payload).catch(err => {
-          logger.error("Failed to emit HOURS_SAVED event", {
-            service: "worker-hours-storage",
-            hoursId: savedHours.id,
-            error: err instanceof Error ? err.message : String(err),
+        onAfterCommit(() => runOutsideTransaction(() => {
+          void eventBus.emit(EventType.HOURS_SAVED, payload).catch(err => {
+            logger.error("Failed to emit HOURS_SAVED event", {
+              service: "worker-hours-storage",
+              hoursId: savedHours.id,
+              error: err instanceof Error ? err.message : String(err),
+            });
           });
-        });
+        }));
 
         // Execute charge plugins directly (for backwards compatibility with notifications)
         try {
@@ -495,8 +582,12 @@ export function createWorkerHoursStorage(
             trigger: TriggerType.HOURS_SAVED,
             ...payload,
           });
+          if (options?.strictCharges && result.executed.some(entry => !entry.success)) {
+            throw new Error("Required hours charge processing failed");
+          }
           notifications = result.notifications;
         } catch (error) {
+          if (options?.strictCharges) throw new Error("Required hours charge processing failed; no termination was saved. Retry after correcting charge configuration.");
           logger.error("Failed to execute charge plugins for hours create", {
             service: "worker-hours-storage",
             hoursId: savedHours.id,
@@ -514,7 +605,11 @@ export function createWorkerHoursStorage(
         );
       }
 
-      await notifyWorkerDataChanged(savedHours.workerId);
+      if (options?.strictCharges) {
+        onAfterCommit(() => runOutsideTransaction(() => { void notifyWorkerDataChanged(savedHours.workerId); }));
+      } else {
+        await notifyWorkerDataChanged(savedHours.workerId);
+      }
       return { data: savedHours, notifications };
     },
 

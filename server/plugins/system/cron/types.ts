@@ -87,7 +87,7 @@ export interface CronPlugin {
    * enforce cross-field rules (e.g. "weekly requires day_of_week") that JSON
    * Schema alone cannot express.
    */
-  validateSettings?(data: Record<string, unknown>): { valid: boolean; errors?: string[] };
+  validateSettings?(data: Record<string, unknown>): { valid: boolean; errors?: string[] } | Promise<{ valid: boolean; errors?: string[] }>;
 }
 
 /**

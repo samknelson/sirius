@@ -2,6 +2,7 @@ import type { Help } from "@shared/schema";
 import { sanitizeHtml } from "@shared/utils/html";
 import { likePatternMatches } from "../path-match";
 import { oneoffHelp } from "./oneoff";
+import { baoStaleEmploymentHelp } from "./bao-stale-employment";
 import { ediWizardTerminationHelp } from "./edi-termination-guidance";
 import { trustProvidersHelp } from "./trust-providers";
 import { trustBenefitColorOptionsHelp, trustBenefitColorSelectionHelp } from "./trust-benefit-colors";
@@ -50,6 +51,7 @@ export interface SystemHelpEntry {
 export type HelpWithSource = Help & { source: "system" | "config" };
 
 const entries: SystemHelpEntry[] = [
+  baoStaleEmploymentHelp,
   postalAddressLinesHelp,
   baoCareIncentivesHelp,
   richEditorFormattingHelp,
