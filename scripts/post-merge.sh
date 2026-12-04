@@ -11,7 +11,7 @@
 # Idempotent and non-interactive. Stdin is closed by the runner.
 set -euo pipefail
 
-# Retained local working documents, not tracked or transferred by Git.
+# Retained working documents are tracked and transferred by Git.
 # Directory creation is safe to repeat and must never clear existing contents.
 mkdir -p scratch/reviews
 
@@ -19,7 +19,8 @@ mkdir -p scratch/reviews
 mkdir -p .cache
 exec 9>.cache/post-merge-install.lock
 flock -w 120 9
-install_log=$(mktemp)
+mkdir -p scratch/.cache
+install_log=$(mktemp scratch/.cache/post-merge-install.XXXXXX)
 trap 'rm -f "$install_log"' EXIT
 
 echo "[post-merge] Checking runtime and installing locked npm dependencies"

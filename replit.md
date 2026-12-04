@@ -95,7 +95,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     broad-impact files such as schemas, registries, test configuration, and
     package configuration. Run `npm run test:slow` only when auditing suite
     cost; it reports cases over 250 ms and modules over 2 seconds.
-    Use `--save-report generated-artifacts/test-cost/latest.json` on that
+    Use `--save-report scratch/test-cost/latest.json` on that
     single run, then `npm run test:slow -- --report <saved-path>` to summarize
     without executing tests again. Collection and tests/hooks diagnostics are
     separate from case durations and external wall time; missing timings are
@@ -171,41 +171,47 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     asset is needed)
 -   **Imported frontend assets**: `client/src/assets/` (images and other files
     imported by application code and processed by Vite)
--   **Chat uploads**: `attached_assets/` is temporary local working storage for
-    Replit file drops and is ignored by Git; do not import application assets
-    from it
+-   **Chat uploads**: Replit may create `attached_assets/` as an upload intake.
+    Move completed inputs using `npx tsx scripts/tools/retain-uploads.ts`, review
+    credentials/private data, and stage the actual retained files in
+    `scratch/uploads/`. Do not keep a second permanent working area or import
+    application assets from intake.
 -   **Generated frontend output**: `dist/public/` is build output and must not
     be edited or used as a source location
--   **Disposable output**: browser-verification bundles, screenshots, and
-    exported task/report copies belong outside the repository in uniquely
-    allocated project-specific OS temporary directories (for example,
-    `mkdtemp(path.join(tmpdir(), "sirius-verification-"))`). Report the retained
-    output path, including on failure. Temporary storage is not durable
-    archival storage. Do not recreate root `generated-artifacts/`, `exports/`,
-    or `screenshots/`.
--   **Retained working documents**: user-requested cleanup reviews and other
-    non-product working documents belong in visible `scratch/` (reviews in
-    `scratch/reviews/`), excluded from Git, publishing and Docker contexts.
-    This is an explicit exception to the disposable-output rule above.
-    Post-merge setup creates the directory without clearing its contents.
-    It is local working storage, not a backup or protection from environment
-    loss. Never import application code/assets from it or force-add its
-    contents to Git, including encoded or embedded copies. Ignored files in
-    an isolated task workspace do not automatically transfer to the main
-    workspace on merge: name the workspace actually verified, deliver the
-    complete review report in the final response plus an attachment, and
-    never claim a main-workspace copy exists without reading it there.
-    **Long reports needed later MUST remain in the main workspace's
-    `scratch/`.** Write the report there as work proceeds, not only at the
-    end. Do not keep its only copy in `/tmp`, a subagent/task workspace,
-    chat, or the Library. For isolated work, explicitly transfer the full
-    report and supporting inventories into the main workspace's `scratch/`
-    and read them back there before reporting delivery. If that transfer
-    cannot be verified, report delivery as incomplete; metadata or an
-    attachment alone is not a retained working copy. Do not clear or replace
-    earlier reports when writing a new review.
--   **Maintained documentation and assets**: deliberately retained documentation
-    belongs in `docs/`; application assets belong in the source locations
+-   **ONE working directory: `scratch/`.** Put temporary, non-public and
+    development working material here: reports, audits, uploads, screenshots,
+    diagnostic notes, exports, evidence and ad-hoc scripts. Use topic subfolders;
+    reviews can use `scratch/reviews/`. Do not recreate root `reports/`,
+    `generated-artifacts/`, `exports/` or `screenshots/`. **Ask the owner
+    explicitly before creating ANY new root directory for scratch/temporary
+    work.** Keep existing `docs/` in place; the owner explicitly rejected moving
+    it. Source, maintained tooling and normal build/runtime paths keep their
+    required locations; scratch is not application source or a public asset path.
+-   **Retain working files in Git.** Actual reports and evidence here are tracked
+    by default so task application transfers their contents. Write and checkpoint
+    long reports as work proceeds. Before expensive isolated work, commit a
+    starter report and prove it can be read from Git. Before completing, verify
+    the full committed report and evidence in a fresh Git extraction; after
+    application, read them back in main. State which workspace was verified.
+    Never equate Library metadata, chat text, a Git link or an ignored file with
+    retained delivery. Deliver the full report plus an attachment; do not clear
+    or overwrite earlier reports.
+-   **Technical/privacy exceptions are explicit.** Never commit credentials,
+    session cookies, signed links or private-record dumps. Keep dependencies,
+    repository internals and disposable compiler/build caches out of Git; use
+    `scratch/.cache/` for regenerable tooling. Narrow preserved exceptions are
+    listed in `scratch/.gitignore` and the consolidation inventory, and are NOT
+    retained by checkpoints. Report each exception rather than hiding whole
+    working folders behind blanket ignores.
+-   **Scratch must never ship.** Preserve `/scratch/` in `.replitignore` and EVERY
+    effective Docker context-root/Dockerfile-specific ignore file, including PDF
+    variants. Keep tracked `scratch/.dockerignore` containing `*` as a protective
+    non-recipe exception to Docker-file centralization. Docker does not inherit
+    nested ignore files: that marker protects scratch-root contexts, not a
+    parent context. Keep scratch out of static serving and Vite file access.
+    The existing architecture lint's `working-files` rule checks these boundaries.
+-   **Maintained documentation and assets**: existing `docs/` stays in place;
+    new working reports go in scratch. Application assets belong in the source locations
     above. These are maintained inputs, not disposable output.
 -   **Access Control Policies**: `server/modules/*/access.ts` (implied by entity-based policy architecture)
 -   **UI Theme**: `tailwind.config.ts` (implied by Tailwind CSS with "new-york" theme)

@@ -1,0 +1,31 @@
+I'd like to talk about an architectural change. I'm not ready for a plan yet, I want to map it out first.
+
+For context: We recently implemented two "oneoff" featuers:
+- "Delete all workers / EDLS sheets"
+- "Freeman EDLS Migration"
+
+Each of these is intended to be basically run just once or twice. I won't purge the database once we're running for real, and the migration needs to run just once on prodution.
+
+Normally, these would have been implemented as external scripts. But sometimes we need to build a UX for them and run them within the application.
+
+But each ended up cluttering up the codebase with routes, UX pages, and storage functions. The worse is the "Delete all", which left a "delete all workers" function in the storage layer. That should probably go away!
+
+So I want to do a better job of encapsulating these "oneoff" features. I'm thinking of using the plugin framework.
+
+1. Create a new plugin kind, called "Oneoff".
+
+2. Oneoffs have a special privilege: they are the exception to the "all database writes go through the storage layer." Oneoff plugins, unlikely almost every other part of the codebase, are permitted to do direct database writes.
+
+3. Each oneoff can declare UX elements, generally a "card". This lives in an auto-discover path named via the plugin; we already have a framework to do that, i.e. for dashboard plugins.
+
+4. We have just a couple of generic routes, something like plugin/:configuration_id/execute (or "start", "stop", and "poll", for long-running processes).
+
+5. A single page, "/admin/oneoffs", lets you select a configuration_id. That shows the plugin's card, and you use the card to execute whatever oneoff process you want to run.
+
+6. We migrate the two new features into this framework, so that nothing in the codebase outside of the plugins references either the "Freeman Migration" or the "Delete all workers" tool.
+
+7. In the future, when developers want a new oneoff script, they declare it (probably within a component). Once deployed, they can configure the plugin, then run it from the single shared page.
+
+8. No oneoff plugin ever has unit tests.
+
+What do you think of this architecture?

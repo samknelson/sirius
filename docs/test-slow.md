@@ -5,8 +5,9 @@ Nothing here adds a completion gate, changes Vitest defaults or provisions test 
 Choose the usual focused subject and its safe resource options before running.
 
 ```sh
-# Allocate disposable evidence storage; copy reports elsewhere if needed long-term.
-report_dir=$(mktemp -d /tmp/sirius-test-cost-XXXXXX)
+# Keep working evidence under the one Git-retained working directory.
+report_dir="scratch/test-cost/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$report_dir"
 
 # Execute once, print normal test failures plus the timing summary, retain evidence.
 npm run test:slow -- --save-report "$report_dir/latest.json" tests/<subject>
@@ -25,12 +26,12 @@ npm run test:slow -- --report "$report_dir/plain.json"
 npm run test:slow -- --report docs/audits/test-cost/warm-vite-cache.json
 ```
 
-Replace `<subject>` with a real subject/file. Keep disposable reports outside Git
-in a uniquely allocated temporary directory; temporary storage is not archival.
-They contain test names,
-paths and failure messages; inspect/redact them before sharing. Do not overwrite
-reports you need for comparisons. Without `--save-report`, the command still
-executes exactly once and removes its temporary report after printing.
+Replace `<subject>` with a real subject/file. Working reports belong in scratch
+and are tracked by default. They contain test names, paths and failure messages;
+inspect/redact them before committing or sharing. Do not overwrite reports you
+need for comparisons. Without `--save-report`, the command executes exactly once
+and retains `scratch/test-cost/latest.json`; choose a unique explicit path for
+comparisons. Only its intermediate files under `scratch/.cache/` are removed.
 
 The wrapper accepts Vitest filters and finite-run options such as `--maxWorkers=1`,
 `--config` and `--testNamePattern`; it owns `--reporter` and `--outputFile` and

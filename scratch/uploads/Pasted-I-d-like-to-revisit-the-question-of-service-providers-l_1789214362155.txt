@@ -1,0 +1,57 @@
+I'd like to revisit the question of service providers (let's call them "vendors") and the "request types" (let's call them "capacities"). These are listed on this page:
+
+/admin/wc/overview
+
+I'm not ready to propose a task yet, but I want to talk through some architecture stuff.
+
+I think we need to standardize the notion of a "vendor". Right now we have "Twilio", "Lob", "Teamsters631", "Sendgrid", "Freeman EDLS", "Google", and "Stripe". But I want to consolidate and standardize the way these vendors and capacities are represented. I also would like to support multiple credentials ("vender accounts") for each vendor.
+
+Here's what I'm thinking. I'd like you to think carefully about this architecture and talk about whether it's a good idea; what's involved in refactoring the code to get there; and what suggestions you have.
+
+1. Thre's a catalog of "vendor capacities". This would have entries like:
+- phone.list-phone-numbers
+- phone.send-sms
+- postal.list-templates
+- postal.address-verification
+- postal.geocode
+- political.district-lookup
+- email.send-email
+- global.test-connection
+- sitespecific.t631.sirius_edls_server_tos_list
+- ai.embedding
+- ai.chat
+It's a straight list of the "request types". 
+
+2. There's a catalog of "Vendors". Depending on which components are enabled, it's got entries for
+- twilio
+- lob
+- sitespecific.t631
+- sitespecific.freeman
+- google
+- stripe
+- anthropic
+- openai
+- voyage
+
+3. We create a new table called "vendor_accounts". It has fields:
+- id
+- sirius_id (optional, unique)
+- name (required)
+- vendor_id (an entry from the "Vendors" catalog)
+- credentials (JSON. Can be the name of an environment secret, or can be the credentials themselves.)
+- data (json, initially unusued)
+
+4. We create a new table called "vendor_account_capacities", with fields:
+- id
+- vendor_account (required, reference to vendor_accounts, on delete cascade)
+- capacity (required, an entry from the "vendor capacities" catalog)
+- enabled (boolean)
+- is_default (boolean)
+- data (json, initially unusued)
+
+with [vendor_account, capacity] constrained unique, and with at most one default entry for each capacity.
+
+(The idea would be that the "default" capacities would be used by default, so e.g. if you send an SMS without picking a vendor account, it would search for vendor_account confi
+
+5. In a future task, I'd like to integrate "Vercel AI"; add components to support vendors like Anthropic, OpenAI, and Voyage, and add capacities like "chat" and "embedding". We don't need to go there at the moment, but that's the direction.
+

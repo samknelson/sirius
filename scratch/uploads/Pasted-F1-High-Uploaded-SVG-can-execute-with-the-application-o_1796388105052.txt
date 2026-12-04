@@ -1,0 +1,14 @@
+F1 — High: Uploaded SVG can execute with the application origin
+Confidence: High for the source-level content boundary failure; browser execution and deployed response headers were not tested.
+
+Locations: server/modules/files.ts:55–61,70–165,227–247; server/services/files/index.ts; shared/access-policies/file/read.ts; related public-file serving in server/modules/files.ts:370–435.
+
+Prerequisites: An account allowed to upload a file, including an account with the relevant entity edit access; a victim authorized to read that file must open its download URL as a document. Public filesystem configuration can widen exposure, but is not required.
+
+Evidence and impact: Generic upload trusts the multipart MIME type and does not sanitize active file content. Download treats every image/* MIME as inline-eligible, including image/svg+xml, returns the stored MIME, and sets inline disposition. The isolated harness invoked the real registered download handler with synthetic SVG bytes: the bytes were unchanged, disposition was inline, and no route-level CSP was set. Source search found no application-wide CSP. A top-level SVG document can run script as the Sirius origin and perform actions/read responses with the victim's session. HttpOnly cookies prevent reading the cookie value, not authenticated same-origin requests.
+
+Current mitigations: Upload/read authorization, entity policies, private storage options, and filename/path handling. These do not isolate active content. Published-asset raster validation is a different path and does not protect generic upload.
+
+Recommendation: Default unknown/untrusted content to download, exclude SVG/HTML/XML from inline rendering, and distrust claimed MIME. For any supported active content, use a separate cookie-free origin or a rigorously sandboxed response with no application authority. Add appropriate CSP and nosniff defenses; changing disposition alone should not be treated as a complete content-isolation design.
+
+Effort/compatibility: Medium; preserve legitimate image/PDF previews and public-asset behavior deliberately. Separately authorized browser verification should demonstrate that uploaded content cannot make authenticated application-origin requests.

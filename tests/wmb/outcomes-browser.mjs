@@ -51,8 +51,8 @@ try {
       assert.doesNotMatch(text, /Benefits Started/);
     } else assert.doesNotMatch(text, /Scan Execution Failed/);
     assert.deepEqual(errors, []);
-    await mkdir(path.join(root, "generated-artifacts/wmb"), { recursive: true });
-    await page.screenshot({ path: path.join(root, `generated-artifacts/wmb/outcomes-${execution ? "errors" : "eligibility"}.png`) });
+    await mkdir(path.join(root, "scratch/verification/wmb"), { recursive: true });
+    await page.screenshot({ path: path.join(root, `scratch/verification/wmb/outcomes-${execution ? "errors" : "eligibility"}.png`) });
     await page.close();
   }
   console.log("PASS: dependent failed starts, no-delete continuations, removed rows, and execution errors render distinctly.");

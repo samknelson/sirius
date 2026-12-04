@@ -67,7 +67,7 @@ const server = await bounded("Vite createServer", createServer({
   }],
   resolve: { alias: { "@": path.join(root, "client/src"), "@shared": path.join(root, "shared") } },
   server: { host: "127.0.0.1", port: Number(process.env.POSTAL_BROWSER_PORT || 5188), strictPort: true, hmr: false,
-    watch: { ignored: ["**/.local/**", "**/artifacts/**", "**/screenshots/**"] } },
+    watch: { ignored: ["**/.local/**", "**/artifacts/**", "**/scratch/**"] } },
 }));
 
 // Only explicit fixture endpoints can succeed; unexpected requests fail the suite.
@@ -570,8 +570,8 @@ try {
   assert.deepEqual([...new Set(templateQueries)].sort(), [...contexts].sort());
   assert.deepEqual(failures, [], "No unexpected API/external requests or browser errors");
   assert.deepEqual(toolbarLayoutFailures, [], "Responsive toolbar must remain 46px tall, one row and overflow-free at 390px, 800px and 1400px");
-  await mkdir(path.join(root, "screenshots"), { recursive: true });
-  await page.screenshot({ path: path.join(root, "screenshots/postal-template-regression.png"), fullPage: true });
+  await mkdir(path.join(root, "scratch/verification/postal-templates"), { recursive: true });
+  await page.screenshot({ path: path.join(root, "scratch/verification/postal-templates/postal-template-regression.png"), fullPage: true });
   console.log("PASS bulk: both fields saved in PUT, fresh GET after reload, reopened actual editor");
   // Capture the real email Studio component separately from the postal flow.
   // Its sample text lives only in this isolated browser fixture.
@@ -602,20 +602,20 @@ try {
   assert.equal(await page.$eval(emailToolbar, el => el.getBoundingClientRect().height), 46);
   const emailCanvasTop = await page.$eval(sel("studio-editor-bodyHtml"), el => el.getBoundingClientRect().top);
   await new Promise(resolve => setTimeout(resolve, 300)); // Wait for dialog entrance animation before capture.
-  await page.screenshot({ path: path.join(root, "screenshots/email-template-editor.png") });
+  await page.screenshot({ path: path.join(root, "scratch/verification/postal-templates/email-template-editor.png") });
   await page.click(`${emailToolbar} button[aria-label="Insert"]`);
   await page.waitForFunction(() => document.querySelector('[data-template-design-toolbar] button[aria-label="Insert"]')?.getAttribute("aria-expanded") === "true");
   assert.equal(await page.$eval(sel("studio-editor-bodyHtml"), el => el.getBoundingClientRect().top), emailCanvasTop,
     "Insert menu floats without moving the email document");
   await new Promise(resolve => setTimeout(resolve, 250));
-  await page.screenshot({ path: path.join(root, "screenshots/email-template-insert-menu.png") });
+  await page.screenshot({ path: path.join(root, "scratch/verification/postal-templates/email-template-insert-menu.png") });
   await page.keyboard.press("Escape");
   await page.click(`${emailToolbar} button[aria-label="Text color"]`);
   await page.waitForSelector('[role="group"][aria-label="Text color presets"]', { visible: true });
   assert.equal(await page.$eval(sel("studio-editor-bodyHtml"), el => el.getBoundingClientRect().top), emailCanvasTop,
     "Color menu floats without moving the email document");
   await new Promise(resolve => setTimeout(resolve, 250));
-  await page.screenshot({ path: path.join(root, "screenshots/email-template-color-menu.png") });
+  await page.screenshot({ path: path.join(root, "scratch/verification/postal-templates/email-template-color-menu.png") });
   await page.keyboard.press("Escape");
   await page.click(`${sel("studio-editor-bodyHtml")} img`);
   await page.focus(sel("studio-editor-bodyHtml"));
@@ -676,7 +676,7 @@ try {
   assert.match(await page.$eval(sel("studio-preview-email-body"), el => el.srcdoc), /font-size:18px|font-size: 18px/);
   console.log("PASS real email Studio dialog cell menu pointer input, dismissal and preview");
   console.log("PASS email Studio full-width canvas, 46px toolbar, and floating Insert/color menus");
-  console.log(`PASS fail-closed networking; screenshot: screenshots/postal-template-regression.png; Chromium ${await browser.version()}`);
+  console.log(`PASS fail-closed networking; screenshot: scratch/verification/postal-templates/postal-template-regression.png; Chromium ${await browser.version()}`);
   if (process.env.POSTAL_BROWSER_KEEP_OPEN === "1") {
     console.log(`Fixture browser retained at ${origin}; Ctrl+C to close. A separate browser has no API interception.`);
     await new Promise(resolve => { process.once("SIGINT", resolve); process.once("SIGTERM", resolve); });
@@ -688,8 +688,8 @@ try {
   const failedPage = (await browser?.pages())?.at(-1);
   if (failedPage) {
     console.error("Editor state:", await failedPage.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="studio-editor-"]')).map(el => ({ id: el.getAttribute("data-testid"), html: el.innerHTML, value: el.value }))));
-    await mkdir(path.join(root, "screenshots"), { recursive: true });
-    await failedPage.screenshot({ path: path.join(root, "screenshots/postal-template-failure.png") });
+    await mkdir(path.join(root, "scratch/verification/postal-templates"), { recursive: true });
+    await failedPage.screenshot({ path: path.join(root, "scratch/verification/postal-templates/postal-template-failure.png") });
   }
   if (failures.length) console.error("Recorded fixture/browser failures:", failures);
   process.exitCode = 1;

@@ -120,12 +120,12 @@ try {
       .map(r => ({ path: new URL(r.name).pathname, startMs: Math.round(r.startTime), endMs: Math.round(r.responseEnd), durationMs: Math.round(r.duration) })));
     reports.push({ scenario, benefitsVisibleMs: Math.round(visibleAt), timings });
     console.log(`PASS ${scenario}: benefits visible at ${Math.round(visibleAt)}ms`);
-    await mkdir(path.join(root, "screenshots"), { recursive: true });
-    await page.screenshot({ path: path.join(root, `screenshots/wmb-queue-${scenario}.png`), fullPage: true });
+    await mkdir(path.join(root, "scratch/verification/wmb"), { recursive: true });
+    await page.screenshot({ path: path.join(root, `scratch/verification/wmb/wmb-queue-${scenario}.png`), fullPage: true });
     await page.close();
   }
   console.log(JSON.stringify({ fixtureOnly: true, browser: await browser.version(), reports }, null, 2));
-  await writeFile(path.join(root, "screenshots/wmb-queue-waterfall.json"), JSON.stringify({ fixtureOnly: true, reports }, null, 2));
+  await writeFile(path.join(root, "scratch/verification/wmb/wmb-queue-waterfall.json"), JSON.stringify({ fixtureOnly: true, reports }, null, 2));
 } finally {
   await browser?.close();
   await server.close();

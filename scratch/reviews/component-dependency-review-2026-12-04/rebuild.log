@@ -1,0 +1,169 @@
+Snapshot 36910fb24210c4db2b623372730d9a5088901c3f
+Components 69; files 3709; evidence 2485
+
+bargainingunits -> cardcheck: 2 [production]
+  server/storage/bargaining-units.ts:4 [import] @shared/schema/cardcheck/schema
+  server/storage/bargaining-units.ts:4 [table-query] cardchecks
+bulk -> cardcheck: 2 [production]
+  server/storage/bulk/tokens.ts:2 [table-query] cardchecks
+  server/storage/bulk/tokens.ts:2 [table-query] cardcheck_definitions
+cardcheck -> bargainingunits: 1 [production]
+  server/modules/cardchecks.ts:535 [storage] storage.bargainingUnits.getAllBargainingUnits
+cardcheck -> sitespecific.btu: 3 [production]
+  server/storage/cardchecks.ts:802 [table-raw SQL] sitespecific_btu_school_attributes
+  server/storage/cardchecks.ts:802 [table-raw SQL] sitespecific_btu_regions
+  server/storage/cardchecks.ts:827 [table-raw SQL] sitespecific_btu_school_types
+debug -> dispatch: 2 [production]
+  components/debug/server/storage/eligible-workers.ts:3 [import] ../../../../server/storage/dispatch/eligible-workers
+  components/debug/server/storage/eligible-workers.ts:2 [table-query] worker_dispatch_status
+dispatch -> dispatch.facility: 4 [production]
+  server/modules/dispatch/jobs.ts:141 [storage] storage.dispatchJobFacility.getByJob
+  server/storage/dispatch/eligible-workers.ts:13 [import] ./facility
+  server/storage/dispatch/jobs.ts:178 [storage] storage.dispatchJobFacility.clearForJob
+  server/storage/dispatch/jobs.ts:180 [storage] storage.dispatchJobFacility.setForJob
+dispatch -> dispatch.job_group: 5 [production]
+  server/modules/dispatch/job-groups.ts:51 [storage] storage.dispatchJobGroups.getPaginated
+  server/modules/dispatch/job-groups.ts:65 [storage] storage.dispatchJobGroups.get
+  server/modules/dispatch/job-groups.ts:88 [storage] storage.dispatchJobGroups.create
+  server/modules/dispatch/job-groups.ts:111 [storage] storage.dispatchJobGroups.update
+  server/modules/dispatch/job-groups.ts:128 [storage] storage.dispatchJobGroups.delete
+dispatch -> facility: 1 [production]
+  server/modules/dispatch/jobs.ts:35 [storage] storage.facilities.get
+dispatch.fore -> bulk: 1 [production]
+  components/dispatch.fore/server/tokens.ts:3 [import] ../../../server/storage/bulk/tokens
+edls -> worker.tos: 2 [tool]
+  components/edls/scripts/oneoffs/seed-sheets-and-tos.ts:279 [storage] storage.workerTos.create
+  components/edls/scripts/oneoffs/seed-sheets-and-tos.ts:305 [storage] storage.workerTos.create
+event -> ledger: 1 [production]
+  server/modules/events.ts:18 [import] ../plugins/ledger/charge
+ledger -> ledger.payment.batch: 4 [production]
+  server/modules/ledger/payment-batches.ts:3 [import] @shared/schema/ledger/payment-batch/schema
+  server/storage/ledger.ts:8 [import] @shared/schema/ledger/payment-batch/schema
+  server/storage/ledger.ts:8 [table-query] ledger_payment_batches
+  server/storage/ledger.ts:8 [table-query] ledger_payment_batch_assignments
+ledger -> trust.providers: 2 [production]
+  server/modules/ledger/ea.ts:62 [storage] storage.trustProviders.getTrustProvider
+  server/modules/ledger/ea.ts:322 [storage] storage.trustProviders.getTrustProvider
+sitespecific.bao -> trust.benefits.eligibility.exemptions: 6 [production]
+  components/sitespecific.bao/server/modules/sitespecific/bao/cases.ts:20 [import] ../../../../../../server/storage/trust/eligibility-exemptions
+  components/sitespecific.bao/server/modules/sitespecific/bao/cases.ts:41 [storage] storage.trustBenefitEligibilityExemptions.listBySource
+  components/sitespecific.bao/server/plugins/wizards/plugins/bao-exemptions-data.ts:96 [storage] storage.trustBenefitEligibilityExemptions.resolveWorkerIdentifier
+  components/sitespecific.bao/server/plugins/wizards/plugins/bao-exemptions.ts:189 [storage] ctx.storage.trustBenefitEligibilityExemptions.resolveWorkerIdentifier
+  components/sitespecific.bao/server/plugins/wizards/plugins/bao-exemptions.ts:191 [storage] ctx.storage.trustBenefitEligibilityExemptions.grant
+  components/sitespecific.bao/server/services/sitespecific/bao/appeal-outcomes.ts:112 [storage] storage.trustBenefitEligibilityExemptions.grantOpenEnded
+sitespecific.bao -> trust.benefits.scan: 3 [production]
+  components/sitespecific.bao/server/services/industry-benefits-rescan.ts:6 [import] ../../../../server/services/wmb-scan-queue
+  components/sitespecific.bao/server/services/sitespecific/bao/worker-coverage-dashboard.ts:239 [storage] storage.wmbScanQueue.getWorkerQueueEntry
+  components/sitespecific.bao/server/services/sitespecific/bao/worker-monthly-coverage-history.ts:383 [storage] storage.wmbScanQueue.getWorkerCoverageHistoryScans
+sitespecific.bao -> trust.providers: 1 [production]
+  components/sitespecific.bao/server/modules/sitespecific/bao/premium-files.ts:154 [storage] storage.trustProviders.getTrustProvider
+sitespecific.bao.s1migration -> trust.benefits.scan: 1 [tool]
+  components/sitespecific.bao.s1migration/scripts/oneoffs/smoke-s1-write-fence.ts:28 [import] ../../../../server/services/wmb-scan-queue
+sitespecific.bao.s1migration -> trust.providers: 2 [tool]
+  components/sitespecific.bao.s1migration/scripts/s1-migration/seed-trust-config.ts:61 [storage] storage.trustProviders.getAllTrustProviders
+  components/sitespecific.bao.s1migration/scripts/s1-migration/seed-trust-config.ts:93 [storage] storage.trustProviders.createTrustProvider
+sitespecific.btu -> bargainingunits: 1 [production]
+  server/modules/sitespecific/btu/csg.ts:625 [storage] storage.bargainingUnits.getAllBargainingUnits
+sitespecific.btu -> cardcheck: 8 [production]
+  server/modules/sitespecific/btu/scraper-import.ts:33 [storage] storage.cardchecks.getCardchecksWithExternalIdMissingEsig
+  server/modules/sitespecific/btu/scraper-import.ts:89 [storage] storage.cardchecks.getCardchecksWithExternalIdMissingEsig
+  server/modules/sitespecific/btu/scraper-import.ts:187 [storage] storage.cardchecks.getCardcheckById
+  server/modules/sitespecific/btu/scraper-import.ts:249 [storage] storage.cardchecks.updateCardcheck
+  server/modules/sitespecific/btu/sig-import.ts:216 [storage] storage.cardchecks.getCardchecksByWorkerId
+  server/modules/sitespecific/btu/sig-import.ts:394 [storage] storage.cardchecks.getCardchecksByWorkerId
+sitespecific.gbhet.shifts -> bargainingunits: 1 [production]
+  components/sitespecific.gbhet.shifts/server/plugins/wizards/engine/types/gbhe_local26_hourly.ts:932 [storage] storage.bargainingUnits.getAllBargainingUnits
+sitespecific.t631.interviews -> bulk: 1 [production]
+  components/sitespecific.t631.interviews/server/plugins/tokens/plugins/sitespecific-t631-interview.ts:3 [import] ../../../../../../server/storage/bulk/tokens
+sitespecific.t631.interviews -> dispatch.facility: 1 [production]
+  components/sitespecific.t631.interviews/server/modules/sitespecific/t631/interviews.ts:460 [storage] storage.dispatchJobFacility.getByJob
+trust.benefits -> trust.benefits.scan: 1 [production]
+  server/storage/trust/wmb.ts:21 [import] ../../services/wmb-scan-window
+trust.benefits.scan -> trust.elections: 4 [production]
+  server/services/benefits-scan.ts:610 [storage] storage.workerTrustElections.getActiveByWorkerAsOf
+  server/storage/wmb-scan-queue.ts:166 [table-raw SQL] worker_trust_elections
+  server/storage/wmb-scan-queue.ts:179 [table-raw SQL] worker_trust_elections
+  server/storage/wmb-scan-queue.ts:243 [table-raw SQL] worker_trust_elections
+trust.benefits.scan -> worker.relations: 2 [production]
+  server/services/benefits-scan.ts:360 [storage] storage.workerRelations.searchWorkerRelations
+  server/storage/wmb-scan-queue.ts:160 [table-raw SQL] worker_relations
+trust.elections -> trust.benefits: 1 [production]
+  server/modules/trust/elections.ts:40 [storage] storage.trustBenefits.getAllTrustBenefits
+trust.providers -> ledger: 1 [production]
+  server/modules/trust/providers.ts:104 [storage] storage.ledger.accounts
+trust.providers.edi -> trust.providers: 1 [production]
+  components/trust.providers.edi/server/modules/trust/provider-edi-dashboard.ts:91 [storage] storage.trustProviders.getAllTrustProviders
+worker.comms_compliance -> sitespecific.btu.political: 1 [production]
+  server/storage/worker-comms-compliance.ts:72 [table-raw SQL] sitespecific_btu_political_officials
+worker.skills -> dispatch: 1 [production]
+  components/worker.skills/server/plugins/dispatch/eligibility/plugins/skill.ts:1 [import] ../../../../../../../server/plugins/dispatch/eligibility/registry
+worker.steward -> bargainingunits: 5 [production]
+  components/worker.steward/server/modules/sitespecific/btu/building-rep-import.ts:168 [storage] storage.bargainingUnits.getBargainingUnitById
+  components/worker.steward/server/plugins/dashboard/plugins/my-steward.ts:40 [storage] ctx.storage.bargainingUnits.getBargainingUnitById
+  components/worker.steward/server/plugins/wizards/plugins/btu-building-rep-import.ts:170 [storage] ctx.storage.bargainingUnits.getBargainingUnitById
+  components/worker.steward/server/storage/worker-steward-assignments.ts:318 [storage] storage.bargainingUnits.getBargainingUnitById
+  components/worker.steward/server/storage/worker-steward-assignments.ts:401 [storage] storage.bargainingUnits.getBargainingUnitById
+worker.steward -> cardcheck: 1 [production]
+  components/worker.steward/server/host-participation.ts:2 [import] ../../../server/storage/cardchecks
+worker.steward -> event: 2 [production]
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:115 [storage] storage.events.get
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:119 [storage] storage.eventParticipants.get
+worker.steward -> ledger: 7 [production]
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:1 [import] ../../../../../../../server/plugins/ledger/charge/base
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:2 [import] ../../../../../../../server/plugins/ledger/charge/types
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:11 [import] ../../../../../../../server/plugins/ledger/charge/registry
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:107 [storage] storage.ledger.ea
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:205 [storage] storage.ledger.entries
+  components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:223 [storage] storage.ledger.entries
+worker.steward -> sitespecific.btu: 2 [production]
+  components/worker.steward/server/modules/sitespecific/btu/building-rep-import.ts:3 [import] ../../../../../../server/storage/sitespecific/btu/worker-import
+  components/worker.steward/server/plugins/wizards/plugins/btu-building-rep-import.ts:3 [import] ../../../../../../server/storage/sitespecific/btu/worker-import
+
+CYCLES
+{
+  "declared": [],
+  "productionObserved": [
+    [
+      "ledger",
+      "trust.providers"
+    ],
+    [
+      "bargainingunits",
+      "cardcheck",
+      "sitespecific.btu"
+    ],
+    [
+      "trust.benefits",
+      "trust.benefits.scan",
+      "trust.elections"
+    ],
+    [
+      "dispatch",
+      "dispatch.facility"
+    ]
+  ],
+  "includingTools": [
+    [
+      "ledger",
+      "trust.providers"
+    ],
+    [
+      "bargainingunits",
+      "cardcheck",
+      "sitespecific.btu"
+    ],
+    [
+      "trust.benefits",
+      "trust.benefits.scan",
+      "trust.elections"
+    ],
+    [
+      "dispatch",
+      "dispatch.facility"
+    ],
+    [
+      "edls",
+      "worker.tos"
+    ]
+  ]
+}

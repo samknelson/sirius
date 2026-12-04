@@ -2,7 +2,6 @@
 /** Advisory timing summary; --report never launches Vitest. See docs/test-slow.md. */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { constants } from "node:os";
@@ -55,7 +54,9 @@ function main(): number {
     return 0; // Reading evidence succeeds independently of the saved test outcome.
   }
 
-  const directory = mkdtempSync(join(tmpdir(), "sirius-vitest-slow-"));
+  save ??= "scratch/test-cost/latest.json";
+  mkdirSync("scratch/.cache", { recursive: true });
+  const directory = mkdtempSync(join("scratch/.cache", "sirius-vitest-slow-"));
   const output = join(directory, "report.json");
   let executionStatus = 2;
   try {

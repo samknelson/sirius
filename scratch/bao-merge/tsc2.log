@@ -1,0 +1,42 @@
+
+> rest-express@1.0.0 precheck
+> npm run components:discover
+
+
+> rest-express@1.0.0 components:discover
+> tsx scripts/optional-components.ts
+
+Discovered 44 optional component(s)
+
+> rest-express@1.0.0 check
+> node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.server.json && node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.client.json
+
+components/sitespecific.freeman/tests/webservices/edls-passport-export-mapper.test.ts(11,9): error TS2741: Property 'status' is missing in type '{ id: string; title: string; ymd: string; notes: null; changed: Date; workerCount: number; assignedCount: number; employerName: null; departmentName: null; facilityName: null; jobGroupName: null; ... 4 more ...; crews: { ...; }[]; }' but required in type 'EdlsPassportSheet'.
+components/trust.providers.edi/scripts/oneoffs/smoke-edi-wmb-dependents.ts(35,10): error TS2305: Module '"../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser"' has no exported member 'KAISER_EDI_FIELDS'.
+components/trust.providers.edi/scripts/oneoffs/smoke-edi-wmb-dependents.ts(36,10): error TS2305: Module '"../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet"' has no exported member 'HEALTHNET_EDI_FIELDS'.
+components/trust.providers.edi/scripts/oneoffs/smoke-edi-wmb-dependents.ts(245,46): error TS7006: Parameter 's' implicitly has an 'any' type.
+components/trust.providers.edi/scripts/oneoffs/smoke-edi-wmb-dependents.ts(245,49): error TS7006: Parameter 'f' implicitly has an 'any' type.
+components/trust.providers.edi/scripts/oneoffs/smoke-edi-wmb-dependents.ts(259,49): error TS7006: Parameter 's' implicitly has an 'any' type.
+components/trust.providers.edi/scripts/oneoffs/smoke-edi-wmb-dependents.ts(259,52): error TS7006: Parameter 'f' implicitly has an 'any' type.
+server/plugins/wizards/engine/feed.ts(919,42): error TS2367: This comparison appears to be unintentional because the types '"ssn" | "alternate"' and '"review"' have no overlap.
+tests/sitespecific/bao-dc-grant.test.ts(1191,41): error TS2345: Argument of type '{ configurationId: string; jobId: string; jobName: string; isManual: true; mode: "live"; settings: {}; }' is not assignable to parameter of type 'CronJobContext'.
+  Property 'execution' is missing in type '{ configurationId: string; jobId: string; jobName: string; isManual: true; mode: "live"; settings: {}; }' but required in type 'CronJobContext'.
+tests/sitespecific/bao-dc-grant.test.ts(1218,40): error TS2345: Argument of type '{ configurationId: string; jobId: string; jobName: string; isManual: true; mode: "live"; settings: {}; }' is not assignable to parameter of type 'CronJobContext'.
+  Property 'execution' is missing in type '{ configurationId: string; jobId: string; jobName: string; isManual: true; mode: "live"; settings: {}; }' but required in type 'CronJobContext'.
+tests/wizard-feeds/tax-identity.test.ts(9,30): error TS2322: Type 'Promise<{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; } | undefined>' is not assignable to type 'Promise<Worker | undefined>'.
+  Type '{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; } | undefined' is not assignable to type 'Worker | undefined'.
+    Type '{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; }' is not assignable to type 'Worker'.
+      Type '{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; }' is not assignable to type 'Omit<{ data: unknown; id: string; siriusId: string | null; contactId: string; ssn: string | null; bargainingUnitId: string | null; }, "data">'.
+        Types of property 'siriusId' are incompatible.
+          Type 'number' is not assignable to type 'string'.
+tests/wizard-feeds/tax-identity.test.ts(10,36): error TS2322: Type 'Promise<{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; } | undefined>' is not assignable to type 'Promise<Worker | undefined>'.
+  Type '{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; } | undefined' is not assignable to type 'Worker | undefined'.
+    Type '{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; }' is not assignable to type 'Worker'.
+      Type '{ id: string; ssn: string; contactId: string; siriusId: number; bargainingUnitId: null; data: null; }' is not assignable to type 'Omit<{ data: unknown; id: string; siriusId: string | null; contactId: string; ssn: string | null; bargainingUnitId: string | null; }, "data">'.
+        Types of property 'siriusId' are incompatible.
+          Type 'number' is not assignable to type 'string'.
+tests/wizards/enrollment-next-dispatch.test.ts(170,33): error TS2339: Property 'steps' does not exist on type 'Promise<WizardManifest>'.
+tests/wizards/enrollment-next-dispatch.test.ts(221,83): error TS2339: Property 'steps' does not exist on type 'Promise<WizardManifest>'.
+tests/wizards/enrollment-next-dispatch.test.ts(242,79): error TS2339: Property 'steps' does not exist on type 'Promise<WizardManifest>'.
+tests/wizards/enrollment-next-dispatch.test.ts(255,99): error TS2339: Property 'steps' does not exist on type 'Promise<WizardManifest>'.
+exit 2

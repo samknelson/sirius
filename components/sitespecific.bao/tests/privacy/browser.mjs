@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -13,7 +12,8 @@ import { personalDisplaysPlugin } from "../../../../scripts/build/personal-displ
 import { registerCaseFixture, verifyCaseScreens } from "./case-browser.mjs";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const output = await mkdtemp(path.join(tmpdir(), "sirius-case-privacy-"));
+await mkdir("scratch/verification", { recursive: true });
+const output = await mkdtemp(path.join("scratch/verification", "sirius-case-privacy-"));
 console.log(`Case privacy verification output: ${output}`);
 const fixture = await startPrivacyFixture();
 registerCaseFixture(fixture.app);

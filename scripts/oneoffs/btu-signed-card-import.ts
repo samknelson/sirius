@@ -228,9 +228,10 @@ async function main() {
   console.log(`Errors: ${result.errors.length}`);
   console.log(`Defaulted to Paraprofessional (needs review): ${result.defaultedToParaprofessional.length}`);
   
+  fs.mkdirSync('scratch/cardcheck-import', { recursive: true });
   if (result.notFound.length > 0) {
     console.log(`\n--- Workers Not Found (BPS Employee IDs) ---`);
-    const reportPath = 'attached_assets/cardcheck_import_not_found.txt';
+    const reportPath = 'scratch/cardcheck-import/cardcheck_import_not_found.txt';
     fs.writeFileSync(reportPath, result.notFound.join('\n'));
     console.log(`Written to: ${reportPath}`);
     console.log(`First 10: ${result.notFound.slice(0, 10).join(', ')}${result.notFound.length > 10 ? '...' : ''}`);
@@ -238,7 +239,7 @@ async function main() {
   
   if (result.noUnitInFile.length > 0) {
     console.log(`\n--- Missing Unit in File (BPS Employee IDs) ---`);
-    const reportPath = 'attached_assets/cardcheck_import_no_unit.txt';
+    const reportPath = 'scratch/cardcheck-import/cardcheck_import_no_unit.txt';
     fs.writeFileSync(reportPath, result.noUnitInFile.join('\n'));
     console.log(`Written to: ${reportPath}`);
     console.log(`First 10: ${result.noUnitInFile.slice(0, 10).join(', ')}${result.noUnitInFile.length > 10 ? '...' : ''}`);
@@ -246,7 +247,7 @@ async function main() {
   
   if (result.defaultedToParaprofessional.length > 0) {
     console.log(`\n--- Defaulted to Paraprofessional Unit (Needs Review) ---`);
-    const reportPath = 'attached_assets/cardcheck_import_defaulted_para.csv';
+    const reportPath = 'scratch/cardcheck-import/cardcheck_import_defaulted_para.csv';
     const csvContent = 'BPS Employee ID,Worker ID,Original Bargaining Unit ID\n' +
       result.defaultedToParaprofessional.map(r => `${r.bpsId},${r.workerId},${r.originalUnit || 'NULL'}`).join('\n');
     fs.writeFileSync(reportPath, csvContent);
@@ -256,7 +257,7 @@ async function main() {
   
   if (result.errors.length > 0) {
     console.log(`\n--- Errors ---`);
-    const reportPath = 'attached_assets/cardcheck_import_errors.csv';
+    const reportPath = 'scratch/cardcheck-import/cardcheck_import_errors.csv';
     const csvContent = 'BPS Employee ID,Error\n' +
       result.errors.map(r => `${r.bpsId},"${r.error}"`).join('\n');
     fs.writeFileSync(reportPath, csvContent);

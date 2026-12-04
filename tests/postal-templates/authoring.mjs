@@ -679,7 +679,7 @@ export async function exerciseAuthoring(page, origin) {
   assert.equal(await page.$eval(`${editor} img`, el => el.alt), "Updated benefits logo");
   for (const width of [390, 800, 1400]) await assertToolbarLayout(width);
   await page.setViewport({ width: 1400, height: 1100 });
-  await page.screenshot({ path: "screenshots/template-design-authoring.png", fullPage: true });
+  await page.screenshot({ path: "scratch/verification/postal-templates/template-design-authoring.png", fullPage: true });
   await page.reload();
   await click("fixture-email-reopen");
   await page.waitForFunction(expected => document.querySelector('[data-testid="fixture-email-source"]').textContent === expected, {}, designed);

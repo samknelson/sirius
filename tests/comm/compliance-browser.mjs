@@ -20,7 +20,7 @@ let definition = { ...workerCommsDefinitionSchema.parse({
   population: { benefitIds: ["benefit"] },
 }), id: "definition" };
 const requests = [], failures = [];
-const output = path.join(root, "generated-artifacts/worker-comms-compliance");
+const output = path.join(root, "scratch/verification/worker-comms-compliance");
 const server = await createServer({
   configFile: false, envFile: false, root, cacheDir: path.join(root, "node_modules/.vite-compliance-browser"),
   optimizeDeps: { entries: [path.join(root, "tests/comm/compliance-browser.html")], holdUntilCrawlEnd: false },

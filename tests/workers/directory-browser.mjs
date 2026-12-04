@@ -231,8 +231,8 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForSelector('[role="dialog"]', { hidden: true });
   await page.waitForFunction(() => document.body.style.pointerEvents !== "none");
-  await mkdir(path.join(root, "generated-artifacts/worker-directory"), { recursive: true });
-  await page.screenshot({ path: path.join(root, "generated-artifacts/worker-directory/desktop.jpg"), fullPage: true });
+  await mkdir(path.join(root, "scratch/verification/worker-directory"), { recursive: true });
+  await page.screenshot({ path: path.join(root, "scratch/verification/worker-directory/desktop.jpg"), fullPage: true });
   optional = false;
   configuredIds = false;
   const marker = requests.length;
@@ -243,7 +243,7 @@ try {
   assert.ok(await page.$eval("body", el => el.textContent.includes("424242")), "No configured list types preserves Sirius");
   assert.equal(requests.slice(marker).some(request => request.path === "/api/worker-ids/for-list"), false);
   await page.setViewport({ width: 402, height: 874 });
-  await page.screenshot({ path: path.join(root, "generated-artifacts/worker-directory/mobile.jpg"), fullPage: true });
+  await page.screenshot({ path: path.join(root, "scratch/verification/worker-directory/mobile.jpg"), fullPage: true });
   configuredIds = true;
   await page.goto(`${origin}/legacy-workers`, { waitUntil: "networkidle0", timeout: 120000 });
   assert.equal(await page.$('[data-testid="contextual-worker-filters"]'), null, "Legacy consumers retain their original filter controls");

@@ -3,6 +3,9 @@
 **/node_modules/
 **/.cache/
 **/__pycache__/
+**/.git/
+**/.env
+**/.env.*
 
 # Existing clean registered worktree, not an ordinary retained report directory.
 /live-recovery-20261203/
@@ -12,3 +15,7 @@
 /uploads/mpdf_1792932453684.tgz
 /bao-stg-extras/s1-rehearsal-reject-triage.xlsx
 /verification/generated-artifacts/contract-chat/server-build/
+/verification/generated-artifacts/contract-chat/native-smoke.mjs
+/uploads/**/06-strategy-revision*
+/uploads/**/Pasted--ledger-*
+/uploads/**/Pasted--payment-*

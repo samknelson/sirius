@@ -289,8 +289,8 @@ async function main(): Promise<void> {
     "",
     "Fixture cleanup deletes source WMB, status, payload, workers, contacts, employer, and benefits in finally. Companion integration tests cover own/grantor/dependent/both/backdated/deleted relation semantics, rollback, claim conflict/recovery, rebuild parity, and FK cascades.", "",
   ].join("\n");
-  mkdirSync("reports", { recursive: true });
-  writeFileSync(join("reports", "worker-benefit-role-history-benchmark.md"), report);
+  mkdirSync("scratch/reports", { recursive: true });
+  writeFileSync(join("scratch/reports", "worker-benefit-role-history-benchmark.md"), report);
   console.log(report);
 }
 

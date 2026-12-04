@@ -375,7 +375,7 @@ const sections = [
   { label: 'Run History', value: 'Every run from the log with all reject reasons and counts. Use to understand trends and history for any specific loader.' },
   { label: 'Instructions & Legend', value: 'This sheet.' },
   { heading: 'FILE METADATA' },
-  { label: 'Log source', value: 'attached_assets/Pasted--Run-Started-Duration-Outcome-Rejects-t29-enrollment-pa_1786977106071.txt' },
+  { label: 'Log source', value: 'scratch/uploads/Pasted--Run-Started-Duration-Outcome-Rejects-t29-enrollment-pa_1786977106071.txt' },
   { label: 'Generated', value: new Date().toLocaleString('en-US') },
   { label: 'Total loaders', value: String(allLoaders.length) },
   { label: 'Total triage rows', value: String(triageRows.length) },

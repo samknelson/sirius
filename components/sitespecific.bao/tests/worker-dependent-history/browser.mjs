@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -70,7 +69,8 @@ async function bounded(promise, label) {
 }
 let browser;
 let page;
-const output = await mkdtemp(path.join(tmpdir(), "sirius-dependent-history-"));
+await mkdir("scratch/verification", { recursive: true });
+const output = await mkdtemp(path.join("scratch/verification", "sirius-dependent-history-"));
 console.log(`Browser verification output: ${output}`);
 const server = await bounded(createServer({
   configFile: false, envDir: false, root,

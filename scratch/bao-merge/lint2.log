@@ -1,0 +1,378 @@
+
+──────── docker-build-variants — Docker recipes match universal and variant ignores preserve the full baseline
+[docker-build-variants] OK — all installed recipes match; all companion ignores include the complete baseline.
+
+──────── env-registry — every environment variable is read through the registry
+[check-env-registry] OK — no process.env usage outside server/config/env-registry.ts (2660 files scanned).
+
+──────── storage-encapsulation — all database access goes through the storage layer
+Checking storage encapsulation...
+
+✗ Found 68 storage encapsulation violation(s):
+
+  server/modules/ledger/payment-type-correction.ts:3 [drizzle-orm]
+    Matched: import of { and, eq, inArray, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/modules/ledger/payment-type-correction.ts:4 [schema-table]
+    Matched: import of table(s) { ledger, ledgerPayments, ledgerEa, ledgerAccounts, optionsLedgerPaymentType, pluginConfigs, … +2 more } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/modules/ledger/payment-type-correction.ts:6 [get-client]
+    Matched: import of getClient from "../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/modules/ledger/payment-type-option-validation.ts:1 [drizzle-orm]
+    Matched: import of { and, eq } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/modules/ledger/payment-type-option-validation.ts:2 [schema-table]
+    Matched: import of table(s) { ledgerPayments, optionsLedgerPaymentType } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/modules/system/system-info.ts:3 [db-import]
+    Matched: import of { databaseSourceInfo } from "../../storage/db"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/elections.ts:2 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/elections.ts:3 [schema-table]
+    Matched: import of table(s) { workerTrustElections } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/elections.ts:4 [drizzle-orm]
+    Matched: import of { eq } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions.ts:1 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions.ts:3 [schema-table]
+    Matched: import of table(s) { trustBenefitEligibilityExemptions } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions.ts:4 [drizzle-orm]
+    Matched: import of { eq, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/employer-wizards.ts:1 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/employer-wizards.ts:2 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/entity-notes.ts:1 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/entity-notes.ts:3 [schema-table]
+    Matched: import of table(s) { entityNotes, sitespecificBaoNotesTags } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/entity-notes.ts:4 [drizzle-orm]
+    Matched: import of { and, eq, inArray, notInArray, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/index.ts:1 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/payments.ts:2 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/payments.ts:4 [schema-table]
+    Matched: import of table(s) { ledgerPayments } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/payments.ts:7 [drizzle-orm]
+    Matched: import of { eq } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/routes.ts:23 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/routes.ts:24 [db-import]
+    Matched: import of { db } from "../../../../../storage/db"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/sirius-id-ownership.ts:1 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/sirius-id-ownership.ts:2 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/users.ts:3 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/users.ts:4 [schema-table]
+    Matched: import of table(s) { users } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/users.ts:6 [drizzle-orm]
+    Matched: import of { eq, and, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts:1 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts:2 [schema-table]
+    Matched: import of table(s) { trustWmbEvents } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts:3 [drizzle-orm]
+    Matched: import of { eq, and, inArray, sql, lte } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts:2 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts:3 [schema-table]
+    Matched: import of table(s) { workerHours } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts:4 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/workers.ts:1 [get-client]
+    Matched: import of getClient from "../../../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/workers.ts:2 [schema-table]
+    Matched: import of table(s) { workers } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/oneoff/plugins/s1-migration/workers.ts:4 [drizzle-orm]
+    Matched: import of { eq, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/system/status/plugins/database-connection.ts:4 [db-import]
+    Matched: import of { databaseSourceInfo } from "../../../../storage/db"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/wizards/plugins/bao-care-incentives.ts:4 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/plugins/wizards/plugins/bao-care-incentives.ts:14 [get-client]
+    Matched: import of getClient from "../../../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/services/bao-member-status-scan.ts:3 [get-client]
+    Matched: import of getClient from "../storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/services/bao-member-status-scan.ts:4 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  server/services/s1-write-fence.ts:2 [db-import]
+    Matched: import of { createInfrastructurePool } from "../storage/db"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-conflict-list.ts:1 [drizzle-orm]
+    Matched: import of { and, eq, exists, gt, ne, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-conflict-list.ts:2 [drizzle-orm]
+    Matched: import of { alias } from "drizzle-orm/pg-core"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-conflict-list.ts:3 [schema-table]
+    Matched: import of table(s) { employers, trustWmb } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-database-error.ts:2 [drizzle-orm]
+    Matched: import of { DrizzleQueryError } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-evidence.ts:1 [drizzle-orm]
+    Matched: import of { and, eq, gt, inArray, or, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-evidence.ts:2 [schema-table]
+    Matched: import of table(s) { contacts, employers, optionsTrustBenefitType, trustBenefits, trustWmb, workerRelations, … +1 more } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-evidence.ts:50 [readonly-flag]
+    Matched: storage.readOnly.query(...) without `needsReadOnlyDb: true` in the plugin metadata
+    Fix: Declare `needsReadOnlyDb: true` in the plugin metadata, or move the query into a storage method.
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-readiness.ts:1 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-readiness.ts:34 [readonly-flag]
+    Matched: storage.readOnly.query(...) without `needsReadOnlyDb: true` in the plugin metadata
+    Fix: Declare `needsReadOnlyDb: true` in the plugin metadata, or move the query into a storage method.
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-starts.ts:1 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-starts.ts:2 [schema-table]
+    Matched: import of table(s) { employers, trustWmb, trustWmbEvents } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/coverage-starts.ts:196 [readonly-flag]
+    Matched: storage.readOnly.query(...) without `needsReadOnlyDb: true` in the plugin metadata
+    Fix: Declare `needsReadOnlyDb: true` in the plugin metadata, or move the query into a storage method.
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/maintained-coverage.ts:1 [drizzle-orm]
+    Matched: import of { and, eq, gt, inArray, lte, gte, or, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/maintained-coverage.ts:2 [schema-table]
+    Matched: import of table(s) { denorm, denormSpan, denormIssue, trustWmb, employers, workerRelations } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/maintained-coverage.ts:82 [readonly-flag]
+    Matched: storage.readOnly.query(...) without `needsReadOnlyDb: true` in the plugin metadata
+    Fix: Declare `needsReadOnlyDb: true` in the plugin metadata, or move the query into a storage method.
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/plugins/sitespecific-smf-shared.ts:1 [drizzle-orm]
+    Matched: import of { and, eq, inArray } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/plugins/sitespecific-smf-shared.ts:2 [schema-table]
+    Matched: import of table(s) { trustBenefits, trustWmb } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/plugins/sitespecific-smf-shared.ts:65 [readonly-flag]
+    Matched: storage.readOnly.query(...) without `needsReadOnlyDb: true` in the plugin metadata
+    Fix: Declare `needsReadOnlyDb: true` in the plugin metadata, or move the query into a storage method.
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/termination-population.ts:1 [drizzle-orm]
+    Matched: import of { and, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/termination-population.ts:2 [schema-table]
+    Matched: import of table(s) { trustWmb, trustWmbEvents, trustWmbScanQueue, workerRelations, employers } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/trust.providers.edi/server/plugins/trust/provider-edi/termination-population.ts:196 [readonly-flag]
+    Matched: storage.readOnly.query(...) without `needsReadOnlyDb: true` in the plugin metadata
+    Fix: Declare `needsReadOnlyDb: true` in the plugin metadata, or move the query into a storage method.
+
+  components/trust.providers.edi/server/services/coverage-spans/source-readiness.ts:1 [drizzle-orm]
+    Matched: import of { sql } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/worker.relations/server/s1-migration/relations.ts:1 [get-client]
+    Matched: import of getClient from "../../../../server/storage/transaction-context"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/worker.relations/server/s1-migration/relations.ts:3 [schema-table]
+    Matched: import of table(s) { workerRelations } from "@shared/schema"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+  components/worker.relations/server/s1-migration/relations.ts:4 [drizzle-orm]
+    Matched: import of { eq } from "drizzle-orm"
+    Fix: Move the query into a storage method (server/storage/** or the component's server/storage/**) and call it via storage.*. See replit.md "All database access MUST go through the storage layer".
+
+ARCHITECTURE RULE: All database access must go through the storage layer.
+Do not add new files to the baseline; add a storage method instead.
+See replit.md "All database access MUST go through the storage layer".
+
+
+──────── denorm-declarations — denorm plugins declare the storage they read and write
+Checking denorm plugin storage declarations...
+
+✓ No denorm declaration violations found.
+
+Checked 32 plugin(s); 9 sole-writer claim(s) verified codebase-wide.
+
+──────── html-utils — HTML escaping/sanitizing lives in the one shared library
+[check-html-utils] OK — escaping, entity decoding and sanitization all live in shared/utils/html/, and every dangerouslySetInnerHTML either sanitizes or is allowlisted with a reason (3490 files scanned).
+
+──────── constraint-names — no generated constraint name exceeds Postgres's 63-char limit
+Checking drizzle constraint name lengths...
+
+✓ All foreign key, unique constraint, index, and primary key names are <= 63 chars.
+
+──────── database-error-inspection — PostgreSQL diagnostics come from the shared database-error inspector
+[check-database-error-inspection] FAILED
+  scripts/s1-migration/dev/smoke-contact-type-cleanup.ts:82  ins.code
+  server/storage/worker-ban-seed.ts:130  e?.constraint
+
+Obtain PostgreSQL diagnostics through getDatabaseError(error) from shared/utils/database-error.ts.
+Compare the returned code/constraint in the business caller; do not inspect raw errors or cause chains.
+Filesystem and vendor error codes are not PostgreSQL SQLSTATEs and are not restricted.
+
+──────── component-table-order — component manifest tables sort into a valid FK creation order
+[db] Target database: helium/heliumdb (from DATABASE_URL)
+[db] driver=pg (node-postgres/TCP), tls=disabled (plaintext)
+[db] connected target: host=helium:5432 database=heliumdb user=postgres driver=pg (node-postgres/TCP) tls=disabled (plaintext) url=explicit
+✓ Component table-order check passed: 43 schema-managing component(s), 141 manifest table(s) all resolve and sort into a valid FK creation order.
+
+──────── component-manifest-coverage — every pgTable in a component's schema module is listed in its manifest
+✓ Component manifest-coverage check passed: 140 pgTable declaration(s) across 43 schema-managing component(s) are all listed in their component's manifest.
+
+──────── core-migration-component-tables — core migrations guard every component-owned table they touch
+✓ Core-migration component-table check passed: 176 core migration(s), 8 use(s) of component-owned tables, each behind an existence check.
+
+──────── lockfile-registry — lockfile tarball URLs point at the public npm registry
+[check-lockfile-registry] OK — every resolved tarball URL points at registry.npmjs.org (1366 lockfile entries scanned).
+
+──────── main-branch-files — deployment config is tracked on carrying branches, never on main
+[check-main-branch-files] OK — on branch "m", which is neither main nor a carrying branch (freeman-dev, freeman-uat); no requirement either way.
+
+──────── carrying-branch-drift — carrying branches hold no application work that is missing from main
+[check-carrying-branch-drift] OK — on branch "m", not a carrying branch (freeman-dev, freeman-uat); nothing to compare.
+
+──────── component-imports — components import, hold foreign keys into, or name in raw SQL only themselves, core, or declared dependencies
+Component imports, foreign keys and raw SQL respect declared dependencies.
+
+──────── maintenance-guards — outbound vendor calls are refused during maintenance mode
+[check-maintenance-guards] OK — every outbound call in 15 module(s) goes through the web client framework, and no other server file reaches one of these outside systems.
+
+──────── theme-color-vars — theme colour variables are named as-is, never wrapped in hsl()
+[check-theme-color-vars] OK — no theme colour variable is wrapped in a colour function (32 whole-colour variables, 3504 files scanned).
+
+──────── date-formatting — browser code formats dates through the zone-aware wrapper
+[check-date-formatting] OK — browser code formats dates through @/lib/date-format (1101 files scanned).
+
+──────── provenance-columns — no new bespoke created/modified column outside the documented keep list
+Checking for bespoke provenance columns...
+
+✓ No bespoke provenance columns outside the allowlist (34 allowlisted column(s) across 306 schema file(s)).
+
+──────── browser-timezone — only the resolver plumbing asks what zone the browser is in
+[check-browser-timezone] OK — no browser code asks where the browser is (1098 files scanned, 5 exempt).
+
+════════ architecture lint summary
+  PASS  docker-build-variants
+  PASS  env-registry
+  FAIL  storage-encapsulation
+  PASS  denorm-declarations
+  PASS  html-utils
+  PASS  constraint-names
+  FAIL  database-error-inspection
+  PASS  component-table-order
+  PASS  component-manifest-coverage
+  PASS  core-migration-component-tables
+  PASS  lockfile-registry
+  PASS  main-branch-files
+  PASS  carrying-branch-drift
+  PASS  component-imports
+  PASS  maintenance-guards
+  PASS  theme-color-vars
+  PASS  date-formatting
+  PASS  provenance-columns
+  PASS  browser-timezone
+
+[lint] FAILED — 2 of 19 rule(s): storage-encapsulation, database-error-inspection. Each rule's own output above says how to fix it.
+
+exit 1

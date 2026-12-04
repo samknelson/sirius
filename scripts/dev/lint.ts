@@ -40,6 +40,11 @@ interface Rule {
 
 const RULES: Rule[] = [
   {
+    id: "working-files",
+    script: "scripts/dev/check-working-files.ts",
+    summary: "scratch is tracked, excluded from publishing/Docker, and the only approved working root",
+  },
+  {
     id: "docker-build-variants",
     script: "scripts/dev/check-docker-build-variants.ts",
     summary: "Docker recipes match universal and variant ignores preserve the full baseline",

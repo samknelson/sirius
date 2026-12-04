@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -11,7 +10,8 @@ import puppeteer from "puppeteer-core";
 // Isolated browser fixture: no application server, database, environment file,
 // credentials or provider is loaded. Unexpected networking fails closed.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const screenshotDirectory = await mkdtemp(path.join(tmpdir(), "sirius-config-navigation-"));
+await mkdir("scratch/verification", { recursive: true });
+const screenshotDirectory = await mkdtemp(path.join("scratch/verification", "sirius-config-navigation-"));
 console.log(`Browser evidence: ${screenshotDirectory}`);
 const executablePath = process.env.CHROMIUM_PATH || [
   "/repl/tools/bin/chromium",

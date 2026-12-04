@@ -1,0 +1,5 @@
+[check-migrations] core migration versions OK — 48 new file(s), all above max existing version 1136
+[check-migrations] component migration versions OK — 27 new file(s), each above its component's max existing version
+[check-migrations] core migration versions unique (186 version(s)) — OK
+ENOENT: no such file or directory, open '/home/runner/workspace/scratch/bao-merge/repo/scripts/migrate/core/1178_remove_process_entity_metadata.ts'
+exit 1
