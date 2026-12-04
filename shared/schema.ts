@@ -327,6 +327,8 @@ export const contacts = pgTable("contacts", {
   uniqueIndex("contacts_email_lower_unique").on(sql`lower(${table.email})`),
   index("contacts_worker_export_family_given_idx").on(table.family, table.given),
   index("contacts_worker_export_given_family_idx").on(table.given, table.family),
+  // Duplicate-worker matching: the same-date-of-birth candidate block.
+  index("contacts_birth_date_idx").on(table.birthDate),
 ]);
 
 export const workers = pgTable("workers", {
@@ -342,6 +344,60 @@ export const workers = pgTable("workers", {
 }, (table) => [
   index("workers_contact_id_idx").on(table.contactId),
 ]);
+
+/**
+ * Duplicate-worker matching side tables (migration 1229). Derived data only:
+ * rows are rewritten by `server/storage/workers/match-index.ts` whenever a
+ * worker's SSN or name changes through storage, and the
+ * `worker_match_index_sync` cron (re)indexes any worker whose
+ * `worker_match_index_state.version` is missing or older than
+ * WORKER_MATCH_CONFIG.indexVersion. Never edited by hand, never shown.
+ *
+ * `worker_ssn_keys` holds the nine "SSN with position k removed" keys
+ * (`k:<8 digits>`) of a worker's valid SSN, so one-digit-off SSNs meet on
+ * an equality lookup. `worker_name_tokens` holds the normalized name tokens.
+ */
+export const workerSsnKeys = pgTable("worker_ssn_keys", {
+  workerId: varchar("worker_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
+  key: varchar("key").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.workerId, table.key] }),
+  index("worker_ssn_keys_key_idx").on(table.key),
+]);
+
+export const workerNameTokens = pgTable("worker_name_tokens", {
+  workerId: varchar("worker_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
+  token: varchar("token").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.workerId, table.token] }),
+  index("worker_name_tokens_token_idx").on(table.token),
+]);
+
+export const workerMatchIndexState = pgTable("worker_match_index_state", {
+  workerId: varchar("worker_id").primaryKey().references(() => workers.id, { onDelete: 'cascade' }),
+  version: integer("version").notNull(),
+});
+
+/**
+ * A pair of workers a person decided are NOT the same person. Stored in
+ * canonical order (worker_a_id < worker_b_id) so a pair has one row; the
+ * match library skips every pair listed here. Either worker's deletion
+ * removes the row.
+ */
+export const workerNotDuplicate = pgTable("worker_not_duplicate", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workerAId: varchar("worker_a_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
+  workerBId: varchar("worker_b_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
+  decidedBy: varchar("decided_by").references(() => users.id, { onDelete: 'set null' }),
+  decidedAt: timestamp("decided_at").default(sql`now()`).notNull(),
+  note: text("note"),
+}, (table) => [
+  unique("worker_not_duplicate_pair_unique").on(table.workerAId, table.workerBId),
+  index("worker_not_duplicate_worker_b_idx").on(table.workerBId),
+  check("worker_not_duplicate_ordered_check", sql`${table.workerAId} < ${table.workerBId}`),
+]);
+
+export type WorkerNotDuplicate = typeof workerNotDuplicate.$inferSelect;
 
 // Worker ban types — admin-configurable options rows. Each row names a ban
 // type and selects (in data.pluginIds) which registered worker-ban plugins

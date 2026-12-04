@@ -147,9 +147,6 @@
 - Coverage UI directions — [work→coverage month](worker-coverage-month-relationship.md), [status-run history](monthly-coverage-history-direction.md), [grouped eras](benefit-history-design-direction.md) (design only, not production approval).
 - Template assets — [editor engine](template-editor-engine-compatibility.md) needs lossless fixture proof; [published images](published-template-image-retention.md) are never deleted on removal.
 - [Historical coverage evidence](coverage-history-evidence.md) — past BAO months must not borrow today's home employer or EE charge account after either changes.
-- ContentEditable objects — [selection](contenteditable-object-selection.md) can report adjacent carets; [linked-image moves](linked-image-contenteditable-move.md) must move the whole anchor at release.
-- Width measurement — [absolute probes](nav-measurement-scrollwidth.md) enlarge scrollWidth unless clipped; [flex auto margins](flex-toolbar-width-measurement.md) must be excluded from budgets.
-- [Editor menus inside dialogs](editor-menus-inside-dialogs.md) — Escape can close the outer Radix dialog even when React handles it in an inner menu; prevent dialog dismissal while that menu is open.
 - [Isolated renderer cancellation](isolated-renderer-cancellation.md) — timeout must stop CPU work and await exit; native conversion and inherited worker CLI flags can defeat isolation assumptions.
 - [Browser callback compiler boundary](browser-callback-transpiler-boundary.md) — Puppeteer callbacks can capture compiler helpers under tsx that Vitest omits; verify both real runtime transforms.
 - [COBRA initial obligation](cobra-initial-obligation.md) — initial payment covers every month from coverage start through election month; later premiums are separate.
@@ -195,3 +192,7 @@
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
 - [S1 category routing](s1-category-routing.md) — why S1 categories get their own S2 accounts; native COBRA/DP attribution of imports is out of scope.
 - [Worker merge catalog](worker-merge-catalog.md) — every worker/contact FK needs a merge rule or all merges fail; ledger ownership is never moved (block + guard).
+- [ContentEditable selection](contenteditable-object-selection.md) — caret can report adjacent; [linked images](linked-image-contenteditable-move.md) move whole anchor.
+- [Width probes](nav-measurement-scrollwidth.md) — clip absolute probes; [flex auto margins](flex-toolbar-width-measurement.md) stay out of budgets.
+- [Editor menus in dialogs](editor-menus-inside-dialogs.md) — block Radix dialog dismissal while an inner menu handles Escape.
+- [Duplicate-worker match index](worker-match-index.md) — refresh in the source tx under contact→worker locks; cron only backfills; thresholds live only in the library.

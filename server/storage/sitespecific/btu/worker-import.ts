@@ -16,6 +16,8 @@ import {
 import { sitespecificBtuEmployerMap } from "@shared/schema/sitespecific/btu/schema";
 import { eq, and, sql, inArray, not } from "drizzle-orm";
 import { storage } from "../../index";
+import { refreshWorkerMatchIndex } from "../../workers/match-index";
+import { getClient, runInTransaction } from "../../transaction-context";
 import { createUnifiedOptionsStorage } from "../../unified-options";
 import { schedulePhoneRevalidation } from "../../../services/comm/validators/phone";
 import { log } from "../../../logger";
@@ -234,23 +236,27 @@ export function createBtuWorkerImportStorage(): BtuWorkerImportStorage {
     }): Promise<Worker> {
       const bpsIdType = await this.ensureBpsEmployeeIdType();
       
-      const contact = await storage.contacts.createContact({
-        displayName: data.middleName 
-          ? `${data.lastName}, ${data.firstName} ${data.middleName}`
-          : `${data.lastName}, ${data.firstName}`,
-        given: data.firstName,
-        family: data.lastName,
-        middle: data.middleName || null,
-        email: data.email || null,
+      // Contact, worker and duplicate-match index commit together.
+      const worker = await runInTransaction(async () => {
+        const contact = await storage.contacts.createContact({
+          displayName: data.middleName 
+            ? `${data.lastName}, ${data.firstName} ${data.middleName}`
+            : `${data.lastName}, ${data.firstName}`,
+          given: data.firstName,
+          family: data.lastName,
+          middle: data.middleName || null,
+          email: data.email || null,
+        });
+        const [created] = await getClient()
+          .insert(workers)
+          .values({
+            contactId: contact.id,
+            bargainingUnitId: data.bargainingUnitId || null,
+          })
+          .returning();
+        await refreshWorkerMatchIndex([created.id]);
+        return created;
       });
-      
-      const [worker] = await db
-        .insert(workers)
-        .values({
-          contactId: contact.id,
-          bargainingUnitId: data.bargainingUnitId || null,
-        })
-        .returning();
       
       await db.insert(workerIds).values({
         workerId: worker.id,
@@ -260,7 +266,7 @@ export function createBtuWorkerImportStorage(): BtuWorkerImportStorage {
       
       if (data.phone) {
         const created = await storage.contacts.phoneNumbers.createPhoneNumber({
-          contactId: contact.id,
+          contactId: worker.contactId,
           phoneNumber: data.phone,
           isPrimary: true,
         });
@@ -272,7 +278,7 @@ export function createBtuWorkerImportStorage(): BtuWorkerImportStorage {
       
       if (data.address1 && data.city && data.state && data.zip) {
         await storage.contacts.addresses.createContactPostal({
-          contactId: contact.id,
+          contactId: worker.contactId,
           street: data.address1,
           street2: data.address2,
           city: data.city,
@@ -321,10 +327,14 @@ export function createBtuWorkerImportStorage(): BtuWorkerImportStorage {
             : `${lastName}, ${firstName}`;
         }
         
-        await db
-          .update(contacts)
-          .set(updateData)
-          .where(eq(contacts.id, worker.contactId));
+        // The name and the worker's duplicate-match tokens commit together.
+        await runInTransaction(async () => {
+          await getClient()
+            .update(contacts)
+            .set(updateData)
+            .where(eq(contacts.id, worker.contactId));
+          if (data.firstName || data.lastName) await refreshWorkerMatchIndex([worker.id]);
+        });
       }
 
       if (data.phone) {

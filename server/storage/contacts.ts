@@ -30,6 +30,9 @@ import {
 } from "./utils/validation";
 import { parseYmdParts } from '@shared/utils/date';
 import { tableExists } from "./utils";
+// Name edits re-derive the duplicate-worker name tokens. (A birth-date edit
+// needs nothing: the DOB candidate block reads contacts.birth_date directly.)
+import { refreshWorkerMatchIndexForContacts } from "./workers/match-index";
 import {
   affectedWorkerBenefitRoleHistoryWorkers,
   enqueueWorkerBenefitRoleHistoryInvalidations,
@@ -1024,7 +1027,6 @@ export function createContactStorage(): ContactStorage {
     },
 
     async updateName(contactId: string, name: string): Promise<Contact | undefined> {
-      const client = getClient();
       // For simple name input, parse into given/family names
       const nameParts = name.trim().split(' ');
       const given = nameParts[0] || '';
@@ -1037,16 +1039,20 @@ export function createContactStorage(): ContactStorage {
       // Generate display name from canonicalized components
       const displayName = [canonicalizedGiven, canonicalizedFamily].filter(Boolean).join(' ');
       
-      // Update the contact's name components
-      const [contact] = await client
-        .update(contacts)
-        .set({
-          given: canonicalizedGiven,
-          family: canonicalizedFamily,
-          displayName,
-        })
-        .where(eq(contacts.id, contactId))
-        .returning();
+      // The name and its workers' duplicate-match tokens commit together.
+      const contact = await runInTransaction(async () => {
+        const [row] = await getClient()
+          .update(contacts)
+          .set({
+            given: canonicalizedGiven,
+            family: canonicalizedFamily,
+            displayName,
+          })
+          .where(eq(contacts.id, contactId))
+          .returning();
+        if (row) await refreshWorkerMatchIndexForContacts([row.id]);
+        return row;
+      });
       
       return contact || undefined;
     },
@@ -1062,7 +1068,6 @@ export function createContactStorage(): ContactStorage {
         credentials?: string;
       }
     ): Promise<Contact | undefined> {
-      const client = getClient();
       // Import the generateDisplayName function
       const { generateDisplayName } = await import("@shared/schema");
       
@@ -1080,20 +1085,24 @@ export function createContactStorage(): ContactStorage {
       // Generate display name from canonicalized components
       const displayName = generateDisplayName(canonicalized);
       
-      // Update the contact's name components
-      const [contact] = await client
-        .update(contacts)
-        .set({
-          title: canonicalized.title,
-          given: canonicalized.given,
-          middle: canonicalized.middle,
-          family: canonicalized.family,
-          generational: canonicalized.generational,
-          credentials: canonicalized.credentials,
-          displayName,
-        })
-        .where(eq(contacts.id, contactId))
-        .returning();
+      // The name and its workers' duplicate-match tokens commit together.
+      const contact = await runInTransaction(async () => {
+        const [row] = await getClient()
+          .update(contacts)
+          .set({
+            title: canonicalized.title,
+            given: canonicalized.given,
+            middle: canonicalized.middle,
+            family: canonicalized.family,
+            generational: canonicalized.generational,
+            credentials: canonicalized.credentials,
+            displayName,
+          })
+          .where(eq(contacts.id, contactId))
+          .returning();
+        if (row) await refreshWorkerMatchIndexForContacts([row.id]);
+        return row;
+      });
       
       return contact || undefined;
     },

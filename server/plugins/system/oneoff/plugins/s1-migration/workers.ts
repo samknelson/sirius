@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { advanceWorkerSequenceSafely, applySiriusIdOwnershipPlan, readSiriusIdOwnershipSnapshot, type ApplySiriusIdOwnershipPlanInput, type ApplySiriusIdOwnershipPlanResult } from "./sirius-id-ownership";
 import type { SiriusIdOwnershipSnapshot } from "./sirius-id-ownership-plan";
 import { stripWorkerData } from '../../../../../storage/workers/row-projection';
+import { lockWorkerMatchIdentity, refreshWorkerMatchIndex } from '../../../../../storage/workers/match-index';
 
 export interface S1WorkerOperations {
 
@@ -75,6 +76,7 @@ export function createS1WorkerOperations(): S1WorkerOperations {
           })
           .returning();
         if (!isRelationshipShell) await advanceWorkerSequenceSafely();
+        await refreshWorkerMatchIndex([worker.id]);
         return stripWorkerData(worker);
       });
     },
@@ -100,11 +102,32 @@ export function createS1WorkerOperations(): S1WorkerOperations {
         const [w] = await client.select().from(workers).where(eq(workers.id, workerId));
         return w ? stripWorkerData(w) : undefined;
       }
-      const [worker] = await client
-        .update(workers)
-        .set(set)
-        .where(eq(workers.id, workerId))
-        .returning();
+      // Only an actual SSN or contact change re-derives the duplicate-match
+      // index (a data-only drift on a daily sync must not rewrite it); the
+      // change and its index rows commit together.
+      const worker = await runInTransaction(async () => {
+        const tx = getClient();
+        const identityChange = updates.ssn !== undefined || updates.contactId !== undefined;
+        // Lock (contact → worker) BEFORE reading the previous values, so a
+        // concurrent SSN/name edit cannot slip between the comparison read
+        // and the update and leave the keys describing its value.
+        if (identityChange) await lockWorkerMatchIdentity([workerId], [updates.contactId]);
+        const [before] = identityChange
+          ? await tx
+              .select({ ssn: workers.ssn, contactId: workers.contactId })
+              .from(workers)
+              .where(eq(workers.id, workerId))
+          : [];
+        const [row] = await tx
+          .update(workers)
+          .set(set)
+          .where(eq(workers.id, workerId))
+          .returning();
+        if (row && before && (before.ssn !== row.ssn || before.contactId !== row.contactId)) {
+          await refreshWorkerMatchIndex([row.id]);
+        }
+        return row;
+      });
       return worker ? stripWorkerData(worker) : undefined;
     }
   };

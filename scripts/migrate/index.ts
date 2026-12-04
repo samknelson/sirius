@@ -300,6 +300,7 @@ import "./core/1225_denorm_spans";
 import "./core/1226_reconcile_denorm_spans";
 import "./core/1227_coverage_readiness_work";
 import "./core/1228_bao_monthly_withholding_flag";
+import "./core/1229_create_worker_match_tables";
 
 export {
   runMigrations,
