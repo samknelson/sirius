@@ -1,5 +1,51 @@
 # Component dependencies
 
+## Explicit pre-upgrade saved-prerequisite report
+
+Before installing an upgrade, use its source checkout and the target
+deployment's normal database configuration to run:
+
+```sh
+npm run components:prerequisites
+# Usage without connecting to a database:
+npm run components:prerequisites -- --help
+```
+
+Run this **before starting the upgraded application**, including when the
+saved settings would prevent the new application from starting. The command
+does not start the server or load application startup, migrations, lifecycle
+operations, cron jobs, or queue consumers. It reads the saved `components`
+variable and public base-table names in one repeatable, read-only transaction.
+It uses the upgrade's existing component declarations and the same dependency
+readiness rule used by enable operations, not the runtime component cache.
+An absent settings row uses declared defaults; malformed saved flags are an
+error, not a silent fallback.
+
+The report checks enabled components and their transitive prerequisites:
+
+- Disabled providers are unavailable even if their tables and data remain.
+- Missing declared tables are listed for enabled components and required
+  disabled providers. Disabled unrelated components need no tables.
+- Enable/repair reference order puts prerequisites first, including
+  already-ready providers for context. Follow supported component procedures;
+  simply changing a saved flag does not restore a missing table.
+- The alternative disable order includes affected enabled components only,
+  with dependents first. These are explicit alternatives for an administrator,
+  not actions taken by the report. Retaining tables does not waive dependencies.
+
+Exit codes: **0** means these checks passed, **1** means unavailable saved
+prerequisites were found, and **2** means readiness could not be determined
+(for example, database access failed or saved settings are invalid).
+Re-run after corrections. For BAO, resolve Facilities, Elections and Scan
+before installing the upgrade; do not start the upgraded app to run the report.
+
+This is **not** a deployment source-omission preview, a full schema drift or
+migration audit, or a guarantee of upgrade success. Use the declarations from
+the intended upgrade, with dependencies already installed and component
+discovery current from normal checkout/build preparation. It never changes
+saved settings, pushes schema, runs migrations, or processes/replays queued
+work. It does not repair or extract Trust components.
+
 Every component — defined in core (`shared/components.ts`) or in its own
 `components/<id>/` directory — declares the components it depends on in ONE
 place: the top-level `dependsOnComponents` of its definition. There is no

@@ -15,6 +15,8 @@ import {
 import { runComponentMigrations, getComponentMigrations } from "../boot/migration-runner";
 import { isComponentEnabledSync, isCacheInitialized, loadComponentCache, updateComponentCache } from "./cache";
 import { readComponentStateFromStorage, resolveComponentEnabled } from "./state";
+import { checkDeclaredDependencies, type MissingDependency } from "../../../shared/component-prerequisites";
+export type { MissingDependency } from "../../../shared/component-prerequisites";
 
 export interface SchemaOperationResult {
   success: boolean;
@@ -22,13 +24,6 @@ export interface SchemaOperationResult {
   operation: "create" | "drop" | "push" | "retain";
   error?: string;
   message?: string;
-}
-
-export interface MissingDependency {
-  componentId: string;
-  componentName: string;
-  reason: "disabled" | "tables-missing";
-  missingTables: string[];
 }
 
 export interface EnabledDependent {
@@ -147,29 +142,12 @@ export async function checkComponentDependencies(
   if (deps.length === 0) return [];
 
   if (!enabledStates) await loadComponentCache();
-
-  const missing: MissingDependency[] = [];
-  for (const depId of deps) {
-    const dep = getComponentById(depId);
-    const depName = dep?.name ?? depId;
-
-    if (!(enabledStates ? enabledStates.get(depId) === true : isComponentEnabledSync(depId))) {
-      missing.push({ componentId: depId, componentName: depName, reason: "disabled", missingTables: [] });
-      continue;
-    }
-
-    const depTables = dep?.schemaManifest?.tables ?? [];
-    const missingTables: string[] = [];
-    for (const tableName of depTables) {
-      if (!(await tableExists(tableName))) {
-        missingTables.push(tableName);
-      }
-    }
-    if (missingTables.length > 0) {
-      missing.push({ componentId: depId, componentName: depName, reason: "tables-missing", missingTables });
-    }
-  }
-  return missing;
+  return checkDeclaredDependencies(
+    component,
+    getComponentById,
+    depId => enabledStates ? enabledStates.get(depId) === true : isComponentEnabledSync(depId),
+    tableExists,
+  );
 }
 
 export function formatMissingDependencies(componentName: string, missing: MissingDependency[]): string {
