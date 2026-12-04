@@ -1,6 +1,7 @@
 import type { Express, RequestHandler } from "express";
 import { stringify } from "csv-stringify/sync";
 import type { EmployerStorage } from "../../storage/employers/employers";
+import type { CardcheckStorage } from "../../storage/cardchecks";
 import type {
   WorkerIdStorage,
   ShowOnListsIdType,
@@ -32,6 +33,7 @@ export interface WorkerExportDependencies {
   >;
   employers: Pick<EmployerStorage, "getByIds">;
   getMemberStatusOptions: () => Promise<Array<{ id: string; name: string }>>;
+  cardchecks: Pick<CardcheckStorage, "getLatestSignedDatesByWorkerIds">;
 }
 
 const EXPORT_BATCH_SIZE = 250;
@@ -80,6 +82,7 @@ function workerToCsvRow(
   memberStatusNameMap: Map<string, string>,
   includeBenefits: boolean,
   includeSsn: boolean,
+  cardcheckDates: Map<string, string | null> | null,
 ): Record<string, string> {
   const row: Record<string, string> = {
     "First Name": worker.given || "",
@@ -100,6 +103,11 @@ function workerToCsvRow(
     .map((id) => memberStatusNameMap.get(id))
     .filter((name): name is string => !!name)
     .join("; ");
+
+  if (cardcheckDates) {
+    row["Card Check Signature Date"] = cardcheckDates.get(worker.id) || "";
+  }
+  row["Work Status"] = worker.work_status_name || "";
 
   const employerIds: string[] = (worker as any).denorm_employer_ids || [];
   row["Employer(s)"] = employerIds
@@ -130,6 +138,7 @@ function buildColumns(
   showOnListsTypes: ShowOnListsIdType[],
   includeBenefits: boolean,
   includeSsn: boolean,
+  includeCardchecks: boolean,
 ): string[] {
   return [
     "First Name",
@@ -140,6 +149,8 @@ function buildColumns(
     "Job Title",
     "Bargaining Unit",
     "Member Status",
+    ...(includeCardchecks ? ["Card Check Signature Date"] : []),
+    "Work Status",
     "Employer(s)",
     "Street",
     "Address Line 2",
@@ -314,7 +325,8 @@ export function registerWorkerExportRoute(
         const memberStatusNameMap = new Map<string, string>(
           memberStatusOptions.map((option) => [option.id, option.name]),
         );
-        const columns = buildColumns(showOnListsTypes, includeBenefits, !ssnFilter);
+        const includeCardchecks = isCacheInitialized() && isComponentEnabledSync("cardcheck");
+        const columns = buildColumns(showOnListsTypes, includeBenefits, !ssnFilter, includeCardchecks);
 
         const filename = `workers_export_${new Date()
           .toISOString()
@@ -384,13 +396,16 @@ export function registerWorkerExportRoute(
             ) as Set<string>,
           ];
           const enrichmentStartedAt = Date.now();
-          const [workerIdRecords, employerRecords] = await withExportTimeout(
+          const [workerIdRecords, employerRecords, signedDates] = await withExportTimeout(
             Promise.all([
               dependencies.workerIds.getWorkerIdsForListByWorkerIds(
                 workerIdsList,
                 showOnListsTypes,
               ),
               dependencies.employers.getByIds(employerIds),
+              includeCardchecks
+                ? dependencies.cardchecks.getLatestSignedDatesByWorkerIds(workerIdsList)
+                : Promise.resolve([]),
             ]),
             "batch enrichment",
           );
@@ -408,6 +423,9 @@ export function registerWorkerExportRoute(
           const employerNameMap = new Map(
             employerRecords.map((employer) => [employer.id, employer.name]),
           );
+          const cardcheckDates = includeCardchecks
+            ? new Map(signedDates.map(record => [record.workerId, record.signedDate]))
+            : null;
           const csvRows = workers.map((worker: WorkerWithDetails) =>
             workerToCsvRow(
               worker,
@@ -417,6 +435,7 @@ export function registerWorkerExportRoute(
               memberStatusNameMap,
               includeBenefits,
               !ssnFilter,
+              cardcheckDates,
             ),
           );
 

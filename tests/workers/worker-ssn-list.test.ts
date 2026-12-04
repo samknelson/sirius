@@ -57,6 +57,7 @@ beforeAll(async () => {
     workers: { getWorkersForExportBatch: batch },
     workerIds: { getShowOnListsIdTypes: async () => [], getWorkerIdsForListByWorkerIds: async () => [] },
     employers: { getByIds: async () => [] },
+    cardchecks: { getLatestSignedDatesByWorkerIds: async () => [] },
     getMemberStatusOptions: async () => [],
   });
   server = http.createServer(app);

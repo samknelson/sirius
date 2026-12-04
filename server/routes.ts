@@ -843,6 +843,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     workers: storage.workers,
     workerIds: storage.workerIds,
     employers: storage.employers,
+    cardchecks: storage.cardchecks,
     getMemberStatusOptions: async () => {
       const config = getOptionsType("worker-ms");
       return config ? config.getAll() : [];

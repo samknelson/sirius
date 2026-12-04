@@ -7,6 +7,12 @@ import { registerWorkerExportRoute } from "../../server/modules/workers/export";
 import { parseWorkerSsnFilter } from "../../server/modules/workers/ssn-filter";
 import type { WorkerExportCursor, WorkerWithDetails } from "../../server/storage/workers";
 
+const cardcheckFeature = vi.hoisted(() => ({ enabled: false }));
+vi.mock("../../server/services/component-cache", () => ({
+  isCacheInitialized: () => true,
+  isComponentEnabledSync: (id: string) => id === "cardcheck" && cardcheckFeature.enabled,
+}));
+
 const batchCalls: Array<{
   params: Record<string, unknown>;
   cursor: WorkerExportCursor | null;
@@ -102,6 +108,10 @@ beforeAll(async () => {
         }));
       }),
     },
+    cardchecks: {
+      getLatestSignedDatesByWorkerIds: async (ids: string[]) =>
+        ids.includes("worker-1") ? [{ workerId: "worker-1", signedDate: "2026-06-15" }] : [],
+    },
     getMemberStatusOptions: getStatusOptions = vi.fn(async () => [
       { id: "member-status-1", name: "Good Standing" },
     ]),
@@ -119,6 +129,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  cardcheckFeature.enabled = false;
   rows = [];
   batchCalls.length = 0;
   workerIdCalls.length = 0;
@@ -159,6 +170,8 @@ describe("GET /api/workers/export", () => {
     expect(secure.status).toBe(200);
     const csv = await secure.text();
     expect(csv).not.toContain("SSN");
+    expect(csv).not.toContain("Card Check Signature Date");
+    expect(csv).toContain("Work Status");
     expect(batchCalls.at(-1)?.params).toMatchObject({ ...filters, ssnFilter: { mode: "last4", digits: "6789" } });
   });
   it("rejects invalid directory filters before starting a CSV response", async () => {
@@ -181,6 +194,7 @@ describe("GET /api/workers/export", () => {
     }
   });
   it("streams complete ordered batches with stable columns, enrichment, and CSV escaping", async () => {
+    cardcheckFeature.enabled = true;
     rows = Array.from({ length: 251 }, (_, index) => makeWorker(index + 1));
 
     const response = await fetch(
@@ -198,12 +212,15 @@ describe("GET /api/workers/export", () => {
       "First Name": 'Ada, "A"',
       "Employee ID": "E-worker-1",
       "Member Status": "Good Standing",
+      "Work Status": "Active",
+      "Card Check Signature Date": "2026-06-15",
       "Employer(s)": "Acme, Inc.",
       "Current Benefits": "Medical, Core",
     });
     expect(firstRecord.Street).toBe("1 Main\nSuite 2");
     expect(firstRecord["Address Line 2"]).toBe("Unit 4B");
     expect(lastRecord["First Name"]).toBe("Given 251");
+    expect(lastRecord["Card Check Signature Date"]).toBe("");
     expect(batchCalls.map((call) => call.cursor)).toEqual([
       null,
       { values: ["250"] },

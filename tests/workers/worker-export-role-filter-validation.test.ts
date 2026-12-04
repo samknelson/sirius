@@ -33,6 +33,7 @@ describe("worker export role-filter validation", () => {
           getWorkerIdsForListByWorkerIds: vi.fn(),
         },
         employers: { getByIds: vi.fn() },
+        cardchecks: { getLatestSignedDatesByWorkerIds: vi.fn() },
         getMemberStatusOptions,
       },
     );

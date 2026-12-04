@@ -226,6 +226,7 @@ export interface CardcheckStorage {
    * (mirrors the member-status scan's semantics).
    */
   getSignedWorkerIds(workerIds: string[], definitionIds?: string[]): Promise<string[]>;
+  getLatestSignedDatesByWorkerIds(workerIds: string[]): Promise<Array<{ workerId: string; signedDate: string | null }>>;
   getCardcheckReport(filters: CardcheckReportFilters): Promise<CardcheckReportItem[]>;
   createCardcheck(data: InsertCardcheck): Promise<Cardcheck>;
   updateCardcheck(id: string, data: Partial<InsertCardcheck>): Promise<Cardcheck | undefined>;
@@ -378,6 +379,20 @@ export function createCardcheckStorage(): CardcheckStorage {
       }
       
       return summaries;
+    },
+
+    async getLatestSignedDatesByWorkerIds(workerIds: string[]): Promise<Array<{ workerId: string; signedDate: string | null }>> {
+      if (workerIds.length === 0) return [];
+      return getClient()
+        .select({
+          workerId: cardchecks.workerId,
+          // Format in PostgreSQL to preserve the stored calendar date without
+          // applying the server/browser timezone to a date-only CSV field.
+          signedDate: sql<string | null>`to_char(max(${cardchecks.signedDate}), 'YYYY-MM-DD')`,
+        })
+        .from(cardchecks)
+        .where(and(inArray(cardchecks.workerId, workerIds), eq(cardchecks.status, "signed")))
+        .groupBy(cardchecks.workerId);
     },
 
     async getSignedWorkerIds(workerIds: string[], definitionIds?: string[]): Promise<string[]> {

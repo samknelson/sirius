@@ -172,6 +172,7 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
             getWorkerIdsForListByWorkerIds: async () => [],
           },
           employers: { getByIds: async () => [] },
+          cardchecks: { getLatestSignedDatesByWorkerIds: async () => [] },
           getMemberStatusOptions: async () => [],
         });
         const server = http.createServer(app);
