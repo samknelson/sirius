@@ -1,0 +1,170 @@
+import { createContext, useContext, ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useParams, Link } from "wouter";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Employer } from "@shared/schema";
+import { ArrowLeft, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmploymentStatus } from "@/lib/entity-types";
+import { useWorkerHoursTabAccess } from "@/hooks/useTabAccess";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import {
+  RecordTitleBar,
+  RecordTitleBarLoading,
+  RecordTitleBarNotFound,
+} from "@/components/shared/RecordTitleBar";
+
+interface WorkerHoursEntry {
+  id: string;
+  month: number;
+  year: number;
+  day: number;
+  workerId: string;
+  employerId: string;
+  employmentStatusId: string;
+  hours: number | null;
+  home: boolean;
+  jobTitle: string | null;
+  employer: Employer;
+  employmentStatus: EmploymentStatus;
+}
+
+interface WorkerHoursLayoutContextValue {
+  hoursEntry: WorkerHoursEntry;
+  isLoading: boolean;
+  isError: boolean;
+}
+
+const WorkerHoursLayoutContext = createContext<WorkerHoursLayoutContextValue | null>(null);
+
+export function useWorkerHoursLayout() {
+  const context = useContext(WorkerHoursLayoutContext);
+  if (!context) {
+    throw new Error("useWorkerHoursLayout must be used within WorkerHoursLayout");
+  }
+  return context;
+}
+
+interface WorkerHoursLayoutProps {
+  children: ReactNode;
+  activeTab: string;
+}
+
+function getMonthName(month: number): string {
+  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return monthNames[month - 1];
+}
+
+export function WorkerHoursLayout({ children, activeTab }: WorkerHoursLayoutProps) {
+  const { hoursId } = useParams<{ hoursId: string }>();
+
+  const { data: hoursEntry, isLoading, error } = useQuery<WorkerHoursEntry>({
+    queryKey: ["/api/worker-hours", hoursId],
+    queryFn: async () => {
+      const response = await fetch(`/api/worker-hours/${hoursId}`);
+      if (!response.ok) throw new Error("Failed to fetch hours entry");
+      return response.json();
+    },
+    enabled: !!hoursId,
+  });
+
+  // Hook must be called before any conditional returns (React rules of hooks)
+  const { tabs: mainTabs } = useWorkerHoursTabAccess(hoursId || "");
+
+  // Set page title based on hours entry period
+  const pageTitle = hoursEntry 
+    ? `${getMonthName(hoursEntry.month)} ${hoursEntry.year}` 
+    : undefined;
+  usePageTitle(pageTitle);
+
+  const isError = !!error;
+
+  if (error) {
+    return (
+      <div className="bg-background text-foreground min-h-screen">
+        <RecordTitleBarNotFound
+          icon={<Clock className="text-primary-foreground" size={16} />}
+          label="Hours Entry Not Found"
+        />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+                <Clock className="text-muted-foreground" size={32} />
+              </div>
+              <h3 className="text-lg font-medium text-foreground mb-2">Hours Entry Not Found</h3>
+              <p className="text-muted-foreground text-center mb-4">
+                The hours entry you're looking for doesn't exist or has been removed.
+              </p>
+              <Link href="/workers">
+                <Button variant="outline" data-testid="link-back-hours-list">
+                  <ArrowLeft size={16} className="mr-2" />
+                  Back to Workers
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  if (isLoading || !hoursEntry) {
+    return (
+      <div className="bg-background text-foreground min-h-screen">
+        <RecordTitleBarLoading
+          icon={<Clock className="text-primary-foreground" size={16} />}
+        />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Skeleton className="h-16 w-16 rounded-full mb-4" />
+              <Skeleton className="h-6 w-48 mb-2" />
+              <Skeleton className="h-4 w-64" />
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  const hoursHeaderTitle = `${getMonthName(hoursEntry.month)} ${hoursEntry.day}, ${hoursEntry.year} - ${hoursEntry.employer?.name || "Unknown Employer"}`;
+
+  const contextValue: WorkerHoursLayoutContextValue = {
+    hoursEntry,
+    isLoading: false,
+    isError: false,
+  };
+
+  return (
+    <WorkerHoursLayoutContext.Provider value={contextValue}>
+      <div className="bg-background text-foreground min-h-screen">
+        <RecordTitleBar
+          icon={<Clock className="text-primary-foreground" size={16} />}
+          title={hoursHeaderTitle}
+          titleTestId="text-hours-title"
+          backLink={{
+            href: `/workers/${hoursEntry.workerId}/employment/daily`,
+            label: "Back to hours list",
+            testId: "link-back-hours-list",
+          }}
+          recordId={hoursEntry.id}
+        />
+
+        <EntityTabNavigation
+          tabs={mainTabs}
+          activeTab={activeTab}
+          testIdPrefix="button-hours-"
+        />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {children}
+        </main>
+      </div>
+    </WorkerHoursLayoutContext.Provider>
+  );
+}

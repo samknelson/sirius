@@ -46,6 +46,6 @@ Dockerfile
 .drizzle-runtime.json
 .drizzle-runtime-schema.ts
 
-# HTA is retained by Universal and the identical default root build only
+# HTA is retained by Universal only
 components/sitespecific/hta
 components/sitespecific.hta

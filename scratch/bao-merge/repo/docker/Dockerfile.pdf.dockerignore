@@ -1,0 +1,9 @@
+# This derived image copies one public, credential-free fixture only.
+# Unlike full application recipes, it needs none of the root build context.
+**
+!docker/
+!docker/pdf-smoke.mjs
+
+# Explicit global exclusions (already covered by the allowlist above)
+components/sitespecific/hta
+components/sitespecific.hta

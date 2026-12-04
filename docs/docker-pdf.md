@@ -1,6 +1,6 @@
 # Opt-in browser-backed PDFs in Docker
 
-The ordinary universal, root and site-specific images intentionally contain
+The ordinary Universal and site-specific images intentionally contain
 **no browser**. Use this derived image only for a runtime that needs BTU
 card-check PDFs. No deployment configuration is changed automatically.
 
@@ -44,7 +44,8 @@ docker build -f docker/Dockerfile.pdf \
 
 The layer does not recompile or copy application source, change component
 selection, add credentials, or modify any standard recipe. Its tiny dedicated
-ignore file permits only the public smoke fixture; it intentionally does not
+ignore file under `docker/` permits only the public smoke fixture and explicitly
+excludes `/scratch/`; it intentionally does not
 follow the full application variants' baseline-plus-exclusions convention.
 This recipe is not another byte-identical universal copy.
 

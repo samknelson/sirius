@@ -1,0 +1,132 @@
+modules = ["nodejs-24", "web", "python-3.11", "postgresql-16"]
+[agent]
+expertMode = true
+integrations = ["javascript_object_storage:1.0.0"]
+
+[nix]
+channel = "stable-25_05"
+
+[deployment]
+deploymentTarget = "autoscale"
+run = ["npm", "run", "start"]
+build = ["npm", "run", "build"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "lint"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "typecheck"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "migrations"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+waitForPort = 5000
+
+[[workflows.workflow]]
+name = "lint"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npx tsx scripts/dev/lint.ts"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "typecheck"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run check"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "migrations"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npx tsx scripts/check-migrations.ts --base=origin/main"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[userenv]
+
+[userenv.development]
+DEFAULT_OBJECT_STORAGE_BUCKET_ID = "replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca"
+PUBLIC_OBJECT_SEARCH_PATHS = "/replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca/public"
+PRIVATE_OBJECT_DIR = "/replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca/.private"
+FILESYSTEMS = "{\"legacy\":{\"name\":\"Legacy\",\"access\":\"private\",\"provider\":\"replit\",\"provider_settings\":{\"bucket_id_secret\":\"DEFAULT_OBJECT_STORAGE_BUCKET_ID\"},\"description\":\"Replit object storage bucket carried over from before multi-filesystem support; holds previously uploaded files.\"},\"public\":{\"name\":\"Public\",\"access\":\"public\",\"provider\":\"local\",\"provider_settings\":{\"base_path\":\"/home/runner/workspace/.data/files/public\"},\"description\":\"Local disk filesystem for publicly accessible files (dev workspace .data/files/public).\"},\"private\":{\"name\":\"Private\",\"access\":\"private\",\"provider\":\"local\",\"provider_settings\":{\"base_path\":\"/home/runner/workspace/.data/files/private\"},\"description\":\"Local disk filesystem for private files (dev workspace .data/files/private).\"}}"
+AUTH_PROVIDER = "replit,local,saml"
+SAML_ISSUER = "https://6df5f98a-763b-4214-8d4b-274c33305989-00-3p2k00jwx19el.kirk.replit.dev"
+
+[userenv.shared]
+SAML_ENTRY_POINT = "https://dispatch.teamsters631.com/sirius/idp/sso"
+SAML_CERT = """
+-----BEGIN CERTIFICATE-----
+MIIDkzCCAnugAwIBAgIEPXCdxzANBgkqhkiG9w0BAQsFADBhMSMwIQYDVQQDDBpT
+aXJpdXMgSWRQIFNpcml1cyBTb2Z0d2FyZTEYMBYGA1UECgwPU2lyaXVzIFNvZnR3
+YXJlMQswCQYDVQQGEwJBVTETMBEGA1UECAwKU29tZS1TdGF0ZTAeFw0yNjExMjYx
+MjI3MTdaFw0zNjExMjMxMjI3MTdaMGExIzAhBgNVBAMMGlNpcml1cyBJZFAgU2ly
+aXVzIFNvZnR3YXJlMRgwFgYDVQQKDA9TaXJpdXMgU29mdHdhcmUxCzAJBgNVBAYT
+AkFVMRMwEQYDVQQIDApTb21lLVN0YXRlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A
+MIIBCgKCAQEAoGinJ0PhkHr5h7UXxdnvlJ4shlynN0CuFE/AzKdiptR9cm1TG22s
+SpmWJacWHJZ13lKJ9jj7i0HooVbyhHVd+moQ4f7vIXYYT0ScJpRvpA34GjXuJt5e
+q43Q1gnPrnJDffQTNl1nl5FhiODjCuz7Vjyswl3WCA+6n2KznaM49pCoBghuP32a
+OtgH26NxgW5jRSw3xgcpmkawK+94fKEB+zWB4G/6HM7HVAb5P6q6epk3Ak/3tFMy
+ndfkw6p1cTt48T89nVXQ2M4QBslNIxLmGsAunvLhqCgdA2sv7WDbno+Zs3MLq9xS
+yXT9+bGKb4K2xpUdjPGAGy00AV735/PaiwIDAQABo1MwUTAdBgNVHQ4EFgQUfuBk
+0pbOWEkYV/rgFTxRx3f0QE8wHwYDVR0jBBgwFoAUfuBk0pbOWEkYV/rgFTxRx3f0
+QE8wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAQEAnXY9h14e3grV
+IqbGe0QRqELSePJPVAuQYkjvHQJrsSONRnoMcqgubQd8jDarDrvyqTmtgIiHivj4
+J+kUAvdLGT8yCdGzFH9VUaBd/p/y7gtlSFBNsQg4KKlR+h7K8mbEPxBx2qDfL5T6
+dz3Y631c9VfU64TlNUR7RpiqV9xeeqpopcDeVph5wGQs62UNFmirkHZuzWHmxMEF
+ge2hzPQ6paHSA/2XvPANdDEREsDmH/EN0WhsMc+z6CrSBjIHEcm+a2j4rbSVB6g4
+Ra6kik66EBYNTGFNGuYETvoZ/ow8FTdUTYzfR97Q3HsmjgcILn4AoRWYDJ8/ppvU
+kT3l5RQpTw==
+-----END CERTIFICATE-----"""
+
+[userenv.production]
+AUTH_DEFAULT_PROVIDER = "saml"
+AUTH_PROVIDER = "saml,local"
+PUBLIC_URL = "https://teamsters631.replit.app"
+SAML_CALLBACK_PATH = "/api/auth/saml/callback"
+SAML_ISSUER = "https://teamsters631.replit.app/"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[objectStorage]
+defaultBucketID = "replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 180000

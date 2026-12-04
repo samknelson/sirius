@@ -1,12 +1,13 @@
-import { readComponentDeveloperChecks } from "../optional-components";
-/** Dockerfile-specific ignore files REPLACE, rather than extend, .dockerignore. */
+/** Dockerfile-specific ignore files REPLACE, rather than extend, any root ignore. */
+import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 
 const authoritative = "docker/Dockerfile.universal";
-// Root/default and Universal are identical; other application variants omit HTA.
+const baselinePath = `${authoritative}.dockerignore`;
+// Universal retains HTA; other application variants omit it.
 const htaSuffix = [
   "",
-  "# HTA is retained by Universal and the identical default root build only",
+  "# HTA is retained by Universal only",
   "components/sitespecific/hta",
   "components/sitespecific.hta",
   "",
@@ -32,17 +33,43 @@ const t631Suffix = [
   "components/sitespecific.gbhet*",
   "",
 ].join("\n");
+const gbhetLegalSuffix = [
+  "",
+  "# GBHET Legal source exclusions (review changes explicitly)",
+  "components/sitespecific.freeman",
+  "components/sitespecific.freeman.authorization",
+  "components/sitespecific.freeman.edls_migrate",
+  "components/sitespecific.t631",
+  "components/sitespecific.t631.client",
+  "components/sitespecific.t631.interviews",
+  "",
+].join("\n");
 const variants = [
   { path: authoritative, suffix: "", rules: "" },
   { path: "docker/Dockerfile.freeman", suffix: htaSuffix + freemanSuffix, rules: "HTA exclusions and nine approved Freeman rules" },
   { path: "docker/Dockerfile.bao", suffix: htaSuffix, rules: "HTA exclusions" },
   { path: "docker/Dockerfile.t631", suffix: htaSuffix + t631Suffix, rules: "HTA exclusions and one approved T631 rule" },
-  ...readComponentDeveloperChecks().dockerBuildVariants.map(variant => ({
-    ...variant, suffix: htaSuffix + variant.suffix, rules: `HTA exclusions and ${variant.rules}`,
-  })),
+  { path: "docker/Docker.gbhet-legal", suffix: htaSuffix + gbhetLegalSuffix, rules: "HTA exclusions and six approved site-specific rules" },
 ];
 
 const errors: string[] = [];
+if (!lstatSync("docker", { throwIfNoEntry: false })?.isDirectory()) {
+  errors.push("docker/ must exist as an ordinary directory (not a symlink).");
+}
+// Include new, untracked source files, but not ignored dependencies/working copies.
+const sourceFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+const allowed = new Set([
+  ...variants.flatMap(v => [v.path, `${v.path}.dockerignore`]),
+  "docker/Dockerfile.pdf", "docker/Dockerfile.pdf.dockerignore",
+  "scratch/.dockerignore",
+]);
+for (const path of sourceFiles) {
+  const name = path.split("/").at(-1)!;
+  if (/^(?:Dockerfile(?:[.-].*)?|Docker\..+|(?:.*\.)?dockerignore)$/i.test(name) &&
+      lstatSync(path, { throwIfNoEntry: false }) && !allowed.has(path)) {
+    errors.push(`${path} is misplaced or undeclared. Deployment recipes and ignores belong in docker/ and must be declared in this checker.`);
+  }
+}
 function ordinaryFile(path: string): Buffer | undefined {
   if (!existsSync(path) || !lstatSync(path).isFile()) {
     errors.push(`${path} must exist as an ordinary file (not a symlink).`);
@@ -52,12 +79,26 @@ function ordinaryFile(path: string): Buffer | undefined {
 }
 
 const recipe = ordinaryFile(authoritative);
-const baseline = ordinaryFile(".dockerignore");
+const baseline = ordinaryFile(baselinePath);
+// Independently pin the complete baseline: comparing companions alone would let
+// an omission copied to every variant pass. Review shared rule changes explicitly.
+const baselineRules = [
+  "node_modules", "dist", "server/public", ".git", ".gitignore", ".github",
+  ".replit", "replit.nix", ".config", ".upm", ".cache", ".canvas", ".agents",
+  ".local", ".data", "generated-icon.png", ".env", ".env.*", "attached_assets",
+  "/scratch/", "/generated-artifacts/", "/exports/", "/screenshots/", "docs",
+  "design_guidelines.md", "*.md", "Dockerfile", ".dockerignore", "/docker/",
+  ".DS_Store", "*.tar.gz", "*.log", ".drizzle-runtime.json", ".drizzle-runtime-schema.ts",
+];
+const activeRules = (contents: string) => contents.split("\n").map(line => line.trim()).filter(line => line && !line.startsWith("#"));
+if (baseline && JSON.stringify(activeRules(baseline.toString())) !== JSON.stringify(baselineRules)) {
+  errors.push(`${baselinePath} must retain exactly the complete approved application baseline.`);
+}
 if (baseline && !baseline.toString().endsWith("\n")) {
-  errors.push(".dockerignore must end with a newline before appending variant rules.");
+  errors.push(`${baselinePath} must end with a newline before appending variant rules.`);
 }
 
-for (const path of ["Dockerfile", ...variants.slice(1).map(v => v.path)]) {
+for (const path of variants.slice(1).map(v => v.path)) {
   const copy = ordinaryFile(path);
   if (recipe && copy && !recipe.equals(copy)) {
     errors.push(`${path} differs from ${authoritative}. Update the universal recipe, then run: cp ${authoritative} ${path}`);
@@ -71,22 +112,31 @@ for (const variant of variants) {
   const expected = Buffer.concat([baseline, Buffer.from(variant.suffix)]);
   if (!ignore.equals(expected)) {
     errors.push(
-      `${path} must contain the complete, unchanged .dockerignore baseline` +
+      `${path} must contain the complete, unchanged ${baselinePath} baseline` +
       (variant.suffix ? ` followed by exactly the ${variant.rules}.` : " with no additional rules.") +
-      ` Copy .dockerignore to ${path}` +
+      ` Copy ${baselinePath} to ${path}` +
       (variant.suffix ? ` and append the documented suffix for ${variant.path}.` : ".") +
       " See docs/docker-build-variants.md; Docker does not merge ignore files.",
     );
   }
 }
 
-// A root companion would silently override the authoritative default baseline.
-if (existsSync("Dockerfile.dockerignore")) {
-  errors.push("Remove Dockerfile.dockerignore: default-root builds must use the authoritative .dockerignore baseline.");
+// The PDF image is intentionally independent: it copies only its public fixture.
+ordinaryFile("docker/Dockerfile.pdf");
+const pdfIgnore = ordinaryFile("docker/Dockerfile.pdf.dockerignore");
+if (pdfIgnore && JSON.stringify(activeRules(pdfIgnore.toString())) !== JSON.stringify([
+  "**", "!docker/", "!docker/pdf-smoke.mjs",
+  "components/sitespecific/hta", "components/sitespecific.hta", "/scratch/",
+])) {
+  errors.push("docker/Dockerfile.pdf.dockerignore must retain exactly its fixture-only allowlist and explicit exclusions.");
+}
+const scratchMarker = ordinaryFile("scratch/.dockerignore");
+if (scratchMarker && scratchMarker.toString() !== "*\n") {
+  errors.push("scratch/.dockerignore must contain only * followed by a newline.");
 }
 
 if (errors.length) {
   console.error("[docker-build-variants] FAILED:\n" + errors.map(e => `  - ${e}`).join("\n"));
   process.exit(1);
 }
-console.log("[docker-build-variants] OK — all installed recipes match; all companion ignores include the complete baseline.");
+console.log("[docker-build-variants] OK — centralized recipes match; application baselines and approved exclusions are complete; PDF allowlist is intact.");

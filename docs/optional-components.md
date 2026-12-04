@@ -212,6 +212,10 @@ database-push escape hatch.
 Deployment builds can omit source before discovery using Dockerfile-specific
 ignore files. See [Docker build variants](docker-build-variants.md) for exact
 root-context commands, approved exclusions and copy maintenance.
+All deployment recipes and companion ignores live in repository-root `docker/`
+and are declared in the shared Docker checker, not optional component declarations.
+Removing component source does not remove deployment recipes or their instructions.
+Other component-local developer checks retain their component-local path restrictions.
 
 Under the serialized schema bring-up lock, the application records each
 installed optional component's definition and **exact** table names in the

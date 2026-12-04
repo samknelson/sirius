@@ -22,14 +22,22 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     alongside it.
 
 -   **Docker variants:** `docker/Dockerfile.universal` is authoritative;
-    Freeman, BAO, T631 and root recipes are identical ordinary-file copies.
-     Each named recipe's ignore file contains the whole root baseline.
-     The default root build is always identical to Universal, including ignores.
-    Named and component-owned variants declare their approved source exclusions.
-    BAO matches universal; Freeman and T631 exclude `components/sitespecific.gbhet*`.
-     Universal and the identical default root build retain HTA; other builds
-     exclude it. Freeman also excludes grievance, SFTP, EDI, worker-login,
-     employer-login, trust and Contract Chat source.
+    Freeman, BAO, T631 and GBHET Legal recipes are identical ordinary-file copies.
+    All maintained Docker recipes and companion ignores belong in root `docker/`,
+    independent of optional component source. The intentional non-recipe exception
+    is `scratch/.dockerignore` containing `*`; every effective companion also
+    excludes `/scratch/` because nested markers are not inherited.
+    The complete application baseline is `docker/Dockerfile.universal.dockerignore`;
+    each application variant adds only its approved exclusions. The PDF derived
+    image keeps its independent fixture-only allowlist and opt-in browser.
+    There is no root Dockerfile or ignore: replace bare `docker build .` with
+    `docker build -f docker/Dockerfile.universal -t sirius:universal .`.
+    GBHET Legal uses `docker build -f docker/Docker.gbhet-legal -t sirius:gbhet-legal .`.
+    Universal retains HTA; all other variants exclude it. Freeman and T631
+    exclude `components/sitespecific.gbhet*`; Freeman also excludes BAO,
+    grievance, SFTP, EDI, worker-login, employer-login, trust and Contract Chat.
+    GBHET Legal excludes exactly the six documented Freeman/T631 directories.
+    External workflows must separately update former root/component path selections.
     See `docs/docker-build-variants.md`. The existing architecture-lint gate's
     `docker-build-variants` rule enforces copy/ignore consistency.
 

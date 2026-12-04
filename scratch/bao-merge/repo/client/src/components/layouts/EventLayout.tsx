@@ -1,0 +1,170 @@
+import { useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { Calendar, Users, MapPin, Video, Presentation, Mic, Ticket, Star, Heart, Clock, type LucideIcon } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent } from "@/components/ui/card";
+import type { Event, EventType, EventOccurrence } from "@shared/schema";
+import { createContext, useContext } from "react";
+import { useEventTabAccess } from "@/hooks/useTabAccess";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import {
+  RecordTitleBar,
+  RecordTitleBarLoading,
+  RecordTitleBarNotFound,
+} from "@/components/shared/RecordTitleBar";
+import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
+
+const EVENT_BACK_LINK = {
+  href: "/events",
+  label: "Back to Events",
+  testId: "button-back-to-events",
+};
+
+const iconMap: Record<string, LucideIcon> = {
+  Calendar, Users, MapPin, Video, Presentation, Mic, Ticket, Star, Heart, Clock,
+};
+
+interface EventWithOccurrences extends Event {
+  occurrences: EventOccurrence[];
+}
+
+interface EventLayoutContextValue {
+  event: EventWithOccurrences;
+  eventType: EventType | undefined;
+  category: string | undefined;
+  isLoading: boolean;
+  isError: boolean;
+}
+
+const EventLayoutContext = createContext<EventLayoutContextValue | undefined>(undefined);
+
+export function useEventLayout() {
+  const context = useContext(EventLayoutContext);
+  if (!context) {
+    throw new Error("useEventLayout must be used within EventLayout");
+  }
+  return context;
+}
+
+interface EventLayoutProps {
+  children: React.ReactNode;
+  activeTab: string;
+}
+
+export default function EventLayout({ children, activeTab }: EventLayoutProps) {
+  const { id } = useParams<{ id: string }>();
+
+  const { data: event, isLoading, error } = useQuery<EventWithOccurrences>({
+    queryKey: ["/api/events", id],
+    enabled: !!id,
+  });
+
+  const { data: eventTypes = [] } = useQuery<EventType[]>({
+    queryKey: ["/api/options/event-type"],
+  });
+
+  const { tabs: mainTabs } = useEventTabAccess(id);
+
+  // Set page title based on event title
+  usePageTitle(event?.title);
+
+  const getEventType = (eventTypeId: string | null) => {
+    if (!eventTypeId) return undefined;
+    return eventTypes.find((t) => t.id === eventTypeId);
+  };
+
+  const getEventTypeIcon = (eventTypeId: string | null) => {
+    const type = getEventType(eventTypeId);
+    const data = type?.data as { icon?: string } | null;
+    const iconName = data?.icon || "Calendar";
+    return iconMap[iconName] || Calendar;
+  };
+
+  // Loading state
+  if (isLoading || !event) {
+    return (
+      <div className="bg-background text-foreground min-h-screen">
+        <RecordTitleBarLoading
+          icon={<Calendar className="text-primary-foreground" size={16} />}
+          backLink={EVENT_BACK_LINK}
+        />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Skeleton className="h-16 w-16 rounded-full mb-4" />
+              <Skeleton className="h-6 w-48 mb-2" />
+              <Skeleton className="h-4 w-64" />
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="bg-background text-foreground min-h-screen">
+        <RecordTitleBarNotFound
+          icon={<Calendar className="text-primary-foreground" size={16} />}
+          label="Event Not Found"
+          backLink={EVENT_BACK_LINK}
+        />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Card>
+            <CardContent className="py-12">
+              <p className="text-center text-muted-foreground">
+                The event you're looking for doesn't exist or has been removed.
+              </p>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  const IconComponent = getEventTypeIcon(event.eventTypeId);
+  const eventType = getEventType(event.eventTypeId);
+  const category = eventType?.category;
+
+  const contextValue: EventLayoutContextValue = {
+    event,
+    eventType,
+    category,
+    isLoading: false,
+    isError: false,
+  };
+
+  return (
+    <EventLayoutContext.Provider value={contextValue}>
+      <div className="bg-background text-foreground min-h-screen">
+        {/* Header */}
+        <RecordTitleBar
+          icon={<IconComponent className="text-primary-foreground" size={16} />}
+          title={event.title}
+          titleTestId={`text-event-name-${event.id}`}
+          subtitle={
+            eventType && (
+              <p className="text-sm text-muted-foreground">{eventType.name}</p>
+            )
+          }
+          backLink={EVENT_BACK_LINK}
+          recordId={event.id}
+        />
+
+        <EntityTabNavigation
+          tabs={mainTabs}
+          activeTab={activeTab}
+          testIdPrefix="button-event-"
+        />
+
+        {/* Main Content */}
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {children}
+        </main>
+      </div>
+    </EventLayoutContext.Provider>
+  );
+}

@@ -26,6 +26,8 @@ Removing source is not permission to delete tables, flags, variables,
 configuration records, migration stamps or business data. Reinstalling source
 must not invent defaults over saved settings.
 
-Additional operator knowledge lives with the child that owns it. In particular,
-the Legal image recipe and its approved source exclusions live under
-`../sitespecific.gbhet.legal/docker/`; see that child's deployment documentation.
+Feature-specific operator knowledge lives with the child that owns it.
+Deployment recipes are repository infrastructure: the Legal image recipe is
+`docker/Docker.gbhet-legal` at repository root. See
+[central Docker build guidance](../../docs/docker-build-variants.md) for its
+root-context command, approved exclusions and maintenance instructions.

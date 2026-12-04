@@ -1,0 +1,226 @@
+import { createContext, useContext, ReactNode, useMemo } from "react";
+import { User } from "lucide-react";
+import { Link, useLocation, useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { Worker, Contact } from "@shared/schema";
+import { ComponentSlot } from "@/lib/component-contributions";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { RECORD_ACTIONS_SLOT, type RecordActionsProps } from "@/lib/record-actions";
+import { useWorkerTabAccess } from "@/hooks/useTabAccess";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import { usePersonalDisplay } from "@/privacy/MaskMode";
+import { useAuth } from "@/contexts/AuthContext";
+import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
+import {
+  RecordTitleBar,
+  RecordTitleBarLoading,
+  RecordTitleBarNotFound,
+} from "@/components/shared/RecordTitleBar";
+
+const WORKER_BACK_LINK = {
+  href: "/workers",
+  label: "Back to Workers",
+  testId: "button-back-to-workers",
+};
+
+interface WorkerLayoutContextValue {
+  worker: Worker;
+  contact: Contact | undefined;
+  isLoading: boolean;
+  isError: boolean;
+}
+
+const WorkerLayoutContext = createContext<WorkerLayoutContextValue | null>(null);
+
+export function useWorkerLayout() {
+  const context = useContext(WorkerLayoutContext);
+  if (!context) {
+    throw new Error("useWorkerLayout must be used within WorkerLayout");
+  }
+  return context;
+}
+
+interface WorkerLayoutProps {
+  activeTab: string;
+  children: ReactNode;
+}
+
+
+export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
+  const { id } = useParams<{ id: string }>();
+  const [location] = useLocation();
+  // The payment page is shared by the account payment flow and the saved
+  // payment-methods tab. Its page component predates the split tab and still
+  // supplies "accounts", so use the canonical URL to highlight the correct
+  // child without changing that page's payment behavior.
+  const effectiveActiveTab =
+    location === `/workers/${id}/ledger/payment-methods` ? "payment-methods" : activeTab;
+  
+  const { 
+    tabs,
+    getActiveRoot,
+    isLoading: tabsLoading 
+  } = useWorkerTabAccess(id);
+
+  const { data: worker, isLoading: workerLoading, error: workerError } = useQuery<Worker>({
+    queryKey: ["/api/workers", id],
+    queryFn: async () => {
+      const response = await fetch(`/api/workers/${id}`);
+      if (!response.ok) {
+        throw new Error("Worker not found");
+      }
+      return response.json();
+    },
+  });
+
+  const { data: contact } = useQuery<Contact>({
+    queryKey: ["/api/contacts", worker?.contactId],
+    queryFn: async () => {
+      const response = await fetch(`/api/contacts/${worker?.contactId}`);
+      if (!response.ok) {
+        return undefined;
+      }
+      return response.json();
+    },
+    enabled: !!worker?.contactId,
+    retry: false,
+  });
+
+  // The Identity > Dashboard tab should only appear when the worker actually
+  // has a linked user account. The tab registry has no data-driven predicates,
+  // so hide it client-side. Only fetch the (staff-gated) linkage lookup when
+  // access already granted the tab, so non-staff worker pages pay no extra query.
+  const dashboardTabGranted = useMemo(
+    () => tabs.some((t) => t.children?.some((c) => c.id === "dashboard")),
+    [tabs],
+  );
+  const { data: dashboardUser } = useQuery<{ hasUser: boolean }>({
+    queryKey: [`/api/workers/${id}/dashboard-user`],
+    enabled: !!id && dashboardTabGranted,
+    retry: false,
+  });
+
+  const isLoading = workerLoading || tabsLoading;
+  const isError = !!workerError;
+
+  // Set page title based on worker name
+  const workerName = contact
+    ? `${contact.given || ""} ${contact.family || ""}`.trim()
+    : worker?.id || "";
+  const personal = usePersonalDisplay();
+  usePageTitle(workerName ? personal(workerName) : undefined);
+
+  // Terminology is now applied centrally in useTabAccess hook
+  const mainTabs = tabs;
+  
+  const activeRoot = useMemo(() => {
+    return getActiveRoot(effectiveActiveTab);
+  }, [effectiveActiveTab, getActiveRoot]);
+
+  const subTabs = useMemo(() => {
+    let children = activeRoot?.children;
+    if (!children) return children;
+    // Hide the Dashboard tab until the linkage lookup confirms a linked user.
+    if (!dashboardUser?.hasUser) {
+      children = children.filter((t) => t.id !== "dashboard");
+    }
+    return children;
+  }, [activeRoot, dashboardUser]);
+
+  if (workerError) {
+    return (
+      <div className="bg-background text-foreground min-h-screen">
+        <RecordTitleBarNotFound
+          icon={<User className="text-primary-foreground" size={16} />}
+          label="Worker Not Found"
+          backLink={WORKER_BACK_LINK}
+        />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+                <User className="text-muted-foreground" size={32} />
+              </div>
+              <h3 className="text-lg font-medium text-foreground mb-2">Worker Not Found</h3>
+              <p className="text-muted-foreground text-center">
+                The worker you're looking for doesn't exist or has been removed.
+              </p>
+              <Link href="/workers">
+                <Button className="mt-4" data-testid="button-return-to-workers">
+                  Return to Workers
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  if (isLoading || !worker) {
+    return (
+      <div className="bg-background text-foreground min-h-screen">
+        <RecordTitleBarLoading
+          icon={<User className="text-primary-foreground" size={16} />}
+          backLink={WORKER_BACK_LINK}
+        />
+
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <Skeleton className="h-16 w-16 rounded-full mb-4" />
+              <Skeleton className="h-6 w-48 mb-2" />
+              <Skeleton className="h-4 w-64" />
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
+  const contextValue: WorkerLayoutContextValue = {
+    worker,
+    contact,
+    isLoading: false,
+    isError: false,
+  };
+
+  return (
+    <WorkerLayoutContext.Provider value={contextValue}>
+      <div className="bg-background text-foreground min-h-screen">
+        {/* Header */}
+        <RecordTitleBar
+          icon={<User className="text-primary-foreground" size={16} />}
+          title={contact?.displayName || `Worker ${worker.id.slice(0, 8)}`}
+          titleTestId={`text-worker-name-${worker.id}`}
+          badges={
+            <>
+              <ComponentSlot name="worker.header.badges" props={{ workerId: worker.id, entityName: contact?.displayName || `Worker ${worker.id.slice(0, 8)}` }} />
+            </>
+          }
+          actions={<ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: worker, entityLabel: "Worker" } satisfies RecordActionsProps} />}
+          backLink={WORKER_BACK_LINK}
+          recordId={worker.id}
+        />
+
+        {/* Shared navigation replaces the fork markup; retain resolved BAO tab selection. */}
+        <EntityTabNavigation
+          tabs={mainTabs}
+          activeTab={effectiveActiveTab}
+          activeRootId={activeRoot?.id}
+          subTabs={subTabs}
+          testIdPrefix="button-worker-"
+        />
+
+        {/* Main Content */}
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <ComponentSlot name="worker.banner" props={{ workerId: worker.id }} />
+          {children}
+        </main>
+      </div>
+    </WorkerLayoutContext.Provider>
+  );
+}

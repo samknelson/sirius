@@ -21,6 +21,7 @@
 # ----------------------------------------------------------------------------
 # BUILD
 #   docker build \
+#     -f docker/Dockerfile.universal \
 #     --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_live_xxx \
 #     -t sirius:latest .
 #
@@ -104,7 +105,7 @@ RUN npm ci \
 
 # Copy the rest of the source needed to build (client, server, shared,
 # scripts, and the build config files). The selected Dockerfile's adjacent
-# .dockerignore replaces the root baseline; root/default builds use .dockerignore.
+# .dockerignore contains the complete Universal baseline plus approved exclusions.
 COPY . .
 
 # Publishable Clerk key is compiled into the client bundle at build time.

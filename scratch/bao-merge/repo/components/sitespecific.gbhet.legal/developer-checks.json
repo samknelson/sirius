@@ -1,0 +1,12 @@
+{
+  "readOnlyFlagExemptFiles": [
+    "server/plugins/wizards/engine/types/report_gbhet_legal_compliance.ts"
+  ],
+  "dockerBuildVariants": [
+    {
+      "path": "docker/Docker.gbhet-legal",
+      "suffix": "\n# GBHET Legal source exclusions (review changes explicitly)\ncomponents/sitespecific.freeman\ncomponents/sitespecific.freeman.authorization\ncomponents/sitespecific.freeman.edls_migrate\ncomponents/sitespecific.t631\ncomponents/sitespecific.t631.client\ncomponents/sitespecific.t631.interviews\n",
+      "rules": "six approved site-specific rules"
+    }
+  ]
+}
