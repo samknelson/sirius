@@ -111,6 +111,17 @@ export const FK_RULES: Record<string, ReferenceRule> = {
   "worker_trust_elections.worker_id": { action: "repoint", label: "Benefit elections", link: `${W}/elections/list` },
   "worker_wsh.worker_id": { action: "repoint", label: "Work status history", link: `${W}/work-status` },
   "worker_wsh_denorm.worker_id": { action: "derived", label: "Work status summary" },
+  // Duplicate-worker candidate index: derived from the worker's own SSN and
+  // contact name, which a merge never changes on the kept worker — the
+  // duplicate's rows cascade and the kept worker's rows stay correct.
+  "worker_match_index_state.worker_id": { action: "derived", label: "Duplicate-check index" },
+  "worker_name_tokens.worker_id": { action: "derived", label: "Duplicate-check index" },
+  "worker_ssn_keys.worker_id": { action: "derived", label: "Duplicate-check index" },
+  // "Not a duplicate" decisions name the duplicate record itself (including
+  // any decision about this very pair, which the merge overrides). They
+  // cascade with it; a pair involving the kept worker is untouched.
+  "worker_not_duplicate.worker_a_id": { action: "derived", label: "Not-a-duplicate decisions" },
+  "worker_not_duplicate.worker_b_id": { action: "derived", label: "Not-a-duplicate decisions" },
 
   // --- contacts(id) ---
   "workers.contact_id": { action: "self", label: "Worker contact" },

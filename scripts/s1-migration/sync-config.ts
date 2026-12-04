@@ -126,6 +126,18 @@ export const FLEET: FleetStep[] = [
     supportsAllowRejects: true,
   },
   {
+    // Replays S1 merge-wizard merges (and the one-time manual CSV) through
+    // the S2 merge engine BEFORE any step that moves worker data, so later
+    // loaders resolve the removed worker's references to the survivor.
+    id: "worker-merges",
+    script: "load-worker-merges.ts",
+    loader: "s1-worker-merges",
+    logicVersion: 1,
+    supportsForceReconcile: false,
+    supportsAllowFindings: false,
+    supportsAllowRejects: true,
+  },
+  {
     id: "users",
     script: "load-users.ts",
     loader: "t27-users",
@@ -370,6 +382,10 @@ export interface StepPolicy {
 }
 
 export interface SyncProfile {
+  /** S1 merge follow (worker-merges step). `live: false` = report-only:
+   * every pending merge is previewed and listed, nothing is written. Turn on
+   * only in a reviewed commit once the report-only list has been checked. */
+  workerMerges: { live: boolean };
   /** Production stays off until remote proof and pinned-image deployment. */
   historicalWmbEvents: boolean;
   /** Extra args for stage.ts. The orchestrator always prepends --mode. */
@@ -419,6 +435,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
   /** Dev rehearsal target — RUNBOOK §4 dev columns (seeded synthetic traps
    * make most classes fire exactly once so the gates stay exercised). */
   dev: {
+    workerMerges: { live: false },
     historicalWmbEvents: true,
     stageArgs: [],
     postStageSeeds: [
@@ -464,6 +481,10 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "contacts-workers": {
         allowRejects: ["ssn_collision_q36", "worker_contact_unresolved"],
       },
+      // Part C ruling: a merge that cannot replay yet (kept worker not
+      // migrated) or that the engine blocks stays visible as a reject and is
+      // retried every run; it must not stop the fleet.
+      "worker-merges": { allowRejects: ["merge_kept_unmapped", "merge_blocked"] },
       beneficiaries: {
         // §4 row 2b: seeded traps, one each.
         allowRejects: [
@@ -527,6 +548,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
    * ruling; a class not listed fails the run (fail closed) and needs triage
    * + a ruling before being added here in a reviewed commit. */
   production: {
+    workerMerges: { live: false },
     historicalWmbEvents: true,
     stageArgs: [],
     postStageSeeds: [],
@@ -581,6 +603,8 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
           "sirius_id_assigned",
         ],
       },
+      // Part C ruling: see the dev profile.
+      "worker-merges": { allowRejects: ["merge_kept_unmapped", "merge_blocked"] },
       beneficiaries: {},
       "member-statuses": {},
       employers: {
@@ -683,6 +707,13 @@ export function validateSyncConfig(): void {
     throw new Error(
       "sync-config: withholding-allocations must run after employer-wizards, payments and ledger",
     );
+  // S1 merge follow: right after contacts-workers (it needs their mappings)
+  // and before every other step that reads or moves worker data.
+  const contactsWorkers = FLEET.findIndex((s) => s.id === "contacts-workers");
+  const merges = FLEET.findIndex((s) => s.id === "worker-merges");
+  if (contactsWorkers < 0 || merges !== contactsWorkers + 1) {
+    throw new Error("sync-config: worker-merges must run immediately after contacts-workers");
+  }
   const trust = FLEET.findIndex((s) => s.id === "seed-trust-config");
   const policyBenefits = FLEET.findIndex(
     (s) => s.id === "seed-policy-benefits",

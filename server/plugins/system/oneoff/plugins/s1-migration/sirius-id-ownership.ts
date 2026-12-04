@@ -37,6 +37,7 @@ async function stagingPresent(client: SqlClient, name: string): Promise<boolean>
 export async function readSiriusIdOwnershipSnapshotWithClient(client: SqlClient): Promise<SiriusIdOwnershipSnapshot> {
   const hasRecords = await stagingPresent(client, "s1_staging.records");
   const hasMap = await stagingPresent(client, "s1_staging.id_map");
+  const hasMergeReplays = await stagingPresent(client, "s1_staging.worker_merge_replays");
   if (!hasRecords) return { stagingPresent: false, idMapPresent: hasMap, claims: [], workers: [] };
   const claimsResult = await client.execute(sql`
     SELECT nid, raw_sirius_id, raw_contact_nid
@@ -83,11 +84,24 @@ export async function readSiriusIdOwnershipSnapshotWithClient(client: SqlClient)
     }));
   if (!hasMap) return { stagingPresent: true, idMapPresent: false, claims, workers };
   const byId = new Map(workers.map((worker) => [worker.id, worker]));
+  // Proven S1-merge aliases are not ownership claims: when S2 replays an S1
+  // worker merge, the engine keeps the removed worker's mapping and repoints
+  // it at the survivor so S1 references still resolve. Such a mapping is an
+  // alias only when the replay is recorded done AND S1 no longer stages the
+  // removed worker; a removed worker S1 still stages stays in the snapshot
+  // (and blocks as ambiguous — fail closed).
+  const mergeAliasFilter = hasMergeReplays
+    ? sql` AND NOT (m.entity = 'worker'
+         AND EXISTS (SELECT 1 FROM s1_staging.worker_merge_replays r
+                      WHERE r.status = 'done' AND r.removed_s1_nid = m.s1_id)
+         AND NOT EXISTS (SELECT 1 FROM s1_staging.records s
+                          WHERE s.bundle = 'sirius_worker' AND s.nid = m.s1_id))`
+    : sql``;
   const mappingsResult = await client.execute(sql`
-    SELECT entity, s1_id, s2_id, stub, loader
-      FROM s1_staging.id_map
-     WHERE entity IN ('worker', 'shell-worker')
-       AND s2_id IN (SELECT id::text FROM workers)
+    SELECT m.entity, m.s1_id, m.s2_id, m.stub, m.loader
+      FROM s1_staging.id_map m
+     WHERE m.entity IN ('worker', 'shell-worker')
+       AND m.s2_id IN (SELECT id::text FROM workers)${mergeAliasFilter}
   `);
   for (const row of rowsOf<{ entity: string; s1_id: number | string; s2_id: string; stub: boolean; loader: string }>(mappingsResult)) {
     const worker = byId.get(String(row.s2_id));

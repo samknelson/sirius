@@ -218,6 +218,10 @@ export interface DeletionSweepOptions {
    * bundle nids ∪ election-referenced nids). With BOTH given, a mapping is
    * current if it appears in EITHER. */
   sourceIds?: Set<number>;
+  /** Gone-from-S1 ids another step owns (e.g. workers removed by an S1 merge,
+   * replayed by the worker-merges step): skipped and counted as `excluded`,
+   * never reported here. */
+  excludeIds?: Set<number>;
   dryRun: boolean;
   /** Per-entity policy. `delete` = hard-delete the S2 row through storage in
    * `apply` (must be idempotent — a retry after a partial failure re-runs it);
@@ -235,6 +239,8 @@ export interface DeletionSweepResult {
   reportOnly: number;
   /** Previously deactivated (s1_deleted_at already stamped) — skipped. */
   alreadyHandled: number;
+  /** Candidates owned by another step (opts.excludeIds). */
+  excluded: number;
   findings: SyncFinding[];
 }
 
@@ -278,12 +284,17 @@ export async function sweepDeletions(opts: DeletionSweepOptions): Promise<Deleti
     deactivated: 0,
     reportOnly: 0,
     alreadyHandled: 0,
+    excluded: 0,
     findings: [],
   };
   for (const row of rows) {
     const s1Id = Number(row.s1_id);
     if (opts.sourceIds?.has(s1Id)) continue; // still current per the explicit set
     result.candidates++;
+    if (opts.excludeIds?.has(s1Id)) {
+      result.excluded++;
+      continue;
+    }
     if (row.s1_deleted_at != null) {
       result.alreadyHandled++;
       continue;

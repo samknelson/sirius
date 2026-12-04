@@ -191,8 +191,8 @@
 - [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
 - [S1 category routing](s1-category-routing.md) — why S1 categories get their own S2 accounts; native COBRA/DP attribution of imports is out of scope.
-- [Worker merge catalog](worker-merge-catalog.md) — every worker/contact FK needs a merge rule or all merges fail; ledger ownership is never moved (block + guard).
 - [ContentEditable selection](contenteditable-object-selection.md) — caret can report adjacent; [linked images](linked-image-contenteditable-move.md) move whole anchor.
 - [Width probes](nav-measurement-scrollwidth.md) — clip absolute probes; [flex auto margins](flex-toolbar-width-measurement.md) stay out of budgets.
 - [Editor menus in dialogs](editor-menus-inside-dialogs.md) — block Radix dialog dismissal while an inner menu handles Escape.
 - [Duplicate-worker match index](worker-match-index.md) — refresh in the source tx under contact→worker locks; cron only backfills; thresholds live only in the library.
+- Worker merges — [catalog](worker-merge-catalog.md) (every FK needs a rule; ledger never moves) + [S1 follow](s1-merge-follow.md) (merge step owns merged-away workers, not the sweep).

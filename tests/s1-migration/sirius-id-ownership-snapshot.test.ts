@@ -8,16 +8,16 @@ describe("Sirius ID ownership snapshot query boundaries", () => {
       execute: async (query: unknown) => {
         queries.push(query);
         const n = queries.length;
-        if (n <= 2) return { rows: [{ present: true }] };
-        if (n === 3) return { rows: [{ nid: 10, raw_sirius_id: "100", raw_contact_nid: "91" }] };
-        if (n === 4) return {
+        if (n <= 3) return { rows: [{ present: true }] };
+        if (n === 4) return { rows: [{ nid: 10, raw_sirius_id: "100", raw_contact_nid: "91" }] };
+        if (n === 5) return {
           rows: [{
             id: "worker-1", contact_id: "contact-91", sirius_id: 100,
             // A real database response can only contain the selected marker keys.
             data: { migrationShell: true, s1ContactNid: 91, migrationSiriusIdAllocation: { kind: "generated" } },
           }],
         };
-        if (n === 5) return {
+        if (n === 6) return {
           rows: [{ entity: "shell-worker", s1_id: 91, s2_id: "worker-1", stub: false, loader: "t15-relationships" }],
         };
         return {
@@ -36,9 +36,9 @@ describe("Sirius ID ownership snapshot query boundaries", () => {
       { sourceNid: 91, s2Id: "contact-91", stub: false, loader: "t3t1-contacts-workers" },
     ]);
 
-    // Two catalog checks plus claims, workers, worker/shell mappings, and
+    // Three catalog checks plus claims, workers, worker/shell mappings, and
     // relevant contact mappings: row volume cannot add query phases.
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     const queryText = queries.map((query) => JSON.stringify(query)).join("\n");
     expect(queryText).toContain("migrationShell");
     expect(queryText).toContain("migrationSiriusIdAllocation");
@@ -47,5 +47,7 @@ describe("Sirius ID ownership snapshot query boundaries", () => {
     expect(queryText).toContain("entity = 'contact'");
     expect(queryText).toContain("s2_id");
     expect(queryText).toContain("s1_id");
+    // Proven S1-merge aliases are excluded only with a done replay AND no staged source.
+    expect(queryText).toContain("worker_merge_replays");
   });
 });

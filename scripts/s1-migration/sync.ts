@@ -421,6 +421,8 @@ async function main() {
       }
       if (step.extraArgs?.length) args.push(...step.extraArgs);
       if (pol.extraArgs?.length) args.push(...pol.extraArgs);
+      // Report-only until the profile setting turns the S1 merge follow on.
+      if (step.id === "worker-merges" && profile.workerMerges.live) args.push("--live");
       // Explicit per-stream operator review; never a profile default.
       args.push(...financialApprovalArgs(step.id, financialApprovals));
 

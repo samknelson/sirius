@@ -154,6 +154,7 @@ import {
 } from "./lib/sync";
 import { planSiriusIdOwnership } from "../../server/plugins/system/oneoff/plugins/s1-migration/sirius-id-ownership-plan";
 import { VerificationEvidence } from "./lib/report-diagnostics";
+import { mergedAwaySweepExclusions } from "./lib/worker-merge-source";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 /** Reject classes the operator explicitly allows for THIS run (comma-sep).
@@ -1648,6 +1649,10 @@ async function main() {
   // auto-deleted. Sweeps are loader-scoped: entity `contact` is also written
   // by the employers loader (shop contacts) — each loader sweeps only the
   // mappings it recorded.
+  // Workers removed by an S1 merge (and their contacts) are owned by the
+  // worker-merges step, which replays the merge right after this loader —
+  // they are excluded here, never reported as deleted_in_s1.
+  const mergedAway = await mergedAwaySweepExclusions();
   const findings: SyncFinding[] = [];
   for (const [entity, bundle, reason] of [
     ["contact", "sirius_contact", "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"],
@@ -1657,6 +1662,7 @@ async function main() {
       entity,
       loaders: [LOADER],
       sourceSql: sql`SELECT nid AS s1_id FROM s1_staging.records WHERE bundle = ${bundle}`,
+      excludeIds: mergedAway[entity],
       dryRun: DRY_RUN,
       policy: async () => ({ action: "report-only", detail: { reason } }),
     });
@@ -1664,7 +1670,8 @@ async function main() {
     summary.deactivated += sweep.deactivated;
     summary.reportOnly += sweep.reportOnly;
     findings.push(...sweep.findings);
-    report[`sweep_${entity}`] = { candidates: sweep.candidates, alreadyHandled: sweep.alreadyHandled };
+    report[`sweep_${entity}`] = { candidates: sweep.candidates, alreadyHandled: sweep.alreadyHandled,
+      mergedAway: sweep.excluded };
   }
 
   report.fastPathSkips = fastPathSkips;
