@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MIGRATION_SYSTEM_TIME_ZONE } from "../../scripts/s1-migration/lib/timezone-pin";
 
 const fake = vi.hoisted(() => ({
   query: vi.fn(), end: vi.fn(), publish: vi.fn(),
@@ -25,7 +26,7 @@ afterEach(() => {
 
 describe("scheduled daily deadline check", () => {
   it("looks for successful keep-going runs without weakening other predicates", async () => {
-    fake.query.mockImplementation(async (sql: string) => {
+    fake.query.mockImplementation(async (sql: string, params?: unknown[]) => {
       // Lock down the actual query used by the entrypoint, not a separate planner.
       expect(sql).toContain("COALESCE((args->>'keepGoing')::boolean, false) = true");
       expect(sql).toContain("args->>'command' = 'sync'");
@@ -36,7 +37,9 @@ describe("scheduled daily deadline check", () => {
       }
       expect(sql).toContain("report->>'result' = 'PASS'");
       expect(sql).toContain("started_at >= (");
-      expect(sql).toContain("(now() AT TIME ZONE 'America/Los_Angeles')::date");
+      expect(sql).toContain("(now() AT TIME ZONE $1)::date");
+      expect(sql).toContain("AT TIME ZONE $1\n");
+      expect(params).toEqual([MIGRATION_SYSTEM_TIME_ZONE]);
       return { rows: [{ started_at: new Date("2026-11-13T08:01:00Z"),
         result: "PASS", duration_sec: "123", findings: {} }] };
     });

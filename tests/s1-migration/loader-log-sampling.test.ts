@@ -46,7 +46,11 @@ describe("loader sampling activation", () => {
       .filter(source => source.includes("throttleStorageOpLogs()"));
     expect(callers.length).toBe(14);
     for (const source of callers) {
-      expect(source).toMatch(/async function main\(\) \{\s+const startedAt = new Date\(\);\s+await throttleStorageOpLogs\(\);/);
+      // Synchronous preamble (argument parsing, config refusals) is fine; the
+      // first awaited call in main() must be the activation.
+      const body = source.slice(source.indexOf("async function main()"));
+      expect(body).toMatch(/^async function main\(\) \{[^]*?\bawait\s+([\w.]+)/);
+      expect(body.match(/\bawait\s+([\w.]+)/)?.[1]).toBe("throttleStorageOpLogs");
       expect(source.match(/throttleStorageOpLogs\(\)/g)).toHaveLength(1);
     }
   });

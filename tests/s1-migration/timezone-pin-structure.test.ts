@@ -30,11 +30,19 @@ const libFiles = () => fs.readdirSync(path.join(MIG, "lib")).filter((f) => f.end
  * script writes no S1-derived instant — say why in the commit.
  */
 const NO_S1_TIMESTAMPS = new Set([
+  // Read-only alert over s1_staging.runs metadata; writes nothing.
+  "check-scheduled-daily-late.ts",
+  // Replaces obsolete S2 case-status options; copies no S1 timestamp.
+  "cleanup-bao-route-open-statuses.ts",
   "cleanup-contact-type-options.ts",
   "copy-fund-config.ts",
   "enable-production-components.ts",
   "lockout-bootstrap-crons.ts",
+  // Read-only DNS/session probes.
+  "preflight-private-connectivity.ts",
   "preflight-write-fence.ts",
+  // Scheduler wrapper: spawns sync.ts (which runs the gate) and writes nothing itself.
+  "run-scheduled-daily.ts",
   "seed-bao-production-baseline.ts",
   "seed-employment-statuses.ts",
   "seed-migration-policies.ts",
@@ -94,7 +102,12 @@ describe("2. user time zones are isolated from the ETL", () => {
 describe("3. the migration image bakes the pin in", () => {
   it("Dockerfile migration target sets ENV TZ to the pinned zone", () => {
     const docker = fs.readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
-    const target = docker.slice(docker.indexOf("FROM deps AS migration"), docker.indexOf("# Stage 4"));
+    // The final `migration` stage (not `migration-deps`), up to the next FROM.
+    const begin = docker.search(/^FROM \S+ AS migration$/m);
+    expect(begin).toBeGreaterThanOrEqual(0);
+    const rest = docker.slice(begin + 1);
+    const next = rest.search(/^FROM /m);
+    const target = next < 0 ? rest : rest.slice(0, next);
     expect(target).toContain(`ENV TZ=${MIGRATION_SYSTEM_TIME_ZONE}`);
   });
 });

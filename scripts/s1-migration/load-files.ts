@@ -66,8 +66,8 @@ async function main() {
   // Suppress the console-only app logger for this standalone process as well.
   logger.silent = true;
   if (LOADER_LOG_SAMPLE_EVERY !== 0 || getEnvironmentVariable("S1_MIGRATION_DEBUG")) throw new Error("unsafe_logging_configuration");
-  await assertMigrationTimeZone();
   await throttleStorageOpLogs();
+  await assertMigrationTimeZone();
   await loaderLock.acquire();
   registerEntityFileContexts();
   const configs = new Map<FileContext, { file_system: string; directory: string; allowed?: string[] }>();

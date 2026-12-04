@@ -5,6 +5,7 @@
  */
 import { pool } from "../../server/storage/db";
 import { publishS1AutomationAlert } from "./lib/sns-alert";
+import { MIGRATION_SYSTEM_TIME_ZONE } from "./lib/timezone-pin";
 
 async function main(): Promise<void> {
   const result = await pool.query<{
@@ -26,12 +27,12 @@ async function main(): Promise<void> {
        AND COALESCE((args->>'keepGoing')::boolean, false) = true
        AND report->>'result' = 'PASS'
        AND started_at >= (
-         (now() AT TIME ZONE 'America/Los_Angeles')::date
-         AT TIME ZONE 'America/Los_Angeles'
+         (now() AT TIME ZONE $1)::date
+         AT TIME ZONE $1
        )
      ORDER BY started_at DESC
      LIMIT 1
-  `);
+  `, [MIGRATION_SYSTEM_TIME_ZONE]);
   const row = result.rows[0];
   if (row) {
     console.log(JSON.stringify({
@@ -47,7 +48,7 @@ async function main(): Promise<void> {
     event: "s1-daily-sync-late",
     status: row ? "no-success" : "missing",
     date: new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Los_Angeles",
+      timeZone: MIGRATION_SYSTEM_TIME_ZONE,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",

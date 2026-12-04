@@ -46,7 +46,7 @@ async function main() {
   if (allowedRejects.some(r => !["missing_upload_parent", "missing_employer_node"].includes(r))) {
     throw new Error("Only missing_upload_parent and missing_employer_node may be allowed.");
   }
-  phase = "migration timezone gate";
+  phase = "migration time zone gate";
   await assertMigrationTimeZone();
   phase = "staging and destination prerequisites";
   await s1EmployerWizards.prerequisites();
