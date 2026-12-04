@@ -37,6 +37,8 @@ export interface MenuItemDef {
    *   hidden when none, a single link when one, a dropdown when many.
    */
   special?: "myEmployers";
+  /** Count badge id (see badges.ts); shown when the count is above zero. */
+  badge?: string;
   children?: MenuItemDef[];
 }
 

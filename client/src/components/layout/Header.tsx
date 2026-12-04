@@ -39,6 +39,8 @@ import {
   Layers,
   Stethoscope,
   FileOutput,
+  UserCheck,
+  History as HistoryIcon,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -100,7 +102,24 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Layers,
   Stethoscope,
   FileOutput,
+  UserCheck,
+  History: HistoryIcon,
 };
+
+/** An item's own badge count, or the sum of its children's. */
+function badgeTotal(item: ResolvedMenuItem): number {
+  return (item.badgeCount ?? 0) + (item.children ?? []).reduce((n, c) => n + badgeTotal(c), 0);
+}
+
+function CountBadge({ count, testId, className }: { count: number; testId?: string; className?: string }) {
+  if (count <= 0) return null;
+  return (
+    <Badge variant="destructive" className={cn("h-5 min-w-5 justify-center px-1.5 text-[11px] leading-none", className)}
+      data-testid={testId} aria-label={`${count} open`}>
+      {count > 99 ? "99+" : count}
+    </Badge>
+  );
+}
 
 function getIcon(name: string): LucideIcon {
   return ICON_MAP[name] || FileText;
@@ -197,6 +216,7 @@ export default function Header() {
       >
         <Icon className="h-4 w-4" />
         {!compactNav && itemLabel(item)}
+        {!compactNav && <CountBadge count={badgeTotal(item)} testId={`badge-nav-${item.id}`} />}
         {dropdown && !compactNav && <ChevronDown className="h-4 w-4" />}
       </Button>
     );
@@ -272,6 +292,7 @@ export default function Header() {
                     >
                       <ChildIcon className="h-4 w-4 mr-2" />
                       {itemLabel(child)}
+                      <CountBadge count={badgeTotal(child)} testId={`badge-menu-${child.id}`} className="ml-2" />
                     </div>
                   </Link>
                 </DropdownMenuItem>
@@ -294,6 +315,7 @@ export default function Header() {
         >
           <Icon className="h-4 w-4 mr-2" />
           {itemLabel(item)}
+          <CountBadge count={badgeTotal(item)} testId={`mobile-badge-${item.id}`} className="ml-2" />
         </Button>
       </Link>
     );
@@ -319,6 +341,7 @@ export default function Header() {
           )}
           <Icon className="h-4 w-4 mr-2" />
           {itemLabel(item)}
+          <CountBadge count={badgeTotal(item)} className="ml-2" />
         </button>
         {expanded && (
           <div className="space-y-1" id={`mobile-section-${item.id}`}>
@@ -483,6 +506,7 @@ export default function Header() {
                 <span key={item.id} className={cn(buttonVariants({ size: "sm", variant: "ghost" }), desktopLabeledClass)}>
                   <Icon className="h-4 w-4" />
                   {itemLabel(item)}
+                  {badgeTotal(item) > 0 && <CountBadge count={badgeTotal(item)} />}
                   {!!item.children?.length && <ChevronDown className="h-4 w-4" />}
                 </span>
               );

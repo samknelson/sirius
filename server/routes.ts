@@ -192,6 +192,7 @@ import { requirePermission, requirePermissionOrAdmin } from "./middleware/requir
 import { registerWorkerDeleteRoute } from "./modules/workers/delete";
 import { registerWorkerMergeRoutes } from "./modules/workers/merge";
 import { registerPossibleDuplicateWorkerRoutes } from "./modules/workers/possible-duplicates";
+import { registerWorkerIdentityReviewRoutes } from "./modules/workers/identity-review";
 
 // Authentication middleware
 const requireAuth = isAuthenticated;
@@ -1239,6 +1240,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerWorkerDeleteRoute(app, requireAuth, requirePermissionOrAdmin);
   registerWorkerMergeRoutes(app, requireAuth, requirePermission);
   registerPossibleDuplicateWorkerRoutes(app, requireAuth, requirePermission);
+  registerWorkerIdentityReviewRoutes(app, requireAuth, requirePermission);
 
   // Employer routes (protected with authentication and permissions)
   

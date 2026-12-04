@@ -171,6 +171,9 @@ const GrievanceTimelineTemplateLogs = lazy(() => import("@/pages/grievance-timel
 const WorkerDelete = lazy(() => import("@/pages/worker-delete"));
 const WorkerMerge = lazy(() => import("@/pages/worker-merge"));
 const WorkerPossibleDuplicates = lazy(() => import("@/pages/worker-possible-duplicates"));
+const WorkerIdentityReview = lazy(() => import("@/pages/worker-identity-review"));
+const WorkerIdentityReviewItem = lazy(() => import("@/pages/worker-identity-review-item"));
+const WorkerSsnChanges = lazy(() => import("@/pages/worker-ssn-changes"));
 const Companies = lazy(() => import("@/pages/companies"));
 const CompanyView = lazy(() => import("@/pages/company-view"));
 const CompanyEdit = lazy(() => import("@/pages/company-edit"));
@@ -731,6 +734,30 @@ function Router() {
         <ProtectedRoute policy="staff">
           <AuthenticatedLayout>
             <WorkerPossibleDuplicates />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/workers/identity-review">
+        <ProtectedRoute policy="staff">
+          <AuthenticatedLayout>
+            <WorkerIdentityReview />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/workers/identity-review/:id">
+        <ProtectedRoute policy="staff">
+          <AuthenticatedLayout>
+            <WorkerIdentityReviewItem />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/workers/ssn-changes">
+        <ProtectedRoute policy="staff">
+          <AuthenticatedLayout>
+            <WorkerSsnChanges />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

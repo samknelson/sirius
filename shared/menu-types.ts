@@ -30,6 +30,8 @@ export interface ResolvedMenuItem {
   testId?: string;
   /** Render a separator above this item (dropdown/mobile). */
   separatorBefore?: boolean;
+  /** Count shown next to the label (e.g. open review items); absent when zero. */
+  badgeCount?: number;
   children?: ResolvedMenuItem[];
 }
 

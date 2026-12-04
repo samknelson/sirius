@@ -20,6 +20,7 @@ import { ssnLookupDigits } from "../../services/worker-match";
 import { getRequestContext } from "../../middleware/request-context";
 import { getClient, runInTransaction } from "../transaction-context";
 import { lockWorkerMatchIdentity, refreshWorkerMatchIndex } from "./match-index";
+import { closeNoValidSsnItemsForWorker } from "./identity-review";
 import type { StorageLoggingConfig } from "../middleware/logging";
 
 export type { WorkerSsnHistory };
@@ -108,6 +109,9 @@ export interface WorkerSsnHistoryEntry extends WorkerSsnHistory {
   changedByEmail: string | null;
   employerName: string | null;
   documentFileName: string | null;
+  /** files.id of the attached document (for /api/files/:id/download). */
+  documentStorageFileId: string | null;
+  checkedByEmail: string | null;
 }
 
 export interface WorkerSsnIdentityStorage {
@@ -158,6 +162,10 @@ export async function insertWorkerSsnHistory(entry: {
     reason: entry.reason,
     note: entry.note ?? null,
   }).returning({ id: workerSsnHistory.id });
+  // A valid actual SSN settles any "Worker has no valid SSN" review item.
+  if (entry.newSsn && validateSSN(entry.newSsn).valid) {
+    await closeNoValidSsnItemsForWorker(entry.workerId);
+  }
   return row.id;
 }
 
@@ -233,7 +241,8 @@ function heldError(kind: AltSsnKind, result: RecordSystemIdResult): never {
 
 const HISTORY_SELECT = sql`
   h.*, c.display_name AS "workerDisplayName", w.sirius_id AS "workerSiriusId",
-  u.email AS "changedByEmail", e.name AS "employerName", f.file_name AS "documentFileName"`;
+  u.email AS "changedByEmail", e.name AS "employerName", f.file_name AS "documentFileName",
+  ef.file_id AS "documentStorageFileId", cu.email AS "checkedByEmail"`;
 
 function historyFrom() {
   return sql`
@@ -241,6 +250,7 @@ function historyFrom() {
     LEFT JOIN workers w ON w.id = h.worker_id
     LEFT JOIN contacts c ON c.id = w.contact_id
     LEFT JOIN users u ON u.id = h.changed_by
+    LEFT JOIN users cu ON cu.id = h.checked_by
     LEFT JOIN employers e ON e.id = h.employer_id
     LEFT JOIN entity_files ef ON ef.id = h.document_file_id
     LEFT JOIN files f ON f.id = ef.file_id`;
@@ -265,6 +275,8 @@ function mapHistory(r: any): WorkerSsnHistoryEntry {
     changedByEmail: r.changedByEmail ?? null,
     employerName: r.employerName ?? null,
     documentFileName: r.documentFileName ?? null,
+    documentStorageFileId: r.documentStorageFileId ?? null,
+    checkedByEmail: r.checkedByEmail ?? null,
   };
 }
 

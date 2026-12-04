@@ -1,0 +1,428 @@
+import { storage } from "../storage";
+import { runInTransaction } from "../storage/transaction-context";
+import type { WorkerIdentityReviewView, WorkerMatchIdentity, IdentityReviewCandidate } from "../storage/workers/identity-review";
+import { reviewItemCandidates } from "../storage/workers/identity-review";
+import { compareMatchScores } from "./worker-match";
+import { previewUploadHoursMove, runUploadHoursMove } from "./worker-merge/move-upload-hours";
+import { readDecisions, readScan, type StoredDecision } from "../plugins/wizards/engine/types/bao-verify-workers";
+import { systemWorkerIdTypeById } from "@shared/worker-identity";
+import type { UploadHoursMovePreview, UploadHoursMoveResult } from "@shared/worker-merge";
+import {
+  IDENTITY_REVIEW_DECISION_LABELS,
+  identityReviewScenarioLabel,
+  type IdentityReviewCandidateView,
+  type IdentityReviewDetail,
+  type IdentityReviewListItem,
+  type IdentityReviewListResponse,
+  type IdentityReviewUploaded,
+  type IdentityReviewWorkerSummary,
+  type RecentSsnChange,
+  type ResolveUploadDecision,
+} from "@shared/worker-identity-review";
+
+/**
+ * Worker Identity Review list (duplicate-workers v2, section 6): reading
+ * the open items for staff and the actions that close them. Every action
+ * locks the item, refuses unless it is still open, does its work and
+ * resolves the item in ONE transaction, so an item is never closed without
+ * its effect (or the reverse).
+ *
+ * Items carry the uploaded row in full (SSN included): only last 4 ever
+ * leaves this module.
+ */
+
+export class IdentityReviewError extends Error {
+  constructor(message: string, readonly status = 409) {
+    super(message);
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CANDIDATE_LIMIT = 10;
+
+function last4(value: unknown): string | null {
+  const d = String(value ?? "").replace(/\D/g, "");
+  return d.length >= 4 ? d.slice(-4) : null;
+}
+
+function str(value: unknown): string | null {
+  const s = value === null || value === undefined ? "" : String(value).trim();
+  return s || null;
+}
+
+/** YYYY-MM-DD from the uploaded value, or null when it is not a plain date. */
+function isoDate(value: unknown): string | null {
+  const s = str(value);
+  if (!s) return null;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  return null;
+}
+
+function uploadedOf(payload: unknown): IdentityReviewUploaded & { ssnDigits: string | null } {
+  const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+  const given = str(p.firstName);
+  const family = str(p.lastName);
+  const digits = String(p.ssn ?? "").replace(/\D/g, "");
+  return {
+    name: [given, family].filter(Boolean).join(" ") || null,
+    given,
+    family,
+    ssnLast4: last4(digits),
+    dateOfBirth: isoDate(p.dateOfBirth) ?? str(p.dateOfBirth),
+    ssnDigits: digits.length > 0 && digits.length <= 9 ? digits.padStart(9, "0") : null,
+  };
+}
+
+function provisionalOf(item: { provisional: unknown }): Record<string, any> {
+  return (item.provisional && typeof item.provisional === "object" ? item.provisional : {}) as Record<string, any>;
+}
+
+/** The worker the row went to (v2 provisional decision, else the item's worker). */
+function workerIdOf(item: WorkerIdentityReviewView): string | null {
+  return item.workerId ?? (typeof provisionalOf(item).workerId === "string" ? provisionalOf(item).workerId : null);
+}
+
+function isHeldRow(item: WorkerIdentityReviewView): boolean {
+  return provisionalOf(item).legacyHeldRow === true;
+}
+
+function summary(id: string, ident: WorkerMatchIdentity | undefined): IdentityReviewWorkerSummary {
+  return {
+    id,
+    name: ident ? (ident.displayName || [ident.given, ident.family].filter(Boolean).join(" ") || null) : null,
+    siriusId: ident?.siriusId ?? null,
+    ssnLast4: last4(ident?.ssn),
+    birthDate: ident?.birthDate ?? null,
+  };
+}
+
+function toListItem(item: WorkerIdentityReviewView, identities: Map<string, WorkerMatchIdentity>, now: number): IdentityReviewListItem {
+  const { ssnDigits: _digits, ...uploaded } = uploadedOf(item.payload);
+  const workerId = workerIdOf(item);
+  const p = provisionalOf(item);
+  const created = new Date(item.createdAt);
+  return {
+    id: item.id,
+    scenario: item.scenario,
+    scenarioLabel: identityReviewScenarioLabel(item.scenario),
+    reason: typeof p.reviewReason === "string" ? p.reviewReason
+      : p.legacyHeldRow ? "Held until the fund decides which worker this row is" : null,
+    employerId: item.employerId,
+    employerName: item.employerName,
+    wizardId: item.wizardId,
+    rowIndex: item.rowIndex,
+    uploadMonth: item.uploadYear && item.uploadMonth ? `${item.uploadYear}-${String(item.uploadMonth).padStart(2, "0")}` : null,
+    uploaded,
+    worker: workerId ? summary(workerId, identities.get(workerId)) : null,
+    employerWaiting: item.employerWaiting,
+    createdAt: created.toISOString(),
+    daysOpen: Math.max(0, Math.floor((now - created.getTime()) / DAY_MS)),
+  };
+}
+
+export async function listOpenIdentityReviewItems(canAct: boolean): Promise<IdentityReviewListResponse> {
+  const items = await storage.workerIdentityReview.listView();
+  const identities = await storage.workerIdentityReview.loadWorkerIdentities(
+    items.map(workerIdOf).filter((id): id is string => !!id));
+  const now = Date.now();
+  const list = items.map((i) => toListItem(i, identities, now));
+  return { items: list, total: list.length, waiting: list.filter((i) => i.employerWaiting).length, canAct };
+}
+
+async function loadView(id: string): Promise<WorkerIdentityReviewView> {
+  const [item] = await storage.workerIdentityReview.listView({ id });
+  if (!item) throw new IdentityReviewError("Review item not found.", 404);
+  return item;
+}
+
+async function reportedSsnsOf(workerId: string | null, uploadDigits: string | null) {
+  if (!workerId) return [];
+  const ids = await storage.workerSsnIdentity.listSystemIds(workerId);
+  return ids
+    .filter((r) => systemWorkerIdTypeById(r.typeId)?.kind === "reported_unconfirmed")
+    .map((r) => ({ id: r.id, last4: last4(r.value) ?? "", matchesUpload: !!uploadDigits && r.value === uploadDigits }))
+    .sort((a, b) => Number(b.matchesUpload) - Number(a.matchesUpload));
+}
+
+/** Candidates re-scored now with the match library, plus a held row's stored ones. */
+async function candidatesFor(item: WorkerIdentityReviewView, workerId: string | null): Promise<IdentityReviewCandidateView[]> {
+  const up = uploadedOf(item.payload);
+  const found = (up.given || up.family || up.ssnDigits || isoDate(up.dateOfBirth))
+    ? await storage.workers.findWorkerMatchCandidates(
+        { given: up.given, family: up.family, ssn: up.ssnDigits, birthDate: isoDate(up.dateOfBirth) },
+        { scope: "all" })
+    : [];
+  const scored = found
+    .filter((c) => c.score.level !== "none" && c.workerId !== workerId)
+    .sort((a, b) => compareMatchScores(a.score, b.score))
+    .slice(0, CANDIDATE_LIMIT);
+  const stored: IdentityReviewCandidate[] = reviewItemCandidates(item)
+    .filter((c) => c.workerId !== workerId && !scored.some((s) => s.workerId === c.workerId));
+  const identities = await storage.workerIdentityReview.loadWorkerIdentities([
+    ...scored.map((c) => c.workerId), ...stored.map((c) => c.workerId)]);
+  return [
+    ...scored.map((c) => ({ ...summary(c.workerId, identities.get(c.workerId)), level: c.score.level, reasons: c.score.reasons.staff })),
+    ...stored.filter((c) => identities.has(c.workerId)).map((c) => ({
+      ...summary(c.workerId, identities.get(c.workerId)), level: c.level,
+      reasons: ["Matched when the upload was checked; does not match now"] })),
+  ];
+}
+
+export async function getIdentityReviewDetail(id: string, canAct: boolean): Promise<IdentityReviewDetail> {
+  const item = await loadView(id);
+  const workerId = workerIdOf(item);
+  const identities = await storage.workerIdentityReview.loadWorkerIdentities(workerId ? [workerId] : []);
+  const base = toListItem(item, identities, Date.now());
+  const up = uploadedOf(item.payload);
+  const [reportedSsns, candidates] = await Promise.all([
+    reportedSsnsOf(workerId, up.ssnDigits),
+    item.status === "open" ? candidatesFor(item, workerId) : Promise.resolve([]),
+  ]);
+  const p = provisionalOf(item);
+  const open = item.status === "open";
+  const held = isHeldRow(item);
+  const heldScanRow = open && held ? await heldScanRowOf(item) : null;
+  const posted = open && !held && !!workerId && !!identities.get(workerId);
+  const rowKnown = !!item.wizardId && item.rowIndex !== null && item.rowIndex !== undefined;
+  const decision = typeof p.decision === "string" ? p.decision : null;
+  return {
+    ...base,
+    status: item.status,
+    resolvedAt: item.resolvedAt ? new Date(item.resolvedAt).toISOString() : null,
+    resolvedByEmail: item.resolvedByEmail,
+    note: item.note,
+    decision,
+    decisionLabel: decision ? IDENTITY_REVIEW_DECISION_LABELS[decision] ?? decision : null,
+    heldRow: held,
+    upload: item.wizardId ? { wizardId: item.wizardId, type: item.wizardType, status: item.wizardStatus, href: `/wizards/${item.wizardId}` } : null,
+    reportedSsns,
+    candidates,
+    actions: {
+      confirm: posted,
+      confirmSsn: posted && (item.scenario === "A" || item.scenario === "B") && reportedSsns.length > 0,
+      moveHours: posted && canAct && rowKnown,
+      merge: posted && canAct && candidates.length > 0,
+      // Available without candidates: after merging the only candidate it
+      // no longer matches, but the item still has to be closed as merged.
+      recordMerge: posted && canAct,
+      notSamePerson: posted && canAct && rowKnown,
+      resolveUpload: open && held && rowKnown && !!heldScanRow,
+      resolveCreateNew: open && held && rowKnown && heldScanRow?.kind === "new_ssn",
+    },
+    canAct,
+  };
+}
+
+/** The upload's Verify scan row for a held item, or null when it is gone. */
+async function heldScanRowOf(item: WorkerIdentityReviewView) {
+  if (!item.wizardId || item.rowIndex === null || item.rowIndex === undefined) return null;
+  const wizard = await storage.wizards.getById(item.wizardId);
+  return readScan((wizard?.data as any) || {})?.rows.find((r) => r.rowIndex === item.rowIndex) ?? null;
+}
+
+/** Lock the item and require it open; returns its view. Call inside a transaction. */
+async function lockOpen(id: string): Promise<WorkerIdentityReviewView> {
+  const locked = await storage.workerIdentityReview.lockForAction(id);
+  if (!locked) throw new IdentityReviewError("Review item not found.", 404);
+  if (locked.status !== "open") throw new IdentityReviewError("This item was already closed by someone else. Reload to see what was decided.");
+  return loadView(id);
+}
+
+async function resolveOrFail(id: string, input: Parameters<typeof storage.workerIdentityReview.resolve>[1]) {
+  if (!(await storage.workerIdentityReview.resolve(id, input))) {
+    throw new IdentityReviewError("This item was already closed by someone else. Nothing was changed.");
+  }
+}
+
+function requirePostedWorker(item: WorkerIdentityReviewView): string {
+  if (isHeldRow(item)) throw new IdentityReviewError("This row's hours were not posted yet. Resolve it for the employer instead.", 400);
+  const workerId = workerIdOf(item);
+  if (!workerId) throw new IdentityReviewError("This item has no worker to act on.", 400);
+  return workerId;
+}
+
+function cleanNote(note: string | null | undefined): string | null {
+  const n = (note ?? "").trim();
+  return n || null;
+}
+
+export async function confirmIdentityReviewItem(id: string, userId: string | null, note?: string | null): Promise<void> {
+  await runInTransaction(async () => {
+    const item = await lockOpen(id);
+    requirePostedWorker(item);
+    await resolveOrFail(id, { status: "confirmed", resolvedBy: userId, note: cleanNote(note), decision: "confirmed" });
+  });
+}
+
+/** Confirm correct SSN through the shared SSN service (scenario A, B without a document). */
+export async function confirmIdentityReviewSsn(id: string, userId: string | null, input: {
+  reportedIdRowId: string; choice: "keep_actual" | "use_reported"; note?: string | null;
+}): Promise<void> {
+  await runInTransaction(async () => {
+    const item = await lockOpen(id);
+    const workerId = requirePostedWorker(item);
+    if (item.scenario !== "A" && item.scenario !== "B") {
+      throw new IdentityReviewError("Confirm correct SSN applies to scenario A and B items only.", 400);
+    }
+    await storage.workerSsnIdentity.confirmCorrectSsn({
+      workerId, reportedIdRowId: input.reportedIdRowId, choice: input.choice, note: cleanNote(input.note),
+    });
+    await resolveOrFail(id, {
+      status: input.choice === "keep_actual" ? "confirmed" : "changed",
+      resolvedBy: userId, note: cleanNote(input.note),
+      decision: input.choice === "keep_actual" ? "ssn_keep_actual" : "ssn_use_reported",
+    });
+  });
+}
+
+export type MoveTarget = { workerId: string } | { newWorker: true };
+
+function moveRequest(item: WorkerIdentityReviewView, fromWorkerId: string, to: MoveTarget) {
+  if (!item.wizardId || item.rowIndex === null || item.rowIndex === undefined) {
+    throw new IdentityReviewError("This item does not name an upload row.", 400);
+  }
+  const up = uploadedOf(item.payload);
+  return {
+    wizardId: item.wizardId,
+    rowIndex: item.rowIndex,
+    fromWorkerId,
+    to: "workerId" in to ? { workerId: to.workerId } : { newWorker: { given: up.given, family: up.family } },
+  };
+}
+
+export async function previewIdentityReviewMove(id: string, to: MoveTarget): Promise<UploadHoursMovePreview> {
+  const item = await loadView(id);
+  if (item.status !== "open") throw new IdentityReviewError("This item is already closed.");
+  const from = requirePostedWorker(item);
+  if ("workerId" in to && to.workerId === from) throw new IdentityReviewError("Choose a different worker.", 400);
+  return previewUploadHoursMove(moveRequest(item, from, to));
+}
+
+/**
+ * Move the row's hours (balance-preview fingerprint required). For "Not the
+ * same person" the destination is a new worker and the pair is recorded as
+ * different people.
+ */
+export async function runIdentityReviewMove(id: string, userId: string | null, input: {
+  to: MoveTarget; note: string; fingerprint: string; notSamePerson: boolean;
+}): Promise<UploadHoursMoveResult> {
+  const note = cleanNote(input.note);
+  if (!note) throw new IdentityReviewError("A reason is required.", 400);
+  if (input.notSamePerson && !("newWorker" in input.to)) {
+    throw new IdentityReviewError("Not the same person moves the hours to a new worker.", 400);
+  }
+  return runInTransaction(async () => {
+    const item = await lockOpen(id);
+    const from = requirePostedWorker(item);
+    if ("workerId" in input.to && input.to.workerId === from) throw new IdentityReviewError("Choose a different worker.", 400);
+    const result = await runUploadHoursMove(moveRequest(item, from, input.to), {
+      actorUserId: userId, note, expectedFingerprint: input.fingerprint,
+    });
+    if (input.notSamePerson) {
+      await storage.workerIdentityReview.recordNotDuplicate(from, result.toWorkerId, userId, note);
+    }
+    await resolveOrFail(id, {
+      status: "changed", resolvedBy: userId, note,
+      decision: input.notSamePerson ? "not_same_person" : "moved_hours",
+      extra: { movedToWorkerId: result.toWorkerId },
+    });
+    return result;
+  });
+}
+
+/**
+ * Close the item after the merge wizard merged its worker with another.
+ * Refuses unless a merge actually happened on the worker since the item
+ * opened (the merge repoints the item to the kept worker).
+ */
+export async function recordIdentityReviewMerged(id: string, userId: string | null, note?: string | null): Promise<void> {
+  await runInTransaction(async () => {
+    const item = await lockOpen(id);
+    const workerId = requirePostedWorker(item);
+    if (!(await storage.workerIdentityReview.hasMergeSinceItem(workerId, id))) {
+      throw new IdentityReviewError("No merge has been recorded for this worker since the item opened. Merge the workers first.", 400);
+    }
+    await resolveOrFail(id, { status: "changed", resolvedBy: userId, note: cleanNote(note), decision: "merged" });
+  });
+}
+
+/**
+ * Stopped upload (v1 held row): staff decide the row for the employer. The
+ * decision is written into the upload exactly as the Verify step's own
+ * staff submit writes it, so the upload can be submitted and processed.
+ */
+export async function resolveIdentityReviewUpload(id: string, userId: string | null, input: {
+  decision: ResolveUploadDecision; workerId?: string | null; note?: string | null;
+}): Promise<void> {
+  // Candidates are re-scored outside the transaction (read-only, can be slow).
+  const before = await loadView(id);
+  const offered = new Set<string>(reviewItemCandidates(before).map((c) => c.workerId));
+  if (input.decision !== "create_new") {
+    for (const c of await candidatesFor(before, null)) offered.add(c.id);
+  }
+  await runInTransaction(async () => {
+    const item = await lockOpen(id);
+    if (!isHeldRow(item)) throw new IdentityReviewError("Only rows stopped on an upload are resolved for the employer.", 400);
+    if (!item.wizardId || item.rowIndex === null || item.rowIndex === undefined) {
+      throw new IdentityReviewError("This item does not name an upload row.", 400);
+    }
+    let workerId: string | null = null;
+    if (input.decision === "use_existing" || input.decision === "ssn_changed") {
+      workerId = input.workerId ?? null;
+      if (!workerId || !offered.has(workerId)) throw new IdentityReviewError("Choose one of the matched workers shown for this row.", 400);
+    }
+    // Lock the upload: decisions for different rows are one JSON object, so
+    // two resolutions on the same upload must not read-modify-write at once.
+    await storage.workerIdentityReview.lockWizard(item.wizardId);
+    const wizard = await storage.wizards.getById(item.wizardId);
+    if (!wizard) throw new IdentityReviewError("The upload no longer exists.", 404);
+    const data = (wizard.data as any) || {};
+    const scan = readScan(data);
+    const row = scan?.rows.find((r) => r.rowIndex === item.rowIndex);
+    if (!row) throw new IdentityReviewError("The upload was checked again and this row is no longer in its results. Ask the employer to re-run Verify Workers.");
+    // Same rule processing applies: only a row whose SSN is new to the system can create a worker.
+    if (input.decision === "create_new" && row.kind !== "new_ssn") {
+      throw new IdentityReviewError("This row's SSN already belongs to a worker, so it cannot be accepted as a new worker. Choose an existing worker.", 400);
+    }
+    const decisions: Record<string, StoredDecision> = { ...readDecisions(data) };
+    decisions[String(row.rowIndex)] = {
+      decision: input.decision,
+      ...(workerId ? { workerId } : {}),
+      rowKey: row.rowKey,
+      decidedBy: userId,
+      decidedAt: new Date().toISOString(),
+      ...(input.decision === "ssn_changed" ? { ssnChangePending: true } : {}),
+    };
+    const updated = await storage.wizards.mergeData(item.wizardId, { newWorkerDecisions: decisions, previewResults: null });
+    if (!updated) throw new IdentityReviewError("The upload can no longer be changed (it is processing or was processed).");
+    await resolveOrFail(id, {
+      status: input.decision === "use_existing" ? "confirmed" : "changed",
+      resolvedBy: userId, note: cleanNote(input.note), decision: input.decision,
+      ...(workerId ? { extra: { resolvedWorkerId: workerId } } : {}),
+    });
+  });
+}
+
+export async function listRecentSsnChanges(days: number): Promise<RecentSsnChange[]> {
+  const rows = await storage.workerSsnIdentity.listRecentHistory(days);
+  return rows.map((r) => ({
+    id: r.id,
+    workerId: r.workerId,
+    workerName: r.workerDisplayName,
+    workerSiriusId: r.workerSiriusId,
+    oldSsnLast4: last4(r.oldSsn),
+    newSsnLast4: last4(r.newSsn),
+    employerName: r.employerName,
+    changedByEmail: r.changedByEmail,
+    changedAt: new Date(r.changedAt as any).toISOString(),
+    reason: r.reason,
+    note: r.note,
+    documentName: r.documentFileName,
+    documentUrl: r.documentStorageFileId ? `/api/files/${r.documentStorageFileId}/download` : null,
+    checkedAt: r.checkedAt ? new Date(r.checkedAt as any).toISOString() : null,
+    checkedByEmail: r.checkedByEmail,
+  }));
+}

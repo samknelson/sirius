@@ -7,6 +7,7 @@ import { storage } from "../../storage";
 import { menuPluginRegistry } from "./registry";
 import type { MenuGate, MenuItemDef } from "./types";
 import { resolveLinkedWorkerId } from "../../auth/worker-link";
+import { menuBadgeCount } from "./badges";
 
 interface GateContext {
   req: Request;
@@ -139,6 +140,7 @@ async function resolveItems(
       active = { ...active, value: active.value.replace(":workerId", ctx.workerId) };
     }
 
+    const badgeCount = def.badge ? await menuBadgeCount(def.badge) : undefined;
     out.push({
       id: def.id,
       label: def.label,
@@ -148,6 +150,7 @@ async function resolveItems(
       active,
       testId: def.testId,
       separatorBefore: def.separatorBefore,
+      ...(badgeCount ? { badgeCount } : {}),
       children,
     });
   }

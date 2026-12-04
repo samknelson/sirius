@@ -79,7 +79,24 @@ export interface HoldUploadRowInput {
   candidates: IdentityReviewCandidate[];
 }
 
+/** An item with what the staff list shows next to it. */
+export interface WorkerIdentityReviewView extends WorkerIdentityReview {
+  employerName: string | null;
+  uploadYear: number | null;
+  uploadMonth: number | null;
+  wizardType: string | null;
+  wizardStatus: string | null;
+  resolvedByEmail: string | null;
+}
+
 export interface WorkerIdentityReviewStorage {
+  /**
+   * OPEN items (or one item by id, any status) with employer, upload month
+   * and wizard. Employer-waiting items first, then oldest first.
+   */
+  listView(options?: { id?: string }): Promise<WorkerIdentityReviewView[]>;
+  /** Whether a merge note exists on this worker written since the item was opened. */
+  hasMergeSinceItem(workerId: string, itemId: string): Promise<boolean>;
   /** Create, or refresh, the one OPEN item for this wizard row. Returns its id. */
   upsertOpenForRow(input: UpsertIdentityReviewInput): Promise<string>;
   /**
@@ -104,7 +121,20 @@ export interface WorkerIdentityReviewStorage {
    * was not open (already resolved/withdrawn).
    */
   resolve(id: string, input: { status: Exclude<IdentityReviewStatus, "open" | "withdrawn">; resolvedBy: string | null;
-    note?: string | null; decision?: string }): Promise<boolean>;
+    note?: string | null; decision?: string; extra?: Record<string, unknown> }): Promise<boolean>;
+  /** Number of OPEN items (the staff menu badge). */
+  countOpen(): Promise<number>;
+  /**
+   * Lock one item for an action (SELECT ... FOR UPDATE). Must run inside a
+   * transaction; returns undefined when it does not exist.
+   */
+  lockForAction(id: string): Promise<WorkerIdentityReview | undefined>;
+  /**
+   * Lock an upload's wizard row (SELECT ... FOR UPDATE) so resolutions of
+   * different rows of one upload serialize their decision writes. Must run
+   * inside a transaction.
+   */
+  lockWizard(wizardId: string): Promise<void>;
   /** Resolve a v1 held row with its decision (use_existing = confirmed). */
   resolveHeldRow(id: string, decision: HeldRowDecision, resolvedBy: string | null): Promise<boolean>;
   setEmployerWaiting(id: string, waiting: boolean): Promise<boolean>;
@@ -185,8 +215,9 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
     },
 
     async resolve(id, input) {
-      const provisional = input.decision
-        ? sql`provisional || jsonb_build_object('decision', ${input.decision}::text)`
+      const patch = { ...(input.extra ?? {}), ...(input.decision ? { decision: input.decision } : {}) };
+      const provisional = Object.keys(patch).length
+        ? sql`coalesce(nullif(provisional, 'null'::jsonb), '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`
         : sql`provisional`;
       const rows = await getClient().update(workerIdentityReview)
         .set({ status: input.status, resolvedBy: input.resolvedBy, resolvedAt: new Date(),
@@ -198,6 +229,53 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
 
     async resolveHeldRow(id, decision, resolvedBy) {
       return storage.resolve(id, { status: decision === "use_existing" ? "confirmed" : "changed", resolvedBy, decision });
+    },
+
+    async listView(options = {}) {
+      const result = await getClient().execute(sql`
+        SELECT r.*, e.name AS employer_name, m.year AS upload_year, m.month AS upload_month,
+               z.type AS wizard_type, z.status AS wizard_status, u.email AS resolved_by_email
+        FROM worker_identity_review r
+        LEFT JOIN employers e ON e.id = r.employer_id
+        LEFT JOIN wizard_employer_monthly m ON m.wizard_id = r.wizard_id
+        LEFT JOIN wizards z ON z.id = r.wizard_id
+        LEFT JOIN users u ON u.id = r.resolved_by
+        WHERE ${options.id ? sql`r.id = ${options.id}` : sql`r.status = 'open'`}
+        ORDER BY r.employer_waiting DESC, r.created_at ASC, r.id ASC`);
+      return (result.rows as any[]).map((r) => ({
+        id: r.id, scenario: r.scenario, wizardId: r.wizard_id, rowIndex: r.row_index, employerId: r.employer_id,
+        workerId: r.worker_id, payload: r.payload, provisional: r.provisional, status: r.status,
+        employerWaiting: !!r.employer_waiting, resolvedBy: r.resolved_by, resolvedAt: r.resolved_at,
+        note: r.note, createdAt: r.created_at,
+        employerName: r.employer_name ?? null, uploadYear: r.upload_year ?? null, uploadMonth: r.upload_month ?? null,
+        wizardType: r.wizard_type ?? null, wizardStatus: r.wizard_status ?? null, resolvedByEmail: r.resolved_by_email ?? null,
+      })) as WorkerIdentityReviewView[];
+    },
+
+    async hasMergeSinceItem(workerId, itemId) {
+      const result = await getClient().execute(sql`
+        SELECT 1 FROM entity_notes
+        WHERE context_id = 'worker' AND entity_id = ${workerId}
+          AND data ? 'workerMerge'
+          AND "timestamp" >= (SELECT created_at FROM worker_identity_review WHERE id = ${itemId})
+        LIMIT 1`);
+      return result.rows.length > 0;
+    },
+
+    async countOpen() {
+      const result = await getClient().execute(sql`
+        SELECT count(*)::int AS n FROM worker_identity_review WHERE status = 'open'`);
+      return Number((result.rows[0] as { n: number } | undefined)?.n ?? 0);
+    },
+
+    async lockForAction(id) {
+      const [row] = await getClient().select().from(workerIdentityReview)
+        .where(eq(workerIdentityReview.id, id)).for("update");
+      return row;
+    },
+
+    async lockWizard(wizardId) {
+      await getClient().execute(sql`SELECT id FROM wizards WHERE id = ${wizardId} FOR UPDATE`);
     },
 
     async setEmployerWaiting(id, waiting) {
@@ -252,6 +330,23 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
 }
 
 /**
+ * "Worker has no valid SSN" items (scenario C) close on their own once the
+ * worker has a valid actual SSN: from a later upload or staff entering one.
+ * Called by the one place every actual-SSN change passes through (the SSN
+ * history write), inside that change's transaction. Returns the number closed.
+ */
+export async function closeNoValidSsnItemsForWorker(workerId: string): Promise<number> {
+  const result: any = await getClient().execute(sql`
+    UPDATE worker_identity_review
+    SET status = 'confirmed', resolved_at = now(), resolved_by = NULL, employer_waiting = false,
+        note = 'Closed automatically: the worker now has a valid SSN.',
+        provisional = coalesce(nullif(provisional, 'null'::jsonb), '{}'::jsonb) || '{"decision":"auto_valid_ssn"}'::jsonb
+    WHERE worker_id = ${workerId} AND status = 'open'
+      AND (scenario = 'C' OR provisional->>'reviewReason' = 'Worker has no valid SSN')`);
+  return Number(result.rowCount ?? 0);
+}
+
+/**
  * Audit entries name the wizard row, scenario and decision only: the
  * payload is an uploaded row (full SSN, name, DOB) and never goes into a log.
  */
@@ -269,7 +364,8 @@ export const workerIdentityReviewLoggingConfig: StorageLoggingConfig<WorkerIdent
     resolve: {
       enabled: true,
       getEntityId: (args) => args[0] as string,
-      logArgs: (args) => [args[0], { status: args[1]?.status, decision: args[1]?.decision ?? null }],
+      logArgs: (args) => [args[0], { status: args[1]?.status, decision: args[1]?.decision ?? null,
+        ...(args[1]?.extra ? { extra: args[1].extra } : {}) }],
       getDescription: (args) => `Resolved identity review item (${args[1]?.status})`,
     },
     setEmployerWaiting: {

@@ -158,8 +158,7 @@
 - [Default connection + manual T631 cutover](default-connection-and-boot-seeding.md) — refuse ambiguous defaults; T631 has no legacy fallback, migration, startup blocker, or boot seed.
 - [WC vendor declaration contract](wc-vendor-declaration-contract.md) — operations are one typed map; credential secret-name requirements are framework-owned (`required`/`optional`/`none`).
 - [Permanent test cost](permanent-test-cost.md) — propose tests only when regression value clearly justifies maintaining and running them on every build; do not default to UI tests.
-- [Comm vendor cutovers](comm-vendor-cutovers.md) — local plugins omit delivery operations; legacy migrations preserve effective env/override selections without copying credential values.
-- [Vendor cache cutovers](vendor-cache-cutovers.md) — keep legacy namespaces, but never reuse unscoped cache hashes when the originating config cannot be proven.
+- [Comm vendor cutovers](comm-vendor-cutovers.md) — local plugins omit delivery ops; preserve env selections, never copy credentials. See also [cache cutovers](vendor-cache-cutovers.md).
 - [Nullable usage attribution deletion](nullable-usage-attribution-deletion.md) — NULLS-NOT-DISTINCT counters need merge-before-delete and count-time locking or configuration deletion loses or blocks counts.
 - Freeman migration — [verification](freeman-migration-verification.md) (one-time, no permanent tests), [passport envelope](freeman-passport-response-envelope.md), [count semantics](freeman-migration-count-semantics.md), [worker ID precedence](freeman-worker-id-precedence.md) (EIN first, T631 only when unmatched).
 - [Maintenance-aware startup reconciliation](maintenance-startup-reconciliation.md) — register in memory unconditionally; defer only named DB-mutating boot repairs and retry them after maintenance exits.
@@ -167,8 +166,7 @@
 - [Credentials in SPA entry URLs](spa-entry-url-credentials.md) — remove before app bootstrap, set initial no-referrer policy, dispatch once, and never retain in query caches or page state.
 - [Permission-dependent public response caching](permission-dependent-public-response-caching.md) — viewer-specific enrichment needs private/no-store + Vary: Cookie and a viewer-scoped browser query key.
 - [Retained assignment generations](retained-assignment-generations.md) — a durable assignment ID can represent successive fillings, even in the same crew; stale actions need the filling's generation.
-- [Node BlockList IPv4 mapping](node-blocklist-ipv4-mapping.md) — an IPv6 `::ffff:0:0/96` block also rejects ordinary IPv4 addresses in Node; don't combine it with a public-IPv4 allow check.
-- [Local WS test in split roles](local-ws-test-split-roles.md) — api-user must reach its own dispatcher for admin tests, but ordinary /api/ws traffic must remain api-ws-owned.
+- [Node BlockList IPv4 mapping](node-blocklist-ipv4-mapping.md) — `::ffff:0:0/96` also rejects plain IPv4. See also [split-role WS test](local-ws-test-split-roles.md).
 - [Oneoff confirmation and cancellation races](oneoff-confirmation-races.md) — invalidate approvals after intervening work; terminal completion must atomically compete with cancellation; canonicalize JSONB inputs.
 - [Session-history boundaries](session-history-anonymous-scope.md) — user-associated capture only, no storage audit/metadata, opt-in retention; first observed values silently establish baselines.
 - [Queued task completion](task-queue-completion.md) — direct chat work can leave a queued entry; verify available controls, avoid duplicate background work, and check dependencies before cleanup.

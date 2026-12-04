@@ -33,6 +33,7 @@ import { denormStatusHelp, denormRelationshipsHelp } from "./denorm";
 import { postalAddressLinesHelp } from "./postal-address-lines";
 import { baoCareIncentivesHelp } from "./bao-care-incentives";
 import { workerPossibleDuplicatesHelp } from "./worker-possible-duplicates";
+import { workerIdentityReviewHelp } from "./worker-identity-review";
 
 /**
  * A "system" help entry ships as source code and is always present,
@@ -78,6 +79,7 @@ const entries: SystemHelpEntry[] = [
   ...messagingConfigurationHelp,
   ...workerRecordHelp,
   ...workerPossibleDuplicatesHelp,
+  ...workerIdentityReviewHelp,
   ...organizationRecordHelp,
   ...conditionalDomainHelp,
   ...importsPensionReportsHelp,
