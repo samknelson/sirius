@@ -63,7 +63,7 @@ current source.
 | `sitespecific.t631.interviews` | `dispatch` | FK into `dispatch_jobs`, queries, raw SQL |
 | `grievance.contract` | `grievance`, `contract` | FKs into `grievances`, `contract_sections`; client calls `/api/grievances` |
 | `grievance.settlement` | `grievance` | FK into `grievances`; client calls `/api/grievances` |
-| `trust.providers.edi` | `system.sftp.client` | FK into the SFTP plugin-config subsidiary |
+| `trust.providers.edi` | `system.sftp.client`, `worker.relations`, `trust.benefits`, `trust.providers` | SFTP subsidiary FK; benefit-driven membership and covered relationships; dashboard reads Trust Providers unconditionally |
 | `worker.certifications` | `worker.skills` | imports and schema link |
 | `worker.tos`, `worker.aat`, `worker.ratings` | `edls` | imports EDLS hooks/storage; `worker.tos` client calls `/api/edls/supervisor-context` |
 | `sitespecific.freeman` | `edls` | queries and raw SQL on EDLS tables |
@@ -176,3 +176,22 @@ even when retaining data; there is no automatic cascade. This requirement does
 not change scan scheduling, eligibility, billing, or queue processing and does
 not clean up or replay queued work. Other, pre-existing dependencies retain their
 existing lifecycle behavior; this decision does not add unrelated startup refusals.
+
+### EDI Providers availability decision (2026-12-04)
+
+Provider Data Interchange requires Trust Providers to be enabled, even when a
+disabled Providers installation retains its data. The single declaration above
+supplies the Components prerequisite display, enable readiness and reverse-disable
+refusal. Enable Trust Providers before EDI; disable EDI before Trust Providers.
+BAO already requires EDI and therefore gains Providers transitively, without a
+redundant direct edge. Disable BAO first if it prevents disabling EDI.
+
+An already-enabled EDI installation checks only this newly approved Providers
+requirement at startup through the existing lifecycle checker and error formatter.
+Enable Trust Providers before upgrading an inconsistent installation (or explicitly
+disable EDI and its dependents). A refusal propagates through application bootstrap
+and leaves the boot-status gate closed, rather than serving EDI functionality.
+Disabled EDI adds no startup blocker. This is not a global startup dependency
+policy and does not add startup enforcement for EDI's pre-existing dependencies.
+No settings, retained data, membership rules, delivery behavior or runtime gates
+are changed automatically.

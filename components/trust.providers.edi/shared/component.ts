@@ -6,7 +6,7 @@ export const component: ComponentDefinition = {
   enabledByDefault: false,
   category: "trust.providers",
   managesSchema: true,
-  dependsOnComponents: ["system.sftp.client", "worker.relations", "trust.benefits"],
+  dependsOnComponents: ["system.sftp.client", "worker.relations", "trust.benefits", "trust.providers"],
   schemaManifest: {
     version: 1,
     schemaPath: "./components/trust.providers.edi/shared/schema/trust/provider-edi-schema.ts",

@@ -1,5 +1,28 @@
 # Authenticated help backfill coverage
 
+## Provider Data Interchange prerequisite addendum (2026-12-04)
+
+`system:provider-edi-prerequisites` is owned and contributed by
+`trust.providers.edi` while enabled, on exactly `/config/components` and
+`/trust/provider-edi`. It explains enabling Trust Providers before EDI/upgrading,
+the BAO → EDI → Providers disable order, retained-data limitations and startup
+recovery. Source labels, hook registration, rich-document sanitization and
+positive/near-miss paths are checked by EDI's owner-local prerequisite tests,
+using the shared lifecycle checker and formatter.
+Local help is not changed. Signed-in Help dialog rendering is not covered by
+those source-level checks.
+
+Verification for this addendum: component discovery and dependency-import lint
+passed. The EDI prerequisite, shared reverse-disable, help coverage/read-route,
+carrier conformance and delivery export suites passed (225 tests across six
+files). An additional retained-session-history lifecycle suite had two unrelated
+failures because its storage double lacks `variables.getJsonState`; its other
+three cases passed. No live component settings or local help were mutated for
+these checks. The restarted app served its sign-in screen at `/config/helps`;
+the signed-in System/Built-in listing, inline summary and Help dialog were not
+visually verified. Hook/registry tests checked the new entry's source, contents,
+rich-document sanitization and exact-path near misses instead.
+
 Reconciled 2026-10-20 against the delivered routes, tab policies, plugin adapters,
 page controls, and server consumers. This is the current completion inventory;
 the [original audit](in-app-help-coverage-audit.md) remains historical evidence,
