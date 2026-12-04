@@ -4,6 +4,11 @@ import { WizardStep } from '../base.js';
 import { GbhetLegalWorkersWizard } from './gbhet_legal_workers.js';
 import { storage } from '../../../../storage/index.js';
 import { WITHHOLDING_CONSUMED } from '../../../../storage/sitespecific/bao/withholding-allocations.js';
+import {
+  resolveBaoWithholdingAccount,
+  WITHHOLDING_ACCOUNT_NONE,
+  WITHHOLDING_ACCOUNT_SEVERAL,
+} from './bao-withholding-account.js';
 import { logger } from '../../../../logger.js';
 import { resolveBaoThreshold, lastDayOfMonthYmd } from '../../../trust/eligibility/plugins/bao-shared.js';
 import { isStatusBilled } from '../../../ledger/charge/plugins/sitespecific-bao-hourly.js';
@@ -1045,30 +1050,11 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
     const memo = this.withholdingAccountMemo.get(wizard);
     if (memo) return memo;
     const promise = (async () => {
-      const configs = await storage.pluginConfigs.search('charge', {
-        pluginId: 'bao-hourly',
-        enabled: true,
-      });
-      type ChargeSub = { account?: string | null; scope?: string | null; employerId?: string | null } | null;
-      const withAccount = configs.filter((c) => (c.subsidiary as ChargeSub)?.account);
-      const employerScoped = withAccount.filter(
-        (c) => (c.subsidiary as ChargeSub)?.employerId === employerId,
-      );
-      const globalScoped = withAccount.filter(
-        (c) => !(c.subsidiary as ChargeSub)?.employerId,
-      );
-      const candidates = employerScoped.length > 0 ? employerScoped : globalScoped;
-      if (candidates.length === 0) {
-        throw new Error(
-          'No enabled BAO Hourly charge plugin config with a ledger account applies to this employer; configure one before uploading withholding amounts',
-        );
+      const resolution = await resolveBaoWithholdingAccount(employerId);
+      if (!resolution.ok) {
+        throw new Error(resolution.reason === 'none' ? WITHHOLDING_ACCOUNT_NONE : WITHHOLDING_ACCOUNT_SEVERAL);
       }
-      if (candidates.length > 1) {
-        throw new Error(
-          'Multiple enabled BAO Hourly charge plugin configs with ledger accounts apply to this employer; disambiguate the configs before uploading withholding amounts',
-        );
-      }
-      return (candidates[0].subsidiary as ChargeSub)!.account as string;
+      return resolution.accountId;
     })();
     // Avoid an unhandled-rejection warning when a row is never processed
     // after a failed resolution.

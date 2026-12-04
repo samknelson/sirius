@@ -50,6 +50,11 @@ interface UploadSourceMarker {
   wizardIds: string[];
 }
 
+/** Payments written by the S1 payments loader (consumption owned by the migration). */
+export function isS1MigratedPayment(details: unknown): boolean {
+  return (details as Record<string, unknown> | null | undefined)?.source === "s1-migration";
+}
+
 function readUploadSource(details: unknown): UploadSourceMarker | null {
   const marker = (details as Record<string, unknown> | null | undefined)?.baoUploadSource;
   if (!marker || typeof marker !== "object" || Array.isArray(marker)) return null;
@@ -190,7 +195,13 @@ class BaoErReportToEeAllocationPlugin extends ChargePlugin {
       // for this payment and release the uploads it held.
       if (!marker || paymentContext.status !== "cleared") {
         await deleteEntries(existingEntries);
-        await storage.baoWithholdingAllocations.release(paymentContext.paymentId);
+        // A migrated S1 payment's consumption was inferred by the S1
+        // withheld-amounts loader and its worker credits are `s1-import`
+        // entries this plugin never wrote. Releasing here on an ordinary
+        // save would make already-credited withholding selectable again.
+        await storage.baoWithholdingAllocations.release(paymentContext.paymentId, {
+          keepS1Inferred: !marker && isS1MigratedPayment(paymentContext.details),
+        });
         return {
           success: true,
           transactions: [],

@@ -267,6 +267,18 @@ export const FLEET: FleetStep[] = [
     supportsAllowRejects: true,
   },
   {
+    // S1 withheld amounts → withholding allocations on migrated main uploads.
+    // Needs the wizards (employer-wizards), the migrated payments it infers
+    // consumption from (payments) and their worker credits (ledger).
+    id: "withholding-allocations",
+    script: "load-withholding-allocations.ts",
+    loader: "s1-withholding-allocations",
+    logicVersion: 1,
+    supportsForceReconcile: true,
+    supportsAllowFindings: false,
+    supportsAllowRejects: true,
+  },
+  {
     id: "cardchecks",
     script: "load-cardchecks.ts",
     loader: "cardchecks",
@@ -475,6 +487,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       },
       payments: {},
       ledger: { allowRejects: ["non_cleared_status"] }, // 2 synthetic Pending
+      "withholding-allocations": {},
       hours: {},
       "log-notes": {},
       cardchecks: {
@@ -603,6 +616,8 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       },
       payments: { allowRejects: ["amount_missing", "account_unensured"] },
       ledger: {},
+      // No ruled reject classes yet: every withheld-amounts reject needs triage.
+      "withholding-allocations": {},
       hours: {},
       "log-notes": {},
       cardchecks: {},
@@ -645,6 +660,12 @@ export function validateSyncConfig(): void {
   if (pay > hrs)
     throw new Error(
       "sync-config: payments must run before hours (money order payments → hours → ledger)",
+    );
+  const withheld = FLEET.findIndex((s) => s.id === "withholding-allocations");
+  const wizardsStep = FLEET.findIndex((s) => s.id === "employer-wizards");
+  if (withheld < 0 || wizardsStep < 0 || withheld < wizardsStep || withheld < pay || withheld < led)
+    throw new Error(
+      "sync-config: withholding-allocations must run after employer-wizards, payments and ledger",
     );
   const trust = FLEET.findIndex((s) => s.id === "seed-trust-config");
   const policyBenefits = FLEET.findIndex(

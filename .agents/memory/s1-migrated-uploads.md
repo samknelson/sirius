@@ -22,3 +22,11 @@ Loaders own a migrated upload only until S2 has started on it: any step progress
 **How to apply:** any new loader-written field must be classified as before-handoff or always-owned in both the write and the verification/fingerprint sets. Pointer writes must stay in the attachment's transaction and `wizard-attachments:<id>` lock.
 
 Post-handoff drift findings must compare S1 against a baseline that refreshes never touch (`handoffSourceStatus`), not against the previous refresh. Otherwise a finding is reported once and then clears itself without anyone reconciling it. Pointer writes must also store the Upload step's Map metadata (column count and preview rows), because the Map UI reads only stored data and never parses the file.
+
+## Migrated withheld amounts (operator ruling 2026-12-03)
+
+S1 withheld amounts on main uploads ARE migrated as withholding allocations. S1 never records which payment consumed them, so consumption is inferred only from exactly one migrated S1-allocated payment whose migrated worker credits match every worker and amount; anything else (several, partial) rejects the month whole rather than guessing.
+
+**Why:** a wrong consumed marker either double-counts credits (ledger already migrated them) or hides selectable money from staff.
+
+**How to apply:** never create ledger entries when marking migrated allocations consumed; never change a consumed upload; follow the same handoff rule as the other upload loaders.

@@ -35,6 +35,14 @@ describe("sync fleet gate", () => {
     expect(expected).not.toContain("unsupported_source_type");
   });
 
+  it("runs withheld amounts after employer-wizards, payments and ledger with no ruled rejects", () => {
+    const at = (id: string) => FLEET.findIndex(step => step.id === id);
+    const withheld = at("withholding-allocations");
+    for (const id of ["employer-wizards", "payments", "ledger"]) expect(withheld).toBeGreaterThan(at(id));
+    expect(PROFILES.dev.steps["withholding-allocations"].allowRejects).toBeUndefined();
+    expect(PROFILES.production.steps["withholding-allocations"].allowRejects).toBeUndefined();
+  });
+
   it("accepts precisely the two intentionally skipped daily seeders", () => {
     expect(fleetGateStatus(skippedSeeders, "daily", true)).toBe("pass");
     expect(fleetGateStatus(passing, "daily", false)).toBe("pass");

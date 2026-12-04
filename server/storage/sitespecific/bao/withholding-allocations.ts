@@ -86,7 +86,12 @@ export interface BaoWithholdingAllocationsStorage {
    */
   consume(wizardIds: string[], paymentId: string): Promise<BaoWithholdingAllocation[]>;
   /** Release every allocation held by this payment. */
-  release(paymentId: string): Promise<void>;
+  /**
+   * `keepS1Inferred`: leave rows whose consumption the S1 withheld-amounts
+   * loader inferred (`data.s1` present) — their credits are migrated
+   * `s1-import` entries, so releasing them would expose credited money.
+   */
+  release(paymentId: string, opts?: { keepS1Inferred?: boolean }): Promise<void>;
 }
 
 export function createBaoWithholdingAllocationsStorage(): BaoWithholdingAllocationsStorage {
@@ -294,12 +299,14 @@ export function createBaoWithholdingAllocationsStorage(): BaoWithholdingAllocati
       });
     },
 
-    async release(paymentId: string): Promise<void> {
+    async release(paymentId: string, opts?: { keepS1Inferred?: boolean }): Promise<void> {
       const client = getClient();
       await client
         .update(alloc)
         .set({ consumedByPaymentId: null })
-        .where(eq(alloc.consumedByPaymentId, paymentId));
+        .where(opts?.keepS1Inferred
+          ? and(eq(alloc.consumedByPaymentId, paymentId), sql`NOT (COALESCE(${alloc.data}, '{}'::jsonb) ? 's1')`)
+          : eq(alloc.consumedByPaymentId, paymentId));
     },
   };
 }
