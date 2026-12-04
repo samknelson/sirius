@@ -18,6 +18,7 @@ import { sql } from "drizzle-orm";
 import { ensureStagingSchema, upsertRecords } from "../s1-migration/lib/staging";
 import { ensureIdMap, putMapping } from "../s1-migration/lib/idmap";
 import { getRawProcessEnv } from "../../../../server/config/env-registry";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 
 const N = { smw: 99901201, tid1: 99901290, tid2: 99901291 };
 const NID_LO = 99901200;
@@ -37,7 +38,7 @@ function check(name: string, cond: boolean, extra?: unknown) {
 
 function runT6(): { status: number; result: any } {
   const tmp = path.join(os.tmpdir(), `s1-smoke-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
-  const res = spawnSync("npx", ["tsx", "scripts/s1-migration/load-member-statuses.ts"], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath("load-member-statuses.ts")], {
     encoding: "utf8",
     timeout: 600_000,
     maxBuffer: 64 * 1024 * 1024,

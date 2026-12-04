@@ -4,11 +4,14 @@ import { useAccessCheck } from "@/hooks/use-access-check";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
+import { ComponentSlot } from "@/lib/component-contributions";
 
 type Availability = { eligible: boolean; reason?: string; planYear?: number };
 
-function EnrollmentAction({ workerId, type, endpoint, label, testId }: {
-  workerId: string; type: string; endpoint: string; label: string; testId: string;
+export interface WorkerEnrollmentActionsProps { workerId: string }
+
+export function EnrollmentAction({ workerId, type, endpoint, label, testId }: WorkerEnrollmentActionsProps & {
+  type: string; endpoint: string; label: string; testId: string;
 }) {
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -43,7 +46,7 @@ function EnrollmentAction({ workerId, type, endpoint, label, testId }: {
   </div>;
 }
 
-export function EnrollmentLaunchers({ workerId }: { workerId: string }) {
+export function EnrollmentLaunchers({ workerId }: WorkerEnrollmentActionsProps) {
   const access = useAccessCheck("worker.mine", workerId);
   if (access.isError) return <p role="status">Enrollment access could not be checked. Reload to try again.</p>;
   if (access.isLoading) return <p role="status">Checking enrollment access…</p>;
@@ -51,8 +54,7 @@ export function EnrollmentLaunchers({ workerId }: { workerId: string }) {
   return <div className="flex flex-wrap gap-2">
     <EnrollmentAction workerId={workerId} type="benefit_election_enrollment" endpoint="first-time-eligibility"
       label="First-time Enrollment" testId="button-enrollment-wizard" />
-    <EnrollmentAction workerId={workerId} type="open_enrollment_enrollment" endpoint="open-enrollment-eligibility"
-      label="Open Enrollment" testId="button-open-enrollment-wizard" />
+    <ComponentSlot name="worker.enrollment.actions" props={{ workerId }} />
     <EnrollmentAction workerId={workerId} type="life_event_enrollment" endpoint="life-event-eligibility"
       label="Life Event" testId="button-life-event-wizard" />
   </div>;

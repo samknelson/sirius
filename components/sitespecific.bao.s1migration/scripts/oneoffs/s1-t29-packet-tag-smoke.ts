@@ -42,6 +42,7 @@
  * Run: npx tsx scripts/oneoffs/s1-t29-packet-tag-smoke.ts
  */
 import { spawnSync } from "child_process";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 import { readFileSync, unlinkSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -84,7 +85,7 @@ function check(name: string, cond: boolean, extra?: unknown) {
 
 function runLoader(args: string[]): { status: number; result: Record<string, any> } {
   const tmp = join(tmpdir(), `t29-smoke-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
-  const res = spawnSync("npx", ["tsx", "scripts/s1-migration/load-enrollment-packet-tags.ts", ...args], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath("load-enrollment-packet-tags.ts"), ...args], {
     encoding: "utf8",
     timeout: 240_000,
     maxBuffer: 64 * 1024 * 1024,

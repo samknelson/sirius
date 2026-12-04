@@ -15,7 +15,7 @@ async function getWizardDisplayName(type: string | undefined | null): Promise<st
   return type ? wizardPluginRegistry.get(type)?.name : undefined;
 }
 import { runInTransaction } from './transaction-context';
-import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal } from "../plugins/wizards/mutation-policy";
+import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal } from "./wizard-mutation-policy";
 
 /**
  * Stub validator - add validation logic here when needed

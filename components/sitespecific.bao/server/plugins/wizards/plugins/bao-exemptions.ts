@@ -5,7 +5,7 @@ import { storage } from "../../../../../../server/storage";
 import { getEffectiveUser } from "../../../../../../server/modules/masquerade";
 import { enforcePluginGating } from "../../../../../../server/plugins/_core/gating";
 import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
-import { baoExemptionsMutationPolicy } from "../../../wizard-policy";
+import { baoExemptionsMutationPolicy } from "../../../storage/wizard-policy";
 import { createWizardAttachment } from "../../../../../../server/plugins/wizards/attachments";
 import type { WizardPlugin, WizardStepContext, WizardStepHandler } from "../../../../../../server/plugins/wizards/types";
 import { choices, columns, inputHash, parseExemptionFile, resolvePopulation, validatedConfig, type PopulationReview } from "./bao-exemptions-data";

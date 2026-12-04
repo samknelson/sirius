@@ -523,9 +523,9 @@ async function handleLedgerEntrySaved(payload: LedgerEntrySavedPayload): Promise
   // the queue from its own output (mirrors handleWmbSaved).
   if (isWmbScanWrite()) return;
   // Ledger storage defers the emit to after commit. The entry's statement
-  // month is the accrual month the charge/adjustment applies to; the DP and
-  // COBRA payment-gating rules read statement-month entries from ledger
-  // entries, so rescan that month plus the current month.
+  // month is the accrual month the charge/adjustment applies to. Eligibility
+  // plugins may consume those statement-month entries, so rescan that month
+  // plus the current month.
   const months = dedupeMonths([
     ...(payload.statementYmd ? [monthFromYmd(payload.statementYmd)] : []),
     currentMonth(),

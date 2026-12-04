@@ -12,7 +12,7 @@ import {
   getPaymentAllocationAuditSummary,
   logBatchPaymentActivity,
 } from "./payments";
-import { preparePaymentDeletion } from "./payment-extensions";
+import { preparePaymentDeletion } from "../../storage/ledger/payment-extensions";
 import type { LedgerNotification } from "../../plugins/ledger/charge/types";
 import type { LedgerPayment } from "@shared/schema";
 import type { LedgerPaymentBatchAssignment } from "@shared/schema/ledger/payment-batch/schema";

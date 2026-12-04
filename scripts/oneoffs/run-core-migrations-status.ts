@@ -1,5 +1,5 @@
 // One-off: run pending core migrations against the DB in EXTERNAL_DATABASE_URL
-// and print the result. Used to diagnose/heal the bao-prd counter stall.
+// and print the result. Used to diagnose a stalled historical migration counter.
 import { runMigrations, getMigrationStatus } from "../migrate/index";
 
 async function main() {

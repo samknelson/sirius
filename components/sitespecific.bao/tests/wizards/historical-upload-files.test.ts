@@ -68,7 +68,7 @@ vi.mock("../../../../server/services/entity-files/config", () => ({
   ENTITY_FILES_DIRECTORY_TOKEN: ":entity-id",
 }));
 vi.mock("../../../../server/plugins/wizards/registry", async () => {
-  const { baoMonthlyMutationPolicy } = await import("../../server/wizard-policy");
+  const { baoMonthlyMutationPolicy } = await import("../../server/storage/wizard-policy");
   return { wizardPluginRegistry: {
     get: state.pluginGet,
     list: () => [{ id: "bao_monthly_hours", mutationPolicy: baoMonthlyMutationPolicy }],

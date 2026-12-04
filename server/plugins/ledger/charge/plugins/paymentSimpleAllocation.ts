@@ -18,7 +18,7 @@ import type { Ledger, ChargePluginConfig } from "@shared/schema";
 import { getCurrency } from "@shared/currency";
 import { dateToYmd } from "@shared/utils/date";
 import { alterHooks } from "@shared/alter";
-import { paymentSimpleAllocationAllowedHook } from "../../../../modules/ledger/payment-extensions";
+import { paymentSimpleAllocationAllowedHook } from "../../../../storage/ledger/payment-extensions";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
 

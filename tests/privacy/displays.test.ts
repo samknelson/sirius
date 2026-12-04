@@ -43,8 +43,6 @@ describe("semantic JSX integration (same compiler in dev and production)", () =>
     const result = transformPersonalDisplays(source, "/client/src/example.tsx").code;
     expect(result).toBe(source);
     for (const file of [
-      "client/src/components/sitespecific/bao/CaseListPanel.tsx",
-      "client/src/pages/sitespecific/bao/case-detail.tsx",
       "client/src/pages/account-participants.tsx",
       "client/src/components/ledger/LedgerTransactionsView.tsx",
     ]) {
@@ -55,12 +53,6 @@ describe("semantic JSX integration (same compiler in dev and production)", () =>
       expect(transformed).not.toMatch(/mask\(entityDisplay/);
       expect(transformed).not.toMatch(/mask\([^)]*\.(?:memo|body|subject)\b/);
     }
-    const detail = readFileSync("client/src/pages/sitespecific/bao/cobra-case-view.tsx", "utf8");
-    expect(detail).toContain("personalName ? <PersonalText>{value}</PersonalText> : value");
-    expect(detail.match(/\n\s+personalName\n/g)).toHaveLength(2);
-    const layout = readFileSync("client/src/components/layouts/BaoCobraCaseLayout.tsx", "utf8");
-    expect(layout).toContain("personal(cobraCase.coveredPersonName)");
-    expect(layout).toContain("usePageTitle(title)");
   });
   it("covers representative production surfaces, including labels handed through shared hosts", () => {
     const surfaces: Record<string, string> = {
@@ -88,7 +80,7 @@ describe("semantic JSX integration (same compiler in dev and production)", () =>
     for (const path of ["/mask-mode-other", "/config/components/extra", "/workers", "/config/helps"]) expect(maskModeHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(false);
     const html = sanitizeHtml(maskModeHelp.details!, "rich-document");
     for (const text of ["API responses", "clipboard", "Notes, documents/files", "keyboard", "HIPAA", "administrator", "Mask Mode ON",
-      "Covered Person", "Subscriber", "BAO case", "Participants", "transaction details", "transaction memos remain unchanged",
+      "Participants", "transaction details", "transaction memos remain unchanged",
       "organization names are not masked"]) expect(html).toContain(text);
   });
 });

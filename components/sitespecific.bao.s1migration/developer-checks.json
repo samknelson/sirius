@@ -1,0 +1,16 @@
+{
+  "storageEncapsulationBaseline": {
+    "server/plugins/system/oneoff/plugins/s1-migration/elections.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/employer-wizards.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/entity-notes.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/index.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/payments.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/routes.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/sirius-id-ownership.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/users.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts": "Intentional oneoff direct database access",
+    "server/plugins/system/oneoff/plugins/s1-migration/workers.ts": "Intentional oneoff direct database access"
+  }
+}

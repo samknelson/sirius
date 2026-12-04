@@ -7,7 +7,6 @@ import { ediWizardTerminationHelp } from "./edi-termination-guidance";
 import { trustProvidersHelp } from "./trust-providers";
 import { trustBenefitColorOptionsHelp, trustBenefitColorSelectionHelp } from "./trust-benefit-colors";
 import { richEditorFormattingHelp } from "./editor-formatting";
-import { workerBenefitsSummaryHelp } from "./worker-benefits-summary";
 import { adminUserPermissionsHelp } from "./admin-user-permissions";
 import { emailMessageDefaultsHelp, postalMessageDefaultsHelp, composeMessageDefaultsHelp } from "./message-defaults";
 import { workerCommsComplianceHelp } from "./worker-comms-compliance";
@@ -65,7 +64,6 @@ const entries: SystemHelpEntry[] = [
   trustProvidersHelp,
   trustBenefitColorSelectionHelp,
   trustBenefitColorOptionsHelp,
-  workerBenefitsSummaryHelp,
   adminUserPermissionsHelp,
   emailMessageDefaultsHelp,
   postalMessageDefaultsHelp,
@@ -88,15 +86,23 @@ const entries: SystemHelpEntry[] = [
   denormRelationshipsHelp,
 ];
 
+// Cache only sanitization, not the offered registry: component availability is
+// re-evaluated on every read. Comparing raw text also handles an updated entry.
+const sanitizedDetails = new WeakMap<SystemHelpEntry, { raw: string; clean: string }>();
+
 function toHelp(entry: SystemHelpEntry): HelpWithSource {
+  const rawDetails = entry.details;
+  let details: string | null = null;
+  if (typeof rawDetails === "string") {
+    const cached = sanitizedDetails.get(entry);
+    details = cached?.raw === rawDetails ? cached.clean : sanitizeHtml(rawDetails, "rich-document");
+    if (cached?.raw !== rawDetails) sanitizedDetails.set(entry, { raw: rawDetails, clean: details });
+  }
   return {
     id: entry.id,
     paths: entry.paths,
     summary: entry.summary,
-    details:
-      typeof entry.details === "string"
-        ? sanitizeHtml(entry.details, "rich-document")
-        : null,
+    details,
     data: null,
     source: "system",
   };

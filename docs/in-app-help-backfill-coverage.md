@@ -5,9 +5,12 @@ page controls, and server consumers. This is the current completion inventory;
 the [original audit](in-app-help-coverage-audit.md) remains historical evidence,
 not a claim about today's gaps.
 
+Component-owned portions now live with their component documentation and tests.
+The original family numbers are preserved, so gaps below are intentional.
+
 ## Ownership and verification vocabulary
 
-- **45 scoped families:** F01–F48 except F08, F09, F32. Source coverage is
+- **38 scoped families:** F01, F02 and F11–F48 except F20 and F32. Source coverage is
   implemented below. Family counts are not entry counts or URL counts.
 - **F08/F09:** shipped by the separate payment-help work, already present at
   reconciliation. Its evidence is [online payment help](in-app-help-online-payments.md)
@@ -48,16 +51,10 @@ Evidence abbreviations:
 
 | Family | Status | Representative positive path | Focus and complementary entry IDs | Negative near-miss for focus ID | Current evidence beyond R/T/A | Matcher | Browser |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| F01 | Source complete | /workers/example/benefits/scan | benefits-scan, benefits-recorded-coverage, benefits-eligibility-test, benefit-exemptions, worker-benefits-summary | /workers/example/benefits/history | P worker-benefits-scan.tsx, worker-benefits-current.tsx, worker-benefits-history.tsx, worker-benefits-eligibility.tsx; eligibility default and feedback coverage in worker-benefits-eligibility-ui.test.tsx | Pass | B0 |
+| F01 | Source complete | /workers/example/benefits/scan | benefits-scan, benefits-recorded-coverage, benefits-eligibility-test, benefit-exemptions | /workers/example/benefits/history | P worker-benefits-scan.tsx, worker-benefits-current.tsx, worker-benefits-history.tsx, worker-benefits-eligibility.tsx; eligibility default and feedback coverage in worker-benefits-eligibility-ui.test.tsx | Pass | B0 |
 | F02 | Source complete | /trust/election/example/edit | enrollment-review, elections-current | /workers/example/elections/current | P workers/elections-current.tsx, workers/elections-list.tsx, trust/election-edit.tsx, trust/election-detail.tsx; W enrollment plugins and launch guards | Pass | B0 |
-| F03 | Source complete | /bao/dc/cases/example | disability-credit-staff, disability-credit-worker | /workers/example/sitespecific/bao/disability-credit | P sitespecific/bao/dc-case-detail.tsx; S services/sitespecific/bao/dc-workflow.ts, dc-grant.ts; modules/sitespecific/bao/disability-credit.ts | Pass | B0 |
-| F04 | Source complete | /bao/cases/example | bao-cases-appeals | /bao/dc/cases/example | P sitespecific/bao/case-detail.tsx, case-new.tsx; S modules/sitespecific/bao/cases.ts, appeal outcome and member-letter consumers | Pass | B0 |
-| F05 | Source complete; lifecycle reused | /cobra/cases/example/edit | bao-cobra-case-setup, bao-cobra-lifecycle | /workers/example/sitespecific/bao/cobra | Existing bao-cobra.ts and tests/sitespecific/bao-cobra-help-routes.test.ts; P sitespecific/bao/cobra-add.tsx, cobra-edit.tsx; S modules/sitespecific/bao/cobra.ts | Pass | B0 |
-| F06 | Source complete | /workers/example/sitespecific/bao/dp | domestic-partner-worker, domestic-partner-report | /bao/dp/workers | P worker-sitespecific-bao-dp.tsx, sitespecific/bao/dp-workers.tsx; S DP billing/report consumers; current worker status labels, not the stale audit's label count | Pass | B0 |
-| F07 | Source complete | /workers/example/sitespecific/bao/beneficiaries | bao-beneficiaries | /workers/example/relations | P worker-sitespecific-bao-beneficiaries.tsx; shared BAO validation; worker.mine write policy | Pass | B0 |
 | F08 | Separate owner; shipped source retained | /pay/receipt/example | online-payment-receipt, worker-online-payment-accounts, online-payment-checkout | /pay/example | Existing online-checkout.ts; docs/in-app-help-online-payments.md; tests/ledger/payment-help.test.ts | Pass | B0 |
 | F09 | Separate owner; shipped source retained | /workers/example/ledger/payment-methods | worker-payment-methods | /employers/example/ledger/payment_methods | Existing worker-payment-methods.ts; payment help evidence and tests; management versus payment-use gates | Pass | B0 |
-| F10 | Source complete | /workers/example/ledger/sitespecific/bao/echp | event-center-hours-purchase | /workers/example/ledger/pay | P worker-sitespecific-bao-echp.tsx; S modules/sitespecific/bao/echp.ts GET quote and POST purchase | Pass | B0 |
 | F11 | Source complete | /ea/example/invoices/10/2026 | entity-account-statements, ledger-accounts | /ledger/accounts/example/summary | P ea-invoices.tsx and ea statement/payment/transaction views; ledger account views and ledger storage consumers | Pass | B0 |
 | F12 | Source complete | /ledger/payment/example/edit | staff-payment-entry, payment-batches | /ledger/payment-batch/example/edit | P payment-edit.tsx, payment-create.tsx, ea-payment-create.tsx; PaymentForm; S ledger payment and batch validation, provider-managed refusal | Pass | B0 |
 | F13 | Source complete | /employers/compliance | employer-compliance-monitor, monthly-upload-monitor, employer-upload-launcher | /employers/monthly-uploads | P employer-compliance-dashboard.tsx, employers-monthly-uploads.tsx, employers/wizards.tsx; W monthly employer upload plugins | Pass | B0 |
@@ -66,8 +63,7 @@ Evidence abbreviations:
 | F16 | Source complete | /bulk/example/deliver | bulk-message-delivery, bulk-message-preparation | /bulk/example/message | P bulk delivery, testing, recipient and message tabs; S modules/bulk/deliver.ts and participant processing checks | Pass | B0 |
 | F17 | Source complete; defaults retained | /admin/letter-templates/example | letter-template-studio, compose-message-defaults, email-message-defaults, postal-message-defaults | /admin/plugin-configs/event-notifier | P letter template editor and Studio hosts; S template preview/token context policies; existing message-defaults.ts | Pass | B0 |
 | F18 | Source complete | /admin/plugin-configs | plugin-configuration-list, eligibility-plugin-configuration, charge-plugin-configuration, notifier-plugin-configuration, cron-plugin-configuration, gateway-plugin-configuration, dashboard-plugin-configuration, retention-plugin-configuration, denorm-plugin-configuration, quicksearch-plugin-configuration, worker-list-plugin-configuration, client-injection-configuration, web-service-plugin-configuration, edi-plugin-configuration | /admin/plugin-configs/event-notifier | K _core configuration adapters and all offered kinds; each concrete adapter has focused guidance, not a generic /admin/plugin-configs/% fallback | Pass | B0 |
-| F19 | Source complete | /config/trust/open-enrollment-windows | open-enrollment-windows, benefit-policy-configuration | /config/default-policy | P trust benefit/policy editors and open-enrollment-windows; enrollment date/launch validation | Pass | B0 |
-| F20 | Source complete | /config/sitespecific/bao/premium-files | bao-premium-files, bao-member-thresholds, bao-employer-rates, bao-cobra-rates, bao-dp-rates, bao-provider-premium-rates, bao-distance-cache, bao-cobra-triggers, bao-immediate-eligibility | /config/sitespecific/bao/premium-rates | P config/sitespecific/bao dated rates, rate sources, distance cache, premium-files and cobra-triggers; config/trust/sitespecific/bao/thresholds.tsx; employer immediate eligibility; S corresponding BAO consumers | Pass | B0 |
+| F19 | Source complete | /policies/example/benefits | benefit-policy-configuration | /config/policies-other | P trust benefit/policy editors; policy assignment, date validation and benefit consumers | Pass | B0 |
 | F21 | Source complete | /workers/example/delete | worker-deletion, worker-directory | /workers/add | P workers directory/create and worker-delete.tsx; worker creation and deletion API gates/constraints | Pass | B0 |
 | F22 | Source complete | /workers/example/relations | worker-relationships, worker-identity, contact-information | /workers/example/email | Worker name/ID/contact/date/status editors; relationship editor and shared validation, relationship direction and date consumers | Pass | B0 |
 | F23 | Source complete | /hours/example/edit | employment-hours, worker-time-off-sick | /workers/example/benefits/history | P worker employment and hour editors; hour storage and downstream coverage/ledger invalidation | Pass | B0 |
@@ -79,7 +75,7 @@ Evidence abbreviations:
 | F29 | Source complete | /employers/example/missing-cardchecks | organizing-completeness, worker-political-profile | /workers/example/political | P employer-missing-cardchecks.tsx, organizing and political views; definition/population and sensitive export controls | Pass | B0 |
 | F30 | Source complete | /employers/example/ledger/payment_methods | employer-payment-methods, employer-gateway-customer, ledger-accounts | /workers/example/ledger/payment-methods | P employers/payment-methods.tsx, customer.tsx, accounts; gateway attach/default/remove APIs | Pass | B0 |
 | F31 | Source complete | /employer-contacts/example/employers | organization-contact-links, contact-information, worker-linked-user | /employers/example/contacts | Employer/provider contact membership, name/contact and user editors; membership removal versus shared contact edits | Pass | B0 |
-| F33 | Source complete | /trust/provider-edi | provider-edi, provider-records, bao-premium-files | /trust/providers | P trust/provider-edi-dashboard.tsx and provider record tabs; K trust/provider-edi scope and wizard generation/delivery | Pass | B0 |
+| F33 | Source complete | /trust/provider-edi | provider-edi, provider-records | /trust/providers | P trust/provider-edi-dashboard.tsx and provider record tabs; K trust/provider-edi scope and wizard generation/delivery | Pass | B0 |
 | F34 | Source complete | /dispatch/job/example/run/batch | dispatch-run, dispatch-jobs, worker-dispatch-preferences, t631-dispatch-interviews, dispatch-configuration, eligibility-plugin-configuration | /workers/example/dispatch/status | P dispatch/job-run-batch.tsx, job-run.tsx and worker preference tabs; dispatch policy/acceptance and notification consumers | Pass | B0 |
 | F35 | Source complete | /edls/sheet/example/manage | edls-scheduling, edls-worker-extensions, edls-configuration | /workers/example/edls | P edls/sheet-manage.tsx and assignment/snapshot views; S EDLS status and response consumers; site-specific migration/fetch pages | Pass | B0 |
 | F36 | Source complete | /events/example/scan-checkin | event-scan-checkin, event-management | /events/example/roster | P event-scan-checkin.tsx, event registration/roster/edit/delete; scan-checkin API and QR payload handling | Pass | B0 |
@@ -87,10 +83,10 @@ Evidence abbreviations:
 | F38 | Source complete | /contract/example/articles/edit | contracts-articles | /contractual/example | P contracts and contract article/section editors, outlines and Full Text assembly | Pass | B0 |
 | F39 | Source complete | /sitespecific/btu/worker-import | btu-worker-import, btu-reference-maintenance, btu-cardcheck-import, btu-signature-import, btu-cardcheck-scraper, btu-building-rep-import, btu-dues-import | /sitespecific/btu/dues-allocation | P sitespecific/btu launcher and maintenance pages; W six BTU imports and their engine classes; worker absence termination and financial posting verified separately | Pass | B0 |
 | F40 | Source complete | /sitespecific/gbhet/pension/payout-calculator | pension-calculation, pension-configuration | /sitespecific/gbhet/pension/plan-years | P sitespecific/gbhet pension calculator, annual summaries, plan and table editors; batch SLA/shares computation confirmation and pension consumers | Pass | B0 |
-| F41 | Source complete | /reports/contact-export | contact-export, reports-and-exports, identity-anomaly-reports, ledger-integrity-report, dc-net-grant-report, dc-upload-review-report, edls-spacing-report, edls-population-report, election-only-one-report, conflicting-coverage-report, gbhet-legal-report, employer-user-report, btu-invalid-cardcheck-report | /reports/workers | P reports.tsx, report-type.tsx, contact-export.tsx; W every report implementation; S modules/wizards.ts manifest uses plugin.id as type name | Pass | B0 |
+| F41 | Source complete | /reports/contact-export | contact-export, reports-and-exports, identity-anomaly-reports, ledger-integrity-report, edls-spacing-report, edls-population-report, election-only-one-report, conflicting-coverage-report, gbhet-legal-report, employer-user-report, btu-invalid-cardcheck-report | /reports/workers | P reports.tsx, report-type.tsx, contact-export.tsx; W retained report implementations; S modules/wizards.ts manifest uses plugin.id as type name | Pass | B0 |
 | F42 | Source complete | /config/options/example/import; /config/options/worker-relation-type/list | dropdown-options, worker-relationship-election-options, configuration-navigation, entity-files-configuration, entity-notes-configuration, contact-field-configuration | /config/catalogs/example | P config/catalogs.tsx, options-import.tsx, entity-files.tsx, entity-notes.tsx; option import preview/apply plans and context-specific file contracts; worker election relationship choices | Pass | B0 |
 | F43 | Source complete; permissions reused | /admin/users/masquerade | masquerade, users-roles-policies, admin-user-permissions, session-flood-administration, auth-provisioning-settings, linked-user-settings | /admin/users/permissions | P config/masquerade.tsx, auth-settings.tsx, config/users editors; request effective-user handling and auth role reconciliation | Pass | B0 |
-| F44 | Source complete | /admin/denorm/example | denorm-maintenance, system-status-logs, environment-timezone, record-metadata-maintenance, restart-reload, background-work-monitoring, administrative-file-browser, s1-migration-monitoring | /admin/metadata/backfill | P admin/denorm-detail.tsx, restart.tsx, metadata-backfill.tsx, wmb scan/ebs/file-browser; environment/timezone readers and actual asynchronous maintenance consumers | Pass | B0 |
+| F44 | Source complete | /admin/denorm/example | denorm-maintenance, system-status-logs, environment-timezone, record-metadata-maintenance, restart-reload, background-work-monitoring, administrative-file-browser | /admin/metadata/backfill | P admin/denorm-detail.tsx, restart.tsx, metadata-backfill.tsx, wmb scan/ebs/file-browser; environment/timezone readers and actual asynchronous maintenance consumers | Pass | B0 |
 | F45 | Source complete | /config/sftp/client/example/test | sftp-destinations, incoming-web-services, outgoing-web-services | /admin/ws/clients/example/test | P config/sftp/client-test.tsx, config/ws/client-test.tsx; admin/wc overview/cache/stats; network request, upload, and expiration effects | Pass | B0 |
 | F46 | Source complete | /cron-jobs/example/run | cron-jobs, business-calendars | /config/business-calendars/example/test | P cron-job-run.tsx and calendar settings/exception/test views; manual-run consumers and calendar precedence | Pass | B0 |
 | F47 | Source complete; defaults retained | /config/ledger/settings | ledger-authorization-settings, message-provider-configuration, ledger-payment-types, email-message-defaults, postal-message-defaults | /config/ledger/payment-types | P config/ledger/settings.tsx, payment-type editors, config/email.tsx and config/postal.tsx; payment authorization validation and historical consent boundary | Pass | B0 |
@@ -123,13 +119,6 @@ Evidence abbreviations:
 - Report-specific guidance is at verified `/reports/<plugin.id>` launch hosts,
   not `/wizards/<invented-type>`. BTU imports likewise use their six real
   launcher paths; the opaque runner gets only resumability/processing guidance.
-- Current DP worker billing has Paid, Partially paid, and Unpaid. The original
-  audit's “five labels” is not used to invent additional statuses.
-- An ECHP confirmation records ECHP hours; it does not collect a payment on that
-  page. Later charge consumers are separate. Premium-file generation, in
-  contrast, posts offsetting payment entries and is not merely an export.
-- COBRA lifecycle content was already shipped. Its entry and behavior are
-  unchanged; the added setup entry covers finding/creating/editing cases only.
 - Worker Communications Compliance describes recorded communication evidence,
   not a universal delivery-consent test. Existing stable guidance is retained.
 - Staff bulk access is not implied by staff status: actual bulk policy and
@@ -151,15 +140,15 @@ database has no local help. Their local content and deployment-specific
 procedures were unavailable and are not certified. Built-ins add alongside local
 guidance; they do not replace it.
 
-Existing Benefits Summary, worker communications compliance, user permissions,
-message defaults, Trust Providers, payment help, and COBRA lifecycle files and
+Existing worker communications compliance, user permissions,
+message defaults, Trust Providers, and payment-help files and
 IDs remain unchanged.
 
 ## Verification record
 
 - Pure registry/matcher/sanitization tests: see
-  `tests/help/workflow-coverage.test.ts`, plus existing benefit-summary,
-  worker-comms, COBRA, and payment-help tests. Content contracts cover
+  `tests/help/workflow-coverage.test.ts`, plus existing
+  worker-comms and payment-help tests. Content contracts cover
   high-consequence distinctions without snapshots of all prose.
 - Source/API contract checks use the actual help registry, matcher, sanitizer,
   and help routes with a **test-only** authorization/storage harness. These do
@@ -172,8 +161,8 @@ IDs remain unchanged.
 
 ### Observed results, 2026-10-20
 
-- `npm test -- tests/help tests/sitespecific/worker-benefits-summary-help.test.ts tests/comm/worker-comms-help.test.ts tests/sitespecific/bao-cobra-help-routes.test.ts tests/ledger/payment-help.test.ts`:
-  **6 files, 104 tests passed**. This includes the new 47-row inventory checks,
+- Original reconciliation's selected help checks:
+  **6 files, 104 tests passed**. This historical result includes the original cross-domain inventory checks,
   scoped route expansion, pattern-host validation, semantic HTML/sanitization,
   safety distinctions, and authenticated-handler read harness.
 - Registry contains **158 built-ins**, including the 12 pre-existing entries.

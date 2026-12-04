@@ -3,7 +3,7 @@ import type { CronJobContext, CronJobResult } from "../types";
 import { executeChargePlugins, TriggerType } from "../../../ledger/charge";
 
 /**
- * Runs every charge plugin registered for the CRON trigger (e.g. the COBRA
+ * Runs every charge plugin registered for the CRON trigger (e.g. a recurring
  * monthly premium plugin). Each such plugin is responsible for its own
  * idempotency — this job just gives them a scheduled heartbeat.
  *
@@ -15,7 +15,7 @@ registerCronPlugin({
     id: "ledger-charge-cron",
     name: "Ledger Scheduled Charges",
     description:
-      "Runs all ledger charge plugins that bill on a schedule (CRON trigger), such as COBRA monthly premiums.",
+      "Runs all ledger charge plugins that bill on a schedule (CRON trigger), such as recurring monthly premiums.",
     requiredComponent: "ledger",
     singleton: true,
   },

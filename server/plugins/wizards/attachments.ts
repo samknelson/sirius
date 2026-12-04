@@ -2,7 +2,7 @@ import { insertFileSchema, type File } from "@shared/schema";
 import { storage } from "../../storage";
 import { fileSystemService } from "../../services/files";
 import { logger } from "../../logger";
-import { getWizardMutationRefusal } from "./mutation-policy";
+import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 import {
   expandDirectoryTemplate,
   isExtensionAllowed,

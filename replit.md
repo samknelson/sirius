@@ -311,10 +311,9 @@ landing on a deployment branch is what causes the recurring merge conflicts.
   `docs/alternate-tax-ids.md` for normalization, placeholder rules and the
   existing validation/IDs-editor correction workflow.
 
--   **S1→S2 migration / loader-operations gotchas live in `docs/GOTCHAS.md`**
-    (election bundle-name trap, cumulative rate display, end-of-run reject
-    gates, ECS image pinning, …). Read it before running or debugging
-    migration loaders.
+-   **Migration and loader-operation gotchas live with the owning component.**
+    Read its operational documentation before running or debugging its loaders.
+    General development workflow reminders live in `docs/GOTCHAS.md`.
 -   **Facility Contact Sync**: Renaming a facility must go through `storage.facilities.updateContactName` to keep the facility and its associated contact in sync.
 -   **Wizard Access Control**: While `/wizards/:id` only requires authentication, the API endpoints enforce granular authorization.
 -   **T631 Facility Sync**: The `sitespecific-t631-facility-fetch` cron job is disabled by default and gated by the `sitespecific.t631.client` component. It only syncs `name` and `sirius_id` and does not delete local-only rows or write arbitrary `data` jsonb.

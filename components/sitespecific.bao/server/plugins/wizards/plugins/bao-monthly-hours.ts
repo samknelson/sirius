@@ -1,5 +1,5 @@
 import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
-import { baoMonthlyMutationPolicy } from "../../../wizard-policy";
+import { baoMonthlyMutationPolicy } from "../../../storage/wizard-policy";
 import { PROCESS_PROTOCOL } from "../../../../shared/wizard-process-lifecycle";
 import type {
   WizardPlugin,

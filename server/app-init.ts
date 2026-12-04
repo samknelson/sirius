@@ -10,7 +10,7 @@ import "./services/request-effective-date";
 import "./help/system";
 import "./services/entity-notes/extensions";
 import "./plugins/wizards/enrollment/worker-refusal";
-import "./modules/ledger/payment-extensions";
+import "./storage/ledger/payment-extensions";
 import "./services/record-go";
 import "./services/trust-relationships";
 import "./services/participant-worker-facts";
@@ -572,10 +572,6 @@ export async function bootstrapApp(
   // directly from their own write paths, so registering the full
   // registerChargePluginListeners() would double-charge them.
   registerWmbChargePluginListener();
-
-  // COBRA election-saved fast path: bill (or reverse) a worker's COBRA
-  // premiums immediately when a COBRA election is saved, instead of waiting
-  // for the nightly COBRA billing cron. Idempotent alongside the cron.
 
   // Register cron plugins (kind + adapter + self-registering plugin imports)
   initializeCronPluginSystem();

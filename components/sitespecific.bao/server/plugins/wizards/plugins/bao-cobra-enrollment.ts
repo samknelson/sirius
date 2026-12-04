@@ -573,6 +573,12 @@ const reviewStep: WizardStepHandler = {
 export const baoCobraEnrollmentPlugin: WizardPlugin = {
   id: WIZARD_TYPE,
   isEnrollment: true,
+  getRecordIdentityError(wizard) {
+    const data = wizard.data as Record<string, unknown> | null;
+    if (data?.coveredPersonWorkerId && data.coveredPersonWorkerId !== data.workerId) {
+      return "Enrollment worker identity does not match its authorized scope";
+    }
+  },
   name: "COBRA Election",
   description:
     "Elect COBRA continuation coverage on an open COBRA case: choose which lost coverage to continue (medical, dental, or both), who is covered, see the live monthly premium from the rate table, and sign. Posting records the election on the case (status moves to Pending First Payment) and creates the matching trust election.",

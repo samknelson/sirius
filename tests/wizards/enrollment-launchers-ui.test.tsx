@@ -8,7 +8,9 @@ const state = vi.hoisted(() => ({
   staff: false, access: true, checking: false, accessError: false,
   navigate: vi.fn(), create: vi.fn(async () => ({ id: "new-draft" })),
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ hasPermission: () => state.staff }) }));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ hasPermission: () => state.staff, hasComponent: () => false }),
+}));
 vi.mock("@/hooks/use-access-check", () => ({
   useAccessCheck: () => ({ canAccess: state.access, isLoading: state.checking, isError: state.accessError }),
 }));
@@ -27,14 +29,8 @@ vi.mock("@/lib/queryClient", () => ({
 vi.mock("@/components/trust/ElectionFormDialog", () => ({
   ElectionFormDialog: () => <div data-testid="manual-election-dialog" />,
 }));
-vi.mock("@/components/wizards/WizardLauncher", () => ({
-  WizardLauncher: ({ entityId, type }: any) => <button data-testid="cobra-launcher"
-    data-entity={entityId} data-type={type}>Elect COBRA Coverage</button>,
-}));
-
 import ElectionsCurrentPage from "@/pages/workers/elections-current";
 import ElectionsListPage from "@/pages/workers/elections-list";
-import WorkerCobraPage from "@/pages/worker-sitespecific-bao-cobra";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -65,27 +61,6 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
-describe("COBRA's existing worker launcher", () => {
-  async function renderCobra({ elected = false, deadline = "2099-01-01", closed = false, fails = false } = {}) {
-    client.setDefaultOptions({ queries: { retry: false, queryFn: async () => {
-      if (fails) throw new Error("Case lookup failed");
-      return { cases: [{ case: { id: "case", statusClosed: closed, lastDayToElectYmd: deadline,
-        electionMadeYmd: elected ? "2026-01-01" : null }, asOfYmd: "2026-11-01", coverage: [], payment: null }] };
-    } } });
-    await render(WorkerCobraPage);
-  }
-  it("keeps the worker entity and COBRA type on an electable case", async () => {
-    await renderCobra();
-    expect(button("cobra-launcher")?.dataset.entity).toBe("own-worker");
-    expect(button("cobra-launcher")?.dataset.type).toBe("bao_cobra_enrollment");
-  });
-  it.each([{ elected: true }, { deadline: "2000-01-01" }, { closed: true }, { fails: true }])(
-    "does not offer unverified or unavailable cases: %j", async options => {
-      await renderCobra(options);
-      expect(button("cobra-launcher")).toBeNull();
-    },
-  );
-});
 afterEach(async () => {
   settle?.();
   await act(async () => root.unmount());
@@ -102,7 +77,7 @@ async function render(Page: React.ComponentType) {
 describe.each([["Current", ElectionsCurrentPage], ["List", ElectionsListPage]] as const)("%s election self-service", (_name, Page) => {
   it("shows all guided actions to workers without staff controls and sends explicit worker scope", async () => {
     await render(Page);
-    for (const id of ["button-enrollment-wizard", "button-open-enrollment-wizard", "button-life-event-wizard"]) {
+    for (const id of ["button-enrollment-wizard", "button-life-event-wizard"]) {
       expect(button(id)?.disabled).toBe(false);
     }
     expect(button("button-create-election")).toBeNull();
@@ -126,7 +101,6 @@ describe.each([["Current", ElectionsCurrentPage], ["List", ElectionsListPage]] a
     error = true;
     await render(Page);
     expect(button("button-enrollment-wizard")?.disabled).toBe(true);
-    expect(button("button-open-enrollment-wizard")?.disabled).toBe(true);
     expect(button("button-life-event-wizard")?.disabled).toBe(true);
     expect(container.textContent).toContain("Availability could not be checked");
     expect(state.create).not.toHaveBeenCalled();
@@ -149,7 +123,7 @@ describe.each([["Current", ElectionsCurrentPage], ["List", ElectionsListPage]] a
   it("never enables launch before an eligibility answer arrives", async () => {
     pending = true;
     await render(Page);
-    for (const id of ["button-enrollment-wizard", "button-open-enrollment-wizard", "button-life-event-wizard"]) {
+    for (const id of ["button-enrollment-wizard", "button-life-event-wizard"]) {
       expect(button(id)?.disabled).toBe(true);
     }
     expect(container.textContent).toContain("Checking availability");

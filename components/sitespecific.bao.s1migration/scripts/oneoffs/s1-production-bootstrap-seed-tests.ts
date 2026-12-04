@@ -28,6 +28,8 @@ import {
   initializeCronPluginSystem,
 } from "../../../../server/plugins/system/cron";
 
+import { migrationScriptPath } from "../s1-migration/lib/paths";
+
 const KEEP_DB = process.argv.includes("--keep-db");
 const baseUrl = getEnvironmentVariable("DATABASE_URL");
 if (!baseUrl) {
@@ -44,12 +46,12 @@ const throwawayUrl = (() => {
 const adminClient = () => new pg.Client({ connectionString: baseUrl });
 const testClient = () => new pg.Client({ connectionString: throwawayUrl });
 
-const BOOTSTRAP = "scripts/s1-migration/bootstrap-target.ts";
-const COMPONENTS = "scripts/s1-migration/enable-production-components.ts";
-const CRON_LOCKOUT = "scripts/s1-migration/lockout-bootstrap-crons.ts";
-const BAO_BASELINE = "scripts/s1-migration/seed-bao-production-baseline.ts";
-const SEED_TRUST = "scripts/s1-migration/seed-trust-config.ts";
-const SEED_POLICY_BENEFITS = "scripts/s1-migration/seed-policy-benefits.ts";
+const BOOTSTRAP = migrationScriptPath("bootstrap-target.ts");
+const COMPONENTS = migrationScriptPath("enable-production-components.ts");
+const CRON_LOCKOUT = migrationScriptPath("lockout-bootstrap-crons.ts");
+const BAO_BASELINE = migrationScriptPath("seed-bao-production-baseline.ts");
+const SEED_TRUST = migrationScriptPath("seed-trust-config.ts");
+const SEED_POLICY_BENEFITS = migrationScriptPath("seed-policy-benefits.ts");
 
 interface RunResult {
   status: number | null;
@@ -460,12 +462,12 @@ async function main() {
 
       console.log("\n== source-copy guard ==");
       const guardedFiles = [
-        "scripts/s1-migration/bootstrap-target.ts",
-        "scripts/s1-migration/enable-production-components.ts",
-        "scripts/s1-migration/lockout-bootstrap-crons.ts",
-        "scripts/s1-migration/seed-bao-production-baseline.ts",
-        "scripts/s1-migration/seed-policy-benefits.ts",
-        "scripts/s1-migration/lib/production-baseline.ts",
+        migrationScriptPath("bootstrap-target.ts"),
+        migrationScriptPath("enable-production-components.ts"),
+        migrationScriptPath("lockout-bootstrap-crons.ts"),
+        migrationScriptPath("seed-bao-production-baseline.ts"),
+        migrationScriptPath("seed-policy-benefits.ts"),
+        migrationScriptPath("lib/production-baseline.ts"),
       ];
       const guardedText = guardedFiles.map((file) => readFileSync(file, "utf8")).join("\n");
       check("production baseline contains no UUID literals", !/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i.test(guardedText));

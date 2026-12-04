@@ -12,12 +12,13 @@
  *   - double consumption blocked (UPLOAD_ALREADY_CONSUMED surfaces as failure)
  *   - paymentSimpleAllocation suppressed for upload-source payments
  *
- * Run: npx tsx scripts/oneoffs/smoke-bao-withholding-allocation.ts
+ * Run: npx tsx components/sitespecific.bao/scripts/legacy-oneoffs/smoke-bao-withholding-allocation.ts
  */
 
 // Import order matters: initialize the storage module graph the same way the
 // app boots, BEFORE importing the plugins (avoids a circular-init crash).
 import { storage } from "../../../../server/storage/database";
+import type { ChargePluginConfig } from "@shared/schema";
 import {
   UPLOAD_ALREADY_CONSUMED,
   type BaoWithholdingAllocation,
@@ -25,7 +26,7 @@ import {
 import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-er-report-to-ee-allocation";
 import { getChargePlugin } from "../../../../server/plugins/ledger/charge/registry";
 import { TriggerType, type PaymentSavedContext, type LedgerTransaction } from "../../../../server/plugins/ledger/charge/types";
-import { validatePaymentSave as validateBaoUploadSource } from "../../../../server/modules/ledger/payment-extensions";
+import { validatePaymentSave as validateBaoUploadSource } from "../../../../server/storage/ledger/payment-extensions";
 import { alterHooks } from "@shared/alter";
 import { registerPayments } from "../../server/payments";
 
@@ -180,7 +181,11 @@ seedUpload("wiz-jan", 1, [["w1", "10.00"], ["w2", "20.00"]]); // total 30.00
 seedUpload("wiz-feb", 2, [["w1", "15.50"]]); // total 15.50
 
 const plugin = getChargePlugin("bao-er-report-to-ee-allocation")!;
-const config = { id: "cfg-1", account: ACCOUNT };
+const config: ChargePluginConfig = {
+  id: "cfg-1", account: ACCOUNT, pluginId: "bao-er-report-to-ee-allocation",
+  name: "Fictional withholding allocation", enabled: true,
+  scope: "global", employerId: null, settings: {},
+};
 
 function paymentContext(overrides: Partial<PaymentSavedContext>): PaymentSavedContext {
   return {
@@ -304,7 +309,7 @@ async function main() {
   // cfg-1 sorts before cfg-2, so cfg-1 stays canonical; executing with the
   // duplicate must create nothing and leave existing entries untouched.
   pluginConfigEnvs = [makeConfigEnv("cfg-1", "global", ACCOUNT), makeConfigEnv("cfg-2", "global", ACCOUNT)];
-  const dupConfig = { id: "cfg-2", account: ACCOUNT, settings: {} };
+  const dupConfig = { ...config, id: "cfg-2" };
   const dupResult = await plugin.execute(paymentContext({}), dupConfig);
   check("duplicate config execute is a no-op", dupResult.success && dupResult.transactions.length === 0, dupResult);
   check("duplicate config leaves canonical entries intact", entries.length === 2, entries);
@@ -324,10 +329,7 @@ async function main() {
   // emitted payload. The payload's `details` must survive that path or the
   // second run sees "no marker" and reverses the just-created entries.
   const { executeChargePlugins } = await import("../../../../server/plugins/ledger/charge/executor");
-  const listenerPayload = {
-    trigger: TriggerType.PAYMENT_SAVED,
-    ...paymentContext({}),
-  };
+  const listenerPayload = paymentContext({});
   const execResult = await executeChargePlugins(listenerPayload as any, {
     onlyPluginIds: ["bao-er-report-to-ee-allocation"],
   });
@@ -381,7 +383,7 @@ async function main() {
   // before removing the payment row.
   await applyTransactions(result); // persist pay-2's entries first
   check("entries exist before delete", entries.filter((e) => e.referenceId === "pay-2").length === 2);
-  const { preparePaymentDeletion: cleanupUploadSourcePaymentArtifacts } = await import("../../../../server/modules/ledger/payment-extensions");
+  const { preparePaymentDeletion: cleanupUploadSourcePaymentArtifacts } = await import("../../../../server/storage/ledger/payment-extensions");
   await cleanupUploadSourcePaymentArtifacts("pay-2", { baoUploadSource: { wizardIds: ["wiz-jan"] } });
   check("delete removes all worker entries", entries.length === 0, entries);
   check(
@@ -398,8 +400,8 @@ async function main() {
   // batch route performs before deleting the underlying payment.
   await (storage as any).baoWithholdingAllocations.consume(["wiz-jan"], "pay-1");
   entries.push(
-    { id: "e-b1", referenceType: "payment", referenceId: "pay-1", chargePlugin: "bao-er-report-to-ee-allocation", chargePluginKey: "cfg-1:pay-1:wiz-jan:w-1", chargePluginConfigId: "cfg-1", eaId: "ea-w1", amount: "-10.00" },
-    { id: "e-b2", referenceType: "payment", referenceId: "pay-1", chargePlugin: "bao-er-report-to-ee-allocation", chargePluginKey: "cfg-1:pay-1:wiz-jan:w-2", chargePluginConfigId: "cfg-1", eaId: "ea-w2", amount: "-20.00" },
+    { id: "e-b1", referenceType: "payment", referenceId: "pay-1", chargePlugin: "bao-er-report-to-ee-allocation", chargePluginKey: "cfg-1:pay-1:wiz-jan:w-1", chargePluginConfigId: "cfg-1", eaId: "ea-w1", amount: "-10.00", data: null },
+    { id: "e-b2", referenceType: "payment", referenceId: "pay-1", chargePlugin: "bao-er-report-to-ee-allocation", chargePluginKey: "cfg-1:pay-1:wiz-jan:w-2", chargePluginConfigId: "cfg-1", eaId: "ea-w2", amount: "-20.00", data: null },
   );
   await cleanupUploadSourcePaymentArtifacts("pay-1", { baoUploadSource: { wizardIds: ["wiz-jan"] } });
   check("batch delete removes all worker entries", entries.length === 0, entries);
@@ -414,7 +416,7 @@ async function main() {
   const simplePlugin = getChargePlugin("payment-simple-allocation")!;
   const simpleResult = await simplePlugin.execute(
     paymentContext({ paymentId: "pay-3", details: { baoUploadSource: { wizardIds: ["wiz-feb"] } } }),
-    { id: "cfg-simple", account: ACCOUNT, settings: {} },
+    { ...config, id: "cfg-simple", pluginId: "payment-simple-allocation" },
   );
   check(
     "simple allocation creates no entry for upload-source payment",

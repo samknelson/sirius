@@ -32,6 +32,7 @@ import { sql } from "drizzle-orm";
 import { storage } from "../../../../server/storage/database";
 import { ensureStagingSchema, upsertRecords, ensureRawLedgerTable, upsertRawLedger } from "../s1-migration/lib/staging";
 import { ensureIdMap, getMappings, putMapping } from "../s1-migration/lib/idmap";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 
 // Fake S1 nids — far above any real/synthetic nid range.
 const N = {
@@ -71,7 +72,7 @@ function check(name: string, cond: boolean, extra?: unknown) {
 }
 
 function runLoader(script: string, args: string[]): { status: number; report: Record<string, any> } {
-  const res = spawnSync("npx", ["tsx", `scripts/s1-migration/${script}`, ...args], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath(script), ...args], {
     encoding: "utf8",
     timeout: 240_000,
     maxBuffer: 64 * 1024 * 1024,

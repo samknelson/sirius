@@ -18,7 +18,7 @@ function initialFormData(step: WizardStepManifest, data?: Record<string, unknown
 }
 
 /** Enrollment-only schema submission through Next; unopted forms keep Save. */
-export function EnrollmentSubmitOnNextStep({ wizardId, wizardType, step, data }: {
+export function EnrollmentSubmitOnNextStep({ wizardId, step, data }: {
   wizardId: string; wizardType: string; step: WizardStepManifest; data?: any;
 }) {
   const [formData, setFormData] = useState<Record<string, unknown>>(
@@ -34,15 +34,11 @@ export function EnrollmentSubmitOnNextStep({ wizardId, wizardType, step, data }:
       if (!ready) throw new Error("Complete the required fields before continuing.");
       await apiRequest("POST", `/api/wizards/${wizardId}/dispatch/${step.id}/submit`, { input: formData });
       await queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}`] });
-      if (wizardType === "bao_cobra_enrollment" && step.id === "coverage") {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}/dispatch/covered_people/data`] }),
-          queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}/dispatch/review/data`] }),
-        ]);
-      }
-      if (wizardType === "life_event_enrollment" && step.id === "event_type") {
-        await queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}/dispatch/dependents/data`] });
-      }
+      // Any saved choice can affect another step's server-derived data.
+      const prefix = `/api/wizards/${wizardId}/dispatch/`;
+      await queryClient.invalidateQueries({
+        predicate: query => typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith(prefix),
+      });
     },
   });
   const isDate = step.id === "effective_date";

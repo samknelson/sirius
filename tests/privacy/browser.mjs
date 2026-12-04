@@ -9,17 +9,22 @@ import { startPrivacyFixture } from "./fixture.ts";
 import { personalDisplaysPlugin, transformPersonalDisplays } from "../../scripts/build/personal-displays.ts";
 import { getSystemHelp } from "../../server/help/system/index.ts";
 import { likePatternMatches } from "../../server/help/path-match.ts";
-import { registerCaseLedgerFixture, verifyCaseLedgerScreens } from "./case-ledger-browser.mjs";
+import { registerLedgerFixture, verifyLedgerScreens } from "./ledger-browser.mjs";
+import { until, untilAttribute, toggle } from "./browser-helpers.mjs";
+import { alterHooks } from "../../shared/alter/index.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 console.log("Starting fictional screen masking browser fixture");
 const executablePath = ["/repl/tools/bin/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
 assert.ok(executablePath, "Chromium is required for this fictional browser fixture.");
 const fixture = await startPrivacyFixture();
-const caseLedgerRequests = registerCaseLedgerFixture(fixture.app);
+const ledgerRequests = registerLedgerFixture(fixture.app);
 const saved = [];
 const contact = { id: "contact-fixture", given: "Morgan", family: "Lancaster", displayName: "Morgan Lancaster",
   title: "", middle: "", generational: "", credentials: "" };
+if (!alterHooks.isClosed()) {
+  alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+}
 const builtIn = getSystemHelp("system:mask-mode");
 const local = { id: "local-fixture", paths: ["/config/components"], summary: "Local administrator procedure.", details: "<p>Local content unchanged.</p>" };
 fixture.app.get("/api/contacts/contact-fixture", (_req, res) => res.json(contact));
@@ -41,7 +46,7 @@ const vite = await createServer({
       // Normal auth/policy is NOT bypassed in the app. Only this isolated,
       // fictional fixture avoids requiring the full application's auth shell.
       return { code: `const tabs = () => ({ tabs: [], getActiveRoot: () => undefined });
-        export const useBaoCobraCaseTabAccess = tabs;
+        export const useTabAccess = tabs;
         export const useLedgerAccountTabAccess = tabs;`, map: null };
     },
   }, {
@@ -54,12 +59,11 @@ const vite = await createServer({
   }, react()],
   resolve: { alias: { "@": path.join(root, "client/src"), "@shared": path.join(root, "shared") } },
   appType: "custom", server: { middlewareMode: true, hmr: false,
-    watch: { ignored: ["**/.local/**", "**/artifacts/**", "**/generated-artifacts/**"] } },
+    watch: { ignored: ["**/.local/**", "**/artifacts/**", "**/generated-artifacts/**", "**/scratch/**"] } },
 });
 console.log("Isolated Vite fixture ready");
 for (const route of ["/screen", "/config/components", "/config/helps", "/config/components/near-miss",
-  "/cobra/cases", "/cobra/cases/:id", "/bao/cases", "/bao/cases/:id",
-  "/ledger/accounts/:id/participants", "/ledger/accounts/:id/transactions", "/shared-cases", "/shared-transactions"]) {
+  "/ledger/accounts/:id/participants", "/ledger/accounts/:id/transactions", "/shared-transactions"]) {
   fixture.app.get(route, async (_req, res) => res.type("html").send(await vite.transformIndexHtml(route,
     readFileSync(path.join(root, "tests/privacy/browser.html"), "utf8"))));
 }
@@ -67,15 +71,8 @@ fixture.app.use(vite.middlewares);
 let browser;
 const errors = [];
 const text = (page, selector) => page.$eval(selector, el => el.textContent);
-async function until(page, selector, expected) {
-  await page.waitForFunction((selector, expected) => document.querySelector(selector)?.textContent === expected,
-    { timeout: 15000 }, selector, expected);
-}
-async function untilAttribute(page, selector, name, expected) {
-  await page.waitForFunction((selector, name, expected) => document.querySelector(selector)?.getAttribute(name) === expected,
-    { timeout: 15000 }, selector, name, expected);
-}
 async function assertMaskControl(page, { label, icon, color, tooltip }) {
+  await page.bringToFront();
   const selector = '[data-testid="button-mask-mode"]';
   const attributes = await page.$eval(selector, (el, { icon, color }) => ({
     label: el.getAttribute("aria-label"),
@@ -92,24 +89,15 @@ async function assertMaskControl(page, { label, icon, color, tooltip }) {
   await page.mouse.move(0, 0);
   await new Promise(resolve => setTimeout(resolve, 100));
   await page.hover(selector);
+  // Focus also exercises the accessible tooltip path without depending on a
+  // pointer-enter timer left over from the preceding confirmation/disabled state.
+  await page.focus(selector);
   await page.waitForFunction(expected => [...document.querySelectorAll('[role="tooltip"]')]
     .some(el => el.textContent === expected), { timeout: 5000 }, tooltip);
   await page.keyboard.press("Escape");
 }
-async function toggle(page) {
-  await page.bringToFront();
-  // A closing Radix portal can remain over the header during its exit animation.
-  await page.waitForFunction(() => getComputedStyle(document.body).pointerEvents !== "none" &&
-    !document.querySelector('[role="dialog"]') &&
-    !document.querySelector('[data-testid="button-mask-mode"]')?.disabled);
-  const wasOn = (await page.$eval('[data-testid="button-mask-mode"]', el => el.getAttribute("aria-pressed"))) === "true";
-  console.log("Toggling screen preference");
-  page.once("dialog", dialog => dialog.accept());
-  await page.click('[data-testid="button-mask-mode"]');
-  await untilAttribute(page, '[data-testid="button-mask-mode"]', "aria-label", wasOn ? "Mask Mode OFF" : "Mask Mode ON — screen only");
-}
 try {
-  browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  browser = await puppeteer.launch({ executablePath, headless: true, pipe: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   console.log("Browser launched");
   const page = await browser.newPage();
   page.on("pageerror", error => errors.push(error.message));
@@ -216,7 +204,7 @@ try {
   assert.match(await page.$eval("body", el => el.innerText), /Local administrator procedure/);
   await page.goto(`${fixture.origin}/config/components/near-miss`, { waitUntil: "networkidle0" });
   assert.equal(await page.$('[data-testid="help-summary-system:mask-mode"]'), null);
-  await verifyCaseLedgerScreens({ page, fixture, toggle, until, requests: caseLedgerRequests });
+  await verifyLedgerScreens({ page, fixture, toggle, until, requests: ledgerRequests });
   await page.goto(`${fixture.origin}/config/components/near-miss`, { waitUntil: "networkidle0" });
 
   const restricted = await browser.newPage();
@@ -256,6 +244,6 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  await fixture.close();
   await Promise.race([vite.close(), new Promise(resolve => setTimeout(resolve, 5000))]);
+  await fixture.close();
 }

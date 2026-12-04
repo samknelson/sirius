@@ -25,13 +25,13 @@ export const organizationRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:entity-related-work",
-    paths: [...entityRoots.map(root => `${root}/cases`), "/workers/%/grievances", "/employers/%/grievances"],
-    summary: "Find cases or grievances linked to this record and open the underlying workflow to review ownership, evidence, deadlines, and decisions.",
+    paths: ["/workers/%/grievances", "/employers/%/grievances"],
+    summary: "Find grievances linked to this record and open the underlying workflow to review ownership, evidence, deadlines, and decisions.",
     details: `
-      <h3>Purpose</h3><p>Use the related-work tab to locate the actual case or grievance rather than maintaining its outcome in an unrelated note.</p>
-      <h3>Before you start</h3><p>The entity tab, linked workflow, and required components have separate access checks. BAO cases and grievances are different workflows.</p>
-      <h3>How to use this page</h3><ol><li>Confirm the current entity.</li><li>Review the linked records and their dates or statuses.</li><li>Open the relevant case or grievance to inspect evidence and authorized actions.</li></ol>
-      <h3>Limitations and common problems</h3><p>An empty list can mean no linked work or unavailable scope, not that no dispute exists elsewhere. Creating a second case does not resume an existing one. Use the destination's appeal or grievance guidance before consequential actions.</p>`,
+      <h3>Purpose</h3><p>Use the related-work tab to locate the actual grievance rather than maintaining its outcome in an unrelated note.</p>
+      <h3>Before you start</h3><p>The entity tab, linked workflow, and required components have separate access checks.</p>
+      <h3>How to use this page</h3><ol><li>Confirm the current entity.</li><li>Review the linked records and their dates or statuses.</li><li>Open the relevant grievance to inspect evidence and authorized actions.</li></ol>
+      <h3>Limitations and common problems</h3><p>An empty list can mean no linked work or unavailable scope, not that no dispute exists elsewhere. Use the destination's grievance guidance before consequential actions.</p>`,
   },
   {
     id: "system:entity-record-history",

@@ -4,7 +4,7 @@ import type { WizardPlugin } from "./types";
 import { wizardPluginRegistry } from "./registry";
 import { storage } from "../../storage";
 import { enrollmentIdentityError, isEnrollmentWizard } from "./enrollment/identity";
-import { getWizardMutationRefusal } from "./mutation-policy";
+import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 
 /**
  * Maps a wizard plugin's `entityType` to the "*.mine" access policy that
@@ -47,7 +47,7 @@ export async function checkWizardRecordAccess(
       return { ok: false, status: 403, message: "Access denied" };
     }
   }
-  const identityError = enrollmentIdentityError(wizard);
+  const identityError = enrollmentIdentityError(wizard) ?? plugin.getRecordIdentityError?.(wizard);
   if (identityError) return { ok: false, status: 403, message: identityError };
   if (isEnrollmentWizard(wizard.type) && !wizard.entityId) {
     return await check("staff")

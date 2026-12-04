@@ -3,6 +3,16 @@ name: Browser verification transport
 description: Reliable browser transport and isolation of verification identities.
 ---
 
+Distinguish completed browser assertions from a normally exited verification run.
+
+**Why:** A workspace restart can interrupt cleanup after the success message,
+and temporary logs/screenshots disappear across that restart. The observed
+assertions remain evidence, but do not prove that shutdown completed.
+
+**How to apply:** Report partial evidence accurately; verify normal exit when
+cleanup is in question, and never promise that disposable outputs survived
+without checking their current location.
+
 Prefer Puppeteer's pipe transport when browser launch stalls while discovering
 a debugging endpoint. Resolve an available browser from PATH rather than
 searching the Nix store.
@@ -47,3 +57,14 @@ This falsely makes a working application link look broken.
 
 **How to apply:** Let the router unmount the page on navigation before checking
 the destination. Keep fixture responses and harness code out of application source.
+
+Inspect handled query errors when a browser fixture stays at its authentication
+loading screen; a clean browser `pageerror` list is not sufficient.
+
+**Why:** The query layer captures validation failures in an incomplete synthetic
+sign-in response without raising an uncaught page exception. Increasing selector
+timeouts cannot fix that state.
+
+**How to apply:** Match the current response contract with complete fictional
+identity data, and collect the rendered loading/error state before retrying.
+Never relax application authentication validation to make a fixture pass.

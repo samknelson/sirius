@@ -6,7 +6,7 @@
 - [Entity metadata eligibility](entity-metadata-eligibility.md) — record history is for directly maintained records; central policy rejects process families at writes, reads, registry, and cleanup.
 - [Employer compliance gating](employer-compliance-gating.md) — /employers/compliance is staff+ledger gated, never bulk.edit (bulk.edit is unsatisfiable: no staff.bulk perm, bulk component often off).
 - [Employer route registration order](employer-route-registration-order.md) — new literal /api/employers/<word> routes must live in routes.ts before its /:id, else captured as :id → 404.
-- [Wizard framework](wizard-framework.md) — bulk BAO launch belongs under Workers; integration lessons cover registration, read-only flags, launch/run sequencing and navigation.
+- [Wizard framework](wizard-framework.md) — integration lessons cover registration, read-only flags, launch/run sequencing and navigation.
 - [Wizard choice defaults](wizard-form-step-enum-schema.md) — use `oneOf` titles for readable choices and `constAsDefaults: skipOneOf` to avoid silently selecting the first required option.
 - Plugin configuration — [subsidiary ownership](plugin-config-subsidiary-ownership.md) self-heals component state; [legacy backfill](plugin-configs-backfill-boot-time.md) belongs at boot; [generic search](charge-config-generic-search-ordering.md) must restore legacy ordering and scope.
 - [worker_hours upsert constraint](worker-hours-upsert-constraint.md) — upsertWorkerHours ON CONFLICT needs a UNIQUE constraint that can be absent from dev+prod even when schema.ts declares it; fix dev DB then re-Publish.
@@ -187,3 +187,4 @@
 - [BAO-branch notes](bao-branch-notes.md) — index of notes merged from bao-stg (S1 migration, BAO benefits, COBRA/DC, payments, templates); read before editing BAO code.
 - [Long merge copies location](long-merge-workspace-location.md) — keep multi-session merge clones/worktrees in ignored scratch/, never /tmp; a restart wiped one.
 - [Legacy account backfills](legacy-account-backfill.md) — owner approved universal scalar-account adoption, not client/plugin allowlists or a new migration registry.
+- [Recovery source isolation](recovery-source-isolation.md) — automatic checkpoints may contain partial work; preserve the full tree and verify released source before preparing a recovery.

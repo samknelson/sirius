@@ -20,6 +20,7 @@
  * Run: npx tsx scripts/oneoffs/s1-t3-shared-email-smoke.ts
  */
 import { spawnSync } from "child_process";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -83,7 +84,7 @@ function runLoader(allowMultiOwners = false): { status: number | null; out: stri
   const resultPath = path.join(os.tmpdir(), `s1-shared-email-smoke-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
   const args = [
     "tsx",
-    "scripts/s1-migration/load-contacts-workers.ts",
+    migrationScriptPath("load-contacts-workers.ts"),
     "--allow-rejects",
     allowed.join(","),
     "--allow-findings",

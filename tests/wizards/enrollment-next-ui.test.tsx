@@ -15,12 +15,10 @@ vi.mock("@/lib/queryClient", async importOriginal => ({
 vi.mock("@/plugins/wizards/registry", async () => {
   const { BenefitsStep } = await import("@/components/wizards/framework/enrollment/BenefitsStep");
   const { SignatureStep } = await import("@/components/wizards/framework/enrollment/SignatureStep");
-  const { CobraCoveredPeopleStep } = await import("@/plugins/wizards/bao_cobra_enrollment/CobraCoveredPeopleStep");
   const { LifeEventDependentsStep } = await import("@/plugins/wizards/life_event_enrollment/LifeEventDependentsStep");
   return { wizardComponentRegistry: { resolve: (name: string) => {
     if (name.endsWith("BenefitsStep")) return BenefitsStep;
     if (name.endsWith("SignatureStep")) return SignatureStep;
-    if (name.endsWith("CobraCoveredPeopleStep")) return CobraCoveredPeopleStep;
     if (name.endsWith("LifeEventDependentsStep")) return LifeEventDependentsStep;
     return () => null;
   } } };
@@ -168,15 +166,15 @@ describe("enrollment Next submits the live draft before navigation", () => {
   });
 
   it("hydrates and saves generic opted-in schema choices through Next", async () => {
-    const cobraCoverage: WizardStepManifest = {
+    const schemaChoices: WizardStepManifest = {
       id: "coverage", name: "Coverage", kind: "form", state: "completed", submitOnNext: true,
       schema: { type: "object", properties: {
         coverageChoice: { type: "string", oneOf: [{ const: "medical", title: "Medical only" }] },
       }, required: ["coverageChoice"] },
     };
-    await render(cobraCoverage, {}, "cobra-empty-choice", "bao_cobra_enrollment");
+    await render(schemaChoices, {}, "empty-choice", "fixture_enrollment");
     expect(next().disabled).toBe(true);
-    await render(cobraCoverage, { coverageChoice: "medical" }, "cobra-wizard", "bao_cobra_enrollment");
+    await render(schemaChoices, { coverageChoice: "medical" }, "schema-choice", "fixture_enrollment");
     expect(next().disabled).toBe(false);
     expect(container.textContent).toContain("Medical only");
     expect(container.textContent).not.toContain("Save");
@@ -184,6 +182,14 @@ describe("enrollment Next submits the live draft before navigation", () => {
     expect(request.mock.calls[0][1]).toContain("/coverage/submit");
     expect(request.mock.calls[0][2]).toEqual({ input: { coverageChoice: "medical" } });
     expect(request.mock.calls[1][1]).toContain("/navigate");
+    const invalidateStepData = vi.mocked(queryClient.invalidateQueries).mock.calls
+      .map(([filters]) => filters).find(filters => typeof filters?.predicate === "function")?.predicate!;
+    expect(invalidateStepData).toBeTypeOf("function");
+    for (const step of ["coverage", "details", "review"]) {
+      expect(invalidateStepData({ queryKey: [`/api/wizards/schema-choice/dispatch/${step}/data`] } as any)).toBe(true);
+    }
+    expect(invalidateStepData({ queryKey: ["/api/wizards/schema-choice-other/dispatch/review/data"] } as any)).toBe(false);
+    expect(invalidateStepData({ queryKey: ["/api/workers/example"] } as any)).toBe(false);
     request.mockClear();
 
     const eventType: WizardStepManifest = {
@@ -201,29 +207,6 @@ describe("enrollment Next submits the live draft before navigation", () => {
     await click(next());
     expect(request.mock.calls[0][1]).toContain("/event_type/submit");
     expect(request.mock.calls[0][2]).toEqual({ input: { eventType: "divorce" } });
-  });
-
-  it("saves COBRA covered people through Next and does not trust missing data as an empty list", async () => {
-    const step = custom("covered_people", "bao_cobra_enrollment:CobraCoveredPeopleStep");
-    await render(step, {
-      workerName: "Fictional Subscriber", isSubscriberCase: true, selectedRelationIds: [],
-    }, "cobra-missing-people", "bao_cobra_enrollment");
-    expect(next().disabled).toBe(true);
-    queryClient.setQueryData(["/api/wizards/cobra-people/dispatch/covered_people/data"], {
-      records: [{ relationId: "relation-1", name: "Fictional Dependent", relationTypeName: "Spouse" }],
-      pricing: { coveredLives: 1, tier: "1", lines: [], monthlyTotal: null },
-    });
-    await render(step, {
-      workerName: "Fictional Subscriber", isSubscriberCase: true, selectedRelationIds: [],
-    }, "cobra-people", "bao_cobra_enrollment");
-    expect(next().disabled).toBe(false);
-    await click(button("checkbox-dependent-relation-1"));
-    expect(container.querySelector('[data-testid="text-pending-covered-people-price"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="button-save-covered-people"]')).toBeNull();
-    await click(next());
-    expect(request.mock.calls[0][1]).toContain("/covered_people/submit");
-    expect(request.mock.calls[0][2]).toEqual({ input: { relationIds: ["relation-1"] } });
-    expect(request.mock.calls[1][1]).toContain("/navigate");
   });
 
   it("validates gender specification and persists Life Event gender drafts on Next", async () => {
@@ -306,7 +289,7 @@ describe("enrollment Next submits the live draft before navigation", () => {
     ]);
   });
 
-  it("can use the default immediately and keeps Open Enrollment's fixed date read-only", async () => {
+  it("can use the default immediately and keeps a declared fixed date read-only", async () => {
     await render(dateStep);
     expect(next().disabled).toBe(false);
     const fixed = { ...dateStep, schema: { ...dateStep.schema, properties: {

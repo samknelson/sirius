@@ -15,6 +15,9 @@ export const contributions: ComponentBrowserContributions = {
   slots: [{ slot: "policy-benefits.rate-inputs", component: "sitespecific.bao",
     section: lazy(() => import("./components/sitespecific/bao/PolicyContributionRatesCard").then(m => ({ default: m.PolicyContributionRatesCard }))),
   }, {
+    slot: "worker.enrollment.actions", component: "sitespecific.bao",
+    section: lazy(() => import("./OpenEnrollmentAction")),
+  }, {
     slot: "trust-exemption.source", component: "sitespecific.bao",
     section: lazy(() => import("./ExemptionSource")),
   }, {
@@ -56,6 +59,11 @@ export const contributions: ComponentBrowserContributions = {
       "bao-worker-coverage:BaoWorkerCoverage": lazy(() => import("./plugins/dashboard/bao-worker-coverage/BaoWorkerCoverage").then(m => ({ default: m.BaoWorkerCoverage }))),
     },
     wizardSteps: {
+      "open_enrollment_enrollment:BenefitsStep": lazy(() => import("./plugins/wizards/open_enrollment_enrollment/BenefitsStep").then(m => ({ default: m.BenefitsStep }))),
+      "open_enrollment_enrollment:DependentsStep": lazy(() => import("./plugins/wizards/open_enrollment_enrollment/DependentsStep").then(m => ({ default: m.DependentsStep }))),
+      "open_enrollment_enrollment:EmployerPolicyStep": lazy(() => import("./plugins/wizards/open_enrollment_enrollment/EmployerPolicyStep").then(m => ({ default: m.EmployerPolicyStep }))),
+      "open_enrollment_enrollment:ReviewPostStep": lazy(() => import("./plugins/wizards/open_enrollment_enrollment/ReviewPostStep").then(m => ({ default: m.ReviewPostStep }))),
+      "open_enrollment_enrollment:SignatureStep": lazy(() => import("./plugins/wizards/open_enrollment_enrollment/SignatureStep").then(m => ({ default: m.SignatureStep }))),
       "bao_care_incentives:CareConfigure": lazy(() => import("./plugins/wizards/bao_care_incentives/CareConfigure").then(m => ({ default: m.CareConfigure }))),
       "bao_care_incentives:CareResults": lazy(() => import("./plugins/wizards/bao_care_incentives/CareResults").then(m => ({ default: m.CareResults }))),
       "bao_care_incentives:CareReview": lazy(() => import("./plugins/wizards/bao_care_incentives/CareReview").then(m => ({ default: m.CareReview }))),

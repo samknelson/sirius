@@ -26,6 +26,7 @@
  * Run: npx tsx scripts/oneoffs/s1-sync-employers-smoke.ts
  */
 import { spawnSync } from "child_process";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
@@ -59,7 +60,7 @@ function check(name: string, cond: boolean, extra?: unknown) {
 
 function runLoader(script: string, args: string[] = [], timeoutMs = 900_000): { status: number; result: any } {
   const tmp = path.join(os.tmpdir(), `s1-smoke-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
-  const res = spawnSync("npx", ["tsx", `scripts/s1-migration/${script}`, ...args], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath(script), ...args], {
     encoding: "utf8",
     timeout: timeoutMs,
     maxBuffer: 64 * 1024 * 1024,

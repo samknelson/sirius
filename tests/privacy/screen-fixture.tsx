@@ -7,7 +7,7 @@ import { HelpDisplay } from "@/components/HelpDisplay";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import HelpTextConfig from "@/pages/config/helps";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { CaseLedgerFixture } from "./case-ledger-fixture";
+import { LedgerFixture } from "./ledger-fixture";
 import "@/index.css";
 
 const worker = { id: "worker-fixture", contactName: "Morgan Lancaster", email: "morgan@gmail.com",
@@ -63,6 +63,6 @@ function Fixture() {
 }
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={qc}><TooltipProvider><MaskModeProvider>
-    {/^\/(?:cobra|bao|ledger|shared-)/.test(location.pathname) ? <CaseLedgerFixture /> : <Fixture />}
+    {/^\/(?:ledger\/|shared-transactions$)/.test(location.pathname) ? <LedgerFixture /> : <Fixture />}
   </MaskModeProvider></TooltipProvider></QueryClientProvider>,
 );

@@ -8,7 +8,7 @@ import { executeChargePlugins, TriggerType, PaymentSavedContext, LedgerNotificat
 import { logger } from "../../logger";
 import { eventBus, EventType, type PaymentSavedPayload } from "../../services/event-bus";
 import { isValidYmd, ymdToDateForPicker, dateToYmd } from "@shared/utils/date";
-import { validatePaymentSave, preparePaymentDeletion } from "./payment-extensions";
+import { validatePaymentSave, preparePaymentDeletion } from "../../storage/ledger/payment-extensions";
 import { respondWithTransactions } from "./transaction-query";
 import { onAfterCommit, runInTransaction, runOutsideTransaction } from "../../storage/transaction-context";
 import { storageLogger } from "../../logger";

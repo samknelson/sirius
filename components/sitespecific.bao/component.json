@@ -1,5 +1,6 @@
 {
   "definition": "shared/component.ts",
+  "developerChecks": "developer-checks.json",
   "shared": [
     "shared/access-policies/worker/cobra.ts",
     "shared/access-policies/worker/dp.ts",

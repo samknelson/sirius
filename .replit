@@ -124,6 +124,15 @@ SAML_ISSUER = "https://teamsters631.replit.app/"
 localPort = 5000
 externalPort = 80
 
+[[ports]]
+localPort = 5191
+externalPort = 3000
+exposeLocalhost = true
+
+[[ports]]
+localPort = 24678
+externalPort = 3001
+
 [objectStorage]
 defaultBucketID = "replit-objstore-aba3a71d-ab53-4acd-ad4f-ebe387b687ca"
 

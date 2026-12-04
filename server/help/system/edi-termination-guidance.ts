@@ -153,7 +153,7 @@ ${REASON_ITEMS}
   report under Reports, Trust. Use it to finish the cleanup before the rule is turned off.</p>
   <p>The check, the acknowledgement and the generated file never change coverage,
   relationship or employer records. They do not authorize dual coverage or change
-  elections, billing, eligibility, lifecycle events or S1. An exclusion applies only
+  elections, billing, eligibility, lifecycle events or upstream systems. An exclusion applies only
   to this wizard run.</p>
   <p>The acknowledgement names the exact list on screen and records the administrator
   and the time. A changed list, changed settings or a changed rule need a new check and

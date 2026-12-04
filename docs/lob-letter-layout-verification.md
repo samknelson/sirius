@@ -97,7 +97,7 @@ top ≥73.89 pt; bottom ≤717.29 pt). This was not mailed or submitted to Lob.
 - Application restarted successfully and displayed its sign-in screen.
 - Unauthenticated preview POST returned 401.
 - Full test run: 136 suites passed; six suites had 21 failures in EDI fixture,
-  migration/provenance, migration-timezone, and BAO case/DC expectations.
+  migration/provenance, migration-timezone, and component-owned case/document expectations.
   None of those files or behaviors were changed by this layout work.
 - The migration guard could not pass against the existing repository state:
   its default mode references a missing historical migration; comparison to

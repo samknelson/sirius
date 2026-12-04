@@ -6,5 +6,8 @@ export const component: ComponentDefinition = {
   description: "S1 → S2 migration loaders, pre-flight checks and results dashboard.",
   enabledByDefault: false,
   category: "site-specific",
-  dependsOnComponents: ["sitespecific.bao"],
+  dependsOnComponents: [
+    "sitespecific.bao", "cardcheck", "trust.benefits",
+    "trust.benefits.eligibility.exemptions", "trust.elections", "worker.relations",
+  ],
 };

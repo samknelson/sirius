@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { findSystemHelpsForPath, getAllSystemHelps, getSystemHelp } from "../../server/help/system";
+import { beforeAll, describe, expect, it } from "vitest";
+import { alterHooks } from "@shared/alter";
+import { findSystemHelpsForPath, getAllSystemHelps, getSystemHelp, systemHelpEntriesHook, type SystemHelpEntry } from "../../server/help/system";
 import { likePatternMatches } from "../../server/help/path-match";
 import { sanitizeHtml } from "../../shared/utils/html";
 import { benefitsWorkflowHelp } from "../../server/help/system/benefits-workflows";
@@ -10,7 +11,6 @@ import { workerRecordHelp } from "../../server/help/system/worker-records";
 import { organizationRecordHelp } from "../../server/help/system/organization-records";
 import { conditionalDomainHelp } from "../../server/help/system/conditional-domains";
 import { importsPensionReportsHelp } from "../../server/help/system/imports-pension-reports";
-import { baoConfigurationHelp } from "../../components/sitespecific.bao/server/help/system/bao-configuration";
 import { administrationHelp } from "../../server/help/system/administration";
 import { integrationsAppearanceHelp } from "../../server/help/system/integrations-appearance";
 import { additionalPluginKindHelp } from "../../server/help/system/additional-plugin-kinds";
@@ -19,7 +19,7 @@ import { reportTypeHelp } from "../../server/help/system/report-types";
 const authored = [
   ...benefitsWorkflowHelp, ...financeUploadHelp, ...messagingConfigurationHelp,
   ...workerRecordHelp, ...organizationRecordHelp, ...conditionalDomainHelp,
-  ...importsPensionReportsHelp, ...baoConfigurationHelp, ...administrationHelp,
+  ...importsPensionReportsHelp, ...administrationHelp,
   ...integrationsAppearanceHelp, ...additionalPluginKindHelp, ...reportTypeHelp,
 ];
 const coverage = readFileSync("docs/in-app-help-backfill-coverage.md", "utf8");
@@ -30,6 +30,24 @@ const rows = coverage.split("\n").filter(line => /^\| F\d\d \|/.test(line)).map(
 });
 const byFamily = new Map(rows.map(row => [row.family, row]));
 const idsFor = (path: string) => findSystemHelpsForPath(path).map(entry => entry.id);
+let fixtureEnabled = false;
+const dynamicHelp: SystemHelpEntry = {
+  id: "system:fixture-dynamic-help", paths: ["/fixture/help"],
+  summary: "Fictional guidance for checking changes without modifying saved help.",
+  details: "<p>Before</p>",
+};
+
+beforeAll(() => {
+  if (!alterHooks.isClosed()) {
+    alterHooks.registerSync(systemHelpEntriesHook, {
+      id: "test.dynamic-help", component: "fixture.help", priority: 10,
+      metadata: {}, description: "Offer a mutable test-only help declaration",
+      alter: entries => [...entries, dynamicHelp],
+    });
+    const enabled = (id: string) => id === "fixture.help" && fixtureEnabled;
+    alterHooks.close({ isKnown: () => true, isEnabled: enabled, isEnabledSync: enabled });
+  }
+});
 
 // Expand finite audit notation only. These braces/colon templates are never
 // registered as help patterns. Optional route parameters also cover omission.
@@ -46,7 +64,7 @@ const pluginKinds = [
 ];
 const reportPaths = reportTypeHelp.flatMap(entry => entry.paths);
 function concretePaths(template: string): string[] {
-  if (template === "/admin/oneoff/:pluginId") return ["/admin/oneoff/s1-migration", "/admin/oneoff/example"];
+  if (template === "/admin/oneoff/:pluginId") return ["/admin/oneoff/example", "/admin/oneoff/another"];
   if (template === "/config/options/:type/list") {
     return ["/config/options/example/list", "/config/options/worker-relation-type/list"];
   }
@@ -74,6 +92,19 @@ const browserPaths = [
 ].flatMap(template => concretePaths(template));
 
 describe("audited authenticated workflow help", () => {
+  it("refreshes changed sanitized details and never caches component availability", () => {
+    fixtureEnabled = true;
+    try {
+      expect(getSystemHelp(dynamicHelp.id)?.details).toBe("<p>Before</p>");
+      dynamicHelp.details = "<p>After<script>window.unsafe = true</script></p>";
+      expect(getSystemHelp(dynamicHelp.id)?.details).toBe("<p>After</p>");
+      dynamicHelp.details = null;
+      expect(getSystemHelp(dynamicHelp.id)?.details).toBeNull();
+    } finally {
+      fixtureEnabled = false;
+    }
+    expect(getSystemHelp(dynamicHelp.id)).toBeUndefined();
+  });
   it("documents dependent birthday checks on enrollment help without changing local entries or unrelated routes", () => {
     for (const id of ["system:enrollment-next", "system:enrollment-review"]) {
       const help = getSystemHelp(id)!;
@@ -106,7 +137,7 @@ describe("audited authenticated workflow help", () => {
       "/wizards/example",
       "/workers/example/elections/list",
       "/workers/example/elections/current",
-      "/cobra/cases/example",
+      "/workers/example/benefits/current",
     ]) {
       expect(idsFor(path)).not.toContain(enrollmentHelp.id);
     }
@@ -154,27 +185,14 @@ describe("audited authenticated workflow help", () => {
     }
     expect(sanitizeHtml(help.details!, "rich-document")).toBe(help.details);
   });
-  it("documents BAO ownership, prerequisites, controls, and limits for Open Enrollment windows", () => {
-    const help = getSystemHelp("system:open-enrollment-windows")!;
-    expect(help.paths).toEqual(["/config/trust/open-enrollment-windows"]);
-    for (const text of [
-      "BAO", "Trust Elections", "Trust Benefits", "Plan year", "Opens on",
-      "Closes on", "Notes", "Open now", "Closed", "January 1",
-      "posted", "COBRA",
-    ]) {
-      expect(help.details).toContain(text);
-    }
-    expect(idsFor("/config/trust/open-enrollment-windows")).toContain(help.id);
-    expect(idsFor("/config/trust/open-enrollment-windows/extra")).not.toContain(help.id);
-    expect(idsFor("/trust/enrollment-queue")).not.toContain(help.id);
-    expect(sanitizeHtml(help.details!, "rich-document")).toBe(help.details);
-  });
-  it("accounts for 47 missing families, with 45 backfill families and separate shipped payment ownership", () => {
+  it("accounts for the retained core inventory and separate shipped payment ownership", () => {
+    // Original audit numbers remain stable when a family moves to its owner.
+    const outsideCore = new Set(["F03", "F04", "F05", "F06", "F07", "F10", "F20", "F32"]);
     const expected = Array.from({ length: 48 }, (_, i) => `F${String(i + 1).padStart(2, "0")}`)
-      .filter(id => id !== "F32");
+      .filter(id => !outsideCore.has(id));
     expect(rows.map(row => row.family)).toEqual(expected);
-    expect(new Set(rows.map(row => row.family)).size).toBe(47);
-    expect(rows.filter(row => row.status.startsWith("Source complete"))).toHaveLength(45);
+    expect(new Set(rows.map(row => row.family)).size).toBe(40);
+    expect(rows.filter(row => row.status.startsWith("Source complete"))).toHaveLength(38);
     for (const id of ["F08", "F09"]) expect(byFamily.get(id)?.status).toMatch(/^Separate owner/);
     for (const row of rows) expect(row.browser).toBe("B0");
   });
@@ -205,7 +223,7 @@ describe("audited authenticated workflow help", () => {
         checked++;
       }
     }
-    expect(checked).toBeGreaterThan(350);
+    expect(checked).toBeGreaterThan(rows.length * 5);
   });
 
   it("registers all authored IDs exactly once, records them in the inventory, and preserves HTML sections", () => {
@@ -279,9 +297,6 @@ describe("audited authenticated workflow help", () => {
     expect(details("benefits-scan")).toMatch(/Run Test Scan/);
     expect(details("benefits-scan")).toMatch(/Run Live Scan/);
     expect(details("benefits-scan")).toMatch(/delet/i);
-    expect(details("event-center-hours-purchase")).toMatch(/records.*hours/i);
-    expect(details("event-center-hours-purchase")).toMatch(/does not.*(?:collect|charg)/i);
-    expect(details("bao-premium-files")).toMatch(/offsetting.*entries/i);
     expect(details("btu-worker-import")).toContain("Terminate workers not present in this file");
     expect(details("btu-dues-import")).toMatch(/creates payment and ledger records/i);
     expect(details("worker-ratings")).toMatch(/0.*4/);
@@ -297,7 +312,6 @@ describe("audited authenticated workflow help", () => {
     expect(help.paths).toEqual(["/wizards/%"]);
     expect(help.details).toBe(sanitizeHtml(help.details!, "rich-document"));
     expect(help.details).toMatch(/All nine membership carriers support generation/);
-    expect(help.details).toContain("13226164");
     expect(help.details).toMatch(/Ordinary employer changes do not restart dates/);
     expect(help.details).toMatch(/Nothing is\s+chosen by hand/);
     expect(help.details).toMatch(/Acknowledge exclusion list/);

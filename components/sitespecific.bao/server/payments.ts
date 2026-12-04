@@ -3,7 +3,7 @@ import { storage } from "../../../server/storage";
 import {
   paymentBeforeDeleteHook, paymentSimpleAllocationAllowedHook, paymentValidateSaveHook,
   type PaymentSaveContext,
-} from "../../../server/modules/ledger/payment-extensions";
+} from "../../../server/storage/ledger/payment-extensions";
 
 async function validateUploadSource({ details, amount, primaryEa, existingPaymentId }: PaymentSaveContext): Promise<string | null> {
   const raw = details?.baoUploadSource;

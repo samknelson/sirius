@@ -10,7 +10,7 @@ import { createUnifiedOptionsStorage } from "../storage/unified-options.js";
 import { validateAgainstSchema } from "../utils/json-schema-validator";
 import { deleteWizardWithAttachments, listWizardAttachments } from "../plugins/wizards/attachments";
 import { isEnrollmentWizard } from "../plugins/wizards/enrollment/identity";
-import { getWizardMutationRefusal } from "../plugins/wizards/mutation-policy";
+import { getWizardMutationRefusal } from "../storage/wizard-mutation-policy";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -166,7 +166,7 @@ export function registerWizardRoutes(
           }
         } else {
           // When filtering by an entity-typed framework wizard type, scope by
-          // that plugin's declared entity policy (e.g. worker.cobra); other
+          // that plugin's declared entity policy; other
           // listings keep the legacy employer.mine check.
           const listPlugin =
             typeof type === "string" ? wizardPluginRegistry.get(type) : undefined;

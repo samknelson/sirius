@@ -22,6 +22,7 @@
  * Run: npx tsx scripts/oneoffs/s1-t27-users-smoke.ts
  */
 import { spawnSync } from "child_process";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 import { db, pool as pgPool } from "../../../../server/storage/db";
 import { sql } from "drizzle-orm";
 import { storage } from "../../../../server/storage/database";
@@ -81,7 +82,7 @@ function runLoader(): { status: number | null; out: string } {
     "npx",
     [
       "tsx",
-      "scripts/s1-migration/load-users.ts",
+      migrationScriptPath("load-users.ts"),
       "--allow-rejects",
       // dev synthetic staging carries its own trap rejects; the smoke only
       // asserts on its seeded uids.
@@ -210,7 +211,7 @@ async function main() {
   const preRoles = await db.execute(sql`SELECT count(*)::int AS n FROM roles`);
   const r0 = spawnSync(
     "npx",
-    ["tsx", "scripts/s1-migration/load-users.ts", "--dry-run", "--allow-rejects", "missing_mail,invalid_mail,duplicate_user_email"],
+    ["tsx", migrationScriptPath("load-users.ts"), "--dry-run", "--allow-rejects", "missing_mail,invalid_mail,duplicate_user_email"],
     { encoding: "utf8", timeout: 600_000 },
   );
   check("dry-run exits 0", r0.status === 0, r0.status);

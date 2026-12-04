@@ -6,6 +6,14 @@ import { baoConfigurationHelp } from "./help/system/bao-configuration";
 import { baoExemptionsHelp } from "./help/system/bao-exemptions";
 import { baoNotesHelp } from "./help/system/bao-notes";
 import { baoPaymentAllocationHelp } from "./help/system/bao-payment-allocation";
+import { baoOpenEnrollmentHelp, baoOpenEnrollmentWindowsHelp } from "./help/system/bao-open-enrollment";
+import { workerBenefitsSummaryHelp } from "./help/system/worker-benefits-summary";
+import { baoBenefitsWorkflowHelp } from "./help/system/bao-benefits-workflows";
+import { baoReportHelp } from "./help/system/bao-reports";
+import { baoEntityCasesHelp } from "./help/system/bao-entity-cases";
+import { baoMaskModeHelp } from "./help/system/bao-mask-mode";
+import { baoMonthlyHoursHelp } from "./help/system/bao-monthly-hours";
+import { baoHistoricalEmployerUploadsHelp } from "./help/system/bao-historical-employer-uploads";
 import { tabEntityPolicyHook } from "@shared/tab-visibility";
 import { registerNotes } from "./notes";
 import { registerEnrollment } from "./enrollment";
@@ -41,7 +49,13 @@ export function register(): void {
     id: "sitespecific.bao.system-help", component: "sitespecific.bao",
     priority: 10, metadata: {},
     description: "Offer BAO built-in guidance while the component is enabled",
-    alter: entries => [...entries, baoCareIncentivesHelp, baoCobraHelp, ...baoConfigurationHelp, baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp],
+    alter: entries => [
+      ...entries, baoCareIncentivesHelp, baoCobraHelp, ...baoConfigurationHelp,
+      baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp, baoOpenEnrollmentHelp,
+      baoOpenEnrollmentWindowsHelp, workerBenefitsSummaryHelp, ...baoBenefitsWorkflowHelp,
+      ...baoReportHelp, baoEntityCasesHelp, baoMaskModeHelp,
+      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp,
+    ],
   });
 }
 export { registerRoutes } from "./routes";

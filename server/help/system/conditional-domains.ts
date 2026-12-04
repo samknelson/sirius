@@ -4,13 +4,13 @@ import { ediTerminationGuidance } from "./edi-termination-guidance";
 export const conditionalDomainHelp: SystemHelpEntry[] = [
   {
     id: "system:provider-records",
-    paths: ["/trust/provider/%", "/trust/provider/%/edit", "/trust/provider/%/contacts", "/trust/provider/%/premium-files"],
-    summary: "Review provider identity, contacts, and available premium files without treating provider membership as proof of worker coverage or file delivery.",
+    paths: ["/trust/provider/%", "/trust/provider/%/edit", "/trust/provider/%/contacts"],
+    summary: "Review provider identity and related contacts without treating provider membership as proof of worker coverage.",
     details: `
-      <h3>Purpose</h3><p>Maintain a provider record and inspect related contacts and premium files.</p>
-      <h3>Before you start</h3><p>Provider features and the relevant tab access are required. Scoped provider access does not grant staff editing or EDI administration. Premium Files depends on BAO.</p>
-      <h3>How to use this page</h3><ol><li>Confirm the provider and inspect its identifiers.</li><li>Review linked contacts and their separate organization associations.</li><li>For premium files, verify the period and file scope before downloading sensitive coverage information.</li></ol>
-      <h3>Limitations and common problems</h3><p>A provider contact, benefit definition, and generated file are separate records. An available file does not establish external receipt or each worker's current eligibility. Missing files can reflect period or configuration rather than no coverage.</p>`,
+      <h3>Purpose</h3><p>Maintain a provider record and inspect related contacts.</p>
+      <h3>Before you start</h3><p>Provider features and the relevant tab access are required. Scoped provider access does not grant staff editing or EDI administration.</p>
+      <h3>How to use this page</h3><ol><li>Confirm the provider and inspect its identifiers.</li><li>Review linked contacts and their separate organization associations.</li></ol>
+      <h3>Limitations and common problems</h3><p>A provider contact and benefit definition are separate records. Maintaining a provider does not establish a worker's current eligibility.</p>`,
   },
   {
     id: "system:provider-edi",

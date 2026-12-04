@@ -25,10 +25,12 @@ import {
   getRawProcessEnv,
 } from "../../../../server/config/env-registry";
 
+import { migrationScriptPath } from "../s1-migration/lib/paths";
+
 const KEEP_DB = process.argv.includes("--keep-db");
-const BOOTSTRAP = "scripts/s1-migration/bootstrap-target.ts";
-const SEED_TRUST = "scripts/s1-migration/seed-trust-config.ts";
-const LOAD_OPTIONS = "scripts/s1-migration/load-options.ts";
+const BOOTSTRAP = migrationScriptPath("bootstrap-target.ts");
+const SEED_TRUST = migrationScriptPath("seed-trust-config.ts");
+const LOAD_OPTIONS = migrationScriptPath("load-options.ts");
 const ADMIN_EMAIL = "mmcdermott@cgtconsultinginc.com";
 const LOCK_KEY = 727001;
 

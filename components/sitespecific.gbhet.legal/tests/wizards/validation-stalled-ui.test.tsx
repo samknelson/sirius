@@ -25,7 +25,7 @@ import { GbhetValidate } from "../../client/src/components/wizards/framework/Gbh
 describe("Validate step abandoned-run recovery", () => {
   let container: HTMLDivElement;
   let root: Root;
-  const render = () => root.render(<GbhetValidate wizardId="synthetic" wizardType="bao_monthly_hours" step={{ id: "validate" } as any} />);
+  const render = () => root.render(<GbhetValidate wizardId="synthetic" wizardType="gbhet_legal_workers_monthly" step={{ id: "validate" } as any} />);
 
   beforeEach(() => {
     vi.useFakeTimers();

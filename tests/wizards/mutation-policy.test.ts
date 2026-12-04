@@ -19,7 +19,7 @@ vi.mock("../../server/plugins/wizards/registry", () => ({
 import { db, pool } from "../../server/storage/db";
 import { getClient, runInTransaction } from "../../server/storage/transaction-context";
 import { createWizardStorage } from "../../server/storage/wizards";
-import { getWizardMutationRefusal } from "../../server/plugins/wizards/mutation-policy";
+import { getWizardMutationRefusal } from "../../server/storage/wizard-mutation-policy";
 
 const schema = `wizard_policy_${randomUUID().replaceAll("-", "")}`;
 const store = createWizardStorage(); // Deliberately unwrapped: no public audit or metadata writes.

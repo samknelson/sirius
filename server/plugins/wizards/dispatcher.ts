@@ -21,7 +21,7 @@ import { randomUUID } from "node:crypto";
 import { startValidationRun, validationProgressWriter } from "./validation-run";
 import { withWizardValidationWrite } from "../../storage/wizard-validation-lock";
 import { startProcessRun } from "./process-run";
-import { getWizardMutationRefusal } from "./mutation-policy";
+import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 
 type AuthMiddleware = (
   req: Request,

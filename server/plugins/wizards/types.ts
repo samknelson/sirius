@@ -232,7 +232,7 @@ export interface WizardPlugin extends BasePluginMetadata {
    * `entityType` (see `ENTITY_MINE_POLICY` in `entity-access.ts`). The
    * policy is checked with the wizard's entityId; admins always pass. Use
    * this for self-service wizards whose access rule is richer than a plain
-   * "mine" check (e.g. COBRA's "staff OR own record, open case required").
+   * "mine" check (e.g. staff OR own record in an allowed lifecycle state).
    */
   entityAccessPolicy?: string;
   category?: string;
@@ -242,6 +242,13 @@ export interface WizardPlugin extends BasePluginMetadata {
   isMonthly?: boolean;
   /** Guided worker enrollment; the shared identity and staff-only draft rules apply. */
   isEnrollment?: boolean;
+  /**
+   * Pure, synchronous validation of a persisted record's plugin-owned identity.
+   * Runs after component and shared identity checks, before any role bypass or
+   * read/write access. Return an error to refuse access; undefined continues
+   * through the ordinary authorization checks. Must not perform writes.
+   */
+  getRecordIdentityError?: (wizard: Wizard) => string | undefined;
   /**
    * Feed field definitions for feed-backed wizards, surfaced by
    * `/api/wizard-types/:type/fields` and consumed by the benefits step UI.
@@ -284,7 +291,7 @@ export interface WizardPlugin extends BasePluginMetadata {
   ) => Promise<WizardUpdateResult> | WizardUpdateResult;
   /** Restrict top-level PATCH fields for plugins with server-owned lifecycle. */
   allowedRecordUpdates?: string[];
-  mutationPolicy?: import("./mutation-policy").WizardMutationPolicy;
+  mutationPolicy?: import("../../storage/wizard-mutation-policy").WizardMutationPolicy;
   /** Leased, non-repeatable processing with a plugin-owned persisted protocol identifier. */
   managedProcess?: { stepId: string; protocol: string };
   /** Compare the loaded data snapshot when admitting writes and avoid public response caching. */

@@ -1,0 +1,20 @@
+{
+  "provenanceColumns": {
+    "sitespecific_bao_cases.created_at": "RETIRE — Retire BAO Case Timestamps",
+    "sitespecific_bao_case_documents.created_at": "RETIRE — Retire BAO Case Timestamps",
+    "sitespecific_bao_case_comms.created_at": "RETIRE — Retire BAO Case Timestamps",
+    "sitespecific_bao_dc_cases.created_at": "RETIRE — Retire BAO DC Timestamps",
+    "sitespecific_bao_dc_case_months.created_at": "RETIRE — Retire BAO DC Timestamps",
+    "sitespecific_bao_dc_denial_letters.created_at": "RETIRE — Retire BAO DC Timestamps",
+    "sitespecific_bao_dc_documents.created_at": "RETIRE — Retire BAO DC Timestamps",
+    "sitespecific_bao_dc_events.created_at": "RETIRE — Retire BAO DC Timestamps"
+  },
+  "storageEncapsulationBaseline": {
+    "server/plugins/wizards/plugins/bao-care-incentives.ts": "Existing care-incentives wizard queries via getClient and Drizzle; move into component storage",
+    "server/services/bao-member-status-scan.ts": "Existing member-status scan queries via getClient and Drizzle; move into component storage"
+  },
+  "readOnlyFlagExemptFiles": [
+    "server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet.ts",
+    "server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser.ts"
+  ]
+}

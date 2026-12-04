@@ -33,6 +33,7 @@
  *        BENCH_N=20000 npx tsx scripts/oneoffs/s1-t20-write-bench.ts
  */
 import { spawnSync } from "node:child_process";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { db, pool as pgPool } from "../../../../server/storage/db";
 import { sql } from "drizzle-orm";
@@ -88,7 +89,7 @@ let runSeq = 0;
 function runLoader(): { code: number; seconds: number; result: LoaderEnvelope | null; tail: string } {
   const resultPath = `/tmp/t356-bench-${process.pid}-${++runSeq}.json`;
   const t0 = Date.now();
-  const res = spawnSync("npx", ["tsx", "scripts/s1-migration/load-hours.ts", "--migration-mode"], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath("load-hours.ts"), "--migration-mode"], {
     cwd: process.cwd(),
     encoding: "utf8",
     env: {

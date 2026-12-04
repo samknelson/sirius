@@ -17,7 +17,7 @@ describe("Validate browser polling with real React Query", () => {
   const result = { totalRows: 2000, validRows: 2000, invalidRows: 0, errors: [], errorSummary: {} };
   const render = () => root.render(
     <QueryClientProvider client={queryClient}>
-      <GbhetValidate wizardId="polling-fixture" wizardType="bao_monthly_hours" step={{ id: "validate" } as any} />
+      <GbhetValidate wizardId="polling-fixture" wizardType="gbhet_legal_workers_monthly" step={{ id: "validate" } as any} />
     </QueryClientProvider>,
   );
   const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });

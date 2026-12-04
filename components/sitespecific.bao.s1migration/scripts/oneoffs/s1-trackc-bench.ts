@@ -22,6 +22,8 @@ import {
   registerEnvironmentVariables,
 } from "../../../../server/config/env-registry";
 
+import { migrationScriptPath } from "../s1-migration/lib/paths";
+
 registerEnvironmentVariables([
   {
     name: "BENCH_N",
@@ -53,7 +55,7 @@ const q = async <T>(query: ReturnType<typeof sql>): Promise<T[]> =>
 
 function runLoader(script: string, args: string[]): { seconds: number; exit: number; tail: string } {
   const t0 = Date.now();
-  const res = spawnSync("npx", ["tsx", `scripts/s1-migration/${script}`, "--dry-run", ...args], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath(script), "--dry-run", ...args], {
     encoding: "utf8",
     env: { ...getRawProcessEnv(), NODE_OPTIONS: "--max-old-space-size=512" },
     maxBuffer: 64 * 1024 * 1024,

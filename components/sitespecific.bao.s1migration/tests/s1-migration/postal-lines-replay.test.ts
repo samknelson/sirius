@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
+import { migrationScriptPath } from "../../scripts/s1-migration/lib/paths";
 
 function slice(source: string, start: string, end: string) {
   const from = source.indexOf(start);
@@ -9,18 +10,18 @@ function slice(source: string, start: string, end: string) {
   if (from < 0 || to < 0) throw new Error(`Missing loader fixture boundary: ${start}`);
   return source.slice(from, to);
 }
-const sync = readFileSync("scripts/s1-migration/lib/sync.ts", "utf8");
+const sync = readFileSync(migrationScriptPath("lib/sync.ts"), "utf8");
 const classifier = slice(sync, "export function classifyRow(", "\n/**").replace("export ", "");
 
 describe("S1 previously consumed two-line address transition", () => {
   it("defers new contact consumption and keeps incomplete contacts retryable", () => {
     for (const loader of ["contacts-workers", "employers"]) {
-      const source = readFileSync(`scripts/s1-migration/load-${loader}.ts`, "utf8");
+      const source = readFileSync(migrationScriptPath(`load-${loader}.ts`), "utf8");
       const claim = slice(source, 'const winner = await putMapping("contact"', "\n        });");
       expect(claim).not.toContain("fingerprint:");
       expect(claim).not.toContain("logicVersion:");
     }
-    const people = readFileSync("scripts/s1-migration/load-contacts-workers.ts", "utf8");
+    const people = readFileSync(migrationScriptPath("load-contacts-workers.ts"), "utf8");
     const finish = slice(people, "const finishRow = () =>", "\n    if (DRY_RUN");
     for (const mapped of [false, true]) {
       for (const incomplete of [false, true]) {
@@ -35,7 +36,7 @@ describe("S1 previously consumed two-line address transition", () => {
         expect(pending).toHaveLength(incomplete ? 0 : 1);
       }
     }
-    const employer = readFileSync("scripts/s1-migration/load-employers.ts", "utf8");
+    const employer = readFileSync(migrationScriptPath("load-employers.ts"), "utf8");
     expect(employer).toMatch(/CONTACT_ADVANCE_BLOCKERS = .*"address_incomplete"/);
     expect(employer).toContain("!rejects.hasAnyIn(p.s1Id, CONTACT_ADVANCE_BLOCKERS)");
   });
@@ -43,7 +44,7 @@ describe("S1 previously consumed two-line address transition", () => {
     it.each(["fresh", "edit", "remove-line2", "blank-line2", "incomplete", "inactive", "operator-match", "operator-other", "absent"])(
       `${loader}: %s reconciles safely and a second reconciliation writes nothing`,
       async (scenario) => {
-        const source = readFileSync(`scripts/s1-migration/load-${loader}.ts`, "utf8");
+        const source = readFileSync(migrationScriptPath(`load-${loader}.ts`), "utf8");
         const base = { street: "12 Fictional St", street2: "Unit 4B", city: "Example", state: "CA", postalCode: "90001", country: "US" };
         const rows: any[] = scenario === "fresh" ? [] : [{
           ...base, id: "existing", source: scenario.startsWith("operator") ? "admin" : "import",
@@ -105,7 +106,7 @@ describe("S1 previously consumed two-line address transition", () => {
     ["contacts-workers", 3, "// address (T13) — SET reconcile:", "    finishRow();"],
     ["employers", 1, "// address (T13): co_address", "\n    if (mapped) {"],
   ] as const)("%s revisits an unchanged old fingerprint once, then skips replay", async (loader, oldVersion, start, end) => {
-    const source = readFileSync(`scripts/s1-migration/load-${loader}.ts`, "utf8");
+    const source = readFileSync(migrationScriptPath(`load-${loader}.ts`), "utf8");
     const version = Number(source.match(/const LOGIC_VERSION = (\d+)/)?.[1]);
     expect(version).toBeGreaterThan(oldVersion);
     const old = { id: "old", source: "import", isActive: true,

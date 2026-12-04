@@ -39,6 +39,7 @@
  * Run: npx tsx scripts/oneoffs/s1-reject-classes-smoke.ts
  */
 import { spawnSync } from "child_process";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 import { db, pool as pgPool } from "../../../../server/storage/db";
 import { sql } from "drizzle-orm";
 import { ensureStagingSchema, upsertRecords } from "../s1-migration/lib/staging";
@@ -72,7 +73,7 @@ function check(name: string, cond: boolean, extra?: unknown) {
 }
 
 function runLoader(script: string, args: string[] = []): { status: number; report: Record<string, any> } {
-  const res = spawnSync("npx", ["tsx", `scripts/s1-migration/${script}`, ...args], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath(script), ...args], {
     encoding: "utf8",
     timeout: 240_000,
     maxBuffer: 64 * 1024 * 1024,

@@ -30,6 +30,7 @@
  * DEV-ONLY (writes fake staged rows + S2 rows, removes them afterwards).
  */
 import { spawnSync } from "child_process";
+import { migrationScriptPath } from "../s1-migration/lib/paths";
 import { db, pool as pgPool } from "../../../../server/storage/db";
 import { sql } from "drizzle-orm";
 import { storage } from "../../../../server/storage/database";
@@ -71,7 +72,7 @@ function check(name: string, cond: boolean, extra?: unknown) {
 }
 
 function runLoader(args: string[]): { status: number; report: Record<string, any> } {
-  const res = spawnSync("npx", ["tsx", "scripts/s1-migration/load-employers.ts", ...args], {
+  const res = spawnSync("npx", ["tsx", migrationScriptPath("load-employers.ts"), ...args], {
     encoding: "utf8",
     timeout: 600_000,
     maxBuffer: 64 * 1024 * 1024,
