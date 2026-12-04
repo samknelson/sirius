@@ -301,3 +301,31 @@ mtime_ms = 1796382138896
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/4e2a5f71-7f74-44ce-9ce9-0a53da1d6f0a/bc35fafd-b104-4034-ad3c-911a53cd361c"
 storage_version_token = "1796382169956875"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "4HKD9X9PQofCABz_SPVr5"
+uri = "file://scratch/reviews/component-dependency-review-2026-12-04/REPORT.html"
+type = "html"
+title = "Component dependency review: all four questions"
+description = "Reviewed findings, file-and-line evidence, priorities, and complete declared and observed adjacency tables for 69 components."
+logical_id = "31db8c88-a714-4339-bdea-eb58996f97ab"
+content_hash = "sha256:a234722fe95d88705420d71bc6a82ec28b1dba52a2cc9cabd44fd054ce820a5e"
+size = 39136
+mtime_ms = 1796384495816
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/31db8c88-a714-4339-bdea-eb58996f97ab/db518cc8-109e-427f-85b7-32cf3da969bf"
+storage_version_token = "1796384522803049"
+content_type = "text/html"
+
+[[outputs]]
+id = "yHaefcXMQ2NIdZdUMIOwy"
+uri = "file://scratch/reviews/component-dependency-review-2026-12-04/dependency-review-evidence.zip"
+type = "unspecified"
+title = "Dependency review report, maps and evidence"
+description = "Retained Markdown and HTML report, both maps, 2,485 evidence records, extraction scripts and file checksums."
+logical_id = "0d71b343-2e92-4f39-8282-80043ff179e8"
+content_hash = "sha256:939eac384a5e68600949f01cea4c97867b9cbc6282287865f0a13b541702d3db"
+size = 75912
+mtime_ms = 1796384514840
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/0d71b343-2e92-4f39-8282-80043ff179e8/84495f87-eb10-4246-858a-7be6dc731176"
+storage_version_token = "1796384523427796"
+content_type = "application/octet-stream"
