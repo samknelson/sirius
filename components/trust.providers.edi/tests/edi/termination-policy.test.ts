@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "./fixtures/coverage-classification";
 import {
   monthEnd, monthIndex, readTerminationPolicy, terminationWindow, effectiveRunTerminationPolicy,
 } from "../../server/plugins/trust/provider-edi/termination-policy";
@@ -101,7 +102,7 @@ describe("per-person termination evidence", () => {
   });
   it("sets a conflicting last month aside and still refuses broken historical families", () => {
     const mixed = select([event("parent")], [coverage("parent"),
-      coverage("parent", 10, { id: "other", employerId: "cobra-employer", employerSiriusId: "13226164" })]);
+      coverage("parent", 10, { id: "other", employerId: "cobra-employer", employerSiriusId: "fixture-continuation" })]);
     expect(mixed.selected).toEqual([]);
     expect(mixed.excluded).toMatchObject([{ reason: "termination-conflict", rows: [{ id: "other" }, { id: "parent-10" }] }]);
     expect(() => select(undefined, undefined, both, [])).toThrow(/historical family/);

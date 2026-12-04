@@ -8,7 +8,7 @@ import { RunProgressView } from "../../client/src/components/wizards/framework/R
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe("BAO Process browser tracking", () => {
+describe("Managed process browser tracking", () => {
   let container: HTMLDivElement, root: Root;
   let status: string, heartbeat: string | undefined, offline: boolean, problem: string | null, polls: number, posts: number;
   let rowIssues: number;

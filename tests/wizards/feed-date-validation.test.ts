@@ -7,7 +7,7 @@ import { BtuDuesAllocationWizard } from '../../server/plugins/wizards/engine/typ
 class SharedDateParserHarness extends FeedWizard {
   name = 'shared-date-parser-harness';
   displayName = 'Shared date parser harness';
-  description = 'Exercises shared non-BAO date behavior';
+  description = 'Exercises shared strict date behavior';
 
   parse(value: unknown): string | null {
     return this.parseDate(value);
@@ -36,7 +36,7 @@ describe('shared feed date validation', () => {
     expect(parser.parse(value)).toBe(expected);
   });
 
-  it('keeps two-digit years unsupported outside BAO', () => {
+  it('keeps two-digit years unsupported by the shared parser', () => {
     expect(() => parser.parse('11/24/90')).toThrow(/Invalid date format/);
   });
 

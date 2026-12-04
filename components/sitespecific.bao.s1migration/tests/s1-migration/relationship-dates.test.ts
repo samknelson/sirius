@@ -3,11 +3,12 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import * as utils from "../../scripts/s1-migration/lib/loader-utils";
+import { migrationScriptPath } from "../../scripts/s1-migration/lib/paths";
 import { canonicalJson, classifyRow, combineFingerprints, contentHashOf, emptySummary } from "../../scripts/s1-migration/lib/sync";
 
 // Execute the actual loader's row/reconciliation/verification pass, with only
 // IO replaced. No CLI startup, database, source records or eligibility scans.
-const source = readFileSync("scripts/s1-migration/load-relationships.ts", "utf8");
+const source = readFileSync(migrationScriptPath("load-relationships.ts"), "utf8");
 const version = Number(source.match(/const LOGIC_VERSION = (\d+)/)![1]);
 const pass = source.slice(source.indexOf("  const stats ="), source.indexOf("  // ---- deletion sweep:"));
 const program = ts.transpileModule(`(async () => {

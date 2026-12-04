@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "./fixtures/coverage-classification";
 import { parse } from "csv-parse/sync";
 import { isEdiCobra, type SegmentCoverage } from "../../server/plugins/trust/provider-edi/coverage-segments";
 import { wmbPrimaryKeys } from "../../server/plugins/trust/provider-edi/base";
@@ -31,7 +32,7 @@ const person = {
   givenName: "Fictional", familyName: "Example", middleName: null,
   email: "example@example.invalid", birthDate: "1980-01-01", genderCode: "F",
 };
-const cobraEmployer = { id: "cobra", employerId: "cobra-uuid", employerSiriusId: "13226164" };
+const cobraEmployer = { id: "cobra", employerId: "cobra-uuid", employerSiriusId: "fixture-continuation" };
 type Run = Parameters<typeof segmentStartRow>[1];
 /**
  * Reads one batch makes, in order: the batch's coverage, benefits, covered
@@ -67,11 +68,11 @@ describe("membership EDI classification", () => {
     expect(await evidenceHashRecords(input)).toBe(evidenceHash(input));
     expect(yielded).toBe(true);
   });
-  it("uses only the two confirmed Sirius IDs", () => {
-    expect(["COBRA", "13226164"].map(isEdiCobra)).toEqual([true, true]);
+  it("uses only the contributed source criteria", () => {
+    expect(["fixture-continuation", "fixture-secondary-continuation"].map(isEdiCobra)).toEqual([true, true]);
     expect([null, undefined, "cobra", "cobra-uuid", "100"].map(isEdiCobra)).toEqual([false, false, false, false, false]);
   });
-  it.each(["COBRA", "13226164"])("never ends a benefit that continues across a %s change", employerSiriusId => {
+  it.each(["fixture-continuation", "fixture-secondary-continuation"])("never ends a benefit that continues across a %s change", employerSiriusId => {
     const rows = [row(10), row(11, { employerSiriusId }), row(12)];
     const select = (termEvent: ReturnType<typeof event>, coverage: EvidenceRow[], asOf: string) =>
       selectTerminationCandidates([termEvent], coverage, [], new Set(), asOf, policy);
@@ -102,7 +103,7 @@ describe("membership EDI classification", () => {
   it("refuses report-month conflicts for a caller that has no wizard evidence", async () => {
     const mixed = ediReadFixture([[{ id: "benefit", siriusId: "D" }], [
       row(10), { ...child(10), subscriberWorkerId: "parent" },
-      { ...child(10, { id: "conflict", employerSiriusId: "COBRA" }), subscriberWorkerId: "parent" },
+      { ...child(10, { id: "conflict", employerSiriusId: "fixture-continuation" }), subscriberWorkerId: "parent" },
     ]]);
     await expect(wmbPrimaryKeys(mixed.ctx, ["D"])).rejects.toThrow(/Correction required.*person child/);
     const families = [row(10), row(10, { id: "other-parent-wmb", workerId: "other-parent" }),
@@ -168,7 +169,7 @@ describe("exclusion cascade for conflicting coverage", () => {
     expect(family.selected).toEqual([]);
     expect(family.excluded).toMatchObject([{ reason: "termination-subscriber-excluded", rows: [{ id: "child-10" }] }]);
     expect(correctionRequired(own.excluded).message)
-      .toMatch(/Correction required.*conflicting last covered month for person parent.*WMB cobra \(employer cobra-uuid, Sirius ID 13226164, COBRA, subscriber\)/);
+      .toMatch(/Correction required.*conflicting last covered month for person parent.*WMB cobra \(employer cobra-uuid, Sirius ID fixture-continuation, COBRA, subscriber\)/);
   });
   it("binds an acknowledgement to the exact list and rule, in any order", () => {
     const entry = (workerId: string, ids: string[]): EdiCoverageEntry => ({
@@ -247,8 +248,8 @@ describe("real assembly and carrier date/qualifier fidelity", () => {
       }
     });
     it(`${plugin.id} serializes the COBRA class the database reported`, async () => {
-      const current = row(11, { employerSiriusId: "COBRA" });
-      const dep = child(11, { employerSiriusId: "COBRA" });
+      const current = row(11, { employerSiriusId: "fixture-continuation" });
+      const dep = child(11, { employerSiriusId: "fixture-continuation" });
       const fixture = ediReadFixture([
         ...memberReads(current, { restart: 10, lastBreak: 10, cobra: true }, dep),
         ...supplementalRead(plugin.id),

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { deriveCoverageSpans, type CoverageEndingEvidence } from "../../../../server/services/coverage-spans/derive";
-import type { CoverageSourceRecord } from "@shared/coverage-span";
+import { deriveCoverageSpans as derive, type CoverageEndingEvidence } from "../../../../server/services/coverage-spans/derive";
+import type { CoverageFamilyIdentity, CoverageSourceRecord } from "@shared/coverage-span";
+
+function deriveCoverageSpans(
+  workerId: string, coverage: readonly CoverageSourceRecord[],
+  families: readonly CoverageFamilyIdentity[], events: readonly CoverageEndingEvidence[],
+) {
+  return derive(workerId, coverage, families, events, {
+    cobraEmployerSiriusIds: ["fixture-continuation"],
+  });
+}
 
 const row = (month: number, extra: Partial<CoverageSourceRecord> = {}): CoverageSourceRecord => ({
   id: `w-${month}`, workerId: "worker", benefitId: "benefit", year: 2026, month,
@@ -18,7 +27,9 @@ describe("carrier-neutral coverage derivation", () => {
       .toEqual([["2026-01-01", "2026-02-01", null], ["2026-04-01", "2026-04-01", null]]);
   });
   it("separates COBRA without terminating continuing benefits", () => {
-    const result = deriveCoverageSpans("worker", [row(3), row(4, { employerSiriusId: "COBRA" })], [], [event()]);
+    const input = [row(3), row(4, { employerSiriusId: "fixture-continuation" })];
+    expect(derive("worker", input, [], [event()]).spans).toHaveLength(1);
+    const result = deriveCoverageSpans("worker", input, [], [event()]);
     expect(result.spans).toHaveLength(2);
     expect(result.spans.every(s => s.ending === null)).toBe(true);
   });
@@ -32,7 +43,7 @@ describe("carrier-neutral coverage derivation", () => {
   });
   it("retains all conflicts without poisoning later coverage or losing continuity", () => {
     const result = deriveCoverageSpans("worker", [
-      row(1), row(2), row(2, { id: "competing", employerSiriusId: "COBRA" }), row(3),
+      row(1), row(2), row(2, { id: "competing", employerSiriusId: "fixture-continuation" }), row(3),
     ], [], []);
     expect(result.issues[0].records.map(r => r.id)).toEqual(["competing", "w-2"]);
     expect(result.spans.find(s => s.startMonth === "2026-03-01"))
@@ -45,7 +56,7 @@ describe("carrier-neutral coverage derivation", () => {
     expect(deriveCoverageSpans("worker", [child], [family], []).issues[0].reason).toBe("subscriber-missing");
     const result = deriveCoverageSpans("worker", [child,
       row(2, { id: "p1", workerId: "parent" }),
-      row(2, { id: "p2", workerId: "parent", employerSiriusId: "13226164" }),
+      row(2, { id: "p2", workerId: "parent", employerSiriusId: "fixture-continuation" }),
     ], [family], []);
     expect(result.issues[0]).toMatchObject({ reason: "subscriber-excluded", relatedRecords: [{ id: "p1" }, { id: "p2" }] });
     expect(result.spans[0].usable).toBe(false);

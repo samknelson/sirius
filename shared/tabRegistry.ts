@@ -47,8 +47,8 @@ export interface TabDefinition {
   /**
    * For a parent tab, navigate to its first ACCESSIBLE child instead of its
    * own hrefTemplate. Use this when the parent's hrefTemplate points at a child
-   * that some audiences can't access (e.g. Accounting -> Accounts is gated by
-   * worker.ledger, but a worker.mine-only user should land on the ECHP child).
+   * that some audiences can't access (for example, an account page can require
+   * a permission that another available child does not).
    * Leave unset for parents whose hrefTemplate already matches their first
    * child for every audience.
    */

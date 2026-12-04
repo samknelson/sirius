@@ -1,4 +1,5 @@
 import express from "express";
+import "./fixtures/coverage-classification";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
@@ -90,7 +91,7 @@ beforeEach(() => {
   state.wizard = {
     id: "saved", type: "trust_provider_edi", currentStep: "deliver", status: "completed",
     data: {
-      config: { configId: "cfg", pluginId: "sitespecific-bao-kaiser", data: {}, sftpClientId: "destination" },
+      config: { configId: "cfg", pluginId: "sitespecific-smf-delta", data: {}, sftpClientId: "destination" },
       input: { asOfDate: "2026-10-01" },
       reportMeta: { recordCount: 1 },
       delivery: { deliveredAt: "2026-10-01", filename: "old.txt" },
@@ -138,7 +139,7 @@ describe("authorized, read-only Deliver exports", () => {
     kind: "exclusion", reason: "conflicting-coverage", workerId: "fictional-person", personLabel: "Fictional Member",
     benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
     records: ["cobra", "own"].map(id => ({ id, employerId: id, employerLabel: "Fixture Employer",
-      employerSiriusId: id === "cobra" ? "COBRA" : "100", sourceRelationId: null,
+      employerSiriusId: id === "cobra" ? "fixture-continuation" : "100", sourceRelationId: null,
       subscriberWorkerId: "fictional-person", subscriberLabel: "Fictional Member", isCobra: id === "cobra" })),
   };
   /** Every later read reports the same one conflicting month left out. */
@@ -153,7 +154,7 @@ describe("authorized, read-only Deliver exports", () => {
       wizard: state.wizard, wizardId: "saved", storage, input: {}, req: {}, reportProgress: async () => {},
     } as any);
   };
-  it.each(["sitespecific-bao-kaiser", "sitespecific-smf-local11"])(
+  it.each(["sitespecific-smf-delta", "sitespecific-smf-local11"])(
     "allows Parameters → Coverage sources → Generate when nothing is excluded for %s", async pluginId => {
       state.wizard.data.config.pluginId = pluginId;
       state.wizard.currentStep = "params";
@@ -161,7 +162,7 @@ describe("authorized, read-only Deliver exports", () => {
       expect(state.wizard.currentStep).toBe("coverage");
       // An hours-only file reads no coverage, so there is no check to run:
       // the step is complete as soon as Parameters are saved.
-      if (pluginId === "sitespecific-bao-kaiser") {
+      if (pluginId === "sitespecific-smf-delta") {
         expect((await navigate()).status).toBe(400);
         expect((await postCoverage({})).status).toBe(202);
         await finished();
@@ -213,7 +214,7 @@ describe("authorized, read-only Deliver exports", () => {
   });
   it("saves the exclusion list with the generated run and refuses a list that changed since", async () => {
     const digest = excluding();
-    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(["member"]);
     const process = vi.spyOn(plugin, "processBatch").mockResolvedValue([{ pk: "member", firstName: "Fixture" }]);
     state.wizard.data.coverageAcknowledgement = { acknowledgedBy: "fixture-user", acknowledgedAt: "2026-10-01T00:00:00.000Z",
@@ -245,7 +246,7 @@ describe("authorized, read-only Deliver exports", () => {
     }
   });
   it("checks source evidence again before publishing completed metadata", async () => {
-    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue([]);
     vi.mocked(readCoverageEvidence).mockResolvedValueOnce(evidence({ fingerprint: "before" }) as any)
       .mockResolvedValueOnce(evidence({ fingerprint: "after" }) as any);
@@ -335,11 +336,11 @@ describe("authorized, read-only Deliver exports", () => {
     expect(state.wizard.data.progress.coverage.runId).toBe("different-owner");
   });
   it("persists actionable mixed-overlap failures and refuses stale output", async () => {
-    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockImplementation(async () => {
       const row = { id: "ordinary-wmb", workerId: "fictional-person", benefitId: "fictional-benefit",
         year: 2026, month: 10, employerId: "ordinary-employer", sourceRelationId: null };
-      assertUnmixedCoverage([row, { ...row, id: "cobra-wmb", employerId: "cobra-employer", employerSiriusId: "13226164" }]);
+      assertUnmixedCoverage([row, { ...row, id: "cobra-wmb", employerId: "cobra-employer", employerSiriusId: "fixture-continuation" }]);
       return [];
     });
     state.writeProgress.mockImplementation(async (_id, step, _runId, patch) => {
@@ -356,7 +357,7 @@ describe("authorized, read-only Deliver exports", () => {
       await vi.waitFor(() => expect(state.wizard.data.progress?.run?.status).toBe("failed"));
       const saved = state.wizard.data.progress.run.error;
       for (const detail of ["Correction required", "fictional-person", "fictional-benefit", "2026-10",
-        "ordinary-wmb", "cobra-wmb", "ordinary-employer", "cobra-employer", "13226164"]) expect(saved).toContain(detail);
+        "ordinary-wmb", "cobra-wmb", "ordinary-employer", "cobra-employer", "fixture-continuation"]) expect(saved).toContain(detail);
       expect(state.wizard.data.reportMeta).toBeNull();
       expect((await get("/deliver/export?format=provider")).status).toBe(500);
       expect(state.upload).not.toHaveBeenCalled();
@@ -526,7 +527,7 @@ describe("authorized, read-only Deliver exports", () => {
     expect(state.upload).not.toHaveBeenCalled();
   });
   it("hides Results data and CSV after a later generation batch fails", async () => {
-    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(
       Array.from({ length: 101 }, (_, i) => `row-${i}`),
     );

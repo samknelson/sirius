@@ -21,7 +21,6 @@
 - Provenance retirement — [tie-break columns](provenance-retirement-tiebreak-columns.md) remain business data when uniqueness is absent; [retiring bespoke columns](provenance-column-retirement.md) requires caller/sort review; maintenance rides storage logging middleware.
 - [New jsonb column auto-leaks via storage reads](jsonb-column-pii-leak.md) — a new column on a core table leaks through every star-select/`.returning()` read; strip it at the storage boundary, type omit alone won't stop the runtime leak.
 - [Charge plugin adjustment math (net-total reconcile)](charge-plugin-net-total-reconcile.md) — edit-driven charge deltas must reconcile against sum(base+adjustments), not the immutable base entry, or repeated edits overcharge.
-- [ECHP quote/billing parity](echp-quote-billing-parity.md) — ECHP eligibility quote and charge reconciliation must price from the same aggregated rule source or worker is quoted one price, billed another.
 - RJSF v6 wiring — [widget formContext](rjsf-v6-widget-formcontext.md) (read registry.formContext, no prop) + [field onChange](rjsf-custom-field-onchange.md) (`(value, [])`, id on `fieldPathId.$id`).
 - [RJSF v6 enum labels](rjsf-v6-enum-labels.md) — enumNames silently shows raw values; use titled single-value enum alternatives.
 - [Vite JSX generic transform](vite-jsx-generic-transform.md) — inline `<Component<Type>>` JSX crash-loops the dev server; standalone esbuild passes but Vite rejects it; type the callback prop instead.
@@ -76,7 +75,7 @@
 - Token surfaces — [component gating is offer-only](token-component-gating-offer-only.md) (specs stay component-blind), [manual compose render step](manual-compose-render-step.md) (refuse text still carrying `{{…}}`), [arg choices freeze at registration](token-arg-choices-freeze.md) (runtime-minted ids stay free text), [entity location declaration](entity-location-declaration.md) (page + id field, never a route).
 - [Optional unique blank→NULL](optional-unique-blank-to-null.md) — trim-to-null in the shared insert schema with an OUTER .optional() (else .partial() clears it); named UNIQUE constraint + constraint-name-checked 23505→409.
 - [Self-restart needs a supervisor](self-restart-supervision.md) — exit non-zero (75); a restart policy is unreadable from inside, so supervision is yes/no/unknown; prove a restart via a boot identity, not a 200.
-- [Deploy env var sources](deploy-env-var-sources.md) — ECS container env comes ONLY from GitHub `APP_*` vars/secrets; the repo `deploy/env.<env>.json` source is referenced as if it works but is unbuilt (silent no-op).
+- [Deployment environment authority](deploy-env-var-sources.md) — identify the actual release provider; CI variables and provider dashboard variables are different sources.
 - [Per-recipient notifier messages](notifier-per-recipient-message.md) — recipient roots/variants need isolated caches and resolved send identities; preview never mints links; pre-filter SMS opt-in.
 - [Notifier comm writeback](notifier-comm-writeback.md) — senders own comm creation; onCommCreated is the only way a plugin learns its message id; fires on failures too; order single-link writes by sent-time, not write order.
 - Dialog/modal gotchas — [scroll lock vs portaled dropdowns](dialog-scroll-lock-portal-wheel.md) (stop wheel/touchmove on the list, not `<Popover modal>`) + [seeding runs in the render phase](modal-render-phase-seeding.md) (useModalSeed; an effect on `open` lands too late).
@@ -115,7 +114,7 @@
 - [Context-framework gating](context-framework-gating.md) — presence in the config var = on; a hidden tab needs a route guard reading the same server answer; a context id rename also moves discriminators + config KEYS.
 - [Polymorphic child cleanup](polymorphic-child-cleanup.md) — FK-less children of a deleted record: after-commit per-entity event + daily sweep calling ONE routine; per-record deletes only (bulk logs nothing).
 - [Record-history admin surface](provenance-admin-surface.md) — boot assertion keeps the "tables we may name in SQL" registry honest; availability asked of the DB, never a `component:` field; a backfill's count and write need ONE predicate or it never terminates.
-- Provenance UI details — [read timestamps](retiring-a-read-timestamp-column.md), [updated_at](retiring-timestamp-columns.md), and [sort tiebreaks](retiring-a-sort-tiebreak-timestamp.md) require caller review and preserve no-date/no-person answers; [metadata maintenance](entity-metadata-maintenance.md) is storage-middleware driven.
+- [Timestamp retirement](retiring-timestamp-columns.md) — review callers and sort behavior; preserve honest absence of dates and actors.
 - [Context-filtered picker resend](context-filtered-picker-resend.md) — seed a scoped picker from the OFFERED set and omit the field when the control isn't rendered; resending a de-scoped id 400s unrelated edits.
 - [Task dependency ordering hole](task-dependency-ordering-hole.md) — dependsOn is refused once a task is ASSIGNED (Drafts→Drafts links are fine); create a chain in ONE batch with aliases, or a consumer ships dependency-less.
 - [Medium message fields](medium-message-field-declaration.md) — one declaration per medium; a surface supplies only the keys it authors; blank required field = recorded failure per recipient; email plain text is derived, never authored.
@@ -184,7 +183,8 @@
 - [Database error inspection](drizzle-045-error-wrapping.md) — explicit shared inspection, never mutated compatibility errors; business handling stays with callers.
 - [Optional container browser](optional-container-browser.md) — owner requires opt-in derived PDF images; ordinary production recipes must stay browser-free.
 - [Worker Sirius ID model](worker-sirius-id-model.md) — app-defined nullable unique string on every site; DB numbering only when a site opts in with authority 's2'.
-- [BAO-branch notes](bao-branch-notes.md) — index of notes merged from bao-stg (S1 migration, BAO benefits, COBRA/DC, payments, templates); read before editing BAO code.
+- [Additional framework guidance](additional-framework-guidance.md) — supplementary notes on shared registries, UI behavior, storage, infrastructure and integration boundaries.
 - [Long merge copies location](long-merge-workspace-location.md) — keep multi-session merge clones/worktrees in ignored scratch/, never /tmp; a restart wiped one.
 - [Legacy account backfills](legacy-account-backfill.md) — owner approved universal scalar-account adoption, not client/plugin allowlists or a new migration registry.
 - [Recovery source isolation](recovery-source-isolation.md) — automatic checkpoints may contain partial work; preserve the full tree and verify released source before preparing a recovery.
+- [Drizzle SQL predicate grouping](drizzle-sql-predicate-grouping.md) — raw OR fragments need parentheses; and() groups the whole expression, not each fragment.

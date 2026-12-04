@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   assertNoForbiddenScheduledFlags,
@@ -11,6 +12,7 @@ import {
 import { emptyWmbPhase, runWmbEventPhase } from "../../scripts/s1-migration/lib/wmb-event-phase";
 import { reviewedCoverageDetail } from "./wmb-coverage-fixture";
 import { projectBalanceDiagnostics, projectPaymentRejects } from "../../scripts/s1-migration/lib/report-diagnostics";
+import { migrationDirectory, migrationScriptPath } from "../../scripts/s1-migration/lib/paths";
 
 const disabledWmb = { ...emptyWmbPhase(false), status: "disabled" as const,
   reason: "awaiting-tested-image-activation" };
@@ -36,19 +38,43 @@ const passing = {
 
 describe("scheduled S1 daily automation", () => {
   it("runs at 00:01 Pacific on weekdays with a weekday late check", () => {
-    const setup = readFileSync("scripts/s1-migration/aws/configure-daily-sync.sh", "utf8");
+    const setup = readFileSync(migrationScriptPath("aws/configure-daily-sync.sh"), "utf8");
     expect(setup).toContain('DAILY_EXPRESSION="cron(1 0 ? * MON-FRI *)"');
     expect(setup).toContain('LATE_EXPRESSION="cron(0 9 ? * MON-FRI *)"');
     expect(setup).toContain("--schedule-expression-timezone America/Los_Angeles");
     expect(setup).toContain('AssignPublicIp: "ENABLED"');
     expect(setup).toContain("assignPublicIp=ENABLED");
+    const commands = [...setup.matchAll(/command: \["sh","-c","([^"]+)"\]/g)].map(match => match[1]);
+    expect(commands).toEqual([
+      "cd /app && exec npx tsx /app/components/sitespecific.bao.s1migration/scripts/s1-migration/run-scheduled-daily.ts",
+      "cd /app && exec npx tsx /app/components/sitespecific.bao.s1migration/scripts/s1-migration/check-scheduled-daily-late.ts",
+    ]);
+  });
+
+  it.each([
+    ["repository root", resolve(migrationDirectory, "../../../..")],
+    ["component directory", resolve(migrationDirectory, "../..")],
+  ])("resolves scheduled entrypoints from the %s without changing data-path semantics", (_label, cwd) => {
+    const original = process.cwd();
+    try {
+      process.chdir(cwd);
+      for (const entry of [DAILY_SYNC_COMMAND[2], SCHEDULED_SYNC_ARGS[1]]) {
+        expect(isAbsolute(entry)).toBe(true);
+        expect(existsSync(entry)).toBe(true);
+        expect(resolve(cwd, entry)).toBe(entry);
+      }
+      expect(process.cwd()).toBe(cwd);
+      expect(resolve("relative-output.json")).toBe(resolve(cwd, "relative-output.json"));
+    } finally {
+      process.chdir(original);
+    }
   });
 
   it("pins the wrapper command and refuses operator-only flags", () => {
-    expect(DAILY_SYNC_COMMAND).toEqual(["npx", "tsx", "scripts/s1-migration/run-scheduled-daily.ts"]);
+    expect(DAILY_SYNC_COMMAND).toEqual(["npx", "tsx", migrationScriptPath("run-scheduled-daily.ts")]);
     expect(SCHEDULED_SYNC_ARGS).toEqual([
       "tsx",
-      "scripts/s1-migration/sync.ts",
+      migrationScriptPath("sync.ts"),
       "--mode",
       "daily",
       "--profile",

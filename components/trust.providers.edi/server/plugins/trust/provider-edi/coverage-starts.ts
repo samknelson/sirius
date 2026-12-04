@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { employers, trustWmb, trustWmbEvents } from "@shared/schema";
 import type { TrustProviderEdiContext } from "./registry";
-import { COBRA_EMPLOYER_SIRIUS_IDS } from "./coverage-segments";
+import { getCoverageSourceClassification } from "@shared/coverage-source-classification";
 import { COVERAGE_LIMITS } from "./coverage-budget";
 import { monthStart } from "./termination-policy";
 import { maintainedStarts, maintainedConflicts } from "./maintained-coverage";
@@ -50,6 +50,14 @@ export interface SegmentStart {
 
 type Db = Parameters<Parameters<TrustProviderEdiContext["storage"]["readOnly"]["query"]>[0]>[0];
 
+/** The same enabled criteria as the in-memory reader; an empty offer is false. */
+function sourceCobraExpression() {
+  const ids = getCoverageSourceClassification().cobraEmployerSiriusIds;
+  return ids.length
+    ? sql`coalesce(e.sirius_id, '') IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})`
+    : sql`false`;
+}
+
 interface StartRow {
   id: string; worker_id: string; benefit_id: string; cobra: boolean;
   anchor_idx: number; restart_idx: number | null; last_break: number | null;
@@ -64,11 +72,11 @@ export const readSegmentStarts = maintainedStarts;
 export async function readSourceSegmentStarts(db: Db, anchorIds: readonly string[]): Promise<SegmentStart[]> {
   if (!anchorIds.length) return [];
   const ids = sql.join(anchorIds.map(id => sql`${id}`), sql`, `);
-  const cobraIds = sql.join(COBRA_EMPLOYER_SIRIUS_IDS.map(id => sql`${id}`), sql`, `);
+  const cobra = sourceCobraExpression();
   const result: unknown = await db.execute(sql`
     WITH anchor AS (
       SELECT w.id, w.worker_id, w.benefit_id, w.source_relation_id,
-             coalesce(e.sirius_id, '') IN (${cobraIds}) AS cobra,
+             ${cobra} AS cobra,
              w.year * 12 + w.month - 1 AS anchor_idx
       FROM ${trustWmb} w LEFT JOIN ${employers} e ON e.id = w.employer_id
       WHERE w.id IN (${ids})
@@ -82,9 +90,9 @@ export async function readSourceSegmentStarts(db: Db, anchorIds: readonly string
     ), months AS (
       SELECT r.id, r.anchor_idx, w.year * 12 + w.month - 1 AS idx,
              bool_or(w.source_relation_id IS NOT DISTINCT FROM r.source_relation_id
-               AND (coalesce(e.sirius_id, '') IN (${cobraIds})) = r.cobra) AS same_class,
+               AND (${cobra}) = r.cobra) AS same_class,
              count(DISTINCT coalesce(w.source_relation_id, '') || '|' ||
-               (coalesce(e.sirius_id, '') IN (${cobraIds}))::text) AS classes,
+               (${cobra})::text) AS classes,
              count(*) AS records
       FROM run r
       JOIN ${trustWmb} w ON w.worker_id = r.worker_id AND w.benefit_id = r.benefit_id
@@ -150,7 +158,7 @@ export async function readSourceSegmentConflicts(
   db: Db, segments: readonly { id: string; coverageStartYmd: string }[],
 ): Promise<SegmentConflictRecord[]> {
   if (!segments.length) return [];
-  const cobraIds = sql.join(COBRA_EMPLOYER_SIRIUS_IDS.map(id => sql`${id}`), sql`, `);
+  const cobra = sourceCobraExpression();
   const values = sql.join(segments.map(s => {
     const [year, month] = s.coverageStartYmd.split("-").map(Number);
     return sql`(${s.id}, ${year * 12 + month - 1}::int)`;
@@ -160,8 +168,8 @@ export async function readSourceSegmentConflicts(
     FROM (
       SELECT w.id, w.worker_id, w.benefit_id, w.year, w.month, w.employer_id, w.source_relation_id,
              e.sirius_id AS employer_sirius_id,
-             min(coalesce(w.source_relation_id, '') || '|' || (coalesce(e.sirius_id, '') IN (${cobraIds}))::text) OVER month_records
-               <> max(coalesce(w.source_relation_id, '') || '|' || (coalesce(e.sirius_id, '') IN (${cobraIds}))::text) OVER month_records AS conflicting
+             min(coalesce(w.source_relation_id, '') || '|' || (${cobra})::text) OVER month_records
+               <> max(coalesce(w.source_relation_id, '') || '|' || (${cobra})::text) OVER month_records AS conflicting
       FROM (VALUES ${values}) AS s(id, start_idx)
       JOIN ${trustWmb} a ON a.id = s.id
       JOIN ${trustWmb} w ON w.worker_id = a.worker_id AND w.benefit_id = a.benefit_id

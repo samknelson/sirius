@@ -1,9 +1,9 @@
-import { getClient, runInTransaction } from '../../../../server/storage/transaction-context';
+import { getClient, runInTransaction } from '../../../server/storage/transaction-context';
 
 import { workerRelations, type WorkerRelation, type InsertWorkerRelation } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 
-import { validateRelation, assertNoDuplicateRelation, emitWorkerRelationSaved, enqueueRoleHistoryInvalidations, sourcedWmbWorkerIds } from '../storage/workers/relations';
+import { validateRelation, assertNoDuplicateRelation, emitWorkerRelationSaved, enqueueRoleHistoryInvalidations, sourcedWmbWorkerIds } from '../../worker.relations/server/storage/workers/relations';
 
 export interface S1WorkerRelationsOperations {
 

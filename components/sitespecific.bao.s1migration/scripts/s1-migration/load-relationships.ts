@@ -1,5 +1,5 @@
 import { s1Workers } from '../../server/plugins/system/oneoff/plugins/s1-migration/workers';
-import { s1Relations } from '../../../worker.relations/server/s1-migration/relations';
+import { s1Relations } from '../../server/relations-reconciliation';
 /**
  * T15 loader — sirius_contact_relationship → worker_relations. Milestone 3.
  *

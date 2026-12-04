@@ -160,7 +160,7 @@ function EmployerEditContent() {
               <Input
                 id="edit-employer-sirius-id"
                 type="text"
-                placeholder="Optional external ID (e.g. ECHP)"
+                placeholder="Optional external ID (e.g. EMPLOYER-001)"
                 value={editSiriusId}
                 onChange={(e) => setEditSiriusId(e.target.value)}
                 className="w-full"

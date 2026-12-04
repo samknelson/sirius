@@ -1,0 +1,44 @@
+- [Migration system-zone pin](migration-timezone-pin.md) — the Fund froze historical import authority to America/Los_Angeles; user zones never control loaders.
+- [Financial contact authority](financial-contact-worker-authority.md) — source contact NIDs represent workers financially; prove exact source-worker identity.
+- [Employer-upload rejects](employer-upload-reject-policy.md) — use approved reason-based allowances, not a fixed identity cohort.
+- [Relationship date authority](relationship-date-authority.md) — a missing start permits only its fallback; active open relationships stay open.
+- [Fresh-target scale](migration-initial-load-scale.md) — bookkeeping must batch too; incremental rehearsals can hide initial-load costs.
+- [Loader ordering](s1-loader-run-order.md) — follow id-map dependencies.
+- [Sirius ID authority](s1-sirius-id-authority.md) — authority stays in writable source records, including shells.
+- [Migration image budget](migration-image-storage-budget.md) — historical migration-image dependency constraints.
+- [Omada boundary](omada-migration-boundary.md) — migrate catalog, policy and coverage, never seed eligibility policy.
+- [Staging range evidence](live-staging-range-evidence.md) — daily ranges and cleanup authority must agree with committed checkpoints.
+- [Legacy month reconciliation](legacy-month-reconciliation-proof.md) — reconcile only with exact old-rule and live-mapping proof; overlaps win.
+- [Appeal inventory triage](appeal-benefit-inventory-format.md) — use a read-only staging query, not larger loader reports.
+- [Scheduled sync failures](scheduled-sync-failure-policy.md) — continue daily loaders while retaining failure and reject rules.
+- [Shop configuration](s1-shop-json-config.md) — source-specific shop JSON contract.
+- [Threshold source authority](worker-ms-threshold-source.md) — member-status thresholds come from the approved source interpretation.
+- [Financial migration operations](fc-migration-ecs-ops.md) — historical deployment-specific operator guidance.
+- [Reject ruling authority](s1-allow-rejects-source-of-truth.md) — accepted findings and their mirrors have one authority.
+- [Dangling source references](s1-dangling-entity-references.md) — identify deleted Drupal reference targets before cleanup.
+- [Deleted-node history](s1-deleted-node-dangles.md) — historical dangling references are not necessarily missing loader support.
+- [Document publication split](s1-doc-publication-split.md) — tracked guidance and record-level evidence have different boundaries.
+- [Push protection](s1-docs-push-protection.md) — operational evidence and connection details must not enter published history.
+- [Fleet rehearsal](s1-fleet-smoke-rehearsal.md) — use a throwaway target and account for cross-loader effects.
+- [Fund prerequisites](s1-loader-fund-config-prereqs.md) — missing fund configuration is a prerequisite failure.
+- [Bounded source paging](s1-loader-keyset-paging.md) — loaders must stay memory-bounded at production volume.
+- [Loader observability](s1-loader-observability.md) — heartbeat and sampling semantics affect monitoring.
+- [Loader reject contracts](s1-loader-reject-policy.md) — strict findings allowances and validation precede satellite writes.
+- [Required option columns](s1-load-options-required-columns.md) — derive required fields beyond option names.
+- [Immutable log-note skips](s1-log-notes-immutable-skip.md) — completed rows are excluded without breaking retries and sweeps.
+- [Policy catalogue repair](s1-policy-catalogue-repair.md) — one-time target repairs are separate from recurring imports.
+- [Production vocabulary names](s1-prod-vocab-renames.md) — synthetic vocabulary names are not production authority.
+- [Synthetic id-map staleness](s1-regen-idmap-staleness.md) — regenerated source IDs invalidate old mappings.
+- [Rehearsal target setup](s1-rehearsal-pattern.md) — full-chain rehearsal setup has distinct requirements.
+- [Relationship letter codes](s1-reltype-letter-codes.md) — option identity comes from source letter codes, not term IDs.
+- [Stable rerun findings](s1-rerun-reject-stability.md) — fast-path skips still participate in in-run deduplication.
+- [Shared email ownership](s1-shared-email-ownership.md) — preserve the established source ownership rules.
+- [Synthetic smoke expectations](s1-smoke-regen-fallout.md) — regenerated fixtures invalidate old fixed smoke assumptions.
+- [Source profiling authority](s1-snapshot-profiling.md) — the real source, not a retired sample, determines structure.
+- [Staging NUL bytes](s1-staging-nul-bytes.md) — sanitize unsupported NUL characters at staging writes.
+- [Sync fingerprints](s1-sync-fingerprints.md) — consumed fingerprints, skips and deletion sweeps must agree.
+- [Sync orchestration](s1-sync-orchestrator.md) — child envelopes, locks, findings and seed ordering share one boundary.
+- [Reconcile allowances](s1-sync-reconcile-allowances.md) — whole-population reconcile repeats existing findings.
+- [Synthetic tag gap](s1-synthetic-tag-gap.md) — absent development tags do not prove production behavior.
+- [Deletion-feed authority](s1-watchdog-not-deletion-feed.md) — source watchdog logs are not an authoritative deletion cursor.
+- [Worker identity mapping](s1-worker-sirius-id-mapping.md) — source Sirius IDs and legacy node IDs are different identities.

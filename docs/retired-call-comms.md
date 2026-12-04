@@ -24,12 +24,9 @@ changes; external production recovery is managed by its database provider.
 
 ## Import and runtime boundaries
 
-- The active S1 sync entry remains `load-log-notes.ts`. Approved log
-  classification, note types and BAO tags are unchanged.
-- `load-call-logs.ts`, its private communication reconciliation operations,
-  call-reason seed and obsolete call-log trap helper are retired.
-- Bootstrap no longer seeds call reasons. The combined status smoke script
-  retains its member-status create, update, empty-set and deletion checks.
+- Component-owned importers retain their approved log classification and note
+  behavior. Obsolete call-log import and reconciliation tools are retired.
+- Bootstrap no longer seeds call reasons.
 - Enrollment-packet receipts remain parent-only offline communications.
 - Old manual interaction POST requests still receive 410. Old Log Call
   browser URLs still redirect to protected history.

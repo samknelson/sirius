@@ -37,7 +37,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1152, // BAO's 1134, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1152, // Formerly 1134; renumbered above occupied canonical versions 1121–1136.
   name: "add_trust_benefit_provider",
   description:
     "Add nullable trust_benefits.provider_id (FK trust_providers ON DELETE SET NULL) linking a benefit to the trust provider that underwrites it, for provider premium accounting.",

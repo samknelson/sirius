@@ -124,8 +124,8 @@ export function useTabAccess({
           // Opt-in: a parent flagged navigateToFirstAccessibleChild points at
           // its first accessible child rather than its own hrefTemplate, so the
           // section never links to a sub-page the user can't access (e.g.
-          // Accounting -> Accounts is worker.ledger-gated, but a worker.mine
-          // user should land on the ECHP child). Other parents keep their own
+          // the default child requires a permission that another child does
+          // not). Other parents keep their own
           // hrefTemplate to preserve established navigation semantics.
           const href = tab.navigateToFirstAccessibleChild
             && filteredChildren && filteredChildren.length > 0

@@ -22,7 +22,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1146, // BAO's 1129, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1146, // Formerly 1129; renumbered above occupied canonical versions 1121–1136.
   name: "add_trust_benefit_color",
   description:
     "Add a nullable per-benefit `color` varchar column to trust_benefits so each benefit can carry its own icon tint (distinct from its benefit type).",

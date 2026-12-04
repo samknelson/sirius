@@ -191,7 +191,7 @@ de-identification target, **all eight values are withheld**, not shown as last
 four. This includes legacy AAT regardless of its final credential classification.
 S2 access tokens and public links remain completely blocked.
 
-The supplied component overrides enable BAO, benefits/elections, ledger/payments,
+The supplied component overrides enable client extensions, benefits/elections, ledger/payments,
 bulk, debug, worker relations, EDI and other components. Plugin inventory includes
 worker quicksearch, person-bearing dashboards and two enabled Weglot injection
 plugins. A stored enabled plugin row is not proof that its component makes it

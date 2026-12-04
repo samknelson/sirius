@@ -74,7 +74,9 @@ inside that directory. Unknown fields are an error.
 | `maintenanceGuards` | Vendor handler declarations audited by the maintenance-guards lint rule; standalone infrastructure can declare `standaloneExemptions` while retaining the shared maintenance refusal |
 
 Component manifests may also name `developerChecks`, a local JSON declaration of
-`provenanceColumns`, `storageEncapsulationBaseline` and `readOnlyFlagExemptFiles`.
+`provenanceColumns`, `storageEncapsulationBaseline`, `envRegistryExemptions`
+and `readOnlyFlagExemptFiles`. Environment exemptions are file-to-justification
+maps for narrowly scoped standalone tools, not a blanket component exclusion.
 File keys are relative to the declaring component and must resolve to existing
 files inside it. Existing stale-exception and encapsulation checks still apply.
 Declarations are discovered without importing optional runtime code.
@@ -377,7 +379,8 @@ or browser suite.
 
 `system.sftp.client` and `trust.providers.edi` are removable through full manifests.
 EDI requires SFTP; remove EDI first or remove the pair together. Removing SFTP
-alone fails discovery. EDI's BAO file-type plugins move with EDI but retain their
-separate BAO runtime gates. Trust providers and unrelated Trust features stay in
-core. The configuration-revision trigger's existence-guarded EDI table name and
+alone fails discovery. Client-specific file-type plugins belong to their
+client component, which must declare its dependency on EDI; EDI does not depend
+on those clients. Trust providers and unrelated Trust features stay in core.
+The configuration-revision trigger's existence-guarded EDI table name and
 authored historical core migration SQL are intentional retained-data exceptions.

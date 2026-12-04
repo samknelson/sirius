@@ -28,7 +28,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1148, // BAO's 1131, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1148, // Formerly 1131; renumbered above occupied canonical versions 1121–1136.
   name: "add_trust_benefit_show_on_worker_list",
   description:
     "Add a per-benefit `show_on_worker_list` boolean column to trust_benefits (default true) so admins can hide individual benefits from the worker list benefit column.",

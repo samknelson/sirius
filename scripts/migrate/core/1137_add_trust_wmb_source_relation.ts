@@ -140,7 +140,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1137, // BAO's 1116, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1137, // Formerly 1116; renumbered above occupied canonical versions 1121–1136.
   name: "add_trust_wmb_source_relation",
   description:
     "Add nullable trust_wmb.source_relation_id referencing worker_relations (FK added only when the optional worker.relations table exists, ON DELETE SET NULL) and backfill dependent WMB rows from active elections/relations as of each row's month; own-benefit and ambiguous rows stay NULL. Idempotent and safe to rerun.",

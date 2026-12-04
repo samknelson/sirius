@@ -5,7 +5,7 @@
 # Runs scripts/check-migrations.ts against BOTH deployment branches
 # (origin/bao-dev and origin/bao-prd), so a newly added core migration must
 # be numbered above the max version on both. Because the two deployment
-# branches merge into each other in both directions, checking against both
+# targets may have different migration histories, checking against both
 # refs is equivalent to checking against "the target branch" regardless of
 # merge direction. origin/main is deliberately NOT checked: it is a stale
 # pre-split trunk, and diffing against it reports long-deployed historical

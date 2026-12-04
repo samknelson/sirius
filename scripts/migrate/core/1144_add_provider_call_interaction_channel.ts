@@ -19,7 +19,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1144, // BAO's 1124, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1144, // Formerly 1124; renumbered above occupied canonical versions 1121–1136.
   name: "add_provider_call_interaction_channel",
   description:
     "Record the provider_call comm_interaction channel (2026-08-12 prod ruling); channel is an unconstrained varchar so no DDL is required.",

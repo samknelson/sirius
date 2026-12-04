@@ -1,7 +1,7 @@
-import { db } from "../../../server/storage/db";
+import { db } from "../../../../../server/storage/db";
 import { sql } from "drizzle-orm";
-import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
-import { logger } from "../../../server/logger";
+import { registerMigration, type Migration } from "../../../../../server/services/boot/migration-runner";
+import { logger } from "../../../../../server/logger";
 
 const VARIABLE_NAME = "sitespecific.bao.appeal_workflow";
 

@@ -26,6 +26,7 @@
  * Usage: npx tsx scripts/s1-migration/dev/smoke-sync-beneficiaries.ts
  */
 import { spawnSync } from "node:child_process";
+import { migrationScriptPath } from "../lib/paths";
 import { getRawProcessEnv } from "../lib/script-env";
 import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { db } from "../../../../../server/storage/db";
@@ -52,7 +53,7 @@ let runSeq = 0;
 function runLoader(args: string[]): { code: number; result: LoaderResult | null } {
   const resultPath = `/tmp/t348-ben-smoke-${process.pid}-${++runSeq}.json`;
   const t0 = Date.now();
-  const proc = spawnSync("npx", ["tsx", "scripts/s1-migration/load-beneficiaries.ts", ...args], {
+  const proc = spawnSync("npx", ["tsx", migrationScriptPath("load-beneficiaries.ts"), ...args], {
     cwd: process.cwd(),
     env: { ...getRawProcessEnv(), S1_RESULT_JSON_PATH: resultPath },
     encoding: "utf8",

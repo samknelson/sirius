@@ -14,6 +14,7 @@ import {
   type TrustProviderEdiPlugin,
 } from "../../../server/plugins/trust/provider-edi";
 import type { LegacyLayout } from "./legacy-layouts";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 /**
  * Script only the read results, not buildMemberUnits or the provider mappers.
@@ -68,6 +69,32 @@ export function ediReadFixture(results: readonly (readonly unknown[])[]): {
       if (next !== results.length) throw new Error(`EDI fixture used ${next}/${results.length} reads`);
     },
   };
+}
+
+/** Real evidence-reader fixture; repeated freshness checks reuse one snapshot. */
+export function ediEvidenceFixture(reads: readonly (readonly unknown[])[], terminations: boolean) {
+  const fixture = ediReadFixture(reads);
+  const read = fixture.ctx.storage.readOnly.query;
+  let readiness: unknown;
+  fixture.ctx.storage.readOnly.query = (fn, options) => read(db => fn(new Proxy(db, {
+    get(target, property) {
+      if (property !== "execute") return Reflect.get(target, property);
+      return async (query: any) => {
+        const isReadiness = new PgDialect().sqlToQuery(query).sql.includes("FROM workers w LEFT JOIN denorm");
+        if (isReadiness && readiness) return readiness;
+        const result = await target.execute(query);
+        if (isReadiness) readiness = result;
+        return result;
+      };
+    },
+  })), options);
+  fixture.ctx.input = { asOfDate: "2026-11-15" };
+  fixture.ctx.terminationPolicy = { subscribers: terminations, dependents: terminations, months: 1 };
+  Object.assign(fixture.ctx.storage, {
+    pluginConfigs: { getByKindAndPlugin: async (_kind: string, pluginId: string) => [{ id: pluginId, enabled: true }] },
+    denorm: { countByStatusForConfig: async () => ({ ok: 3, stale: 0, error: 0, total: 3 }) },
+  });
+  return fixture;
 }
 
 /**

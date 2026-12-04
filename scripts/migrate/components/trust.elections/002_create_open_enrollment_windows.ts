@@ -3,7 +3,7 @@ import { registerComponentMigration, type Migration } from "../../../../server/s
 const COMPONENT_ID = "trust.elections";
 
 /**
- * Retired: Open Enrollment windows are now owned by `sitespecific.bao`.
+ * Retired: window creation now belongs to the component that offers this workflow.
  * Keep this historical migration registered so existing Trust Elections
  * migration state remains valid, but do not create the table for new
  * Trust Elections-only installations.
@@ -14,7 +14,7 @@ const migration: Migration = {
   version: 2,
   name: "create_open_enrollment_windows",
   description:
-    "Retired migration: Open Enrollment windows are now created and owned by sitespecific.bao.",
+    "Retired migration: window creation belongs to the workflow's owning component.",
   up,
 };
 

@@ -50,8 +50,8 @@ export const ediTerminationGuidance = `
   generation visibly and must be corrected rather than guessed. Coverage-inferred
   history describes accepted stored coverage, not proof of a failed scan or complete
   legacy import. Demographics use retained current contact records, not archived addresses.</p>
-  <p><strong>Coverage segments</strong>: employer Sirius IDs COBRA and 13226164
-  identify COBRA for membership EDI. Employer names and database IDs do not.
+  <p><strong>Coverage segments</strong>: enabled coverage-source rules identify
+  COBRA for membership EDI. Employer names and database row IDs do not.
   October ordinary employer coverage followed by November COBRA starts the COBRA
   segment November 1; December ordinary employer coverage starts a new segment
   December 1. Continuing the same benefit does not add a termination for the old
@@ -190,9 +190,8 @@ ${REASON_ITEMS}
   <strong>Earlier manual source decisions</strong>. They are read-only and are not
   applied when the run is generated again; regeneration uses the current rule. New
   manual decisions are refused. No step on this page sends a carrier file except Deliver.</p>
-  <p>All nine membership carriers support generation with either, both or neither
-  termination setting enabled: Delta, Hinge, MLK, Carelon, Dentwell (Dyntl/LADC),
-  VSP, Kaiser, Health Net and Express Scripts. Enabled roles include qualifying
+  <p>Registered membership carrier serializers support generation with either,
+  both or neither termination setting enabled. Enabled roles include qualifying
   ended people with their last-covered date in the carrier's existing end-date field.
   Existing status mappings, including blank fields, remain unchanged; no new
   termination codes are assigned. Generation support does not establish carrier

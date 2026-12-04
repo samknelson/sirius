@@ -1,3 +1,5 @@
+import "./fixtures/coverage-classification";
+
 /**
  * SMF Delta Dental eligibility file — specification-driven golden suite.
  *

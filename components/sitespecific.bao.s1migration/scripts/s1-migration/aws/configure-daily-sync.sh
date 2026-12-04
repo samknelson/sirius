@@ -29,6 +29,9 @@ Usage:
 
 The task definition must already contain the two existing database secret
 mappings and a task role allowed to sns:Publish to S1_SYNC_ALERT_TOPIC_ARN.
+The image must contain the repository and installed tsx at /app, including
+components/sitespecific.bao.s1migration/. Generated commands explicitly enter
+/app; the image/task's inherited working directory is not used.
 EOF
 }
 
@@ -138,7 +141,7 @@ DAILY_TARGET="$(jq \
   '. + {Input: ({
     containerOverrides: [{
       name: $container,
-      command: ["npx","tsx","scripts/s1-migration/run-scheduled-daily.ts"],
+      command: ["sh","-c","cd /app && exec npx tsx /app/components/sitespecific.bao.s1migration/scripts/s1-migration/run-scheduled-daily.ts"],
       environment: [{name:"S1_SYNC_ALERT_TOPIC_ARN",value:$topic}]
     }]
   } | tojson)}' <<<"$TARGET_BASE")"
@@ -149,7 +152,7 @@ LATE_TARGET="$(jq \
   '. + {Input: ({
     containerOverrides: [{
       name: $container,
-      command: ["npx","tsx","scripts/s1-migration/check-scheduled-daily-late.ts"],
+      command: ["sh","-c","cd /app && exec npx tsx /app/components/sitespecific.bao.s1migration/scripts/s1-migration/check-scheduled-daily-late.ts"],
       environment: [{name:"S1_SYNC_ALERT_TOPIC_ARN",value:$topic}]
     }]
   } | tojson)}' <<<"$TARGET_BASE")"

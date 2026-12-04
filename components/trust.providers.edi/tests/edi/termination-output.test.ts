@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import "./fixtures/coverage-classification";
 import { parse } from "csv-parse/sync";
 
 const fixture = vi.hoisted(() => ({
@@ -84,9 +85,9 @@ beforeEach(() => {
 });
 
 describe("registered carrier lifecycle composition", () => {
-  it("exposes validated settings on precisely nine membership schemas", () => {
+  it("exposes validated settings on the retained membership schemas", () => {
     const membership = registeredEdiPlugins().filter(p => p.benefitSiriusIds?.length);
-    expect(membership).toHaveLength(9);
+    expect(membership).toHaveLength(7);
     for (const plugin of membership) {
       expect(plugin.configSchema?.properties?.explicitSubscriberTerminations).toBeUndefined();
       expect(plugin.inputSchema?.properties?.explicitSubscriberTerminations).toBeDefined();

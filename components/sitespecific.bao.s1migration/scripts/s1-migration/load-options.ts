@@ -32,6 +32,7 @@
  * Output is aggregates + term names (taxonomy labels, not PII).
  */
 import { db } from "../../../../server/storage/db";
+import "../../../worker.relations/server/options";
 import { sql } from "drizzle-orm";
 import { createUnifiedOptionsStorage, type OptionsTypeName } from "../../../../server/storage/unified-options";
 import { withNotificationsSuppressed } from "../../../../server/middleware/request-context";

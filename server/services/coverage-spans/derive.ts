@@ -2,6 +2,10 @@ import type {
   CoverageFamilyIdentity, CoverageSourceRecord, CoverageSpanFact, CoverageSpanPayload,
   CoverageIssueFact,
 } from "@shared/coverage-span";
+import {
+  EMPTY_COVERAGE_SOURCE_CLASSIFICATION, isCobraCoverageSource,
+  type CoverageSourceClassification,
+} from "@shared/coverage-source-classification";
 
 export interface CoverageEndingEvidence {
   id: string;
@@ -16,8 +20,6 @@ export interface CoverageEndingEvidence {
 }
 const index = (r: { year: number; month: number }) => r.year * 12 + r.month - 1;
 const month = (n: number) => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, "0")}-01`;
-const cobra = (r: CoverageSourceRecord) => r.employerSiriusId === "COBRA" || r.employerSiriusId === "13226164";
-const source = (r: CoverageSourceRecord) => JSON.stringify([r.sourceRelationId, cobra(r)]);
 const key = (r: CoverageSourceRecord) => JSON.stringify([r.workerId, r.benefitId, index(r)]);
 const sorted = (rows: CoverageSourceRecord[]) => [...rows].sort((a, b) => a.id.localeCompare(b.id));
 
@@ -32,7 +34,10 @@ export function deriveCoverageSpans(
   coverage: readonly CoverageSourceRecord[],
   families: readonly CoverageFamilyIdentity[],
   events: readonly CoverageEndingEvidence[],
+  classification: CoverageSourceClassification = EMPTY_COVERAGE_SOURCE_CLASSIFICATION,
 ): CoverageSpanPayload {
+  const cobra = (r: CoverageSourceRecord) => isCobraCoverageSource(r.employerSiriusId, classification);
+  const source = (r: CoverageSourceRecord) => JSON.stringify([r.sourceRelationId, cobra(r)]);
   const groups = new Map<string, CoverageSourceRecord[]>();
   for (const row of coverage) {
     if (!Number.isInteger(row.year) || !Number.isInteger(row.month) || row.month < 1 || row.month > 12)

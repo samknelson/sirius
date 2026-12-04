@@ -8,8 +8,7 @@
  *   2. the staged per-USER zone is never read by a loader or a resolver —
  *      user zones are display preferences and must not influence the ETL or
  *      any fund-calendar computation;
- *   3. the migration container image bakes the pin in;
- *   4. the pinned zone name is written once (lib/timezone-pin.ts) — no
+ *   3. the pinned zone name is written once (lib/timezone-pin.ts) — no
  *      loader carries its own copy that could drift.
  */
 import fs from "node:fs";
@@ -30,11 +29,15 @@ const libFiles = () => fs.readdirSync(path.join(MIG, "lib")).filter((f) => f.end
  * script writes no S1-derived instant — say why in the commit.
  */
 const NO_S1_TIMESTAMPS = new Set([
+  "check-scheduled-daily-late.ts", // Reads aggregate run metadata and sends alerts.
+  "cleanup-bao-route-open-statuses.ts", // Reconciles configuration, not S1 instants.
   "cleanup-contact-type-options.ts",
   "copy-fund-config.ts",
   "enable-production-components.ts",
   "lockout-bootstrap-crons.ts",
   "preflight-write-fence.ts",
+  "preflight-private-connectivity.ts", // Read-only connectivity diagnostics.
+  "run-scheduled-daily.ts", // Delegates timestamp writes to the gated sync command.
   "seed-bao-production-baseline.ts",
   "seed-employment-statuses.ts",
   "seed-migration-policies.ts",
@@ -75,7 +78,11 @@ describe("2. user time zones are isolated from the ETL", () => {
       .filter((f) => !ALLOWED.has(f))
       // lowercase `timezone` = the S1 column / staged property (camelCase
       // `timeZone` is the SYSTEM-zone evidence; hyphenated names are modules).
-      .filter((f) => /(?<![\w/-])timezone(?![\w-])/.test(read(f).replace(/^\s*(\/\/|\*|\/\*\*?).*$/gm, "")));
+      .filter((f) => /(?<![\w/-])timezone(?![\w-])/.test(
+        read(f)
+          .replace(/^\s*(\/\/|\*|\/\*\*?).*$/gm, "")
+          .replace(/\bphase\s*=\s*["'][^"']*["'];?/g, ""), // Diagnostic labels are not column reads.
+      ));
     expect(offenders).toEqual([]);
   });
 
@@ -91,15 +98,7 @@ describe("2. user time zones are isolated from the ETL", () => {
   });
 });
 
-describe("3. the migration image bakes the pin in", () => {
-  it("Dockerfile migration target sets ENV TZ to the pinned zone", () => {
-    const docker = fs.readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
-    const target = docker.slice(docker.indexOf("FROM deps AS migration"), docker.indexOf("# Stage 4"));
-    expect(target).toContain(`ENV TZ=${MIGRATION_SYSTEM_TIME_ZONE}`);
-  });
-});
-
-describe("4. one source for the zone name; no host-zone parsing of S1 strings", () => {
+describe("3. one source for the zone name; no host-zone parsing of S1 strings", () => {
   it("the literal zone name appears only in the pin leaf (plus prose)", () => {
     const codeOnly = (src: string) => src.replace(/^\s*(\/\/|\*|\/\*\*?).*$/gm, "");
     const offenders = [...topLevel(), ...libFiles()]

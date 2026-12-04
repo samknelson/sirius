@@ -311,7 +311,7 @@ describe("audited authenticated workflow help", () => {
     expect(help.source).toBe("system");
     expect(help.paths).toEqual(["/wizards/%"]);
     expect(help.details).toBe(sanitizeHtml(help.details!, "rich-document"));
-    expect(help.details).toMatch(/All nine membership carriers support generation/);
+    expect(help.details).toMatch(/Registered membership carrier serializers support generation/);
     expect(help.details).toMatch(/Ordinary employer changes do not restart dates/);
     expect(help.details).toMatch(/Nothing is\s+chosen by hand/);
     expect(help.details).toMatch(/Acknowledge exclusion list/);

@@ -22,5 +22,4 @@ sum amounts for the net total, and: if no charge expected → delete all those
 entries (net back to 0); if none exist → create base; else post one correcting
 adjustment for `expected - netTotal` (skip when |delta| < ~0.005). `verifyEntry`
 already validates base+adjustments summed against expected, so this keeps
-execution and verification consistent. See
-`server/plugins/ledger/charge/plugins/sitespecific-bao-echp.ts`.
+execution and verification consistent.

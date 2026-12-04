@@ -11,12 +11,21 @@
  *
  * Auth middleware is stubbed to pass-through (the real access policies are
  * covered elsewhere); everything else — routes, registry, unified-options
- * storage, the real dev database — is production code.
+ * storage — is production code. Run with vitest.wizard-isolated.config.ts;
+ * without its temporary PostgreSQL fixture this suite is skipped.
  */
 import express from "express";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+// The same enabled-owner registration used by the application, without boot jobs.
+vi.mock("../../../../server/services/component/cache", async original => ({
+  ...await original<typeof import("../../../../server/services/component/cache")>(),
+  isComponentEnabledSync: () => true,
+}));
+import "../../../../server/storage";
+import { databaseSourceInfo } from "../../../../server/storage/db";
+import "../../server/options";
 
-vi.mock("../../server/services/access-policy-evaluator", async (importOriginal) => {
+vi.mock("../../../../server/services/access-policy-evaluator", async (importOriginal) => {
   const real = (await importOriginal()) as Record<string, unknown>;
   return {
     ...real,
@@ -24,8 +33,8 @@ vi.mock("../../server/services/access-policy-evaluator", async (importOriginal) 
   };
 });
 
-import { registerConsolidatedOptionsRoutes } from "../../server/modules/options-routes";
-import { getOptionsStorage } from "../../server/modules/options-registry";
+import { registerConsolidatedOptionsRoutes } from "../../../../server/modules/options-routes";
+import { getOptionsStorage } from "../../../../server/modules/options-registry";
 
 const run = `ms-thresh-api-${Date.now()}`;
 let base = "";
@@ -39,7 +48,7 @@ async function request(path: string, init: RequestInit = {}) {
   return fetch(`${base}${path}`, { ...init, headers });
 }
 
-beforeAll(async () => {
+async function setupApi() {
   const options = getOptionsStorage();
   industryId = (await options.create("industry", { name: `${run} industry` })).id;
 
@@ -52,14 +61,14 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   closeServer = () =>
     new Promise((resolve, reject) => server.close((e: Error) => (e ? reject(e) : resolve())));
-}, 60_000);
+}
 
-afterAll(async () => {
+async function cleanupApi() {
   await closeServer?.();
   const options = getOptionsStorage();
   for (const id of createdMs) await options.delete("worker-ms", id).catch(() => {});
   if (industryId) await options.delete("industry", industryId).catch(() => {});
-}, 60_000);
+}
 
 async function createMs(data?: unknown) {
   const res = await request("/api/options/worker-ms", {
@@ -71,7 +80,10 @@ async function createMs(data?: unknown) {
   return { status: res.status, body };
 }
 
-describe("worker-ms options API — threshold validation and sibling preservation", () => {
+describe.skipIf(String(databaseSourceInfo.source) !== "isolated-test")("worker-ms options API — threshold validation and sibling preservation", () => {
+  beforeAll(setupApi, 60_000);
+  afterAll(cleanupApi, 60_000);
+
   it("rejects an invalid threshold on create and update", async () => {
     const bad = await createMs({ sitespecific: { bao: { threshold: -5 } } });
     expect(bad.status).toBe(400);

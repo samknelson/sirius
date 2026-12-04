@@ -84,7 +84,6 @@ read with `isComponentEnabledSync("dispatch.job_group")`.
 | --- | --- | --- |
 | `dispatch.ban` | `dispatch.facility`, `dispatch.singleshift` | `isComponentEnabled` checks in the facility-ban plugin and verify script |
 | `debug` | `dispatch` | eligible-workers SQL route guarded by `requireComponent("dispatch")` (it imports the core `worker_dispatch_status` table and core dispatch eligibility query) |
-| `trust.providers.edi` | `sitespecific.bao` | BAO HealthNet/Kaiser file-type plugins declare `requiredComponent: "sitespecific.bao"` |
 | `worker.steward` | `sitespecific.btu` | BTU steward-attendance charge plugin and BTU building-rep wizard declare `requiredComponent: "sitespecific.btu"` |
 | `sitespecific.t631.client`, `sitespecific.freeman.edls_migrate`, `worker.*`, `contract.chat` | their declared parents | additionally gate routes with `requireComponent` (belt and braces on top of the hard declaration) |
 | core | every optional component | core reaches optional components only through generated registration modules, alter hooks, contribution slots and component-enabled checks (enforced by the import rule) |

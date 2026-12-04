@@ -56,6 +56,7 @@ components/*sftp*
 components/*edi*
 components/worker.login
 components/sitespecific.gbhet*
+components/sitespecific.bao*
 components/employer.login
 components/trust*
 components/contract.chat*

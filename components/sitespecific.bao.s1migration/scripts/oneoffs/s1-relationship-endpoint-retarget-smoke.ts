@@ -1,4 +1,4 @@
-import { s1Relations } from '../../../worker.relations/server/s1-migration/relations';
+import { s1Relations } from '../../server/relations-reconciliation';
 /**
  * DEV-ONLY regression smoke for S1 relationship endpoint reconciliation.
  *

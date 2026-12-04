@@ -4,13 +4,16 @@
  * Run after: npx tsc -p tsconfig.scripts.json --noEmit
  */
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile, rm, readdir } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, mkdir, readFile, writeFile, rm, readdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import pg from "pg";
 
-const root = resolve("generated-artifacts", `s1-files-${Date.now()}`);
-await mkdir(root, { recursive: true });
+const migrationScriptPath = relative => fileURLToPath(new URL("../" + relative, import.meta.url));
+const root = await mkdtemp(join(tmpdir(), "sirius-s1-files-"));
+console.log(`Private file rehearsal output: ${root}`);
 await mkdir(`${root}/archive/private`, { recursive: true });
 await mkdir(`${root}/destination`, { recursive: true });
 const env = { PATH: process.env.PATH, HOME: root, TZ: "America/Los_Angeles",
@@ -36,7 +39,7 @@ try {
   await admin.query("CREATE DATABASE s1_file_source");
   await admin.query("CREATE DATABASE s1_file_target");
   await admin.end();
-  command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-fixture.ts", "schema"]);
+  command("node", ["--import", "tsx", migrationScriptPath("dev/file-fixture.ts"), "schema"]);
   client = new pg.Client({ connectionString: url }); await client.connect();
   assert.equal((await client.query("SELECT current_database() AS name")).rows[0].name, "s1_file_target");
   const q = (sql, values) => client.query(sql, values);
@@ -61,7 +64,7 @@ try {
     await writeFile(`${root}/archive/private/CANARY_URI_${fid}`, "synthetic");
   }
   await source.end();
-  command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-fixture.ts", "stage"]);
+  command("node", ["--import", "tsx", migrationScriptPath("dev/file-fixture.ts"), "stage"]);
   await q(`INSERT INTO s1_staging.id_map(entity,s1_id,s2_id,loader) VALUES
     ('worker',1,'worker-a','fixture'),('worker',4,'worker-b','fixture'),
     ('employer',2,'employer-a','fixture'),('payment',3,'payment-a','fixture')`);
@@ -73,7 +76,7 @@ try {
   await q("UPDATE s1_staging.raw_file_managed SET uid=10 WHERE fid=3");
   const allowed = "mapping_repaired,mapping_dangling,size_differs";
   const refuse = async (args, reason) => {
-    const r = spawnSync("node", ["--import", "tsx", "scripts/s1-migration/load-files.ts",
+    const r = spawnSync("node", ["--import", "tsx", migrationScriptPath("load-files.ts"),
       "--archive-directory", `${root}/archive`, ...args], { env, encoding: "utf8", timeout: 180000 });
     assert.equal(r.status, 1);
     assert.ok(!/CANARY_/.test(`${r.stdout}${r.stderr}`));
@@ -110,7 +113,7 @@ try {
     const resultPath = `${root}/result.json`;
     await rm(resultPath, { force: true });
     const r = spawnSync("node", ["--import", "tsx", ...(fixtureMode
-      ? ["scripts/s1-migration/dev/file-fixture.ts", fixtureMode] : ["scripts/s1-migration/load-files.ts"]),
+      ? [migrationScriptPath("dev/file-fixture.ts"), fixtureMode] : [migrationScriptPath("load-files.ts")]),
       "--archive-directory", `${root}/archive`, "--migration-mode", "--allow-findings", allowed, ...args],
       { env: { ...env, S1_RESULT_JSON_PATH: resultPath }, encoding: "utf8",
         timeout: fixtureMode === "loader-lock-longevity" ? 960000 : 180000, maxBuffer: 10 * 1024 * 1024 });
@@ -123,7 +126,7 @@ try {
     return result;
   }
   // An exhausted extraction blocks writes despite the prior count proof.
-  command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-stage-fixture.ts"]);
+  command("node", ["--import", "tsx", migrationScriptPath("dev/file-stage-fixture.ts")]);
   const blockedSnapshot = await snapshot();
   await refuse([], "file_inventory_unverified");
   assert.equal(await snapshot(), blockedSnapshot);
@@ -136,7 +139,7 @@ try {
   assert.equal(r.detail.archive_only, 1);
   assert.equal((await q("SELECT uploaded_by FROM files WHERE metadata->'s1'->>'fid'='2'")).rows[0].uploaded_by, "uploader-a");
   for (const fid of [1, 3]) assert.equal((await q("SELECT uploaded_by FROM files WHERE metadata->'s1'->>'fid'=$1", [String(fid)])).rows[0].uploaded_by, "system:s1-migration");
-  command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-fixture.ts", "access"]);
+  command("node", ["--import", "tsx", migrationScriptPath("dev/file-fixture.ts"), "access"]);
   r = await run(); assert.equal(r.summary.unchanged, 6); assert.equal(r.detail.archiveGets, 0);
   assert.equal(r.findings.length, 0);
   assert.equal(r.summary.updated + r.summary.created + r.summary.deleted, 0);
@@ -205,7 +208,7 @@ try {
       PERFORM pg_terminate_backend(pg_backend_pid());
     END IF; RETURN NEW; END $$`);
   await q("CREATE TRIGGER fixture_disconnect BEFORE INSERT ON s1_staging.id_map FOR EACH ROW EXECUTE FUNCTION fixture_disconnect()");
-  const disconnected = spawnSync("node", ["--import", "tsx", "scripts/s1-migration/load-files.ts",
+  const disconnected = spawnSync("node", ["--import", "tsx", migrationScriptPath("load-files.ts"),
     "--archive-directory", `${root}/archive`, "--migration-mode"], { env, encoding: "utf8", timeout: 180000 });
   assert.equal(disconnected.status, 1);
   assert.equal(disconnected.signal, null);
@@ -381,7 +384,7 @@ try {
     assert.equal(new Date(x.uploaded_at).getTime(), 1600000000 * 1000);
   }
   assert.equal(await wizardRows(), wizardsBefore);
-  command("node", ["--import", "tsx", "scripts/s1-migration/dev/file-fixture.ts", "wizard-access"]);
+  command("node", ["--import", "tsx", migrationScriptPath("dev/file-fixture.ts"), "wizard-access"]);
   r = await run();
   assert.equal(r.summary.created + r.summary.updated + r.summary.deleted, 0);
   assert.equal(r.detail.archiveGets, 0);

@@ -48,8 +48,10 @@ reconstruction failure; other missing historical rows remain errors.
 
 ## Carrier reference inventory
 
-Membership EDI recognizes employer Sirius IDs `COBRA` and `13226164` as COBRA.
-Names and database UUIDs are not classification rules. October ordinary employer
+Membership EDI uses the enabled contributors to `coverage.source-classification`
+to classify continuation employers by exact Sirius ID. With no contributor,
+no employer is classified as COBRA by this mechanism. Names and database UUIDs
+are not classification rules. October ordinary employer
 coverage → November COBRA → December ordinary employer coverage produces only the
 current month's membership, starting November 1 and December 1 respectively.
 Neither class change adds a termination while the same benefit continues.

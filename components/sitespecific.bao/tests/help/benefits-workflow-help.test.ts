@@ -15,6 +15,7 @@ import { baoHistoricalEmployerUploadsHelp } from "../../server/help/system/bao-h
 import { workerBenefitsSummaryHelp } from "../../server/help/system/worker-benefits-summary";
 import { baoCobraHelp } from "../../server/help/system/bao-cobra";
 import { baoOpenEnrollmentHelp, baoOpenEnrollmentWindowsHelp } from "../../server/help/system/bao-open-enrollment";
+import { withBaoEdiCoverageGuidance } from "../../server/help/system/bao-edi-coverage";
 
 const declarations = [
   workerBenefitsSummaryHelp, baoCobraHelp, baoOpenEnrollmentHelp, baoOpenEnrollmentWindowsHelp,
@@ -27,7 +28,7 @@ beforeAll(() => {
   alterHooks.registerSync(systemHelpEntriesHook, {
     id: "test.bao-benefits-workflow-help", component: "sitespecific.bao",
     priority: 10, metadata: {}, description: "Offer removable benefit workflow guidance",
-    alter: entries => [...entries, ...declarations],
+    alter: entries => withBaoEdiCoverageGuidance([...entries, ...declarations]),
   });
   alterHooks.close({ isKnown: () => true, isEnabled: () => enabled, isEnabledSync: () => enabled });
 });
@@ -42,6 +43,10 @@ describe("BAO benefits guidance through the unchanged help handlers", () => {
   it("lists sanitized owned guidance with preserved paths and serves representative surfaces", async () => {
     const listed = await (await read("/api/helps")).json();
     const byId = new Map<string, any>(listed.map((item: any) => [item.id, item]));
+    const edi = byId.get("system:edi-wizard-terminations");
+    expect(edi.details).toContain("13226164");
+    expect(edi.paths).toEqual(["/wizards/%"]);
+    expect(edi.details).toBe(sanitizeHtml(edi.details, "rich-document"));
     for (const declaration of declarations) {
       const entry = listed.find((item: any) => item.id === declaration.id);
       expect(entry.source).toBe("system");
@@ -135,5 +140,9 @@ describe("BAO benefits guidance through the unchanged help handlers", () => {
     for (const entry of declarations) expect(ids.has(entry.id)).toBe(false);
     expect(ids.has("system:enrollment-next")).toBe(true);
     expect(ids.has(localHelp.id)).toBe(true);
+    const edi = listed.find((entry: any) => entry.id === "system:edi-wizard-terminations");
+    expect(edi).toBeTruthy();
+    expect(edi.details).not.toContain("13226164");
+    expect(edi.paths).toEqual(["/wizards/%"]);
   });
 });

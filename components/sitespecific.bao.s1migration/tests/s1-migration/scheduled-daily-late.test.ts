@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe("scheduled daily deadline check", () => {
   it("looks for successful keep-going runs without weakening other predicates", async () => {
-    fake.query.mockImplementation(async (sql: string) => {
+    fake.query.mockImplementation(async (sql: string, parameters: unknown[]) => {
       // Lock down the actual query used by the entrypoint, not a separate planner.
       expect(sql).toContain("COALESCE((args->>'keepGoing')::boolean, false) = true");
       expect(sql).toContain("args->>'command' = 'sync'");
@@ -36,7 +36,8 @@ describe("scheduled daily deadline check", () => {
       }
       expect(sql).toContain("report->>'result' = 'PASS'");
       expect(sql).toContain("started_at >= (");
-      expect(sql).toContain("(now() AT TIME ZONE 'America/Los_Angeles')::date");
+      expect(sql).toContain("(now() AT TIME ZONE $1)::date");
+      expect(parameters).toEqual(["America/Los_Angeles"]);
       return { rows: [{ started_at: new Date("2026-11-13T08:01:00Z"),
         result: "PASS", duration_sec: "123", findings: {} }] };
     });

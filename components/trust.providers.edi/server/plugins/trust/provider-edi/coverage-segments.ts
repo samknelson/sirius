@@ -1,9 +1,9 @@
 import { monthIndex, monthStart } from "./termination-policy";
+import { getCoverageSourceClassification, isCobraCoverageSource } from "@shared/coverage-source-classification";
 
-/** Membership EDI only: never infer classification from names or database IDs. */
-export const COBRA_EMPLOYER_SIRIUS_IDS = ["COBRA", "13226164"];
+/** Membership EDI only: apply the enabled source policy, never names or row IDs. */
 export const isEdiCobra = (siriusId: string | null | undefined): boolean =>
-  COBRA_EMPLOYER_SIRIUS_IDS.includes(siriusId ?? "");
+  isCobraCoverageSource(siriusId, getCoverageSourceClassification());
 
 export interface SegmentCoverage {
   id: string;

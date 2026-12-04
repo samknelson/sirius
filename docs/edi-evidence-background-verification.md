@@ -241,7 +241,7 @@ Observed discovery: **20.64 seconds**, **390.6 MiB peak RSS**, **286.5 MiB
 peak used heap**, **231.5 MiB RSS growth**, **205.0 MiB heap growth**.
 All **821** concurrent HTTP requests backed by `SELECT 1` succeeded; maximum
 latency **78.2 ms**, maximum sampled event-loop delay **94.8 ms**. This is a
-same-process HTTP/database harness, not a signed-in BAO status-route test.
+same-process HTTP/database harness, not a signed-in feature status-route test.
 The default unconstrained heap run also passed, but peaked at 614.5 MiB RSS:
 transient garbage and runtime heap policy matter, not just retained JSON size.
 No deployment or runtime heap configuration was changed.

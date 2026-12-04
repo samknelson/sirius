@@ -4,8 +4,8 @@ import { registerMigration, type Migration } from "../../../server/services/boot
 import { logger } from "../../../server/logger";
 
 /**
- * Re-apply of 1138_create_comm_interaction (numbered 1117 on bao-stg; the
- * history below uses the bao-stg numbers).
+ * Re-apply of 1138_create_comm_interaction (formerly numbered 1117 in one
+ * historical lineage; the history below uses that lineage's numbers).
  *
  * 1117 merged from a diverged branch AFTER 1118/1119 had already been applied
  * on production, so the shared `migrations_version` counter (already at 1119)
@@ -62,7 +62,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1141, // BAO's 1120, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1141, // Formerly 1120; renumbered above occupied canonical versions 1121–1136.
   name: "reapply_comm_interaction",
   description:
     "Re-apply skipped 1117 (version-counter collision on prod): idempotently create options_call_reason + comm_interaction and seed call reasons.",

@@ -9,30 +9,46 @@ import { queryClient } from "@/lib/queryClient";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ConfigurationLayout from "@/components/layouts/ConfigurationLayout";
-import { getConfigSections } from "@/config/navigation-registry";
+import { componentBrowserContributions } from "@/generated/component-contributions";
+import { Settings } from "lucide-react";
 import "@/index.css";
 
-// Fixture-only subsection: production registry rendering and access filtering
-// still own its behavior, while the browser suite can cover both menu depths.
-const trustSection = getConfigSections().find(section => section.id === "trust");
-if (trustSection && !trustSection.subsections?.some(section => section.id === "fixture-subsection")) {
-  trustSection.subsections = [
-    ...(trustSection.subsections ?? []),
-    {
+// Use the production contribution mechanism, not a mutation of a projected
+// registry snapshot or a dependency on any client's navigation.
+componentBrowserContributions.push({
+  configSections: [{
+    id: "fixture",
+    title: "Fixture configuration",
+    description: "Browser-only contribution coverage",
+    icon: Settings,
+    items: [{
+      path: "/fixture-configuration",
+      label: "Fixture registry",
+      icon: Settings,
+      testId: "nav-config-fixture-root",
+      permission: "staff",
+    }, {
+      path: "/fixture-configuration/long-label",
+      label: "Long synthetic configuration label for browser wrapping and sidebar overflow coverage",
+      icon: Settings,
+      testId: "nav-config-fixture-long-label",
+      permission: "staff",
+    }],
+    subsections: [{
       id: "fixture-subsection",
       title: "Fixture subsection",
       description: "Browser-only subsection coverage",
-      icon: trustSection.icon,
+      icon: Settings,
       items: [{
-        path: "/trust-benefits/subsection-fixture",
+        path: "/fixture-configuration/subsection-fixture",
         label: "Subsection destination",
-        icon: trustSection.icon,
+        icon: Settings,
         testId: "nav-config-fixture-subsection-destination",
         permission: "staff",
       }],
-    },
-  ];
-}
+    }],
+  }],
+});
 
 (window as typeof window & { retryConfigurationCatalog?: () => Promise<void> })
   .retryConfigurationCatalog = async () => {

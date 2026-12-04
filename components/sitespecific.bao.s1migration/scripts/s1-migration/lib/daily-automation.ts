@@ -1,15 +1,16 @@
 import { validatedCoverageCutoff, type WmbEventPhase } from "./wmb-event-phase";
 import { financialIdentitySummary, type FinancialIdentitySummary } from "./financial-sync-contract";
+import { migrationScriptPath } from "./paths";
 
 export const DAILY_SYNC_COMMAND = [
   "npx",
   "tsx",
-  "scripts/s1-migration/run-scheduled-daily.ts",
+  migrationScriptPath("run-scheduled-daily.ts"),
 ] as const;
 
 export const SCHEDULED_SYNC_ARGS = [
   "tsx",
-  "scripts/s1-migration/sync.ts",
+  migrationScriptPath("sync.ts"),
   "--mode",
   "daily",
   "--profile",

@@ -46,3 +46,13 @@ component prefixes.
 
 **Why:** A same-named component file can otherwise win over the host's directory
 index, producing an import that exists but binds to the wrong implementation.
+
+When the same policy runs in SQL and in memory, prefer one declarative criteria
+contribution over a per-record executable callback.
+
+**Why:** The owner approved shared criteria rather than a JavaScript-only
+classification callback so database queries and in-memory processing cannot
+silently apply different rules.
+
+**How to apply:** Keep client mappings with their owner, consume one criteria
+snapshot in both implementations, and define the empty-offer SQL behavior.

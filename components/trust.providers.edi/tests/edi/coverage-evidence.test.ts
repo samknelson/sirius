@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ediReadFixture, requireEdiPlugin, segmentStartRow } from "./fixtures/harness";
+import "./fixtures/coverage-classification";
+import { ediEvidenceFixture as evidenceFixture, requireEdiPlugin, segmentStartRow } from "./fixtures/harness";
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
 import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS } from "../../server/plugins/trust/provider-edi/coverage-budget";
 import type { EvidenceRow } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
 import { CoverageDatabaseError } from "../../server/plugins/trust/provider-edi/coverage-database-error";
 import { logger } from "../../../../server/logger";
 import { DrizzleQueryError } from "drizzle-orm";
-import { PgDialect } from "drizzle-orm/pg-core";
 vi.mock("../../../../server/services/component/cache", async importOriginal => ({
   ...await importOriginal<typeof import("../../../../server/services/component/cache")>(),
   isComponentEnabledSync: () => true,
@@ -14,37 +14,11 @@ vi.mock("../../../../server/services/component/cache", async importOriginal => (
 
 // The REAL evidence reader over scripted database answers, in the order it
 // asks. Nothing in the reader is mocked; an unexpected read fails the fixture.
-const kaiser = requireEdiPlugin("sitespecific-bao-kaiser");
+const membership = requireEdiPlugin("sitespecific-smf-mlk");
 const coverage = (id: string, workerId: string, month: number, extra: Partial<EvidenceRow> = {}): EvidenceRow => ({
   id, workerId, benefitId: "benefit", year: 2026, month, employerId: "employer", employerSiriusId: "100",
   sourceRelationId: null, ...extra,
 });
-function evidenceFixture(reads: readonly (readonly unknown[])[], terminations: boolean) {
-  const fixture = ediReadFixture(reads);
-  // Repeated freshness checks see the same immutable fixture database. Only
-  // the first readiness statement consumes its scripted answer.
-  const read = fixture.ctx.storage.readOnly.query;
-  let readiness: unknown;
-  fixture.ctx.storage.readOnly.query = (fn, options) => read(db => fn(new Proxy(db, {
-    get(target, property) {
-      if (property !== "execute") return Reflect.get(target, property);
-      return async (query: any) => {
-        const isReadiness = new PgDialect().sqlToQuery(query).sql.includes("FROM workers w LEFT JOIN denorm");
-        if (isReadiness && readiness) return readiness;
-        const result = await target.execute(query);
-        if (isReadiness) readiness = result;
-        return result;
-      };
-    },
-  })), options);
-  fixture.ctx.input = { asOfDate: "2026-11-15" };
-  fixture.ctx.terminationPolicy = { subscribers: terminations, dependents: terminations, months: 1 };
-  Object.assign(fixture.ctx.storage, {
-    pluginConfigs: { getByKindAndPlugin: async (_kind: string, pluginId: string) => [{ id: pluginId, enabled: true }] },
-    denorm: { countByStatusForConfig: async () => ({ ok: 3, stale: 0, error: 0, total: 3 }) },
-  });
-  return fixture;
-}
 const ready = (..._configs: string[]) => [{ population: 3, missing: 0, stale: 0, failed: 0, revision: "fixture" }];
 const endingSpan = (workerId: string, subscriberWorkerId = workerId) => ({
   id: "span",
@@ -58,7 +32,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 describe("coverage database failures", () => {
   it.each(["57014", "42883", "42P01", "ECONNRESET", undefined])(
     "reports the lifecycle phase safely for nested database code %s", async code => {
-      const fixture = evidenceFixture([[{ id: "benefit", siriusId: "K" }]], false);
+      const fixture = evidenceFixture([[{ id: "benefit", siriusId: "M" }]], false);
       const cause = Object.assign(new Error("private database detail canary"), {
         code, severity: "ERROR", routine: "test_routine", detail: "private row canary",
       });
@@ -71,7 +45,7 @@ describe("coverage database failures", () => {
         return read(fn, options);
       });
       fixture.ctx.coverageCorrelation = { wizardId: "fictional-wizard", runId: "fictional-run" };
-      const error = await readCoverageEvidence(fixture.ctx, kaiser).catch(e => e);
+      const error = await readCoverageEvidence(fixture.ctx, membership).catch(e => e);
       expect(error).toBeInstanceOf(CoverageDatabaseError);
       expect(error.diagnostics).toMatchObject({ phase: "Checking maintained coverage", code,
         wizardId: "fictional-wizard", runId: "fictional-run" });
@@ -95,7 +69,7 @@ describe("historical family relationship authority", () => {
   const relation = { relationId: "relation", worker1: "parent", worker2: "child",
     startYmd: "2026-01-01", endYmd: null, relationType: "child" };
   const reads = (changes = {}) => [
-    [{ id: "benefit", siriusId: "K" }], ready("trust-wmb-restart", "trust-wmb-terminate"), [],
+    [{ id: "benefit", siriusId: "M" }], ready("trust-wmb-restart", "trust-wmb-terminate"), [],
     [], [endingSpan("parent")],
     [parent], [{ ...child, ...relation, ...changes }], [child],
   ];
@@ -104,13 +78,13 @@ describe("historical family relationship authority", () => {
     { worker2: "someone-else" },
   ])("refuses an unconflicted dependent with invalid authority: %j", async changes => {
     const fixture = evidenceFixture(reads(changes), true);
-    await expect(readCoverageEvidence(fixture.ctx, kaiser)).rejects.toThrow(/Correction required.*family relationship.*child-10/s);
+    await expect(readCoverageEvidence(fixture.ctx, membership)).rejects.toThrow(/Correction required.*family relationship.*child-10/s);
     fixture.assertReadsConsumed();
   });
   it("fingerprints a retained historical relationship even when coverage is unchanged", async () => {
     const read = async (changes = {}) => {
       const fixture = evidenceFixture([...reads(changes), [segmentStartRow(parent, { restart: 3 })]], true);
-      const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+      const evidence = await readCoverageEvidence(fixture.ctx, membership);
       fixture.assertReadsConsumed();
       expect(evidence.exclusions).toEqual([]);
       return evidence;
@@ -140,21 +114,21 @@ describe("termination and supplemental results respect the shared budget as page
     const relation = { id: "relation", worker1: "parent", worker2: "ended", startYmd: null, endYmd: null };
     almostFull("Reading termination evidence", role === "member" ? 2 : 5);
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }], ready("trust-wmb-restart", "trust-wmb-terminate"), [],
+      [{ id: "benefit", siriusId: "M" }], ready("trust-wmb-restart", "trust-wmb-terminate"), [],
       [], [endingSpan("ended", role === "subscriber" ? "parent" : "ended")],
       oversized(),
     ], true);
-    await expect(readCoverageEvidence(fixture.ctx, kaiser)).rejects.toBeInstanceOf(CoverageBudgetError);
+    await expect(readCoverageEvidence(fixture.ctx, membership)).rejects.toBeInstanceOf(CoverageBudgetError);
     fixture.assertReadsConsumed();
     expect(fixture.readLimits.at(-1)).toBe(COVERAGE_LIMITS.page);
   });
   it("stops during a supplemental page before reading another population batch", async () => {
     almostFull("Reading supplemental coverage", 2);
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }], [{ id: "supplemental" }], ready("trust-wmb-restart"), [member],
+      [{ id: "benefit", siriusId: "M" }], [{ id: "supplemental" }], ready("trust-wmb-restart"), [member],
       oversized({ benefitId: "supplemental", month: 11 }),
     ], false);
-    await expect(readCoverageEvidence(fixture.ctx, { ...kaiser,
+    await expect(readCoverageEvidence(fixture.ctx, { ...membership,
       supplementalCoverage: () => ({ benefitSiriusIds: ["SUP"] }),
     })).rejects.toBeInstanceOf(CoverageBudgetError);
     fixture.assertReadsConsumed();
@@ -164,13 +138,13 @@ describe("termination and supplemental results respect the shared budget as page
     almostFull(kind === "termination" ? "Reading termination evidence" : "Reading supplemental coverage", 2000, "bytes");
     const wide = oversized({ employerSiriusId: "x".repeat(1000) });
     const fixture = evidenceFixture(kind === "termination" ? [
-      [{ id: "benefit", siriusId: "K" }], ready("trust-wmb-restart", "trust-wmb-terminate"), [],
+      [{ id: "benefit", siriusId: "M" }], ready("trust-wmb-restart", "trust-wmb-terminate"), [],
       [], [endingSpan("ended")],
       wide,
     ] : [
-      [{ id: "benefit", siriusId: "K" }], [{ id: "supplemental" }], ready("trust-wmb-restart"), [member], wide,
+      [{ id: "benefit", siriusId: "M" }], [{ id: "supplemental" }], ready("trust-wmb-restart"), [member], wide,
     ], kind === "termination");
-    const plugin = kind === "termination" ? kaiser : { ...kaiser,
+    const plugin = kind === "termination" ? membership : { ...membership,
       supplementalCoverage: () => ({ benefitSiriusIds: ["SUP"] }),
     };
     const error = await readCoverageEvidence(fixture.ctx, plugin).catch(error => error);
@@ -189,7 +163,7 @@ describe("ended families are judged on every record a family member holds", () =
   // The child's own coverage for the same month: no family relationship leads to it.
   const own = coverage("child-own-10", "child", 10);
   const reads = () => [
-    [{ id: "benefit", siriusId: "K" }],
+    [{ id: "benefit", siriusId: "M" }],
     ready("trust-wmb-restart", "trust-wmb-terminate"),
     [],
     [], [endingSpan("parent")],
@@ -206,7 +180,7 @@ describe("ended families are judged on every record a family member holds", () =
       [{ id: "benefit", name: "Fictional Plan" }],
       [{ id: "employer", name: "Fictional Employer" }],
     ], true);
-    const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+    const evidence = await readCoverageEvidence(fixture.ctx, membership);
     fixture.assertReadsConsumed();
     // The generator drops every excluded record before counting a family, so
     // the ended subscriber is reported alone rather than with this child.
@@ -217,38 +191,11 @@ describe("ended families are judged on every record a family member holds", () =
       records: [{ id: "child-10", subscriberLabel: "Fictional Parent" }, { id: "child-own-10", subscriberLabel: "Fictional Child" }],
     }]);
 
-    // What the carrier is told about the ended family: the real HealthNet
-    // assembly, rebuilding it for its last covered month from this evidence.
-    const person = { contactId: "contact", workerSiriusId: "123", ssn: "001234567", givenName: "Fictional",
-      familyName: "Example", middleName: null, email: "example@example.invalid", birthDate: "1980-01-01", genderCode: "F" };
-    const attachedDependent = { ...person, depWmbId: attached.id, depWorkerId: "child", employerId: "employer",
-      sourceRelationId: "relation", relationId: "relation", subscriberWorkerId: "parent", relationSiriusId: "CH",
-      benefitId: "benefit", year: 2026, month: 10 };
-    // `retained`: a dependent the assembly keeps is given a start date and contact details.
-    const family = (retained: boolean) => {
-      const assembly = ediReadFixture([[parent], [{ id: "benefit", siriusId: "H" }], [attachedDependent],
-        ...(retained ? [[segmentStartRow(attached, { restart: 3 })]] : []),
-        [person], [], [], ...(retained ? [[], []] : []), []]);
-      assembly.ctx.input = { asOfDate: "2026-10-01" };
-      return assembly;
-    };
-    const healthnet = requireEdiPlugin("sitespecific-bao-healthnet");
-    const reported = family(false);
-    reported.ctx.coverageEvidence = evidence;
-    const rows = await healthnet.processBatch([parent.id], reported.ctx);
-    reported.assertReadsConsumed();
-    expect(rows.map(r => r.pk)).toEqual([parent.id]);
-    expect(rows[0]).toMatchObject({ numberCovered: "1", contractType: "1" });
-    // Without the exclusion the same family is reported as two covered people.
-    const uncorrected = family(true);
-    uncorrected.ctx.coverageEvidence = { ...evidence, excludedIds: new Set() };
-    expect((await healthnet.processBatch([parent.id], uncorrected.ctx))[0]).toMatchObject({ numberCovered: "2", contractType: "2" });
-    uncorrected.assertReadsConsumed();
   });
   it("stops the run instead when the temporary rule is off", async () => {
     vi.stubEnv(variable, "false");
     const fixture = evidenceFixture(reads(), true);
-    await expect(readCoverageEvidence(fixture.ctx, kaiser)).rejects.toThrow(/Correction required.*family member of an ended subscriber.*child-own-10.*nothing was excluded/s);
+    await expect(readCoverageEvidence(fixture.ctx, membership)).rejects.toThrow(/Correction required.*family member of an ended subscriber.*child-own-10.*nothing was excluded/s);
     fixture.assertReadsConsumed();
   });
 });
@@ -257,10 +204,10 @@ describe("earlier conflicts are budgeted before they are read", () => {
   const member = coverage("member-11", "member", 11);
   it("refuses an oversized history from its counts, without loading the records", async () => {
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }], ready("trust-wmb-restart"), [member],
+      [{ id: "benefit", siriusId: "M" }], ready("trust-wmb-restart"), [member],
       [segmentStartRow(member, { restart: 1, conflictMonths: 10, conflictRecords: COVERAGE_LIMITS.rows })],
     ], false);
-    const refusal = await readCoverageEvidence(fixture.ctx, kaiser).catch(error => error);
+    const refusal = await readCoverageEvidence(fixture.ctx, membership).catch(error => error);
     expect(refusal).toBeInstanceOf(CoverageBudgetError);
     expect(refusal.diagnostics).toMatchObject({ phase: "Reading coverage start events",
       exceeded: [{ dimension: "retainedRecords", observed: COVERAGE_LIMITS.rows + 1, limit: COVERAGE_LIMITS.rows }] });
@@ -269,14 +216,14 @@ describe("earlier conflicts are budgeted before they are read", () => {
   });
   it("reads only the conflicting months of a history that fits, and lists them as warnings", async () => {
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }], ready("trust-wmb-restart"), [member],
+      [{ id: "benefit", siriusId: "M" }], ready("trust-wmb-restart"), [member],
       [segmentStartRow(member, { restart: 1, conflictMonths: 1, conflictRecords: 2 })],
       [{ data: { records: [coverage("member-6", "member", 6),
-        coverage("member-6-cobra", "member", 6, { employerId: "cobra", employerSiriusId: "COBRA" })] } }],
+        coverage("member-6-cobra", "member", 6, { employerId: "cobra", employerSiriusId: "fixture-continuation" })] } }],
       [{ id: "member", name: "Fictional Member" }], [{ id: "benefit", name: "Fictional Plan" }],
       [{ id: "employer", name: "Fictional Employer" }, { id: "cobra", name: "COBRA" }],
     ], false);
-    const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+    const evidence = await readCoverageEvidence(fixture.ctx, membership);
     fixture.assertReadsConsumed();
     expect(evidence.excludedIds.size).toBe(0);
     expect(evidence.exclusions).toEqual([]);

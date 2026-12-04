@@ -14,7 +14,7 @@
  *
  * Exercises the shared buildMemberUnits plus BOTH provider plugins'
  * processBatch (Kaiser + HealthNet). Usage:
- *   npx tsx scripts/oneoffs/smoke-edi-wmb-dependents.ts
+ *   npx tsx components/sitespecific.bao/scripts/oneoffs/smoke-edi-wmb-dependents.ts
  */
 // Import storage/database FIRST so its (circular) module graph initializes in
 // boot order (see eligibility smoke-test convention).
@@ -30,10 +30,12 @@ import {
   workerRelations,
   optionsWorkerRelationType,
 } from "@shared/schema";
-import { buildMemberUnits, wmbPrimaryKeys } from "../../server/plugins/trust/provider-edi/base";
-import { trustProviderEdiPluginRegistry } from "../../server/plugins/trust/provider-edi/registry";
+import { buildMemberUnits, wmbPrimaryKeys } from "../../../trust.providers.edi/server/plugins/trust/provider-edi/base";
+import { trustProviderEdiPluginRegistry } from "../../../trust.providers.edi/server/plugins/trust/provider-edi/registry";
 import "../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser";
 import "../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet";
+import { alterHooks } from "@shared/alter";
+import { registerCoverageSourceClassification } from "../../server/coverage-source-classification";
 
 const YEAR = 2026;
 const MONTH = 7;
@@ -69,6 +71,13 @@ async function relationTypeId(siriusId: string): Promise<string> {
 }
 
 async function main() {
+  // Deliberately simulate enabled BAO for this developer fixture, not app startup.
+  registerCoverageSourceClassification();
+  alterHooks.close({
+    isKnown: () => true,
+    isEnabled: component => component === "sitespecific.bao",
+    isEnabledSync: component => component === "sitespecific.bao",
+  });
   const created = {
     contactIds: [] as string[],
     workerIds: [] as string[],

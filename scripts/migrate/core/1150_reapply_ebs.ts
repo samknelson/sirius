@@ -18,7 +18,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1150, // BAO's 1133, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1150, // Formerly 1133; renumbered above occupied canonical versions 1121–1136.
   name: "reapply_ebs",
   description:
     "Idempotently re-apply skipped EBS migrations 1044 (create ebs_denorm/ebs_status + enum) and 1045 (subject_id/purge_after) for deployments whose migration counter was already past those versions at merge time.",

@@ -50,3 +50,14 @@ the destination's authority.
 
 **How to apply:** Treat alternative arrival destinations or credentials as a
 separate product decision, not an extraction workaround.
+
+Relocated tools must resolve executable children from their module location
+without changing caller-relative input/output semantics.
+
+**Why:** Invoking a tool by its full path does not change its working directory.
+A shell used to configure a cloud schedule also does not set the container's
+working directory.
+
+**How to apply:** Verify entrypoint resolution from both supported directories.
+Generated container commands must explicitly establish their documented working
+directory rather than assume it was inherited from the configuration shell.

@@ -31,6 +31,7 @@
  *          [--phase payments|hours|ledger|cascade|repair|rerun|parity]
  */
 import { spawnSync } from "node:child_process";
+import { migrationScriptPath } from "../lib/paths";
 import { getRawProcessEnv } from "../lib/script-env";
 import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { db } from "../../../../../server/storage/db";
@@ -1158,7 +1159,7 @@ async function phaseRepair(): Promise<void> {
   const runRepair = (wet: boolean) => {
     const proc = spawnSync(
       "npx",
-      ["tsx", "scripts/s1-migration/repair-hour-links.ts", ...(wet ? ["--wet"] : [])],
+      ["tsx", migrationScriptPath("repair-hour-links.ts"), ...(wet ? ["--wet"] : [])],
       { encoding: "utf8", timeout: 600_000 },
     );
     const m = (proc.stdout ?? "").match(/^REPORT (\{.*\})$/m);
@@ -1350,7 +1351,7 @@ async function phaseNoopWetRerun(): Promise<void> {
 async function phaseParity(label = "parity"): Promise<void> {
   console.log(`== phase: ${label} ==`);
   const t0 = Date.now();
-  const proc = spawnSync("npx", ["tsx", "scripts/s1-migration/verify-balance-parity.ts"], {
+  const proc = spawnSync("npx", ["tsx", migrationScriptPath("verify-balance-parity.ts")], {
     cwd: process.cwd(),
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,

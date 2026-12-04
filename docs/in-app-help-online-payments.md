@@ -41,7 +41,7 @@ Representative synthetic matches:
 
 Tests exercise all 16 UUID prefixes on checkout and receipt routes. They also
 explicitly exercise nested receipt paths: these never get checkout procedures.
-Sibling worker Accounts/ECHP/Benefits tabs, employer methods, staff ledger-payment
+Sibling worker record tabs, employer methods, staff ledger-payment
 pages, configuration, APIs, case changes, trailing worker-tab slashes, and
 suffix near misses get none of these entries.
 

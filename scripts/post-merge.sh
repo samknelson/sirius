@@ -44,7 +44,7 @@ fi
 
 # Core-migration version-counter collision guard (the 1117/1120 incident).
 # Checks every newly added scripts/migrate/core file against BOTH deployment
-# branches (origin/bao-dev and origin/bao-prd), so merges in either direction
+# branches, so a merge into either deployment target
 # cannot introduce a migration numbered at or below the target branch's max —
 # which a deployed database's shared migrations_version counter would
 # silently skip, stranding prod at the drift gate.

@@ -4,6 +4,9 @@ BAO-specific refusals apply only while BAO is enabled. Core authorization,
 ordinary payment integrity, and other independently applicable rules remain.
 Disabling BAO does not delete its retained records.
 
+The [extraction contract inventory](extraction-contracts.md) lists the host
+hooks, plugin callbacks and browser contribution boundaries.
+
 ## Upgrade before removing source
 
 When retaining an existing database, start the updated application once before
@@ -37,3 +40,17 @@ Each directory is one component. The S1 migration child depends on BAO; remove
 that child first or remove both together. Follow the existing component
 dependency checks when changing a build's source exclusions, then regenerate
 discovery, rebuild, and restart while the application is stopped.
+
+## Coverage source classification
+
+BAO contributes employer Sirius IDs `COBRA` and `13226164` through the existing
+alter framework's `coverage.source-classification` hook. The host owns only
+the classification contract and generic coverage algorithms. Both in-memory
+processing and SQL source comparisons consume the same criteria.
+
+Disabled or removed BAO contributes no IDs. This removes its source-classification
+rule without deleting stored coverage or requiring GBHET to import BAO.
+
+The hook does not rewrite previously maintained coverage facts. After changing
+source-classification providers, rebuild `worker-benefit-coverage-spans` through
+the existing denorm controls before generating new EDI output from retained data.

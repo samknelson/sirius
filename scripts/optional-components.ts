@@ -650,6 +650,7 @@ export function readComponentDeveloperChecks(root = resolve(import.meta.dirname,
   const result = {
     provenanceColumns: {} as Record<string, string>,
     storageEncapsulationBaseline: {} as Record<string, string>,
+    envRegistryExemptions: {} as Record<string, string>,
     dockerBuildVariants: [] as { path: string; suffix: string; rules: string }[],
     readOnlyFlagExemptFiles: [] as string[],
   };
@@ -673,12 +674,12 @@ export function readComponentDeveloperChecks(root = resolve(import.meta.dirname,
       }
       result.dockerBuildVariants.push({ ...variant, path: localFile(variant.path) });
     }
-    for (const key of ["provenanceColumns", "storageEncapsulationBaseline"] as const) {
+    for (const key of ["provenanceColumns", "storageEncapsulationBaseline", "envRegistryExemptions"] as const) {
       const values = declaration[key] ?? {};
       if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error(`Invalid '${key}' declaration`);
       for (const [name, reason] of Object.entries(values)) {
         if (typeof reason !== "string" || !reason.trim()) throw new Error(`Missing '${key}' reason`);
-        const target = key === "storageEncapsulationBaseline" ? localFile(name) : name;
+        const target = key === "provenanceColumns" ? name : localFile(name);
         if (Object.hasOwn(result[key], target)) throw new Error(`Duplicate developer check exception '${target}'`);
         result[key][target] = reason;
       }

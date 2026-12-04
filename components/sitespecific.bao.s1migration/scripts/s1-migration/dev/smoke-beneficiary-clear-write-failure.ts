@@ -26,6 +26,7 @@
  *   npx tsx scripts/s1-migration/dev/smoke-beneficiary-clear-write-failure.ts
  */
 import { spawnSync } from "node:child_process";
+import { migrationScriptPath } from "../lib/paths";
 import { db, pool } from "../../../../../server/storage/db";
 import { sql } from "drizzle-orm";
 import { storage } from "../../../../../server/storage/database";
@@ -93,7 +94,7 @@ async function main() {
   try {
     const run = spawnSync(
       "npx",
-      ["tsx", "scripts/s1-migration/load-beneficiaries.ts", "--allow-rejects", ALLOW],
+      ["tsx", migrationScriptPath("load-beneficiaries.ts"), "--allow-rejects", ALLOW],
       { encoding: "utf8", timeout: 280_000 },
     );
     stdout = run.stdout ?? "";

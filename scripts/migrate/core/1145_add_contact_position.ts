@@ -18,7 +18,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1145, // BAO's 1126, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1145, // Formerly 1126; renumbered above occupied canonical versions 1121–1136.
   name: "add_contact_position",
   description:
     "Add nullable text `position` to employer_contacts and trust_provider_contacts for relationship-specific job titles.",

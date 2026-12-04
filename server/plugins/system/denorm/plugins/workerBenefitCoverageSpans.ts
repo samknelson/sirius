@@ -1,4 +1,5 @@
 import { COVERAGE_SPAN_PLUGIN, type CoverageSpanPayload } from "@shared/coverage-span";
+import { getCoverageSourceClassification } from "@shared/coverage-source-classification";
 import { storage } from "../../../../storage";
 import { createDenormSpansStorage } from "../../../../storage/system/denorm-spans";
 import { createCoverageSpanSourceStorage } from "../../../../storage/trust/coverage-span-source";
@@ -25,7 +26,7 @@ const plugin: DenormPlugin<CoverageSpanPayload> = {
   // generation. replace() replaces BOTH payload stores within guarded apply.
   async compute(workerId) {
     const { coverage, families, events } = await source.read(workerId);
-    return deriveCoverageSpans(workerId, coverage, families, events);
+    return deriveCoverageSpans(workerId, coverage, families, events, getCoverageSourceClassification());
   },
   async write(_workerId, payload, denormId) {
     await payloadStorage.replace(denormId,

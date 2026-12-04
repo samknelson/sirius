@@ -3,6 +3,7 @@ import { componentStartups } from "./generated/component-startups";
 // Core hook declarations must precede closure even when no optional component
 // imports them. The route module invoking this hook loads later in boot.
 import "@shared/tab-visibility";
+import "@shared/coverage-source-classification";
 import "./auth/sign-in-events";
 import "./auth/saml-observation";
 import "./plugins/system/cron/log-cleanup-defaults";
@@ -244,10 +245,8 @@ export async function bootstrapApp(
       const stored = await peekEnvOverride("TZ");
       if (stored) applied = applySystemTimeZone(() => stored);
     }
-    // Name the SOURCE, not just the zone: the S1→S2 cutover checklist
-    // (scripts/s1-migration/RUNBOOK.md §1 "Time zone pin", §12 step 0) accepts
-    // a deployment-supplied TZ as evidence and rejects the other two, so this
-    // one line has to be enough to tick or fail the item from a log alone.
+    // Report the source as well as the zone so operators can distinguish an
+    // explicit deployment setting from a stored override or container default.
     const provenance =
       applied.source === "environment"
         ? "from TZ in the environment"

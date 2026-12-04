@@ -9,6 +9,11 @@ into BAO. All paths below are fictional record examples.
 been verified in the application. Source/API contracts are separate evidence.
 Local, administrator-authored help remains untouched.
 
+BAO also augments `system:edi-wizard-terminations` with its two COBRA source
+IDs. The shared guide keeps its ID and `/wizards/%` path and explicitly applies
+only to EDI wizards. Disabling BAO removes the augmentation, not the shared guide.
+The existing help API checks verify both states and unchanged sanitization.
+
 The first ID is the focus entry checked against the positive and negative path.
 Every ID has the literal `system:` prefix. Owned declarations are exercised by
 `tests/help/benefits-workflow-help.test.ts`; existing summary, COBRA and

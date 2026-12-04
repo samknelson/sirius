@@ -34,6 +34,7 @@
  * every child gets EXTERNAL_DATABASE_URL overridden to the throwaway DB.
  */
 import { spawnSync } from "child_process";
+import { migrationScriptPath } from "../lib/paths";
 import { getEnvironmentVariable, getRawProcessEnv } from "../lib/script-env";
 import * as fs from "fs";
 import * as path from "path";
@@ -123,8 +124,8 @@ async function syncRunsCount(): Promise<number> {
   return Number(r[0].n);
 }
 
-const SYNC = "scripts/s1-migration/sync.ts";
-const MUTATE = "scripts/s1-migration/dev/fleet-smoke-mutate.ts";
+const SYNC = migrationScriptPath("sync.ts");
+const MUTATE = migrationScriptPath("dev/fleet-smoke-mutate.ts");
 
 async function assertOmadaState(label: string): Promise<void> {
   const rows = await targetQuery<{
@@ -166,11 +167,11 @@ async function phaseSetup() {
   }
   await adminQuery(`CREATE DATABASE "${DB_NAME}"`);
   console.log(`created throwaway DB ${DB_NAME}`);
-  let r = run("scripts/s1-migration/bootstrap-target.ts", ["--wipe"]);
+  let r = run(migrationScriptPath("bootstrap-target.ts"), ["--wipe"]);
   if (r.exit !== 0) throw new Error(`bootstrap-target failed (exit ${r.exit})`);
-  r = run("scripts/s1-migration/dev/enable-cardcheck.ts", []);
+  r = run(migrationScriptPath("dev/enable-cardcheck.ts"), []);
   if (r.exit !== 0) throw new Error(`enable-cardcheck failed (exit ${r.exit})`);
-  r = run("scripts/s1-migration/dev/seed-fund-config.ts", []);
+  r = run(migrationScriptPath("dev/seed-fund-config.ts"), []);
   if (r.exit !== 0) throw new Error(`seed-fund-config failed (exit ${r.exit})`);
 }
 

@@ -221,3 +221,14 @@ catches failures and ignores results, preserving authentication and role
 decisions. Contexts, raw payloads and errors never appear in catalogs or on the
 event bus. Cleanup-default composition changes suggestions only; explicit
 persisted policies remain authoritative.
+
+## Coverage source criteria
+
+`coverage.source-classification` synchronously offers
+`{ cobraEmployerSiriusIds: [] }`. Enabled owners may contribute exact,
+case-sensitive employer Sirius IDs. The host validates and snapshots the
+criteria on read; no contribution means no special source classification.
+Coverage derivation receives the snapshot as data, and EDI source-comparison
+SQL uses the same criteria with bound parameters. An empty list compiles to
+`false`, never an empty `IN ()` expression. Classification does not grant
+eligibility, change stored coverage, or authorize an action.

@@ -1,4 +1,8 @@
 {
+  "envRegistryExemptions": {
+    "scripts/oneoffs/s1-profile.mjs": "Transferred plain-node profiler exemption: cannot import the TypeScript registry; reads only its own operator connection/output inputs",
+    "scripts/s1-migration/dev/rehearse-files.mjs": "Transferred plain-node private rehearsal exemption: inherits only PATH for executables, never workspace database or vendor credentials"
+  },
   "storageEncapsulationBaseline": {
     "server/plugins/system/oneoff/plugins/s1-migration/elections.ts": "Intentional oneoff direct database access",
     "server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions.ts": "Intentional oneoff direct database access",
@@ -11,6 +15,7 @@
     "server/plugins/system/oneoff/plugins/s1-migration/users.ts": "Intentional oneoff direct database access",
     "server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts": "Intentional oneoff direct database access",
     "server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts": "Intentional oneoff direct database access",
-    "server/plugins/system/oneoff/plugins/s1-migration/workers.ts": "Intentional oneoff direct database access"
+    "server/plugins/system/oneoff/plugins/s1-migration/workers.ts": "Intentional oneoff direct database access",
+    "server/relations-reconciliation.ts": "Migration-only endpoint reconciliation; transferred with the relationship loader, preserving the normal relation invariants"
   }
 }

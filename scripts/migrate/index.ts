@@ -161,10 +161,9 @@ import "./core/1132_worker_hours_worker_id_idx";
 import "./core/1134_retire_legacy_ban_cron_configs";
 import "./core/1135_legal_payment_upload_link";
 import "./core/1136_alternate_tax_id_type";
-// BAO-branch core migrations, merged from bao-stg. BAO numbered some of these
-// 1116–1134; they were moved to 1137–1152 because main already used those
-// numbers. BAO databases already ran them under the old numbers and are
-// stamped above them, so they skip them; 1228 replays main's 1121–1136 there.
+// Reconciled historical migrations originally used 1116–1134. They moved
+// above occupied canonical versions, to 1137–1152. Their recorded versions
+// must remain stable; component-owned steps are discovered separately.
 import "./core/1137_add_trust_wmb_source_relation";
 import "./core/1138_create_comm_interaction";
 import "./core/1139_rename_member_status_scan_cron";
@@ -179,7 +178,6 @@ import "./core/1147_add_trust_benefit_color";
 import "./core/1148_add_trust_benefit_show_on_worker_list";
 import "./core/1149_wmb_scan_scope";
 import "./core/1150_reapply_ebs";
-import "./core/1151_delete_grievance_appeal_workflow_variable";
 import "./core/1152_add_trust_benefit_provider";
 import "./core/1186_ledger_ea_statement_ymd_index";
 import "./core/1189_add_denorm_generation";

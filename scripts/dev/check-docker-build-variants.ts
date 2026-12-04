@@ -20,6 +20,7 @@ const freemanSuffix = [
   "components/*edi*",
   "components/worker.login",
   "components/sitespecific.gbhet*",
+  "components/sitespecific.bao*",
   "components/employer.login",
   "components/trust*",
   "components/contract.chat*",
@@ -33,7 +34,7 @@ const t631Suffix = [
 ].join("\n");
 const variants = [
   { path: authoritative, suffix: "", rules: "" },
-  { path: "docker/Dockerfile.freeman", suffix: htaSuffix + freemanSuffix, rules: "HTA exclusions and eight approved Freeman rules" },
+  { path: "docker/Dockerfile.freeman", suffix: htaSuffix + freemanSuffix, rules: "HTA exclusions and nine approved Freeman rules" },
   { path: "docker/Dockerfile.bao", suffix: htaSuffix, rules: "HTA exclusions" },
   { path: "docker/Dockerfile.t631", suffix: htaSuffix + t631Suffix, rules: "HTA exclusions and one approved T631 rule" },
   ...readComponentDeveloperChecks().dockerBuildVariants.map(variant => ({

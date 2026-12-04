@@ -69,9 +69,9 @@ async function up(): Promise<void> {
   logger.info("Added sftp_client_id -> sftp_client_destinations FK to trust_provider_edi", { service: SERVICE });
 }
 
-// BAO numbered this 001 and shifted main's 001/002 up by one. In the bao-stg
-// merge main's numbering won: on main-lineage databases this runs third; BAO
-// databases already ran it (as 001) and are stamped at 3, so they skip it.
+// One historical lineage ran this as 001 and shifted the other steps. The
+// canonical numbering runs it third; reconciled databases that already applied
+// it are stamped at 3 and skip it.
 const migration: Migration = {
   version: 3,
   name: "add_sftp_client_fk",

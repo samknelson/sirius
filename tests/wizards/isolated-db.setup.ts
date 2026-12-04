@@ -11,7 +11,7 @@ const isolated = await vi.hoisted(async () => {
   const pg = (await import("pg")).default;
   const { drizzle } = await import("drizzle-orm/node-postgres");
   const schema = await import("../../shared/schema");
-  const root = mkdtempSync(`${tmpdir()}/bao-process-pg-`);
+  const root = mkdtempSync(`${tmpdir()}/sirius-wizard-pg-`);
   execFileSync("initdb", ["-D", `${root}/data`, "-A", "trust", "-U", "postgres"], { stdio: "ignore" });
   execFileSync("pg_ctl", ["-D", `${root}/data`, "-l", `${root}/pg.log`, "-o", `-k ${root} -h '' -p 55439 -c fsync=off -c synchronous_commit=off -c full_page_writes=off`, "-w", "start"], { stdio: "ignore" });
   const pools: InstanceType<typeof pg.Pool>[] = [];

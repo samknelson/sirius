@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -10,6 +11,8 @@ import puppeteer from "puppeteer-core";
 // Isolated browser fixture: no application server, database, environment file,
 // credentials or provider is loaded. Unexpected networking fails closed.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const screenshotDirectory = await mkdtemp(path.join(tmpdir(), "sirius-config-navigation-"));
+console.log(`Browser evidence: ${screenshotDirectory}`);
 const executablePath = process.env.CHROMIUM_PATH || [
   "/repl/tools/bin/chromium",
   "/usr/bin/chromium",
@@ -57,7 +60,6 @@ const server = await createServer({
 
 const enabledComponents = [
   "trust.elections",
-  "sitespecific.bao",
   "ledger",
   "event",
   "dispatch",
@@ -66,9 +68,13 @@ const enabledComponents = [
 function fixture(pathname) {
   if (pathname === "/api/auth/user") {
     return {
-      user: { id: "config-nav-admin", email: "config-nav@example.invalid" },
+      user: {
+        id: "config-nav-admin", email: "config-nav@example.invalid",
+        firstName: null, lastName: null, isActive: true,
+      },
       permissions: ["admin", "staff"],
       components: enabledComponents.map(component => component.componentId),
+      masquerade: { isMasquerading: false },
       timezone: {
         systemTimeZone: "UTC",
         userTimeZone: null,
@@ -77,6 +83,9 @@ function fixture(pathname) {
     };
   }
   if (pathname === "/api/components/config") return enabledComponents;
+  if (pathname === "/api/catalogs/plugin-kinds") {
+    return { catalog: { id: "plugin-kinds", name: "Plugin Kinds", entries: [] } };
+  }
   if (pathname.startsWith("/api/access/policies/")) return { access: { granted: true } };
   if (pathname === "/api/catalogs/options-lists") {
     return {
@@ -158,6 +167,8 @@ async function waitForPendingCatalog(readPending, timeout = 5_000) {
 }
 
 let browser;
+let diagnosticPage;
+const failures = [];
 let pendingCatalogRequest = null;
 try {
   await server.listen();
@@ -165,13 +176,15 @@ try {
   browser = await puppeteer.launch({
     executablePath,
     headless: true,
+    pipe: true,
+    timeout: 60_000,
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
   const page = await browser.newPage();
+  diagnosticPage = page;
   await page.evaluateOnNewDocument(() => {
     window.__initialConfigPreference = localStorage.getItem("configuration-menu-open");
   });
-  const failures = [];
   page.on("pageerror", error => failures.push(error.message));
   await page.setRequestInterception(true);
   page.on("request", async request => {
@@ -200,16 +213,16 @@ try {
   });
 
   await page.setViewport({ width: 1280, height: 760, deviceScaleFactor: 1 });
-  await page.goto(`${origin}/trust-benefits/benefit-fixture`, {
+  await page.goto(`${origin}/fixture-configuration/detail-fixture`, {
     waitUntil: "domcontentloaded",
     timeout: 90_000,
   });
-  await page.waitForSelector('[data-testid="nav-config-rail-trust"]');
+  await page.waitForSelector('[data-testid="nav-config-rail-fixture"]');
   assert.equal(await page.evaluate(() => window.__initialConfigPreference), null,
     "the first load starts with no saved configuration menu preference");
   assert.equal(
     await page.$eval('[data-testid="fixture-location"]', node => node.textContent),
-    "/trust-benefits/benefit-fixture",
+    "/fixture-configuration/detail-fixture",
     "direct descendants load inside the configuration boundary",
   );
   assert.equal(await page.$$eval('aside[aria-label="Configuration menu"]', nodes => nodes.length), 1,
@@ -266,8 +279,8 @@ try {
   await assertViewportControl();
   assert.equal((await box(page, sidebarSelector)).top, (await box(page, "#site-header")).bottom,
     "sidebar starts below the shared header");
-  assert.equal(await page.$eval('[data-testid="nav-config-rail-trust"]', node => node.getAttribute("aria-label")),
-    "Trust", "first-load rail sections have accessible names");
+  assert.equal(await page.$eval('[data-testid="nav-config-rail-fixture"]', node => node.getAttribute("aria-label")),
+    "Fixture configuration", "first-load rail sections have accessible names");
   await page.click(desktopToggle);
   await waitForSidebarWidth(page, 256);
   await assertBottomControl("Collapse configuration menu", "true");
@@ -311,12 +324,10 @@ try {
   await waitForAbsent(page, dropdownFlyout);
   await page.click(desktopToggle);
   await waitForSidebarWidth(page, 256);
-  await page.click('[data-testid="nav-config-trust"]');
-  await page.waitForSelector('[data-testid="nav-config-open-enrollment-windows"]');
-  assert.ok(await page.$('[data-testid="nav-config-open-enrollment-windows"]'),
-    "enabled Trust entries are visible");
-  assert.ok(await page.$('[data-testid="nav-config-bao-thresholds"]'),
-    "BAO Trust entries are visible when BAO is enabled");
+  await page.click('[data-testid="nav-config-fixture"]');
+  await page.waitForSelector('[data-testid="nav-config-fixture-long-label"]');
+  assert.ok(await page.$('[data-testid="nav-config-fixture-long-label"]'),
+    "contributed entries are visible");
   await page.click('[data-testid="nav-config-dropdown-lists"]');
   await page.waitForSelector('[data-testid="nav-config-options-gender"]');
   assert.equal(
@@ -333,10 +344,10 @@ try {
     "opening Dropdown Lists closes Ledger");
 
   // A fixture-only subsection exercises the production recursive renderer.
-  await page.click('[data-testid="nav-config-trust"]');
+  await page.click('[data-testid="nav-config-fixture"]');
   await page.click('[data-testid="nav-config-fixture-subsection"]');
   await page.waitForSelector('[data-testid="nav-config-fixture-subsection-destination"]');
-  await navigate(page, "/trust-benefits/subsection-fixture");
+  await navigate(page, "/fixture-configuration/subsection-fixture");
   assert.equal(
     await page.$eval('[data-testid="nav-config-fixture-subsection"]',
       node => node.getAttribute("aria-expanded")),
@@ -351,7 +362,7 @@ try {
   );
 
   // Long production Trust labels wrap without colliding with icons or content.
-  const trustItem = await box(page, '[data-testid="nav-config-open-enrollment-windows"]');
+  const trustItem = await box(page, '[data-testid="nav-config-fixture-long-label"]');
   const sidebar = await box(page, 'aside[aria-label="Configuration menu"]');
   assert.ok(trustItem.right <= sidebar.right && trustItem.scrollWidth <= trustItem.clientWidth,
     "long Trust labels remain within the sidebar");
@@ -359,15 +370,14 @@ try {
     element.scrollWidth <= element.clientWidth), true,
   "expanded sidebar has no horizontal overflow");
 
-  await mkdir(path.join(root, "screenshots"), { recursive: true });
   await setDarkMode(page, false);
   await page.screenshot({
-    path: path.join(root, "screenshots/config-navigation-light-expanded.png"),
+    path: path.join(screenshotDirectory, "config-navigation-light-expanded.png"),
   });
 
   // An active section remains user-collapsible, and a new destination opens its ancestor.
-  await page.click('[data-testid="nav-config-trust"]');
-  assert.equal(await page.$('[data-testid="nav-trust-benefits"]'), null,
+  await page.click('[data-testid="nav-config-fixture"]');
+  assert.equal(await page.$('[data-testid="nav-config-fixture-root"]'), null,
     "active Trust section can be collapsed");
   await navigate(page, "/config/system-mode");
   await page.waitForSelector('[data-testid="nav-config-system-mode"]');
@@ -386,8 +396,8 @@ try {
   assert.equal(await page.$eval(sidebarSelector, aside => aside.scrollHeight <= aside.clientHeight), true,
     "the collapsed sidebar itself does not scroll");
   assert.equal(await page.$eval('[data-testid="configuration-nav-scroll"]',
-    nav => nav.scrollHeight <= nav.clientHeight), true,
-  "the collapsed icon list does not scroll at a normal desktop height");
+    nav => nav.clientHeight > 0 && getComputedStyle(nav).overflowY === "auto"), true,
+  "the collapsed icon list stays bounded and can scroll when contributions exceed its height");
   const railToggleTop = (await box(page, desktopToggle)).top;
   await page.evaluate(() => {
     document.querySelector("main").style.minHeight = "200vh";
@@ -405,8 +415,8 @@ try {
     "collapsed desktop navigation is a 56px rail");
   assert.ok(await page.$('[data-testid="nav-config-rail-system"]'),
     "collapsed rail exposes a trigger for each permitted section");
-  assert.ok(await page.$('[data-testid="nav-config-rail-employers"]'),
-    "BAO sections are available in the rail when BAO is enabled");
+  assert.ok(await page.$('[data-testid="nav-config-rail-fixture"]'),
+    "enabled component sections are available in the rail");
   assert.match(
     await page.$eval('[data-testid="nav-config-rail-system"]', node => node.className),
     /before:bg-primary/,
@@ -453,7 +463,7 @@ try {
   await page.setViewport({ width: 1280, height: 760, deviceScaleFactor: 1 });
 
   await page.screenshot({
-    path: path.join(root, "screenshots/config-navigation-light-collapsed.png"),
+    path: path.join(screenshotDirectory, "config-navigation-light-collapsed.png"),
   });
 
   // Rail flyouts support keyboard operation and restore focus on Escape.
@@ -466,7 +476,7 @@ try {
   assert.equal(await page.$(`${systemFlyout} [data-testid="nav-admin-debug-event-bus"]`), null,
     "component-filtered links stay absent from a flyout");
   await page.screenshot({
-    path: path.join(root, "screenshots/config-navigation-light-flyout.png"),
+    path: path.join(screenshotDirectory, "config-navigation-light-flyout.png"),
   });
   await page.keyboard.press("Escape");
   await waitForAbsent(page, systemFlyout);
@@ -487,20 +497,20 @@ try {
   );
 
   // Navigation and even selecting the already-active link dismiss flyouts.
-  const trustRail = '[data-testid="nav-config-rail-trust"]';
-  const trustFlyout = '[data-testid="configuration-flyout-trust"]';
+  const trustRail = '[data-testid="nav-config-rail-fixture"]';
+  const trustFlyout = '[data-testid="configuration-flyout-fixture"]';
   await page.click(trustRail);
   await page.waitForSelector(trustFlyout);
   assert.ok(await page.$(
     `${trustFlyout} [data-testid="nav-config-fixture-subsection-destination"]`,
   ), "flyouts render permitted subsection destinations");
-  await page.click(`${trustFlyout} [data-testid="nav-trust-benefits"]`);
+  await page.click(`${trustFlyout} [data-testid="nav-config-fixture-root"]`);
   await page.waitForFunction(() =>
-    document.querySelector('[data-testid="fixture-location"]')?.textContent === "/trust-benefits");
+    document.querySelector('[data-testid="fixture-location"]')?.textContent === "/fixture-configuration");
   await waitForAbsent(page, trustFlyout);
   await page.click(trustRail);
   await page.waitForSelector(trustFlyout);
-  await page.click(`${trustFlyout} [data-testid="nav-trust-benefits"]`);
+  await page.click(`${trustFlyout} [data-testid="nav-config-fixture-root"]`);
   await waitForAbsent(page, trustFlyout);
 
   // Collapsed preference survives navigation and a full remount/refresh.
@@ -517,12 +527,12 @@ try {
   // Dark-mode captures cover the rail, flyout and expanded menu.
   await setDarkMode(page, true);
   await page.screenshot({
-    path: path.join(root, "screenshots/config-navigation-dark-collapsed.png"),
+    path: path.join(screenshotDirectory, "config-navigation-dark-collapsed.png"),
   });
   await page.click(systemRail);
   await page.waitForSelector(systemFlyout);
   await page.screenshot({
-    path: path.join(root, "screenshots/config-navigation-dark-flyout.png"),
+    path: path.join(screenshotDirectory, "config-navigation-dark-flyout.png"),
   });
   await page.keyboard.press("Escape");
   await waitForAbsent(page, systemFlyout);
@@ -534,7 +544,7 @@ try {
   await assertBottomControl("Collapse configuration menu", "true");
   assert.equal(Math.round((await box(page, 'aside[aria-label="Configuration menu"]')).width), 256);
   await page.screenshot({
-    path: path.join(root, "screenshots/config-navigation-dark-expanded.png"),
+    path: path.join(screenshotDirectory, "config-navigation-dark-expanded.png"),
   });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForSelector('aside[aria-label="Configuration menu"]');
@@ -609,7 +619,7 @@ try {
   assert.equal(await page.$eval(desktopToggle, node => node.getAttribute("aria-expanded")), "false");
 
   // A 640-CSS-pixel viewport represents a desktop viewport at 200% zoom.
-  await navigate(page, "/trust-benefits/benefit-fixture");
+  await navigate(page, "/fixture-configuration/detail-fixture");
   await page.setViewport({ width: 640, height: 760, deviceScaleFactor: 2 });
   await page.waitForSelector('[data-testid="button-configuration-menu-mobile"]');
   assert.equal(await page.$eval('aside[aria-label="Configuration menu"]', element =>
@@ -635,12 +645,12 @@ try {
   assert.equal(await page.$eval('aside[aria-label="Configuration menu"]', element =>
     element.scrollWidth <= element.clientWidth), true,
     "mobile menu has no horizontal overflow");
-  await page.waitForSelector('[data-testid="nav-config-open-enrollment-windows"]');
-  const mobileTrustItem = await box(page, '[data-testid="nav-config-open-enrollment-windows"]');
+  await page.waitForSelector('[data-testid="nav-config-fixture-long-label"]');
+  const mobileTrustItem = await box(page, '[data-testid="nav-config-fixture-long-label"]');
   assert.ok(mobileTrustItem.right <= mobileSidebar.right
     && mobileTrustItem.scrollWidth <= mobileTrustItem.clientWidth,
     "long Trust labels wrap inside the 200%-equivalent mobile menu");
-  assert.ok(await page.$('[data-testid="nav-config-trust"]'),
+  assert.ok(await page.$('[data-testid="nav-config-fixture"]'),
     "mobile drawer remains the expanded navigation regardless of desktop preference");
   assert.equal(
     await page.evaluate(() => localStorage.getItem("configuration-menu-open")),
@@ -649,7 +659,7 @@ try {
   );
 
   await page.screenshot({
-    path: path.join(root, "screenshots/config-navigation-mobile-200-percent.png"),
+    path: path.join(screenshotDirectory, "config-navigation-mobile-200-percent.png"),
     fullPage: true,
   });
   await page.focus(`${sidebarSelector} button[aria-label="Close configuration menu"]`);
@@ -664,12 +674,16 @@ try {
 
   assert.deepEqual(failures, [], "No browser exceptions, console errors, or unexpected networking");
   console.log("PASS config navigation: rail, flyouts, persistence, filtering, scrolling, mobile");
-  console.log("Screenshots: screenshots/config-navigation-{light,dark}-{expanded,collapsed,flyout}.png");
-  console.log("Screenshot: screenshots/config-navigation-mobile-200-percent.png");
+  console.log(`Screenshots retained: ${screenshotDirectory}`);
   await page.close();
 } catch (error) {
   console.error("FAIL config navigation browser coverage");
   console.error(error);
+  console.error("Browser failures:", failures);
+  if (diagnosticPage && !diagnosticPage.isClosed()) {
+    console.error("Visible fixture state:", await diagnosticPage.evaluate(() => document.body.innerText).catch(() => "unavailable"));
+    await diagnosticPage.screenshot({ path: path.join(screenshotDirectory, "failure.png") }).catch(() => {});
+  }
   process.exitCode = 1;
 } finally {
   if (pendingCatalogRequest && !pendingCatalogRequest.isInterceptResolutionHandled()) {

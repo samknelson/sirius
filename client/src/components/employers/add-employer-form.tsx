@@ -100,7 +100,7 @@ export function AddEmployerForm() {
               <Input
                 id="employer-sirius-id"
                 type="text"
-                placeholder="Optional external ID (e.g. ECHP)"
+                        placeholder="Optional external ID (e.g. EMPLOYER-001)"
                 value={siriusId}
                 onChange={(e) => setSiriusId(e.target.value)}
                 className="w-full"

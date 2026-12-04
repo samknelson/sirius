@@ -5,11 +5,10 @@ import { registerMigration, type Migration } from "../../../server/services/boot
 /**
  * One postal letter body key: `bodyHtml`.
  *
- * Before the bao-stg merge, main's postal letter templates stored their letter
- * body under `content.body`; BAO's use `content.bodyHtml`, which is the only
- * key the merged postal medium declares. Move `body` across (never overwriting
- * a non-blank `bodyHtml`) and drop the old key. BAO databases never wrote
- * `content.body` for postal templates, so this is a no-op there. Safe to re-run.
+ * Older postal letter templates stored their letter body under `content.body`;
+ * the postal medium now declares only `content.bodyHtml`. Move `body` across
+ * (never overwriting a non-blank `bodyHtml`) and drop the old key. Databases
+ * already using `bodyHtml` are unaffected. Safe to re-run.
  */
 const migration: Migration = {
   version: 1229,

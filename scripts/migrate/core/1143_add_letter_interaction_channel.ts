@@ -16,7 +16,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1143, // BAO's 1123, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1143, // Formerly 1123; renumbered above occupied canonical versions 1121–1136.
   name: "add_letter_interaction_channel",
   description:
     "Record the letter comm_interaction channel (2026-08-11 prod ruling); channel is an unconstrained varchar so no DDL is required.",

@@ -49,8 +49,8 @@ async function up(): Promise<void> {
       }
     }
 
-    // Run history is `cron_job_runs.job_name` on databases that grew up on
-    // the BAO branch, but `job_runs.plugin_id` once main's 1119 has unified it.
+    // Older databases use `cron_job_runs.job_name`; canonical migration 1119
+    // unifies that history under `job_runs.plugin_id`.
     const tableRes = await tx.execute(sql`
       SELECT to_regclass('public.cron_job_runs') IS NOT NULL AS legacy
     `);
@@ -74,7 +74,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1140, // BAO's 1119, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1140, // Formerly 1119; renumbered above occupied canonical versions 1121–1136.
   name: "cleanup_resurrected_member_status_scan",
   description:
     "Idempotently remove any resurrected member-status-scan cron plugin_configs row (and its cron subsidiary) left by a stale pre-rename server, and rewrite cron_job_runs recorded under the old id to btu-member-status-scan.",

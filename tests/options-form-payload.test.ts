@@ -11,7 +11,7 @@ describe("generic options edit payload", () => {
         name: { type: "string" },
         caseTypeId: { type: "string" },
         durationDays: { type: "integer" },
-        lapseStatusId: { type: "string", "x-options-resource": "bao-case-status" },
+        lapseStatusId: { type: "string", "x-options-resource": "example-case-status" },
       },
     };
     const initial = {

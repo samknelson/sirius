@@ -1,5 +1,5 @@
 /**
- * Task 415 — S1 options loader threshold reconciliation (DB-backed).
+ * S1 options loader threshold reconciliation (private database only).
  *
  * Runs the REAL T4 options loader (scripts/s1-migration/load-options.ts) as a
  * subprocess against synthetic staged terms and pins the restored-threshold
@@ -17,25 +17,32 @@
  *   - repeat-run stability: a second run fast-path-skips everything and
  *     changes nothing.
  *
- * Uses unique far-range tids and run-prefixed names; cleans staging, id_map,
- * and created options rows afterwards.
+ * Run with vitest.wizard-isolated.config.ts. Default suite runs skip this
+ * operational subprocess test. Both parent and loader must use the fixture's
+ * private Unix-socket PostgreSQL cluster; no workspace secrets are inherited.
  */
-// The migration gate (scripts/s1-migration/lib/timezone-contract.ts) refuses
-// to touch staging unless the process is pinned to the S2 system zone; the
-// spawned loader inherits this environment.
-process.env.TZ = "America/Los_Angeles";
-
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { db } from "../../../../server/db";
+import { db, pool, databaseSourceInfo } from "../../../../server/storage/db";
 import { getOptionsStorage } from "../../../../server/modules/options-registry";
 import { ensureStagingSchema } from "../../scripts/s1-migration/lib/staging";
 import { ensureIdMap } from "../../scripts/s1-migration/lib/idmap";
+import { migrationScriptPath } from "../../scripts/s1-migration/lib/paths";
+import { MIGRATION_SYSTEM_TIME_ZONE } from "../../scripts/s1-migration/lib/timezone-pin";
 
 const execFileAsync = promisify(execFile);
 const run = `t4-thresh-${Date.now()}`;
+const workspace = path.resolve(import.meta.dirname, "../../../..");
+const isolatedFixture = String(databaseSourceInfo.source) === "isolated-test";
+let loaderWorkingDirectory = "";
+let loaderDatabaseUrl = "";
+let fixtureIsPrivate = false;
 
 // Synthetic tids far outside any real S1 range.
 const TID_INDUSTRY = 98_990_001;
@@ -76,9 +83,19 @@ async function runLoader(...extraArgs: string[]) {
   // report-only deleted_in_s1 findings; acknowledge them so this test only
   // fails on ITS OWN scenarios.
   const { stdout, stderr } = await execFileAsync(
-    "npx",
-    ["tsx", "scripts/s1-migration/load-options.ts", "--allow-findings", "deleted_in_s1", ...extraArgs],
-    { cwd: process.cwd(), timeout: 240_000, maxBuffer: 32 * 1024 * 1024, env: process.env },
+    process.execPath,
+    ["--import", createRequire(import.meta.url).resolve("tsx"), migrationScriptPath("load-options.ts"), "--allow-findings", "deleted_in_s1", ...extraArgs],
+    {
+      cwd: loaderWorkingDirectory, timeout: 240_000, maxBuffer: 32 * 1024 * 1024,
+      env: {
+        PATH: process.env.PATH,
+        NODE_ENV: "test",
+        TZ: MIGRATION_SYSTEM_TIME_ZONE,
+        TSX_TSCONFIG_PATH: path.join(workspace, "tsconfig.json"),
+        DATABASE_URL: loaderDatabaseUrl,
+        EXTERNAL_DATABASE_URL: loaderDatabaseUrl,
+      },
+    },
   ).catch((err) => {
     throw new Error(`loader failed (exit ${err.code}):\n${err.stdout}\n${err.stderr}`);
   });
@@ -94,10 +111,34 @@ function thresholdOf(row: any): unknown {
   return row?.data?.sitespecific?.bao?.threshold;
 }
 
-beforeAll(async () => {
+async function setupFixture() {
+  const host = pool.options.host;
+  if (!isolatedFixture || typeof host !== "string" || !host.startsWith(`${tmpdir()}/sirius-wizard-pg-`)) {
+    throw new Error("Threshold loader test requires the dedicated private PostgreSQL fixture");
+  }
+  fixtureIsPrivate = true;
+  vi.stubEnv("TZ", MIGRATION_SYSTEM_TIME_ZONE);
+  const connection = new URL("postgresql://postgres@localhost/postgres");
+  connection.port = String(pool.options.port);
+  connection.searchParams.set("host", host);
+  connection.searchParams.set("sslmode", "disable");
+  loaderDatabaseUrl = connection.toString();
+  loaderWorkingDirectory = await mkdtemp(path.join(tmpdir(), "sirius-options-loader-"));
+  await db.execute(sql.raw(`ALTER DATABASE postgres SET TimeZone TO '${MIGRATION_SYSTEM_TIME_ZONE}'`));
+  await db.execute(sql.raw(`SET TIME ZONE '${MIGRATION_SYSTEM_TIME_ZONE}'`));
   await ensureStagingSchema();
   await ensureIdMap();
   const options = getOptionsStorage();
+
+  // The loader verifies its canonical hour-type targets before reconciling
+  // terms. A private empty database must supply these reference fixtures.
+  for (const name of [
+    "Active", "Disability", "FMLA", "LOA", "Military Leave", "COBRA",
+    "Terminated", "Deceased", "No Charge", "Initial Eligibility",
+    "Event Center Hours Purchasing",
+  ]) {
+    await options.create("employment-status", { name, code: `fixture-${name.replace(/\W+/g, "-").toLowerCase()}`, employed: false });
+  }
 
   // Fixture industry + staged terms. The industry term must be staged too so
   // worker-ms terms resolve their field_sirius_industry through this run.
@@ -137,9 +178,10 @@ beforeAll(async () => {
     ON CONFLICT (entity, s1_id) DO UPDATE SET s2_id = EXCLUDED.s2_id,
       consumed_fingerprint = EXCLUDED.consumed_fingerprint, logic_version = EXCLUDED.logic_version
   `);
-}, 180_000);
+}
 
-afterAll(async () => {
+async function cleanupFixture() {
+  if (!fixtureIsPrivate) return;
   const options = getOptionsStorage();
   await db.execute(sql`DELETE FROM s1_staging.terms WHERE tid = ANY(ARRAY[${sql.join(ALL_TIDS.map((t) => sql`${t}`), sql`, `)}]::bigint[])`);
   await db.execute(sql`DELETE FROM s1_staging.id_map WHERE entity = 'term' AND s1_id = ANY(ARRAY[${sql.join(ALL_TIDS.map((t) => sql`${t}`), sql`, `)}]::bigint[])`);
@@ -155,9 +197,13 @@ afterAll(async () => {
       await options.delete("industry", r.id).catch(() => {});
     }
   }
-}, 180_000);
+  if (loaderWorkingDirectory) await rm(loaderWorkingDirectory, { recursive: true, force: true });
+  vi.unstubAllEnvs();
+}
 
-describe("T4 options loader — worker-ms threshold reconciliation", () => {
+describe.skipIf(!isolatedFixture)("T4 options loader — worker-ms threshold reconciliation", () => {
+  beforeAll(setupFixture, 180_000);
+  afterAll(cleanupFixture, 180_000);
   it("restores thresholds across create / adopt / logic-version paths and reports missing source values", async () => {
     const out = await runLoader();
 

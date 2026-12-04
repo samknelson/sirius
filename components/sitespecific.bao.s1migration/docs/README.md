@@ -26,3 +26,11 @@ root. Paths supplied as command arguments still resolve from the caller's
 working directory; use absolute paths for private input and result files
 when switching directories. References explicitly identified as application
 files remain relative to the repository root.
+
+Scheduled ECS commands require a proven migration image with the repository,
+owned component source and installed `tsx` under `/app`. Both generated
+commands explicitly enter `/app` and use absolute owned entrypoints; configuring
+a schedule from this directory does not set the container's working directory.
+The daily wrapper resolves its child entrypoint from its own module location
+and leaves caller-relative input/output paths unchanged. No schedules are
+changed by moving source; review and apply scheduler configuration deliberately.

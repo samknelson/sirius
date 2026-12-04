@@ -7,8 +7,8 @@ const migration: Migration = {
   name: "create_ledger_payment_attempts",
   description: "Persist Stripe payment attempts and webhook receipts for worker self-payments.",
   async up() {
-    // Written on the BAO branch before its copy of the wc-vendors rename; on
-    // main-lineage databases main's 1111 has already renamed the subsidiary.
+    // Authored before the wc-vendors rename in one historical lineage;
+    // canonical migration 1111 may already have renamed the subsidiary.
     const renamed = await db.execute(sql`
       SELECT to_regclass('public.plugin_configs_wc_vendors') IS NOT NULL AS renamed
     `);

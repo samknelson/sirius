@@ -313,11 +313,11 @@ export function createWizardStorage(): WizardStorage {
             ? startPolicy === "process-once"
               ? sql`coalesce(${entry}->>'status', '') = ''`
               : startPolicy === "safe-retry"
-                ? sql`coalesce(${entry}->>'status', '') = ''
-                    OR ${entry}->>'status' IN ('failed', 'completed')`
+                ? sql`(coalesce(${entry}->>'status', '') = ''
+                    OR ${entry}->>'status' IN ('failed', 'completed'))`
                 : startPolicy === "validation-lease"
-                  ? sql`coalesce(${entry}->>'status', '') <> 'in_progress'
-                      OR coalesce((${entry}->>'heartbeatAt')::timestamptz < now() - interval '2 minutes', true)`
+                  ? sql`(coalesce(${entry}->>'status', '') <> 'in_progress'
+                      OR coalesce((${entry}->>'heartbeatAt')::timestamptz < now() - interval '2 minutes', true))`
                   : sql`coalesce(${entry}->>'status', '') = ''`
             : sql`${entry}->>'runId' = ${runId} AND ${entry}->>'status' = 'in_progress'`
         )).returning();

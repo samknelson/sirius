@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import "./fixtures/coverage-classification";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +57,7 @@ describe.skipIf(getRawProcessEnv().EDI_COVERAGE_STARTS_PG !== "1")("segment star
       CREATE TABLE denorm (id varchar PRIMARY KEY, entity_id varchar NOT NULL, config_id varchar NOT NULL,
         status denorm_status NOT NULL);
       CREATE UNIQUE INDEX denorm_entity_config_uniq ON denorm(entity_id, config_id);
-      INSERT INTO employers VALUES ('ordinary', '100'), ('cobra', '13226164');`);
+      INSERT INTO employers VALUES ('ordinary', '100'), ('cobra', 'fixture-continuation');`);
     for (const [person, { restarts, months }] of Object.entries(people)) {
       for (const [month, employer, source] of months)
         await pool.query("INSERT INTO trust_wmb VALUES ($1, $2, 'benefit', 2026, $3, $4, $5)",

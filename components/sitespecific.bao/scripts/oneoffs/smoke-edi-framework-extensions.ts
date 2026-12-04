@@ -14,7 +14,7 @@
  *    is tagged with its source benefitSiriusId, and single-benefit behavior
  *    is unchanged.
  *
- * Usage: npx tsx scripts/oneoffs/smoke-edi-framework-extensions.ts
+ * Usage: npx tsx components/sitespecific.bao/scripts/oneoffs/smoke-edi-framework-extensions.ts
  */
 // Import storage/database FIRST so its (circular) module graph initializes in
 // boot order (see eligibility smoke-test convention).
@@ -37,15 +37,17 @@ import {
   buildMemberUnits,
   wmbPrimaryKeys,
   effectiveBenefitSiriusIds,
-} from "../../server/plugins/trust/provider-edi/base";
+} from "../../../trust.providers.edi/server/plugins/trust/provider-edi/base";
 import {
   trustProviderEdiPluginRegistry,
   type TrustProviderEdiPlugin,
   type TrustProviderEdiContext,
-} from "../../server/plugins/trust/provider-edi/registry";
+} from "../../../trust.providers.edi/server/plugins/trust/provider-edi/registry";
 // Load the real plugins for the regression check.
 import "../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser";
 import "../../server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet";
+import { alterHooks } from "@shared/alter";
+import { registerCoverageSourceClassification } from "../../server/coverage-source-classification";
 
 const YEAR = 2026;
 const MONTH = 7;
@@ -327,6 +329,13 @@ async function multiBenefitChecks() {
 }
 
 async function main() {
+  // Deliberately simulate enabled BAO for this developer fixture, not app startup.
+  registerCoverageSourceClassification();
+  alterHooks.close({
+    isKnown: () => true,
+    isEnabled: component => component === "sitespecific.bao",
+    isEnabledSync: component => component === "sitespecific.bao",
+  });
   pureChecks();
   regressionChecks();
   await multiBenefitChecks();

@@ -8,8 +8,8 @@ import { logger } from "../../../server/logger";
  *
  * Creates:
  *  - options_call_reason: curated call-reason list. `sirius_id` carries the
- *    normalized S1 `field_sirius_type` string so the S1 loader
- *    (scripts/s1-migration/load-call-logs.ts) can key seeded reasons by it.
+ *    normalized legacy reason code so historical communication importers
+ *    can key seeded reasons by it.
  *  - comm_interaction: comm-medium child table (channel × reason × notes),
  *    following the comm_sms pattern.
  *
@@ -64,7 +64,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1138, // BAO's 1117, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1138, // Formerly 1117; renumbered above occupied canonical versions 1121–1136.
   name: "create_comm_interaction",
   description:
     "N21 Option A: create options_call_reason (seeded curated reasons with S1 sirius_ids) and the comm_interaction medium child table (channel, reason, notes).",

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import "./fixtures/coverage-classification";
 import { parse } from "csv-parse/sync";
 import { registeredEdiPlugins, uniformRow } from "./fixtures/harness";
 import { assembleEdiFileLines } from "../../server/plugins/trust/provider-edi/base";

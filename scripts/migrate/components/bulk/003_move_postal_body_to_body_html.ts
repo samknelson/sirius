@@ -10,12 +10,11 @@ const COMPONENT_ID = "bulk";
 /**
  * One postal letter body: `bulk_messages_postal.body_html`.
  *
- * Before the bao-stg merge, main kept an authored bulk letter body inside the
- * row's `data` JSON under `body`, while BAO kept it in the `body_html` column
- * (added by 002). The merged code reads and writes only `body_html`, so copy
- * any stored `data.body` across (never overwriting a body already there) and
- * remove the old key. BAO databases never wrote `data.body`, so this is a
- * no-op there. Safe to re-run.
+ * Older bulk letter rows kept their authored body in `data.body`; other
+ * databases already used `body_html` (added by 002). Current code reads and
+ * writes only `body_html`, so copy any stored `data.body` across (never
+ * overwriting a body already there) and remove the old key. Rows already
+ * using `body_html` are unaffected. Safe to re-run.
  */
 async function up(): Promise<void> {
   await db.transaction(async (tx) => {

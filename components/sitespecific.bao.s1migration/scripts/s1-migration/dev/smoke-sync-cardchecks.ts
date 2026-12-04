@@ -47,6 +47,7 @@
  * Usage: npx tsx scripts/s1-migration/dev/smoke-sync-cardchecks.ts
  */
 import { spawnSync } from "node:child_process";
+import { migrationScriptPath } from "../lib/paths";
 import { getRawProcessEnv } from "../lib/script-env";
 import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { db } from "../../../../../server/storage/db";
@@ -81,7 +82,7 @@ let runSeq = 0;
 function runLoader(args: string[]): { code: number; result: LoaderResult | null } {
   const resultPath = `/tmp/t348-cc-smoke-${process.pid}-${++runSeq}.json`;
   const t0 = Date.now();
-  const proc = spawnSync("npx", ["tsx", "scripts/s1-migration/load-cardchecks.ts", ...args], {
+  const proc = spawnSync("npx", ["tsx", migrationScriptPath("load-cardchecks.ts"), ...args], {
     cwd: process.cwd(),
     env: { ...getRawProcessEnv(), S1_RESULT_JSON_PATH: resultPath },
     encoding: "utf8",
@@ -270,7 +271,7 @@ async function main() {
   `))[0];
   if (Number(seeded.c) === 0) {
     console.log("  · prep: seeding cardcheck fakes (seed-cardcheck-fakes.ts)");
-    const p = spawnSync("npx", ["tsx", "scripts/s1-migration/dev/seed-cardcheck-fakes.ts"], {
+    const p = spawnSync("npx", ["tsx", migrationScriptPath("dev/seed-cardcheck-fakes.ts")], {
       cwd: process.cwd(), encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
     });
     if (p.status !== 0) throw new Error(`seed failed:\n${(p.stderr ?? "").slice(-2000)}`);

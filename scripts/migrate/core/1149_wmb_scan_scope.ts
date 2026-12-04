@@ -50,7 +50,7 @@ async function up(): Promise<void> {
 }
 
 const migration: Migration = {
-  version: 1149, // BAO's 1132, renumbered above main's 1121–1136 in the bao-stg merge
+  version: 1149, // Formerly 1132; renumbered above occupied canonical versions 1121–1136.
   name: "wmb_scan_scope",
   description:
     "Add scope (scope_type + scope_employer_id) to trust_wmb_scan_status, drop the one-run-per-month unique, and move trust_wmb_scan_queue uniqueness to (status_id, worker_id) so employer-scoped runs can coexist with full runs.",

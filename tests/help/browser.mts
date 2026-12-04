@@ -5,15 +5,15 @@ import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import puppeteer from "puppeteer-core";
 import { getAllSystemHelps, findSystemHelpsForPath } from "../../server/help/system";
+import { alterHooks } from "../../shared/alter";
 
 // Run: node --import tsx tests/help/browser.mts
 // No application sessions, database reads/writes, or auth changes.
+alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 const root = process.cwd();
 const local = { id: "fixture-local", source: "config", paths: ["/config/helps"],
   summary: "Local procedure remains intact.", details: "<p>Local content.</p>" };
 const cases = [
-  ["/workers/fixture/sitespecific/bao/disability-credit", "system:disability-credit-worker"],
-  ["/bao/dc/cases/fixture", "system:disability-credit-staff"],
   ["/employers/fixture/wizards", "system:employer-upload-launcher"],
   ["/wizards/fixture", "system:shared-wizard-runner"],
   ["/ea/fixture/payments/new", "system:staff-payment-entry"],
@@ -85,9 +85,9 @@ try {
         assert.match(text, /cancel/i);
         assert.match(text, /owner/i);
       } else if (id === "system:edi-wizard-terminations") {
-        assert.match(text, /All nine membership carriers support generation/);
+        assert.match(text, /Registered membership carrier serializers support generation/);
         assert.match(text, /does not establish carrier\s+acceptance/);
-        assert.match(text, /Carelon/);
+        assert.match(text, /Coverage sources/);
         assert.doesNotMatch(text, /turn both flags off|contract.*blocker/i);
       } else if (id === "system:staff-payment-entry") {
         assert.match(text, /Select image/);
@@ -95,9 +95,9 @@ try {
         assert.match(text, /do not create another payment/);
         assert.match(text, /Cancel uploads nothing/);
       } else {
-        assert.match(text, /saved.*threshold/i);
-        assert.match(text, /annual/i);
-        assert.match(text, /restor/i);
+        assert.match(text, /validation/i);
+        assert.match(text, /Process/i);
+        assert.match(text, /reopen/i);
       }
       assert.equal(await page.$$eval('[data-testid="text-help-details"] h3', nodes => nodes.length) >= (terminationMode ? 3 : 4), true);
       assert.equal(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), true);
@@ -112,7 +112,7 @@ try {
     assert.equal(await page.$(`[data-testid="button-edit-help-${id}"]`), null);
   }
   assert.match(await page.$eval('[data-testid="row-help-fixture-local"]', el => el.textContent!), /Local procedure remains intact/);
-  for (const route of terminationMode ? ["/wizards", "/wizards-other/fixture", "/Wizards/fixture", "/trust/providers"] : ["/workers/fixture/sitespecific/bao/dp", "/bao/dc/queue/extra", "/employers/fixture/wizards/extra", "/ea/fixture/payments", "/ea/fixture/payments/newish"]) {
+  for (const route of terminationMode ? ["/wizards", "/wizards-other/fixture", "/Wizards/fixture", "/trust/providers"] : ["/employers/fixture/wizards/extra", "/ea/fixture/payments", "/ea/fixture/payments/newish"]) {
     await page.goto(`http://127.0.0.1:5196${route}`, { waitUntil: "networkidle0" });
     for (const [, id] of selectedCases) assert.equal(await page.$(`[data-testid="help-summary-${id}"]`), null);
   }

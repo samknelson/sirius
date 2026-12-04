@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // Import storage first to avoid the wizard registry initialization cycle.
 import { storage } from "../../server/storage";
+import { databaseSourceInfo } from "../../server/storage/db";
 
-describe("wizard run progress (database)", () => {
+// Opt in through vitest.wizard-isolated.config.ts; never write application data.
+describe.skipIf(String(databaseSourceInfo.source) !== "isolated-test")("wizard run progress (database)", () => {
   let wizardId: string;
 
   beforeEach(async () => {
     wizardId = (await storage.wizards.create({
-      type: "bao_monthly_hours", status: "draft", currentStep: "validate",
+      type: "example_feed", status: "draft", currentStep: "validate",
       data: { columnMapping: {} },
     })).id;
   });
@@ -42,14 +44,36 @@ describe("wizard run progress (database)", () => {
     expect((persisted?.data as any).result).toBe("saved");
   });
 
+  it("keeps retry and expired-lease alternatives inside the requested row fence", async () => {
+    const unrelated = await storage.wizards.create({
+      type: "other_feed", status: "draft",
+      data: { progress: {
+        run: { status: "completed", runId: "unrelated-run" },
+        validate: { status: "in_progress", runId: "unrelated-validation",
+          heartbeatAt: new Date(Date.now() - 3 * 60_000).toISOString() },
+      } },
+    });
+    try {
+      for (const [step, policy] of [
+        ["run", "safe-retry"], ["validate", "validation-lease"],
+      ] as const) {
+        expect(await storage.wizards.writeStepProgress(wizardId, step, `requested-${step}`,
+          { status: "in_progress" }, true, {}, undefined, undefined, "example_feed", policy)).toBeDefined();
+        expect((await storage.wizards.getById(unrelated.id))?.data).toEqual(unrelated.data);
+      }
+    } finally {
+      await storage.wizards.delete(unrelated.id);
+    }
+  });
+
   it("recovers an abandoned run after lease expiry and ignores its late writes", async () => {
     const expired = new Date(Date.now() - 3 * 60_000).toISOString();
     await storage.wizards.writeStepProgress(wizardId, "validate", "abandoned",
       { status: "in_progress", heartbeatAt: expired, startedAt: expired }, true, {}, undefined, undefined,
-      "bao_monthly_hours", "validation-lease");
+      "example_feed", "validation-lease");
     const fresh = await storage.wizards.writeStepProgress(wizardId, "validate", "restarted",
       { status: "in_progress", heartbeatAt: new Date().toISOString(), percentComplete: 0 }, true, {}, undefined, undefined,
-      "bao_monthly_hours", "validation-lease");
+      "example_feed", "validation-lease");
     expect(fresh).toBeDefined();
     expect(await storage.wizards.writeStepProgress(wizardId, "validate", "abandoned",
       { status: "completed" })).toBeUndefined();
@@ -67,22 +91,22 @@ describe("wizard run progress (database)", () => {
 
   it("serializes an untouched-draft type change against the first progress write", async () => {
     const fresh = await storage.wizards.create({
-      type: "bao_monthly_hours", status: "draft", currentStep: null, data: {},
+      type: "example_feed", status: "draft", currentStep: null, data: {},
     });
     const [changed, started] = await Promise.all([
-      storage.wizards.update(fresh.id, { type: "gbhet_legal_workers" }, "bao_monthly_hours"),
+      storage.wizards.update(fresh.id, { type: "other_feed" }, "example_feed"),
       storage.wizards.writeStepProgress(
         fresh.id, "validate", "first-run", { status: "in_progress" }, true,
-        {}, undefined, undefined, "bao_monthly_hours", "initial",
+        {}, undefined, undefined, "example_feed", "initial",
       ),
     ]);
     expect(Boolean(changed) !== Boolean(started)).toBe(true);
     const saved = await storage.wizards.getById(fresh.id);
     if (started) {
-      expect(saved?.type).toBe("bao_monthly_hours");
+      expect(saved?.type).toBe("example_feed");
       expect((saved?.data as any).progress.validate.runId).toBe("first-run");
     } else {
-      expect(saved?.type).toBe("gbhet_legal_workers");
+      expect(saved?.type).toBe("other_feed");
       expect((saved?.data as any).progress).toBeUndefined();
     }
     await storage.wizards.delete(fresh.id);
@@ -90,11 +114,11 @@ describe("wizard run progress (database)", () => {
 
   it("refuses storage-level retyping after progress or side-effect output exists", async () => {
     const wizard = await storage.wizards.create({
-      type: "bao_monthly_hours", status: "draft", currentStep: null,
+      type: "example_feed", status: "draft", currentStep: null,
       data: { progress: { validate: { status: "completed" } } },
     });
-    expect(await storage.wizards.update(wizard.id, { type: "gbhet_legal_workers" })).toBeUndefined();
-    expect((await storage.wizards.getById(wizard.id))?.type).toBe("bao_monthly_hours");
+    expect(await storage.wizards.update(wizard.id, { type: "other_feed" })).toBeUndefined();
+    expect((await storage.wizards.getById(wizard.id))?.type).toBe("example_feed");
     await storage.wizards.delete(wizard.id);
   });
 

@@ -30,8 +30,11 @@ import { registerCobraBenefitsRescan } from "./services/cobra-benefits-rescan";
 import { registerAppealMailStatus } from "./services/appeal-mail-status";
 import { registerBenefitsRescanSources } from "./services/benefit-rescan-sources";
 import { registerIndustryBenefitsRescan } from "./services/industry-benefits-rescan";
+import { registerCoverageSourceClassification } from "./coverage-source-classification";
+import { withBaoEdiCoverageGuidance } from "./help/system/bao-edi-coverage";
 
 export function register(): void {
+  registerCoverageSourceClassification();
   registerNotes();
   registerEnrollment();
   registerPayments();
@@ -49,13 +52,13 @@ export function register(): void {
     id: "sitespecific.bao.system-help", component: "sitespecific.bao",
     priority: 10, metadata: {},
     description: "Offer BAO built-in guidance while the component is enabled",
-    alter: entries => [
+    alter: entries => withBaoEdiCoverageGuidance([
       ...entries, baoCareIncentivesHelp, baoCobraHelp, ...baoConfigurationHelp,
       baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp, baoOpenEnrollmentHelp,
       baoOpenEnrollmentWindowsHelp, workerBenefitsSummaryHelp, ...baoBenefitsWorkflowHelp,
       ...baoReportHelp, baoEntityCasesHelp, baoMaskModeHelp,
       baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp,
-    ],
+    ]),
   });
 }
 export { registerRoutes } from "./routes";
