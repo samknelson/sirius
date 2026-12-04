@@ -194,3 +194,4 @@
 - [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
 - [S1 category routing](s1-category-routing.md) — why S1 categories get their own S2 accounts; native COBRA/DP attribution of imports is out of scope.
+- [Worker merge catalog](worker-merge-catalog.md) — every worker/contact FK needs a merge rule or all merges fail; ledger ownership is never moved (block + guard).

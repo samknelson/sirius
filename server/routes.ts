@@ -190,6 +190,7 @@ import {
 } from "./services/component-cache";
 import { requirePermission, requirePermissionOrAdmin } from "./middleware/require-permission";
 import { registerWorkerDeleteRoute } from "./modules/workers/delete";
+import { registerWorkerMergeRoutes } from "./modules/workers/merge";
 
 // Authentication middleware
 const requireAuth = isAuthenticated;
@@ -1235,6 +1236,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   });
 
   registerWorkerDeleteRoute(app, requireAuth, requirePermissionOrAdmin);
+  registerWorkerMergeRoutes(app, requireAuth, requirePermission);
 
   // Employer routes (protected with authentication and permissions)
   

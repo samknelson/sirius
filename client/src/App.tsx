@@ -169,6 +169,7 @@ const GrievanceTimelineTemplateEdit = lazy(() => import("@/pages/grievance-timel
 const GrievanceTimelineTemplateItems = lazy(() => import("@/pages/grievance-timeline-template-items"));
 const GrievanceTimelineTemplateLogs = lazy(() => import("@/pages/grievance-timeline-template-logs"));
 const WorkerDelete = lazy(() => import("@/pages/worker-delete"));
+const WorkerMerge = lazy(() => import("@/pages/worker-merge"));
 const Companies = lazy(() => import("@/pages/companies"));
 const CompanyView = lazy(() => import("@/pages/company-view"));
 const CompanyEdit = lazy(() => import("@/pages/company-edit"));
@@ -713,6 +714,14 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <RecordGoPage />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/workers/merge">
+        <ProtectedRoute permission="worker.merge">
+          <AuthenticatedLayout>
+            <WorkerMerge />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

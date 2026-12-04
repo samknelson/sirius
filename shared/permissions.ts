@@ -196,6 +196,11 @@ export function initializePermissions(): void {
       module: 'core'
     },
     {
+      key: 'worker.merge',
+      description: 'Merge a duplicate worker record into the record being kept (moves its history, never changes the ledger). Granted to no role by default.',
+      module: 'core'
+    },
+    {
       key: 'worker',
       description: 'Worker role - can view and manage their own worker profile',
       module: 'core'

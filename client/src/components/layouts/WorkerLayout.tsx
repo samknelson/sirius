@@ -1,5 +1,6 @@
 import { createContext, useContext, ReactNode, useMemo } from "react";
-import { User, CalendarOff } from "lucide-react";
+import { User, CalendarOff, GitMerge } from "lucide-react";
+import { WORKER_MERGE_PERMISSION, workerMergeUrl } from "@shared/worker-merge";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Worker, Contact, WorkerTos } from "@shared/schema";
@@ -134,6 +135,8 @@ function WorkerTosBannerInner({ workerId }: { workerId: string }) {
 
 export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
   const { id } = useParams<{ id: string }>();
+  const { hasPermission } = useAuth();
+  const canMerge = hasPermission(WORKER_MERGE_PERMISSION);
   const [location] = useLocation();
   // The payment page is shared by the account payment flow and the saved
   // payment-methods tab. Its page component predates the split tab and still
@@ -303,7 +306,19 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
               <WorkerEdlsBadge workerId={worker.id} />
             </>
           }
-          actions={<DebugRecordViewer record={worker} entityLabel="Worker" />}
+          actions={
+            <>
+              {canMerge && (
+                <Button asChild variant="outline" size="sm" data-testid="button-merge-duplicate">
+                  <Link href={workerMergeUrl(worker.id, null)}>
+                    <GitMerge className="h-4 w-4 mr-1" />
+                    Merge duplicate
+                  </Link>
+                </Button>
+              )}
+              <DebugRecordViewer record={worker} entityLabel="Worker" />
+            </>
+          }
           backLink={WORKER_BACK_LINK}
           recordId={worker.id}
         />
