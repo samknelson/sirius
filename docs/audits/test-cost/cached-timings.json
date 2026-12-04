@@ -1,0 +1,593 @@
+{
+  "provenance": "Local Vitest cache, mixed historical invocations; duration is module tests/hooks, not elapsed or collection.",
+  "files": {
+    "components/sitespecific.gbhet.legal/tests/wizard-feeds/gbhet-benefit-gates.test.ts": {
+      "failed": false,
+      "duration": 23.718893000001117,
+      "lastRun": 1796308280374
+    },
+    "components/sitespecific.gbhet.legal/tests/wizards/feed-address-validation.test.ts": {
+      "failed": false,
+      "duration": 16.402861000000485,
+      "lastRun": 1796339782879
+    },
+    "components/sitespecific.bao/tests/sitespecific/bao-monthly-hours-date.test.ts": {
+      "failed": false,
+      "duration": 8.041959999999563,
+      "lastRun": 1796310533696
+    },
+    "tests/trust/exemption-source.test.ts": {
+      "failed": false,
+      "duration": 50.08215000000007,
+      "lastRun": 1796311756291
+    },
+    "tests/comm/lob-status-callback.test.ts": {
+      "failed": false,
+      "duration": 21.870704000000046,
+      "lastRun": 1796313453703
+    },
+    "tests/ledger/payment-type-correction.test.ts": {
+      "failed": false,
+      "duration": 63.16484400000081,
+      "lastRun": 1796313352447
+    },
+    "components/sitespecific.bao/tests/options/worker-ms-threshold.test.ts": {
+      "failed": false,
+      "duration": 11.565418000000136,
+      "lastRun": 1796313352447
+    },
+    "tests/comm/signed-callbacks.test.ts": {
+      "failed": false,
+      "duration": 119.04690099999993,
+      "lastRun": 1796313532398
+    },
+    "tests/wizards/mutation-policy.test.ts": {
+      "failed": false,
+      "duration": 1550.4468229999998,
+      "lastRun": 1796341986666
+    },
+    "tests/wizards/attachments-behavior.test.ts": {
+      "failed": false,
+      "duration": 81.64869200000021,
+      "lastRun": 1796341986666
+    },
+    "tests/wizards/process-polling-ui.test.tsx": {
+      "failed": false,
+      "duration": 218.96849900000052,
+      "lastRun": 1796316340133
+    },
+    "components/sitespecific.bao/tests/wizards/historical-upload-files.test.ts": {
+      "failed": false,
+      "duration": 245.6810230000001,
+      "lastRun": 1796341986666
+    },
+    "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts": {
+      "failed": false,
+      "duration": 6390.74039,
+      "lastRun": 1796317019577
+    },
+    "components/sitespecific.bao/tests/ledger/cobra-statement-eligibility.test.ts": {
+      "failed": false,
+      "duration": 33.72442899999987,
+      "lastRun": 1796316872640
+    },
+    "components/sitespecific.bao/tests/sitespecific/worker-monthly-coverage-history.test.ts": {
+      "failed": false,
+      "duration": 62.02730200000042,
+      "lastRun": 1796320691177
+    },
+    "components/sitespecific.bao/tests/sitespecific/bao-dc-reporting.test.ts": {
+      "failed": false,
+      "duration": 21.145926000001054,
+      "lastRun": 1796319291923
+    },
+    "components/sitespecific.bao/tests/sitespecific/bao-dc-workflow.test.ts": {
+      "failed": false,
+      "duration": 38.59019900000021,
+      "lastRun": 1796319291923
+    },
+    "components/sitespecific.bao/tests/wizards/bao-exemptions.test.ts": {
+      "failed": false,
+      "duration": 51.47619399999985,
+      "lastRun": 1796319291923
+    },
+    "components/sitespecific.bao/tests/sitespecific/bao-hourly-imported-base.test.ts": {
+      "failed": false,
+      "duration": 88.41200200000003,
+      "lastRun": 1796320581502
+    },
+    "components/sitespecific.bao/tests/sitespecific/worker-imported-coverage-authority.test.ts": {
+      "failed": false,
+      "duration": 15.654409999999984,
+      "lastRun": 1796320525049
+    },
+    "components/sitespecific.bao/tests/sitespecific/worker-imported-coverage-storage-postgres.test.ts": {
+      "failed": false,
+      "duration": 12579.328086,
+      "lastRun": 1796320691177
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/hourly-repair-output.test.ts": {
+      "failed": false,
+      "duration": 81.87063000000126,
+      "lastRun": 1796320525049
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/route-open-cleanup-postgres.test.ts": {
+      "failed": false,
+      "duration": 554.5334349999994,
+      "lastRun": 1796320525049
+    },
+    "tests/configuration/navigation-layout-coverage.test.ts": {
+      "failed": false,
+      "duration": 133.92723899999964,
+      "lastRun": 1796321164200
+    },
+    "tests/dashboard/plugin-callbacks.test.ts": {
+      "failed": false,
+      "duration": 10.501099000000067,
+      "lastRun": 1796321999944
+    },
+    "components/sitespecific.bao/tests/sitespecific/bao-worker-coverage-dashboard-plugin.test.ts": {
+      "failed": false,
+      "duration": 11.297214000000167,
+      "lastRun": 1796321999944
+    },
+    "tests/forms/contributions.test.tsx": {
+      "failed": false,
+      "duration": 7.474621999999954,
+      "lastRun": 1796324608770
+    },
+    "tests/notes/note-display.test.tsx": {
+      "failed": false,
+      "duration": 62.28535499999998,
+      "lastRun": 1796322636919
+    },
+    "components/sitespecific.bao/tests/notes/note-card-contributions.test.tsx": {
+      "failed": false,
+      "duration": 27.0696539999999,
+      "lastRun": 1796322636919
+    },
+    "components/debug/tests/request-date-and-routes.test.ts": {
+      "failed": false,
+      "duration": 157.14473699999985,
+      "lastRun": 1796323286562
+    },
+    "components/sitespecific.bao/tests/notes/note-help.test.ts": {
+      "failed": false,
+      "duration": 6156.564091000001,
+      "lastRun": 1796326967897
+    },
+    "components/sitespecific.bao/tests/sitespecific/echp-request-date.test.ts": {
+      "failed": false,
+      "duration": 72.14159200000017,
+      "lastRun": 1796323286562
+    },
+    "components/sitespecific.bao/tests/ledger/withholding-allocation-ui.test.ts": {
+      "failed": false,
+      "duration": 8.335898000000043,
+      "lastRun": 1796324608770
+    },
+    "tests/ledger/ea-payment-attachment.test.tsx": {
+      "failed": false,
+      "duration": 1080.0823259999997,
+      "lastRun": 1796325467562
+    },
+    "tests/ledger/payment-attachment-ui.test.tsx": {
+      "failed": false,
+      "duration": 7.791193999999962,
+      "lastRun": 1796324801998
+    },
+    "tests/ledger/payment-form-regression-ui.test.tsx": {
+      "failed": false,
+      "duration": 3494.151407999998,
+      "lastRun": 1796324801998
+    },
+    "tests/ledger/payment-save-consistency.test.ts": {
+      "failed": false,
+      "duration": 9.977599999999995,
+      "lastRun": 1796324801998
+    },
+    "components/sitespecific.bao/tests/ledger/ea-payment-attachment.test.tsx": {
+      "failed": false,
+      "duration": 1370.4505590000008,
+      "lastRun": 1796325467562
+    },
+    "components/sitespecific.bao/tests/ledger/payment-allocation-help.test.ts": {
+      "failed": false,
+      "duration": 4522.413977,
+      "lastRun": 1796325467562
+    },
+    "components/sitespecific.bao/tests/sitespecific/bao-ee-contribution-billing.test.ts": {
+      "failed": false,
+      "duration": 43.45347199999924,
+      "lastRun": 1796325967470
+    },
+    "tests/notes/delete-refusal-postgres.test.ts": {
+      "failed": false,
+      "duration": 10890.885864,
+      "lastRun": 1796327031281
+    },
+    "components/sitespecific.bao/tests/notes/note-delete-migration-postgres.test.ts": {
+      "failed": false,
+      "duration": 11666.108721999999,
+      "lastRun": 1796327994358
+    },
+    "components/sitespecific.bao/tests/sitespecific/bao-migration-registry.test.ts": {
+      "failed": false,
+      "duration": 6.238980999998603,
+      "lastRun": 1796326967897
+    },
+    "components/sitespecific.bao.s1migration/tests/notes/delete-policy-postgres.test.ts": {
+      "failed": false,
+      "duration": 15361.530697999999,
+      "lastRun": 1796327796282
+    },
+    "tests/wmb/auto-rescan-sources.test.ts": {
+      "failed": false,
+      "duration": 62.76148199999989,
+      "lastRun": 1796328961870
+    },
+    "components/sitespecific.bao/tests/ledger/cobra-allocation-rescan.test.ts": {
+      "failed": false,
+      "duration": 11.317851999999675,
+      "lastRun": 1796328961870
+    },
+    "components/sitespecific.bao/tests/wmb/industry-rescan.test.ts": {
+      "failed": false,
+      "duration": 114.46745499999997,
+      "lastRun": 1796328961870
+    },
+    "components/sitespecific.bao/tests/wmb/rescan-sources.test.ts": {
+      "failed": false,
+      "duration": 7.512838999999985,
+      "lastRun": 1796328961870
+    },
+    "tests/wizards/current-election-benefits.test.ts": {
+      "failed": false,
+      "duration": 10.195771000000605,
+      "lastRun": 1796329617612
+    },
+    "components/sitespecific.bao/tests/ledger/worker-dp-payment-link.test.tsx": {
+      "failed": false,
+      "duration": 176.35840199999984,
+      "lastRun": 1796329617612
+    },
+    "components/sitespecific.bao/tests/sitespecific/open-enrollment-navigation.test.ts": {
+      "failed": false,
+      "duration": 4.794340000000375,
+      "lastRun": 1796329617612
+    },
+    "components/sitespecific.bao/tests/sitespecific/worker-dependent-coverage-ranges.test.ts": {
+      "failed": false,
+      "duration": 21.28403299999991,
+      "lastRun": 1796329617612
+    },
+    "components/sitespecific.bao/tests/sitespecific/worker-monthly-coverage-runs.test.ts": {
+      "failed": false,
+      "duration": 13.005664000000024,
+      "lastRun": 1796329617612
+    },
+    "components/sitespecific.bao/tests/sitespecific/worker-monthly-coverage-ui.test.tsx": {
+      "failed": false,
+      "duration": 788.7925769999993,
+      "lastRun": 1796329617612
+    },
+    "components/sitespecific.bao/tests/wizards/current-election-benefits.test.ts": {
+      "failed": false,
+      "duration": 11.722076000000015,
+      "lastRun": 1796329617612
+    },
+    "tests/wizards/enrollment-dependent-age.test.ts": {
+      "failed": false,
+      "duration": 921.8725640000002,
+      "lastRun": 1796329882821
+    },
+    "components/sitespecific.bao/tests/wizards/enrollment-dependent-age.test.ts": {
+      "failed": false,
+      "duration": 53.01057299999957,
+      "lastRun": 1796329882821
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/financial-sync-fleet.test.ts": {
+      "failed": false,
+      "duration": 1308.5755290000002,
+      "lastRun": 1796330442921
+    },
+    "tests/cron/cron-scheduler-policy.test.ts": {
+      "failed": false,
+      "duration": 14.31416900000022,
+      "lastRun": 1796330287324
+    },
+    "tests/wmb/dependent-linked-outcomes.test.ts": {
+      "failed": false,
+      "duration": 151.9378139999999,
+      "lastRun": 1796330287324
+    },
+    "components/sitespecific.bao/tests/edi/carrier-layout-csv.test.ts": {
+      "failed": false,
+      "duration": 16.857992000001104,
+      "lastRun": 1796330900662
+    },
+    "components/trust.providers.edi/tests/edi/carrier-layout-csv.test.ts": {
+      "failed": false,
+      "duration": 260.185559,
+      "lastRun": 1796350936129
+    },
+    "tests/ledger/balance-history-postgres.test.ts": {
+      "failed": false,
+      "duration": 17234.159273999998,
+      "lastRun": 1796330916100
+    },
+    "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts": {
+      "failed": false,
+      "duration": 15581.564319000001,
+      "lastRun": 1796330916100
+    },
+    "components/sitespecific.bao/tests/wizards/enrollment-launchers-ui.test.tsx": {
+      "failed": false,
+      "duration": 491.28146400000014,
+      "lastRun": 1796332575347
+    },
+    "tests/wizards/enrollment-launchers-ui.test.tsx": {
+      "failed": false,
+      "duration": 1054.3573500000002,
+      "lastRun": 1796332575347
+    },
+    "components/sitespecific.bao/tests/wizards/open-enrollment-action-ui.test.tsx": {
+      "failed": false,
+      "duration": 790.6350680000014,
+      "lastRun": 1796332575347
+    },
+    "components/sitespecific.bao/tests/wizards/open-enrollment-help.test.ts": {
+      "failed": false,
+      "duration": 598.9799289999999,
+      "lastRun": 1796343350635
+    },
+    "tests/wizards/enrollment-next-ui.test.tsx": {
+      "failed": false,
+      "duration": 1773.1213399999997,
+      "lastRun": 1796335529858
+    },
+    "components/sitespecific.bao/tests/wizards/enrollment-next-ui.test.tsx": {
+      "failed": false,
+      "duration": 422.7585479999998,
+      "lastRun": 1796335529858
+    },
+    "tests/ledger/immutable-identity-postgres.test.ts": {
+      "failed": false,
+      "duration": 15788.267546,
+      "lastRun": 1796334058109
+    },
+    "components/sitespecific.bao/tests/sitespecific/worker-benefits-summary-help.test.ts": {
+      "failed": false,
+      "duration": 7573.037187999999,
+      "lastRun": 1796335529858
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-repair-wiring.test.ts": {
+      "failed": false,
+      "duration": 5.0946140000000355,
+      "lastRun": 1796334058109
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-repair.test.ts": {
+      "failed": false,
+      "duration": 320.6414759999998,
+      "lastRun": 1796334058109
+    },
+    "tests/help/workflow-help-routes.test.ts": {
+      "failed": false,
+      "duration": 11965.592186,
+      "lastRun": 1796335529858
+    },
+    "components/sitespecific.bao.s1migration/tests/help/migration-monitoring-help.test.ts": {
+      "failed": false,
+      "duration": 513.6726570000001,
+      "lastRun": 1796343350635
+    },
+    "components/sitespecific.bao/tests/help/benefits-workflow-help.test.ts": {
+      "failed": false,
+      "duration": 1097.275248,
+      "lastRun": 1796351395712
+    },
+    "components/sitespecific.bao/tests/wizards/enrollment-next-dispatch.test.ts": {
+      "failed": false,
+      "duration": 3396.659555,
+      "lastRun": 1796336747559
+    },
+    "tests/wizards/enrollment-next-dispatch.test.ts": {
+      "failed": false,
+      "duration": 3220.606157000002
+    },
+    "components/sitespecific.bao/tests/wizards/enrollment-next-browser.test.ts": {
+      "failed": false,
+      "duration": 34025.094489999996,
+      "lastRun": 1796337676720
+    },
+    "tests/privacy/displays.test.ts": {
+      "failed": false,
+      "duration": 416.0252470000005,
+      "lastRun": 1796339017582
+    },
+    "components/sitespecific.bao/tests/privacy/displays.test.ts": {
+      "failed": false,
+      "duration": 322.30439300000035,
+      "lastRun": 1796339017582
+    },
+    "components/sitespecific.bao/tests/wizards/enrollment-self-service.test.ts": {
+      "failed": false,
+      "duration": 1534.8202919999994,
+      "lastRun": 1796341986666
+    },
+    "components/worker.relations/tests/wizards/enrollment-self-service.test.ts": {
+      "failed": false,
+      "duration": 3112.3071340000006,
+      "lastRun": 1796341986666
+    },
+    "tests/wizards/feed-non-address-validation.test.ts": {
+      "failed": false,
+      "duration": 4.474605000001247,
+      "lastRun": 1796339782879
+    },
+    "components/sitespecific.bao/tests/wizards/feed-address-validation.test.ts": {
+      "failed": false,
+      "duration": 230.29542799999945,
+      "lastRun": 1796339782879
+    },
+    "components/sitespecific.gbhet.legal/tests/wizards/validation-polling-ui.test.tsx": {
+      "failed": false,
+      "duration": 424.0434319999995,
+      "lastRun": 1796339782879
+    },
+    "components/sitespecific.gbhet.legal/tests/wizards/validation-stalled-ui.test.tsx": {
+      "failed": false,
+      "duration": 364.75533600000017,
+      "lastRun": 1796339782879
+    },
+    "tests/help/workflow-coverage.test.ts": {
+      "failed": false,
+      "duration": 2455.9722060000004,
+      "lastRun": 1796351395712
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/postal-lines-replay.test.ts": {
+      "failed": false,
+      "duration": 544.8429349999997,
+      "lastRun": 1796345282089
+    },
+    "components/sitespecific.bao/tests/edi/coverage-source-classification.test.ts": {
+      "failed": false,
+      "duration": 20.860913999998957,
+      "lastRun": 1796350296081
+    },
+    "components/trust.providers.edi/tests/edi/coverage-spans.test.ts": {
+      "failed": false,
+      "duration": 22.86012199999999,
+      "lastRun": 1796350296081
+    },
+    "components/sitespecific.bao/tests/edi/coverage-family-projection.test.ts": {
+      "failed": false,
+      "duration": 53.507800999999745,
+      "lastRun": 1796351073630
+    },
+    "components/sitespecific.bao/tests/edi/provider-edi-conformance.test.ts": {
+      "failed": false,
+      "duration": 42.61541699999998,
+      "lastRun": 1796350936129
+    },
+    "components/trust.providers.edi/tests/edi/coverage-evidence.test.ts": {
+      "failed": false,
+      "duration": 263.7189390000003,
+      "lastRun": 1796351073630
+    },
+    "components/trust.providers.edi/tests/edi/coverage-segments.test.ts": {
+      "failed": false,
+      "duration": 112.058626,
+      "lastRun": 1796350936129
+    },
+    "components/trust.providers.edi/tests/edi/deliver-export.test.ts": {
+      "failed": false,
+      "duration": 656.4071469999999,
+      "lastRun": 1796350936129
+    },
+    "components/trust.providers.edi/tests/edi/delta-edi.test.ts": {
+      "failed": false,
+      "duration": 22.60837300000003,
+      "lastRun": 1796350936129
+    },
+    "components/trust.providers.edi/tests/edi/null-sid.test.ts": {
+      "failed": false,
+      "duration": 7.843208999999661,
+      "lastRun": 1796350936129
+    },
+    "components/trust.providers.edi/tests/edi/provider-edi-conformance.test.ts": {
+      "failed": false,
+      "duration": 123.05479000000014,
+      "lastRun": 1796350936129
+    },
+    "components/trust.providers.edi/tests/edi/termination-output.test.ts": {
+      "failed": false,
+      "duration": 409.76713500000005,
+      "lastRun": 1796350936129
+    },
+    "components/trust.providers.edi/tests/edi/termination-policy.test.ts": {
+      "failed": false,
+      "duration": 28.82521399999996,
+      "lastRun": 1796350936129
+    },
+    "tests/options-form-payload.test.ts": {
+      "failed": false,
+      "duration": 4.191444999999987,
+      "lastRun": 1796352420113
+    },
+    "tests/ledger/payment-help.test.ts": {
+      "failed": false,
+      "duration": 789.0315090000004,
+      "lastRun": 1796352637892
+    },
+    "tests/ledger/worker-hours-transactions.test.ts": {
+      "failed": false,
+      "duration": 92.92154000000028,
+      "lastRun": 1796352420113
+    },
+    "tests/wizards/feed-date-validation.test.ts": {
+      "failed": false,
+      "duration": 14.143685999999889,
+      "lastRun": 1796352420113
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/relationship-dates.test.ts": {
+      "failed": false,
+      "duration": 59.399741999999605,
+      "lastRun": 1796352637892
+    },
+    "tests/wizards/validation-progress-db.test.ts": {
+      "failed": false,
+      "duration": 1067.6465210000006,
+      "lastRun": 1796353607009
+    },
+    "tests/wizards/validation-run.test.ts": {
+      "failed": false,
+      "duration": 3509.7823160000003,
+      "lastRun": 1796353607009
+    },
+    "components/sitespecific.bao/tests/options/worker-ms-api.test.ts": {
+      "failed": false,
+      "duration": 1142.7880569999998,
+      "lastRun": 1796353607009
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/timezone-pin-structure.test.ts": {
+      "failed": false,
+      "duration": 284.015528,
+      "lastRun": 1796356367565
+    },
+    "components/sitespecific.bao.s1migration/tests/sitespecific/s1-options-threshold-loader.test.ts": {
+      "failed": false,
+      "duration": 10596.561447,
+      "lastRun": 1796357323384
+    },
+    "tests/architecture/env-registry-scope.test.ts": {
+      "failed": false,
+      "duration": 5.187294999999949,
+      "lastRun": 1796360683472
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/daily-automation.test.ts": {
+      "failed": false,
+      "duration": 29.925783999999993,
+      "lastRun": 1796360683472
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/scheduled-daily-late.test.ts": {
+      "failed": false,
+      "duration": 36.579672000000016,
+      "lastRun": 1796360683472
+    },
+    "components/sitespecific.bao.s1migration/tests/s1-migration/scan-queue.test.ts": {
+      "failed": false,
+      "duration": 40.91271699999925,
+      "lastRun": 1796379788633
+    },
+    "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts": {
+      "failed": false,
+      "duration": 29851.538733999998,
+      "lastRun": 1796379788633
+    }
+  },
+  "stalePaths": [
+    "components/sitespecific.gbhet.legal/tests/sitespecific/bao-monthly-hours-date.test.ts",
+    "tests/config-navigation/open-enrollment-navigation.test.ts"
+  ]
+}

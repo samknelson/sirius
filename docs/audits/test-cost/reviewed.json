@@ -1,0 +1,155 @@
+{
+  "tests/ledger/payment-attachment-ui.test.tsx": {
+    "disposition": "rewrite",
+    "purposeRisk": "Source-only assertions for payment/batch Entity Files wiring, retired controls and saved-image preview lifecycle.",
+    "rationale": "Remove incidental import spelling, private/worker-facing substring bans and preview label checks. Keep area/context wiring until boundary coverage proves equivalent.",
+    "duplication": "observed partial: EA creation retry semantics also exercised behaviorally; staff view/batch surfaces are not proven duplicates",
+    "assertionsLost": ["Exact import formatting and labels", "Blanket bans on private and worker-facing text", "Static presence of URL.revokeObjectURL; no behavioral equivalent established"],
+    "protectionRemains": ["tests/ledger/ea-payment-attachment.test.tsx: cancel uploads nothing, returned-ID upload, one payment across retries, submit locking, non-staff refusal", "tests/ledger/payment-attachment-server.test.ts: configured areas and direct-read policy wiring; itself structural, not proof of runtime enforcement"],
+    "executionTier": "fast-source-contract",
+    "criticalRiskTags": ["financial", "authorization", "resource-cleanup"]
+  },
+  "tests/ledger/payment-attachment-server.test.ts": {
+    "disposition": "rewrite",
+    "purposeRisk": "Retired attachment refusal, staff/component file policy, extension rules and after-commit deletion cleanup.",
+    "rationale": "Retain ordinaryPaymentAttachmentError and isExtensionAllowed behavior. Replace source checks for access/deletion with shared boundary behavior only after an explicit assertion map; do not delete protection.",
+    "assertionsLost": ["No deletion authorized now; future rewrite loses syntax-level assertions only after equivalent access/deletion checks exist"],
+    "protectionRemains": ["Existing suite remains unchanged; typecheck alone cannot prove authorization or after-commit behavior"]
+  },
+  "tests/ledger/ea-payment-attachment.test.tsx": {
+    "disposition": "keep",
+    "purposeRisk": "Cancel has no write, upload uses returned payment ID, retries never create a second payment, pending operations lock submission, non-staff cannot create.",
+    "rationale": "Financial duplicate-write and authorization protections are not equivalent to source-name checks. Consolidate only copy-specific help assertions later.",
+    "executionTier": "dom-resource",
+    "resources": ["jsdom", "mocked requests; no real payment vendor"]
+  },
+  "tests/help/workflow-coverage.test.ts": {
+    "disposition": "consolidate",
+    "purposeRisk": "Help registry freshness/availability, uniqueness, sanitization, positive/negative route scope, plus brittle historical audit and prose assertions.",
+    "rationale": "Remove the frozen 40-family/38-source-complete/B0 historical accounting assertion, not the dynamic registry or route-scope contract. Consolidate repeated sanitizer/source checks at the registry boundary.",
+    "duplication": "observed partial: sanitizer/source/scoping assertions overlap help route suite and owned help suites; exact route sets differ",
+    "assertionsLost": ["Historical audit family list/count/status and B0 snapshot", "Repeated sanitizer/source equality per surface, only if the shared registry contract still enumerates all enabled contributions"],
+    "protectionRemains": ["Same file: unique IDs, registry refresh after mutation, enabled/disabled contribution behavior, sanitization and near-miss scopes", "tests/help/workflow-help-routes.test.ts: authenticated HTTP and local-content non-mutation"],
+    "executionTier": "shared-contract"
+  },
+  "tests/help/workflow-help-routes.test.ts": {
+    "disposition": "consolidate",
+    "purposeRisk": "Authenticated listing/lookup/read, sanitized built-ins and untouched organization-authored help; route-specific wording/scope checks.",
+    "rationale": "Keep 401s on all read forms and no local create/update/delete. Consolidate repeated vocabulary/sanitization checks without erasing API-level coverage.",
+    "assertionsLost": ["Incidental exact wording and repeated sanitizer comparisons after registry-level coverage is retained"],
+    "protectionRemains": ["Same file: unauthenticated refusal, read-only local content preservation, listing/lookup source and details", "tests/help/workflow-coverage.test.ts: dynamic help registry and route matching"],
+    "executionTier": "local-http-resource"
+  },
+  "tests/ledger/immutable-identity-help.test.ts": {
+    "disposition": "rewrite",
+    "purposeRisk": "Identity immutability warnings and help route near-misses; source checks against accidental ownership editors.",
+    "rationale": "Existing help lookup tests fail because alter registration is not closed. Repair local fixture lifecycle while consolidating help enumeration; do not change production registration or immutable-identity behavior.",
+    "assertionsLost": ["Exact prose order and incidental page-source control strings after equivalent warnings/scopes are retained"],
+    "protectionRemains": ["tests/ledger/immutable-identity-postgres.test.ts: intended behavioral immutability/HTTP/SQL protections, currently import-blocked in clean environment", "tests/ledger/immutable-identity-audit.test.ts: refusal causes no metadata/audit side effects"],
+    "executionTier": "shared-contract"
+  },
+  "tests/ledger/immutable-identity-postgres.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "HTTP denial order, immutable currency and ownership, no partial writes, direct SQL trigger protection, concurrent updates, read-only integrity audit, reinstall ordering.",
+    "rationale": "High-value financial/authorization/transaction contract. Clean import currently reaches configuration-revisions real DB module before its private fixture; isolate that edge, do not count zero assertions as a cheap pass.",
+    "resources": ["disposable-postgres", "local HTTP", "unmocked application DB import blocks clean collection"],
+    "executionTier": "postgres-http-resource"
+  },
+  "tests/ledger/immutable-identity-audit.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "Failed mixed identity edits must not advance metadata, after-commit callbacks or successful audit entries; legitimate changes retain provenance.",
+    "rationale": "Not redundant with database immutability: observes the real logging wrapper with mocked storage at a different boundary.",
+    "executionTier": "fast-candidate"
+  },
+  "tests/ledger/balance-history-postgres.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "Per-account nonzero history despite net-zero settlement, exact large decimals, currency/entity exclusion, fail-closed unreadable evidence.",
+    "rationale": "Retain arithmetic and fail-closed protection; fixture lifecycle dominates test-body time. Share fixture infrastructure only with isolation preserved.",
+    "resources": ["disposable-postgres", "BALANCE_HISTORY_PG=1"],
+    "executionTier": "opt-in-postgres"
+  },
+  "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts": {
+    "disposition": "consolidate",
+    "purposeRisk": "BAO monthly contribution aggregation preserves nonzero evidence despite settled same-month netting.",
+    "rationale": "Observed same three decimal input pairs as core, but different monthly aggregation API. Consolidate data/fixture ownership, not both behavioral assertions. Potentially move two boundary checks into one shared-fixture invocation after owner review.",
+    "duplication": "observed identical decimal vectors and fixture lifecycle; assertions target different APIs",
+    "assertionsLost": ["None permitted: core boolean evidence and BAO monthly hadNonzeroBalance/balanceDelta shape must both survive"],
+    "protectionRemains": ["Core history suite for boolean/exclusion/error contract", "Owned monthly shape/assertions must remain in consolidated suite"],
+    "resources": ["disposable-postgres", "BALANCE_HISTORY_PG=1"],
+    "executionTier": "opt-in-postgres"
+  },
+  "components/sitespecific.bao/tests/notes/note-help.test.ts": {
+    "disposition": "consolidate",
+    "purposeRisk": "Owned note help contributes sanitized content on four entity paths, rejects siblings, disappears when disabled while core help remains.",
+    "rationale": "Move generic contribution enable/disable and sanitization checks to one parameterized shared contract after proving the BAO case still participates. Exact Create Case markup may go; not a reason to remove component-off coverage.",
+    "duplication": "observed generic registry overlap; owned four-path mapping is distinct",
+    "assertionsLost": ["Exact strong/Create Case markup", "Per-file repeated listing source/sanitization assertion, only with contribution retained in shared contract"],
+    "protectionRemains": ["Shared dynamic registry freshness test in tests/help/workflow-coverage.test.ts", "Owned paths and core fallback on disabled BAO must remain in parameterized contract"],
+    "executionTier": "shared-contract"
+  },
+  "components/sitespecific.bao.s1migration/tests/s1-migration/timezone-pin-structure.test.ts": {
+    "disposition": "retire-with-feature",
+    "purposeRisk": "Every timestamp-writing loader gates timezone; never read staged user display zone; one zone pin; reject host-zone parsing.",
+    "rationale": "Active sync/orchestration still ships. Static entry-point scanning protects an irreversible timestamp conversion path that one behavioral sample cannot enumerate. Retire only with migration and recurring recovery/sync tools.",
+    "executionTier": "owner-source-contract",
+    "duplication": "not-established; runtime timezone contract cannot prove all discovered writer entry points call the gate"
+  },
+  "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-repair-wiring.test.ts": {
+    "disposition": "rewrite",
+    "purposeRisk": "Financial-link repair updates entries/payments but must never reassign permanent entity-account ownership.",
+    "rationale": "Keep no-ownership-mutation invariant. Replace method-name substring checks with the existing repair behavioral fixture if it can assert zero EA updates; prove equivalence before removing the source test.",
+    "assertionsLost": ["Required spelling of two storage calls and absence of storage.ledger.ea.update"],
+    "protectionRemains": ["Existing financial-link-repair and financial-identity suites are candidate hosts, not yet proven equivalent; no deletion approved"]
+  },
+  "tests/configuration/navigation-layout-coverage.test.ts": {
+    "disposition": "rewrite",
+    "purposeRisk": "Registry routes/navigation ownership, configuration redirect classification and authenticated layout boundary.",
+    "rationale": "Retain family-wide ownership/redirect and authentication contract; replace JSX parser/body substring assumptions where registry metadata can express them. Its generated contribution import loads many components.",
+    "assertionsLost": ["Exact AuthenticatedLayout/Redirect JSX spellings only after an equivalent retained auth/layout boundary exists"],
+    "protectionRemains": ["Same suite: every static config destination resolves and descendant ownership works", "No assertion-equivalent auth-layout replacement proven in this audit"],
+    "executionTier": "shared-contract"
+  },
+  "tests/components/configuration-multiprocess.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "Independent process caches converge after committed edits/removals/restarts, retain transaction isolation, enforce maintenance and bounded timeout recovery.",
+    "rationale": "Shared reliability/transaction protection, not per-component overhead. Clones public table definitions and imports workspace pool; run only with a separately provisioned disposable full-schema DB and explicit child target.",
+    "resources": ["disposable full-schema postgres required", "three child replicas", "isolated schema", "not benchmarked"],
+    "executionTier": "multiprocess-postgres"
+  },
+  "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "Readiness fail-closed states, generation fencing, atomic replacement/rollback, ambiguity refusal, schema checks/index plan, source invalidation/backfill and historical evidence.",
+    "rationale": "Synthetic 100000-row plan/index and backfill checks dominate assertion time. Split costly planner/backfill cases into the resource lane only after preserving stale/failed/readiness/transaction assertions.",
+    "resources": ["disposable-postgres", "100000 synthetic rows", "no SFTP/vendor"],
+    "executionTier": "postgres-plan-backfill",
+    "duplication": "not-established"
+  },
+  "components/sitespecific.bao/tests/wizards/enrollment-next-browser.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "Owned effective dates, persisted signatures, retry-safe navigation, covered-person pricing, dependent validation and help.",
+    "rationale": "High-risk enrollment/signature/pricing path; cached slowest file, not benchmarked now. Requires Vite, Chromium and dispatch fixture isolation; shared core browser helper does not make owned pricing assertions duplicates.",
+    "resources": ["Chromium", "Vite local server", "dispatch fixture and application import isolation review"],
+    "executionTier": "browser-resource",
+    "duplication": "suspected helper/lifecycle reuse opportunity only; assertion duplication not proven"
+  },
+  "tests/migrations/core-migration-extensions.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "Extensions finish before version stamping/consumers; failed extension leaves upgrade retryable.",
+    "rationale": "Meaningful shared migration ordering/recovery contract using mocked storage, not historical one-off cutover verification.",
+    "executionTier": "fast-candidate"
+  },
+  "tests/bringup/core-migration-component-tables.test.ts": {
+    "disposition": "keep",
+    "purposeRisk": "Migration lint distinguishes the matching existence guard before first table use from an unrelated/later guard.",
+    "rationale": "Tests the architecture rule's detector with pure string fixtures; running lint alone cannot detect regressions in its own detector.",
+    "executionTier": "fast-source-contract"
+  },
+  "components/sitespecific.bao/tests/sitespecific/bao-migration-registry.test.ts": {
+    "disposition": "rewrite",
+    "purposeRisk": "Every shipped component migration file is registered before version advancement can skip it forever.",
+    "rationale": "Retain disk-to-registration completeness motivated by an actual skipped migration. Replace selected historical names/tail arrays with a generic installed-component conformance check; do not remove the completeness invariant.",
+    "assertionsLost": ["Exact historical migration names and hard-coded prefix/tail version arrays"],
+    "protectionRemains": ["On-disk count plus generic version/path identity comparison must remain; count alone cannot catch one missing and one duplicate registration"],
+    "executionTier": "shared-migration-contract"
+  }
+}

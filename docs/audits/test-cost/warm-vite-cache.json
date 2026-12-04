@@ -1,0 +1,2301 @@
+{
+  "elapsedWallSeconds": 19.370232471999998,
+  "exitCode": 1,
+  "events": [
+    {
+      "kind": "module",
+      "file": "tests/ledger/immutable-identity-help.test.ts",
+      "state": "failed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.16832399999999836,
+        "prepareDuration": 4.080155999999988,
+        "collectDuration": 595.9821059999999,
+        "setupDuration": 0,
+        "duration": 13.752553999999918
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ledger/accounts",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 5.2413420000000315,
+            "startTime": 1796381423493,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ledger/accounts/new",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.6171600000000126,
+            "startTime": 1796381423498,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ledger/accounts/fictional/edit",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.3351999999999862,
+            "startTime": 1796381423499,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ledger/accounts/fictional/settings",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.4943620000000237,
+            "startTime": 1796381423499,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /workers/fictional/ledger/accounts",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.3571789999999737,
+            "startTime": 1796381423500,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /employers/fictional/ledger/accounts",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.26367800000002717,
+            "startTime": 1796381423500,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ea/fictional",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.3022960000000694,
+            "startTime": 1796381423500,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ea/fictional/payments",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.2448660000000018,
+            "startTime": 1796381423501,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ea/fictional/transactions",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.3340730000001031,
+            "startTime": 1796381423501,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > shows relevant built-in guidance on /ea/fictional/invoices/1/2026",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.39969299999995656,
+            "startTime": 1796381423501,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /ledger",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.32574699999997847,
+            "startTime": 1796381423502,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /ledger/account",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.193854999999985,
+            "startTime": 1796381423502,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /ledger/accounts-other",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.16441999999995005,
+            "startTime": 1796381423502,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /workers/fictional/ledger/accounts/",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.2081470000000536,
+            "startTime": 1796381423502,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /employers/fictional/ledger/accounts/extra",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.18193699999994806,
+            "startTime": 1796381423503,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /workers/fictional/ledger/pay",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.164297999999917,
+            "startTime": 1796381423503,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /config/helps",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.1502819999999474,
+            "startTime": 1796381423503,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /ea-other/fictional",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.17367300000000796,
+            "startTime": 1796381423503,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /ea",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.17237599999998565,
+            "startTime": 1796381423503,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /dashboard",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.22362900000007357,
+            "startTime": 1796381423503,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > does not leak to a near miss: /__mockup/",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.19086600000002818,
+            "startTime": 1796381423504,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > retains existing wildcard behavior, IDs, sanitizer, and full help-dialog content",
+          "state": "failed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.3388429999999971,
+            "startTime": 1796381423504,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "permanent identity guidance > documents the shipped controls rather than adding an ownership editor",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.9951989999999569,
+            "startTime": 1796381423504,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "file": "tests/ledger/immutable-identity-postgres.test.ts",
+      "state": "failed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.14638700000000426,
+        "prepareDuration": 4.354298,
+        "collectDuration": 0,
+        "setupDuration": 0,
+        "duration": 0
+      },
+      "imports": [],
+      "tests": []
+    },
+    {
+      "kind": "hook",
+      "name": "beforeAll",
+      "parentReceiptIntervalMs": 0.08101299999998446,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeAll",
+      "file": "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts",
+      "parentReceiptIntervalMs": 123.12007799999992,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "afterAll",
+      "file": "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.02415399999881629,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "module",
+      "file": "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.13051399999999092,
+        "prepareDuration": 3.9117399999999947,
+        "collectDuration": 935.2716120000001,
+        "setupDuration": 0,
+        "duration": 4250.8324379999995
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "maintained coverage on isolated PostgreSQL > distinguishes initial, stale, failed, ready and computed-empty populations",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 26.564150000000154,
+            "startTime": 1796381426869,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > rejects an intervening invalidation and competing claims without erasing fresh work",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 8.763639000000012,
+            "startTime": 1796381426896,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > rolls back failed replacement and publishes spans and issues together",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 8.262289999999894,
+            "startTime": 1796381426905,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > refuses disabled or ambiguous producer configurations and invalid month boundaries",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 8.540164000000004,
+            "startTime": 1796381426913,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > cascades both stores and uses the ending index on a representative local population",
+          "state": "passed",
+          "diagnostic": {
+            "slow": true,
+            "duration": 1698.815807,
+            "startTime": 1796381426922,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > reads bounded source facts and transactionally invalidates receiving families",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 64.07246899999973,
+            "startTime": 1796381428621,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > refuses apparently ready empty spans until upstream endings are complete and enabled",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 18.167746999999963,
+            "startTime": 1796381428685,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > converges upstream catch-up without re-invalidating identical termination evidence",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 53.2114889999998,
+            "startTime": 1796381428703,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > admits an explicit failed-check retry and reads completed recomputation instead of replaying failure",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 33.246258000000125,
+            "startTime": 1796381428756,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > scopes unsupported ending issues to enabled roles and refuses unknown roles",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 21.166275999999925,
+            "startTime": 1796381428789,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > requeueing a completed worker scan invalidates current and retained family receivers atomically",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 13.362184999999954,
+            "startTime": 1796381428811,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > month preserves former people/actions recipients before removing scan evidence",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 17.628400000000056,
+            "startTime": 1796381428824,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > single-invalidation preserves former people/actions recipients before removing scan evidence",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 13.660145000000284,
+            "startTime": 1796381428842,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > resumes bounded backfill and drains representative synthetic worker spans",
+          "state": "passed",
+          "diagnostic": {
+            "slow": true,
+            "duration": 1419.0511379999998,
+            "startTime": 1796381428855,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > reads previous-month evidence from the exact saved person/source, never today's grants",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7091649999993024,
+            "startTime": 1796381430275,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > invalidates spans at scan completion only for retained inferred evidence",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 18.534715000000688,
+            "startTime": 1796381430276,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "hook",
+      "name": "beforeAll",
+      "parentReceiptIntervalMs": 0.031461999999010004,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "module",
+      "file": "tests/help/workflow-coverage.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.12695899999999938,
+        "prepareDuration": 4.002583999999999,
+        "collectDuration": 556.487158,
+        "setupDuration": 0,
+        "duration": 1398.8913189999998
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "audited authenticated workflow help > refreshes changed sanitized details and never caches component availability",
+          "state": "passed",
+          "diagnostic": {
+            "slow": true,
+            "duration": 352.137061,
+            "startTime": 1796381431102,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > documents dependent birthday checks on enrollment help without changing local entries or unrelated routes",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 32.221461999999974,
+            "startTime": 1796381431455,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > documents dependent gender on the staff review and worker election help separately",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 9.842268999999987,
+            "startTime": 1796381431487,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > documents the worker eligibility policy default, manual choice, and feedback location",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 10.575805000000173,
+            "startTime": 1796381431497,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > explains carrier-layout QA at the provider EDI entry without leaking onto unrelated pages",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 20.069389999999885,
+            "startTime": 1796381431508,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > accounts for the retained core inventory and separate shipped payment ownership",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.4958599999999933,
+            "startTime": 1796381431528,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F01 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 6.180745999999999,
+            "startTime": 1796381431529,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F02 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.615839000000051,
+            "startTime": 1796381431535,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F08 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.2383800000000065,
+            "startTime": 1796381431538,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F09 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.1479370000001836,
+            "startTime": 1796381431540,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F11 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7708039999999983,
+            "startTime": 1796381431542,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F12 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7841580000001613,
+            "startTime": 1796381431544,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F13 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.8802679999998873,
+            "startTime": 1796381431546,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F14 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7552259999999933,
+            "startTime": 1796381431550,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F15 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.8971509999998943,
+            "startTime": 1796381431552,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F16 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.9264889999999468,
+            "startTime": 1796381431556,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F17 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.946632000000136,
+            "startTime": 1796381431558,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F18 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.287613000000192,
+            "startTime": 1796381431562,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F19 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.8523979999999938,
+            "startTime": 1796381431564,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F21 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7762640000000829,
+            "startTime": 1796381431566,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F22 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.8959740000000238,
+            "startTime": 1796381431568,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F23 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.6425090000000182,
+            "startTime": 1796381431570,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F24 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7565519999998287,
+            "startTime": 1796381431571,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F25 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7756379999998444,
+            "startTime": 1796381431573,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F26 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7475380000000769,
+            "startTime": 1796381431575,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F27 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7132950000000164,
+            "startTime": 1796381431577,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F28 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.7299809999999525,
+            "startTime": 1796381431578,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F29 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 8.335866000000124,
+            "startTime": 1796381431580,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F30 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.8994920000000093,
+            "startTime": 1796381431588,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F31 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.9117570000000796,
+            "startTime": 1796381431590,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F33 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.0044070000001284,
+            "startTime": 1796381431592,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F34 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.9285800000000108,
+            "startTime": 1796381431594,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F35 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.8853929999997945,
+            "startTime": 1796381431596,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F36 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.6612170000000788,
+            "startTime": 1796381431598,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F37 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.870213000000149,
+            "startTime": 1796381431600,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F38 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.6083739999999125,
+            "startTime": 1796381431602,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F39 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.8095859999998538,
+            "startTime": 1796381431603,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F40 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.6493390000000545,
+            "startTime": 1796381431605,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F41 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.9933549999998377,
+            "startTime": 1796381431607,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F42 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.8009940000001734,
+            "startTime": 1796381431609,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F43 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.6949919999999565,
+            "startTime": 1796381431611,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F44 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.8490589999998974,
+            "startTime": 1796381431612,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F45 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.661013000000139,
+            "startTime": 1796381431614,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F46 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.5890380000000732,
+            "startTime": 1796381431616,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F47 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.6654579999999441,
+            "startTime": 1796381431617,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > F48 independently matches its focus entry, not its near-miss",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 1.6920649999999569,
+            "startTime": 1796381431619,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > covers every scoped audit route with that family's named entries, not an unrelated broad match",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 296.8677,
+            "startTime": 1796381431621,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > registers all authored IDs exactly once, records them in the inventory, and preserves HTML sections",
+          "state": "passed",
+          "diagnostic": {
+            "slow": true,
+            "duration": 434.6222499999999,
+            "startTime": 1796381431918,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > uses real browser launch hosts and rejects URL placeholders, global catchalls, and broad kind fallback",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 109.837538,
+            "startTime": 1796381432353,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > keeps exact suffixes narrow while acknowledging percent spans empty text and nested segments",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 12.999842999999828,
+            "startTime": 1796381432463,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > retains critical distinctions without snapshotting all prose",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.8174319999998261,
+            "startTime": 1796381432476,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "audited authenticated workflow help > offers all membership termination combinations without changing help scope or local records",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 21.818603000000167,
+            "startTime": 1796381432477,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "hook",
+      "name": "beforeAll",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 144.21013999999923,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.01016899999922316,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.006597000001420383,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.006487000000561238,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.04215900000053807,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.011872999999468448,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.0071429999989049975,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "afterAll",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.006075000001146691,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "module",
+      "file": "tests/ledger/balance-history-postgres.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.12896700000000294,
+        "prepareDuration": 3.911065000000008,
+        "collectDuration": 686.8499810000001,
+        "setupDuration": 0,
+        "duration": 778.991478
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "per-account historical balance evidence > confirms empty and zero-only history, ignoring other workers/types and hours",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 10.938303000000133,
+            "startTime": 1796381433968,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "per-account historical balance evidence > retains same-month settled debit/credit with exact numeric arithmetic (12.00)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.0304190000001654,
+            "startTime": 1796381433979,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "per-account historical balance evidence > retains same-month settled debit/credit with exact numeric arithmetic (-12.00)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.1873239999999896,
+            "startTime": 1796381433982,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "per-account historical balance evidence > retains same-month settled debit/credit with exact numeric arithmetic (9007199254740992.01)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.139994999999999,
+            "startTime": 1796381433984,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "per-account historical balance evidence > does not cancel evidence across accounts or currencies",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.130800999999792,
+            "startTime": 1796381433986,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "per-account historical balance evidence > rejects failed and unreadable reads rather than answering false",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.6537610000000313,
+            "startTime": 1796381433989,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "hook",
+      "name": "beforeAll",
+      "parentReceiptIntervalMs": 0.01778100000046834,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "afterAll",
+      "parentReceiptIntervalMs": 0.008417999999437598,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "module",
+      "file": "tests/help/workflow-help-routes.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.2010619999999932,
+        "prepareDuration": 4.231746999999999,
+        "collectDuration": 1407.646425,
+        "setupDuration": 0,
+        "duration": 720.285232
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > serves coverage refusal recovery guidance only on the wizard path",
+          "state": "passed",
+          "diagnostic": {
+            "slow": true,
+            "duration": 355.1919859999998,
+            "startTime": 1796381435643,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > requires sign-in for listing, lookup, and individual built-ins",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 6.832683000000088,
+            "startTime": 1796381435999,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > lists every sanitized built-in and retains local content without mutation",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 285.87254600000006,
+            "startTime": 1796381436005,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /workers/example/benefits/scan",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 7.163724999999886,
+            "startTime": 1796381436292,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /ledger/payment/example/edit",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.2505919999998696,
+            "startTime": 1796381436299,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /admin/letter-templates/example",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.8130599999999504,
+            "startTime": 1796381436302,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /workers/example/aat",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.643786999999975,
+            "startTime": 1796381436305,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /sitespecific/btu/worker-import",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.9480069999999614,
+            "startTime": 1796381436308,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /edls/sheet/example/manage",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.7604049999999916,
+            "startTime": 1796381436311,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /admin/denorm/example",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.5827119999999013,
+            "startTime": 1796381436313,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /config/helps",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.2958739999999125,
+            "startTime": 1796381436316,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "backfilled guidance through existing authenticated read handlers > returns inline summary and expanded details for /wizards/example",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.332324999999855,
+            "startTime": 1796381436318,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "enrollment Next help boundaries > is conditional on enrollment and matches generic wizard paths only",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.1244200000001,
+            "startTime": 1796381436321,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "record-correction guidance > registers, sanitizes and scopes system:employer-upload-launcher",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 10.024507999999969,
+            "startTime": 1796381436324,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "record-correction guidance > registers, sanitizes and scopes system:shared-wizard-runner",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 15.536569999999756,
+            "startTime": 1796381436334,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "hook",
+      "name": "beforeAll",
+      "file": "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 144.60058700000081,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.008743000000322354,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.004157999999733875,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "beforeEach",
+      "file": "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.004289999998945859,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "hook",
+      "name": "afterAll",
+      "file": "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+      "parentReceiptIntervalMs": 0.005128000000695465,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "module",
+      "file": "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.13919500000000085,
+        "prepareDuration": 4.461714000000001,
+        "collectDuration": 810.395051,
+        "setupDuration": 0,
+        "duration": 776.8734609999999
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "monthly contribution balance history > keeps settled contribution evidence instead of losing it to monthly netting (12.00)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 13.282750999999962,
+            "startTime": 1796381437954,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "monthly contribution balance history > keeps settled contribution evidence instead of losing it to monthly netting (-12.00)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 4.069266999999854,
+            "startTime": 1796381437968,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "monthly contribution balance history > keeps settled contribution evidence instead of losing it to monthly netting (9007199254740992.01)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.497177999999849,
+            "startTime": 1796381437972,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "hook",
+      "name": "beforeAll",
+      "parentReceiptIntervalMs": 0.07062100000257487,
+      "caveat": "IPC receipt interval, not worker hook execution time"
+    },
+    {
+      "kind": "module",
+      "file": "components/sitespecific.bao/tests/notes/note-help.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.13120499999999424,
+        "prepareDuration": 4.028144999999995,
+        "collectDuration": 626.147836,
+        "setupDuration": 0,
+        "duration": 446.6351679999999
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "owned note guidance > lists sanitized built-in guidance on notes pages, not sibling tabs",
+          "state": "passed",
+          "diagnostic": {
+            "slow": true,
+            "duration": 443.20121199999994,
+            "startTime": 1796381438838,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "file": "tests/configuration/navigation-layout-coverage.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.13452099999999234,
+        "prepareDuration": 4.501008999999996,
+        "collectDuration": 1404.9392320000002,
+        "setupDuration": 0,
+        "duration": 63.33852500000012
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "configuration layout boundary > has an App route for every static configuration navigation destination",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 23.300805999999966,
+            "startTime": 1796381440827,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > covers every static configuration navigation destination and descendant",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 9.137655999999879,
+            "startTime": 1796381440850,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > routes every owned page through AuthenticatedLayout or an owned redirect",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 19.14115700000002,
+            "startTime": 1796381440859,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > classifies every otherwise-unowned /config route as a documented redirect",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 3.067342999999937,
+            "startTime": 1796381440879,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > covers catalog-derived option list routes before the catalog loads",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.4525650000000496,
+            "startTime": 1796381440882,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/letter-templates/42 in the configuration surface owned by /admin/letter-templates",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.2662159999999858,
+            "startTime": 1796381440882,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/roles in the configuration surface owned by /admin/users/roles",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.29447300000015275,
+            "startTime": 1796381440882,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/permissions in the configuration surface owned by /admin/users/permissions",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.18674499999997352,
+            "startTime": 1796381440883,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/policies in the configuration surface owned by /admin/users/policies",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.22427399999992303,
+            "startTime": 1796381440883,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/sessions in the configuration surface owned by /admin/users/sessions",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.2706200000000081,
+            "startTime": 1796381440883,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/flood-events/config in the configuration surface owned by /admin/users/flood-events",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.2455809999999019,
+            "startTime": 1796381440884,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /trust-benefits/add in the configuration surface owned by /trust-benefits",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.13585900000020956,
+            "startTime": 1796381440884,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /trust-benefits/42/edit in the configuration surface owned by /trust-benefits",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.1522660000000542,
+            "startTime": 1796381440884,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /config/dispatch-job-type/42/edit in the configuration surface owned by /config/dispatch-job-types",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.24721599999998034,
+            "startTime": 1796381440884,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /config/sftp/client/42/logs in the configuration surface owned by /config/sftp/clients",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.3539650000000165,
+            "startTime": 1796381440884,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /grievance-timeline-template/42/items in the configuration surface owned by /grievance-timeline-templates",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.7748540000000048,
+            "startTime": 1796381440885,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /contract/42/articles/outline in the configuration surface owned by /contracts",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.33019500000000335,
+            "startTime": 1796381440886,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /sitespecific/btu/csg/42/edit in the configuration surface owned by /sitespecific/btu/csgs",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.16537099999982274,
+            "startTime": 1796381440886,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > keeps /cron-jobs/example/history in the configuration surface owned by /admin/cron-jobs",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.1424890000000687,
+            "startTime": 1796381440886,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/roles into configuration",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.13159599999994498,
+            "startTime": 1796381440886,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/permissions into configuration",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.12258199999996577,
+            "startTime": 1796381440886,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/wmb-scan-queue into configuration",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.17500700000005054,
+            "startTime": 1796381440886,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/users/42 into configuration",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.1944419999999809,
+            "startTime": 1796381440887,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /sitespecific/btu/worker-import into configuration",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.18848400000001675,
+            "startTime": 1796381440887,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /ledger/accounts into configuration",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.14884699999993245,
+            "startTime": 1796381440887,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /users/42 into configuration",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.0998610000001463,
+            "startTime": 1796381440887,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > retains configuration chrome for unlisted legacy page /config/phone-numbers",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.29884800000013456,
+            "startTime": 1796381440887,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > retains configuration chrome for unlisted legacy page /config/bargaining-units",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.19958199999996395,
+            "startTime": 1796381440888,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "configuration layout boundary > applies the boundary without weakening per-route ProtectedRoute gates",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.536677999999938,
+            "startTime": 1796381440888,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "file": "components/sitespecific.bao.s1migration/tests/s1-migration/timezone-pin-structure.test.ts",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.16688200000000109,
+        "prepareDuration": 4.675028999999995,
+        "collectDuration": 18.12249700000001,
+        "setupDuration": 0,
+        "duration": 39.80213900000001
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "1. every writing entrypoint runs the gate > stage, loaders, verifiers, sync and bootstrap all call ensureStagingSchema() or assertMigrationTimeZone()",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 6.3618199999999945,
+            "startTime": 1796381441034,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "1. every writing entrypoint runs the gate > ensureStagingSchema itself gates before its first statement",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.49508700000001227,
+            "startTime": 1796381441040,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "1. every writing entrypoint runs the gate > the orchestrator refuses a loader envelope without time zone evidence",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.45044300000000703,
+            "startTime": 1796381441041,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "2. user time zones are isolated from the ETL > no loader, resolver or verifier reads a per-user timezone",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 10.615132000000017,
+            "startTime": 1796381441041,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "2. user time zones are isolated from the ETL > load-users does not carry the S1 zone onto the S2 user (no display-zone migration)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.5086159999999893,
+            "startTime": 1796381441052,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "2. user time zones are isolated from the ETL > nothing in the pipeline consults the S2 user-zone policy or display-zone helpers",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 8.170907,
+            "startTime": 1796381441053,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "3. one source for the zone name; no host-zone parsing of S1 strings > the literal zone name appears only in the pin leaf (plus prose)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 8.742824000000013,
+            "startTime": 1796381441061,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "3. one source for the zone name; no host-zone parsing of S1 strings > no loader hands a staged S1 string to new Date()/Date.parse() (host-zone interpretation)",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.669049000000001,
+            "startTime": 1796381441070,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "file": "tests/ledger/payment-attachment-ui.test.tsx",
+      "state": "passed",
+      "diagnostic": {
+        "environmentSetupDuration": 0.1307779999999923,
+        "prepareDuration": 3.9845109999999977,
+        "collectDuration": 10.827192999999994,
+        "setupDuration": 0,
+        "duration": 5.827199999999991
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "Entity Files payment attachment surfaces > uses the shared manager on staff payment edit and view surfaces",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 2.245342999999991,
+            "startTime": 1796381441209,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "Entity Files payment attachment surfaces > uses the shared manager on payment batch edit and details surfaces",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.2949349999999953,
+            "startTime": 1796381441211,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "Entity Files payment attachment surfaces > has no retired single-attachment UI or endpoint references",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.6207369999999912,
+            "startTime": 1796381441211,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "Entity Files payment attachment surfaces > does not add worker-facing file controls",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.4013439999999946,
+            "startTime": 1796381441212,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        },
+        {
+          "name": "Entity Files payment attachment surfaces > offers collapsed previews only for saved image attachments",
+          "state": "passed",
+          "diagnostic": {
+            "slow": false,
+            "duration": 0.3323879999999946,
+            "startTime": 1796381441212,
+            "retryCount": 0,
+            "repeatCount": 0,
+            "flaky": false
+          }
+        }
+      ]
+    }
+  ],
+  "runnerSummary": [
+    " RUN  v5.1.1 <sandbox>",
+    " \u276f tests/ledger/immutable-identity-help.test.ts (23 tests | 22 failed) 14ms",
+    "   \u276f permanent identity guidance (23)",
+    "     \u00d7 shows relevant built-in guidance on /ledger/accounts 5ms",
+    "     \u00d7 shows relevant built-in guidance on /ledger/accounts/new 1ms",
+    "     \u00d7 shows relevant built-in guidance on /ledger/accounts/fictional/edit 0ms",
+    "     \u00d7 shows relevant built-in guidance on /ledger/accounts/fictional/settings 0ms",
+    "     \u00d7 shows relevant built-in guidance on /workers/fictional/ledger/accounts 0ms",
+    "     \u00d7 shows relevant built-in guidance on /employers/fictional/ledger/accounts 0ms",
+    "     \u00d7 shows relevant built-in guidance on /ea/fictional 0ms",
+    "     \u00d7 shows relevant built-in guidance on /ea/fictional/payments 0ms",
+    "     \u00d7 shows relevant built-in guidance on /ea/fictional/transactions 0ms",
+    "     \u00d7 shows relevant built-in guidance on /ea/fictional/invoices/1/2026 0ms",
+    "     \u00d7 does not leak to a near miss: /ledger 0ms",
+    "     \u00d7 does not leak to a near miss: /ledger/account 0ms",
+    "     \u00d7 does not leak to a near miss: /ledger/accounts-other 0ms",
+    "     \u00d7 does not leak to a near miss: /workers/fictional/ledger/accounts/ 0ms",
+    "     \u00d7 does not leak to a near miss: /employers/fictional/ledger/accounts/extra 0ms",
+    "     \u00d7 does not leak to a near miss: /workers/fictional/ledger/pay 0ms",
+    "     \u00d7 does not leak to a near miss: /config/helps 0ms",
+    "     \u00d7 does not leak to a near miss: /ea-other/fictional 0ms",
+    "     \u00d7 does not leak to a near miss: /ea 0ms",
+    "     \u00d7 does not leak to a near miss: /dashboard 0ms",
+    "     \u00d7 does not leak to a near miss: /__mockup/ 0ms",
+    "     \u00d7 retains existing wildcard behavior, IDs, sanitizer, and full help-dialog content 0ms",
+    "     \u2713 documents the shipped controls rather than adding an ownership editor 1ms",
+    " \u276f tests/ledger/immutable-identity-postgres.test.ts (0 test)",
+    " \u2713 components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts (16 tests) 4251ms",
+    "   \u2713 maintained coverage on isolated PostgreSQL (16)",
+    "     \u2713 cascades both stores and uses the ending index on a representative local population 1699ms",
+    "     \u2713 resumes bounded backfill and drains representative synthetic worker spans 1419ms",
+    " \u2713 tests/help/workflow-coverage.test.ts (52 tests) 1399ms",
+    "   \u2713 audited authenticated workflow help (52)",
+    "     \u2713 refreshes changed sanitized details and never caches component availability 352ms",
+    "     \u2713 registers all authored IDs exactly once, records them in the inventory, and preserves HTML sections 435ms",
+    " \u2713 tests/ledger/balance-history-postgres.test.ts (6 tests) 779ms",
+    " \u2713 tests/help/workflow-help-routes.test.ts (15 tests) 720ms",
+    "   \u2713 backfilled guidance through existing authenticated read handlers (12)",
+    "     \u2713 serves coverage refusal recovery guidance only on the wizard path 355ms",
+    " \u2713 components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts (3 tests) 777ms",
+    " \u2713 components/sitespecific.bao/tests/notes/note-help.test.ts (1 test) 447ms",
+    "   \u2713 owned note guidance (1)",
+    "     \u2713 lists sanitized built-in guidance on notes pages, not sibling tabs 443ms",
+    " \u2713 tests/configuration/navigation-layout-coverage.test.ts (29 tests) 63ms",
+    " \u2713 components/sitespecific.bao.s1migration/tests/s1-migration/timezone-pin-structure.test.ts (8 tests) 40ms",
+    " \u2713 tests/ledger/payment-attachment-ui.test.tsx (5 tests) 6ms",
+    " Test Files  2 failed | 9 passed (11)",
+    "      Tests  22 failed | 136 passed (158)",
+    "   Duration  18.46s (tests 54%, import 41%, transform 4%)",
+    " FAIL  tests/ledger/immutable-identity-postgres.test.ts [ tests/ledger/immutable-identity-postgres.test.ts ]",
+    "Error: EXTERNAL_DATABASE_URL or DATABASE_URL must be set. Did you forget to provision a database?",
+    " \u276f resolveDatabaseUrl shared/database-url.ts:48:11",
+    " \u276f server/storage/db.ts:40:29",
+    " \u276f server/storage/configuration-revisions.ts:2:1",
+    "\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 22 \u23af\u23af\u23af\u23af\u23af\u23af\u23af",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ledger/accounts",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ledger/accounts/new",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ledger/accounts/fictional/edit",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ledger/accounts/fictional/settings",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /workers/fictional/ledger/accounts",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /employers/fictional/ledger/accounts",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ea/fictional",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ea/fictional/payments",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ea/fictional/transactions",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > shows relevant built-in guidance on /ea/fictional/invoices/1/2026",
+    "Error: Alter registration has not closed",
+    " \u276f Object.runSync shared/alter/index.ts:153:26",
+    " \u276f getRegistry server/help/system/index.ts:113:41",
+    " \u276f getAllSystemHelps server/help/system/index.ts:135:14",
+    " \u276f findSystemHelpsForPath server/help/system/index.ts:139:10",
+    " \u276f matching tests/ledger/immutable-identity-help.test.ts:10:36",
+    " \u276f tests/ledger/immutable-identity-help.test.ts:18:69",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /ledger",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /ledger/account",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /ledger/accounts-other",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /workers/fictional/ledger/accounts/",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /employers/fictional/ledger/accounts/extra",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /workers/fictional/ledger/pay",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /config/helps",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /ea-other/fictional",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /ea",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /dashboard",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > does not leak to a near miss: /__mockup/",
+    "Error: Alter registration has not closed",
+    " \u276f Object.runSync shared/alter/index.ts:153:26",
+    " \u276f getRegistry server/help/system/index.ts:113:41",
+    " \u276f getAllSystemHelps server/help/system/index.ts:135:14",
+    " \u276f findSystemHelpsForPath server/help/system/index.ts:139:10",
+    " \u276f matching tests/ledger/immutable-identity-help.test.ts:10:36",
+    " \u276f tests/ledger/immutable-identity-help.test.ts:23:57",
+    " FAIL  tests/ledger/immutable-identity-help.test.ts > permanent identity guidance > retains existing wildcard behavior, IDs, sanitizer, and full help-dialog content",
+    "Error: Alter registration has not closed",
+    " \u276f Object.runSync shared/alter/index.ts:153:26",
+    " \u276f getRegistry server/help/system/index.ts:113:41",
+    " \u276f getAllSystemHelps server/help/system/index.ts:135:14",
+    " \u276f findSystemHelpsForPath server/help/system/index.ts:139:10",
+    " \u276f matching tests/ledger/immutable-identity-help.test.ts:10:36",
+    " \u276f tests/ledger/immutable-identity-help.test.ts:25:12"
+  ]
+}

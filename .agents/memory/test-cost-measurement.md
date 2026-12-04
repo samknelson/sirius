@@ -1,0 +1,10 @@
+---
+name: Test cost measurement
+description: Boundaries for interpreting runner, reporter and fixture timings in test-cost audits.
+---
+
+Measure elapsed wall time outside the runner and preserve it separately from per-module collection, tests/hooks and case totals. Do not use parent-received hook events as fixture stopwatch measurements.
+
+**Why:** Synchronous fixture commands can block a worker while its reporter events arrive in batches. Parent receipt intervals can show near-zero cleanup even when actual cleanup took substantial time. A test-body JSON span can also omit expensive fixture lifecycle and collection.
+
+**How to apply:** Use worker diagnostics for module phases and independent, disposable fixture lifecycle probes for startup/cleanup. Label missing collection diagnostics on import failure as unavailable, not zero-cost success. Preserve cold/warm definitions and failures rather than repairing suites merely to make an audit green.

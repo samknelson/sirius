@@ -259,3 +259,45 @@ mtime_ms = 1796381503684
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/887295fe-6fec-4ccd-913f-eacc54db03b1/79d699f3-a45d-475b-ada1-5a067fb3a08f"
 storage_version_token = "1796381964040844"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "y1TOkohgCLZt1EgJSfpt_"
+uri = "file://docs/audits/test-cost/REPORT.html"
+type = "html"
+title = "Test cost and regression-value audit"
+description = "Readable findings, bounded measurements, assertion-level recommendations and selective-execution matrix."
+logical_id = "73929055-b56d-4d4a-95f6-dba9edaa33b6"
+content_hash = "sha256:b9366155ad180439aa98aee056db1261d2c75f7614d6b423a9fb2a4f78012255"
+size = 36888
+mtime_ms = 1796382138895
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/73929055-b56d-4d4a-95f6-dba9edaa33b6/116b097a-0a02-4ee2-90ac-00cd527c0b31"
+storage_version_token = "1796382168909255"
+content_type = "text/html"
+
+[[outputs]]
+id = "__dLkt4WQBKXqx8kHtnTp"
+uri = "file://docs/audits/test-cost/inventory.csv"
+type = "table"
+title = "File-level test inventory"
+description = "Spreadsheet classification of all 555 Vitest suites and separate browser checks."
+logical_id = "9c3b7ea8-8244-4965-81a0-232c57eeb8c9"
+content_hash = "sha256:01e835cd47ff45df32919dcd6b9f3af25cb448ee6724374f0bd94bc089bc96c7"
+size = 206876
+mtime_ms = 1796382138896
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/9c3b7ea8-8244-4965-81a0-232c57eeb8c9/9107fe02-807f-4431-9101-46a18cf5c1a0"
+storage_version_token = "1796382169438833"
+content_type = "text/csv"
+
+[[outputs]]
+id = "ATf6mVTVZFrUSnDFojGgk"
+uri = "file://docs/audits/test-cost/inventory.json"
+type = "unspecified"
+title = "Machine-readable test inventory"
+description = "Detailed ownership, purpose, dependency, resource, tier, disposition and timing evidence per file."
+logical_id = "4e2a5f71-7f74-44ce-9ce9-0a53da1d6f0a"
+content_hash = "sha256:0350cad0c24bcf24b1ef4540a359b4541e5556de70b46f0f974ad6d128c3ffbe"
+size = 1348125
+mtime_ms = 1796382138896
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/4e2a5f71-7f74-44ce-9ce9-0a53da1d6f0a/bc35fafd-b104-4034-ad3c-911a53cd361c"
+storage_version_token = "1796382169956875"
+content_type = "application/octet-stream"

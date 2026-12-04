@@ -1,0 +1,447 @@
+{
+  "elapsedWallSeconds": 4.6472541339999225,
+  "exitCode": 0,
+  "selected": [
+    "tests/configuration/navigation-layout-coverage.test.ts",
+    "tests/help/workflow-coverage.test.ts",
+    "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts"
+  ],
+  "filter": "^AUDIT_NEVER_MATCH$",
+  "cache": "warm Vite cache, fresh process",
+  "events": [
+    {
+      "kind": "module",
+      "file": "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts",
+      "state": "skipped",
+      "diagnostic": {
+        "environmentSetupDuration": 0.13719199999999887,
+        "prepareDuration": 4.600504999999998,
+        "collectDuration": 941.3391839999999,
+        "setupDuration": 0,
+        "duration": 0
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "maintained coverage on isolated PostgreSQL > distinguishes initial, stale, failed, ready and computed-empty populations",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > rejects an intervening invalidation and competing claims without erasing fresh work",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > rolls back failed replacement and publishes spans and issues together",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > refuses disabled or ambiguous producer configurations and invalid month boundaries",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > cascades both stores and uses the ending index on a representative local population",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > reads bounded source facts and transactionally invalidates receiving families",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > refuses apparently ready empty spans until upstream endings are complete and enabled",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > converges upstream catch-up without re-invalidating identical termination evidence",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > admits an explicit failed-check retry and reads completed recomputation instead of replaying failure",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > scopes unsupported ending issues to enabled roles and refuses unknown roles",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > requeueing a completed worker scan invalidates current and retained family receivers atomically",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > month preserves former people/actions recipients before removing scan evidence",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > single-invalidation preserves former people/actions recipients before removing scan evidence",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > resumes bounded backfill and drains representative synthetic worker spans",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > reads previous-month evidence from the exact saved person/source, never today's grants",
+          "state": "skipped"
+        },
+        {
+          "name": "maintained coverage on isolated PostgreSQL > invalidates spans at scan completion only for retained inferred evidence",
+          "state": "skipped"
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "file": "tests/help/workflow-coverage.test.ts",
+      "state": "skipped",
+      "diagnostic": {
+        "environmentSetupDuration": 0.14507799999999804,
+        "prepareDuration": 4.984454999999997,
+        "collectDuration": 662.3091989999999,
+        "setupDuration": 0,
+        "duration": 0
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "audited authenticated workflow help > refreshes changed sanitized details and never caches component availability",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > documents dependent birthday checks on enrollment help without changing local entries or unrelated routes",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > documents dependent gender on the staff review and worker election help separately",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > documents the worker eligibility policy default, manual choice, and feedback location",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > explains carrier-layout QA at the provider EDI entry without leaking onto unrelated pages",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > accounts for the retained core inventory and separate shipped payment ownership",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F01 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F02 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F08 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F09 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F11 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F12 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F13 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F14 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F15 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F16 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F17 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F18 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F19 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F21 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F22 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F23 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F24 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F25 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F26 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F27 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F28 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F29 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F30 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F31 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F33 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F34 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F35 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F36 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F37 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F38 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F39 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F40 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F41 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F42 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F43 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F44 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F45 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F46 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F47 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > F48 independently matches its focus entry, not its near-miss",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > covers every scoped audit route with that family's named entries, not an unrelated broad match",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > registers all authored IDs exactly once, records them in the inventory, and preserves HTML sections",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > uses real browser launch hosts and rejects URL placeholders, global catchalls, and broad kind fallback",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > keeps exact suffixes narrow while acknowledging percent spans empty text and nested segments",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > retains critical distinctions without snapshotting all prose",
+          "state": "skipped"
+        },
+        {
+          "name": "audited authenticated workflow help > offers all membership termination combinations without changing help scope or local records",
+          "state": "skipped"
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "file": "tests/configuration/navigation-layout-coverage.test.ts",
+      "state": "skipped",
+      "diagnostic": {
+        "environmentSetupDuration": 0.16656299999999646,
+        "prepareDuration": 5.730072000000007,
+        "collectDuration": 1616.264238,
+        "setupDuration": 0,
+        "duration": 0
+      },
+      "imports": [],
+      "tests": [
+        {
+          "name": "configuration layout boundary > has an App route for every static configuration navigation destination",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > covers every static configuration navigation destination and descendant",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > routes every owned page through AuthenticatedLayout or an owned redirect",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > classifies every otherwise-unowned /config route as a documented redirect",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > covers catalog-derived option list routes before the catalog loads",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/letter-templates/42 in the configuration surface owned by /admin/letter-templates",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/roles in the configuration surface owned by /admin/users/roles",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/permissions in the configuration surface owned by /admin/users/permissions",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/policies in the configuration surface owned by /admin/users/policies",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/sessions in the configuration surface owned by /admin/users/sessions",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /admin/users/flood-events/config in the configuration surface owned by /admin/users/flood-events",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /trust-benefits/add in the configuration surface owned by /trust-benefits",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /trust-benefits/42/edit in the configuration surface owned by /trust-benefits",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /config/dispatch-job-type/42/edit in the configuration surface owned by /config/dispatch-job-types",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /config/sftp/client/42/logs in the configuration surface owned by /config/sftp/clients",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /grievance-timeline-template/42/items in the configuration surface owned by /grievance-timeline-templates",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /contract/42/articles/outline in the configuration surface owned by /contracts",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /sitespecific/btu/csg/42/edit in the configuration surface owned by /sitespecific/btu/csgs",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > keeps /cron-jobs/example/history in the configuration surface owned by /admin/cron-jobs",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/roles into configuration",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/permissions into configuration",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/wmb-scan-queue into configuration",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /admin/users/42 into configuration",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /sitespecific/btu/worker-import into configuration",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /ledger/accounts into configuration",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > does not pull unrelated operation /users/42 into configuration",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > retains configuration chrome for unlisted legacy page /config/phone-numbers",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > retains configuration chrome for unlisted legacy page /config/bargaining-units",
+          "state": "skipped"
+        },
+        {
+          "name": "configuration layout boundary > applies the boundary without weakening per-route ProtectedRoute gates",
+          "state": "skipped"
+        }
+      ]
+    }
+  ],
+  "caveat": "Skipped all cases deliberately; collection still evaluates module bodies, no beforeAll fixtures"
+}
