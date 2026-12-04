@@ -1,5 +1,9 @@
 # Test cost and regression-value audit
 
+**Tooling update:** This document preserves the original audit findings.
+The slow-report limitation described below has since been addressed; see
+[single-run usage](../../test-slow.md) for retained reports and timing boundaries.
+
 **Decision requested:** review the evidence before implementing selection or consolidation changes. **No tests, application code, runner defaults, or completion gates changed.**
 
 ## Executive findings

@@ -94,7 +94,12 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     uses Vitest's import graph and falls back to the full suite for declared
     broad-impact files such as schemas, registries, test configuration, and
     package configuration. Run `npm run test:slow` only when auditing suite
-    cost; it reports tests over 250 ms and files over 2 seconds.
+    cost; it reports cases over 250 ms and modules over 2 seconds.
+    Use `--save-report generated-artifacts/test-cost/latest.json` on that
+    single run, then `npm run test:slow -- --report <saved-path>` to summarize
+    without executing tests again. Collection and tests/hooks diagnostics are
+    separate from case durations and external wall time; missing timings are
+    unavailable, not zero fixture cost. See `docs/test-slow.md`.
 -   **Do not repeatedly run the full suite during a task.** Focused or
     affected tests are the normal iterative check. At most one full-suite run
     belongs at final validation, and only when the change is broad enough to
