@@ -96,6 +96,7 @@ import { registerLetterTemplateRoutes } from "./modules/letter-templates";
 import { registerCommComposeRoutes } from "./modules/comm-compose";
 import { registerCardcheckDefinitionsRoutes } from "./modules/cardcheck-definitions";
 import { registerCardchecksRoutes } from "./modules/cardchecks";
+import { registerBtuOrganizingRoutes } from "./modules/sitespecific/btu/organizing";
 import { registerEsigsRoutes } from "./modules/esigs";
 import { registerSessionRoutes } from "./modules/system/sessions";
 import { registerFloodEventRoutes } from "./modules/system/flood";
@@ -537,6 +538,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Register cardchecks routes
   registerCardchecksRoutes(app, requireAuth, requirePermission, requireAccess);
+  // Literal /api/employers/organizing must precede /api/employers/:id.
+  registerBtuOrganizingRoutes(app, requireAuth, requirePermission, requireAccess);
 
   // Register e-signature routes
   registerEsigsRoutes(app, requireAuth, requirePermission, requireAccess, storage);

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getClient } from "../../../../server/storage/transaction-context";
-import type { OrganizingSteward } from "../../../../server/storage/cardchecks";
+import type { OrganizingSteward } from "../../../../server/storage/sitespecific/btu/organizing";
 export async function getOrganizingStewards(): Promise<OrganizingSteward[]> {
   const result = await getClient().execute(sql`
     SELECT wsa.employer_id as "employerId", wsa.worker_id as "workerId",

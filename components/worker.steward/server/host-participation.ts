@@ -1,5 +1,5 @@
 import { alterHooks } from "../../../shared/alter";
-import { organizingStewardsHook } from "../../../server/storage/cardchecks";
+import { organizingStewardsHook } from "../../../server/storage/sitespecific/btu/organizing";
 import { participantWorkerFactsHook } from "../../../server/services/participant-worker-facts";
 import { storage } from "../../../server/storage/database";
 import { getOrganizingStewards } from "./storage/organizing-stewards";

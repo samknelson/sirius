@@ -210,7 +210,7 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
           href: "/employers/organizing",
           active: { type: "prefix", value: "/employers" },
           testId: "menu-employers-list",
-          gate: { component: "sitespecific.btu" },
+          gate: { allOf: [{ component: "sitespecific.btu" }, { component: "cardcheck" }] },
         },
         {
           id: "employers-list",
@@ -219,7 +219,7 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
           href: "/employers",
           active: { type: "prefix", value: "/employers" },
           testId: "menu-employers-list",
-          gate: { not: { component: "sitespecific.btu" } },
+          gate: { not: { allOf: [{ component: "sitespecific.btu" }, { component: "cardcheck" }] } },
         },
         {
           id: "companies",
@@ -279,20 +279,6 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
           active: { type: "prefix", value: "/facilities" },
           testId: "menu-facilities",
           gate: { component: "facility" },
-        },
-        {
-          id: "employers-organizing",
-          label: "Organizing",
-          icon: "ClipboardCheck",
-          href: "/employers/organizing",
-          testId: "menu-employers-organizing",
-          gate: {
-            allOf: [
-              { component: "cardcheck" },
-              { permission: "staff" },
-              { not: { component: "sitespecific.btu" } },
-            ],
-          },
         },
       ],
     },

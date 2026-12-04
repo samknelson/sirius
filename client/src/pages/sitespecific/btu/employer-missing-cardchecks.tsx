@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { useState, useMemo } from "react";
 import { downloadPdf } from "@/lib/pdf-export";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Table,
   TableBody,
@@ -162,13 +163,14 @@ function LoadingSkeleton() {
 }
 
 export default function EmployerMissingCardchecks() {
+  const { hasComponent, hasPermission } = useAuth();
   const params = useParams<{ employerId: string }>();
   const employerId = params.employerId;
   const [search, setSearch] = useState("");
 
   const { data, isLoading, error } = useQuery<MissingCardchecksResponse>({
     queryKey: [`/api/employers/${employerId}/missing-cardchecks`],
-    enabled: !!employerId,
+    enabled: !!employerId && hasComponent("sitespecific.btu") && hasComponent("cardcheck") && hasPermission("staff"),
   });
 
   const filteredWorkers = useMemo(() => {

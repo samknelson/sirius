@@ -1176,7 +1176,7 @@ export default function EmployersOrganizing() {
   const term = useTerm();
   const { hasComponent, hasPermission } = useAuth();
 
-  const hasAccess = hasComponent("sitespecific.btu") || hasComponent("cardcheck");
+  const hasAccess = hasComponent("sitespecific.btu") && hasComponent("cardcheck") && hasPermission("staff");
   const hasBtuComponent = hasComponent("sitespecific.btu");
   const isAdmin = hasPermission("admin");
 
@@ -1207,12 +1207,12 @@ export default function EmployersOrganizing() {
 
   const { data: schoolTypes = [] } = useQuery<SchoolType[]>({
     queryKey: ["/api/sitespecific/btu/school-types"],
-    enabled: hasBtuComponent,
+    enabled: hasAccess,
   });
 
   const { data: regions = [] } = useQuery<Region[]>({
     queryKey: ["/api/sitespecific/btu/regions"],
-    enabled: hasBtuComponent,
+    enabled: hasAccess,
   });
 
   const filteredEmployers = useMemo(() => {
@@ -1278,14 +1278,14 @@ export default function EmployersOrganizing() {
     ? Math.round((totalStats.signedWorkers / totalStats.totalWorkers) * 100) 
     : 0;
   
-  // Show access denied message if neither component is enabled
+  // Keep direct rendering consistent with the route and API prerequisites.
   if (!hasAccess) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="text-center max-w-md p-6">
           <h1 className="text-xl md:text-2xl font-bold mb-2">Feature Not Available</h1>
           <p className="text-muted-foreground">
-            This feature requires either the BTU or cardcheck component to be enabled.
+            This feature requires both BTU and Card Check to be enabled, plus staff access.
           </p>
         </div>
       </div>

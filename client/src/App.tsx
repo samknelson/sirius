@@ -116,8 +116,8 @@ const CompanyAdd = lazy(() => import("@/pages/company-add"));
 const Employers = lazy(() => import("@/pages/employers"));
 const EmployersAdd = lazy(() => import("@/pages/employers-add"));
 const EmployersOnboarding = lazy(() => import("@/pages/employers-onboarding"));
-const EmployersOrganizing = lazy(() => import("@/pages/employers-organizing"));
-const EmployerMissingCardchecks = lazy(() => import("@/pages/employer-missing-cardchecks"));
+const EmployersOrganizing = lazy(() => import("@/pages/sitespecific/btu/employers-organizing"));
+const EmployerMissingCardchecks = lazy(() => import("@/pages/sitespecific/btu/employer-missing-cardchecks"));
 const EmployerView = lazy(() => import("@/pages/employer-view"));
 const EmployerEdit = lazy(() => import("@/pages/employer-edit"));
 const EmployerWorkers = lazy(() => import("@/pages/employer-workers"));
@@ -1554,7 +1554,7 @@ function Router() {
       </Route>
 
       <Route path="/employers/organizing">
-        <ProtectedRoute permission="staff" componentAny={["sitespecific.btu", "cardcheck"]}>
+        <ProtectedRoute permission="staff" componentAll={["sitespecific.btu", "cardcheck"]}>
           <AuthenticatedLayout>
             <EmployersOrganizing />
           </AuthenticatedLayout>
@@ -1562,7 +1562,7 @@ function Router() {
       </Route>
 
       <Route path="/employers/:employerId/missing-cardchecks">
-        <ProtectedRoute permission="staff" componentAny={["sitespecific.btu", "cardcheck"]}>
+        <ProtectedRoute permission="staff" componentAll={["sitespecific.btu", "cardcheck"]}>
           <AuthenticatedLayout>
             <EmployerMissingCardchecks />
           </AuthenticatedLayout>

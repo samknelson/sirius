@@ -199,7 +199,7 @@ query optional tables.
 | `record-go.resolve` | Nullable resolved destination and parent; known metadata context and record ID | Missing/unknown contexts and hook errors refuse. Owner must use one parent snapshot for both authorization and navigation. | Read-only lookup; no credential minting or identity fallback. |
 | `employer.view.extend` | Boolean grant after the retained employer-view policy denies | False; removing stewardship never removes core staff/employer grants. | Read-only assignment check, caller transaction. |
 | `events.participant-worker-facts` | Typed participant facts, including stewardship, for a worker | No optional facts. Not an independent authorization grant. | Read-only, caller transaction. |
-| `cardcheck.organizing.stewards` | Optional typed report rows for the selected employers | Empty optional report section; execution errors propagate rather than masquerading as an empty report. | Owner performs its batched query; retained host composes the report. |
+| `cardcheck.organizing.stewards` | Optional typed steward rows for the BTU-owned Organizing report (stable legacy hook ID) | Empty optional report section; execution errors propagate rather than masquerading as an empty report. | BTU declares and invokes the hook inside its read-only query boundary; Worker Steward supplies its batched query when enabled. Organizing requires BTU and Card Check, not Worker Steward. |
 
 Retained metadata exclusions and record-navigation access declarations remain
 static contributions, not enabled-only hooks. Synchronous dispatch eligibility
