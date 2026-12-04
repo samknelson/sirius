@@ -26,7 +26,7 @@ vi.mock("../../server/storage", () => ({
     wizards: {
       getReportData: async () => [...f.reports].map(([pk, data]) => ({ pk, data })),
       saveReportData: async (_id: string, pk: string, data: unknown) => { f.reports.set(pk, structuredClone(data)); },
-      withOwnedRun: async (_id: string, _step: string, _run: string, work: () => Promise<any>) => work(),
+      withOwnedRun: async (_id: string, _type: string, _step: string, _run: string, work: () => Promise<any>) => work(),
     },
   },
 }));

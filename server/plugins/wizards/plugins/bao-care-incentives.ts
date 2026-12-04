@@ -322,7 +322,7 @@ const validate: WizardStepHandler = {
   getRunBlocker: w => dataOf(w).confirmedSnapshot ? "This import is confirmed and cannot be revalidated." : undefined,
   run: async ctx => {
     const result = await resolveRows(ctx.wizard);
-    await ctx.storage.wizards.withOwnedRun(ctx.wizardId, "validate", ctx.runId!, async () => {
+    await ctx.storage.wizards.withOwnedRun(ctx.wizardId, ID, "validate", ctx.runId!, async () => {
       await ctx.storage.wizards.saveReportData(ctx.wizardId, REPORT_PK, { rows: result.rows, snapshot: result.snapshot });
     });
     return { data: { validationSnapshot: inputSnapshot(ctx.wizard), confirmedSnapshot: null } };
@@ -413,7 +413,7 @@ const process: WizardStepHandler = {
       let result: Record<string, unknown> = { ...row, status: row.status, reason: row.reason, entryId: null, noteId: null };
       if (row.status === "applicable" && row.workerId) {
         try {
-          await ctx.storage.wizards.withOwnedRun(ctx.wizardId, "process", ctx.runId!, async () => {
+          await ctx.storage.wizards.withOwnedRun(ctx.wizardId, ID, "process", ctx.runId!, async () => {
             const setupNow = await resolveSetup();
             if (!setupNow.setup || setupNow.setup.config.id !== resolution.setup.config.id ||
               setupNow.setup.accountId !== resolution.setup.accountId || setupNow.setup.rate !== resolution.setup.rate ||
@@ -465,13 +465,13 @@ const process: WizardStepHandler = {
           });
         } catch (error) {
           result = { ...result, status: "failed", reason: error instanceof Error ? error.message : "Credit could not be committed." };
-          await ctx.storage.wizards.withOwnedRun(ctx.wizardId, "process", ctx.runId!, async () => {
+          await ctx.storage.wizards.withOwnedRun(ctx.wizardId, ID, "process", ctx.runId!, async () => {
             await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, result);
           });
         }
       } else {
         result = { ...result, status: row.status === "duplicate_prior" || row.status === "duplicate_file" ? "duplicate" : "skipped" };
-        await ctx.storage.wizards.withOwnedRun(ctx.wizardId, "process", ctx.runId!, async () => {
+        await ctx.storage.wizards.withOwnedRun(ctx.wizardId, ID, "process", ctx.runId!, async () => {
           await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, result);
         });
       }

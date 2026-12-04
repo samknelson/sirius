@@ -89,7 +89,8 @@ export interface MonthlyWizardCreateParams {
 }
 
 export interface WizardStorage {
-  withOwnedRun<T>(id: string, step: string, runId: string, work: () => Promise<T>): Promise<T>;
+  /** Lock the wizard and fence work by the caller's server-owned type and active run. */
+  withOwnedRun<T>(id: string, expectedType: string, step: string, runId: string, work: () => Promise<T>): Promise<T>;
   list(filters?: { type?: string; status?: string; entityId?: string }): Promise<Wizard[]>;
   listAll(): Promise<Pick<Wizard, 'id' | 'type' | 'data'>[]>;
   /** Progress polling excludes EDI review payloads at the database boundary. */
@@ -134,11 +135,11 @@ export interface WizardStorage {
 
 export function createWizardStorage(): WizardStorage {
   return {
-    async withOwnedRun(id, step, runId, work) {
+    async withOwnedRun(id, expectedType, step, runId, work) {
       return runInTransaction(async () => {
         const [row] = await getClient().select().from(wizards).where(eq(wizards.id, id)).for('update');
         const progress = (row?.data as any)?.progress?.[step];
-        if (!row || row.type !== 'bao_exemptions' || progress?.status !== 'in_progress' || progress.runId !== runId) {
+        if (!row || row.type !== expectedType || progress?.status !== 'in_progress' || progress.runId !== runId) {
           throw new Error('This run no longer owns the wizard');
         }
         return work();

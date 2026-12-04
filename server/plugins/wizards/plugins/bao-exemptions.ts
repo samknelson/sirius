@@ -129,7 +129,7 @@ export const baoExemptionsPlugin: WizardPlugin = {
       run: async ctx => {
         const review = await resolvePopulation(ctx.wizard);
         const snapshot = randomUUID();
-        await ctx.storage.wizards.withOwnedRun(ctx.wizardId, "validate", ctx.runId!, async () => {
+        await ctx.storage.wizards.withOwnedRun(ctx.wizardId, ID, "validate", ctx.runId!, async () => {
           await ctx.storage.wizards.saveReportData(ctx.wizardId, "validation", review);
         });
         return { data: { validationSnapshot: snapshot, confirmedSnapshot: null } };
@@ -178,7 +178,7 @@ export const baoExemptionsPlugin: WizardPlugin = {
               status: "failed", reason: "", exemptionId: "",
             };
             try {
-              await ctx.storage.wizards.withOwnedRun(ctx.wizardId, "process", ctx.runId!, async () => {
+              await ctx.storage.wizards.withOwnedRun(ctx.wizardId, ID, "process", ctx.runId!, async () => {
                 const gate = await enforcePluginGating(baoExemptionsPlugin, ctx.req);
                 if (!gate.ok) throw new Error(gate.message);
                 const matches = await ctx.storage.trustBenefitEligibilityExemptions.resolveWorkerIdentifier(config.workerIdentifierKind, row.identifier);
@@ -199,7 +199,7 @@ export const baoExemptionsPlugin: WizardPlugin = {
               record.reason = error instanceof Error && error.message === "Worker identifier changed since review; no grant written"
                 ? error.message : "Grant or result could not be committed. Retry this unchanged upload; covering grants are reused.";
               record.exemptionId = "";
-              await ctx.storage.wizards.withOwnedRun(ctx.wizardId, "process", ctx.runId!, async () => {
+              await ctx.storage.wizards.withOwnedRun(ctx.wizardId, ID, "process", ctx.runId!, async () => {
                 await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, record);
               });
             }
