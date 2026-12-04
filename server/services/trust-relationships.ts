@@ -25,10 +25,14 @@ export const trustRelationshipsHook = alterHooks.declare<
 export class TrustRelationshipsUnavailableError extends Error {
   constructor() { super("Worker relationship authority is unavailable"); }
 }
+/** Null means the optional authority is absent or disabled; errors still refuse. */
+export async function readAvailableTrustRelationships(query: TrustRelationshipQuery): Promise<readonly TrustRelationship[] | null> {
+  return alterHooks.run(trustRelationshipsHook, null, { query });
+}
 export async function readTrustRelationships(query: TrustRelationshipQuery): Promise<readonly TrustRelationship[]> {
   if (query.kind === "ids" && query.ids.length === 0) return [];
   if (query.kind === "touching" && query.workerIds.length === 0) return [];
-  const rows = await alterHooks.run(trustRelationshipsHook, null, { query });
+  const rows = await readAvailableTrustRelationships(query);
   if (rows === null) throw new TrustRelationshipsUnavailableError();
   return rows;
 }

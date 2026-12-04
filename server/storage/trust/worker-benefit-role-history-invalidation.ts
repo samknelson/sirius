@@ -1,7 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { pluginConfigs, workerRelations } from "@shared/schema";
+import { and, eq } from "drizzle-orm";
+import { pluginConfigs } from "@shared/schema";
 import { getClient } from "../transaction-context";
-import { tableExists } from "../utils";
+import { readAvailableTrustRelationships } from "../../services/trust-relationships";
 import { enqueueDenormInvalidations } from "../system/denorm-invalidation";
 import { enqueueCoverageSpanInvalidations } from "./coverage-span-invalidation";
 
@@ -25,13 +25,9 @@ export async function affectedWorkerBenefitRoleHistoryWorkers(
   const relationIds = Array.from(
     new Set(wmbSources.map((row) => row.sourceRelationId).filter((id): id is string => !!id)),
   );
-  if (relationIds.length && await tableExists("worker_relations")) {
-    const client = getClient();
-    const grantors = await client
-      .select({ workerId: workerRelations.worker1 })
-      .from(workerRelations)
-      .where(inArray(workerRelations.id, relationIds));
-    grantors.forEach((row) => workerIds.add(row.workerId));
+  if (relationIds.length) {
+    const relations = await readAvailableTrustRelationships({ kind: "ids", ids: relationIds });
+    relations?.forEach((row) => workerIds.add(row.worker1));
   }
   return [...workerIds];
 }

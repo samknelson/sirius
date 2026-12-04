@@ -9,7 +9,6 @@ import {
   trustProviderContacts,
   employerContacts,
   workers,
-  workerRelations,
   trustWmb,
   type Contact,
   type InsertContact,

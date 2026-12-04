@@ -5,10 +5,8 @@ import {
   optionsColor,
   employers,
   optionsTrustBenefitType,
-  workerRelations,
   workers,
   contacts,
-  optionsWorkerRelationType,
   type TrustWmb,
 } from "@shared/schema";
 import { sql, eq, and, desc, inArray, or, asc, getTableColumns } from "drizzle-orm";
@@ -21,6 +19,7 @@ import { logger } from "../../logger";
 import { eventBus, EventType } from "../../services/event-bus";
 import { getRequestContext } from "../../middleware/request-context";
 import { wmbScanWindow } from "../../services/wmb-scan-window";
+import { readAvailableTrustRelationships } from "../../services/trust-relationships";
 
 export interface ActiveBenefitWorkerCount {
   employerId: string;
@@ -118,20 +117,11 @@ export function createTrustWmbStorage(): TrustWmbStorage {
 
   async function affectedRoleHistoryWorkers(workerId: string, sourceRelationId?: string | null): Promise<string[]> {
     const ids = new Set([workerId]);
-    if (!sourceRelationId || !(await tableExistsUtil("worker_relations"))) return [...ids];
-    const context = getRequestContext();
-    let grantor = context?.wmbBenefitRoleHistoryGrantors?.get(sourceRelationId);
-    if (grantor === undefined) {
-      const client = getClient();
-      const [relation] = await client
-        .select({ worker1: workerRelations.worker1 })
-        .from(workerRelations)
-        .where(eq(workerRelations.id, sourceRelationId))
-        .limit(1);
-      grantor = relation?.worker1 ?? null;
-      context?.wmbBenefitRoleHistoryGrantors?.set(sourceRelationId, grantor);
-    }
-    if (grantor) ids.add(grantor);
+    if (!sourceRelationId) return [...ids];
+    // Resolve through the enabled authority even if a request cached a grantor
+    // before the component was disabled.
+    const relations = await readAvailableTrustRelationships({ kind: "ids", ids: [sourceRelationId] });
+    if (relations?.[0]?.worker1) ids.add(relations[0].worker1);
     return [...ids];
   }
 
@@ -147,12 +137,13 @@ export function createTrustWmbStorage(): TrustWmbStorage {
 
   return {
     async getSubscriberDependentHistoryStart(subscriberWorkerId, through) {
-      if (!(await tableExistsUtil("worker_relations"))) return { available: false, earliest: null };
+      const relations = await readAvailableTrustRelationships({ kind: "subscriber", subscriberWorkerId });
+      if (relations === null) return { available: false, earliest: null };
+      if (!relations.length) return { available: true, earliest: null };
       const [row] = await getClient()
         .select({ period: sql<number | null>`min(${trustWmb.year} * 12 + ${trustWmb.month})` })
         .from(trustWmb)
-        .innerJoin(workerRelations, eq(workerRelations.id, trustWmb.sourceRelationId))
-        .where(and(eq(workerRelations.worker1, subscriberWorkerId),
+        .where(and(inArray(trustWmb.sourceRelationId, relations.map((row) => row.id)),
           sql`${trustWmb.year} * 12 + ${trustWmb.month} <= ${through.year * 12 + through.month}`));
       if (row?.period == null) return { available: true, earliest: null };
       const period = Number(row.period);
@@ -161,9 +152,10 @@ export function createTrustWmbStorage(): TrustWmbStorage {
     },
 
     async getSubscriberDependentHistory(subscriberWorkerId, months) {
-      if (!(await tableExistsUtil("worker_relations"))) return { available: false, rows: [] };
-      if (!months.length) return { available: true, rows: [] };
-      const hasRelationTypes = await tableExistsUtil("options_worker_relation_type");
+      const relations = await readAvailableTrustRelationships({ kind: "subscriber", subscriberWorkerId });
+      if (relations === null) return { available: false, rows: [] };
+      if (!months.length || !relations.length) return { available: true, rows: [] };
+      const relationNames = new Map(relations.map((row) => [row.id, row.relationTypeName]));
       const hasBenefits = await tableExistsUtil("trust_benefits");
       const hasBenefitTypes = hasBenefits && await tableExistsUtil("options_trust_benefit_type");
       const hasBenefitColors = hasBenefits && await tableExistsUtil("options_color");
@@ -174,36 +166,35 @@ export function createTrustWmbStorage(): TrustWmbStorage {
         year: trustWmb.year,
         month: trustWmb.month,
         name: contacts.displayName,
-        relationship: hasRelationTypes ? optionsWorkerRelationType.name : sql<string | null>`null`,
+        sourceRelationId: trustWmb.sourceRelationId,
         benefitId: trustWmb.benefitId,
         benefitName: hasBenefits ? trustBenefits.name : sql<string | null>`null`,
         benefitColor: hasBenefitColors ? optionsColor.color : sql<string | null>`null`,
         benefitData: hasBenefitTypes ? optionsTrustBenefitType.data : sql<unknown>`null`,
       }).from(trustWmb)
-        .innerJoin(workerRelations, eq(workerRelations.id, trustWmb.sourceRelationId))
         .leftJoin(workers, eq(workers.id, trustWmb.workerId))
         .leftJoin(contacts, eq(contacts.id, workers.contactId))
         .$dynamic();
-      if (hasRelationTypes) query = query.leftJoin(optionsWorkerRelationType, eq(optionsWorkerRelationType.id, workerRelations.relationType));
       if (hasBenefits) query = query.leftJoin(trustBenefits, eq(trustBenefits.id, trustWmb.benefitId));
       if (hasBenefitColors) query = query.leftJoin(optionsColor, eq(optionsColor.id, trustBenefits.colorOptionId));
       if (hasBenefitTypes) query = query.leftJoin(optionsTrustBenefitType, eq(optionsTrustBenefitType.id, trustBenefits.benefitType));
       const rows = await query.where(and(
-        eq(workerRelations.worker1, subscriberWorkerId),
+        inArray(trustWmb.sourceRelationId, relations.map((row) => row.id)),
         or(...months.map(({ year, month }) => and(eq(trustWmb.year, year), eq(trustWmb.month, month)))),
       ));
       // Multiple employers or source relations can grant the same benefit.
       const distinct = new Map<string, SubscriberDependentHistoryRow>();
       for (const row of rows) {
+        const relationship = row.sourceRelationId ? relationNames.get(row.sourceRelationId) ?? null : null;
         const key = JSON.stringify([row.personId, row.year, row.month, row.benefitId]);
         const data = row.benefitData as { icon?: string; color?: string } | null;
         const existing = distinct.get(key);
         if (existing) {
-          if (existing.relationship !== row.relationship) existing.relationship = null;
+          if (existing.relationship !== relationship) existing.relationship = null;
         } else {
           distinct.set(key, {
             personId: row.personId, year: row.year, month: row.month,
-            name: row.name, relationship: row.relationship,
+            name: row.name, relationship,
             benefitId: row.benefitId, benefitName: row.benefitName,
             benefitIcon: data?.icon ?? null, benefitColor: row.benefitColor ?? data?.color ?? null,
           });
@@ -213,16 +204,18 @@ export function createTrustWmbStorage(): TrustWmbStorage {
     },
 
     async getSubscriberDependentCoverage(subscriberWorkerId, month, year) {
-      if (!(await tableExistsUtil("worker_relations"))) return [];
+      const relations = await readAvailableTrustRelationships({ kind: "subscriber", subscriberWorkerId });
+      if (!relations?.length) return [];
+      const relationTypes = new Map(relations.map((row) => [row.id, row.relationType]));
       const { previous } = wmbScanWindow(month, year);
-      return getClient().select({ ...getTableColumns(trustWmb), relationType: workerRelations.relationType })
+      const rows = await getClient().select({ ...getTableColumns(trustWmb) })
         .from(trustWmb)
-        .innerJoin(workerRelations, eq(workerRelations.id, trustWmb.sourceRelationId))
-        .where(and(eq(workerRelations.worker1, subscriberWorkerId), or(
+        .where(and(inArray(trustWmb.sourceRelationId, relations.map((row) => row.id)), or(
           and(eq(trustWmb.month, month), eq(trustWmb.year, year)),
           and(eq(trustWmb.month, previous.month), eq(trustWmb.year, previous.year)),
         )))
         .orderBy(asc(trustWmb.workerId), asc(trustWmb.sourceRelationId), asc(trustWmb.id));
+      return rows.map((row) => ({ ...row, relationType: relationTypes.get(row.sourceRelationId!)! }));
     },
     async getActiveBenefitWorkerCountsByEmployerLatestPeriod(): Promise<ActiveBenefitWorkerCount[]> {
       const client = getClient();

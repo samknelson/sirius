@@ -3,13 +3,12 @@ import {
   coverageReadinessWork,
   denorm,
   pluginConfigs,
-  workerRelations,
   trustWmbScanQueue,
 } from "@shared/schema";
 import { COVERAGE_SPAN_PLUGIN } from "@shared/coverage-span";
 import { getClient } from "../transaction-context";
 import { enqueueDenormInvalidations } from "../system/denorm-invalidation";
-import { tableExists } from "../utils";
+import { readAvailableTrustRelationships } from "../../services/trust-relationships";
 
 export const COVERAGE_READINESS_OPERATIONS = [
   "role_history_source_change",
@@ -81,11 +80,10 @@ export async function enqueueCoverageSpanInvalidations(
     .where(and(eq(pluginConfigs.pluginKind, "denorm"), eq(pluginConfigs.pluginId, COVERAGE_SPAN_PLUGIN)));
   if (!configs.length) return; // Initial population is authoritative backfill.
   // A subscriber's correction also changes every dependent's family evidence.
-  const dependents = await tableExists("worker_relations")
-    ? await db.select({ id: workerRelations.worker2 }).from(workerRelations)
-      .where(inArray(workerRelations.worker1, ids))
-    : [];
-  const receivers = [...new Set([...ids, ...dependents.map(r => r.id)])].sort();
+  const relations = await readAvailableTrustRelationships({ kind: "touching", workerIds: ids });
+  const subscribers = new Set(ids);
+  const dependents = relations?.filter(row => subscribers.has(row.worker1)).map(row => row.worker2) ?? [];
+  const receivers = [...new Set([...ids, ...dependents])].sort();
   for (const config of configs) {
     const affected = await enqueueDenormInvalidations(receivers.map(entityId => ({
       entityId,
