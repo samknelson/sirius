@@ -163,7 +163,7 @@ The family denominator does not count aliases or duplicate registrations as page
 - `/cron-jobs/:name{,/settings}` → view/plugin settings, `/admin/cron-jobs` → `/cron-jobs`.
 - `/admin/ws`, `/admin/wc`, `/admin/metadata` select their default subview; no extra documentation family.
 - `/workers/:id/ledger/pay/:eaId` redirects through `WorkerLedgerPaymentEntryRedirect` to the chooser query parameter. F08 counts the destination and shared checkout, not a separate checkout flow.
-- Catch-all Not Found, access-denied states, and the separate `artifacts/mockup-sandbox` `/__mockup/` design explorations are not shipped workflow families.
+- Catch-all Not Found and access-denied states are not shipped workflow families. The standalone design explorations excluded from the original audit have since been removed.
 
 ## Public routes: separate placement assessment
 
