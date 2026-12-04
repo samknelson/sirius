@@ -436,6 +436,7 @@ const ConfigurationLandingPage = lazy(() => import("@/pages/config/index"));
 const EmailConfigPage = lazy(() => import("@/pages/config/email"));
 const PostalConfigPage = lazy(() => import("@/pages/config/postal"));
 const LedgerAccountsPage = lazy(() => import("@/pages/config/ledger/accounts"));
+const S1DeferredPaymentsPage = lazy(() => import("@/pages/ledger/s1-deferred-payments"));
 const LedgerAccountView = lazy(() => import("@/pages/config/ledger/account-view"));
 const LedgerAccountEdit = lazy(() => import("@/pages/config/ledger/account-edit"));
 const AccountPayments = lazy(() => import("@/pages/config/ledger/account-payments"));
@@ -4567,6 +4568,14 @@ function Router() {
         <ProtectedRoute tabId="view" entityType="ledger_account">
           <AuthenticatedLayout>
             <LedgerAccountView />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/ledger/payments/deferred-from-s1">
+        <ProtectedRoute policy="staff" component="ledger">
+          <AuthenticatedLayout>
+            <S1DeferredPaymentsPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

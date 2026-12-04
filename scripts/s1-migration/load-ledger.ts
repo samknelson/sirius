@@ -69,7 +69,13 @@ import {
 import { db, pool as pgPool } from "../../server/storage/db";
 import { drainStorageSideEffects } from "../../server/storage/drain-storage-side-effects";
 import { sql } from "drizzle-orm";
-import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, ensureRawLedgerTable } from "./lib/staging";
+import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, ensureRawLedgerTable, stagedFieldValues } from "./lib/staging";
+import {
+  STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
+  readPaymentStatementFields, readLedgerJsonCategory, resolveEntryCategory, accountCategoryForEntry,
+  paymentStatementFingerprint, statementYmdOfMonth, parseStatementMonth, type S1PaymentStatementFields,
+} from "./lib/s1-payment-fields";
+import { preflightCategoryAccounts, targetAccountForCategory, isQualifyingCategoryMove } from "./lib/category-accounts";
 import { ensureIdMap, getMappings, putMappings, deleteMapping, remapMapping, advanceFingerprints, clearFingerprints, type MappingInfo } from "./lib/idmap";
 import { RejectLog, LOADER_PAGE_SIZE, chunk, throttleStorageOpLogs } from "./lib/loader-utils";
 import { makeProgressLogger } from "./lib/progress";
@@ -81,7 +87,9 @@ import { acquireMigrationSeedLock } from "./lib/migration-lock";
 import { inventoryFinancialLinks, publicFinancialInventory } from "./lib/financial-link-inventory";
 import { authorizeFinancialSyncLinks, isApprovedFinancialRebind } from "./lib/financial-sync-approval";
 import {
+  type SyncFinding,
   canonicalJson,
+  combineFingerprints,
   classifyRow,
   parseForceReconcile,
   parseAllowedFindings,
@@ -93,7 +101,7 @@ import {
 
 const LOADER = "t18-ledger";
 const ENTITY = "ledger-ar";
-const LOGIC_VERSION = 3; // Exact source contact → worker identity; target checks include unchanged rows.
+const LOGIC_VERSION = 4; // S1 statement month → statement_ymd, category account routing (R1/R2); skip-if-equal on mapped rows.
 const CHARGE_PLUGIN = "s1-import";
 const KEY_RE = /^ar-(\d+)$/;
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -206,6 +214,92 @@ async function fetchExistingByKeys(keys: string[]): Promise<Map<string, Existing
   return out;
 }
 
+/**
+ * Data comparison for skip-if-equal: `s1StatementMonthSource: "ts"` is the
+ * implicit default, so a row lacking the key is NOT rewritten just to gain it
+ * (production has ~550k AR rows; only rows whose month/account/category/defer
+ * actually change are written). Any real write stamps it explicitly.
+ */
+function comparableData(data: unknown): unknown {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data ?? null;
+  const { s1StatementMonthSource, ...rest } = data as Record<string, unknown>;
+  return s1StatementMonthSource === "ts" || s1StatementMonthSource === undefined ? rest : { ...rest, s1StatementMonthSource };
+}
+
+/**
+ * Post-sweep checks (aggregates only):
+ *  - every s1-import row referencing a staged payment with a VALID S1 month
+ *    has statement_ymd = that month's first day;
+ *  - no s1-import row's ledger.date differs from its staged ledger_ts;
+ *  - rows from the S1 category account sit only on the four target accounts
+ *    and their total equals the S1 category account's routed total.
+ */
+async function verifyStatementMonthsAndCategories(
+  routing: Awaited<ReturnType<typeof preflightCategoryAccounts>>,
+  categoryTotal: { count: number; cents: number },
+) {
+  let statementMonthMismatches = 0;
+  let checkedPaymentRows = 0;
+  let lastId = "";
+  for (;;) {
+    const res = (await db.execute(sql`
+      SELECT l.id, l.statement_ymd::text AS statement_ymd, r.fields->${STATEMENT_MONTH_FIELD} AS month
+        FROM ledger l
+        JOIN s1_staging.records r
+          ON r.bundle = 'sirius_payment' AND r.nid = (l.data->>'s1ReferenceNid')::bigint
+       WHERE l.charge_plugin = ${CHARGE_PLUGIN} AND l.charge_plugin_key ~ '^ar-[0-9]+$'
+         AND l.data->>'s1ReferenceNid' ~ '^[0-9]+$'
+         AND r.fields ? ${STATEMENT_MONTH_FIELD}
+         AND l.id > ${lastId}
+       ORDER BY l.id LIMIT 5000
+    `)) as unknown as { rows: Array<{ id: string; statement_ymd: string | null; month: unknown }> };
+    for (const row of res.rows) {
+      const { month } = parseStatementMonth(row.month);
+      if (!month) continue;
+      checkedPaymentRows++;
+      if ((row.statement_ymd ?? "").slice(0, 10) !== statementYmdOfMonth(month)) statementMonthMismatches++;
+    }
+    if (res.rows.length < 5000) break;
+    lastId = res.rows[res.rows.length - 1].id;
+  }
+  const dateRes = (await db.execute(sql`
+    SELECT count(*)::int AS n
+      FROM ledger l JOIN s1_staging.raw_ledger_ar r ON l.charge_plugin_key = 'ar-' || r.ledger_id::text
+     WHERE l.charge_plugin = ${CHARGE_PLUGIN}
+       AND r.ledger_ts IS NOT NULL AND extract(epoch FROM l.date)::bigint <> r.ledger_ts::bigint
+  `)) as unknown as { rows: Array<{ n: number }> };
+  const dateMismatches = Number(dateRes.rows[0]?.n ?? 0);
+  const catRes = (await db.execute(sql`
+    SELECT ea.account_id, count(*)::int AS n, coalesce(sum(l.amount), 0)::text AS total
+      FROM ledger l
+      JOIN ledger_ea ea ON ea.id = l.ea_id
+      JOIN s1_staging.raw_ledger_ar r ON l.charge_plugin_key = 'ar-' || r.ledger_id::text
+     WHERE l.charge_plugin = ${CHARGE_PLUGIN} AND r.ledger_account = ${routing.s1AccountNid}
+     GROUP BY ea.account_id
+  `)) as unknown as { rows: Array<{ account_id: string; n: number; total: string }> };
+  const targetIds = new Set(Object.values(routing.targets));
+  let loadedCount = 0;
+  let loadedCents = 0;
+  let categoryAccountsOutsideTargets = 0;
+  for (const row of catRes.rows) {
+    if (!targetIds.has(row.account_id)) categoryAccountsOutsideTargets++;
+    loadedCount += Number(row.n);
+    loadedCents += toCents(row.total);
+  }
+  const categoryTotalOk = loadedCount === categoryTotal.count && loadedCents === categoryTotal.cents;
+  return {
+    checkedPaymentRows,
+    statementMonthMismatches,
+    dateMismatches,
+    categoryAccountsOutsideTargets,
+    categoryTotalOk,
+    categoryAccountTotal: {
+      expectedCount: categoryTotal.count, loadedCount,
+      expectedSum: centsToStr(categoryTotal.cents), loadedSum: centsToStr(loadedCents),
+    },
+  };
+}
+
 async function main() {
   const startedAt = new Date();
   await throttleStorageOpLogs();
@@ -218,7 +312,6 @@ async function main() {
   const rejects = new RejectLog();
   const summary = emptySummary();
   const financialSource = await loadFinancialSourceIndex();
-  const approvedLinks = await authorizeFinancialSyncLinks("ar");
 
   detail.staged = await stagedRawLedgerCount();
   const byStatus: Record<string, number> = {};
@@ -226,6 +319,12 @@ async function main() {
   // throttle per-row storage-op logging + heartbeat (aggregates only)
   const progress = makeProgressLogger(LOADER, detail.staged as number);
   progress.phase("pre-scan");
+
+  // ---- category account preflight (R2) — before ANY write, dry runs too.
+  const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(LOADER, true)).map);
+  detail.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
+  // Approval evidence is audited with the same category routing the writes use.
+  const approvedLinks = await authorizeFinancialSyncLinks("ar", process.argv, routing);
 
   // ---- accounts (T18a: id_map → adopt-by-name → create) ----
   const accounts = await ensureLedgerAccounts(LOADER, DRY_RUN);
@@ -252,6 +351,20 @@ async function main() {
   // and adopts stamp at mapping-insert time)
   const pendingAdvance: Array<{ s1Id: number; fingerprint: string | null }> = [];
   let pages = 0;
+  // S1 statement month / category (R1/R2) counters — aggregates only.
+  const findings: SyncFinding[] = [];
+  const statementMonthSources = { payment: 0, ts: 0 };
+  let deferredRows = 0;
+  let paymentMonthInvalidRows = 0; // referenced payment carries an invalid month (T19 reports the finding)
+  let ledgerJsonUnparsed = 0;
+  let categoryConflicts = 0;
+  let skippedEqual = 0; // mapped rows re-evaluated (bump / payment change) whose desired content already matched
+  const unknownCategoryValues: Record<string, number> = {};
+  const statementMonthMoves = { worker: 0, employer: 0, other: 0 };
+  const categoryAccountMoves: Record<string, number> = {};
+  // category-account rows by routed bucket (cents-exact) + conserved total
+  const categoryExpected = new Map<string, { count: number; cents: number }>();
+  const categoryTotal = { count: 0, cents: 0 };
 
   // ---- degraded-reference heal pre-pass. Rows loaded while their reference
   // target was unmapped carry referenceType='s1-unknown' (nid preserved in
@@ -371,13 +484,31 @@ async function main() {
       return { referenceType: "s1-unknown", referenceId: String(nid) };
     };
 
+    // ---- referenced sirius_payment statement fields (shared read rule).
+    // A payment's month/defer/category can change without the AR row
+    // changing, so they join the fingerprint below.
+    const paymentPayloads = await stagedFieldValues(
+      "sirius_payment", refNids, [STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD],
+    );
+    const paymentFields = new Map<number, S1PaymentStatementFields>();
+    for (const [nid, fields] of paymentPayloads) paymentFields.set(nid, readPaymentStatementFields(fields));
+    const fingerprintOf = (r: { contentHash?: string | null; reference: number | null }): string | null => {
+      if (r.contentHash == null) return null;
+      const pf = r.reference != null ? paymentFields.get(r.reference) : undefined;
+      if (!pf) return r.contentHash;
+      return combineFingerprints([["row", r.contentHash], ["payment", paymentStatementFingerprint(pf)]]);
+    };
+
     // ---- sync classification (page-batched) ----
     const mappings: Map<number, MappingInfo> = await getMappings(ENTITY, staged.map((r) => r.ledgerId));
     const dispositions = new Map<number, "new" | "changed" | "unchanged">();
+    const fingerprints = new Map<number, string | null>();
     for (const r of staged) {
+      const fp = fingerprintOf(r);
+      fingerprints.set(r.ledgerId, fp);
       dispositions.set(
         r.ledgerId,
-        classifyRow(mappings.get(r.ledgerId), r.contentHash ?? null, LOGIC_VERSION, FORCE_RECONCILE),
+        classifyRow(mappings.get(r.ledgerId), fp, LOGIC_VERSION, FORCE_RECONCILE),
       );
       if (r.contentHash == null) staleFingerprintRows++;
     }
@@ -417,8 +548,8 @@ async function main() {
       rejects.add("account_ref_missing", { ledgerId: id }, id);
       continue;
     }
-    const accountId = accounts.map.get(r.account);
-    if (!accountId) {
+    const s1AccountId = accounts.map.get(r.account);
+    if (!s1AccountId) {
       rejects.add("account_unensured", { ledgerId: id, accountNid: r.account, reason: accounts.failed.get(r.account) ?? "unstaged" }, id);
       continue;
     }
@@ -440,6 +571,46 @@ async function main() {
     const ref = r.reference != null ? resolveReference(r.reference) : null;
     if (ref) refTypeCounts[ref.referenceType] = (refTypeCounts[ref.referenceType] ?? 0) + 1;
 
+    // ---- S1 statement month (R1): only statement_ymd follows the referenced
+    // payment's valid month (substring, no zone shift); ledger.date never moves.
+    const pf = r.reference != null ? paymentFields.get(r.reference) : undefined;
+    const fp = fingerprints.get(id) ?? null;
+    if (pf?.monthInvalid) paymentMonthInvalidRows++;
+    const statementYmd = pf?.month ? statementYmdOfMonth(pf.month) : laStatementYmd(tsEpoch);
+    if (pf?.month) statementMonthSources.payment++;
+    else statementMonthSources.ts++;
+    if (pf?.deferred) deferredRows++;
+
+    // ---- category (S1 read rule) + account routing (R2) — only rows on the
+    // S1 category account move; a row referencing a payment follows the
+    // payment's category so allocation and payment never split apart.
+    const onCategoryAccount = r.account === routing.s1AccountNid;
+    let accountId = s1AccountId;
+    let entryCategory: string | null = null;
+    let accountCategory: string | null = null;
+    let bucket: string | null = null;
+    if (onCategoryAccount) {
+      const stamp = readLedgerJsonCategory(r.json);
+      if (stamp.unparsed) {
+        ledgerJsonUnparsed++;
+        findings.push({ kind: "ledger_json_unparsed", entity: ENTITY, s1Id: id });
+      }
+      entryCategory = resolveEntryCategory(stamp.category, pf?.category ?? null);
+      const acct = accountCategoryForEntry({ stamp: stamp.category, referencesPayment: !!pf, paymentCategory: pf?.category ?? null });
+      if (acct.conflict) {
+        categoryConflicts++;
+        findings.push({ kind: "category_conflict", entity: ENTITY, s1Id: id });
+      }
+      accountCategory = acct.category;
+      const route = targetAccountForCategory(routing, accountCategory);
+      if (route.unknown && accountCategory) {
+        unknownCategoryValues[accountCategory] = (unknownCategoryValues[accountCategory] ?? 0) + 1;
+        findings.push({ kind: "category_unknown", entity: ENTITY, s1Id: id, detail: { category: accountCategory } });
+      }
+      accountId = route.accountId;
+      bucket = route.bucket;
+    }
+
     const chargePluginKey = `ar-${id}`;
     const existingTarget = existingRows.get(chargePluginKey);
     if (existingTarget) {
@@ -449,7 +620,15 @@ async function main() {
       }
     }
     const identityDrift = !!existingTarget && !sameFinancialCoordinate(entity, accountId, existingTarget);
-    if (existingTarget && identityDrift && !isApprovedFinancialRebind(approvedLinks, existingTarget.id, existingTarget.eaId, entity, accountId)) {
+    // Category move (same payer, S1 category account, EXACT mapped target for
+    // the current category) is approved by the routing; anything else still
+    // needs the reviewed --approve-financial-links evidence.
+    const categoryMove = !!existingTarget && identityDrift && isQualifyingCategoryMove({
+      routing, s1AccountNid: r.account, category: accountCategory,
+      sameEntity: existingTarget.entityType === entity.entityType && existingTarget.entityId === entity.entityId,
+      newAccountId: accountId, oldAccountId: existingTarget.accountId,
+    });
+    if (existingTarget && identityDrift && !categoryMove && !isApprovedFinancialRebind(approvedLinks, existingTarget.id, existingTarget.eaId, entity, accountId)) {
       // Historical rebinds need deterministic dry-run evidence approval,
       // even when --force-reconcile or a version bump selected the row.
       if (!DRY_RUN) throw new Error("Historical financial identity drift: review repair-financial-links dry run before wet sync");
@@ -466,6 +645,20 @@ async function main() {
     agg.count++;
     agg.cents += cents;
     expected.set(accountId, agg);
+    if (bucket) {
+      const c = categoryExpected.get(bucket) ?? { count: 0, cents: 0 };
+      c.count++; c.cents += cents;
+      categoryExpected.set(bucket, c);
+      categoryTotal.count++; categoryTotal.cents += cents;
+    }
+    if (existingTarget && disposition !== "unchanged") {
+      // Size of the change before any write (reported in --dry-run too).
+      if ((existingTarget.statementYmd ?? null) !== statementYmd) {
+        const k = existingTarget.entityType === "worker" ? "worker" : existingTarget.entityType === "employer" ? "employer" : "other";
+        statementMonthMoves[k]++;
+      }
+      if (categoryMove && bucket) categoryAccountMoves[bucket] = (categoryAccountMoves[bucket] ?? 0) + 1;
+    }
 
     if (disposition === "unchanged") {
       summary.unchanged++;
@@ -495,6 +688,9 @@ async function main() {
       if (r.key) data.s1Key = r.key;
       if (r.reference != null) data.s1ReferenceNid = r.reference;
       if (r.json && r.json.trim() !== "") data.s1Json = r.json;
+      data.s1StatementMonthSource = pf?.month ? "payment" : "ts";
+      if (pf?.deferred) data.s1StatementDefer = true;
+      if (entryCategory) data.s1Category = entryCategory;
 
       const desired = {
         amount,
@@ -504,7 +700,7 @@ async function main() {
         date: new Date(tsEpoch * 1000),
         memo: r.memo,
         data,
-        statementYmd: laStatementYmd(tsEpoch),
+        statementYmd,
       };
 
       if (!existing) {
@@ -522,9 +718,9 @@ async function main() {
         if (mapping) {
           recreatedMissing++;
           await remapMapping(ENTITY, id, row.id, LOADER);
-          pendingAdvance.push({ s1Id: id, fingerprint: r.contentHash ?? null });
+          pendingAdvance.push({ s1Id: id, fingerprint: fp });
         } else {
-          newMappings.push({ s1Id: id, s2Id: row.id, fingerprint: r.contentHash ?? null });
+          newMappings.push({ s1Id: id, s2Id: row.id, fingerprint: fp });
         }
         summary.created++;
         continue;
@@ -539,12 +735,21 @@ async function main() {
         existing.dateEpoch === tsEpoch &&
         (existing.referenceType ?? null) === desired.referenceType &&
         (existing.referenceId ?? null) === desired.referenceId &&
-        canonicalJson(existing.data ?? null) === canonicalJson(data);
+        canonicalJson(comparableData(existing.data)) === canonicalJson(comparableData(data));
 
       if (!mapping && contentEqual) {
         // Pre-sync row already in the desired state — mapping only.
-        newMappings.push({ s1Id: id, s2Id: existing.id, fingerprint: r.contentHash ?? null });
+        newMappings.push({ s1Id: id, s2Id: existing.id, fingerprint: fp });
         adopted++;
+        continue;
+      }
+      if (mapping && contentEqual) {
+        // Re-evaluated (logic bump / payment field change) but nothing
+        // differs: no write, no ledger events — just advance the fingerprint.
+        if (mapping.s2Id !== existing.id) await remapMapping(ENTITY, id, existing.id, LOADER);
+        pendingAdvance.push({ s1Id: id, fingerprint: fp });
+        skippedEqual++;
+        summary.unchanged++;
         continue;
       }
 
@@ -554,9 +759,9 @@ async function main() {
       if (!updated) throw new Error("update returned no row");
       if (mapping) {
         if (mapping.s2Id !== existing.id) await remapMapping(ENTITY, id, existing.id, LOADER);
-        pendingAdvance.push({ s1Id: id, fingerprint: r.contentHash ?? null });
+        pendingAdvance.push({ s1Id: id, fingerprint: fp });
       } else {
-        newMappings.push({ s1Id: id, s2Id: existing.id, fingerprint: r.contentHash ?? null });
+        newMappings.push({ s1Id: id, s2Id: existing.id, fingerprint: fp });
       }
       summary.updated++;
     } catch {
@@ -568,6 +773,11 @@ async function main() {
       const back = expected.get(accountId)!;
       back.count--;
       back.cents -= cents;
+      if (bucket) {
+        const c = categoryExpected.get(bucket)!;
+        c.count--; c.cents -= cents;
+        categoryTotal.count--; categoryTotal.cents -= cents;
+      }
     }
     }
 
@@ -586,6 +796,22 @@ async function main() {
   detail.negativeRows = negativeRows;
   detail.participantContactEAs = participantContactEAs;
   detail.referenceTypes = refTypeCounts;
+  detail.statementMonth = {
+    sources: statementMonthSources,
+    deferredRows,
+    paymentMonthInvalidRows,
+    moves: statementMonthMoves,
+  };
+  detail.categories = {
+    byBucket: Object.fromEntries([...categoryExpected].map(([k, v]) => [k, { count: v.count, sum: centsToStr(v.cents) }])),
+    categoryAccountTotal: { count: categoryTotal.count, sum: centsToStr(categoryTotal.cents) },
+    unknownCategoryValues,
+    conflicts: categoryConflicts,
+    ledgerJsonUnparsed,
+  };
+  detail.statementMonthMoves = statementMonthMoves;
+  detail.categoryAccountMoves = categoryAccountMoves;
+  detail.skippedEqual = skippedEqual;
 
   // ---- deletion sweep: reverse scan of S2 s1-import 'ar-*' rows against the
   // staged Cleared set. Runs BEFORE verify so per-account aggregates reflect
@@ -678,8 +904,16 @@ async function main() {
     }
   }
   detail.perAccount = perAccount;
+
+  // ---- R1/R2 verification (wet runs, post-sweep) ----
   if (!DRY_RUN) {
-    const identity = await inventoryFinancialLinks("current-local-staging", { streams: ["ar"], retainRebinds: false });
+    const extra = await verifyStatementMonthsAndCategories(routing, categoryTotal);
+    detail.statementCategoryVerify = extra;
+    verifyFailures += extra.statementMonthMismatches + extra.dateMismatches + (extra.categoryTotalOk ? 0 : 1)
+      + extra.categoryAccountsOutsideTargets;
+  }
+  if (!DRY_RUN) {
+    const identity = await inventoryFinancialLinks("current-local-staging", { streams: ["ar"], retainRebinds: false, routing });
     detail.financialIdentity = publicFinancialInventory(identity);
     verifyFailures += identity.blocked + identity.mismatched + (identity.counts.attribution_mismatches ?? 0);
   }
@@ -704,7 +938,7 @@ async function main() {
     rejects,
     allowedRejects: ALLOWED_REJECTS,
     verifyFailures,
-    findings: [],
+    findings,
     allowedFindings: ALLOWED_FINDINGS,
     detail,
   });

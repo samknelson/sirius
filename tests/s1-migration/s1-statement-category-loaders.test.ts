@@ -1,0 +1,359 @@
+/**
+ * Spec tests 5–10 (S1 statement month & category through the daily sync):
+ * runs the REAL T19/T18 loader modules; only IO is replaced by an in-memory
+ * model of staging, id_map and the S2 ledger.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
+
+const io = vi.hoisted(() => ({
+  execute: vi.fn(), mappings: vi.fn(), put: vi.fn(), putMany: vi.fn(),
+  createPayment: vi.fn(), updatePayment: vi.fn(), createEntry: vi.fn(), updateEntry: vi.fn(),
+  ea: vi.fn(), result: vi.fn(),
+}));
+type Row = Record<string, any>;
+interface RawRow { ledgerId: number; account: number; amount: string; ts: number; reference: number | null; json: string | null }
+
+let payments: Row[], entries: Row[];
+let maps: Record<"payment" | "ledger-ar", Map<number, Row>>;
+let stream: "payment" | "ar";
+let paymentFields: Record<string, unknown>;
+let rawRows: RawRow[];
+let paymentAccountNid: number;
+const originalArgv = process.argv;
+const dialect = new PgDialect();
+const MONTH = "field_sirius_statement_month";
+const DEFER = "field_sirius_statement_defer";
+const CATEGORY = "field_sirius_payment_category";
+const TS = 1767225600; // 2026-01-01T00:00:00Z
+
+vi.mock("../../server/storage/db", () => ({ db: { execute: io.execute }, pool: { end: async () => {} } }));
+vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => ({ execute: io.execute }) }));
+vi.mock("../../server/plugins/system/oneoff/plugins/s1-migration/payments", () => ({
+  s1Payments: { createForMigration: io.createPayment, updateForMigration: io.updatePayment },
+}));
+vi.mock("../../server/storage/database", () => ({
+  storage: { ledger: {
+    ea: { getOrCreate: io.ea },
+    payments: { getByIds: async (ids: string[]) => payments.filter(row => ids.includes(row.id)) },
+    entries: { create: io.createEntry, update: io.updateEntry },
+  } },
+}));
+vi.mock("../../server/storage/drain-storage-side-effects", () => ({ drainStorageSideEffects: async () => {} }));
+vi.mock("../../server/storage/middleware/logging", () => ({ setStorageLogSampling: async () => {} }));
+vi.mock("../../server/middleware/request-context", () => ({
+  withNotificationsSuppressed: async (fn: () => unknown) => fn(),
+  withChargePluginsSuppressed: async (fn: () => unknown) => fn(),
+}));
+vi.mock("../../scripts/s1-migration/lib/script-env", () => ({ getEnvironmentVariable: () => undefined }));
+vi.mock("../../scripts/s1-migration/lib/migration-lock", () => ({ acquireMigrationSeedLock: async () => null }));
+vi.mock("../../scripts/s1-migration/lib/timezone-contract", () => ({ getTimeZoneEvidence: () => null }));
+vi.mock("../../scripts/s1-migration/lib/progress", () => ({
+  makeProgressLogger: () => ({ phase: () => {}, add: () => {}, stop: () => {} }),
+}));
+vi.mock("../../scripts/s1-migration/lib/staging", () => ({
+  ensureStagingSchema: async () => {}, ensureRawLedgerTable: async () => {}, recordRun: async () => 1,
+  stagedRawLedgerCount: async () => rawRows.length,
+  stagedFieldValues: async (_bundle: string, nids: number[], fields: string[]) => {
+    const out = new Map<number, Record<string, unknown>>();
+    if (nids.includes(1001)) {
+      out.set(1001, Object.fromEntries(fields.filter(f => f in paymentFields).map(f => [f, paymentFields[f]])));
+    }
+    return out;
+  },
+  pagedRawLedger: async function* () {
+    yield rawRows.map(r => ({ ledgerId: r.ledgerId, participant: 11, account: r.account, status: "Cleared",
+      amount: r.amount, ts: r.ts, reference: r.reference, memo: null, key: null, json: r.json,
+      contentHash: `raw-${r.ledgerId}-${r.account}-${r.amount}-${r.json ?? ""}` }));
+  },
+}));
+const paymentPayload = () => ({
+  field_sirius_payer: [{ target_id: 11 }], field_sirius_ledger_account: [{ target_id: paymentAccountNid }],
+  field_sirius_dollar_amt: [{ value: "10.00" }], field_sirius_payment_status: [{ value: "Cleared" }],
+  field_sirius_datetime_created: [{ value: "2026-01-01 00:00:00" }],
+  field_sirius_payment_type: [{ tid: 401 }],
+  ...paymentFields,
+});
+vi.mock("../../scripts/s1-migration/lib/loader-utils", async importOriginal => ({
+  ...await importOriginal<typeof import("../../scripts/s1-migration/lib/loader-utils")>(),
+  stagedCountOf: async () => 1,
+  pagedStaged: async function* () {
+    const fields = paymentPayload();
+    yield [{ nid: 1001, contentHash: `pay-${JSON.stringify(fields)}`, fields }];
+  },
+}));
+vi.mock("../../scripts/s1-migration/lib/idmap", () => ({
+  ensureIdMap: async () => {}, getMappings: io.mappings,
+  putMapping: io.put, putMappings: io.putMany, advanceFingerprints: vi.fn(),
+  deleteMapping: vi.fn(), remapMapping: vi.fn(), clearFingerprints: vi.fn(),
+}));
+vi.mock("../../scripts/s1-migration/lib/resolvers", async importOriginal => ({
+  ...await importOriginal<typeof import("../../scripts/s1-migration/lib/resolvers")>(),
+  ensureLedgerAccounts: async () => ({ map: new Map([[301, "ee"], [302, "other"]]), failed: new Map() }),
+}));
+const ROUTING = {
+  s1AccountNid: 301, eeAccountId: "ee",
+  targets: { cobra: "cobra", domestic_partnership: "dp", ee_hours_purchase: "echp", ee_contribution: "ee" },
+};
+vi.mock("../../scripts/s1-migration/lib/category-accounts", async importOriginal => ({
+  ...await importOriginal<typeof import("../../scripts/s1-migration/lib/category-accounts")>(),
+  preflightCategoryAccounts: async () => ROUTING,
+}));
+vi.mock("../../scripts/s1-migration/lib/sync", async importOriginal => ({
+  ...await importOriginal<typeof import("../../scripts/s1-migration/lib/sync")>(),
+  emitLoaderResult: io.result,
+  sweepDeletions: async () => ({ candidates: 0, deleted: 0, alreadyHandled: 0, findings: [] }),
+}));
+vi.mock("../../scripts/s1-migration/lib/financial-link-inventory", () => ({
+  inventoryFinancialLinks: async () => ({ checkpoint: "x", evidenceHash: "a".repeat(64), blocked: 0, mismatched: 0, counts: {}, rebinds: [] }),
+  publicFinancialInventory: (inventory: Row) => inventory,
+}));
+
+const coordinate = (eaId: string) => {
+  const [entityType, entityId, accountId] = eaId.split(":");
+  return { entityType, entityId, accountId };
+};
+const accountOf = (row: Row) => coordinate(row.ledgerEaId ?? row.eaId).accountId;
+const rawOf = (row: Row) => rawRows.find(r => `ar-${r.ledgerId}` === row.chargePluginKey);
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.clearAllMocks();
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
+  payments = []; entries = [];
+  maps = { payment: new Map(), "ledger-ar": new Map() };
+  paymentFields = {};
+  paymentAccountNid = 301;
+  rawRows = [
+    // Allocation of payment 1001, and a charge stamped by the ECHP plugin.
+    { ledgerId: 1, account: 301, amount: "-10.00", ts: TS, reference: 1001, json: null },
+    { ledgerId: 2, account: 301, amount: "25.00", ts: TS, reference: null, json: '{"category":"ee_hours_purchase"}' },
+  ];
+  io.ea.mockImplementation(async (entityType, entityId, accountId) => ({
+    id: `${entityType}:${entityId}:${accountId}`, entityType, entityId, accountId,
+  }));
+  io.createPayment.mockImplementation(async patch => {
+    const row = { id: "pay-s2", ...patch }; payments.push(row); return row;
+  });
+  io.updatePayment.mockImplementation(async (id, patch) => {
+    const row = payments.find(row => row.id === id)!; Object.assign(row, patch); return row;
+  });
+  io.createEntry.mockImplementation(async patch => {
+    const row = { id: `entry${entries.length + 1}`, ...patch }; entries.push(row); return row;
+  });
+  io.updateEntry.mockImplementation(async (id, patch) => {
+    const row = entries.find(row => row.id === id)!; Object.assign(row, patch); return row;
+  });
+  const mapping = (id: string, fingerprint: string) => ({
+    s2Id: id, consumedFingerprint: fingerprint, logicVersion: stream === "payment" ? 3 : 4, stub: false,
+  });
+  io.put.mockImplementation(async (kind, nid, id, fingerprint) => { maps[kind as "payment"].set(nid, mapping(id, fingerprint)); return id; });
+  io.putMany.mockImplementation(async (kind, rows) => {
+    for (const row of rows) maps[kind as "payment"].set(row.s1Id, mapping(row.s2Id, row.fingerprint));
+  });
+  io.mappings.mockImplementation(async (kind, nids: number[]) => {
+    if (kind === (stream === "payment" ? "payment" : "ledger-ar")) {
+      return new Map([...maps[kind as "payment"]].filter(([nid]) => nids.includes(nid)));
+    }
+    if (kind === "term") return new Map([[401, { s2Id: "check" }]]);
+    if (kind === "payment" && nids.includes(1001)) return new Map([[1001, { s2Id: "pay-s2" }]]);
+    return new Map();
+  });
+  io.execute.mockImplementation(async (query: SQL) => {
+    const { sql, params } = dialect.sqlToQuery(query);
+    const text = sql.replace(/\s+/g, " ").trim();
+    let rows: Row[] = [];
+    if (text.includes("JOIN s1_staging.records r")) {
+      // T18 verify: rows referencing a payment whose month field is present.
+      rows = MONTH in paymentFields ? entries.filter(e => e.data?.s1ReferenceNid === 1001)
+        .map(e => ({ id: e.id, statement_ymd: e.statementYmd, month: paymentFields[MONTH] })) : [];
+    } else if (text.includes("extract(epoch FROM l.date)::bigint <> r.ledger_ts")) {
+      rows = [{ n: entries.filter(e => e.date.getTime() / 1000 !== rawOf(e)?.ts).length }];
+    } else if (text.includes("r.ledger_account =") && text.includes("GROUP BY ea.account_id")) {
+      const byAccount = new Map<string, { n: number; cents: number }>();
+      for (const e of entries.filter(e => rawOf(e)?.account === params.find(p => typeof p === "number"))) {
+        const a = byAccount.get(accountOf(e)) ?? { n: 0, cents: 0 };
+        a.n++; a.cents += Math.round(Number(e.amount) * 100);
+        byAccount.set(accountOf(e), a);
+      }
+      rows = [...byAccount].map(([account_id, a]) => ({ account_id, n: a.n, total: (a.cents / 100).toFixed(2) }));
+    } else if (text.includes("SELECT entity, s1_id")) {
+      rows = [{ entity: "contact", s1_id: "11", s2_id: "c1" }, { entity: "worker", s1_id: "101", s2_id: "w1" }]
+        .filter(row => params.includes(Number(row.s1_id)));
+    } else if (text.includes("jsonb_build_object")) {
+      rows = [{ nid: 101, fields: { field_sirius_contact: [{ target_id: 11 }] } }];
+    } else if (text.includes('contact_id AS "contactId"')) {
+      rows = [{ id: "w1", contactId: "c1" }];
+    } else if (text.startsWith("SELECT id FROM contacts")) {
+      rows = [{ id: "c1" }];
+    } else if (text.includes("FROM options_ledger_payment_type")) {
+      rows = [{ id: "check", name: "Check", currency_code: "USD" }];
+    } else if (text.includes("SELECT id, currency_code FROM ledger_accounts")) {
+      rows = ["ee", "cobra", "dp", "echp", "other"].map(id => ({ id, currency_code: "USD" }));
+    } else if (text.includes("SELECT id, details->>'s1Nid'")) {
+      rows = payments.map(row => ({ id: row.id, nid: String(row.details.s1Nid) }));
+    } else if (text.includes('AS "sourceNid"')) {
+      rows = payments.map(row => ({ id: row.id, ...coordinate(row.ledgerEaId), ledgerEaId: row.ledgerEaId,
+        source: "s1-migration", sourceNid: String(row.details.s1Nid) }));
+    } else if (text.includes("SELECT l.id, charge_plugin_key AS key")) {
+      rows = entries.map(row => ({
+        id: row.id, key: row.chargePluginKey, amount: row.amount, memo: row.memo, ea_id: row.eaId,
+        statement_ymd: row.statementYmd, date_epoch: row.date.getTime() / 1000,
+        reference_type: row.referenceType, reference_id: row.referenceId, data: row.data,
+        ...{ entity_type: coordinate(row.eaId).entityType, entity_id: coordinate(row.eaId).entityId, account_id: accountOf(row) },
+      }));
+    } else if (text.includes("count(*)::int AS n")) {
+      const money = text.includes("ledger_payments") ? payments : entries;
+      const byAccount = new Map<string, Row[]>();
+      for (const row of money) byAccount.set(accountOf(row), [...(byAccount.get(accountOf(row)) ?? []), row]);
+      rows = [...byAccount].map(([account_id, list]) => ({ account_id, n: list.length,
+        total: list.reduce((sum, row) => sum + Number(row.amount), 0).toFixed(2) }));
+    } else if (text.includes("SELECT id, charge_plugin_key AS key FROM ledger")) {
+      rows = entries.filter(row => row.id > String(params[1])).map(row => ({ id: row.id, key: row.chargePluginKey }));
+    } else if (text.includes("SELECT ledger_id FROM s1_staging.raw_ledger_ar")) {
+      rows = rawRows.map(r => ({ ledger_id: r.ledgerId }));
+    } else if (text.includes("reference_type = 's1-unknown'") || text.includes("reference_type = 'hour'")
+      || text.includes("reference_type = 'payment' AND reference_id")) {
+      rows = [];
+    } else throw new Error(`Unhandled fixture query: ${text}`);
+    return { rows };
+  });
+});
+afterEach(() => { process.argv = originalArgv; vi.restoreAllMocks(); });
+
+async function load(which: "payment" | "ar", args: string[] = []) {
+  stream = which;
+  vi.resetModules();
+  vi.mocked(process.exit).mockClear();
+  io.result.mockClear();
+  io.updateEntry.mockClear();
+  io.updatePayment.mockClear();
+  process.argv = ["node", "loader.ts", ...args];
+  if (which === "payment") await import("../../scripts/s1-migration/load-payments");
+  else await import("../../scripts/s1-migration/load-ledger");
+  await vi.waitFor(() => expect(process.exit).toHaveBeenCalled());
+  const result = io.result.mock.calls[0]?.[0];
+  if (!result) throw new Error(`loader exited without a result: ${JSON.stringify(vi.mocked(console.error).mock.calls)}`);
+  return result;
+}
+const allocation = () => entries.find(e => e.chargePluginKey === "ar-1")!;
+const charge = () => entries.find(e => e.chargePluginKey === "ar-2")!;
+const findingCount = (result: Row, kind: string) =>
+  (result.findings ?? [])
+    .filter((f: Row) => f.kind === kind).reduce((n: number, f: Row) => n + (f.count ?? 1), 0);
+
+describe("T18 statement month change detection (spec 5, 6, 7)", () => {
+  it("re-evaluates rows when only the payment month changes, then writes nothing", async () => {
+    const first = await load("ar");
+    expect(first.summary.created).toBe(2);
+    const baselineYmd = allocation().statementYmd;
+    const dates = entries.map(e => e.date.getTime());
+
+    paymentFields = { [MONTH]: [{ value: "2026-10-01 00:00:00" }] };
+    const moved = await load("ar");
+    expect(moved.summary.updated).toBe(1);
+    expect(moved.verify.status).toBe("pass");
+    expect(allocation().statementYmd).toBe("2026-10-01");
+    expect(allocation().data).toMatchObject({ s1StatementMonthSource: "payment" });
+    expect(charge().statementYmd).toBe(baselineYmd); // no payment reference: timestamp month
+    // R1: ledger.date never moves with the statement month (spec 7).
+    expect(entries.map(e => e.date.getTime())).toEqual(dates);
+
+    const again = await load("ar");
+    expect(again.summary).toMatchObject({ created: 0, updated: 0 });
+    expect(io.updateEntry).not.toHaveBeenCalled();
+  });
+
+  it("re-evaluates rows when only the payment category changes", async () => {
+    await load("ar");
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }] };
+    const moved = await load("ar");
+    expect(moved.summary.updated).toBe(1);
+    expect(accountOf(allocation())).toBe("cobra");
+    expect((await load("ar")).summary.updated).toBe(0);
+  });
+
+  it("LOGIC_VERSION bump re-evaluates but does not rewrite rows that already match (spec 6)", async () => {
+    await load("ar");
+    for (const m of maps["ledger-ar"].values()) m.logicVersion = 3;
+    const bumped = await load("ar");
+    expect(io.updateEntry).not.toHaveBeenCalled();
+    expect(bumped.detail.skippedEqual).toBe(2);
+    expect(bumped.verify.status).toBe("pass");
+  });
+
+  it("dry run reports statement-month moves split by EA type without writing", async () => {
+    await load("ar");
+    paymentFields = { [MONTH]: [{ value: "2026-10-01 00:00:00" }] };
+    const dry = await load("ar", ["--dry-run"]);
+    expect(dry.detail.statementMonthMoves).toEqual({ worker: 1, employer: 0, other: 0 });
+    expect(allocation().statementYmd).not.toBe("2026-10-01");
+  });
+});
+
+describe("T19 payments carry the S1 fields without touching dates (spec 7, 8)", () => {
+  it("writes details keys, routes COBRA, and leaves dates unchanged on a month move", async () => {
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }], [DEFER]: [{ value: "Yes" }] };
+    const first = await load("payment");
+    expect(first.verify.status).toBe("pass");
+    expect(accountOf(payments[0])).toBe("cobra");
+    expect(payments[0].details).toMatchObject({ s1Category: "cobra", s1StatementDefer: true });
+    const dates = { received: payments[0].dateReceived?.getTime(), cleared: payments[0].dateCleared?.getTime() };
+
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }], [DEFER]: [{ value: "Yes" }], [MONTH]: [{ value: "2026-10-01 00:00:00" }] };
+    const moved = await load("payment");
+    expect(moved.verify.status).toBe("pass");
+    // Month wins over the defer flag (spec 3).
+    expect(payments[0].details.s1StatementMonth).toBe("2026-10");
+    expect(payments[0].details.s1StatementDefer).toBeUndefined();
+    expect({ received: payments[0].dateReceived?.getTime(), cleared: payments[0].dateCleared?.getTime() }).toEqual(dates);
+  });
+});
+
+describe("T18 account routing (spec 8, 9, 10)", () => {
+  it("routes COBRA allocations, ECHP-stamped charges, uncategorized and EE rows, and leaves other accounts", async () => {
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }] };
+    rawRows.push(
+      { ledgerId: 3, account: 301, amount: "5.00", ts: TS, reference: null, json: null },
+      { ledgerId: 4, account: 301, amount: "6.00", ts: TS, reference: null, json: '{"category":"ee_contribution"}' },
+      { ledgerId: 5, account: 302, amount: "7.00", ts: TS, reference: null, json: '{"category":"cobra"}' },
+    );
+    const result = await load("ar");
+    expect(result.verify.status).toBe("pass");
+    const byKey = Object.fromEntries(entries.map(e => [e.chargePluginKey, accountOf(e)]));
+    expect(byKey).toEqual({ "ar-1": "cobra", "ar-2": "echp", "ar-3": "ee", "ar-4": "ee", "ar-5": "other" });
+    expect(charge().data.s1Category).toBe("ee_hours_purchase");
+  });
+
+  it("recategorizing in S1 moves the row as an approved category move and keeps totals", async () => {
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }] };
+    await load("ar");
+    const total = entries.reduce((s, e) => s + Number(e.amount), 0);
+    paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }] };
+    const moved = await load("ar"); // no --approve-financial-links
+    expect(moved.verify.status).toBe("pass");
+    expect(accountOf(allocation())).toBe("dp");
+    expect(moved.detail.categoryAccountMoves).toEqual({ domestic_partnership: 1 });
+    expect(entries.reduce((s, e) => s + Number(e.amount), 0)).toBe(total);
+  });
+
+  it("a stamp that disagrees with its payment follows the payment and counts a conflict", async () => {
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }] };
+    rawRows[0].json = '{"category":"ee_hours_purchase"}';
+    const result = await load("ar");
+    expect(accountOf(allocation())).toBe("cobra");
+    expect(allocation().data.s1Category).toBe("ee_hours_purchase");
+    expect(result.detail.categories.conflicts).toBe(1);
+    expect(findingCount(result, "category_conflict")).toBe(1);
+  });
+
+  it("unparseable ledger JSON is uncategorized and counted", async () => {
+    rawRows[1].json = "{not json";
+    const result = await load("ar");
+    expect(accountOf(charge())).toBe("ee");
+    expect(result.detail.categories.ledgerJsonUnparsed).toBe(1);
+  });
+});

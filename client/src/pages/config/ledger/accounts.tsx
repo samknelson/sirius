@@ -147,10 +147,17 @@ export default function LedgerAccountsPage() {
             Manage ledger account types for financial tracking
           </p>
         </div>
-        <Button onClick={() => setIsAddDialogOpen(true)} data-testid="button-add-account">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Account
-        </Button>
+        <div className="flex items-center gap-2">
+          <Link href="/ledger/payments/deferred-from-s1">
+            <Button variant="outline" data-testid="link-s1-deferred-payments">
+              Payments deferred from S1
+            </Button>
+          </Link>
+          <Button onClick={() => setIsAddDialogOpen(true)} data-testid="button-add-account">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Account
+          </Button>
+        </div>
       </div>
 
       <Card>
