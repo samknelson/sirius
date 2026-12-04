@@ -203,3 +203,17 @@ mtime_ms = 1795867518034
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/a987f309-9d54-4c7c-a9fa-3c84c669ab69/04fa1b96-62d4-418b-bf66-d77ed503816f"
 storage_version_token = "1795867565258453"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "d9L29yKDq09uBSxK0YUM2"
+uri = "file://scratch/reviews/core-change-review-2026-12-04.md"
+type = "text"
+title = "Core change review: BAO merge"
+description = "Before-and-after comparison of core server and shared code"
+logical_id = "20334394-8dd3-43a2-9cbc-2deba97004ef"
+content_hash = "sha256:8289fe6a0d10baf886ff33a30dbb726faac9312bbb277415757d32650e92ad51"
+size = 3745
+mtime_ms = 1796381847963
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/20334394-8dd3-43a2-9cbc-2deba97004ef/8150bb64-4b1c-4ec4-b987-fb8cc3ed39e8"
+storage_version_token = "1796381857452242"
+content_type = "text/markdown"
