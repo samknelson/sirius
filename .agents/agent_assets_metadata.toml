@@ -217,3 +217,45 @@ mtime_ms = 1796381847963
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/20334394-8dd3-43a2-9cbc-2deba97004ef/8150bb64-4b1c-4ec4-b987-fb8cc3ed39e8"
 storage_version_token = "1796381857452242"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "SPvfWZQuOOPJBXQi0i2UF"
+uri = "file://scratch/component-audit-2288/REPORT.html"
+type = "html"
+title = "Complete component dependency audit"
+description = "Readable, self-contained report with both complete maps, evidence, findings, cycles and limitations."
+logical_id = "9aabe224-86b7-457c-a076-d9a544ff3fa8"
+content_hash = "sha256:ab5dfb982552302a4f5061bbc8f0e864b0522f450e983aee5a641536a9892309"
+size = 54254
+mtime_ms = 1796381503776
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/9aabe224-86b7-457c-a076-d9a544ff3fa8/8ed21d00-e589-49e5-a099-d03d4174aa9a"
+storage_version_token = "1796381962598187"
+content_type = "text/html"
+
+[[outputs]]
+id = "cRCxDmjHzJVtkY4IV5_Vo"
+uri = "file://scratch/component-audit-2288/edge-inventory.json"
+type = "unspecified"
+title = "Component dependency evidence inventory"
+description = "Machine-readable declarations, 18,440 evidence records, ownership, gates, maps and unresolved calls."
+logical_id = "c1a5b508-aad5-4a4d-ac07-73abf62286d0"
+content_hash = "sha256:bb35e844d42d6b5da79d547091e15a221bad546d67b105cd1d4c6f11262783c9"
+size = 13766901
+mtime_ms = 1796381503676
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/c1a5b508-aad5-4a4d-ac07-73abf62286d0/7905d623-8f4c-42f4-b115-8baba268a307"
+storage_version_token = "1796381963440338"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "qXnzoEqW5dT2sn4cldzZu"
+uri = "file://scratch/component-audit-2288/maps.json"
+type = "unspecified"
+title = "Declared and observed component maps"
+description = "Compact JSON with all 69 components, reverse dependents, transitive reachability and cycle groups."
+logical_id = "887295fe-6fec-4ccd-913f-eacc54db03b1"
+content_hash = "sha256:842bcf05ae8a27ee49c9d75f7b07b0fb1dba71b52a7254710d0651b4e963e376"
+size = 48698
+mtime_ms = 1796381503684
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/887295fe-6fec-4ccd-913f-eacc54db03b1/79d699f3-a45d-475b-ada1-5a067fb3a08f"
+storage_version_token = "1796381964040844"
+content_type = "application/octet-stream"
