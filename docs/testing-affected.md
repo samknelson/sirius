@@ -37,7 +37,7 @@ dependency relationship.
 
 The original broad inputs still select the full suite. Additional full fallbacks
 cover runner/discovery machinery, deleted paths, removed import/re-export/source
-edges, and component additions/removals/declaration edits. Old manifest definition
+edges, and component additions/removals or unsupported declaration edits. Old manifest definition
 paths are read from the merge base as well as current declarations, so moving a
 definition or removing a dependency cannot silently lose consumers. Renames are
 treated as delete + add. Module edges are compared using the TypeScript parser,
@@ -46,9 +46,32 @@ ordinary edits to exported calculations do not count as removed dependencies.
 Missing history, malformed declarations, unresolved component
 dependencies, or failed discovery **refuse planning** with exit status 2.
 
-This first implementation deliberately uses full fallback for structural
-component changes rather than attempting selective reverse-transitive
-conformance. Arbitrary runtime discovery is not proven complete: additional
+### Bounded declaration narrowing
+
+The first admitted shared family is provider-EDI conformance, identified in
+`docs/audits/test-cost/REPORT.md`. Only edits to an **existing literal**
+`dependsOnComponents` array in an optional definition module are eligible;
+the rest of that module must be byte-for-byte unchanged. The owner must be
+provider EDI itself or a declared reverse-transitive consumer in either the
+merge-base or current graph. Both complete dependency snapshots are checked
+for missing IDs and cycles. No dotted-ID ancestry is inferred.
+
+For eligible edits, supplementation retains every discovered test owned by the
+changed components and their reverse-transitive consumers in **either** graph,
+plus every discovered suite directly importing the shared provider-EDI
+conformance fixture. Filesystem/discovery readers are retained without ownership
+narrowing, including variable-path readers and imports of component discovery
+machinery. Vitest's import selection and existing reader mappings still add to
+this set; this is not a filter that can discard an import-related test.
+
+Manifests, core declarations, definition moves, other declaration fields,
+spreads/computed properties, adding/removing the dependency property, and owners
+outside this family retain full fallback. Component additions/removals, deleted
+paths, removed module edges and existing broad inputs also remain full even
+alongside an eligible edit. Unresolved old dependencies refuse planning rather
+than disappearing from the graph.
+
+Arbitrary runtime discovery is not proven complete: additional
 registry families should be admitted incrementally with concrete missed-edge
 evidence. Ordinary contained changes still use Vitest plus matching readers.
 
@@ -81,6 +104,15 @@ migrations remain the existing completion gates; this tool changes none of them.
 ## Verification scope
 
 The cheap decision checks live in `tests/tools/test-affected.test.ts`.
+Provider-EDI narrowing was additionally exercised in a disposable Git repository
+against the installed runner: committed old-edge removal plus unstaged/staged
+dependency edits selected and executed exactly six of nine synthetic suites.
+Old/current transitive consumers, an independently owned shared contract and
+an unbounded discovery reader were retained; unrelated calculation suites and a
+dotted-name sibling were excluded. Other-field/manifest edits selected the full
+suite, and a corrected current declaration with an unresolved base dependency
+refused planning with status 2. This probe used no application resources.
+
 The implementation was also exercised against the installed Vitest in a
 disposable Git repository: clean and invalid bases; unstaged source edits;
 staged/untracked suites with spaces in paths; prose and source readers;

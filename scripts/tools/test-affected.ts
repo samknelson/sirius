@@ -53,7 +53,7 @@ async function main() {
       limits: [
         "Resource annotations are evidence, not a safety certification; no opt-ins are enabled by this tool.",
         "Filesystem coverage is bounded to known reader families, not arbitrary runtime file reads.",
-        "Component declaration changes use the full fallback; reverse-transitive conformance is not yet narrowed.",
+        "Only literal dependency-list edits in the provider-EDI consumer family are narrowed using base/current reverse dependencies; other declaration edits remain full.",
         "Skipped cached failures are outside this change's graph, not a green full-suite baseline.",
         "Full-suite escape hatch: npm test (review disposable resources before running).",
       ],

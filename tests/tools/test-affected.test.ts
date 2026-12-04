@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { dependencySpecifiers, supplementSelection, type Changes } from "../../scripts/tools/test-affected-selection";
+import { dependencySpecifiers, supplementSelection, type Changes, type ComponentSnapshot } from "../../scripts/tools/test-affected-selection";
 import { describeResourceEvidence, type Evidence } from "../../scripts/tools/test-affected-resources";
 
 const changes = (paths: string[], extra: Partial<Changes> = {}): Changes => ({
@@ -111,5 +111,109 @@ describe("affected-test filesystem and discovery supplementation", () => {
       expect(result.fullReasons).toEqual([]);
       expect(result.reasons.size).toBe(0);
     }
+  });
+});
+
+describe("affected-test provider-EDI declaration contracts", () => {
+  const definition = (id: string, dependencies: string[]) =>
+    `export const component = { id: "${id}", dependsOnComponents: ${JSON.stringify(dependencies)}, name: "Example" };`;
+  const snapshot = (edges: Record<string, string[]>): ComponentSnapshot => ({
+    dependencies: edges,
+    definitions: Object.fromEntries(Object.entries(edges).map(([id, dependencies]) => [id, {
+      file: `components/${id}/shared/component.ts`, source: definition(id, dependencies),
+    }])),
+  });
+  const base = snapshot({
+    "trust.providers.edi": [], provider: ["trust.providers.edi"], consumer: ["provider"],
+    "old.consumer": ["provider"], unrelated: [], "provider.child": [],
+  });
+  const current = snapshot({
+    ...base.dependencies, provider: [], "old.consumer": [], consumer: ["provider"],
+  });
+  const file = "components/provider/shared/component.ts";
+  const fixtures: Record<string, string> = {
+    "components/trust.providers.edi/tests/edi/provider-edi-conformance.test.ts":
+      'import { describeProviderConformance } from "./fixtures/conformance";',
+    "components/provider/tests/conformance.test.ts":
+      'import { describeProviderConformance } from "../../trust.providers.edi/tests/edi/fixtures/conformance";',
+    "components/consumer/tests/behavior.test.ts": "calculate()",
+    "components/old.consumer/tests/behavior.test.ts": "calculate()",
+    "components/provider.child/tests/behavior.test.ts": "calculate()",
+    "components/unrelated/tests/behavior.test.ts": "calculate()",
+    "tests/components/dynamic.test.ts": "readdirSync(variablePath)",
+    "tests/components/indirect-reader.test.ts": 'import { discoverOptionalComponents as discover } from "../../scripts/optional-components"; discover()',
+    "tests/components/variable-read.test.ts": "readFileSync(variablePath)",
+    "tests/unrelated/logic.test.ts": "calculate()",
+  };
+  const input = (extra: Partial<Changes> = {}) => changes([file], {
+    declarations: [file], components: { base, current }, ...extra,
+  });
+  const select = (value = input()) => supplementSelection(value, Object.keys(fixtures), file => fixtures[file]);
+
+  it("keeps old and current reverse-transitive consumers and shared contracts without dotted ancestry", () => {
+    const result = select();
+    expect(result.fullReasons).toEqual([]);
+    expect([...result.reasons.keys()].sort()).toEqual([
+      "components/trust.providers.edi/tests/edi/provider-edi-conformance.test.ts",
+      "components/provider/tests/conformance.test.ts",
+      "components/consumer/tests/behavior.test.ts",
+      "components/old.consumer/tests/behavior.test.ts",
+      "tests/components/dynamic.test.ts",
+      "tests/components/indirect-reader.test.ts",
+      "tests/components/variable-read.test.ts",
+    ].sort());
+  });
+
+  it("includes newly declared reverse consumers as well as the old graph", () => {
+    const next = snapshot({ ...current.dependencies, unrelated: ["provider"] });
+    expect(select(input({ components: { base, current: next } })).reasons
+      .has("components/unrelated/tests/behavior.test.ts")).toBe(true);
+  });
+
+  it("retains the EDI host's entire owned suite when its own declaration changes", () => {
+    const hostFile = "components/trust.providers.edi/shared/component.ts";
+    const next = snapshot({ ...base.dependencies, "trust.providers.edi": ["unrelated"] });
+    const result = select(input({
+      paths: [hostFile], declarations: [hostFile], components: { base, current: next },
+    }));
+    expect(result.fullReasons).toEqual([]);
+    expect(result.reasons.has("components/consumer/tests/behavior.test.ts")).toBe(true);
+    expect(result.reasons.has("components/unrelated/tests/behavior.test.ts")).toBe(false);
+  });
+
+  it.each(["name", "spread", "computed", "missing", "manifest", "core", "outside", "moved"])(
+    "keeps unsupported declaration changes broad: %s", kind => {
+      const next = snapshot(current.dependencies);
+      let changed = file;
+      const declaration = next.definitions.provider;
+      if (kind === "name") declaration.source = declaration.source.replace('"Example"', '"Changed"');
+      if (kind === "spread") declaration.source = declaration.source.replace('id:', '...extra, id:');
+      if (kind === "computed") declaration.source = declaration.source.replace('name:', '["name"]:');
+      if (kind === "missing") declaration.source = declaration.source.replace('dependsOnComponents: [], ', '');
+      if (kind === "manifest") changed = "components/provider/component.json";
+      if (kind === "core") changed = "shared/components.ts";
+      if (kind === "outside") changed = "components/unrelated/shared/component.ts";
+      if (kind === "moved") declaration.file = "components/provider/new.ts";
+      const result = select(input({
+        paths: [changed], declarations: [changed], components: { base, current: next },
+      }));
+      expect(result.fullReasons.length).toBeGreaterThan(0);
+    },
+  );
+
+  it("never suppresses full fallback for additions, removals, old import edges or broad inputs", () => {
+    for (const extra of [
+      { componentChanges: ["added another"] }, { componentChanges: ["removed another"] },
+      { removed: ["old.ts"] }, { removedEdges: [file] }, { paths: [file, "shared/schema.ts"] },
+    ]) expect(select(input(extra)).fullReasons.length).toBeGreaterThan(0);
+    const next = snapshot({ ...current.dependencies, added: [] });
+    expect(select(input({ components: { base, current: next } })).fullReasons.length).toBeGreaterThan(0);
+  });
+
+  it("refuses unresolved old dependencies and cycles even when current discovery succeeds", () => {
+    for (const edges of [
+      { ...base.dependencies, provider: ["gone"] },
+      { ...base.dependencies, provider: ["consumer"] },
+    ]) expect(() => select(input({ components: { base: snapshot(edges), current } }))).toThrow(/Unresolved|Cyclic/);
   });
 });

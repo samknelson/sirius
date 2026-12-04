@@ -105,8 +105,8 @@ function stringArray(expression: ts.Expression | undefined, where: string): stri
  * The module must export `const component = { id: "...", ... }`; a list export
  * (`components`) is rejected because a directory holds exactly one component.
  */
-function readDefinition(path: string): { id: string } & DeclaredComponent {
-  const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+export function readDefinition(path: string, text = readFileSync(path, "utf8")): { id: string } & DeclaredComponent {
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const found: ts.ObjectLiteralExpression[] = [];
   for (const statement of source.statements) {
     if (!ts.isVariableStatement(statement) ||
@@ -179,9 +179,9 @@ function declaredSchemaPath(object: ts.ObjectLiteralExpression): string | undefi
 }
 
 /** Core component IDs mapped to their single dependency list and declared tables. */
-function coreComponentDeclarations(root: string): Map<string, DeclaredComponent> {
+export function coreComponentDeclarations(root: string, text = readFileSync(resolve(root, "shared/components.ts"), "utf8")): Map<string, DeclaredComponent> {
   const path = resolve(root, "shared/components.ts");
-  const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const ids = new Map<string, DeclaredComponent>();
   const visit = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "componentRegistry" &&
