@@ -190,6 +190,15 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     workspace on merge: name the workspace actually verified, deliver the
     complete review report in the final response plus an attachment, and
     never claim a main-workspace copy exists without reading it there.
+    **Long reports needed later MUST remain in the main workspace's
+    `scratch/`.** Write the report there as work proceeds, not only at the
+    end. Do not keep its only copy in `/tmp`, a subagent/task workspace,
+    chat, or the Library. For isolated work, explicitly transfer the full
+    report and supporting inventories into the main workspace's `scratch/`
+    and read them back there before reporting delivery. If that transfer
+    cannot be verified, report delivery as incomplete; metadata or an
+    attachment alone is not a retained working copy. Do not clear or replace
+    earlier reports when writing a new review.
 -   **Maintained documentation and assets**: deliberately retained documentation
     belongs in `docs/`; application assets belong in the source locations
     above. These are maintained inputs, not disposable output.

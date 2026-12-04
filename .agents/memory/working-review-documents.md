@@ -1,10 +1,10 @@
 ---
 name: Working review documents
-description: Owner's retention and Git-exclusion requirements for cleanup review reports.
+description: Why long-report delivery requires a verified main-workspace scratch copy.
 ---
 
-The owner treats the cross-site cleanup review as a personal working document for deciding code changes, not finished-product documentation. Keep its contents out of Git, including tracked backups or encoded copies. Use a visible, ignored working directory rather than relying on hidden directories.
+The owner relies on long reports as working inputs for later decisions. Their retention requirements are in `replit.md` under **Retained working documents**, including the required main-workspace copy.
 
-**Why:** A completed isolated task delivered attachment metadata without a readable report in the main workspace; the owner could not retrieve the original. Renaming the ignored directory does not solve cross-workspace delivery.
+**Why:** This failure recurred: an isolated dependency audit published Library metadata, but its ignored report and evidence inventory were absent from the main workspace. The later review could not read the report. The owner explicitly repeated that long reports must be written into `scratch/` and kept there. Saving to isolated scratch did not satisfy that requirement.
 
-**How to apply:** Deliver the complete report in the task's final response as well as its ignored working file and attachment. Explicitly distinguish the execution workspace from the main workspace; never claim ignored files were merged without verifying them there.
+**How to apply:** Treat report transfer and read-back in the main workspace as a delivery requirement, not an optional follow-up after an isolated task finishes. Follow the retention rules in `replit.md`; do not mistake a Library entry or merge of attachment metadata for transfer of the file contents.
