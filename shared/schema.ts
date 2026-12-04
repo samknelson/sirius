@@ -397,6 +397,64 @@ export const workerNotDuplicate = pgTable("worker_not_duplicate", {
   check("worker_not_duplicate_ordered_check", sql`${table.workerAId} < ${table.workerBId}`),
 ]);
 
+/**
+ * Names a contact is known by besides its legal name (duplicate-workers v2,
+ * section 4). The legal name stays on `contacts` (given/middle/family); the
+ * `legal` kind exists only so this table can later be swapped for a fuller
+ * name model without a reshape. `alias` rows come from uploads whose SSN
+ * matched but whose name differed (scenario D); `preferred` is at most one
+ * name the worker goes by. `employer_id` names the employer that reported
+ * the name. Alias tokens feed the duplicate-worker name index, so every
+ * write here refreshes the index in the same transaction
+ * (server/storage/contact-names.ts).
+ *
+ * No unique index on purpose: the storage dedupes by normalized name, and a
+ * worker merge repoints rows freely (two identical aliases after a merge
+ * are harmless).
+ */
+export const contactNames = pgTable("contact_names", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  contactId: varchar("contact_id").notNull().references(() => contacts.id, { onDelete: 'cascade' }),
+  given: text("given"),
+  middle: text("middle"),
+  family: text("family"),
+  kind: varchar("kind").notNull(),
+  source: varchar("source"),
+  employerId: varchar("employer_id").references(() => employers.id, { onDelete: 'set null' }),
+  firstSeen: timestamp("first_seen").default(sql`now()`).notNull(),
+  lastSeen: timestamp("last_seen").default(sql`now()`).notNull(),
+}, (table) => [
+  index("contact_names_contact_id_idx").on(table.contactId),
+]);
+
+export type ContactName = typeof contactNames.$inferSelect;
+
+/**
+ * Every change of a worker's ACTUAL SSN (`workers.ssn`), written in the same
+ * transaction as the change. `old_ssn`/`new_ssn` are full SSNs: staff-only,
+ * never logged. `checked_by/at` record a staff spot-check of a documented
+ * change (Recent SSN changes).
+ */
+export const workerSsnHistory = pgTable("worker_ssn_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workerId: varchar("worker_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
+  oldSsn: text("old_ssn"),
+  newSsn: text("new_ssn"),
+  changedBy: varchar("changed_by").references(() => users.id, { onDelete: 'set null' }),
+  changedAt: timestamp("changed_at").default(sql`now()`).notNull(),
+  employerId: varchar("employer_id").references(() => employers.id, { onDelete: 'set null' }),
+  documentFileId: varchar("document_file_id").references(() => entityFiles.id, { onDelete: 'set null' }),
+  reason: varchar("reason").notNull(),
+  note: text("note"),
+  checkedBy: varchar("checked_by").references(() => users.id, { onDelete: 'set null' }),
+  checkedAt: timestamp("checked_at"),
+}, (table) => [
+  index("worker_ssn_history_worker_idx").on(table.workerId, table.changedAt),
+  index("worker_ssn_history_changed_at_idx").on(table.changedAt),
+]);
+
+export type WorkerSsnHistory = typeof workerSsnHistory.$inferSelect;
+
 export type WorkerNotDuplicate = typeof workerNotDuplicate.$inferSelect;
 
 /**
@@ -915,6 +973,13 @@ export const workerIds = pgTable("worker_ids", {
   workerId: varchar("worker_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
   typeId: varchar("type_id").notNull().references(() => optionsWorkerIdType.id, { onDelete: 'cascade' }),
   value: text("value").notNull(),
+  /**
+   * Facts about a SYSTEM id type row (shared/worker-identity.ts
+   * SystemWorkerIdData: alternate-tax-ID subtype, reporting employer/upload
+   * row, when and why it was recorded). Ids and dates only; null on
+   * ordinary ids.
+   */
+  data: jsonb("data"),
 }, (table) => ({
   uniqueTypeValue: unique().on(table.typeId, table.value),
 }));
@@ -1194,32 +1259,38 @@ export const wizardEmployerMonthly = pgTable("wizard_employer_monthly", {
 ]);
 
 /**
- * Upload rows held for fund review (duplicate-worker spec, Parts D3/E): an
- * employer row that matches a worker the employer does not report is kept
- * out of the upload's hours and charges and waits here. `payload` is the
- * uploaded row; `candidates` holds the matched worker ids and levels only.
- * At most one OPEN item per (wizard, row).
+ * Worker Identity Review (duplicate-workers v2, section 6): one decision per
+ * flagged upload row for staff to confirm or change. Nothing here holds
+ * hours: the row posted under `provisional` (or, in stop_and_resolve, the
+ * upload waits — `employer_waiting`). `payload` is the uploaded row (full
+ * SSN, name, DOB: staff-only, never logged). `scenario` is A/B/C/D, or
+ * `new_worker` for a possible duplicate that is none of the four.
+ * At most one OPEN item per (wizard, row). Replaces worker_match_review.
  */
-export const workerMatchReview = pgTable("worker_match_review", {
+export const workerIdentityReview = pgTable("worker_identity_review", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  wizardId: varchar("wizard_id").notNull().references(() => wizards.id, { onDelete: 'cascade' }),
-  rowIndex: integer("row_index").notNull(),
+  scenario: varchar("scenario").notNull(),
+  wizardId: varchar("wizard_id").references(() => wizards.id, { onDelete: 'cascade' }),
+  rowIndex: integer("row_index"),
   employerId: varchar("employer_id").references(() => employers.id, { onDelete: 'set null' }),
+  workerId: varchar("worker_id").references(() => workers.id, { onDelete: 'set null' }),
   payload: jsonb("payload").notNull(),
-  candidates: jsonb("candidates").notNull(),
+  provisional: jsonb("provisional").notNull(),
   status: varchar("status").notNull().default("open"),
-  decision: varchar("decision"),
+  employerWaiting: boolean("employer_waiting").notNull().default(false),
   resolvedBy: varchar("resolved_by").references(() => users.id, { onDelete: 'set null' }),
   resolvedAt: timestamp("resolved_at"),
+  note: text("note"),
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 }, (table) => [
-  uniqueIndex("worker_match_review_open_row_uniq")
+  uniqueIndex("worker_identity_review_open_row_uniq")
     .on(table.wizardId, table.rowIndex)
     .where(sql`(status)::text = 'open'::text`),
-  index("worker_match_review_status_created_idx").on(table.status, table.createdAt),
+  index("worker_identity_review_status_created_idx").on(table.status, table.createdAt),
+  index("worker_identity_review_worker_idx").on(table.workerId),
 ]);
 
-export type WorkerMatchReview = typeof workerMatchReview.$inferSelect;
+export type WorkerIdentityReview = typeof workerIdentityReview.$inferSelect;
 
 export const wizardFeedMappings = pgTable("wizard_feed_mappings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

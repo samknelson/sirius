@@ -25,7 +25,9 @@ import {
   type WorkerMatchConfig,
   type WorkerMatchScore,
 } from "../services/worker-match";
-import { getCommonNameTokens, lockWorkerMatchIdentity, refreshWorkerMatchIndex } from "./workers/match-index";
+import { getCommonNameTokens, loadWorkerMatchExtras, lockWorkerMatchIdentity, refreshWorkerMatchIndex } from "./workers/match-index";
+import { SYSTEM_WORKER_ID_TYPES } from "@shared/worker-identity";
+import { insertWorkerSsnHistory } from "./workers/ssn-identity";
 import { affectedWorkerBenefitRoleHistoryWorkers, enqueueWorkerBenefitRoleHistoryInvalidations } from "./trust/worker-benefit-role-history-invalidation";
 
 
@@ -367,7 +369,12 @@ export interface WorkerStorage {
   updateWorkerContactEmail(workerId: string, email: string): Promise<Worker | undefined>;
   updateWorkerContactBirthDate(workerId: string, birthDate: string | null): Promise<Worker | undefined>;
   updateWorkerContactGender(workerId: string, gender: string | null, genderNota: string | null): Promise<Worker | undefined>;
-  updateWorkerSSN(workerId: string, ssn: string, options?: { allowSsaRuleInvalid?: boolean }): Promise<Worker | undefined>;
+  updateWorkerSSN(workerId: string, ssn: string, options?: {
+    allowSsaRuleInvalid?: boolean;
+    /** SSN history reason (default "edited"; uploads pass "upload"). */
+    reason?: "edited" | "upload";
+    employerId?: string | null;
+  }): Promise<Worker | undefined>;
   updateWorkerBargainingUnit(workerId: string, bargainingUnitId: string | null): Promise<Worker | undefined>;
   deleteWorker(id: string): Promise<boolean>;
   updateWorkerBargainingUnit(workerId: string, bargainingUnitId: string | null): Promise<Worker | undefined>;
@@ -1456,7 +1463,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       // own; a candidate sharing only those is still found through the DOB
       // block when the date of birth matches.
       const tokens = indexableNameTokens(incoming.tokens, config).filter((t) => !common.has(t));
-      if (!incoming.birthDate && ssnKeys.length === 0 && tokens.length === 0) return [];
+      if (!incoming.birthDate && ssnKeys.length === 0 && tokens.length === 0 && !incoming.ssnDigits) return [];
 
       const blocks: SQL[] = [];
       if (incoming.birthDate) {
@@ -1470,6 +1477,14 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       if (tokens.length) {
         blocks.push(sql`SELECT worker_id, 1 AS weight FROM worker_name_tokens
           WHERE token IN (${sql.join(tokens.map((t) => sql`${t}`), sql`, `)})`);
+      }
+      // v2 section 7: an exact hit on a system id value (Reported SSN
+      // (unconfirmed), Incorrectly reported SSN, Previous SSN, Alternate tax
+      // ID) counts like an SSN match. Values are stored as nine digits.
+      if (incoming.ssnDigits) {
+        blocks.push(sql`SELECT worker_id, 4 AS weight FROM worker_ids
+          WHERE value = ${incoming.ssnDigits}
+            AND type_id IN (${sql.join(SYSTEM_WORKER_ID_TYPES.map((t) => sql`${t.id}`), sql`, `)})`);
       }
       const selfId = row.workerId ?? null;
       if (options.pairScan && !selfId) {
@@ -1508,10 +1523,13 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         birth_date: string | null;
       }>;
 
+      const extras = await loadWorkerMatchExtras(rows.map((r) => r.id));
       const scored: WorkerMatchCandidate[] = [];
       for (const r of rows) {
+        const extra = extras.get(r.id);
         const existing = normalizeIdentity(
-          { given: r.given, middle: r.middle, family: r.family, ssn: r.ssn, birthDate: r.birth_date },
+          { given: r.given, middle: r.middle, family: r.family, ssn: r.ssn, birthDate: r.birth_date,
+            aliases: extra?.aliases, altSsns: extra?.altSsns },
           { today: options.today, config },
         );
         const score = scoreWorkerMatch(incoming, existing, config);
@@ -1846,18 +1864,28 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       return stripWorkerData(currentWorker);
     },
 
-    async updateWorkerSSN(workerId: string, ssn: string, options?: { allowSsaRuleInvalid?: boolean }): Promise<Worker | undefined> {
+    async updateWorkerSSN(workerId: string, ssn: string, options?: { allowSsaRuleInvalid?: boolean; reason?: "edited" | "upload"; employerId?: string | null }): Promise<Worker | undefined> {
       const validated = await ssnValidate.validateOrThrow({ ssn, workerId, allowSsaRuleInvalid: options?.allowSsaRuleInvalid });
       
       // The SSN and its duplicate-match keys commit together.
       const updatedWorker = await runInTransaction(async () => {
         await lockWorkerMatchIdentity([workerId]);
+        const [before] = await getClient().select({ ssn: workers.ssn }).from(workers).where(eq(workers.id, workerId));
         const [row] = await getClient()
           .update(workers)
           .set({ ssn: validated.ssn })
           .where(eq(workers.id, workerId))
           .returning();
-        if (row) await refreshWorkerMatchIndex([row.id]);
+        if (row) {
+          // Every actual-SSN change is recorded with the change (v2 §7).
+          if ((before?.ssn ?? null) !== (row.ssn ?? null)) {
+            await insertWorkerSsnHistory({
+              workerId, oldSsn: before?.ssn ?? null, newSsn: row.ssn,
+              reason: options?.reason ?? "edited", employerId: options?.employerId ?? null,
+            });
+          }
+          await refreshWorkerMatchIndex([row.id]);
+        }
         return row;
       });
       

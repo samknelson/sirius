@@ -1,6 +1,8 @@
-import { asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
+  contactNames,
   contacts,
+  workerIds,
   workerMatchIndexState,
   workerNameTokens,
   workerSsnKeys,
@@ -8,10 +10,13 @@ import {
 } from "@shared/schema";
 import {
   WORKER_MATCH_CONFIG,
+  identityIndexTokens,
   indexableNameTokens,
   normalizeIdentity,
   ssnBlockingKeys,
+  type NameInput,
 } from "../../services/worker-match";
+import { SYSTEM_WORKER_ID_TYPES, systemWorkerIdTypeById, type AltSsnKind } from "@shared/worker-identity";
 import { getClient, runInTransaction } from "../transaction-context";
 
 /**
@@ -19,7 +24,8 @@ import { getClient, runInTransaction } from "../transaction-context";
  * (`worker_ssn_keys`, `worker_name_tokens`, `worker_match_index_state`).
  *
  * The rule: every storage write that changes a worker's SSN, its contact's
- * given/middle/family name, or which contact a worker points at, calls one
+ * given/middle/family name, its contact's alias names (contact_names), or
+ * which contact a worker points at, calls one
  * of the two refresh functions below INSIDE the same transaction as the
  * source write, so the change and its index rows commit or roll back
  * together. (Date of birth is not indexed here: the DOB candidate block
@@ -80,6 +86,46 @@ export async function lockWorkerMatchIdentity(
   await client.execute(sql`SELECT id FROM workers WHERE id IN (${idList}) ORDER BY id FOR UPDATE`);
 }
 
+/** What the match library needs beyond the legal identity of a worker. */
+export interface WorkerMatchExtras {
+  aliases: NameInput[];
+  altSsns: Array<{ kind: AltSsnKind; value: string }>;
+}
+
+const SYSTEM_ID_TYPE_IDS = SYSTEM_WORKER_ID_TYPES.map((t) => t.id);
+
+/**
+ * Alias names (every contact_names row: aliases and preferred names — the
+ * legal name is on the contact) and system id values of the given workers.
+ * Workers with neither are absent from the map.
+ */
+export async function loadWorkerMatchExtras(workerIdList: readonly string[]): Promise<Map<string, WorkerMatchExtras>> {
+  const ids = Array.from(new Set(workerIdList.filter(Boolean)));
+  const out = new Map<string, WorkerMatchExtras>();
+  if (ids.length === 0) return out;
+  const client = getClient();
+  const entry = (id: string) => {
+    let e = out.get(id);
+    if (!e) { e = { aliases: [], altSsns: [] }; out.set(id, e); }
+    return e;
+  };
+  const names = await client
+    .select({ workerId: workers.id, given: contactNames.given, middle: contactNames.middle, family: contactNames.family })
+    .from(workers)
+    .innerJoin(contactNames, eq(contactNames.contactId, workers.contactId))
+    .where(inArray(workers.id, ids));
+  for (const n of names) entry(n.workerId).aliases.push({ given: n.given, middle: n.middle, family: n.family });
+  const alts = await client
+    .select({ workerId: workerIds.workerId, typeId: workerIds.typeId, value: workerIds.value })
+    .from(workerIds)
+    .where(and(inArray(workerIds.workerId, ids), inArray(workerIds.typeId, SYSTEM_ID_TYPE_IDS)));
+  for (const a of alts) {
+    const type = systemWorkerIdTypeById(a.typeId);
+    if (type) entry(a.workerId).altSsns.push({ kind: type.kind, value: a.value });
+  }
+  return out;
+}
+
 /** Rewrite the side-table rows of the given workers from their current data. */
 export async function refreshWorkerMatchIndex(workerIds: readonly string[]): Promise<void> {
   const ids = Array.from(new Set(workerIds.filter(Boolean)));
@@ -103,13 +149,14 @@ export async function refreshWorkerMatchIndex(workerIds: readonly string[]): Pro
     await client.delete(workerSsnKeys).where(inArray(workerSsnKeys.workerId, ids));
     await client.delete(workerNameTokens).where(inArray(workerNameTokens.workerId, ids));
     if (rows.length === 0) return;
+    const extras = await loadWorkerMatchExtras(rows.map((r) => r.id));
 
     const keyRows: Array<{ workerId: string; key: string }> = [];
     const tokenRows: Array<{ workerId: string; token: string }> = [];
     for (const row of rows) {
-      const identity = normalizeIdentity(row);
+      const identity = normalizeIdentity({ ...row, aliases: extras.get(row.id)?.aliases });
       for (const key of ssnBlockingKeys(identity.ssn)) keyRows.push({ workerId: row.id, key });
-      for (const token of indexableNameTokens(identity.tokens)) tokenRows.push({ workerId: row.id, token });
+      for (const token of indexableNameTokens(identityIndexTokens(identity))) tokenRows.push({ workerId: row.id, token });
     }
     // Rows were just deleted under the worker lock, so conflicts cannot
     // occur; DO NOTHING only guards against an aborted caller transaction.

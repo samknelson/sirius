@@ -9,8 +9,14 @@
  */
 export { WORKER_MATCH_CONFIG, type WorkerMatchConfig } from "./config";
 export {
+  identityIndexTokens,
   indexableNameTokens,
+  isPlaceholderSsn,
   nameTokens,
+  normalizeName,
+  ssnLookupDigits,
+  type NameInput,
+  type NormalizedName,
   normalizeBirthDate,
   normalizeIdentity,
   normalizeSsn,
@@ -33,6 +39,7 @@ export {
 } from "./levels";
 export {
   MATCH_LEVEL_ORDER,
+  bestNameLevel,
   classifyMatch,
   compareMatchScores,
   orderedWorkerPair,
@@ -41,3 +48,16 @@ export {
   type WorkerMatchReasons,
   type WorkerMatchScore,
 } from "./score";
+
+export {
+  SCENARIO_REVIEW_REASONS,
+  SCENARIO_STOP_MESSAGES,
+  classifyUploadRowScenario,
+  systemIdKindName,
+  type ClassifyScenarioInput,
+  type ProvisionalDecision,
+  type ScenarioCandidate,
+  type ScenarioKind,
+  type ScenarioOverride,
+  type ScenarioResult,
+} from "./scenario";

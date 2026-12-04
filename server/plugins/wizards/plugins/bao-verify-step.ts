@@ -11,7 +11,7 @@ import {
   outstandingRows,
   readDecisions,
   readScan,
-  verifyBlockingEnabled,
+  verifyBlockingEnabledFresh,
   verifyProcessBlocker,
   type StoredDecision,
   type VerifyDecision,
@@ -29,7 +29,7 @@ import {
   ssnBlockingKeys,
   type NormalizedIdentity,
 } from "../../../services/worker-match";
-import type { WorkerMatchReviewCandidate } from "../../../storage/workers/match-review";
+import { reviewItemCandidates, type IdentityReviewCandidate } from "../../../storage/workers/identity-review";
 import { checkAccessInline } from "../../../services/access-policy-evaluator";
 import { getEffectiveUser } from "../../../modules/masquerade";
 
@@ -43,7 +43,7 @@ import { getEffectiveUser } from "../../../modules/masquerade";
  * another worker's name, SSN or date of birth, because the employer who owns
  * the upload can read the wizard's data.
  *
- * With blocking on (WORKER_MATCH_UPLOAD_BLOCKING_ENABLED), a row matching a
+ * With blocking on (workerMatch.uploadMode = stop_and_resolve), a row matching a
  * worker this employer does not report is held for fund review, every match
  * needs a decision and Process refuses until they are made. With it off,
  * matches are warnings and unreviewed rows are processed as before.
@@ -124,7 +124,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
     run: async (ctx: WizardStepContext) => {
       const { mappedRows, wizard } = await engine.loadMappedRows(ctx.wizardId);
       const employerId = wizard.entityId ?? null;
-      const blocking = verifyBlockingEnabled();
+      const blocking = await verifyBlockingEnabledFresh();
       const prior = (wizard.data as any) || {};
       const priorScan = readScan(prior);
       const priorDecisions = readDecisions(prior);
@@ -148,7 +148,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       const existingBySsn = await ctx.storage.workers.getWorkersBySSNs(
         parsed.map((p) => p.padded).filter((s): s is string => !!s));
       const ssnWorkerIds = [...new Set([...existingBySsn.values()].map((w) => w.id))];
-      const ssnIdentities = await ctx.storage.workerMatchReview.loadWorkerIdentities(ssnWorkerIds);
+      const ssnIdentities = await ctx.storage.workerIdentityReview.loadWorkerIdentities(ssnWorkerIds);
 
       // Per-row matches (database and in-file), before employer visibility.
       const dbMatches = new Map<number, VerifyMatch[]>();
@@ -184,10 +184,18 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             { given: p.firstName, family: p.lastName, ssn: p.padded, birthDate: p.dateOfBirth },
             { scope: "all" },
           );
+          // An exact hit on a worker's Previous / Incorrectly reported SSN or
+          // Alternate Tax ID scores `same_worker` (v2: attach automatically).
+          // Processing still resolves rows by actual SSN only, so until the v2
+          // Verify step attaches them, surface the hit as a Strong match:
+          // otherwise the row would silently create a second worker.
           found = candidates
-            .filter((c) => c.score.level === "strong" || c.score.level === "medium")
-            .map((c) => ({ workerId: c.workerId, level: c.score.level as VerifyLevel, name: c.score.name,
-              ssn: c.score.ssn, dob: c.score.dob, reportedByEmployer: false, reasons: c.score.reasons.employer }));
+            .filter((c) => c.score.level === "strong" || c.score.level === "medium"
+              || (c.score.level === "same_worker" && c.score.ssnSource !== "actual"))
+            .map((c) => ({ workerId: c.workerId,
+              level: (c.score.level === "same_worker" ? "strong" : c.score.level) as VerifyLevel,
+              name: c.score.name, ssn: c.score.ssn, dob: c.score.dob, reportedByEmployer: false,
+              reasons: c.score.reasons.employer }));
           cache.set(cacheKey, found);
         }
         if (found.length) dbMatches.set(p.rowIndex, found.map((m) => ({ ...m })));
@@ -236,7 +244,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       // Which matched workers this employer reports (has ever posted hours for).
       const matchedIds = [...new Set([...dbMatches.values()].flat().map((m) => m.workerId!))];
       const reported = employerId
-        ? await ctx.storage.workerMatchReview.workersReportedByEmployer(employerId, matchedIds)
+        ? await ctx.storage.workerIdentityReview.workersReportedByEmployer(employerId, matchedIds)
         : new Set<string>();
 
       const rows: VerifyRow[] = [];
@@ -276,16 +284,16 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             // Already decided by staff: the resolved review item stands.
             row.reviewItemId = priorRow.reviewItemId;
           } else {
-            const candidates: WorkerMatchReviewCandidate[] = db.map((m) => ({ workerId: m.workerId!, level: m.level,
+            const candidates: IdentityReviewCandidate[] = db.map((m) => ({ workerId: m.workerId!, level: m.level,
               name: m.name, ssn: m.ssn, dob: m.dob }));
-            row.reviewItemId = await ctx.storage.workerMatchReview.holdUploadRow({
+            row.reviewItemId = await ctx.storage.workerIdentityReview.holdUploadRow({
               wizardId: ctx.wizardId, rowIndex: p.rowIndex, employerId, payload: p.raw, candidates });
             heldRowIndexes.push(p.rowIndex);
           }
         }
         rows.push(row);
       }
-      await ctx.storage.workerMatchReview.withdrawStaleForWizard(ctx.wizardId, heldRowIndexes);
+      await ctx.storage.workerIdentityReview.withdrawStaleForWizard(ctx.wizardId, heldRowIndexes);
 
       const scan: VerifyScan = {
         version: VERIFY_SCAN_VERSION,
@@ -301,19 +309,19 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
     getData: async (ctx: WizardStepContext) => {
       const data = (ctx.wizard.data as any) || {};
       const staff = await isStaff(ctx);
-      const blocking = verifyBlockingEnabled();
+      const blocking = await verifyBlockingEnabledFresh();
       const scan = readScan(data);
-      const base = { viewer: staff ? "staff" : "employer", blocking, processBlocker: verifyProcessBlocker(data) ?? null };
+      const base = { viewer: staff ? "staff" : "employer", blocking, processBlocker: verifyProcessBlocker(data, blocking) ?? null };
       if (!scan) return { ...base, scan: null, outdated: !!data.verifyNewWorkers };
       const decisions = readDecisions(data);
 
       // Staff: held rows' candidates come from their review items.
-      const heldCandidates = new Map<number, WorkerMatchReviewCandidate[]>();
+      const heldCandidates = new Map<number, IdentityReviewCandidate[]>();
       if (staff) {
         for (const row of scan.rows) {
           if (!row.held || !row.reviewItemId) continue;
-          const item = await ctx.storage.workerMatchReview.getById(row.reviewItemId);
-          if (item) heldCandidates.set(row.rowIndex, (item.candidates as WorkerMatchReviewCandidate[]) ?? []);
+          const item = await ctx.storage.workerIdentityReview.getById(row.reviewItemId);
+          if (item) heldCandidates.set(row.rowIndex, reviewItemCandidates(item));
         }
       }
       // Identities: every matched worker for staff; reported ones only for employers.
@@ -322,7 +330,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         for (const m of row.matches) if (m.workerId && (staff || m.reportedByEmployer)) wanted.add(m.workerId);
         for (const c of heldCandidates.get(row.rowIndex) ?? []) wanted.add(c.workerId);
       }
-      const identities = await ctx.storage.workerMatchReview.loadWorkerIdentities([...wanted]);
+      const identities = await ctx.storage.workerIdentityReview.loadWorkerIdentities([...wanted]);
       const last4 = (ssn: string | null) => {
         const d = (ssn || "").replace(/\D/g, "");
         return d.length >= 4 ? d.slice(-4) : null;
@@ -392,7 +400,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       const scan = readScan(data);
       if (!scan) throw new Error("Run Verify Workers before submitting decisions");
       const staff = await isStaff(ctx);
-      const blocking = verifyBlockingEnabled();
+      const blocking = await verifyBlockingEnabledFresh();
       const userId = await actorId(ctx);
       const merged: Record<string, StoredDecision> = { ...readDecisions(data) };
 
@@ -423,14 +431,14 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           if (row.kind === "known_ssn" && row.ssnWorkerId) offered.add(row.ssnWorkerId);
           for (const m of row.matches) if (m.workerId && (staff || m.reportedByEmployer)) offered.add(m.workerId);
           if (row.held && staff && row.reviewItemId) {
-            const item = await ctx.storage.workerMatchReview.getById(row.reviewItemId);
-            for (const c of (item?.candidates as WorkerMatchReviewCandidate[]) ?? []) offered.add(c.workerId);
+            const item = await ctx.storage.workerIdentityReview.getById(row.reviewItemId);
+            for (const c of reviewItemCandidates(item)) offered.add(c.workerId);
           }
           if (!workerId || !offered.has(workerId)) throw new Error("Choose one of the matched workers shown for this row");
         }
         if (row.held && row.reviewItemId) {
           // Staff deciding a held row resolves its review item.
-          await ctx.storage.workerMatchReview.resolve(row.reviewItemId, decision, userId);
+          await ctx.storage.workerIdentityReview.resolveHeldRow(row.reviewItemId, decision, userId);
         }
         merged[key] = {
           decision,

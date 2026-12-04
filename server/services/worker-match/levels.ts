@@ -1,5 +1,5 @@
 import { WORKER_MATCH_CONFIG, type WorkerMatchConfig } from "./config";
-import type { NormalizedIdentity } from "./normalize";
+import type { NormalizedName } from "./normalize";
 
 /**
  * A2–A4 — how closely one signal agrees between an incoming identity (U)
@@ -121,8 +121,8 @@ function allTokensPairClose(
 // ---------------------------------------------------------------------------
 
 export function compareNames(
-  u: NormalizedIdentity,
-  w: NormalizedIdentity,
+  u: NormalizedName,
+  w: NormalizedName,
   config: WorkerMatchConfig = WORKER_MATCH_CONFIG,
 ): NameLevel {
   if (u.tokens.length === 0 || w.tokens.length === 0) return "none";

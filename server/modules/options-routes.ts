@@ -11,6 +11,7 @@ import {
   buildOptionCreateData,
   buildOptionUpdateData,
   checkOptionDeleteGuard,
+  systemOptionRefusal,
   optionDbErrorMessage,
   optionInUseDeleteMessage,
   validateOptionTypeSpecificData,
@@ -447,6 +448,11 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
         return res.status(404).json({ message: `Unknown options type: ${type}` });
       }
       
+      const systemRefusal = systemOptionRefusal(type, id);
+      if (systemRefusal) {
+        return res.status(systemRefusal.status).json({ message: systemRefusal.message });
+      }
+
       const built = buildOptionUpdateData(config, req.body);
       if ('error' in built) {
         return res.status(400).json({ message: built.error });

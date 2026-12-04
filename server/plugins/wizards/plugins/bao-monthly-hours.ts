@@ -40,7 +40,7 @@ import {
 } from "./feed-steps";
 
 import { buildVerifyStep } from "./bao-verify-step";
-import { verifyProcessBlocker } from "../engine/types/bao-verify-workers";
+import { verifyBlockingEnabledFresh, verifyProcessBlocker } from "../engine/types/bao-verify-workers";
 
 /** Registered in the environment-variable registry; in-app overridable. */
 const S1_MIGRATED_UPLOAD_PROCESSING_ENABLED = "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED";
@@ -225,7 +225,7 @@ function buildBaoProcessStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
         "Preview is missing or out of date — run the Preview step before processing",
       );
     }
-    const blocker = migratedProcessBlocker(ctx.wizard) ?? verifyProcessBlocker(data);
+    const blocker = migratedProcessBlocker(ctx.wizard) ?? verifyProcessBlocker(data, await verifyBlockingEnabledFresh());
     if (blocker) throw new Error(blocker);
     // The monthly upload and every correction for an employer/month post to
     // the same hours rows and ledger totals: one posting at a time, covering

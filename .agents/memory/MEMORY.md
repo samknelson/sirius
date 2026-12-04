@@ -134,7 +134,6 @@
 - [Live staging range evidence](live-staging-range-evidence.md) — daily high-churn staging freezes exact ranges; cleanup authorization and checkpoint commit atomically, while final-freeze stays whole-source exact.
 - Document/billing integrity — [Lob pagination](lob-html-pagination-limits.md) cannot trust padded blocks for arbitrary multi-page HTML; [DP billing authority](dp-report-billing-authority.md) treats surviving posted charges as authoritative when reconstruction fails.
 - [Webhook replay must retry unfinished effects](webhook-replay-unfinished-effects.md) — duplicate receipt proves ingestion, not completion; replays must resume any uncommitted internal side effect.
-- Browser checks — [fixture lifecycle](browser-fixture-lifecycle.md) covers cleanup and portals; [transport](browser-verification-transport.md) covers pipe mode and signed-in fixtures.
 - [Queue existence/index coupling](queue-existence-index-coupling.md) — LIMIT 1 can regress without an active-run index; measure populated and empty probes and deploy them together.
 - [Legacy month reconciliation proof](legacy-month-reconciliation-proof.md) — crossing a loader horizon is safe only for the exact old-rule month with loader anchor + live mapping proof; overlaps always win.
 - [Appeal benefit inventory format](appeal-benefit-inventory-format.md) — for T16 appeal unmapped triage, supply a read-only staging query rather than expanding loader reports.
@@ -179,7 +178,8 @@
 - [Branch-scoped CI/deploy dirs](branch-scoped-ci-files.md) — .github/deploy are branch-owned, never main; gitignore cannot untrack their files.
 - [Generated API doc addressing](generated-api-doc-addressing.md) — document addresses must invert the request resolver exactly: ids beat aliases, aliases can be ambiguous; keep the pair in one leaf.
 - [Quicksearch role-as-access](quicksearch-role-as-access.md) — role lists are the access decision; framework-gated sensitive clauses, pure clause planners, and cmdk `shouldFilter={false}`.
-- Postgres — [verification targets](postgres-verification-target.md) (assert current_database before fixture writes); [sessions](postgres-sessions.md) (init before handoff; idle polling never renews).
+- Postgres — [verification targets](postgres-verification-target.md) (assert current_database first); [sessions](postgres-sessions.md) (init before handoff).
+- Browser checks — [fixture lifecycle](browser-fixture-lifecycle.md) covers cleanup and portals; [transport](browser-verification-transport.md) covers pipe mode and signed-in fixtures.
 - [Scheduled sync failures](scheduled-sync-failure-policy.md) — continue daily loaders but retain FAIL; never interpret continuation as permission to relax reject rules.
 - Carrier rules — [termination scope](carrier-termination-authority.md); [Carelon subscriber requirement](carelon-subscriber-coverage.md) forbids dependent-only coverage; self records may carry dead relation refs.
 - [Shared email footer activation](shared-email-footer-boundary.md) — confirm Fund link destinations before activation; software verification uses fictional content and does not authorize live defaults.
@@ -192,7 +192,7 @@
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
 - [S1 category routing](s1-category-routing.md) — separate S2 accounts per S1 category, imported COBRA/DP history counting, and native DP skipping S1-billed months.
 - Editor/layout — [ContentEditable selection](contenteditable-object-selection.md), [linked images](linked-image-contenteditable-move.md), [width probes](nav-measurement-scrollwidth.md), [flex auto margins](flex-toolbar-width-measurement.md).
-- [Duplicate-worker matching](worker-match-index.md) — index refresh in source tx; nightly pairs are never deleted/reopened; S1 deletions are unstamped; side tables need merge rules.
+- [Duplicate-worker matching](worker-match-index.md) — index refresh in source tx; nightly pairs are history; system SSN id types must keep upstream ids; side tables need merge rules.
 - Worker merges — [catalog](worker-merge-catalog.md) (every FK rule; ledger never moves), [S1 follow](s1-merge-follow.md), [upload-row hours move](upload-hours-move.md) (refuse ambiguous attribution).
 - [BAO stale employment](bao-stale-employment-authority.md) — twelve full intervening work months, then historical day-one termination; authoritative history, not a display lookback.
 - [Upload verify-step privacy](upload-verify-privacy.md) — upload wizard data is employer-readable and client-patchable; identity decisions are server-owned.

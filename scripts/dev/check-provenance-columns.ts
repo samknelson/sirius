@@ -143,6 +143,15 @@ const ALLOWLIST: Record<string, string> = {
   // table's unique (worker_id, industry_id, date) made the same tie-break
   // unreachable. See the inventory's KEEP table.
   "worker_wsh.created_at": "KEEP — tie-break ordering key for same-date work statuses",
+  // SSN change history. Each row IS one change: when and by whom the actual
+  // SSN changed is the happening, read by the "Recent SSN changes" 90-day
+  // window and the spot-check list. It moves with a worker merge, which
+  // record history (keyed to the row) would not follow.
+  "worker_ssn_history.changed_at": "KEEP — SSN change event time, read by the recent-changes window",
+  "worker_ssn_history.changed_by": "KEEP — who made the SSN change (the event's actor), shown on spot-checks",
+  // Worker Identity Review: when an item opened orders the queue and is its
+  // "days open"; items copied from the retired v1 queue keep their opening time.
+  "worker_identity_review.created_at": "KEEP — review queue order and days open",
   "worker_msh.created_at":
     "KEEP — local process-table capture timestamp retained for worker status history",
   "auth_identities.created_at":

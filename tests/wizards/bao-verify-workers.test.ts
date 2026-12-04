@@ -11,11 +11,12 @@ vi.mock("../../server/logger", () => ({
   storageLogger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("../../server/config/env-registry", async (original) => ({
-  ...await original<any>(),
-  getEnvironmentVariable: (name: string) =>
-    name === "WORKER_MATCH_UPLOAD_BLOCKING_ENABLED" ? env.blocking : undefined,
-}));
+vi.mock("../../server/services/worker-match/settings", async (original) => {
+  const real = await original<any>();
+  const current = () => ({ ...real.DEFAULT_WORKER_MATCH_SETTINGS,
+    uploadMode: env.blocking === "true" ? "stop_and_resolve" : null });
+  return { ...real, getWorkerMatchSettings: async () => current(), getWorkerMatchSettingsSync: () => current() };
+});
 vi.mock("../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: async (_req: unknown, policy: string) => ({ granted: policy === "staff" && env.staff }),
 }));
@@ -48,17 +49,18 @@ function makeStorage() {
           reasons: { employer: ["Same name and date of birth"], staff: ["Same name and date of birth"] } },
       }]),
     },
-    workerMatchReview: {
+    workerIdentityReview: {
       loadWorkerIdentities: vi.fn(async (ids: string[]) =>
         new Map(ids.filter((id) => id === OTHER_WORKER.id).map((id) => [id, OTHER_WORKER]))),
       workersReportedByEmployer: vi.fn(async () => new Set<string>()),
       holdUploadRow: vi.fn(async (input: any) => {
-        reviewItems.set("review-1", { id: "review-1", status: "open", ...input });
+        reviewItems.set("review-1", { id: "review-1", status: "open", ...input,
+          provisional: { legacyHeldRow: true, candidates: input.candidates } });
         return "review-1";
       }),
       withdrawStaleForWizard: vi.fn(async () => 0),
       getById: vi.fn(async (id: string) => reviewItems.get(id)),
-      resolve: vi.fn(async () => true),
+      resolveHeldRow: vi.fn(async () => true),
       recordNotDuplicate: vi.fn(async () => {}),
     },
   };
@@ -98,7 +100,7 @@ describe("hold path: a match to a worker this employer does not report", () => {
     expect(scanned.reviewItemId).toBe("review-1");
     expect(scanned.matches).toEqual([]);
     // The candidate lives only on the fund review item.
-    expect(storage.workerMatchReview.holdUploadRow).toHaveBeenCalledWith(expect.objectContaining({
+    expect(storage.workerIdentityReview.holdUploadRow).toHaveBeenCalledWith(expect.objectContaining({
       wizardId: "wiz-1", rowIndex: 0, employerId: EMPLOYER,
       candidates: [expect.objectContaining({ workerId: OTHER_WORKER.id, level: "strong" })],
     }));
@@ -131,7 +133,7 @@ describe("hold path: a match to a worker this employer does not report", () => {
       await expect(step.submit!(ctxFor(storage, data, { decisions: { 0: decision } })))
         .rejects.toThrow("sent to the fund for review");
     }
-    expect(storage.workerMatchReview.resolve).not.toHaveBeenCalled();
+    expect(storage.workerIdentityReview.resolveHeldRow).not.toHaveBeenCalled();
   });
 
   it("shows staff the held row's candidate and lets them resolve it", async () => {
@@ -145,7 +147,7 @@ describe("hold path: a match to a worker this employer does not report", () => {
     const out = (await step.submit!(ctxFor(storage, data, {
       decisions: { 0: { decision: "use_existing", workerId: OTHER_WORKER.id } },
     }))) as any;
-    expect(storage.workerMatchReview.resolve).toHaveBeenCalledWith("review-1", "use_existing", "user-1");
+    expect(storage.workerIdentityReview.resolveHeldRow).toHaveBeenCalledWith("review-1", "use_existing", "user-1");
     const decided = { ...data, newWorkerDecisions: out.data.newWorkerDecisions };
     expect(planRow(decided, 0, true)).toMatchObject({ action: "use", workerId: OTHER_WORKER.id });
   });
@@ -154,7 +156,7 @@ describe("hold path: a match to a worker this employer does not report", () => {
 describe("Strong-match refusal", () => {
   it("refuses Process while a Strong row is undecided, and accepts it once decided", async () => {
     const storage = makeStorage();
-    storage.workerMatchReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
     const step = buildVerifyStep(makeEngine([uploadRow]));
     const { data } = (await step.run!(ctxFor(storage, {}))) as any;
     expect(data.verifyNewWorkers.rows[0]).toMatchObject({ held: false, level: "strong" });
@@ -179,7 +181,7 @@ describe("Strong-match refusal", () => {
 
   it("drops a decision when the row's identity changes", async () => {
     const storage = makeStorage();
-    storage.workerMatchReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
     const step = buildVerifyStep(makeEngine([uploadRow]));
     const { data } = (await step.run!(ctxFor(storage, {}))) as any;
     const out = (await step.submit!(ctxFor(storage, data, { decisions: { 0: { decision: "remove" } } }))) as any;
@@ -195,9 +197,26 @@ describe("Strong-match refusal", () => {
     const step = buildVerifyStep(makeEngine([uploadRow]));
     const { data } = (await step.run!(ctxFor(storage, {}))) as any;
     expect(data.verifyNewWorkers.rows[0].held).toBe(false);
-    expect(storage.workerMatchReview.holdUploadRow).not.toHaveBeenCalled();
+    expect(storage.workerIdentityReview.holdUploadRow).not.toHaveBeenCalled();
     expect(verifyProcessBlocker(data, false)).toBeUndefined();
     expect(planRow(data, 0, false)).toMatchObject({ action: "create", warning: expect.stringMatching(/^warning: /) });
+  });
+});
+
+describe("rows reporting a worker's Previous SSN (after a documented SSN replacement)", () => {
+  it("surface as a Strong match instead of silently creating a second worker", async () => {
+    const storage = makeStorage();
+    storage.workers.findWorkerMatchCandidates.mockImplementation(async () => [{
+      workerId: OTHER_WORKER.id,
+      score: { level: "same_worker", name: "exact", ssn: "exact", dob: "exact", ssnSource: "previous",
+        reasons: { employer: ["Same name, same date of birth, same SSN as an SSN reported earlier for this worker"], staff: [] } },
+    }] as any);
+    const step = buildVerifyStep(makeEngine([uploadRow]));
+    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
+    expect(data.verifyNewWorkers.rows[0]).toMatchObject({ held: true, level: "strong" });
+    expect(storage.workerIdentityReview.holdUploadRow).toHaveBeenCalledWith(expect.objectContaining({
+      candidates: [expect.objectContaining({ workerId: OTHER_WORKER.id, level: "strong" })],
+    }));
   });
 });
 
@@ -207,7 +226,7 @@ describe("Process and Preview honour decisions", () => {
     const step = buildVerifyStep(makeEngine([uploadRow]));
     const out = (await step.run!(ctxFor(storage, { previewResults: { completedAt: "x" } }))) as any;
     expect(JSON.parse(JSON.stringify(out.data))).toHaveProperty("previewResults", null);
-    storage.workerMatchReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
     const scanned = (await step.run!(ctxFor(storage, {}))) as any;
     const submitted = (await step.submit!(ctxFor(storage, scanned.data, { decisions: { 0: { decision: "remove" } } }))) as any;
     expect(JSON.parse(JSON.stringify(submitted.data))).toHaveProperty("previewResults", null);

@@ -973,7 +973,7 @@ export abstract class FeedWizard extends BaseWizard {
               // Set SSN for the new worker. SSA-rule-invalid (e.g. ITIN-style)
               // SSNs are accepted here with a per-row warning; parse and
               // duplicate checks remain blocking in storage.
-              const created = await storage.workers.updateWorkerSSN(workerId, ssn, { allowSsaRuleInvalid: !!ssnSsaWarning });
+              const created = await storage.workers.updateWorkerSSN(workerId, ssn, { allowSsaRuleInvalid: !!ssnSsaWarning, reason: "upload" });
               // Keep the prefetch map current so a duplicate SSN later in the
               // file resolves to this just-created worker.
               if (created) {

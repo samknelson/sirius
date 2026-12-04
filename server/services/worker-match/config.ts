@@ -14,8 +14,11 @@
  * worker stamped with an older version.
  */
 export const WORKER_MATCH_CONFIG = {
-  /** Version of the normalization that produced the stored index rows. */
-  indexVersion: 1,
+  /**
+   * Version of the normalization that produced the stored index rows.
+   * 2: alias names (contact_names) feed worker_name_tokens.
+   */
+  indexVersion: 2,
 
   // ---- A1: normalization -------------------------------------------------
   /** Name tokens dropped as generational suffixes. */

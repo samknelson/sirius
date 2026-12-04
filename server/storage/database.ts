@@ -180,7 +180,9 @@ import { type BaoPremiumRatesStorage, createBaoPremiumRatesStorage, baoPremiumRa
 import { type BaoPremiumFilesStorage, createBaoPremiumFilesStorage, baoPremiumFilesLoggingConfig } from "./sitespecific/bao/premium-files";
 import { type BaoWithholdingAllocationsStorage, createBaoWithholdingAllocationsStorage, baoWithholdingAllocationsLoggingConfig } from "./sitespecific/bao/withholding-allocations";
 import { type WorkerBanStorage, createWorkerBanStorage, workerBanLoggingConfig } from "./worker-bans";
-import { type WorkerMatchReviewStorage, createWorkerMatchReviewStorage, workerMatchReviewLoggingConfig } from "./workers/match-review";
+import { type WorkerIdentityReviewStorage, createWorkerIdentityReviewStorage, workerIdentityReviewLoggingConfig } from "./workers/identity-review";
+import { type WorkerSsnIdentityStorage, createWorkerSsnIdentityStorage, workerSsnIdentityLoggingConfig } from "./workers/ssn-identity";
+import { type ContactNameStorage, createContactNameStorage, contactNameLoggingConfig } from "./contact-names";
 import { type EntityNotesStorage, type EntityNoteWithDetails, createEntityNotesStorage, entityNotesLoggingConfig } from "./entity-notes";
 import { type WorkerDispatchDncStorage, createWorkerDispatchDncStorage, workerDispatchDncLoggingConfig } from "./dispatch/worker-dnc";
 import { type WorkerDispatchDepartmentStorage, createWorkerDispatchDepartmentStorage, workerDispatchDepartmentLoggingConfig } from "./dispatch/worker-departments";
@@ -332,7 +334,9 @@ export interface IStorage {
   freemanEdlsMigrateStaging: FreemanEdlsMigrateStagingStorage;
   t631Interviews: T631InterviewsStorage;
   workerBans: WorkerBanStorage;
-  workerMatchReview: WorkerMatchReviewStorage;
+  workerIdentityReview: WorkerIdentityReviewStorage;
+  workerSsnIdentity: WorkerSsnIdentityStorage;
+  contactNames: ContactNameStorage;
   entityNotes: EntityNotesStorage;
   workerDispatchDnc: WorkerDispatchDncStorage;
   workerDispatchDepartments: WorkerDispatchDepartmentStorage;
@@ -477,7 +481,9 @@ export class DatabaseStorage implements IStorage {
   freemanEdlsMigrateStaging: FreemanEdlsMigrateStagingStorage;
   t631Interviews: T631InterviewsStorage;
   workerBans: WorkerBanStorage;
-  workerMatchReview: WorkerMatchReviewStorage;
+  workerIdentityReview: WorkerIdentityReviewStorage;
+  workerSsnIdentity: WorkerSsnIdentityStorage;
+  contactNames: ContactNameStorage;
   entityNotes: EntityNotesStorage;
   workerDispatchDnc: WorkerDispatchDncStorage;
   workerDispatchDepartments: WorkerDispatchDepartmentStorage;
@@ -791,7 +797,9 @@ export class DatabaseStorage implements IStorage {
       t631InterviewsLoggingConfig,
     );
     this.workerBans = withStorageLogging(createWorkerBanStorage(), workerBanLoggingConfig);
-    this.workerMatchReview = withStorageLogging(createWorkerMatchReviewStorage(), workerMatchReviewLoggingConfig);
+    this.workerIdentityReview = withStorageLogging(createWorkerIdentityReviewStorage(), workerIdentityReviewLoggingConfig);
+    this.workerSsnIdentity = withStorageLogging(createWorkerSsnIdentityStorage(), workerSsnIdentityLoggingConfig);
+    this.contactNames = withStorageLogging(createContactNameStorage(), contactNameLoggingConfig);
     this.entityNotes = withStorageLogging(createEntityNotesStorage(), entityNotesLoggingConfig);
     this.workerDispatchDnc = withStorageLogging(createWorkerDispatchDncStorage(), workerDispatchDncLoggingConfig);
     this.workerDispatchDepartments = withStorageLogging(createWorkerDispatchDepartmentStorage(), workerDispatchDepartmentLoggingConfig);

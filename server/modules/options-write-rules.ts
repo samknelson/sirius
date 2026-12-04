@@ -10,6 +10,7 @@ import { getEntityNoteContext } from "../services/entity-notes/registry";
 import { getEntityFileContext } from "../services/entity-files/registry";
 import { jobTypeBullpenEnum } from "@shared/schema";
 import { storage } from "../storage";
+import { isSystemWorkerIdType, SSN_DOCUMENT_FILE_TYPE } from "@shared/worker-identity";
 import { getOptionsStorage, type OptionsTypeConfig } from "./options-registry";
 import { isValidHexColor } from "@shared/utils/color";
 
@@ -333,6 +334,21 @@ export function buildOptionUpdateData(
 }
 
 /**
+ * System option rows (seeded with fixed ids that code depends on): the four
+ * system worker ID types and the SSN document file type. They can never be
+ * edited or deleted — through the options routes, or an options import.
+ */
+export function systemOptionRefusal(type: string, id: string): { status: number; message: string } | null {
+  if (type === "worker-id-type" && isSystemWorkerIdType(id)) {
+    return { status: 403, message: "This is a system worker ID type. It cannot be edited or deleted." };
+  }
+  if (type === "file-type" && id === SSN_DOCUMENT_FILE_TYPE.id) {
+    return { status: 403, message: "This is a system file type. It cannot be edited or deleted." };
+  }
+  return null;
+}
+
+/**
  * Pre-delete guards for the option types whose rows are referenced without a
  * database foreign key (or with an ON DELETE RESTRICT one we want to explain).
  * Returns a status + message when the delete must be refused.
@@ -341,6 +357,8 @@ export async function checkOptionDeleteGuard(
   type: string,
   id: string,
 ): Promise<{ status: number; message: string } | null> {
+  const system = systemOptionRefusal(type, id);
+  if (system) return system;
   if (type === "color" && await storage.trustBenefits.isColorOptionReferenced(id)) {
     return {
       status: 409,

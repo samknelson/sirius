@@ -29,6 +29,7 @@ import {
   buildOptionCreateData,
   buildOptionUpdateData,
   checkOptionDeleteGuard,
+  systemOptionRefusal,
   optionDbErrorMessage,
   validateBaoCaseStatusWrite,
   validateOptionTypeSpecificData,
@@ -692,6 +693,8 @@ export async function runOptionsImport({
         }
         item.payload = updates;
         item.changes = changes;
+        const systemRefusal = changes.length ? systemOptionRefusal(type, item.existing.id) : null;
+        if (systemRefusal) item.errors.push(systemRefusal.message);
         if (changes.length === 0) {
           item.action = "unchanged";
         } else if (options.update) {

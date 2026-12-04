@@ -8,7 +8,8 @@ import {
   type NameLevel,
   type SsnLevel,
 } from "./levels";
-import type { NormalizedIdentity } from "./normalize";
+import type { NormalizedIdentity, NormalizedName } from "./normalize";
+import { SYSTEM_WORKER_ID_TYPE_BY_KIND, type AltSsnKind } from "@shared/worker-identity";
 
 /**
  * A5 — combine the three levels into one outcome, with plain-language
@@ -21,6 +22,13 @@ import type { NormalizedIdentity } from "./normalize";
  *   strong      — blocks creating a new worker until someone decides.
  *   medium      — shown for review, does not block.
  *   none        — not flagged.
+ *
+ * System id hits (v2 spec, section 7): when the incoming SSN equals one of
+ * the worker's system id values rather than its actual SSN, the SSN level is
+ * `exact` and `ssnSource` names the id kind. A Reported SSN (unconfirmed)
+ * hit scores `strong` (still waiting for staff); an Incorrectly reported
+ * SSN, Previous SSN or Alternate Tax ID hit scores `same_worker` (attach
+ * automatically, no flag), whatever the name and DOB say.
  */
 export type WorkerMatchLevel = "same_worker" | "strong" | "medium" | "none";
 
@@ -47,6 +55,10 @@ export interface WorkerMatchScore {
   dob: DobLevel;
   /** 0-based SSN positions that differ (for one_digit / transposed). */
   ssnPositions: number[];
+  /** Which of the worker's numbers the SSN level was measured against. */
+  ssnSource: "actual" | AltSsnKind;
+  /** Whether the best name level came from the legal name or an alias. */
+  nameSource: "legal" | "alias";
   reasons: WorkerMatchReasons;
 }
 
@@ -127,25 +139,74 @@ export function scoreWorkerMatch(
   existing: NormalizedIdentity,
   config: WorkerMatchConfig = WORKER_MATCH_CONFIG,
 ): WorkerMatchScore {
-  const name = compareNames(incoming, existing, config);
-  const ssnCmp = compareSsns(incoming.ssn, existing.ssn);
+  const { level: name, source: nameSource } = bestNameLevel(incoming, existing, config);
+  const actualCmp = compareSsns(incoming.ssn, existing.ssn);
   const dob = compareBirthDates(incoming.birthDate, existing.birthDate);
-  const level = classifyMatch(name, ssnCmp.level, dob);
 
-  const line = headline(name, ssnCmp.level, dob);
+  const alt = actualCmp.level === "exact" ? undefined : altSsnHit(incoming, existing);
+  if (alt) {
+    const type = SYSTEM_WORKER_ID_TYPE_BY_KIND[alt];
+    const level: WorkerMatchLevel = type.matchesAs === "strong" ? "strong" : "same_worker";
+    const line = `${NAME_PHRASE[name]}, ${DOB_PHRASE[dob]}, same SSN as an SSN reported earlier for this worker`;
+    const staff = [
+      `${NAME_PHRASE[name]}, ${DOB_PHRASE[dob]}, SSN matches this worker's ${type.name}`,
+      level === "strong"
+        ? "Waiting for staff to confirm which SSN is right"
+        : "Matched automatically through the worker's alternate ID",
+    ];
+    return {
+      level, name, ssn: "exact", dob, ssnPositions: [], ssnSource: alt, nameSource,
+      reasons: { staff, employer: [line] },
+    };
+  }
+
+  const level = classifyMatch(name, actualCmp.level, dob);
+  const line = headline(name, actualCmp.level, dob);
   const staff = [line];
-  const ssnDetail = staffSsnDetail(ssnCmp.level, ssnCmp.positions, incoming.ssn, existing.ssn);
+  if (nameSource === "alias" && name !== "none") staff.push("Name compared with a name this worker is also known by");
+  const ssnDetail = staffSsnDetail(actualCmp.level, actualCmp.positions, incoming.ssn, existing.ssn);
   if (ssnDetail && level !== "none") staff.push(ssnDetail);
   if (level === "same_worker") staff.push("Same SSN and name: this is the existing worker, not a new one");
 
   return {
     level,
     name,
-    ssn: ssnCmp.level,
+    ssn: actualCmp.level,
     dob,
-    ssnPositions: ssnCmp.positions,
+    ssnPositions: actualCmp.positions,
+    ssnSource: "actual",
+    nameSource,
     reasons: { staff, employer: [line] },
   };
+}
+
+/** The best name level against the legal name and every alias. */
+export function bestNameLevel(
+  incoming: NormalizedName,
+  existing: NormalizedIdentity,
+  config: WorkerMatchConfig = WORKER_MATCH_CONFIG,
+): { level: NameLevel; source: "legal" | "alias" } {
+  let level = compareNames(incoming, existing, config);
+  let source: "legal" | "alias" = "legal";
+  for (const alias of existing.aliases) {
+    if (level === NAME_LEVEL_ORDER[0]) break;
+    const candidate = compareNames(incoming, alias, config);
+    if (NAME_LEVEL_ORDER.indexOf(candidate) < NAME_LEVEL_ORDER.indexOf(level)) {
+      level = candidate;
+      source = "alias";
+    }
+  }
+  return { level, source };
+}
+
+/** The system id kind whose value equals the incoming SSN digits, if any. */
+function altSsnHit(incoming: NormalizedIdentity, existing: NormalizedIdentity): AltSsnKind | undefined {
+  if (!incoming.ssnDigits || existing.altSsns.length === 0) return undefined;
+  // Several kinds can hold the same value only on different workers (unique
+  // on type+value); on one worker prefer the "attach" kinds.
+  const hits = existing.altSsns.filter((a) => a.value === incoming.ssnDigits).map((a) => a.kind);
+  if (hits.length === 0) return undefined;
+  return hits.find((k) => SYSTEM_WORKER_ID_TYPE_BY_KIND[k].matchesAs === "attach") ?? hits[0];
 }
 
 /** Sort comparator: outcome first, then name level (strongest first). */

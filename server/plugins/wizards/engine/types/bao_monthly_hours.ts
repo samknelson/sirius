@@ -3,6 +3,7 @@ import { FeedConfig, FeedData, createMonthlyDateRange, getCurrentMonth, FeedFiel
 import { WizardStep } from '../base.js';
 import { GbhetLegalWorkersWizard } from './gbhet_legal_workers.js';
 import { storage } from '../../../../storage/index.js';
+import { reviewItemCandidates } from '../../../../storage/workers/identity-review.js';
 import { WITHHOLDING_CONSUMED } from '../../../../storage/sitespecific/bao/withholding-allocations.js';
 import {
   resolveBaoWithholdingAccount,
@@ -15,7 +16,7 @@ import { isStatusBilled } from '../../../ledger/charge/plugins/sitespecific-bao-
 import { withChargeConfigCache } from '../../../../middleware/request-context.js';
 import { withChargeBatchCollector } from '../../../ledger/charge/charge-batch.js';
 import type { ManagedProcessRun } from '../../process-run';
-import { decisionFor, planRow, readDecisions, readScan, verifyBlockingEnabled } from './bao-verify-workers';
+import { decisionFor, planRow, readDecisions, readScan, verifyBlockingEnabledFresh } from './bao-verify-workers';
 import {
   monthlyUploadWithholdingEnabled,
   uploadLaunchArguments,
@@ -733,7 +734,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
       return { hours, billed };
     };
 
-    const blocking = verifyBlockingEnabled();
+    const blocking = await verifyBlockingEnabledFresh();
     return this.runWithEmployerStatusContext(employerId, async () => {
       const bySsn = new Map<string, PreviewWorkerRow>();
 
@@ -1033,7 +1034,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   protected async resolveRowWorker(rowIndex: number, _row: Record<string, any>, wizard: any): Promise<
     { skip: string } | { workerId: string; message?: string } | { block: string } | { warning: string } | undefined
   > {
-    const plan = planRow((wizard?.data as any) || {}, rowIndex, verifyBlockingEnabled());
+    const plan = planRow((wizard?.data as any) || {}, rowIndex, await verifyBlockingEnabledFresh());
     if (!plan) return undefined;
     if (plan.action === 'skip') return { skip: plan.message };
     if (plan.action === 'block') return { block: plan.message };
@@ -1052,7 +1053,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   protected async canCreateWorker(ssn: string, _row: Record<string, any>, wizard: any, rowIndex?: number): Promise<string | void> {
     const data = (wizard.data as any) || {};
     if (rowIndex !== undefined) {
-      const plan = planRow(data, rowIndex, verifyBlockingEnabled());
+      const plan = planRow(data, rowIndex, await verifyBlockingEnabledFresh());
       if (plan?.action === 'create') return plan.warning;
       if (plan?.action === 'block') throw new Error(plan.message);
       if (plan) return;
@@ -1075,18 +1076,18 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
    */
   protected async afterCreateWorker(workerId: string, rowIndex: number, wizard: any): Promise<void> {
     const data = (wizard?.data as any) || {};
-    const plan = planRow(data, rowIndex, verifyBlockingEnabled());
+    const plan = planRow(data, rowIndex, await verifyBlockingEnabledFresh());
     if (plan?.action !== 'create') return;
     const decision = decisionFor(plan.row, readDecisions(data));
     if (decision?.decision !== 'create_new') return;
     const ids = new Set(plan.row.matches.map((m) => m.workerId).filter((id): id is string => !!id));
     if (plan.reviewItemId) {
-      const item = await storage.workerMatchReview.getById(plan.reviewItemId);
-      for (const c of ((item?.candidates as Array<{ workerId: string }>) ?? [])) ids.add(c.workerId);
+      const item = await storage.workerIdentityReview.getById(plan.reviewItemId);
+      for (const c of reviewItemCandidates(item)) ids.add(c.workerId);
     }
     for (const other of ids) {
       if (other === workerId) continue;
-      await storage.workerMatchReview.recordNotDuplicate(workerId, other, decision.decidedBy,
+      await storage.workerIdentityReview.recordNotDuplicate(workerId, other, decision.decidedBy,
         'Recorded as a different person in the monthly hours upload Verify Workers step');
     }
   }

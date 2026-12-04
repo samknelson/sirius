@@ -133,6 +133,8 @@ are listed here so the inventory is complete.
 | `employer_policy_history` | `date` | The policy assignment's effective date. | no |
 | `wizards` | `date` | The run's business date. | no |
 | `wizard_report_data` | `created_at` | Bulk output of a report run, one row per result row. The data-retention purge reads a row's age to decide whether the run's output has outlived its wizard's retention setting, and it is the order the rows are read back in (the results table and the EDI file both). Same call as `ebs_status`. | yes |
+| `worker_ssn_history` | `changed_at`, `changed_by` | Each row IS one SSN change: the time and actor are the happening. The Recent SSN changes 90-day window filters on `changed_at`; rows move with a worker merge, which row-keyed record history would not follow. | yes |
+| `worker_identity_review` | `created_at` | When a review item opened: orders the Worker Identity Review queue and is its "days open". Items copied from the retired v1 held-row queue keep their original opening time. | yes |
 | `ledger` and payment batches | `date` | Accounting dates. | no |
 | `winston_logs` | `timestamp` | The log entry's own time; the entry IS the event. | no |
 | `entity_notes` | `timestamp` | A note's posted time, shown on the note. | no |

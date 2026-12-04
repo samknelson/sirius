@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatYmd } from "@shared/utils/date";
+import { isSystemWorkerIdType, systemWorkerIdTypeById } from "@shared/worker-identity";
+import { WorkerNames } from "@/components/worker/WorkerNames";
 
 interface CurrentEmploymentEntry {
   id: string;
@@ -43,7 +45,8 @@ interface Industry {
 
 function WorkerDetailsContent() {
   const { worker, contact } = useWorkerLayout();
-  const { hasComponent } = useAuth();
+  const { hasComponent, hasPermission } = useAuth();
+  const isStaff = hasPermission("staff");
 
   // Fetch bargaining unit if enabled
   const { data: bargainingUnit } = useQuery<BargainingUnit>({
@@ -171,12 +174,18 @@ function WorkerDetailsContent() {
         <div>
           <h3 className="text-lg font-semibold text-foreground mb-3">Identity</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">Full Name</label>
-              <p className="text-foreground" data-testid={`text-worker-full-name-${worker.id}`}>
-                {contact?.displayName || 'Loading...'}
-              </p>
-            </div>
+            {isStaff ? (
+              <div className="md:col-span-2">
+                <WorkerNames workerId={worker.id} legalName={contact?.displayName || 'Loading...'} />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-muted-foreground">Full Name</label>
+                <p className="text-foreground" data-testid={`text-worker-full-name-${worker.id}`}>
+                  {contact?.displayName || 'Loading...'}
+                </p>
+              </div>
+            )}
             <div className="space-y-2">
               <label className="text-sm font-medium text-muted-foreground">Sirius ID</label>
               <p className="text-foreground font-mono text-sm" data-testid={`text-worker-ids-${worker.id}`}>
@@ -208,9 +217,14 @@ function WorkerDetailsContent() {
                   {worker.ssn.replace(/(\d{3})(\d{2})(\d{4})/, '$1-$2-$3')}
                 </p>
               ) : (
-                <p className="text-muted-foreground text-sm" data-testid="text-no-ssn">
-                  No SSN set
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-muted-foreground text-sm" data-testid="text-no-ssn">
+                    No SSN set
+                  </p>
+                  {isStaff && (
+                    <Badge variant="destructive" data-testid="badge-needs-ssn">Needs SSN</Badge>
+                  )}
+                </div>
               )}
             </div>
             <div className="space-y-2">
@@ -275,9 +289,10 @@ function WorkerDetailsContent() {
                 <div className="flex flex-wrap gap-2">
                   {workerIds.map((workerId) => {
                     const type = workerIdTypes.find(t => t.id === workerId.typeId);
+                    const system = systemWorkerIdTypeById(workerId.typeId);
                     return (
-                      <Badge key={workerId.id} variant="secondary" data-testid={`badge-worker-id-${workerId.id}`}>
-                        <span className="font-medium">{type?.name || 'Unknown'}:</span>
+                      <Badge key={workerId.id} variant={isSystemWorkerIdType(workerId.typeId) ? "outline" : "secondary"} data-testid={`badge-worker-id-${workerId.id}`}>
+                        <span className="font-medium">{type?.name || system?.name || 'Unknown'}:</span>
                         <span className="ml-1 font-mono">{workerId.value}</span>
                       </Badge>
                     );

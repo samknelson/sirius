@@ -11,13 +11,21 @@
  * fund review item. Names, SSN last 4 and staff reasons are added per viewer
  * when the step's data is read.
  */
-import { getEnvironmentVariable } from "../../../../config/env-registry";
+import { getWorkerMatchSettings, getWorkerMatchSettingsSync } from "../../../../services/worker-match/settings";
 
-/** Registered in the environment-variable registry; in-app overridable. */
-export const WORKER_MATCH_UPLOAD_BLOCKING_ENABLED = "WORKER_MATCH_UPLOAD_BLOCKING_ENABLED";
-
+/**
+ * Whether undecided matches hold rows and block Process: the admin setting
+ * `workerMatch.uploadMode` is `stop_and_resolve`. Unset and `post_and_flag`
+ * keep matches as warnings until the v2 Verify step implements posting with
+ * a flag. (Replaced the WORKER_MATCH_UPLOAD_BLOCKING_ENABLED env variable.)
+ */
 export function verifyBlockingEnabled(): boolean {
-  return getEnvironmentVariable(WORKER_MATCH_UPLOAD_BLOCKING_ENABLED) === "true";
+  return getWorkerMatchSettingsSync().uploadMode === "stop_and_resolve";
+}
+
+/** Same answer, read fresh (also primes the cache the sync form serves). */
+export async function verifyBlockingEnabledFresh(): Promise<boolean> {
+  return (await getWorkerMatchSettings()).uploadMode === "stop_and_resolve";
 }
 
 export const VERIFY_SCAN_VERSION = 2;

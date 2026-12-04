@@ -7,7 +7,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Worker, formatSSN, unformatSSN, validateSSN } from "@shared/schema";
-import { Loader2, Save, CreditCard, Plus, Edit, Trash2, X } from "lucide-react";
+import { Loader2, Save, CreditCard, Plus, Edit, Trash2, X, Lock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  ALT_TAX_ID_SUBTYPE_LABELS,
+  isSystemWorkerIdType,
+  systemWorkerIdTypeById,
+  type SystemWorkerIdData,
+} from "@shared/worker-identity";
 import {
   Select,
   SelectContent,
@@ -40,6 +47,36 @@ interface WorkerId {
   workerId: string;
   typeId: string;
   value: string;
+  data?: SystemWorkerIdData | null;
+  /** System rows: the employer whose upload reported the value. */
+  employerName?: string | null;
+}
+
+interface SsnHistoryRow {
+  id: string;
+  oldSsnLast4: string | null;
+  newSsnLast4: string | null;
+  changedAt: string;
+  changedByEmail: string | null;
+  employerName: string | null;
+  documentFileName: string | null;
+  reason: string;
+  note: string | null;
+}
+
+const SSN_CHANGE_REASONS: Record<string, string> = {
+  edited: "Edited by staff",
+  upload: "Set by an upload",
+  confirmed_reported_ssn: "Reported SSN confirmed correct",
+  documented_change: "Documented SSN change",
+};
+
+/** Subtype and reporting employer of a system ID row, for display. */
+function systemIdDetail(id: WorkerId): string | null {
+  const parts: string[] = [];
+  if (id.data?.subtype) parts.push(ALT_TAX_ID_SUBTYPE_LABELS[id.data.subtype]);
+  if (id.employerName) parts.push(`Reported by ${id.employerName}`);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 export default function IDsManagement({ workerId }: IDsManagementProps) {
@@ -72,6 +109,14 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
   const { data: workerIdTypes = [], isLoading: isLoadingTypes } = useQuery<WorkerIdType[]>({
     queryKey: ["/api/options/worker-id-type"],
   });
+  // System types (SSN handling) are written only by uploads and SSN actions.
+  const manualIdTypes = workerIdTypes.filter((t) => !isSystemWorkerIdType(t.id));
+
+  // SSN change history (staff-only route; the IDs tab is staff-only).
+  const { data: ssnHistory = [], isError: ssnHistoryError } = useQuery<SsnHistoryRow[]>({
+    queryKey: ["/api/workers", workerId, "ssn-history"],
+    enabled: !!workerId,
+  });
 
   // Fetch worker IDs
   const { data: workerIds = [], isLoading: isLoadingIds } = useQuery<WorkerId[]>({
@@ -88,6 +133,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/workers"] });
       queryClient.invalidateQueries({ queryKey: ["/api/workers", workerId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/workers", workerId, "ssn-history"] });
       setIsEditingSSN(false);
       toast({
         title: "Success",
@@ -419,6 +465,37 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
         </CardContent>
       </Card>
 
+      {/* SSN change history */}
+      {(ssnHistory.length > 0 || ssnHistoryError) && (
+        <Card data-testid="card-ssn-history">
+          <CardHeader>
+            <CardTitle>SSN Changes</CardTitle>
+            <CardDescription>Every change to this worker's SSN (last 4 digits shown)</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {ssnHistoryError ? (
+              <p className="text-sm text-destructive">SSN changes could not be loaded.</p>
+            ) : (
+              <ul className="space-y-2">
+                {ssnHistory.map((h) => (
+                  <li key={h.id} className="text-sm" data-testid={`row-ssn-history-${h.id}`}>
+                    <span className="font-mono">
+                      {h.oldSsnLast4 ? `…${h.oldSsnLast4}` : "No SSN"} → {h.newSsnLast4 ? `…${h.newSsnLast4}` : "No SSN"}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {" — "}{SSN_CHANGE_REASONS[h.reason] ?? h.reason}, {new Date(h.changedAt).toLocaleDateString()}
+                      {h.changedByEmail ? ` by ${h.changedByEmail}` : ""}
+                      {h.employerName ? ` (${h.employerName})` : ""}
+                      {h.documentFileName ? ` · Document: ${h.documentFileName}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Worker IDs Section */}
       <Card>
         <CardHeader>
@@ -452,7 +529,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
                               <SelectValue placeholder="Select type" />
                             </SelectTrigger>
                             <SelectContent>
-                              {workerIdTypes.map((type) => (
+                              {manualIdTypes.map((type) => (
                                 <SelectItem key={type.id} value={type.id} data-testid={`option-edit-type-${type.id}`}>
                                   {type.name}
                                 </SelectItem>
@@ -515,9 +592,20 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
                           {getTypeName(id.typeId)}
                         </Label>
                         <p className="text-lg font-semibold text-foreground font-mono" data-testid={`text-value-${id.id}`}>
-                          {id.value}
+                          {isSystemWorkerIdType(id.typeId) && /^\d{9}$/.test(id.value) ? formatSSN(id.value) : id.value}
                         </p>
+                        {isSystemWorkerIdType(id.typeId) && (
+                          <p className="text-xs text-muted-foreground" data-testid={`text-system-detail-${id.id}`}>
+                            {[systemWorkerIdTypeById(id.typeId)?.description, systemIdDetail(id)].filter(Boolean).join(" ")}
+                          </p>
+                        )}
                       </div>
+                      {isSystemWorkerIdType(id.typeId) ? (
+                        <Badge variant="outline" className="gap-1" data-testid={`badge-system-id-${id.id}`}>
+                          <Lock className="h-3 w-3" />
+                          System
+                        </Badge>
+                      ) : (
                       <div className="flex space-x-2">
                         <Button
                           onClick={() => handleEdit(id)}
@@ -536,6 +624,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -562,7 +651,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
-                  {workerIdTypes.map((type) => (
+                  {manualIdTypes.map((type) => (
                     <SelectItem key={type.id} value={type.id} data-testid={`option-add-type-${type.id}`}>
                       {type.name}
                     </SelectItem>

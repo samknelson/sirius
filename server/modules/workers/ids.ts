@@ -1,7 +1,17 @@
 import type { Express } from "express";
 import { storage } from "../../storage";
 import { createUnifiedOptionsStorage } from "../../storage/unified-options";
-import { requireAccess } from "../../services/access-policy-evaluator";
+import { checkAccessInline, requireAccess } from "../../services/access-policy-evaluator";
+import { isSystemWorkerIdType } from "@shared/worker-identity";
+import { WorkerSsnIdentityError } from "../../storage/workers/ssn-identity";
+
+/**
+ * System worker ID types (Reported SSN (unconfirmed), Incorrectly reported
+ * SSN, Previous SSN, Alternate Tax ID) are written only by the upload and the
+ * SSN services, never by hand; their values are SSN-shaped, so only staff
+ * see them.
+ */
+const SYSTEM_ID_REFUSAL = "This ID is maintained by the system (SSN handling) and cannot be added, edited or deleted here.";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
 
@@ -15,7 +25,21 @@ export function registerWorkerIdsRoutes(
     try {
       const { workerId } = req.params;
       const workerIds = await storage.workerIds.getWorkerIdsByWorkerId(workerId);
-      res.json(workerIds);
+      const staff = (await checkAccessInline(req, 'staff')).granted;
+      if (!staff) {
+        return res.json(workerIds.filter((row) => !isSystemWorkerIdType(row.typeId)));
+      }
+      // System rows name the employer whose upload reported the value.
+      const employerNames = new Map<string, string | null>();
+      const enriched = [];
+      for (const row of workerIds) {
+        const employerId = isSystemWorkerIdType(row.typeId) ? (row.data as { employerId?: string } | null)?.employerId : undefined;
+        if (employerId && !employerNames.has(employerId)) {
+          employerNames.set(employerId, (await storage.employers.getEmployer(employerId))?.name ?? null);
+        }
+        enriched.push(employerId ? { ...row, employerName: employerNames.get(employerId) ?? null } : row);
+      }
+      res.json(enriched);
     } catch (error) {
       console.error("Error fetching worker IDs:", error);
       res.status(500).json({ message: "Failed to fetch worker IDs" });
@@ -53,6 +77,10 @@ export function registerWorkerIdsRoutes(
         return res.status(400).json({ message: "Value is required" });
       }
       
+      if (isSystemWorkerIdType(typeId.trim())) {
+        return res.status(403).json({ message: SYSTEM_ID_REFUSAL });
+      }
+
       // Verify the worker exists
       const worker = await storage.workers.getWorker(workerId);
       if (!worker) {
@@ -106,6 +134,14 @@ export function registerWorkerIdsRoutes(
     try {
       const { id } = req.params;
       const { typeId, value } = req.body;
+
+      const current = await storage.workerIds.getWorkerId(id);
+      if (!current) {
+        return res.status(404).json({ message: "Worker ID not found" });
+      }
+      if (isSystemWorkerIdType(current.typeId) || (typeof typeId === "string" && isSystemWorkerIdType(typeId.trim()))) {
+        return res.status(403).json({ message: SYSTEM_ID_REFUSAL });
+      }
       
       const updates: any = {};
       
@@ -181,6 +217,10 @@ export function registerWorkerIdsRoutes(
   app.delete("/api/worker-ids/:id", requireAuth, requirePermission("staff"), async (req, res) => {
     try {
       const { id } = req.params;
+      const current = await storage.workerIds.getWorkerId(id);
+      if (current && isSystemWorkerIdType(current.typeId)) {
+        return res.status(403).json({ message: SYSTEM_ID_REFUSAL });
+      }
       const deleted = await storage.workerIds.deleteWorkerId(id);
       
       if (!deleted) {
@@ -191,6 +231,91 @@ export function registerWorkerIdsRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete worker ID" });
+    }
+  });
+
+  // GET /api/workers/:workerId/names - Aliases and preferred name, with the
+  // employer that reported each (staff only: they come from employer uploads).
+  app.get("/api/workers/:workerId/names", requireAuth, requirePermission("staff"), async (req, res) => {
+    try {
+      const names = await storage.contactNames.listByWorker(req.params.workerId);
+      res.json(names.map((n) => ({
+        id: n.id, kind: n.kind, given: n.given, middle: n.middle, family: n.family,
+        source: n.source, employerId: n.employerId, employerName: n.employerName,
+        firstSeen: n.firstSeen, lastSeen: n.lastSeen,
+      })));
+    } catch (error) {
+      console.error("Error fetching worker names:", error);
+      res.status(500).json({ message: "Failed to fetch worker names" });
+    }
+  });
+
+  // GET /api/workers/:workerId/ssn-history - Every change of the worker's SSN
+  // (staff only). Full SSNs are reduced to the last 4 here.
+  app.get("/api/workers/:workerId/ssn-history", requireAuth, requirePermission("staff"), async (req, res) => {
+    try {
+      const last4 = (ssn: string | null) => (ssn ? ssn.replace(/\D/g, "").slice(-4) : null);
+      const rows = await storage.workerSsnIdentity.listHistoryByWorker(req.params.workerId);
+      res.json(rows.map((r) => ({
+        id: r.id, oldSsnLast4: last4(r.oldSsn), newSsnLast4: last4(r.newSsn), changedAt: r.changedAt,
+        changedByEmail: r.changedByEmail, employerName: r.employerName, documentFileId: r.documentFileId,
+        documentFileName: r.documentFileName, reason: r.reason, note: r.note, checkedAt: r.checkedAt,
+      })));
+    } catch (error) {
+      console.error("Error fetching SSN history:", error);
+      res.status(500).json({ message: "Failed to fetch SSN history" });
+    }
+  });
+
+  const ssnErrorStatus: Record<string, number> = {
+    worker_not_found: 404, not_reported_ssn: 400, invalid_ssn: 400, same_ssn: 400,
+    ssn_belongs_to_other_worker: 409, value_held_by_other_worker: 409, document_required: 400,
+  };
+  const sendSsnError = (res: any, error: unknown, fallback: string) => {
+    if (error instanceof WorkerSsnIdentityError) {
+      return res.status(ssnErrorStatus[error.code] ?? 400).json({ message: error.message, code: error.code });
+    }
+    console.error(fallback, error);
+    return res.status(500).json({ message: fallback });
+  };
+
+  // POST /api/workers/:workerId/ssn/confirm - "Confirm correct SSN" for a
+  // Reported SSN (unconfirmed): keep the actual SSN, or use the reported one.
+  app.post("/api/workers/:workerId/ssn/confirm", requireAuth, requirePermission("staff"), async (req, res) => {
+    const { reportedIdRowId, choice, note } = req.body ?? {};
+    if (typeof reportedIdRowId !== "string" || !reportedIdRowId) {
+      return res.status(400).json({ message: "reportedIdRowId is required" });
+    }
+    if (choice !== "keep_actual" && choice !== "use_reported") {
+      return res.status(400).json({ message: "choice must be keep_actual or use_reported" });
+    }
+    try {
+      res.json(await storage.workerSsnIdentity.confirmCorrectSsn({
+        workerId: req.params.workerId, reportedIdRowId, choice,
+        note: typeof note === "string" ? note : null,
+      }));
+    } catch (error) {
+      sendSsnError(res, error, "Failed to confirm the SSN");
+    }
+  });
+
+  // POST /api/workers/:workerId/ssn/replace - documented SSN change: the old
+  // SSN becomes Previous SSN. Requires an SSN document attached to the worker.
+  app.post("/api/workers/:workerId/ssn/replace", requireAuth, requirePermission("staff"), async (req, res) => {
+    const { newSsn, documentFileId, note } = req.body ?? {};
+    if (typeof newSsn !== "string" || !newSsn.trim()) {
+      return res.status(400).json({ message: "newSsn is required" });
+    }
+    if (typeof documentFileId !== "string" || !documentFileId) {
+      return res.status(400).json({ message: "An SSN document is required to replace an SSN" });
+    }
+    try {
+      res.json(await storage.workerSsnIdentity.replaceSsn({
+        workerId: req.params.workerId, newSsn, documentFileId,
+        note: typeof note === "string" ? note : null,
+      }));
+    } catch (error) {
+      sendSsnError(res, error, "Failed to replace the SSN");
     }
   });
 

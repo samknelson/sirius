@@ -99,7 +99,13 @@ export const FK_RULES: Record<string, ReferenceRule> = {
   "worker_edls.worker_id": { action: "repoint", label: "EDLS settings" },
   "worker_employment_denorm.worker_id": { action: "derived", label: "Employment summary" },
   "worker_hours.worker_id": { action: "repoint", collision: "identical-drop", label: "Hours", link: `${W}/employment/monthly` },
+  // Includes the system SSN types (Reported/Incorrectly reported/Previous
+  // SSN, Alternate Tax ID): values are unique per type across ALL workers,
+  // so the kept worker can never already hold the same value — both
+  // workers' values are kept.
   "worker_ids.worker_id": { action: "repoint", label: "Worker IDs", link: `${W}/ids` },
+  "worker_ssn_history.worker_id": { action: "repoint", label: "SSN change history", link: `${W}/ids` },
+  "worker_identity_review.worker_id": { action: "repoint", label: "Worker identity review items" },
   "worker_msh.worker_id": { action: "repoint", collision: "identical-drop", label: "Member status history", link: `${W}/member-status` },
   "worker_msh_denorm.worker_id": { action: "derived", label: "Member status summary" },
   // Duplicate-matching side tables (rebuilt from the kept worker's SSN/name)
@@ -128,6 +134,8 @@ export const FK_RULES: Record<string, ReferenceRule> = {
   "comm.contact_id": { action: "repoint", label: "Messages sent", link: `${W}/comm/history` },
   "contact_phone.contact_id": { action: "repoint", label: "Phone numbers", link: `${W}/phone-numbers` },
   "contact_postal.contact_id": { action: "repoint", label: "Addresses", link: `${W}/addresses` },
+  // Aliases and preferred names. No unique key: both workers' names are kept.
+  "contact_names.contact_id": { action: "repoint", label: "Aliases and preferred name" },
   "dispatch_job_employer_contacts.contact_id": {
     action: "block", label: "Dispatch job employer contacts",
     blockMessage: "The duplicate's contact is used as an employer contact on dispatch jobs. Resolve that by hand first.",

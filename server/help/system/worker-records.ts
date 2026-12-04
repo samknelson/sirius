@@ -36,13 +36,24 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:worker-identity",
-    paths: ["/workers/%/name", "/workers/%/ids", "/workers/%/birth-date", "/workers/%/gender", "/workers/%/work-status", "/workers/%/member-status"],
+    paths: ["/workers/%/name", "/workers/%/birth-date", "/workers/%/gender", "/workers/%/work-status", "/workers/%/member-status"],
     summary: "Review and correct worker identity or dated status information, checking identifiers and history before saving changes used by other workflows.",
     details: `
       <h3>Purpose</h3><p>Maintain the worker's name, identifiers, birth date, gender, and available work or member status history.</p>
       <h3>Before you start</h3><p>Each field tab has its own access rules; being able to view a worker does not grant every edit. IDs and status maintenance are staff functions. Status tabs also depend on their enabled features.</p>
       <h3>How to use this page</h3><ol><li>Confirm the person and identifier type before editing.</li><li>Use the field's editor and correct any format or duplicate validation errors.</li><li>For dated statuses, check the effective date and existing history rather than overwriting a different period.</li><li>Save and inspect the displayed value or history.</li></ol>
       <h3>Limitations and common problems</h3><p>Names are not unique identifiers. A member or work status is not by itself proof of benefit coverage or dispatch availability. Removing a dated history entry can change the status derived for that period; review downstream use first.</p>`,
+  },
+  {
+    id: "system:worker-ids",
+    paths: ["/workers/%/ids"],
+    summary: "Review the worker's SSN, its change history, and other worker IDs, including the system SSN IDs recorded from employer uploads and SSN corrections.",
+    details: `
+      <h3>Purpose</h3><p>Maintain the worker's Social Security Number and additional identification numbers, and see every SSN-shaped value the fund knows this worker by.</p>
+      <h3>Before you start</h3><p>This tab is for staff. An SSN must be valid and cannot belong to another worker.</p>
+      <h3>How to use this page</h3><ol><li>Check the person before editing. To correct the SSN, select <strong>Edit</strong> in <strong>Social Security Number</strong>, enter the nine digits and select <strong>Save</strong>.</li><li>To add another ID, select <strong>Add ID</strong>, choose a <strong>Type</strong>, enter the <strong>Value</strong> and save. Use the edit and delete buttons on a row to change or remove it.</li><li>Review <strong>SSN Changes</strong> for earlier SSNs (last four digits), when and why each change happened, who made it and any SSN document.</li></ol>
+      <h3>Results and status meanings</h3><p>Rows marked <strong>System</strong> are kept by the system and cannot be added, edited or deleted here:</p><ul><li><strong>Reported SSN (unconfirmed)</strong>: an employer reported an SSN that differs from the worker's SSN (for example by one digit). A later file with it is a Strong match to this worker until staff confirm which SSN is right.</li><li><strong>Incorrectly reported SSN</strong>: an SSN confirmed wrong for this worker. It is never the worker's SSN, but a later file with it is matched to this worker automatically.</li><li><strong>Previous SSN</strong>: the worker's SSN before a documented change. A later file with it is matched to this worker automatically.</li><li><strong>Alternate Tax ID</strong>: an ITIN, or an invalid SSN exactly as an employer reported it (shown as <strong>ITIN</strong> or <strong>Invalid SSN as reported</strong>). A later file with it is matched to this worker automatically.</li></ul><p>System rows name the employer whose upload reported the value when it is known. The worker's overview shows the same IDs, the legal name, any preferred name and the other names employers reported (<strong>Also Known As</strong>, with the employer and dates), and a <strong>Needs SSN</strong> badge when the worker has no SSN.</p>
+      <h3>Limitations and common problems</h3><p>Every change to the SSN is recorded in SSN Changes. Merging workers moves all of these IDs and the SSN history to the kept worker. System IDs, worker IDs and SSNs are sensitive: do not copy them into notes or messages.</p>`,
   },
   {
     id: "system:contact-information",

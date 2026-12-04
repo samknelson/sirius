@@ -1072,7 +1072,13 @@ export async function runWorkerMerge(
       }
     }
 
-    // 8. Recompute derived data for the kept worker.
+    // 8. Recompute derived data for the kept worker. The duplicate-matching
+    // index first, in this transaction: moved aliases (contact_names) and
+    // system ids (worker_ids) must be findable on the kept worker at once.
+    {
+      const { refreshWorkerMatchIndex } = await import("../../storage/workers/match-index");
+      await refreshWorkerMatchIndex([keep.id]);
+    }
     if (await schema.has("denorm")) {
       const { enqueueDenormInvalidations } = await import("../../storage/system/denorm-invalidation");
       const workerConfigs = await rows<{ config_id: string }>(sql`SELECT DISTINCT config_id FROM denorm WHERE entity_type = 'worker'`);
