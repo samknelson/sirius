@@ -11,7 +11,7 @@ import { registerMigration, type Migration } from "../../../server/services/migr
  * Idempotent: every statement is IF NOT EXISTS.
  */
 const migration: Migration = {
-  version: 1230,
+  version: 1231,
   name: "create_worker_match_review",
   description:
     "Create worker_match_review (upload rows held for fund review: wizard/row, employer, uploaded payload, matched candidate ids, open/resolved/withdrawn status, decision, resolved_by/at) with one open item per wizard row.",

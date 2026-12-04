@@ -53,6 +53,8 @@ interface StoredEntry {
 }
 
 let entries: StoredEntry[] = [];
+// Migrated S1 charge nets on the DP account: { workerId, ym, cents }.
+let s1Imported: Array<{ workerId: string; ym: string; cents: number }> = [];
 let nextEntryId = 1;
 
 function persist(transactions: LedgerTransaction[]) {
@@ -156,6 +158,9 @@ let rates: Record<
         (e) => e.referenceId === referenceId && e.chargePluginConfigId === configId,
       );
     },
+    async getS1ImportedChargesByMonth(workerIds: string[], _accountId: string) {
+      return s1Imported.filter((r) => workerIds.includes(r.workerId));
+    },
     async listReferenceIdsByConfigAndType(configId: string, referenceType: string) {
       return Array.from(
         new Set(
@@ -214,6 +219,7 @@ function setPresence(months: string[], benefitIds: string[]) {
 
 beforeEach(() => {
   entries = [];
+  s1Imported = [];
   nextEntryId = 1;
   // Subscriber + one DP; the election bundles ONE medical benefit with six
   // ancillary benefits. Non-DP covered lives = 1 -> single_to_2party.
@@ -559,4 +565,43 @@ describe("confirmed 2026 member charges (rate sheet)", () => {
       });
     }
   }
+});
+
+describe("months S1 already billed", () => {
+  it("never posts a native charge for a month carrying a migrated S1 charge, and surfaces the skip", async () => {
+    s1Imported = [{ workerId: SUBSCRIBER, ym: startYm, cents: 40000 }];
+    const r = await run();
+    expect(r.transactions.map((t) => t.metadata?.billingMonth).sort()).toEqual([midYm, currentYm].sort());
+    expect(r.message).toContain("1 month(s) skipped because S1 already billed them");
+    const r2 = await run();
+    expect(r2.transactions).toHaveLength(0);
+  });
+
+  it("ignores S1 months that net to a credit or zero", async () => {
+    s1Imported = [{ workerId: SUBSCRIBER, ym: startYm, cents: -500 }];
+    const r = await run();
+    expect(r.transactions).toHaveLength(3);
+  });
+
+  it("does not reinstate a fully reversed month that S1 billed", async () => {
+    await run();
+    // Coverage lost for startYm -> reversal.
+    setPresence([midYm, currentYm], ALL_BENEFITS);
+    await run();
+    expect(netByMonth().get(startYm)).toBe(0);
+    // Coverage restored, but S1 has since billed the month.
+    setPresence([startYm, midYm, currentYm], ALL_BENEFITS);
+    s1Imported = [{ workerId: SUBSCRIBER, ym: startYm, cents: 40000 }];
+    const r = await run();
+    expect(r.transactions).toHaveLength(0);
+    expect(netByMonth().get(startYm)).toBe(0);
+  });
+
+  it("leaves an existing native+S1 duplicate alone (listed for staff, never auto-reversed)", async () => {
+    await run();
+    s1Imported = [{ workerId: SUBSCRIBER, ym: startYm, cents: 40000 }];
+    const r = await run();
+    expect(r.transactions).toHaveLength(0);
+    expect(netByMonth().get(startYm)).toBe(400);
+  });
 });

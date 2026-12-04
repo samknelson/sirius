@@ -45,6 +45,13 @@ import {
  * month (trust WMB presence) — months without subscriber coverage are
  * skipped and surfaced, never guessed.
  *
+ * Months S1 already billed: a migrated S1 DP charge (`s1-import`, by
+ * statement month) on this same account means S1 billed the subscriber for
+ * that month, so no native charge or reinstatement is posted for it (agreed
+ * rule: skip months S1 billed; no cutover month). Already-billed native
+ * months are never auto-reversed for this reason; existing duplicates are
+ * listed for staff review instead.
+ *
  * Pricing comes from the DP rate sheet (sitespecific_bao_dp_rates) at
  * billing time: the rate sheet is the source of WHICH present election
  * benefit is billable. Elections commonly bundle one rated medical benefit
@@ -339,6 +346,31 @@ class BaoDpChargePlugin extends ChargePlugin {
         return presenceByWorker.get(workerId)!;
       };
 
+      // Months S1 already billed (migrated `s1-import` charges on this same
+      // DP account), per subscriber: "workerId|YYYY-MM". Native billing never
+      // posts a charge for these months, so a month is billed in S1 or
+      // natively, never both. The S1 charge is worker-level (it names no
+      // election or partner), so it suppresses every DP target of that
+      // subscriber for the month. Duplicates that already exist are left
+      // alone and listed for staff review, never auto-reversed.
+      const s1BilledMonths = new Set<string>();
+      const targetWorkerIds = Array.from(
+        new Set(
+          Array.from(targets.values())
+            .map((t) => t.workerId)
+            .filter((id): id is string => !!id),
+        ),
+      );
+      for (let offset = 0; offset < targetWorkerIds.length; offset += 5_000) {
+        const rows = await storage.ledger.entries.getS1ImportedChargesByMonth(
+          targetWorkerIds.slice(offset, offset + 5_000),
+          config.account,
+        );
+        for (const row of rows) {
+          if (row.cents > 0) s1BilledMonths.add(`${row.workerId}|${row.ym}`);
+        }
+      }
+
       const transactions: LedgerTransaction[] = [];
       const notifications: LedgerNotification[] = [];
       let charged = 0;
@@ -347,6 +379,7 @@ class BaoDpChargePlugin extends ChargePlugin {
       let noChargeMonths = 0;
       let skippedAmbiguousRate = 0;
       let skippedNoCoverage = 0;
+      let skippedS1Billed = 0;
 
       for (const target of targets.values()) {
         const { election, dpRelId } = target;
@@ -456,6 +489,15 @@ class BaoDpChargePlugin extends ChargePlugin {
 
           if (isCovered) {
             if (!election || !transition) continue; // unreachable when covered
+            if (
+              Math.abs(netTotal) < 0.005 &&
+              s1BilledMonths.has(`${workerId}|${ym}`)
+            ) {
+              // S1 already billed this month: never post a native charge or
+              // reinstatement on top of it.
+              skippedS1Billed++;
+              continue;
+            }
             const price = await priceDpMonth(presentBenefitIds, transition, ym);
             if (price.kind === "missing_rate" || price.kind === "ambiguous_rates") {
               // Fail closed: never billed at a guessed price, never treated
@@ -585,6 +627,9 @@ class BaoDpChargePlugin extends ChargePlugin {
           : null,
         skippedNoCoverage
           ? `${skippedNoCoverage} month(s) skipped for missing subscriber coverage`
+          : null,
+        skippedS1Billed
+          ? `${skippedS1Billed} month(s) skipped because S1 already billed them`
           : null,
         noChargeMonths
           ? `${noChargeMonths} month(s) covered at a confirmed no-charge rate (nothing billed)`

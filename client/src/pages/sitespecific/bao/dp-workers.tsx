@@ -59,6 +59,56 @@ const UNAVAILABLE_REASON_LABELS: Record<UnavailableReason, string> = {
   ambiguous_coverage_basis: "More than one benefit could determine the coverage rate",
 };
 
+type DuplicateRow = {
+  workerId: string;
+  workerName: string;
+  month: string;
+  nativeCharge: string;
+  importedCharge: string;
+};
+
+/**
+ * Months billed both natively and in S1 for the same worker. Read-only: staff
+ * review each one; nothing here reverses a charge.
+ */
+function S1DuplicatesCard() {
+  const { data, isLoading, error } = useQuery<{ configured: boolean; data: DuplicateRow[] }>({
+    queryKey: ["/api/sitespecific/bao/dp-report/s1-duplicates"],
+  });
+  return (
+    <Card className="mt-6" data-testid="card-bao-dp-s1-duplicates">
+      <CardHeader>
+        <CardTitle>Months billed in both S1 and S2</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Native Domestic Partner billing now skips months S1 already billed. These earlier months carry both charges
+          and need staff review; no charge has been reversed automatically.
+        </p>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? <Skeleton className="h-24 w-full" /> : error ? (
+          <p className="text-sm text-destructive" data-testid="text-bao-dp-s1-duplicates-error">{getApiErrorMessage(error, "Could not load months billed twice.")}</p>
+        ) : !data?.configured ? (
+          <p className="text-sm text-muted-foreground" data-testid="text-bao-dp-s1-duplicates-unconfigured">No Domestic Partner billing account is configured.</p>
+        ) : data.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground" data-testid="text-bao-dp-s1-duplicates-empty">No month is billed in both S1 and S2.</p>
+        ) : (
+          <Table data-testid="table-bao-dp-s1-duplicates">
+            <TableHeader><TableRow><TableHead>Subscriber</TableHead><TableHead>Month</TableHead><TableHead>S2 charge</TableHead><TableHead>S1 charge</TableHead></TableRow></TableHeader>
+            <TableBody>{data.data.map((row) => (
+              <TableRow key={`${row.workerId}-${row.month}`} data-testid={`row-bao-dp-s1-duplicate-${row.workerId}-${row.month}`}>
+                <TableCell><Link className="text-primary hover:underline" href={`/workers/${row.workerId}/sitespecific/bao/dp`}>{row.workerName}</Link></TableCell>
+                <TableCell>{row.month}</TableCell>
+                <TableCell>{money(row.nativeCharge)}</TableCell>
+                <TableCell>{money(row.importedCharge)}</TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function money(value: string | number) {
   const amount = Number(value);
   return Number.isFinite(amount) ? amount.toLocaleString("en-US", { style: "currency", currency: "USD" }) : "—";
@@ -145,6 +195,7 @@ export default function BaoDpWorkersPage() {
             )}
           </CardContent>
         </Card>
+        <S1DuplicatesCard />
       </main>
     </div>
   );

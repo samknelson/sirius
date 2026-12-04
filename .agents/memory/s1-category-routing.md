@@ -19,3 +19,10 @@ S1 has no COBRA cases, so each S1 COBRA election gets a `migrated` case. S1 bill
 **Why:** the operator wanted imported history to show as paid/unpaid months without double counting native billing.
 
 **How to apply:** amounts shown as owed must exclude ignored S1 duplicates, or members are asked to pay a month already settled natively.
+
+## DP months S1 already billed (user ruling, Dec 2026)
+Native DP billing skips any month where the subscriber's DP account carries a positive migrated S1 charge net for that statement month (no cutover month). The S1 charge is worker-level, so it suppresses every DP partner of that subscriber for the month. Existing native+S1 duplicates are never auto-reversed; they are listed for staff review on the DP workers report.
+
+**Why:** the user chose "skip months S1 billed" over a fixed cutover month so the rule keeps working while the S1 sync still runs.
+
+**How to apply:** if native billing runs before S1's charge for a month is imported, both exist — that is a staff-review duplicate, not something billing should silently undo.

@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireComponent } from "../../components";
 import { storage } from "../../../storage";
-import { computeDpPaymentState } from "./dp-payment-state";
+import { computeDpPaymentState, resolveDpChargeConfig } from "./dp-payment-state";
 import {
   calculateDpCurrentMonthReport,
   DP_REPORT_STATUSES,
@@ -79,6 +79,41 @@ export function registerBaoDpRoutes(
       } catch (error) {
         console.error("Failed to calculate DP report workers:", error);
         res.status(500).json({ message: "Failed to calculate Domestic Partner report" });
+      }
+    },
+  );
+
+  // Months billed both natively and in S1 for the same worker. Listed for
+  // staff review only — nothing here reverses or changes a charge.
+  app.get(
+    "/api/sitespecific/bao/dp-report/s1-duplicates",
+    requireAuth,
+    componentMiddleware,
+    requireAccess("staff"),
+    async (_req, res) => {
+      try {
+        const config = await resolveDpChargeConfig();
+        if (!config?.account) return res.json({ configured: false, data: [] });
+        const rows = await storage.ledger.entries.listDpS1DuplicateMonths(
+          config.account,
+          config.id,
+        );
+        const names = rows.length
+          ? await storage.workers.getWorkerDisplayNames([...new Set(rows.map((r) => r.workerId))])
+          : new Map<string, string>();
+        res.json({
+          configured: true,
+          data: rows.map((row) => ({
+            workerId: row.workerId,
+            workerName: names.get(row.workerId) ?? row.workerId,
+            month: row.ym,
+            nativeCharge: (row.nativeCents / 100).toFixed(2),
+            importedCharge: (row.importedCents / 100).toFixed(2),
+          })),
+        });
+      } catch (error) {
+        console.error("Failed to list DP S1 duplicate months:", error);
+        res.status(500).json({ message: "Failed to list months billed in both S1 and S2" });
       }
     },
   );

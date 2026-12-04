@@ -164,6 +164,18 @@ export interface LedgerEntryStorage {
     ym: string;
     cents: number;
   }>>;
+  /**
+   * Worker/month pairs on the DP account that carry BOTH a positive native
+   * DP charge net (this charge config) and a positive migrated S1 charge net
+   * — i.e. the month was billed twice. Read-only, for staff review; money is
+   * integer cents.
+   */
+  listDpS1DuplicateMonths(accountId: string, configId: string): Promise<Array<{
+    workerId: string;
+    ym: string;
+    nativeCents: number;
+    importedCents: number;
+  }>>;
   getOutstandingStatementMonths(
     eaId: string,
     excluded: { year: number; month: number },
@@ -1249,6 +1261,43 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       `);
       return (result.rows as unknown as Array<{ worker_id: string; ym: string; cents: string }>)
         .map((row) => ({ workerId: row.worker_id, ym: row.ym, cents: Number(row.cents) }));
+    },
+
+    async listDpS1DuplicateMonths(accountId, configId) {
+      const result = await getClient().execute(sqlRaw`
+        WITH native AS (
+          SELECT ea.entity_id AS worker_id, l.data->>'billingMonth' AS ym,
+                 SUM(l.amount * 100)::bigint AS cents
+          FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
+          WHERE ea.entity_type = 'worker' AND ea.account_id = ${accountId}
+            AND l.charge_plugin_config_id = ${configId}
+            AND l.reference_type IN ('dp_election', 'dp_election_adjustment')
+            AND l.data->>'billingMonth' IS NOT NULL
+          GROUP BY ea.entity_id, l.data->>'billingMonth'
+          HAVING SUM(l.amount * 100) > 0
+        ), imported AS (
+          SELECT ea.entity_id AS worker_id, to_char(l.statement_ymd, 'YYYY-MM') AS ym,
+                 SUM(l.amount * 100)::bigint AS cents
+          FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
+          WHERE ea.entity_type = 'worker' AND ea.account_id = ${accountId}
+            AND l.charge_plugin = 's1-import'
+            AND l.reference_type IS DISTINCT FROM 'payment'
+            AND l.statement_ymd IS NOT NULL
+          GROUP BY ea.entity_id, to_char(l.statement_ymd, 'YYYY-MM')
+          HAVING SUM(l.amount * 100) > 0
+        )
+        SELECT n.worker_id, n.ym, n.cents AS native_cents, i.cents AS imported_cents
+        FROM native n JOIN imported i ON i.worker_id = n.worker_id AND i.ym = n.ym
+        ORDER BY n.ym, n.worker_id
+      `);
+      return (result.rows as unknown as Array<{
+        worker_id: string; ym: string; native_cents: string; imported_cents: string;
+      }>).map((row) => ({
+        workerId: row.worker_id,
+        ym: row.ym,
+        nativeCents: Number(row.native_cents),
+        importedCents: Number(row.imported_cents),
+      }));
     },
 
     async getCobraLifecycleEvidence(workerId, accountId, caseId) {
