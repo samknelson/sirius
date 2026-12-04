@@ -32,6 +32,7 @@ import { registerBenefitsRescanSources } from "./services/benefit-rescan-sources
 import { registerIndustryBenefitsRescan } from "./services/industry-benefits-rescan";
 import { registerCoverageSourceClassification } from "./coverage-source-classification";
 import { withBaoEdiCoverageGuidance } from "./help/system/bao-edi-coverage";
+import { baoPrerequisitesHelp } from "./help/system/bao-prerequisites";
 
 export function register(): void {
   registerCoverageSourceClassification();
@@ -57,7 +58,7 @@ export function register(): void {
       baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp, baoOpenEnrollmentHelp,
       baoOpenEnrollmentWindowsHelp, workerBenefitsSummaryHelp, ...baoBenefitsWorkflowHelp,
       ...baoReportHelp, baoEntityCasesHelp, baoMaskModeHelp,
-      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp,
+      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp, baoPrerequisitesHelp,
     ]),
   });
 }
@@ -65,6 +66,18 @@ export { registerRoutes } from "./routes";
 export { registerEarlyRoutes } from "./early-routes";
 
 export async function start(): Promise<void> {
+  // Apply the newly approved Facilities/Elections contract to saved BAO-enabled
+  // settings too. Other, pre-existing prerequisites keep their lifecycle behavior;
+  // this task does not introduce new startup refusals for unrelated providers.
+  const { isComponentEnabledSync } = await import("../../../server/services/component/cache");
+  if (isComponentEnabledSync("sitespecific.bao")) {
+    const { checkComponentDependencies, formatMissingDependencies } =
+      await import("../../../server/services/component/lifecycle");
+    const { component } = await import("../shared/component");
+    const missing = (await checkComponentDependencies(component))
+      .filter(dependency => dependency.componentId === "facility" || dependency.componentId === "trust.elections");
+    if (missing.length) throw new Error(formatMissingDependencies(component.name, missing));
+  }
   initBaoCobraAutoCase();
   initBaoCobraLifecycle();
   initBaoDpAutoRescan();

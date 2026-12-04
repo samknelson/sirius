@@ -58,6 +58,7 @@ current source.
 | `dispatch.bullpen`, `dispatch.department`, `dispatch.fore` | `dispatch` | FKs into `dispatch_jobs`, migrations, queries |
 | `dispatch.asi`, `dispatch.dnc`, `dispatch.eba`, `dispatch.hfe`, `dispatch.ban`, `dispatch.singleshift` | `dispatch` | owner-confirmed functional dependencies; these features require dispatch even without an FK |
 | `trust.benefits.scan`, `trust.benefits.eligibility.exemptions` (core) | `trust.benefits` | owner-confirmed functional dependencies: benefit eligibility scanning and plugin exemptions |
+| `sitespecific.bao` | `facility`, `trust.elections` | owner-confirmed functional prerequisites: service-area validation, enrollment, coverage and billing; no disabled retained-data exception |
 | `sitespecific.t631.interviews` | `dispatch` | FK into `dispatch_jobs`, queries, raw SQL |
 | `grievance.contract` | `grievance`, `contract` | FKs into `grievances`, `contract_sections`; client calls `/api/grievances` |
 | `grievance.settlement` | `grievance` | FK into `grievances`; client calls `/api/grievances` |
@@ -125,3 +126,26 @@ All four previously pending questions are resolved:
 These are explicit declarations, not a change to the dotted-ID hierarchy
 rule. They do not automatically enable components or change saved settings.
 There are no remaining owner-review items from this audit.
+
+### BAO availability decision (2026-12-04)
+
+The owner explicitly requires both Facilities (`facility`) and Trust Elections
+(`trust.elections`) to be installed and enabled for BAO. This applies across
+facility options, geographic configuration validation and evaluation, and all
+election-backed BAO consumers, including COBRA lifecycle evaluation. Existing
+caller-specific authorization and component gates remain in force. The BAO
+facility-options alias that bypassed Facilities availability is removed; the
+ordinary authenticated Facilities options route supplies the same records.
+
+The single dependency declaration governs source discovery, enable readiness
+and reverse disable checks. Missing source is a discovery/build error; enabling
+requires an enabled provider with its declared tables present. A fresh disabled
+provider without tables and a disabled provider retaining rows both fail that
+requirement. Retaining data does not permit disabling a provider while BAO is
+enabled. No settings are automatically enabled and no retained rows are deleted.
+BAO also checks the two newly approved providers against the same declaration
+at startup before starting its listeners: an already-enabled installation with
+unavailable Facilities or Trust Elections refuses startup instead of continuing
+with partial coverage or billing behavior. Enable these providers before
+upgrading such an installation. Other, pre-existing dependencies retain their
+existing lifecycle behavior; this decision does not add unrelated startup refusals.
