@@ -61,8 +61,8 @@ matrix is added to the permanent test suite.
 - Live handwritten core matches are limited to incidental browser-bookmark
   wording in `App.tsx` and SAML comments, and the generic icon-picker's
   `Bookmark` icon. There are no declared external feature consumers.
-- `migrations/0000_wet_wallow.sql` remains a frozen mixed historical snapshot,
-  not runtime schema ownership. It was not rewritten.
+- The obsolete mixed root Drizzle baseline was subsequently removed; Git retains
+  its history. The executable component migrations described above are unchanged.
 - The mixed dashboard visibility document stays in core with bookmark-specific
   expectations transferred to this component's README.
 

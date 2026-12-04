@@ -39,7 +39,9 @@ function loadSchemaPath(): string {
 }
 
 export default defineConfig({
-  out: "./migrations",
+  // Disposable Drizzle output, ignored by Git; not the application's migration stream.
+  // Active migrations are registered TypeScript modules under scripts/migrate/.
+  out: "./.local/drizzle",
   schema: loadSchemaPath(),
   dialect: "postgresql",
   dbCredentials: {

@@ -44,7 +44,7 @@ and refuses destructive schema push while source is absent. Restore the same
 directory and ID to recover behavior; re-enable if its saved switch was off.
 
 No forwarding modules or feature branches remain in core. Generated discovery
-bridges are expected. The mixed frozen `migrations/0000_wet_wallow.sql` snapshot
-is historical, not runtime ownership, and is deliberately unchanged. Other
-core matches concern the icon picker or literal browser bookmarks, not this
-feature.
+bridges are expected. The obsolete mixed root Drizzle baseline has been removed;
+Git retains its history. Active bookmark migrations remain component-owned.
+Other core matches concern the icon picker or literal browser bookmarks, not
+this feature.

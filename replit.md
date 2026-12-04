@@ -418,11 +418,20 @@ missing, extra, or mistyped.
 
 **File layout:**
 
+-   Drizzle-generated SQL, journals and snapshots go to `.local/drizzle/`,
+    an already Git-ignored, disposable tooling directory, NOT the application's
+    migration stream. The obsolete root `migrations/` baseline has been removed;
+    Git retains its history. Startup upgrades use the registered TypeScript
+    migrations below. Empty-database bootstrap uses the current schema and
+    stamps the normal migration counters, not generated SQL.
 -   `scripts/migrate/core/<NNN>_<name>.ts` — global migrations (anything
     in `shared/schema.ts` that is not owned by a component manifest).
     Tracked by the `migrations_version` variable.
 -   `scripts/migrate/components/<componentId>/<NNN>_<name>.ts` —
-    per-component migrations. Tracked by the
+    per-component migrations remaining in core. Removable components keep
+    theirs under `components/<componentId>/scripts/migrate/` and declare them
+    in `component.json`; discovery generates their startup imports.
+    Both use the existing component migration registry. Tracked by the
     `component_schema_state_<componentId>.migrationVersion` field inside
     the existing component-state variable (no new bookkeeping table).
     The counter persists across disable/enable cycles, so re-enabling a
