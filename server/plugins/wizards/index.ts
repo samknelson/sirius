@@ -21,6 +21,7 @@ import "./plugins/report-gbhet-legal-compliance";
 import "./plugins/report-workers-missing-ssn";
 import "./plugins/report-workers-invalid-ssn";
 import "./plugins/report-workers-duplicate-ssn";
+import "./plugins/report-workers-duplicate-calibration";
 import "./plugins/report-employer-users";
 import "./plugins/report-ledger-integrity";
 import "./plugins/report-btu-workers-invalid-cardcheck";

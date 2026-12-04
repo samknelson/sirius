@@ -399,6 +399,39 @@ export const workerNotDuplicate = pgTable("worker_not_duplicate", {
 
 export type WorkerNotDuplicate = typeof workerNotDuplicate.$inferSelect;
 
+/**
+ * Possible duplicate worker pairs found by the nightly
+ * `worker_duplicate_scan` cron (migration 1230). One row per canonical
+ * ordered pair (worker_a_id < worker_b_id). The scan upserts level/reasons
+ * and moves last_seen; a pair that stops scoring is never deleted (its
+ * last_seen simply stops advancing). Closing a pair sets status:
+ * `merged` (the worker merge closes every open pair naming the removed
+ * worker), `not_duplicate` (staff decision, also recorded in
+ * worker_not_duplicate) or `worker_deleted` (a worker in the pair no longer
+ * exists). The worker ids deliberately carry NO foreign key: closed pairs
+ * outlive the merged/deleted worker as review history.
+ */
+export const workerDuplicateCandidates = pgTable("worker_duplicate_candidates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  workerAId: varchar("worker_a_id").notNull(),
+  workerBId: varchar("worker_b_id").notNull(),
+  level: varchar("level").notNull(),
+  reasons: jsonb("reasons").notNull().default(sql`'[]'::jsonb`),
+  firstSeen: timestamp("first_seen").default(sql`now()`).notNull(),
+  lastSeen: timestamp("last_seen").default(sql`now()`).notNull(),
+  status: varchar("status").notNull().default("open"),
+  closedAt: timestamp("closed_at"),
+  closedBy: varchar("closed_by").references(() => users.id, { onDelete: 'set null' }),
+  mergedIntoWorkerId: varchar("merged_into_worker_id"),
+}, (table) => [
+  unique("worker_duplicate_candidates_pair_unique").on(table.workerAId, table.workerBId),
+  index("worker_duplicate_candidates_worker_b_idx").on(table.workerBId),
+  index("worker_duplicate_candidates_status_idx").on(table.status, table.level, table.firstSeen),
+  check("worker_duplicate_candidates_ordered_check", sql`${table.workerAId} < ${table.workerBId}`),
+]);
+
+export type WorkerDuplicateCandidate = typeof workerDuplicateCandidates.$inferSelect;
+
 // Worker ban types — admin-configurable options rows. Each row names a ban
 // type and selects (in data.pluginIds) which registered worker-ban plugins
 // the type applies. `worker_bans.type` stores the id of one of these rows

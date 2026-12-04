@@ -100,6 +100,13 @@ export type WorkerMatchCandidateOptions = {
   today?: string;
   /** Calibration override; defaults to WORKER_MATCH_CONFIG. */
   config?: WorkerMatchConfig;
+  /**
+   * Whole-database pair scan (the nightly duplicate report). Requires
+   * `row.workerId`; only candidates whose id sorts AFTER that worker are
+   * considered, so walking every worker scores each pair exactly once, and
+   * every flagged candidate is returned (not just the top N).
+   */
+  pairScan?: boolean;
 } & ({ scope: "all"; employerId?: undefined } | { scope: "employer"; employerId: string });
 
 export interface WorkerMatchCandidate {
@@ -1465,6 +1472,9 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
           WHERE token IN (${sql.join(tokens.map((t) => sql`${t}`), sql`, `)})`);
       }
       const selfId = row.workerId ?? null;
+      if (options.pairScan && !selfId) {
+        throw new Error("findWorkerMatchCandidates: pairScan requires row.workerId");
+      }
       const result = await getClient().execute(sql`
         WITH hits AS (${sql.join(blocks, sql` UNION ALL `)}),
         ranked AS (SELECT worker_id, SUM(weight) AS strength FROM hits GROUP BY worker_id)
@@ -1477,6 +1487,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
           ${employerId
             ? sql`AND EXISTS (SELECT 1 FROM worker_hours wh WHERE wh.worker_id = w.id AND wh.employer_id = ${employerId})`
             : sql``}
+          ${options.pairScan ? sql`AND w.id > ${selfId}` : sql``}
           ${selfId
             ? sql`AND w.id <> ${selfId}
                 AND NOT EXISTS (SELECT 1 FROM worker_not_duplicate nd
@@ -1519,7 +1530,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         });
       }
       scored.sort((a, b) => compareMatchScores(a.score, b.score));
-      return scored.slice(0, config.topN);
+      return options.pairScan ? scored : scored.slice(0, config.topN);
     },
 
     async findPotentialSsnMatches(criteria: {

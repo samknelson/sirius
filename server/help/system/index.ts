@@ -31,6 +31,7 @@ import { maskModeHelp } from "./mask-mode";
 import { denormStatusHelp, denormRelationshipsHelp } from "./denorm";
 import { postalAddressLinesHelp } from "./postal-address-lines";
 import { baoCareIncentivesHelp } from "./bao-care-incentives";
+import { workerPossibleDuplicatesHelp } from "./worker-possible-duplicates";
 
 /**
  * A "system" help entry ships as source code and is always present,
@@ -74,6 +75,7 @@ const entries: SystemHelpEntry[] = [
   ...financeUploadHelp,
   ...messagingConfigurationHelp,
   ...workerRecordHelp,
+  ...workerPossibleDuplicatesHelp,
   ...organizationRecordHelp,
   ...conditionalDomainHelp,
   ...importsPensionReportsHelp,

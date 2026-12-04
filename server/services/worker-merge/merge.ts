@@ -1028,6 +1028,13 @@ export async function runWorkerMerge(
       log.push(`Rewrote ${Number(result.rowCount ?? 0)} benefit scan results naming the duplicate`);
     }
 
+    // 6d. Possible Duplicate Workers report: pairs naming the duplicate close.
+    if (await schema.has("worker_duplicate_candidates")) {
+      const { closeDuplicateCandidatesForMergedWorker } = await import("../../storage/workers/duplicate-candidates");
+      const closed = await closeDuplicateCandidatesForMergedWorker(remove.id, keep.id, options.actorUserId ?? null);
+      log.push(`Closed ${closed} possible-duplicate pairs naming the duplicate`);
+    }
+
     if (options.hooks?.afterRepoint) await options.hooks.afterRepoint();
 
     // 7. Delete the duplicate (derived rows cascade) and, if unused, its contact.
@@ -1148,4 +1155,102 @@ export async function searchWorkersForMerge(
        ${ssn ? sql`OR w.ssn = ${ssn}` : sql``}
     ORDER BY (w.sirius_id IS NOT DISTINCT FROM ${q}) DESC, c.family NULLS LAST, c.given NULLS LAST
     LIMIT 20`);
+}
+
+/** One kind of record still attached to a worker or its contact. */
+export interface WorkerAttachedReference {
+  table: string;
+  column: string;
+  label: string;
+  count: number;
+}
+
+/**
+ * Everything still attached to a worker (and its contact), judged by the
+ * merge reference catalog: the records a delete would lose or cascade away.
+ * Used to guard deleting an "empty" worker (Possible Duplicate Workers report,
+ * S1 leftovers). Read-only; pass `lock` inside a transaction to lock the
+ * worker and contact rows first.
+ *
+ * Counted (any row means "not empty"): every FK with a `repoint` or `block`
+ * rule, every FK with NO rule (unknown data is never assumed disposable),
+ * every polymorphic `repoint`/`block` reference, other workers sharing the
+ * contact, and logins linked to the worker. Not counted: computed rows
+ * (`derived`, `denorm`, `denorm-subject`), record-history metadata
+ * (`delete`), the activity log (`keep-history`), the worker's own contact
+ * link, and the contact's phone numbers and addresses (they belong to the
+ * contact and go with it).
+ */
+/** Postgres lock_timeout SQLSTATE, raised when a reference table stays busy. */
+export const WORKER_REFERENCE_LOCK_TIMEOUT_CODE = "55P03";
+
+/**
+ * Freeze every table that can name a worker WITHOUT a foreign key until the
+ * caller's transaction ends. Row locks on the worker/contact protect FK
+ * references (an FK insert must key-share lock the referenced row), but
+ * polymorphic columns (ledger accounts, notes, files, …) and login links
+ * have no such hook, so a count of zero proves nothing unless no one can
+ * insert one before the delete commits. SHARE mode blocks writers to these
+ * tables only for the caller's short transaction; readers are unaffected.
+ *
+ * Must run inside a transaction and BEFORE any row lock, so the lock order
+ * is always tables → rows. A busy table fails with lock_timeout (55P03)
+ * instead of waiting indefinitely; callers turn that into "try again".
+ */
+async function freezeFkLessWorkerReferences(schema: SchemaInfo): Promise<void> {
+  const candidates = new Set<string>(["users", "auth_identities"]);
+  for (const ref of POLYMORPHIC_REFERENCES) {
+    if (ref.action === "repoint" || ref.action === "block") candidates.add(ref.table);
+  }
+  const tables: string[] = [];
+  for (const t of [...candidates].sort()) if (await schema.has(t)) tables.push(t);
+  if (!tables.length) return;
+  const client = getClient();
+  await client.execute(sql`SET LOCAL lock_timeout = '5s'`);
+  await client.execute(sql`LOCK TABLE ${sql.join(tables.map((t) => ident(t)), sql`, `)} IN SHARE MODE`);
+}
+
+export async function findWorkerAttachedReferences(
+  workerId: string,
+  options: { lock?: boolean } = {},
+): Promise<{ found: boolean; contactId: string | null; references: WorkerAttachedReference[] }> {
+  const schema = new SchemaInfo();
+  if (options.lock) await freezeFkLessWorkerReferences(schema);
+  const worker = await loadWorker(workerId, !!options.lock);
+  if (!worker) return { found: false, contactId: null, references: [] };
+  const references: WorkerAttachedReference[] = [];
+  const contactOwned = new Set(["contact_phone.contact_id", "contact_postal.contact_id"]);
+
+  for (const fk of await loadForeignKeys()) {
+    const key = fkKey(fk.table, fk.column);
+    const rule = FK_RULES[key];
+    if (rule && (rule.action === "derived" || rule.action === "self")) continue;
+    if (fk.target === "contact" && contactOwned.has(key)) continue;
+    const value = fk.target === "worker" ? worker.id : worker.contact_id;
+    const [c] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM ${ident(fk.table)} WHERE ${ident(fk.column)} = ${value}`);
+    const n = Number(c?.n ?? 0);
+    if (n > 0) references.push({ table: fk.table, column: fk.column, label: rule?.label ?? `${key} (no handling rule)`, count: n });
+  }
+
+  for (const ref of POLYMORPHIC_REFERENCES) {
+    if (ref.action !== "repoint" && ref.action !== "block") continue;
+    if (!(await schema.has(ref.table, ref.column))) continue;
+    const values = ref.targets.map((t) => (t === "worker" ? worker.id : worker.contact_id));
+    const [c] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM ${ident(ref.table)} WHERE ${ident(ref.column)} IN (${list(values)})`);
+    const n = Number(c?.n ?? 0);
+    if (n > 0) references.push({ table: ref.table, column: ref.column, label: ref.label, count: n });
+  }
+
+  const [shared] = await rows<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM workers WHERE contact_id = ${worker.contact_id} AND id <> ${worker.id}`);
+  if (Number(shared?.n ?? 0) > 0) {
+    references.push({ table: "workers", column: "contact_id", label: "Other workers sharing this contact", count: Number(shared.n) });
+  }
+
+  const logins = await findLogins(worker, schema);
+  if (logins.length) references.push({ table: "users", column: "id", label: "Logins", count: logins.length });
+
+  return { found: true, contactId: worker.contact_id, references };
 }

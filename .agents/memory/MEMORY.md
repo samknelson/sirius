@@ -194,5 +194,5 @@
 - [ContentEditable selection](contenteditable-object-selection.md) — caret can report adjacent; [linked images](linked-image-contenteditable-move.md) move whole anchor.
 - [Width probes](nav-measurement-scrollwidth.md) — clip absolute probes; [flex auto margins](flex-toolbar-width-measurement.md) stay out of budgets.
 - [Editor menus in dialogs](editor-menus-inside-dialogs.md) — block Radix dialog dismissal while an inner menu handles Escape.
-- [Duplicate-worker match index](worker-match-index.md) — refresh in the source tx under contact→worker locks; cron only backfills; thresholds live only in the library.
+- [Duplicate-worker matching](worker-match-index.md) — index refresh in source tx; nightly pairs are never deleted/reopened; S1 deletions are unstamped; side tables need merge rules.
 - Worker merges — [catalog](worker-merge-catalog.md) (every FK needs a rule; ledger never moves) + [S1 follow](s1-merge-follow.md) (merge step owns merged-away workers, not the sweep).

@@ -107,6 +107,7 @@ export default function WorkerMergePage() {
       setResult(data);
       setStep("results");
       queryClient.invalidateQueries({ queryKey: ["/api/workers"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/worker-duplicates/pairs"] });
     },
   });
 

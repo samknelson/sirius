@@ -64,6 +64,12 @@ export const WORKER_MATCH_CONFIG = {
   indexBatchSize: 500,
   /** Most batches one cron run processes before yielding. */
   indexMaxBatchesPerRun: 40,
+
+  // ---- nightly duplicate scan (Possible Duplicate Workers report) ---------
+  /** Workers whose identities are loaded (and then scanned) per batch. */
+  scanBatchSize: 500,
+  /** Pairs per calibration-sample level (Strong and Medium each). */
+  calibrationSampleSize: 50,
 };
 
 export type WorkerMatchConfig = typeof WORKER_MATCH_CONFIG;

@@ -90,6 +90,14 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-workers-list",
         },
         {
+          id: "workers-possible-duplicates",
+          label: "Possible Duplicates",
+          icon: "Users",
+          href: "/workers/possible-duplicates",
+          testId: "menu-workers-possible-duplicates",
+          gate: { policy: "staff" },
+        },
+        {
           id: "bao-exemptions",
           label: "BAO Exemptions",
           icon: "Upload",
