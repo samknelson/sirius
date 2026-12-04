@@ -85,8 +85,15 @@ function workerIdOf(item: WorkerIdentityReviewView): string | null {
   return item.workerId ?? (typeof provisionalOf(item).workerId === "string" ? provisionalOf(item).workerId : null);
 }
 
+/**
+ * A row stopped on an upload that has not been processed yet (v1 held row,
+ * or a v2 stop_and_resolve row): nothing has posted, so it is resolved by
+ * deciding the row for the upload, not by post-processing actions. Process
+ * replaces the item's provisional facts, clearing the marker.
+ */
 function isHeldRow(item: WorkerIdentityReviewView): boolean {
-  return provisionalOf(item).legacyHeldRow === true;
+  const p = provisionalOf(item);
+  return p.legacyHeldRow === true || p.stoppedRow === true;
 }
 
 function summary(id: string, ident: WorkerMatchIdentity | undefined): IdentityReviewWorkerSummary {
@@ -177,13 +184,22 @@ export async function getIdentityReviewDetail(id: string, canAct: boolean): Prom
   const identities = await storage.workerIdentityReview.loadWorkerIdentities(workerId ? [workerId] : []);
   const base = toListItem(item, identities, Date.now());
   const up = uploadedOf(item.payload);
+  const held = isHeldRow(item);
+  // A stopped row has not posted: its provisional match is a choice to
+  // accept (or not), so it stays among the resolution candidates.
   const [reportedSsns, candidates] = await Promise.all([
     reportedSsnsOf(workerId, up.ssnDigits),
-    item.status === "open" ? candidatesFor(item, workerId) : Promise.resolve([]),
+    item.status === "open" ? candidatesFor(item, held ? null : workerId) : Promise.resolve([]),
   ]);
+  if (item.status === "open" && held && workerId && !candidates.some((c) => c.id === workerId)) {
+    const ident = identities.get(workerId);
+    if (ident) {
+      candidates.unshift({ ...summary(workerId, ident), level: provisionalOf(item).level ?? "possible",
+        reasons: ["Matched when the upload was checked"] } as IdentityReviewCandidateView);
+    }
+  }
   const p = provisionalOf(item);
   const open = item.status === "open";
-  const held = isHeldRow(item);
   const heldScanRow = open && held ? await heldScanRowOf(item) : null;
   const posted = open && !held && !!workerId && !!identities.get(workerId);
   const rowKnown = !!item.wizardId && item.rowIndex !== null && item.rowIndex !== undefined;
@@ -210,7 +226,7 @@ export async function getIdentityReviewDetail(id: string, canAct: boolean): Prom
       recordMerge: posted && canAct,
       notSamePerson: posted && canAct && rowKnown,
       resolveUpload: open && held && rowKnown && !!heldScanRow,
-      resolveCreateNew: open && held && rowKnown && heldScanRow?.kind === "new_ssn",
+      resolveCreateNew: open && held && rowKnown && !!heldScanRow,
     },
     canAct,
   };
@@ -360,6 +376,9 @@ export async function resolveIdentityReviewUpload(id: string, userId: string | n
   // Candidates are re-scored outside the transaction (read-only, can be slow).
   const before = await loadView(id);
   const offered = new Set<string>(reviewItemCandidates(before).map((c) => c.workerId));
+  const p0 = provisionalOf(before);
+  for (const id of Array.isArray(p0.candidateIds) ? p0.candidateIds : []) if (typeof id === "string") offered.add(id);
+  if (typeof p0.workerId === "string") offered.add(p0.workerId);
   if (input.decision !== "create_new") {
     for (const c of await candidatesFor(before, null)) offered.add(c.id);
   }
@@ -383,18 +402,27 @@ export async function resolveIdentityReviewUpload(id: string, userId: string | n
     const scan = readScan(data);
     const row = scan?.rows.find((r) => r.rowIndex === item.rowIndex);
     if (!row) throw new IdentityReviewError("The upload was checked again and this row is no longer in its results. Ask the employer to re-run Verify Workers.");
-    // Same rule processing applies: only a row whose SSN is new to the system can create a worker.
-    if (input.decision === "create_new" && row.kind !== "new_ssn") {
-      throw new IdentityReviewError("This row's SSN already belongs to a worker, so it cannot be accepted as a new worker. Choose an existing worker.", 400);
-    }
+    // Written in the Verify step's own decision shape (staff decision): a
+    // new worker whose SSN already belongs to someone is created without it.
+    const p = row.provisional;
+    const result = input.decision === "create_new"
+      ? { ...p, action: "create" as const, workerId: null, recordAlias: false, replaceSsn: false,
+          createWithoutSsn: p.createWithoutSsn || !!row.ssnWorkerId }
+      : input.decision === "ssn_changed"
+        ? { ...p, action: "attach" as const, workerId, recordAlias: false, replaceSsn: false, createWithoutSsn: false,
+            recordSystemId: p.recordSystemId ?? { kind: "reported_unconfirmed" as const } }
+        : { ...p, action: "attach" as const, workerId, recordAlias: true, replaceSsn: false, createWithoutSsn: false };
     const decisions: Record<string, StoredDecision> = { ...readDecisions(data) };
     decisions[String(row.rowIndex)] = {
-      decision: input.decision,
-      ...(workerId ? { workerId } : {}),
+      kind: input.decision === "create_new" ? "create" : input.decision === "ssn_changed" ? "ssn_changed" : "attach",
+      result,
+      scenario: input.decision === "ssn_changed" ? "B" : row.scenario,
+      openReview: false,
+      reviewReason: row.reviewReason,
       rowKey: row.rowKey,
       decidedBy: userId,
+      byStaff: true,
       decidedAt: new Date().toISOString(),
-      ...(input.decision === "ssn_changed" ? { ssnChangePending: true } : {}),
     };
     const updated = await storage.wizards.mergeData(item.wizardId, { newWorkerDecisions: decisions, previewResults: null });
     if (!updated) throw new IdentityReviewError("The upload can no longer be changed (it is processing or was processed).");

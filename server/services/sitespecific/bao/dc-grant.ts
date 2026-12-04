@@ -474,6 +474,28 @@ export async function resolveContinuationRequirement(
   };
 }
 
+/**
+ * How many months after the work month the hours count toward benefits,
+ * read from the continuation-threshold eligibility rules (buildup /
+ * threshold) of the employer's policy as of the work month. Null when the
+ * policy has no such rule or its rules disagree: the caller says so rather
+ * than guessing. Used by the upload Verify Workers impact panel.
+ */
+export async function resolveHoursBenefitLag(employerId: string, workMonthYmd: string): Promise<number | null> {
+  const { policy } = await resolveEmployerPolicyAsOf(storage, employerId, workMonthYmd);
+  if (!policy) return null;
+  const rows = await storage.pluginConfigs.search("trust-eligibility", { policy: policy.id }) as Array<{
+    config: { pluginId?: string; data?: Record<string, unknown>; enabled?: boolean };
+  }>;
+  const lags = new Set<number>();
+  for (const row of rows) {
+    const pluginId = row.config?.pluginId;
+    if (!pluginId || !(pluginId in THRESHOLD_PLUGIN_LAGS)) continue;
+    lags.add(THRESHOLD_PLUGIN_LAGS[pluginId]((row.config?.data ?? {}) as Record<string, unknown>));
+  }
+  return lags.size === 1 ? Array.from(lags)[0] : null;
+}
+
 export interface GrantOutcome {
   monthId: string;
   caseId: string;

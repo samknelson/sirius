@@ -68,17 +68,6 @@ export interface WorkerMatchIdentity {
   ssn: string | null;
 }
 
-/** Decisions on a v1 held row (the legacy stop-mode Verify step). */
-export type HeldRowDecision = "use_existing" | "ssn_changed" | "create_new" | "remove";
-
-export interface HoldUploadRowInput {
-  wizardId: string;
-  rowIndex: number;
-  employerId: string | null;
-  payload: Record<string, unknown>;
-  candidates: IdentityReviewCandidate[];
-}
-
 /** An item with what the staff list shows next to it. */
 export interface WorkerIdentityReviewView extends WorkerIdentityReview {
   employerName: string | null;
@@ -99,11 +88,6 @@ export interface WorkerIdentityReviewStorage {
   hasMergeSinceItem(workerId: string, itemId: string): Promise<boolean>;
   /** Create, or refresh, the one OPEN item for this wizard row. Returns its id. */
   upsertOpenForRow(input: UpsertIdentityReviewInput): Promise<string>;
-  /**
-   * v1 held row (stop_and_resolve until the v2 Verify step lands): an OPEN
-   * `new_worker` item with the candidates, employer waiting.
-   */
-  holdUploadRow(input: HoldUploadRowInput): Promise<string>;
   /**
    * Withdraw OPEN items of a wizard whose row is no longer flagged (a rescan,
    * a new file or mapping). `keepRowIndexes` lists rows that stay flagged.
@@ -135,8 +119,6 @@ export interface WorkerIdentityReviewStorage {
    * inside a transaction.
    */
   lockWizard(wizardId: string): Promise<void>;
-  /** Resolve a v1 held row with its decision (use_existing = confirmed). */
-  resolveHeldRow(id: string, decision: HeldRowDecision, resolvedBy: string | null): Promise<boolean>;
   setEmployerWaiting(id: string, waiting: boolean): Promise<boolean>;
   getById(id: string): Promise<WorkerIdentityReview | undefined>;
   /** Of `workerIds`, those with any hours ever reported by this employer. */
@@ -169,18 +151,6 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
         RETURNING id
       `);
       return (result.rows[0] as { id: string }).id;
-    },
-
-    async holdUploadRow(input) {
-      return storage.upsertOpenForRow({
-        scenario: "new_worker",
-        wizardId: input.wizardId,
-        rowIndex: input.rowIndex,
-        employerId: input.employerId,
-        payload: input.payload,
-        provisional: { legacyHeldRow: true, candidates: input.candidates },
-        employerWaiting: true,
-      });
     },
 
     async withdrawStaleForWizard(wizardId, keepRowIndexes) {
@@ -225,10 +195,6 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
         .where(and(eq(workerIdentityReview.id, id), inArray(workerIdentityReview.status, ["open"])))
         .returning({ id: workerIdentityReview.id });
       return rows.length > 0;
-    },
-
-    async resolveHeldRow(id, decision, resolvedBy) {
-      return storage.resolve(id, { status: decision === "use_existing" ? "confirmed" : "changed", resolvedBy, decision });
     },
 
     async listView(options = {}) {

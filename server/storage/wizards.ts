@@ -108,6 +108,11 @@ export interface WizardStorage {
   /** The completed wizard of `type` for a given employer + reporting period, if any. */
   findCompletedMonthlyWizardForPeriod(employerId: string, year: number, month: number, type: string): Promise<Wizard | undefined>;
   update(id: string, updates: Partial<Omit<InsertWizard, 'id'>>, expectedType?: string, expectedData?: unknown): Promise<Wizard | undefined>;
+  /**
+   * Row-lock the wizard until the surrounding transaction ends, so a
+   * read-modify-write of its data cannot interleave with another one.
+   */
+  lockForUpdate(id: string): Promise<void>;
   /** Merge top-level wizard data keys without replacing concurrent progress writes. */
   mergeData(id: string, patch: Record<string, unknown>, activeStep?: string, runId?: string): Promise<Wizard | undefined>;
   /** Atomic, run-scoped progress write; late writes cannot revive a terminal run. */
@@ -303,6 +308,10 @@ export function createWizardStorage(): WizardStorage {
         ))
         .returning();
       return wizard || undefined;
+    },
+
+    async lockForUpdate(id) {
+      await getClient().execute(sql`SELECT id FROM wizards WHERE id = ${id} FOR UPDATE`);
     },
 
     async mergeData(id, patch, activeStep, runId) {

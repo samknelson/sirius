@@ -2,61 +2,62 @@ import { createHash } from "node:crypto";
 import type { WizardStepContext, WizardStepHandler } from "../types";
 import type { BaoMonthlyHoursWizard } from "../engine/types/bao_monthly_hours";
 import {
-  HELD_FOR_REVIEW_MESSAGE,
-  SSN_DIFFERENT_PERSON_MESSAGE,
-  VERIFY_DECISIONS,
   VERIFY_SCAN_VERSION,
+  blockingRows,
+  currentVerifyMode,
   decisionFor,
   maskSsnDigits,
-  outstandingRows,
   readDecisions,
+  decisionsImpactKey,
   readScan,
-  verifyBlockingEnabledFresh,
   verifyProcessBlocker,
   type StoredDecision,
-  type VerifyDecision,
-  type VerifyLevel,
-  type VerifyMatch,
+  type VerifyImpact,
   type VerifyRow,
+  type VerifyRowDecision,
   type VerifyScan,
+  type VerifyScenario,
 } from "../engine/types/bao-verify-workers";
 import {
-  compareBirthDates,
-  compareNames,
-  indexableNameTokens,
+  classifyUploadRowScenario,
   normalizeIdentity,
   scoreWorkerMatch,
-  ssnBlockingKeys,
   type NormalizedIdentity,
+  type ProvisionalDecision,
+  type ScenarioCandidate,
 } from "../../../services/worker-match";
-import { reviewItemCandidates, type IdentityReviewCandidate } from "../../../storage/workers/identity-review";
+import { getWorkerMatchSettings, type WorkerMatchSettings } from "../../../services/worker-match/settings";
+import { loadWorkerMatchExtras } from "../../../storage/workers/match-index";
 import { checkAccessInline } from "../../../services/access-policy-evaluator";
 import { getEffectiveUser } from "../../../modules/masquerade";
+import { IDENTITY_SCENARIO_LABELS, SSN_DOCUMENT_FILE_TYPE, type IdentityScenario } from "@shared/worker-identity";
+import { validateSSN } from "@shared/utils/ssn";
+import { uploadLaunchArguments } from "@shared/s1-imported-upload";
+import { resolveHoursBenefitLag } from "../../../services/sitespecific/bao/dc-grant";
+import { getEntityFileContext } from "../../../services/entity-files/registry";
+import { uploadEntityAttachment } from "../../../services/entity-files/upload";
+import { logger } from "../../../logger";
+import { runInTransaction } from "../../../storage/transaction-context";
 
 /**
- * BAO monthly hours "Verify Workers" step (duplicate-worker spec, Part D).
+ * BAO monthly hours "Verify Workers" step, v2 (duplicate workers v2,
+ * sections 3–5).
  *
- * The scan checks EVERY row: a row whose SSN is new runs the match library
- * against all workers; a row whose SSN is on file is compared with the
- * worker who holds that SSN; and rows of the same file are compared with
- * each other. What it stores is documented in bao-verify-workers.ts — never
- * another worker's name, SSN or date of birth, because the employer who owns
- * the upload can read the wizard's data.
+ * The scan classifies every row with the shared scenario classifier
+ * (scenarios A–D, verbatim names) and stores its provisional decision and
+ * impact facts. No row is ever held or left out of hours or billing:
  *
- * With blocking on (workerMatch.uploadMode = stop_and_resolve), a row matching a
- * worker this employer does not report is held for fund review, every match
- * needs a decision and Process refuses until they are made. With it off,
- * matches are warnings and unreviewed rows are processed as before.
+ * - `post_and_flag`: every row posts under its provisional decision at
+ *   Process; flagged rows open a Worker Identity Review item then.
+ * - `stop_and_resolve`: a row flagged at a stop level refuses Process until
+ *   it is resolved — by a corrected file, the employer picking a worker they
+ *   report or uploading an SSN document (scenario B), or staff resolving the
+ *   row's "Employer is waiting" review item.
+ * - unset: matches are shown as warnings; rows post exactly as before.
+ *
+ * Decisions are server-owned: the client names an action, the server
+ * computes what Process does.
  */
-
-/** In-file comparison skips any block shared by more rows than this (e.g. a common DOB). */
-const IN_FILE_BLOCK_CAP = 200;
-
-const LEVEL_RANK: Record<VerifyLevel, number> = { strong: 0, medium: 1 };
-
-function strongest(levels: VerifyLevel[]): VerifyLevel {
-  return levels.some((l) => l === "strong") ? "strong" : "medium";
-}
 
 function rowKeyOf(padded: string | null, given: string | null, family: string | null, dob: string | null): string {
   return createHash("sha256").update(JSON.stringify([padded, given, family, dob])).digest("hex").slice(0, 16);
@@ -72,6 +73,25 @@ interface ParsedRow {
   raw: Record<string, unknown>;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function monthLabel(ymd: string | null): string | null {
+  if (!ymd) return null;
+  const [y, m] = ymd.split("-").map((v) => parseInt(v, 10));
+  return Number.isFinite(y) && m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${y}` : null;
+}
+
+function addMonthsYmd(ymd: string, n: number): string {
+  const [y, m] = ymd.split("-").map((v) => parseInt(v, 10));
+  const idx = y * 12 + (m - 1) + n;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}-01`;
+}
+
+function last4(ssn: string | null | undefined): string | null {
+  const d = (ssn || "").replace(/\D/g, "");
+  return d.length >= 4 ? d.slice(-4) : null;
+}
+
 async function isStaff(ctx: WizardStepContext): Promise<boolean> {
   try {
     return (await checkAccessInline(ctx.req, "staff")).granted;
@@ -85,27 +105,191 @@ async function actorId(ctx: WizardStepContext): Promise<string | null> {
   return dbUser?.id ?? null;
 }
 
-/** The choices one viewer has on one row. `reviewCandidateIds` are a held row's queue candidates. */
-function choicesFor(row: VerifyRow, staff: boolean, blocking: boolean): VerifyDecision[] {
-  const dbMatches = row.matches.filter((m) => m.workerId);
-  if (row.held && !staff) return [];
-  if (row.kind === "known_ssn") {
-    const visible = staff || dbMatches.some((m) => m.reportedByEmployer);
-    return visible ? ["use_existing", "remove"] : ["remove"];
+/** The stored (value-free) form of a classifier decision: the SSN is re-read from the file at Process. */
+function storedDecision(d: ProvisionalDecision, documentFileId?: string | null): VerifyRowDecision {
+  return {
+    action: d.action,
+    workerId: d.workerId,
+    recordAlias: d.recordAlias,
+    recordSystemId: d.recordSystemId
+      ? { kind: d.recordSystemId.kind, ...(d.recordSystemId.subtype ? { subtype: d.recordSystemId.subtype } : {}) }
+      : null,
+    replaceSsn: d.replaceSsn,
+    ...(documentFileId ? { documentFileId } : {}),
+    createWithoutSsn: d.createWithoutSsn,
+  };
+}
+
+function parseRows(engine: BaoMonthlyHoursWizard, mappedRows: Record<string, any>[]): ParsedRow[] {
+  return mappedRows.map((row, i) => {
+    const digits = (row.ssn?.toString().trim() || "").replace(/\D/g, "");
+    const padded = digits.length > 0 && digits.length <= 9 ? digits.padStart(9, "0") : null;
+    const firstName = row.firstName?.toString().trim() || null;
+    const lastName = row.lastName?.toString().trim() || null;
+    let dateOfBirth: string | null = null;
+    const rawDob = row.dateOfBirth?.toString().trim();
+    if (rawDob) {
+      try { dateOfBirth = (engine as any).parseDate(rawDob) ?? null; } catch { dateOfBirth = null; }
+    }
+    return { rowIndex: i, padded, firstName, lastName, dateOfBirth, raw: row,
+      identity: normalizeIdentity({ given: firstName, family: lastName, ssn: padded, birthDate: dateOfBirth }) };
+  });
+}
+
+/**
+ * Library candidates for a row, plus the worker holding the row's SSN as
+ * actual SSN scored explicitly: the candidate query drops level "none",
+ * which is exactly the "different name and birth date on this SSN" case of
+ * scenario D.
+ */
+async function scoreRow(ctx: WizardStepContext, p: ParsedRow, holderId: string | null): Promise<ScenarioCandidate[]> {
+  const found = await ctx.storage.workers.findWorkerMatchCandidates(
+    { given: p.firstName, family: p.lastName, ssn: p.padded, birthDate: p.dateOfBirth }, { scope: "all" });
+  const out: ScenarioCandidate[] = found.map((c) => ({ workerId: c.workerId, score: c.score }));
+  if (holderId && !out.some((c) => c.workerId === holderId)) {
+    const [ident, extras] = await Promise.all([
+      ctx.storage.workerIdentityReview.loadWorkerIdentities([holderId]),
+      loadWorkerMatchExtras([holderId]),
+    ]);
+    const w = ident.get(holderId);
+    if (w) {
+      const extra = extras.get(holderId);
+      const existing = normalizeIdentity({ given: w.given, middle: w.middle, family: w.family, ssn: w.ssn,
+        birthDate: w.birthDate, aliases: extra?.aliases, altSsns: extra?.altSsns });
+      out.push({ workerId: holderId, score: scoreWorkerMatch(p.identity, existing) });
+    }
   }
-  if (row.held) return ["use_existing", "ssn_changed", "create_new", "remove"];
-  const hasVisibleWorker = dbMatches.some((m) => staff || m.reportedByEmployer);
-  const out: VerifyDecision[] = [];
-  if (hasVisibleWorker) out.push("use_existing", "ssn_changed");
-  if (staff || !(blocking && row.level === "strong")) out.push("create_new");
-  out.push("remove");
+  return out;
+}
+
+function classifierSettings(s: WorkerMatchSettings) {
+  return { uploadMode: s.uploadMode, stopLevels: s.stopLevels, allowInvalidTaxId: s.allowInvalidTaxId };
+}
+
+/**
+ * Staff resolving a row's review item elsewhere (the review list) becomes
+ * the row's decision: confirmed keeps the provisional decision, changed
+ * applies the item's recorded resolution when it carries one. Persists the
+ * merged decisions when anything changed; returns the current data.
+ */
+export async function reconcileResolvedReviews(ctx: Pick<WizardStepContext, "storage" | "wizardId">, wizard: { data: unknown }): Promise<any> {
+  const data = (wizard.data as any) || {};
+  const scan = readScan(data);
+  if (!scan || scan.mode !== "stop_and_resolve") return data;
+  const pending = scan.rows.filter((row) => row.reviewItemId && !decisionFor(row, readDecisions(data)));
+  if (pending.length === 0) return data;
+  // Locked read-modify-write on the current upload, so a row decided
+  // meanwhile (Verify step or review list) is never overwritten.
+  return runInTransaction(async () => {
+    await ctx.storage.wizards.lockForUpdate(ctx.wizardId);
+    const fresh = await ctx.storage.wizards.getById(ctx.wizardId);
+    const freshData = (fresh?.data as any) || {};
+    const freshScan = readScan(freshData);
+    if (!freshScan || freshScan.mode !== "stop_and_resolve") return freshData;
+    const decisions = { ...readDecisions(freshData) };
+    let changed = false;
+    for (const row of freshScan.rows) {
+      if (!row.reviewItemId || decisionFor(row, decisions)) continue;
+      const item = await ctx.storage.workerIdentityReview.getById(row.reviewItemId);
+      if (!item || (item.status !== "confirmed" && item.status !== "changed")) continue;
+      const prov = (item.provisional ?? {}) as Record<string, any>;
+      const res = prov.resolution as { action?: string; workerId?: string | null } | undefined;
+      let result: VerifyRowDecision = row.provisional;
+      if (item.status === "changed" && res?.action === "attach" && res.workerId) {
+        result = { ...row.provisional, action: "attach", workerId: res.workerId, recordAlias: true,
+          createWithoutSsn: false, replaceSsn: false };
+      } else if (item.status === "changed" && res?.action === "create") {
+        result = { ...row.provisional, action: "create", workerId: null, recordAlias: false,
+          createWithoutSsn: row.provisional.createWithoutSsn || !!row.ssnWorkerId, replaceSsn: false };
+      }
+      decisions[String(row.rowIndex)] = { kind: "review_resolved", result, scenario: row.scenario, openReview: false,
+        reviewReason: row.reviewReason, rowKey: row.rowKey, decidedBy: item.resolvedBy ?? null, byStaff: true,
+        decidedAt: (item.resolvedAt ?? new Date()).toISOString?.() ?? new Date().toISOString() };
+      changed = true;
+    }
+    if (!changed) return freshData;
+    const patch = { newWorkerDecisions: decisions, previewResults: null };
+    const updated = await ctx.storage.wizards.mergeData(ctx.wizardId, patch);
+    return updated ? { ...freshData, ...patch } : freshData;
+  });
+}
+
+/** What an employer may do on a stopped row, in the spec's order. */
+function employerOptions(row: VerifyRow): string[] {
+  const out = ["fix_file"];
+  if (row.reportedWorkerIds.length > 0) out.push("pick_worker");
+  if (row.scenario === "A" && row.provisional.workerId && row.reportedWorkerIds.includes(row.provisional.workerId)) {
+    out.push("ssn_document");
+  }
+  out.push("contact_fund");
   return out;
 }
 
 export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
+  /** Impact facts for scanned rows: hours and dollars from the Preview calculation. */
+  async function computeImpacts(ctx: WizardStepContext, wizard: any, scan: VerifyScan,
+    decisions: Record<string, StoredDecision>): Promise<void> {
+    let preview: Awaited<ReturnType<BaoMonthlyHoursWizard["computePreview"]>> | null = null;
+    try {
+      preview = await engine.computePreview(ctx.wizardId, { verifyNewWorkers: scan, newWorkerDecisions: decisions });
+    } catch (error) {
+      logger.warn("Verify Workers impact could not use the Preview calculation", { service: "bao-verify",
+        wizardId: ctx.wizardId, error: (error as Error).message });
+    }
+    let lag: number | null = null;
+    if (wizard.entityId && scan.workMonthYmd) {
+      try { lag = await resolveHoursBenefitLag(wizard.entityId, scan.workMonthYmd); } catch { lag = null; }
+    }
+    const byRow = new Map((preview?.workers ?? []).map((w) => [w.rowIndex, w]));
+    const { mappedRows } = preview ? { mappedRows: null } : await engine.loadMappedRows(ctx.wizardId);
+    for (const row of scan.rows) {
+      const w = byRow.get(row.rowIndex);
+      const raw = mappedRows?.[row.rowIndex];
+      const hours = w ? w.totalHours : Number.parseFloat(String(raw?.numberOfHours ?? 0)) || 0;
+      const impact: VerifyImpact = {
+        hours,
+        billed: w ? w.billedAmount : null,
+        statusName: w?.statusName ?? null,
+        workerDependentCharges: w?.statusCode === "ECHP" ? ["ECHP hours purchase"] : [],
+        benefitMonthYmd: lag !== null && scan.workMonthYmd ? addMonthsYmd(scan.workMonthYmd, lag) : null,
+        ...(preview && !w ? { replacedByLaterRow: true } : {}),
+      };
+      row.impact = impact;
+    }
+  }
+
+  /**
+   * Save one row's decision against the CURRENT upload, under a row lock:
+   * decisions on different rows (and review-list resolutions, which take
+   * the same lock) never overwrite each other. `apply` sees the fresh
+   * decisions and that row's fresh decision, and may refuse.
+   */
+  async function saveRowDecision(ctx: WizardStepContext, scannedAt: string, rowIndex: number,
+    apply: (decisions: Record<string, StoredDecision>, row: VerifyRow, existing: StoredDecision | null) => Promise<boolean>): Promise<void> {
+    await runInTransaction(async () => {
+      await ctx.storage.wizards.lockForUpdate(ctx.wizardId);
+      const fresh = await ctx.storage.wizards.getById(ctx.wizardId);
+      const freshData = (fresh?.data as any) || {};
+      const freshScan = readScan(freshData);
+      if (!fresh || !freshScan || freshScan.completedAt !== scannedAt) {
+        throw new Error("Verify Workers ran again since this page loaded. Reload and decide again.");
+      }
+      const row = freshScan.rows.find((r) => r.rowIndex === rowIndex);
+      if (!row) throw new Error("This row is not in the Verify Workers results");
+      const decisions: Record<string, StoredDecision> = { ...readDecisions(freshData) };
+      if (!(await apply(decisions, row, decisionFor(row, decisions) ?? null))) return;
+      // Decisions change what Preview shows, and the impact figures.
+      await computeImpacts(ctx, fresh, freshScan, decisions);
+      freshScan.impactKey = decisionsImpactKey(decisions);
+      const updated = await ctx.storage.wizards.mergeData(ctx.wizardId,
+        { verifyNewWorkers: freshScan, newWorkerDecisions: decisions, previewResults: null });
+      if (!updated) throw new Error("The upload can no longer be changed (it is processing or was processed).");
+    });
+  }
+
   return {
     id: "verify",
-    name: "Verify New Workers",
+    name: "Verify Workers",
     description: "Check every row for possible existing workers before processing",
     kind: "run",
     retrySafe: true,
@@ -117,340 +301,433 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       if (!validated || !data.verifyNewWorkers) {
         return wizard.currentStep === "verify" ? "in_progress" : "pending";
       }
-      // With blocking on, the step stays open while a row needs a decision.
+      // In stop_and_resolve the step stays open while a row is stopped.
       return verifyProcessBlocker(data) ? "in_progress" : "completed";
     },
 
     run: async (ctx: WizardStepContext) => {
       const { mappedRows, wizard } = await engine.loadMappedRows(ctx.wizardId);
       const employerId = wizard.entityId ?? null;
-      const blocking = await verifyBlockingEnabledFresh();
+      const settings = await getWorkerMatchSettings();
+      const mode = settings.uploadMode ?? null;
       const prior = (wizard.data as any) || {};
       const priorScan = readScan(prior);
       const priorDecisions = readDecisions(prior);
+      const la = uploadLaunchArguments(prior);
+      const year = Number(la.year);
+      const month = Number(la.month);
+      const workMonthYmd = Number.isFinite(year) && month >= 1 && month <= 12
+        ? `${year}-${String(month).padStart(2, "0")}-01` : null;
 
-      const parsed: ParsedRow[] = [];
-      for (let i = 0; i < mappedRows.length; i++) {
-        const row = mappedRows[i];
-        const digits = (row.ssn?.toString().trim() || "").replace(/\D/g, "");
-        const padded = digits.length > 0 && digits.length <= 9 ? digits.padStart(9, "0") : null;
-        const firstName = row.firstName?.toString().trim() || null;
-        const lastName = row.lastName?.toString().trim() || null;
-        let dateOfBirth: string | null = null;
-        const rawDob = row.dateOfBirth?.toString().trim();
-        if (rawDob) {
-          try { dateOfBirth = (engine as any).parseDate(rawDob) ?? null; } catch { dateOfBirth = null; }
-        }
-        parsed.push({ rowIndex: i, padded, firstName, lastName, dateOfBirth, raw: row,
-          identity: normalizeIdentity({ given: firstName, family: lastName, ssn: padded, birthDate: dateOfBirth }) });
-      }
-
-      const existingBySsn = await ctx.storage.workers.getWorkersBySSNs(
+      const parsed = parseRows(engine, mappedRows);
+      const holders = await ctx.storage.workers.getWorkersBySSNs(
         parsed.map((p) => p.padded).filter((s): s is string => !!s));
-      const ssnWorkerIds = [...new Set([...existingBySsn.values()].map((w) => w.id))];
-      const ssnIdentities = await ctx.storage.workerIdentityReview.loadWorkerIdentities(ssnWorkerIds);
-
-      // Per-row matches (database and in-file), before employer visibility.
-      const dbMatches = new Map<number, VerifyMatch[]>();
-      const fileMatches = new Map<number, VerifyMatch[]>();
-      const kindOf = new Map<number, "new_ssn" | "known_ssn">();
-      const ssnWorkerOf = new Map<number, string>();
-      const cache = new Map<string, VerifyMatch[]>();
-      for (let n = 0; n < parsed.length; n++) {
-        const p = parsed[n];
-        if (n % 50 === 0) void ctx.reportProgress(Math.min(90, Math.round((n / Math.max(1, parsed.length)) * 90)));
-        if (!p.padded) continue;
-        const existing = existingBySsn.get(p.padded);
-        if (existing) {
-          kindOf.set(p.rowIndex, "known_ssn");
-          ssnWorkerOf.set(p.rowIndex, existing.id);
-          const ident = ssnIdentities.get(existing.id);
-          if (!ident) continue;
-          const theirs = normalizeIdentity({ given: ident.given, middle: ident.middle, family: ident.family,
-            ssn: ident.ssn, birthDate: ident.birthDate });
-          const name = compareNames(p.identity, theirs);
-          const dob = compareBirthDates(p.identity.birthDate, theirs.birthDate);
-          if (name === "none" && dob !== "exact" && dob !== "missing") {
-            dbMatches.set(p.rowIndex, [{ workerId: existing.id, level: "strong", name, ssn: "exact", dob,
-              reportedByEmployer: false, reasons: [SSN_DIFFERENT_PERSON_MESSAGE] }]);
-          }
-          continue;
-        }
-        kindOf.set(p.rowIndex, "new_ssn");
-        const cacheKey = JSON.stringify([p.padded, p.firstName, p.lastName, p.dateOfBirth]);
-        let found = cache.get(cacheKey);
-        if (!found) {
-          const candidates = await ctx.storage.workers.findWorkerMatchCandidates(
-            { given: p.firstName, family: p.lastName, ssn: p.padded, birthDate: p.dateOfBirth },
-            { scope: "all" },
-          );
-          // An exact hit on a worker's Previous / Incorrectly reported SSN or
-          // Alternate Tax ID scores `same_worker` (v2: attach automatically).
-          // Processing still resolves rows by actual SSN only, so until the v2
-          // Verify step attaches them, surface the hit as a Strong match:
-          // otherwise the row would silently create a second worker.
-          found = candidates
-            .filter((c) => c.score.level === "strong" || c.score.level === "medium"
-              || (c.score.level === "same_worker" && c.score.ssnSource !== "actual"))
-            .map((c) => ({ workerId: c.workerId,
-              level: (c.score.level === "same_worker" ? "strong" : c.score.level) as VerifyLevel,
-              name: c.score.name, ssn: c.score.ssn, dob: c.score.dob, reportedByEmployer: false,
-              reasons: c.score.reasons.employer }));
-          cache.set(cacheKey, found);
-        }
-        if (found.length) dbMatches.set(p.rowIndex, found.map((m) => ({ ...m })));
-      }
-
-      // In-file: rows with different SSNs that look like the same person.
-      // The match is attached to the later new-SSN row (or the earlier one
-      // when only it is new); two known SSNs are an existing-data question.
-      const blocks = new Map<string, number[]>();
-      const addBlock = (key: string, idx: number) => {
-        const list = blocks.get(key);
-        if (list) list.push(idx); else blocks.set(key, [idx]);
-      };
-      parsed.forEach((p, idx) => {
-        if (!p.padded) return;
-        if (p.identity.birthDate) addBlock(`d:${p.identity.birthDate}`, idx);
-        for (const k of ssnBlockingKeys(p.identity.ssn)) addBlock(`s:${k}`, idx);
-        for (const t of indexableNameTokens(p.identity.tokens)) addBlock(`n:${t}`, idx);
-      });
-      const compared = new Set<string>();
-      for (const members of blocks.values()) {
-        if (members.length < 2 || members.length > IN_FILE_BLOCK_CAP) continue;
-        for (let x = 0; x < members.length; x++) {
-          for (let y = x + 1; y < members.length; y++) {
-            const a = parsed[members[x]];
-            const b = parsed[members[y]];
-            if (a.padded === b.padded) continue;
-            const pairKey = `${a.rowIndex}:${b.rowIndex}`;
-            if (compared.has(pairKey)) continue;
-            compared.add(pairKey);
-            const aNew = kindOf.get(a.rowIndex) === "new_ssn";
-            const bNew = kindOf.get(b.rowIndex) === "new_ssn";
-            if (!aNew && !bNew) continue;
-            const score = scoreWorkerMatch(b.identity, a.identity);
-            if (score.level !== "strong" && score.level !== "medium") continue;
-            const [target, other] = bNew ? [b, a] : [a, b];
-            const match: VerifyMatch = { rowIndex: other.rowIndex, level: score.level, name: score.name,
-              ssn: score.ssn, dob: score.dob, reportedByEmployer: true,
-              reasons: [`Another row in this file (row ${other.rowIndex + 1}): ${score.reasons.employer[0]}`] };
-            const list = fileMatches.get(target.rowIndex);
-            if (list) list.push(match); else fileMatches.set(target.rowIndex, [match]);
-          }
-        }
-      }
-
-      // Which matched workers this employer reports (has ever posted hours for).
-      const matchedIds = [...new Set([...dbMatches.values()].flat().map((m) => m.workerId!))];
-      const reported = employerId
-        ? await ctx.storage.workerIdentityReview.workersReportedByEmployer(employerId, matchedIds)
-        : new Set<string>();
 
       const rows: VerifyRow[] = [];
-      const keptDecisions: Record<string, StoredDecision> = {};
-      const heldRowIndexes: number[] = [];
-      for (const p of parsed) {
-        const db = (dbMatches.get(p.rowIndex) ?? []).map((m) => ({ ...m, reportedByEmployer: reported.has(m.workerId!) }));
-        const inFile = fileMatches.get(p.rowIndex) ?? [];
-        const all = [...db, ...inFile].sort((x, y) => LEVEL_RANK[x.level] - LEVEL_RANK[y.level]);
-        if (all.length === 0) continue;
-        const held = blocking && db.some((m) => !m.reportedByEmployer);
-        const row: VerifyRow = {
+      const cache = new Map<string, ReturnType<typeof classifyUploadRowScenario> & { candidateIds: string[] }>();
+      for (let n = 0; n < parsed.length; n++) {
+        const p = parsed[n];
+        if (n % 50 === 0) void ctx.reportProgress(Math.min(80, Math.round((n / Math.max(1, parsed.length)) * 80)));
+        if (!p.padded && !p.firstName && !p.lastName) continue;
+        const holderId = p.padded ? holders.get(p.padded)?.id ?? null : null;
+        const cacheKey = JSON.stringify([p.padded, p.firstName, p.lastName, p.dateOfBirth]);
+        let result = cache.get(cacheKey);
+        if (!result) {
+          const candidates = await scoreRow(ctx, p, holderId);
+          const r = classifyUploadRowScenario({ row: p.identity, candidates, settings: classifierSettings(settings) });
+          result = { ...r, candidateIds: candidates
+            .filter((c) => c.score.level !== "none" || c.workerId === holderId).map((c) => c.workerId) };
+          cache.set(cacheKey, result);
+        }
+        const flagged = result.scenario !== "exact" && result.scenario !== "new_worker" || result.openReview;
+        // Rows Process would handle differently from "post by actual SSN":
+        // an automatic attach through an alternate ID, or an alias to record.
+        const differs = result.decision.action === "attach"
+          && (result.decision.workerId !== holderId || result.decision.recordAlias);
+        if (!flagged && !differs) continue;
+        rows.push({
           rowIndex: p.rowIndex,
           rowKey: rowKeyOf(p.padded, p.firstName, p.lastName, p.dateOfBirth),
-          kind: kindOf.get(p.rowIndex) ?? "new_ssn",
           ssnMasked: maskSsnDigits(p.padded ?? ""),
           firstName: p.firstName,
           lastName: p.lastName,
           dateOfBirth: p.dateOfBirth,
-          level: strongest(all.map((m) => m.level)),
-          ...(ssnWorkerOf.has(p.rowIndex) ? { ssnWorkerId: ssnWorkerOf.get(p.rowIndex) } : {}),
-          // Held rows keep no candidate in the wizard: ids live on the review item.
-          matches: held ? [] : all,
-          held,
-        };
-
-        // Keep a prior decision only for the same row identity and a still-offered worker.
-        const priorDecision = priorDecisions[String(p.rowIndex)];
-        const allowedIds = new Set([...db.map((m) => m.workerId!), ...(row.ssnWorkerId ? [row.ssnWorkerId] : [])]);
-        const keep = priorDecision && priorDecision.rowKey === row.rowKey &&
-          (!priorDecision.workerId || allowedIds.has(priorDecision.workerId));
-        if (keep) keptDecisions[String(p.rowIndex)] = priorDecision;
-
-        if (held) {
-          const priorRow = priorScan?.rows.find((r) => r.rowIndex === p.rowIndex && r.rowKey === row.rowKey);
-          if (keep && priorRow?.reviewItemId) {
-            // Already decided by staff: the resolved review item stands.
-            row.reviewItemId = priorRow.reviewItemId;
-          } else {
-            const candidates: IdentityReviewCandidate[] = db.map((m) => ({ workerId: m.workerId!, level: m.level,
-              name: m.name, ssn: m.ssn, dob: m.dob }));
-            row.reviewItemId = await ctx.storage.workerIdentityReview.holdUploadRow({
-              wizardId: ctx.wizardId, rowIndex: p.rowIndex, employerId, payload: p.raw, candidates });
-            heldRowIndexes.push(p.rowIndex);
-          }
-        }
-        rows.push(row);
+          scenario: result.scenario as VerifyScenario,
+          flagged,
+          level: result.level,
+          openReview: result.openReview,
+          reviewReason: result.reviewReason,
+          stops: result.stops,
+          stopReason: result.stopReason,
+          provisional: storedDecision(result.decision),
+          candidateIds: result.candidateIds,
+          reportedWorkerIds: [],
+          ssnWorkerId: holderId,
+          impact: { hours: 0, billed: null, statusName: null, workerDependentCharges: [], benefitMonthYmd: null },
+        });
       }
-      await ctx.storage.workerIdentityReview.withdrawStaleForWizard(ctx.wizardId, heldRowIndexes);
+
+      // Which of the matched workers this employer reports.
+      if (employerId) {
+        const ids = [...new Set(rows.flatMap((r) => [...r.candidateIds, ...(r.provisional.workerId ? [r.provisional.workerId] : [])]))];
+        const reported = await ctx.storage.workerIdentityReview.workersReportedByEmployer(employerId, ids);
+        for (const r of rows) {
+          r.reportedWorkerIds = [...new Set([...r.candidateIds, ...(r.provisional.workerId ? [r.provisional.workerId] : [])])]
+            .filter((id) => reported.has(id));
+        }
+      }
+
+      // Keep a prior decision only for the same row identity, under the same mode.
+      const kept: Record<string, StoredDecision> = {};
+      if (priorScan && priorScan.mode === mode) {
+        for (const r of rows) {
+          const d = priorDecisions[String(r.rowIndex)];
+          if (d && d.rowKey === r.rowKey) kept[String(r.rowIndex)] = d;
+        }
+      }
 
       const scan: VerifyScan = {
-        version: VERIFY_SCAN_VERSION,
-        blocking,
-        checkedRows: parsed.length,
-        rows,
+        version: VERIFY_SCAN_VERSION, mode, checkedRows: parsed.length, workMonthYmd, rows,
         completedAt: new Date().toISOString(),
       };
+
+      // stop_and_resolve: every stopped row has an "Employer is waiting"
+      // review item from now on. A resolved item stands (its decision is kept).
+      const keepItems: number[] = [];
+      if (mode === "stop_and_resolve") {
+        for (const r of rows) {
+          if (!r.stops) continue;
+          const priorRow = priorScan?.rows.find((x) => x.rowIndex === r.rowIndex && x.rowKey === r.rowKey);
+          const decided = kept[String(r.rowIndex)];
+          if (priorRow?.reviewItemId) {
+            const item = await ctx.storage.workerIdentityReview.getById(priorRow.reviewItemId);
+            if (item && item.status !== "open" && item.status !== "withdrawn") {
+              r.reviewItemId = priorRow.reviewItemId;
+              continue;
+            }
+          }
+          const p = parsed[r.rowIndex];
+          r.reviewItemId = await ctx.storage.workerIdentityReview.upsertOpenForRow({
+            scenario: r.scenario, wizardId: ctx.wizardId, rowIndex: r.rowIndex, employerId,
+            workerId: r.provisional.workerId, payload: p.raw,
+            provisional: { ...r.provisional, reason: r.reviewReason, stopReason: r.stopReason,
+              candidateIds: r.candidateIds, level: r.level, stoppedRow: true },
+            employerWaiting: !decided,
+          });
+          keepItems.push(r.rowIndex);
+        }
+      }
+      await ctx.storage.workerIdentityReview.withdrawStaleForWizard(ctx.wizardId, keepItems);
+
+      void ctx.reportProgress(85);
+      await computeImpacts(ctx, wizard, scan, kept);
+      scan.impactKey = decisionsImpactKey(kept);
       // Decisions change what Preview shows, so a rescan stales it.
-      return { data: { verifyNewWorkers: scan, newWorkerDecisions: keptDecisions, previewResults: null } };
+      return { data: { verifyNewWorkers: scan, newWorkerDecisions: kept, previewResults: null } };
     },
 
     getData: async (ctx: WizardStepContext) => {
-      const data = (ctx.wizard.data as any) || {};
       const staff = await isStaff(ctx);
-      const blocking = await verifyBlockingEnabledFresh();
+      const settings = await getWorkerMatchSettings();
+      const mode = settings.uploadMode ?? null;
+      const data = await reconcileResolvedReviews(ctx, ctx.wizard);
       const scan = readScan(data);
-      const base = { viewer: staff ? "staff" : "employer", blocking, processBlocker: verifyProcessBlocker(data, blocking) ?? null };
+      const base = {
+        viewer: staff ? "staff" : "employer",
+        mode,
+        processBlocker: verifyProcessBlocker(data, mode) ?? null,
+        fundContact: { phone: settings.fundContactPhone, email: settings.fundContactEmail },
+        scenarioLabels: IDENTITY_SCENARIO_LABELS,
+      };
       if (!scan) return { ...base, scan: null, outdated: !!data.verifyNewWorkers };
       const decisions = readDecisions(data);
-
-      // Staff: held rows' candidates come from their review items.
-      const heldCandidates = new Map<number, IdentityReviewCandidate[]>();
-      if (staff) {
-        for (const row of scan.rows) {
-          if (!row.held || !row.reviewItemId) continue;
-          const item = await ctx.storage.workerIdentityReview.getById(row.reviewItemId);
-          if (item) heldCandidates.set(row.rowIndex, reviewItemCandidates(item));
-        }
+      // A decision made since the impacts were computed (here or on the
+      // review list) moves the row: show figures for where it now posts.
+      if (scan.impactKey !== decisionsImpactKey(decisions)) {
+        await computeImpacts(ctx, ctx.wizard, scan, decisions);
+        scan.impactKey = decisionsImpactKey(decisions);
       }
-      // Identities: every matched worker for staff; reported ones only for employers.
+
+      // Identities: every worker for staff; reported workers only for employers.
       const wanted = new Set<string>();
       for (const row of scan.rows) {
-        for (const m of row.matches) if (m.workerId && (staff || m.reportedByEmployer)) wanted.add(m.workerId);
-        for (const c of heldCandidates.get(row.rowIndex) ?? []) wanted.add(c.workerId);
+        const visible = staff ? [...row.candidateIds, ...(row.ssnWorkerId ? [row.ssnWorkerId] : [])] : row.reportedWorkerIds;
+        for (const id of visible) wanted.add(id);
+        const d = decisionFor(row, decisions);
+        if (staff && d?.result.workerId) wanted.add(d.result.workerId);
+        if (staff && row.provisional.workerId) wanted.add(row.provisional.workerId);
       }
       const identities = await ctx.storage.workerIdentityReview.loadWorkerIdentities([...wanted]);
-      const last4 = (ssn: string | null) => {
-        const d = (ssn || "").replace(/\D/g, "");
-        return d.length >= 4 ? d.slice(-4) : null;
+      const visibleWorker = (row: VerifyRow, id: string | null) => {
+        if (!id) return null;
+        if (!staff && !row.reportedWorkerIds.includes(id)) return null;
+        const ident = identities.get(id);
+        if (!ident) return null;
+        const name = ident.displayName || [ident.given, ident.family].filter(Boolean).join(" ") || null;
+        return staff
+          ? { workerId: id, name, siriusId: ident.siriusId, birthDate: ident.birthDate, ssnLast4: last4(ident.ssn) }
+          : { workerId: id, name, ssnLast4: last4(ident.ssn) };
       };
-
-      const rows = scan.rows.map((row) => {
-        const decision = decisionFor(row, decisions);
-        const sourceMatches: VerifyMatch[] = row.held && staff
-          ? (heldCandidates.get(row.rowIndex) ?? []).map((c) => ({ workerId: c.workerId, level: c.level as VerifyLevel,
-            name: c.name, ssn: c.ssn, dob: c.dob, reportedByEmployer: false, reasons: [] }))
-          : row.matches;
-        let hiddenMatches = false;
-        const matches = [] as Array<Record<string, unknown>>;
-        for (const m of sourceMatches) {
-          if (m.rowIndex !== undefined) {
-            matches.push({ key: `row:${m.rowIndex}`, rowIndex: m.rowIndex, level: m.level, reasons: m.reasons });
-            continue;
-          }
-          if (!staff && !m.reportedByEmployer) { hiddenMatches = true; continue; }
-          const ident = identities.get(m.workerId!);
-          const name = ident ? (ident.displayName || [ident.given, ident.family].filter(Boolean).join(" ") || null) : null;
-          if (staff) {
-            const reasons = m.reasons.length ? [...m.reasons] : [];
-            if (ident?.ssn && last4(ident.ssn)) reasons.push(`Existing worker's SSN ends ${last4(ident.ssn)}`);
-            matches.push({ key: `worker:${m.workerId}`, workerId: m.workerId, level: m.level, name,
-              siriusId: ident?.siriusId ?? null, birthDate: ident?.birthDate ?? null, ssnLast4: last4(ident?.ssn ?? null),
-              reportedByEmployer: m.reportedByEmployer, nameLevel: m.name, ssnLevel: m.ssn, dobLevel: m.dob, reasons });
-          } else {
-            // Employer: a worker they report — name and SSN last 4 only.
-            matches.push({ key: `worker:${m.workerId}`, workerId: m.workerId, level: m.level, name,
-              ssnLast4: last4(ident?.ssn ?? null), reasons: m.reasons });
-          }
+      const staffReviews = new Map<string, { status: string; employerWaiting: boolean }>();
+      if (staff) {
+        for (const r of scan.rows) {
+          if (!r.reviewItemId) continue;
+          const item = await ctx.storage.workerIdentityReview.getById(r.reviewItemId);
+          if (item) staffReviews.set(r.reviewItemId, { status: item.status, employerWaiting: item.employerWaiting });
         }
+      }
+
+      const workMonth = monthLabel(scan.workMonthYmd);
+      const rows = scan.rows.map((row) => {
+        const d = decisionFor(row, decisions);
+        const effective = d?.result ?? row.provisional;
+        const scenario = d?.scenario ?? row.scenario;
+        const target = effective.action === "attach" ? visibleWorker(row, effective.workerId) : null;
+        const workerLabel = effective.action === "create"
+          ? "a new worker"
+          : target?.name ?? (staff ? "the matched worker" : "an existing worker");
+        const ssnEnd = row.ssnMasked.slice(-4);
+        // Worker record outcome, in plain words.
+        const recordLines: string[] = [];
+        if (effective.action === "create") {
+          recordLines.push(effective.createWithoutSsn ? "Creates a new worker with no actual SSN" : "Creates a new worker");
+        } else {
+          recordLines.push(`Posts to ${workerLabel}`);
+        }
+        if (effective.recordAlias) recordLines.push(`Saves "${[row.firstName, row.lastName].filter(Boolean).join(" ")}" as another name the worker is known by`);
+        if (effective.replaceSsn) recordLines.push(`Replaces the worker's SSN with the SSN ending ${ssnEnd} (the old SSN is kept as Previous SSN)`);
+        else if (effective.recordSystemId?.kind === "reported_unconfirmed") recordLines.push(`Adds Reported SSN ending ${ssnEnd} as an alternate ID`);
+        else if (effective.recordSystemId?.kind === "alt_tax_id") recordLines.push(`Adds Alternate tax ID ending ${ssnEnd}`);
+        const billed = row.impact.billed;
+        const employerBalance = row.impact.replacedByLaterRow
+          ? "Nothing extra: a later row in this file for the same worker replaces this one."
+          : row.impact.workerDependentCharges.length
+            ? `${row.impact.workerDependentCharges.join(", ")} depends on which worker gets these hours (election and buildup threshold), so the amount may differ from an exact match.${billed ? ` Hourly billing: $${billed}.` : ""}`
+            : billed !== null
+              ? `$${billed} billed now. Same as if this row had matched exactly.`
+              : "Billed now at the employer's usual rate. Same as if this row had matched exactly.";
+        const openReview = d ? d.openReview : row.openReview;
+        const reviewLine = scan.mode === null
+          ? null
+          : d?.kind === "review_resolved" ? "Resolved by the fund."
+          : row.reviewItemId && scan.mode === "stop_and_resolve"
+            ? (d ? "Fund review item stays open; the employer is no longer waiting." : "Fund review item open: Employer is waiting.")
+            : openReview ? `Opens a Worker Identity Review item${row.reviewReason ? `: ${row.reviewReason}` : ""}.` : "No follow-up review.";
+        const stopped = scan.mode === "stop_and_resolve" && row.stops && !d;
+        const isScenario = (["A", "B", "C", "D"] as string[]).includes(scenario);
+        const reportedTarget = effective.action === "attach" && !!effective.workerId && row.reportedWorkerIds.includes(effective.workerId);
+        const review = row.reviewItemId ? staffReviews.get(row.reviewItemId) : undefined;
         return {
           rowIndex: row.rowIndex,
-          kind: row.kind,
+          rowReference: `Row ${row.rowIndex + 1}`,
           ssnMasked: row.ssnMasked,
           firstName: row.firstName,
           lastName: row.lastName,
           dateOfBirth: row.dateOfBirth,
-          level: row.held && !staff ? null : row.level,
-          held: row.held,
-          heldMessage: row.held ? HELD_FOR_REVIEW_MESSAGE : null,
-          ...(staff && row.reviewItemId ? { reviewItemId: row.reviewItemId } : {}),
-          message: row.kind === "known_ssn" && (staff || !hiddenMatches) ? SSN_DIFFERENT_PERSON_MESSAGE
-            : hiddenMatches ? HELD_FOR_REVIEW_MESSAGE.split(".")[0] + "." : null,
-          matches,
-          hiddenMatches,
-          choices: choicesFor(row, staff, blocking),
-          decision: decision ? { decision: decision.decision, workerId: decision.workerId ?? null,
-            decidedAt: decision.decidedAt, ssnChangePending: !!decision.ssnChangePending } : null,
+          scenario,
+          scenarioLabel: isScenario ? IDENTITY_SCENARIO_LABELS[scenario as IdentityScenario]
+            : scenario === "exact" ? "Matched through an alternate ID" : "Possible existing worker",
+          flagged: row.flagged,
+          level: row.level,
+          reasons: [row.reviewReason, row.stopReason && stopped ? row.stopReason : null].filter(Boolean),
+          impact: {
+            scenario: isScenario ? IDENTITY_SCENARIO_LABELS[scenario as IdentityScenario] : null,
+            workerRecord: recordLines,
+            hours: `${row.impact.hours} hours for ${workMonth ?? "this month"} go to ${workerLabel}`,
+            benefits: row.impact.benefitMonthYmd
+              ? `Counts toward ${workerLabel === "a new worker" ? "the new worker" : workerLabel}'s eligibility for ${monthLabel(row.impact.benefitMonthYmd)}`
+              : `Counts toward ${workerLabel === "a new worker" ? "the new worker" : workerLabel}'s eligibility under the plan's usual rules for ${workMonth ?? "this month"}'s hours`,
+            employerBalance,
+            followUp: reviewLine,
+            stop: stopped ? { reason: row.stopReason, resolve: "Fix the file and re-upload, pick the worker, upload an SSN document, or contact the fund." } : null,
+            hoursValue: row.impact.hours,
+            billedValue: billed,
+            workerDependent: row.impact.workerDependentCharges.length > 0,
+          },
+          // Employer note in post_and_flag for attached rows.
+          employerNote: !staff && scan.mode === "post_and_flag" && effective.action === "attach"
+            ? "We matched this row to an existing worker. The fund may follow up." : null,
+          target,
+          workers: (staff ? [...new Set([...row.candidateIds, ...(row.ssnWorkerId ? [row.ssnWorkerId] : [])])] : row.reportedWorkerIds)
+            .map((id) => visibleWorker(row, id)).filter(Boolean),
+          stopped,
+          options: staff
+            ? (scan.mode === null ? [] : ["attach", "create", "ssn_changed", ...(d && d.kind !== "review_resolved" ? ["clear"] : [])])
+            : stopped ? employerOptions(row)
+              : scan.mode === "stop_and_resolve" && d && !d.byStaff && d.kind !== "review_resolved" ? ["clear"] : [],
+          canUploadDocument: staff ? scan.mode !== null && effective.action === "attach"
+            : stopped && row.scenario === "A" && reportedTarget,
+          decision: d ? { kind: d.kind, byStaff: d.byStaff, decidedAt: d.decidedAt } : null,
+          ...(staff && row.reviewItemId ? { reviewItemId: row.reviewItemId, reviewStatus: review?.status ?? null,
+            employerWaiting: review?.employerWaiting ?? false } : {}),
         };
       });
+
+      // Summary bar.
+      const byScenario: Record<string, number> = {};
+      let hours = 0;
+      let dollars = 0;
+      let workerDependent = 0;
+      for (const r of rows) {
+        if (!r.flagged) continue;
+        byScenario[r.scenario] = (byScenario[r.scenario] ?? 0) + 1;
+        hours += r.impact.hoursValue;
+        dollars += r.impact.billedValue ? parseFloat(r.impact.billedValue) : 0;
+        if (r.impact.workerDependent) workerDependent++;
+      }
       return {
         ...base,
-        scan: { checkedRows: scan.checkedRows, completedAt: scan.completedAt, blocking: scan.blocking },
-        outstanding: outstandingRows(data),
+        scan: { mode: scan.mode, checkedRows: scan.checkedRows, completedAt: scan.completedAt, workMonth },
+        modeChanged: scan.mode !== mode,
+        summary: {
+          flaggedRows: rows.filter((r) => r.flagged).length,
+          byScenario,
+          hours: Math.round(hours * 100) / 100,
+          dollars: dollars.toFixed(2),
+          workerDependentRows: workerDependent,
+          blockingRows: blockingRows(data).length,
+        },
         rows,
       };
     },
 
     submit: async (ctx: WizardStepContext) => {
-      const input = ctx.input as { decisions?: Record<string, { decision?: string; workerId?: string | null } | null> };
-      const submitted = input.decisions;
-      if (!submitted || typeof submitted !== "object") throw new Error("A decisions object is required");
       const data = (ctx.wizard.data as any) || {};
       const scan = readScan(data);
-      if (!scan) throw new Error("Run Verify Workers before submitting decisions");
+      if (!scan) throw new Error("Run Verify Workers before choosing what happens to a row");
+      if (scan.mode === null) throw new Error("The duplicate-worker upload mode is not set: rows post as before and need no decision");
+      if (scan.mode !== (await currentVerifyMode())) throw new Error("The duplicate-worker upload setting changed. Run Verify Workers again.");
       const staff = await isStaff(ctx);
-      const blocking = await verifyBlockingEnabledFresh();
       const userId = await actorId(ctx);
-      const merged: Record<string, StoredDecision> = { ...readDecisions(data) };
+      const body = (ctx.req as any).body ?? {};
+      const input = ctx.file
+        ? { rowIndex: Number(body.rowIndex), action: "ssn_changed", workerId: typeof body.workerId === "string" ? body.workerId : null }
+        : ctx.input as { rowIndex?: number; action?: string; workerId?: string | null };
+      const row = scan.rows.find((r) => r.rowIndex === Number(input.rowIndex));
+      if (!row) throw new Error("This row is not in the Verify Workers results");
+      const key = String(row.rowIndex);
+      const existing = decisionFor(row, readDecisions(data));
+      if (existing?.kind === "review_resolved") throw new Error("The fund already resolved this row");
+      const stopped = scan.mode === "stop_and_resolve" && row.stops && !existing;
 
-      for (const [key, value] of Object.entries(submitted)) {
-        const row = scan.rows.find((r) => String(r.rowIndex) === key);
-        if (!row) throw new Error("Decision submitted for a row not in the Verify Workers results");
-        if (value === null) {
-          if (row.held && !staff) throw new Error("This row was sent to the fund for review");
-          delete merged[key];
-          continue;
-        }
-        const decision = value?.decision as VerifyDecision;
-        if (!VERIFY_DECISIONS.includes(decision)) {
-          throw new Error(`Invalid decision "${String(value?.decision)}"`);
-        }
-        const allowed = choicesFor(row, staff, blocking);
-        if (!allowed.includes(decision)) {
-          if (row.held && !staff) throw new Error("This row was sent to the fund for review");
-          if (decision === "create_new" && row.level === "strong") {
-            throw new Error("A Strong match cannot be submitted as a new worker. Choose the existing worker or remove the row.");
+      if (input.action === "clear") {
+        if (!existing) return { data: {} };
+        await saveRowDecision(ctx, scan.completedAt, row.rowIndex, async (decisions, freshRow, current) => {
+          if (!current) return false;
+          if (current.kind === "review_resolved") throw new Error("The fund already resolved this row");
+          if (!staff && current.byStaff) throw new Error("The fund decided this row");
+          delete decisions[key];
+          if (freshRow.reviewItemId && scan.mode === "stop_and_resolve") {
+            await ctx.storage.workerIdentityReview.setEmployerWaiting(freshRow.reviewItemId, true);
           }
-          throw new Error(`"${decision}" is not available for row ${row.rowIndex + 1}`);
-        }
-        let workerId: string | null = null;
-        if (decision === "use_existing" || decision === "ssn_changed") {
-          workerId = typeof value?.workerId === "string" ? value.workerId : null;
-          const offered = new Set<string>();
-          if (row.kind === "known_ssn" && row.ssnWorkerId) offered.add(row.ssnWorkerId);
-          for (const m of row.matches) if (m.workerId && (staff || m.reportedByEmployer)) offered.add(m.workerId);
-          if (row.held && staff && row.reviewItemId) {
-            const item = await ctx.storage.workerIdentityReview.getById(row.reviewItemId);
-            for (const c of reviewItemCandidates(item)) offered.add(c.workerId);
-          }
-          if (!workerId || !offered.has(workerId)) throw new Error("Choose one of the matched workers shown for this row");
-        }
-        if (row.held && row.reviewItemId) {
-          // Staff deciding a held row resolves its review item.
-          await ctx.storage.workerIdentityReview.resolveHeldRow(row.reviewItemId, decision, userId);
-        }
-        merged[key] = {
-          decision,
-          ...(workerId ? { workerId } : {}),
-          rowKey: row.rowKey,
-          decidedBy: userId,
-          decidedAt: new Date().toISOString(),
-          ...(decision === "ssn_changed" ? { ssnChangePending: true } : {}),
-        };
+          return true;
+        });
+        return { data: {} };
       }
-      // Decisions change what Preview shows (posted worker, held/removed rows).
-      return { data: { newWorkerDecisions: merged, previewResults: null } };
+
+      // Employers only act on stopped rows, and only with the section 3 options.
+      if (!staff && !stopped) throw new Error("Only the fund can change how this row is matched");
+
+      const { mappedRows } = await engine.loadMappedRows(ctx.wizardId);
+      const p = parseRows(engine, mappedRows)[row.rowIndex];
+      if (!p || rowKeyOf(p.padded, p.firstName, p.lastName, p.dateOfBirth) !== row.rowKey) {
+        throw new Error("The file changed since Verify Workers ran. Run it again.");
+      }
+      const ssnValid = !!p.padded && validateSSN(p.padded).valid;
+      let result: VerifyRowDecision;
+      let scenario: VerifyScenario = row.scenario;
+
+      if (input.action === "attach") {
+        const workerId = typeof input.workerId === "string" ? input.workerId : "";
+        if (!staff && !row.reportedWorkerIds.includes(workerId)) throw new Error("Choose one of the workers you report");
+        if (staff && !(await ctx.storage.workers.getWorker(workerId))) throw new Error("That worker does not exist");
+        if (row.ssnWorkerId && row.ssnWorkerId !== workerId && ssnValid && staff === false) {
+          throw new Error("This SSN belongs to another worker. Fix the file or contact the fund.");
+        }
+        const holderMatches = row.ssnWorkerId === workerId;
+        result = {
+          action: "attach", workerId, recordAlias: true, replaceSsn: false, createWithoutSsn: false,
+          recordSystemId: holderMatches || !p.padded ? null
+            : ssnValid ? { kind: "reported_unconfirmed" } : { kind: "alt_tax_id" },
+        };
+      } else if (input.action === "create") {
+        if (!staff) throw new Error("Only the fund can create a new worker for a stopped row");
+        result = {
+          action: "create", workerId: null, recordAlias: false, replaceSsn: false,
+          createWithoutSsn: !ssnValid || !!row.ssnWorkerId,
+          recordSystemId: !ssnValid && p.padded ? { kind: "alt_tax_id" } : null,
+        };
+      } else if (input.action === "ssn_changed") {
+        const workerId = typeof input.workerId === "string" && input.workerId ? input.workerId : row.provisional.workerId;
+        if (!workerId) throw new Error("Choose the worker whose SSN changed");
+        if (!staff) {
+          if (row.scenario !== "A" || workerId !== row.provisional.workerId || !row.reportedWorkerIds.includes(workerId)) {
+            throw new Error("An SSN document can only be uploaded for a worker you report on a Scenario A row");
+          }
+          if (!ctx.file) throw new Error("Upload the SSN card or SSA letter");
+        }
+        let documentFileId: string | null = null;
+        if (ctx.file) {
+          const context = getEntityFileContext("worker");
+          if (!context) throw new Error("Worker files are not available");
+          if (!userId) throw new Error("Not authenticated");
+          const saved = await uploadEntityAttachment({ context, entityId: workerId, file: ctx.file, uploadedBy: userId,
+            typeId: SSN_DOCUMENT_FILE_TYPE.id, name: `SSN document (upload row ${row.rowIndex + 1})` });
+          documentFileId = (saved as { id: string }).id;
+        }
+        const candidates = await scoreRow(ctx, p, row.ssnWorkerId ?? null);
+        if (!candidates.some((c) => c.workerId === workerId)) {
+          const ident = await ctx.storage.workerIdentityReview.loadWorkerIdentities([workerId]);
+          const w = ident.get(workerId);
+          if (!w) throw new Error("That worker does not exist");
+          candidates.push({ workerId, score: scoreWorkerMatch(p.identity, normalizeIdentity({ given: w.given,
+            middle: w.middle, family: w.family, ssn: w.ssn, birthDate: w.birthDate })) });
+        }
+        const settings = await getWorkerMatchSettings();
+        const r = classifyUploadRowScenario({ row: p.identity, candidates, settings: classifierSettings(settings),
+          override: { kind: "ssn_changed", workerId, hasDocument: !!documentFileId } });
+        if (r.refused) throw new Error(r.refused);
+        scenario = "B";
+        result = storedDecision(r.decision, documentFileId);
+      } else {
+        throw new Error(`Unknown action "${String(input.action)}"`);
+      }
+
+      // Staff decide: the review item is resolved. An employer's choice keeps
+      // the item open for the fund, but the employer is no longer waiting.
+      await saveRowDecision(ctx, scan.completedAt, row.rowIndex, async (decisions, freshRow, current) => {
+        // Re-checked on the current upload: another person may have decided
+        // this row since the page loaded.
+        if (current?.kind === "review_resolved") throw new Error("The fund already resolved this row");
+        if (!staff && current) throw new Error("This row was already decided. Reload to see the decision.");
+        // Staff decide: the review item is resolved. An employer's choice keeps
+        // the item open for the fund, but the employer is no longer waiting.
+        if (freshRow.reviewItemId) {
+          if (staff) {
+            const same = result.action === freshRow.provisional.action && result.workerId === freshRow.provisional.workerId && scenario === freshRow.scenario;
+            await ctx.storage.workerIdentityReview.resolve(freshRow.reviewItemId, { status: same ? "confirmed" : "changed",
+              resolvedBy: userId, decision: input.action! });
+          } else {
+            await ctx.storage.workerIdentityReview.setEmployerWaiting(freshRow.reviewItemId, false);
+          }
+        }
+        decisions[key] = {
+          kind: input.action as StoredDecision["kind"],
+          result,
+          scenario,
+          // A staff decision is the review. An employer's choice (including a
+          // documented SSN change) stays open for the fund, and Process turns
+          // the stopped item into a posted one.
+          openReview: !staff,
+          reviewReason: scenario === "B" && !result.replaceSsn ? "Which SSN is right?" : freshRow.reviewReason,
+          rowKey: freshRow.rowKey,
+          decidedBy: userId,
+          byStaff: staff,
+          decidedAt: new Date().toISOString(),
+        };
+        return true;
+      });
+      return { data: {} };
     },
   };
 }

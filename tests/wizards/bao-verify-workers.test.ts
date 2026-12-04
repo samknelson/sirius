@@ -1,20 +1,23 @@
 /**
- * BAO monthly hours Verify Workers (duplicate-worker spec, Part D): the hold
- * path never gives an employer the candidate's identity, and a Strong match
- * cannot reach Process undecided while blocking is on. No database: storage
- * and the viewer's permissions are stubbed.
+ * BAO monthly hours Verify Workers, v2 (duplicate workers v2, sections 3–5):
+ * no row is held; post_and_flag posts every row under its provisional
+ * decision; stop_and_resolve refuses Process until stopped rows are resolved;
+ * unset mode keeps today's behaviour. Employers never see a worker they do
+ * not report. No database: storage, settings and permissions are stubbed;
+ * match scores come from the real match library.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const env = vi.hoisted(() => ({ blocking: "true", staff: false }));
+const env = vi.hoisted(() => ({ mode: "post_and_flag" as string | null, staff: false }));
+const fx = vi.hoisted(() => ({ storage: null as any }));
 vi.mock("../../server/logger", () => ({
   storageLogger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("../../server/services/worker-match/settings", async (original) => {
   const real = await original<any>();
-  const current = () => ({ ...real.DEFAULT_WORKER_MATCH_SETTINGS,
-    uploadMode: env.blocking === "true" ? "stop_and_resolve" : null });
+  const current = () => ({ ...real.DEFAULT_WORKER_MATCH_SETTINGS, uploadMode: env.mode,
+    fundContactPhone: "555-0100", fundContactEmail: "fund@example.org" });
   return { ...real, getWorkerMatchSettings: async () => current(), getWorkerMatchSettingsSync: () => current() };
 });
 vi.mock("../../server/services/access-policy-evaluator", () => ({
@@ -23,212 +26,306 @@ vi.mock("../../server/services/access-policy-evaluator", () => ({
 vi.mock("../../server/modules/masquerade", () => ({
   getEffectiveUser: async () => ({ dbUser: { id: "user-1" } }),
 }));
+vi.mock("../../server/storage/workers/match-index", () => ({
+  loadWorkerMatchExtras: async () => new Map(),
+}));
+vi.mock("../../server/services/sitespecific/bao/dc-grant", () => ({
+  resolveHoursBenefitLag: async () => 1,
+}));
+vi.mock("../../server/services/entity-files/registry", () => ({
+  getEntityFileContext: () => ({ id: "worker" }),
+}));
+const uploadEntityAttachment = vi.hoisted(() => vi.fn(async () => ({ id: "file-1" })));
+vi.mock("../../server/services/entity-files/upload", () => ({ uploadEntityAttachment }));
+vi.mock("../../server/storage/transaction-context", () => ({
+  runInTransaction: async (fn: () => Promise<unknown>) => fn(),
+}));
+vi.mock("../../server/storage/index.js", () => ({ get storage() { return fx.storage; } }));
 
 import { buildVerifyStep } from "../../server/plugins/wizards/plugins/bao-verify-step";
-import {
-  HELD_FOR_REVIEW_MESSAGE,
-  planRow,
-  verifyProcessBlocker,
-} from "../../server/plugins/wizards/engine/types/bao-verify-workers";
+import { planRow, verifyProcessBlocker } from "../../server/plugins/wizards/engine/types/bao-verify-workers";
+import { applyVerifySideEffects } from "../../server/plugins/wizards/engine/types/bao-verify-effects";
+import { normalizeIdentity, scoreWorkerMatch } from "../../server/services/worker-match";
 
 const EMPLOYER = "employer-1";
-const OTHER_WORKER = { id: "worker-other", given: "Maria", middle: null, family: "Gonzalez", displayName: "Maria Gonzalez",
-  ssn: "123456789", birthDate: "1980-04-12", siriusId: "4242" };
-
-const uploadRow = { ssn: "987-65-4321", firstName: "Maria", lastName: "Gonzalez", dateOfBirth: "1980-04-12" };
+const MICHAEL = { id: "worker-michael", given: "Michael", middle: null, family: "Alvarez", displayName: "Michael Alvarez",
+  ssn: "199111112", birthDate: "1985-03-02", siriusId: "4242" };
+/** Scenario A: one digit off Michael's SSN. */
+const keyingRow = { ssn: "199-11-1113", firstName: "Michael", lastName: "Alvarez", dateOfBirth: "1985-03-02",
+  numberOfHours: "143.5", employmentStatus: "Active" };
 
 function makeStorage() {
   const reviewItems = new Map<string, any>();
-  return {
+  let n = 0;
+  const storage = {
     reviewItems,
+    wizards: wizardStore(),
     workers: {
-      getWorkersBySSNs: vi.fn(async () => new Map()),
-      findWorkerMatchCandidates: vi.fn(async () => [{
-        workerId: OTHER_WORKER.id,
-        score: { level: "strong", name: "exact", ssn: "none", dob: "exact",
-          reasons: { employer: ["Same name and date of birth"], staff: ["Same name and date of birth"] } },
-      }]),
+      getWorker: vi.fn(async (id: string) => (id === MICHAEL.id ? { id, contactId: "contact-1" } : undefined)),
+      getWorkersBySSNs: vi.fn(async (ssns: string[]) =>
+        new Map(ssns.filter((s) => s === MICHAEL.ssn).map((s) => [s, { id: MICHAEL.id }]))),
+      findWorkerMatchCandidates: vi.fn(async (row: any) => {
+        const score = scoreWorkerMatch(normalizeIdentity(row), normalizeIdentity(MICHAEL));
+        return score.level === "none" ? [] : [{ workerId: MICHAEL.id, score }];
+      }),
     },
     workerIdentityReview: {
       loadWorkerIdentities: vi.fn(async (ids: string[]) =>
-        new Map(ids.filter((id) => id === OTHER_WORKER.id).map((id) => [id, OTHER_WORKER]))),
+        new Map(ids.filter((id) => id === MICHAEL.id).map((id) => [id, { workerId: id, ...MICHAEL }]))),
       workersReportedByEmployer: vi.fn(async () => new Set<string>()),
-      holdUploadRow: vi.fn(async (input: any) => {
-        reviewItems.set("review-1", { id: "review-1", status: "open", ...input,
-          provisional: { legacyHeldRow: true, candidates: input.candidates } });
-        return "review-1";
+      upsertOpenForRow: vi.fn(async (input: any) => {
+        const id = `review-${++n}`;
+        reviewItems.set(id, { id, status: "open", ...input });
+        return id;
       }),
       withdrawStaleForWizard: vi.fn(async () => 0),
       getById: vi.fn(async (id: string) => reviewItems.get(id)),
-      resolveHeldRow: vi.fn(async () => true),
+      resolve: vi.fn(async () => true),
+      setEmployerWaiting: vi.fn(async () => true),
       recordNotDuplicate: vi.fn(async () => {}),
     },
+    contactNames: { recordName: vi.fn(async () => ({ name: { id: "n1" }, created: true, isLegalName: false })) },
+    workerSsnIdentity: {
+      recordSystemId: vi.fn(async () => ({ ok: true })),
+      replaceSsn: vi.fn(async () => ({ ssnChanged: true })),
+    },
   };
+  return storage;
 }
 
-function makeEngine(rows: Record<string, unknown>[], data: Record<string, unknown> = {}) {
+function makeEngine(rows: Record<string, unknown>[], opts: { statusCode?: string; billed?: () => string } = {}) {
   return {
-    loadMappedRows: async () => ({ mappedRows: rows, wizard: { id: "wiz-1", entityId: EMPLOYER, data } }),
+    loadMappedRows: async () => ({ mappedRows: rows,
+      wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 } } } }),
+    computePreview: async () => ({ workers: rows.map((r, i) => ({ rowIndex: i, totalHours: parseFloat(String(r.numberOfHours)),
+      billedAmount: opts.billed?.() ?? "286.99", statusName: "Active", statusCode: opts.statusCode ?? "ACTIVE" })) }),
     parseDate: (v: string) => v,
   } as any;
 }
 
-function ctxFor(storage: any, data: Record<string, unknown>, input: unknown = {}) {
+/** The stored upload: a submit saves its decision there, not in its return value. */
+function wizardStore() {
+  const store: { data: any } = { data: {} };
+  return {
+    store,
+    update: vi.fn(async () => ({})),
+    lockForUpdate: vi.fn(async () => {}),
+    getById: vi.fn(async (id: string) => ({ id, entityId: EMPLOYER, data: store.data })),
+    mergeData: vi.fn(async (_id: string, patch: Record<string, unknown>) => {
+      store.data = { ...store.data, ...structuredClone(patch) };
+      return { data: store.data };
+    }),
+  };
+}
+const saved = (storage: any) => storage.wizards.store.data;
+
+/** A step context; the stored upload starts as `data` unless `keepStore`. */
+function ctxFor(storage: any, data: Record<string, unknown>, input: unknown = {}, extra: Record<string, unknown> = {}) {
+  if (storage.wizards?.store && !extra.keepStore) storage.wizards.store.data = structuredClone(data);
   return {
     wizardId: "wiz-1",
     wizard: { id: "wiz-1", entityId: EMPLOYER, data, currentStep: "verify" },
     input,
     storage,
-    req: { session: {}, user: {} },
+    req: { session: {}, user: {}, body: {} },
     reportProgress: async () => {},
+    ...extra,
   } as any;
 }
 
+async function scan(storage: any, rows = [keyingRow], data: Record<string, unknown> = {}, opts = {}) {
+  const step = buildVerifyStep(makeEngine(rows, opts));
+  const out = (await step.run!(ctxFor(storage, { launchArguments: { year: 2026, month: 11 }, ...data }))) as any;
+  return { step, data: { launchArguments: { year: 2026, month: 11 }, ...out.data } };
+}
+
 beforeEach(() => {
-  env.blocking = "true";
+  env.mode = "post_and_flag";
   env.staff = false;
+  uploadEntityAttachment.mockClear();
 });
 
-describe("hold path: a match to a worker this employer does not report", () => {
-  it("holds the row, keeps the candidate out of the wizard and out of the employer's view", async () => {
+describe("post_and_flag", () => {
+  it("posts a Scenario A row to the matched worker, never holds it, and shows its impact", async () => {
     const storage = makeStorage();
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
-
-    const scanned = data.verifyNewWorkers.rows[0];
-    expect(scanned.held).toBe(true);
-    expect(scanned.reviewItemId).toBe("review-1");
-    expect(scanned.matches).toEqual([]);
-    // The candidate lives only on the fund review item.
-    expect(storage.workerIdentityReview.holdUploadRow).toHaveBeenCalledWith(expect.objectContaining({
-      wizardId: "wiz-1", rowIndex: 0, employerId: EMPLOYER,
-      candidates: [expect.objectContaining({ workerId: OTHER_WORKER.id, level: "strong" })],
-    }));
-    // Nothing the employer can read through the wizard names the other worker.
-    const stored = JSON.stringify(data);
-    for (const leak of [OTHER_WORKER.id, OTHER_WORKER.ssn, OTHER_WORKER.ssn.slice(-4), OTHER_WORKER.siriusId]) {
-      expect(stored).not.toContain(leak);
-    }
+    const { step, data } = await scan(storage);
+    const row = data.verifyNewWorkers.rows[0];
+    expect(row).toMatchObject({ scenario: "A", stops: false, openReview: true,
+      provisional: { action: "attach", workerId: MICHAEL.id, recordSystemId: { kind: "reported_unconfirmed" } } });
+    // No SSN digits of the row (beyond the last 4) are stored in the wizard.
+    expect(JSON.stringify(data)).not.toContain("199111113");
+    // Review items open at Process in this mode.
+    expect(storage.workerIdentityReview.upsertOpenForRow).not.toHaveBeenCalled();
+    expect(verifyProcessBlocker(data, "post_and_flag")).toBeUndefined();
+    expect(planRow(data, 0)).toMatchObject({ action: "use", workerId: MICHAEL.id });
 
     const view = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(view.viewer).toBe("employer");
-    const row = view.rows[0];
-    expect(row).toMatchObject({ held: true, heldMessage: HELD_FOR_REVIEW_MESSAGE, matches: [], choices: [], level: null });
-    expect(row.reviewItemId).toBeUndefined();
-    const shown = JSON.stringify(view);
-    for (const leak of [OTHER_WORKER.id, OTHER_WORKER.ssn.slice(-4), OTHER_WORKER.siriusId, "review-1"]) {
-      expect(shown).not.toContain(leak);
-    }
-
-    // Held rows are left out of the upload; the rest of it can be processed.
-    expect(planRow(data, 0, true)).toMatchObject({ action: "skip" });
-    expect(verifyProcessBlocker(data, true)).toBeUndefined();
+    const shown = view.rows[0];
+    expect(shown.scenarioLabel).toBe("Scenario A: apparent SSN keying error");
+    expect(shown.employerNote).toBe("We matched this row to an existing worker. The fund may follow up.");
+    expect(shown.impact.workerRecord).toContain("Adds Reported SSN ending 1113 as an alternate ID");
+    expect(shown.impact.hours).toBe("143.5 hours for Nov 2026 go to an existing worker");
+    expect(shown.impact.benefits).toContain("Dec 2026");
+    expect(shown.impact.employerBalance).toBe("$286.99 billed now. Same as if this row had matched exactly.");
+    expect(view.summary).toMatchObject({ flaggedRows: 1, byScenario: { A: 1 }, hours: 143.5, dollars: "286.99", blockingRows: 0 });
+    // The employer does not report Michael: nothing names him.
+    const text = JSON.stringify(view);
+    for (const leak of ["Michael Alvarez", "1112", MICHAEL.siriusId]) expect(text).not.toContain(leak);
+    expect(shown.options).toEqual([]);
   });
 
-  it("refuses any employer decision on a held row", async () => {
+  it("says an ECHP row's amount depends on the worker", async () => {
     const storage = makeStorage();
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
-    for (const decision of [{ decision: "create_new" }, { decision: "use_existing", workerId: OTHER_WORKER.id }, null]) {
-      await expect(step.submit!(ctxFor(storage, data, { decisions: { 0: decision } })))
-        .rejects.toThrow("sent to the fund for review");
-    }
-    expect(storage.workerIdentityReview.resolveHeldRow).not.toHaveBeenCalled();
+    const { step, data } = await scan(storage, [keyingRow], {}, { statusCode: "ECHP" });
+    const view = (await step.getData!(ctxFor(storage, data))) as any;
+    expect(view.rows[0].impact.employerBalance).toMatch(/depends on which worker/);
+    expect(view.rows[0].impact.employerBalance).not.toMatch(/Same as if/);
+  });
+});
+
+describe("stop_and_resolve", () => {
+  beforeEach(() => { env.mode = "stop_and_resolve"; });
+
+  it("stops the row with an Employer-is-waiting review item and refuses Process", async () => {
+    const storage = makeStorage();
+    const { step, data } = await scan(storage);
+    expect(storage.workerIdentityReview.upsertOpenForRow).toHaveBeenCalledWith(expect.objectContaining({
+      rowIndex: 0, employerWaiting: true, scenario: "A" }));
+    expect(verifyProcessBlocker(data, "stop_and_resolve")).toMatch(/stopped in Verify Workers/);
+    expect(planRow(data, 0)).toMatchObject({ action: "block" });
+    const view = (await step.getData!(ctxFor(storage, data))) as any;
+    // Not reported: fix the file or contact the fund only.
+    expect(view.rows[0].options).toEqual(["fix_file", "contact_fund"]);
+    expect(view.fundContact).toEqual({ phone: "555-0100", email: "fund@example.org" });
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id })))
+      .rejects.toThrow("Choose one of the workers you report");
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
+      .rejects.toThrow("Only the fund can create");
   });
 
-  it("shows staff the held row's candidate and lets them resolve it", async () => {
+  it("lets the employer pick a worker they report, which unblocks without closing the fund's item", async () => {
     const storage = makeStorage();
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
+    const { step, data } = await scan(storage);
+    const view = (await step.getData!(ctxFor(storage, data))) as any;
+    expect(view.rows[0].options).toEqual(["fix_file", "pick_worker", "ssn_document", "contact_fund"]);
+    expect(view.rows[0].workers[0]).toEqual({ workerId: MICHAEL.id, name: "Michael Alvarez", ssnLast4: "1112" });
+    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id }));
+    expect(storage.workerIdentityReview.setEmployerWaiting).toHaveBeenCalledWith("review-1", false);
+    expect(storage.workerIdentityReview.resolve).not.toHaveBeenCalled();
+    const decided = saved(storage);
+    expect(verifyProcessBlocker(decided, "stop_and_resolve")).toBeUndefined();
+    expect(planRow(decided, 0)).toMatchObject({ action: "use", workerId: MICHAEL.id, openReview: true });
+  });
+
+  it("an employer SSN document makes the row Scenario B with the SSN replaced", async () => {
+    const storage = makeStorage();
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
+    const { step, data } = await scan(storage);
+    await step.submit!(ctxFor(storage, data, {}, {
+      file: { originalname: "card.pdf", mimetype: "application/pdf", size: 3, buffer: Buffer.from("pdf") },
+      req: { session: {}, user: {}, body: { rowIndex: "0" } },
+    }));
+    expect(uploadEntityAttachment).toHaveBeenCalledWith(expect.objectContaining({ entityId: MICHAEL.id,
+      typeId: "system:ssn-document" }));
+    expect(saved(storage).newWorkerDecisions["0"]).toMatchObject({ scenario: "B", openReview: true,
+      result: { action: "attach", workerId: MICHAEL.id, replaceSsn: true, documentFileId: "file-1" } });
+  });
+
+  it("staff resolving the review item elsewhere unblocks the upload", async () => {
+    const storage = makeStorage();
+    const { data } = await scan(storage);
+    storage.reviewItems.get("review-1").status = "confirmed";
+    storage.wizards.store.data = structuredClone(data);
+    const { reconcileResolvedReviews } = await import("../../server/plugins/wizards/plugins/bao-verify-step");
+    const next = await reconcileResolvedReviews({ storage, wizardId: "wiz-1" } as any, { data });
+    expect(verifyProcessBlocker(next, "stop_and_resolve")).toBeUndefined();
+    expect(planRow(next, 0)).toMatchObject({ action: "use", workerId: MICHAEL.id, source: "review" });
+    expect(saved(storage).newWorkerDecisions["0"]).toMatchObject({ kind: "review_resolved" });
+  });
+});
+
+describe("upload mode unset (production)", () => {
+  it("only warns: no review items, no blocker, rows post as before", async () => {
+    env.mode = null;
+    const storage = makeStorage();
+    const { data } = await scan(storage);
+    expect(storage.workerIdentityReview.upsertOpenForRow).not.toHaveBeenCalled();
+    expect(verifyProcessBlocker(data, null)).toBeUndefined();
+    expect(planRow(data, 0)).toMatchObject({ action: "warn" });
+  });
+});
+
+describe("Process side effects", () => {
+  it("an alternate ID already on another worker sends the row to review instead of failing", async () => {
+    const storage = makeStorage();
+    fx.storage = storage;
+    storage.workerSsnIdentity.recordSystemId.mockResolvedValue({ ok: false, reason: "held_by_other_worker" } as any);
+    const { data } = await scan(storage);
+    const plan = planRow(data, 0) as any;
+    const problems = await applyVerifySideEffects(plan, { workerId: MICHAEL.id, rowIndex: 0, row: keyingRow,
+      wizardId: "wiz-1", employerId: EMPLOYER, isNewWorker: false });
+    expect(problems[0]).toMatch(/already on another worker's record/);
+    expect(storage.workerSsnIdentity.recordSystemId).toHaveBeenCalledWith(expect.objectContaining({
+      workerId: MICHAEL.id, kind: "reported_unconfirmed", value: "199111113",
+      data: expect.objectContaining({ employerId: EMPLOYER, wizardId: "wiz-1", rowIndex: 0 }) }));
+    expect(storage.workerIdentityReview.upsertOpenForRow).toHaveBeenCalledWith(expect.objectContaining({
+      rowIndex: 0, workerId: MICHAEL.id, employerWaiting: false }));
+  });
+});
+
+describe("staff decisions", () => {
+  it("a staff create on a row whose SSN another worker holds never posts to that worker", async () => {
+    // Scenario D shape: Michael's own SSN, different name.
+    const storage = makeStorage();
+    const row = { ...keyingRow, ssn: "199-11-1112", firstName: "Mike" };
+    const { step, data } = await scan(storage, [row]);
     env.staff = true;
-    const view = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(view.viewer).toBe("staff");
-    expect(view.rows[0].matches[0]).toMatchObject({ workerId: OTHER_WORKER.id, name: "Maria Gonzalez", ssnLast4: "6789" });
-    const out = (await step.submit!(ctxFor(storage, data, {
-      decisions: { 0: { decision: "use_existing", workerId: OTHER_WORKER.id } },
-    }))) as any;
-    expect(storage.workerIdentityReview.resolveHeldRow).toHaveBeenCalledWith("review-1", "use_existing", "user-1");
-    const decided = { ...data, newWorkerDecisions: out.data.newWorkerDecisions };
-    expect(planRow(decided, 0, true)).toMatchObject({ action: "use", workerId: OTHER_WORKER.id });
+    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
+    const decided = saved(storage);
+    expect(planRow(decided, 0)).toMatchObject({ action: "create", withoutSsn: true });
+  });
+
+  it("refreshes the row's impact figures when a decision moves the row", async () => {
+    const storage = makeStorage();
+    let billed = "286.99";
+    const step = buildVerifyStep(makeEngine([keyingRow], { billed: () => billed }));
+    const first = (await step.run!(ctxFor(storage, { launchArguments: { year: 2026, month: 11 } }))) as any;
+    const data = { launchArguments: { year: 2026, month: 11 }, ...first.data };
+    env.staff = true;
+    billed = "100.00";
+    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
+    const out = { data: saved(storage) };
+    expect(out.data.verifyNewWorkers.rows[0].impact.billed).toBe("100.00");
+    // A decision made elsewhere (review list) is picked up on read.
+    billed = "55.00";
+    const elsewhere = { ...out.data, newWorkerDecisions: { ...out.data.newWorkerDecisions,
+      0: { ...out.data.newWorkerDecisions["0"], result: { ...out.data.newWorkerDecisions["0"].result, action: "attach", workerId: MICHAEL.id } } } };
+    const view = (await step.getData!(ctxFor(storage, elsewhere))) as any;
+    expect(view.rows[0].impact.employerBalance).toContain("$55.00");
   });
 });
 
-describe("Strong-match refusal", () => {
-  it("refuses Process while a Strong row is undecided, and accepts it once decided", async () => {
+describe("saving decisions", () => {
+  it("decisions on two rows saved from the same page both survive", async () => {
     const storage = makeStorage();
-    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
-    expect(data.verifyNewWorkers.rows[0]).toMatchObject({ held: false, level: "strong" });
-
-    expect(verifyProcessBlocker(data, true)).toMatch(/Strong match/);
-    expect(planRow(data, 0, true)).toMatchObject({ action: "block" });
-
-    // The employer reports this worker: they see it, but cannot create new on a Strong match.
-    const view = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(view.rows[0].choices).not.toContain("create_new");
-    expect(view.rows[0].matches[0]).toEqual(expect.objectContaining({ name: "Maria Gonzalez", ssnLast4: "6789" }));
-    expect(view.rows[0].matches[0]).not.toHaveProperty("birthDate");
-    await expect(step.submit!(ctxFor(storage, data, { decisions: { 0: { decision: "create_new" } } })))
-      .rejects.toThrow("A Strong match cannot be submitted as a new worker");
-
-    const out = (await step.submit!(ctxFor(storage, data, {
-      decisions: { 0: { decision: "use_existing", workerId: OTHER_WORKER.id } },
-    }))) as any;
-    const decided = { ...data, newWorkerDecisions: out.data.newWorkerDecisions };
-    expect(verifyProcessBlocker(decided, true)).toBeUndefined();
+    const rows = [keyingRow, { ...keyingRow, ssn: "199-11-1112", firstName: "Mike" }];
+    const { step, data } = await scan(storage, rows);
+    env.staff = true;
+    // Both requests start from the page's (same, stale) copy of the upload.
+    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
+    await step.submit!(ctxFor(storage, data, { rowIndex: 1, action: "create" }, { keepStore: true }));
+    expect(Object.keys(saved(storage).newWorkerDecisions).sort()).toEqual(["0", "1"]);
+    expect(storage.wizards.lockForUpdate).toHaveBeenCalledTimes(2);
   });
 
-  it("drops a decision when the row's identity changes", async () => {
+  it("refuses a decision when Verify Workers ran again meanwhile", async () => {
     const storage = makeStorage();
-    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
-    const out = (await step.submit!(ctxFor(storage, data, { decisions: { 0: { decision: "remove" } } }))) as any;
-    const decided = { ...data, newWorkerDecisions: out.data.newWorkerDecisions };
-    const rescan = buildVerifyStep(makeEngine([{ ...uploadRow, firstName: "Mariana" }], decided));
-    const { data: again } = (await rescan.run!(ctxFor(storage, decided))) as any;
-    expect(again.newWorkerDecisions).toEqual({});
-  });
-
-  it("with blocking off, matches are warnings and never refuse Process", async () => {
-    env.blocking = "false";
-    const storage = makeStorage();
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
-    expect(data.verifyNewWorkers.rows[0].held).toBe(false);
-    expect(storage.workerIdentityReview.holdUploadRow).not.toHaveBeenCalled();
-    expect(verifyProcessBlocker(data, false)).toBeUndefined();
-    expect(planRow(data, 0, false)).toMatchObject({ action: "create", warning: expect.stringMatching(/^warning: /) });
-  });
-});
-
-describe("rows reporting a worker's Previous SSN (after a documented SSN replacement)", () => {
-  it("surface as a Strong match instead of silently creating a second worker", async () => {
-    const storage = makeStorage();
-    storage.workers.findWorkerMatchCandidates.mockImplementation(async () => [{
-      workerId: OTHER_WORKER.id,
-      score: { level: "same_worker", name: "exact", ssn: "exact", dob: "exact", ssnSource: "previous",
-        reasons: { employer: ["Same name, same date of birth, same SSN as an SSN reported earlier for this worker"], staff: [] } },
-    }] as any);
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const { data } = (await step.run!(ctxFor(storage, {}))) as any;
-    expect(data.verifyNewWorkers.rows[0]).toMatchObject({ held: true, level: "strong" });
-    expect(storage.workerIdentityReview.holdUploadRow).toHaveBeenCalledWith(expect.objectContaining({
-      candidates: [expect.objectContaining({ workerId: OTHER_WORKER.id, level: "strong" })],
-    }));
-  });
-});
-
-describe("Process and Preview honour decisions", () => {
-  it("a rescan durably clears a stale Preview (null survives the JSON merge)", async () => {
-    const storage = makeStorage();
-    const step = buildVerifyStep(makeEngine([uploadRow]));
-    const out = (await step.run!(ctxFor(storage, { previewResults: { completedAt: "x" } }))) as any;
-    expect(JSON.parse(JSON.stringify(out.data))).toHaveProperty("previewResults", null);
-    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([OTHER_WORKER.id]));
-    const scanned = (await step.run!(ctxFor(storage, {}))) as any;
-    const submitted = (await step.submit!(ctxFor(storage, scanned.data, { decisions: { 0: { decision: "remove" } } }))) as any;
-    expect(JSON.parse(JSON.stringify(submitted.data))).toHaveProperty("previewResults", null);
+    const { step, data } = await scan(storage);
+    env.staff = true;
+    ctxFor(storage, data);
+    storage.wizards.store.data = { ...data, verifyNewWorkers: { ...(data as any).verifyNewWorkers, completedAt: "later" } };
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }, { keepStore: true })))
+      .rejects.toThrow(/ran again/);
   });
 });

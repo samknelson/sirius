@@ -3,7 +3,6 @@ import { FeedConfig, FeedData, createMonthlyDateRange, getCurrentMonth, FeedFiel
 import { WizardStep } from '../base.js';
 import { GbhetLegalWorkersWizard } from './gbhet_legal_workers.js';
 import { storage } from '../../../../storage/index.js';
-import { reviewItemCandidates } from '../../../../storage/workers/identity-review.js';
 import { WITHHOLDING_CONSUMED } from '../../../../storage/sitespecific/bao/withholding-allocations.js';
 import {
   resolveBaoWithholdingAccount,
@@ -16,7 +15,8 @@ import { isStatusBilled } from '../../../ledger/charge/plugins/sitespecific-bao-
 import { withChargeConfigCache } from '../../../../middleware/request-context.js';
 import { withChargeBatchCollector } from '../../../ledger/charge/charge-batch.js';
 import type { ManagedProcessRun } from '../../process-run';
-import { decisionFor, planRow, readDecisions, readScan, verifyBlockingEnabledFresh } from './bao-verify-workers';
+import { planRow, readScan } from './bao-verify-workers';
+import { applyVerifySideEffects } from './bao-verify-effects';
 import {
   monthlyUploadWithholdingEnabled,
   uploadLaunchArguments,
@@ -89,6 +89,8 @@ export interface PreviewWorkerRow {
   name: string | null;
   workerId: string | null;
   statusName: string;
+  /** Employment status code (e.g. ECHP), when the status resolved. */
+  statusCode?: string | null;
   reportedHours: number;
   activeHours: number;
   fmlaHours: number;
@@ -650,8 +652,11 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
    * `bao-hourly` charge configs), and the expected employee withholding when
    * that column is mapped. Persists nothing.
    */
-  async computePreview(wizardId: string): Promise<PreviewResults> {
-    const { wizard, wizardData, mappedRows } = await this.loadMappedRows(wizardId);
+  async computePreview(wizardId: string, dataOverride?: Record<string, unknown>): Promise<PreviewResults> {
+    const loaded = await this.loadMappedRows(wizardId);
+    const { wizard, mappedRows } = loaded;
+    // Verify Workers previews a scan it has not saved yet (impact panels).
+    const wizardData = dataOverride ? { ...(loaded.wizardData || {}), ...dataOverride } : loaded.wizardData;
     const employerId = wizard.entityId;
     if (!employerId) {
       throw new Error('Wizard is not linked to an employer');
@@ -734,7 +739,6 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
       return { hours, billed };
     };
 
-    const blocking = await verifyBlockingEnabledFresh();
     return this.runWithEmployerStatusContext(employerId, async () => {
       const bySsn = new Map<string, PreviewWorkerRow>();
 
@@ -743,30 +747,28 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
         const rawSsn = row.ssn?.toString().trim();
         const digits = (rawSsn || '').replace(/\D/g, '');
         const padded = digits.length > 0 && digits.length <= 9 ? digits.padStart(9, '0') : null;
-        const plan = planRow(wizardData, i, blocking);
-        if (plan?.action === 'skip') {
-          // Held or removed in Verify Workers: no hours, no billing.
-          bySsn.set(`row-${i}`, {
-            rowIndex: i,
-            ssnMasked: padded ? `***-**-${padded.slice(-4)}` : '(invalid SSN)',
-            name: [row.firstName, row.lastName].map((v) => v?.toString().trim()).filter(Boolean).join(' ') || null,
-            workerId: null, statusName: '', reportedHours: 0, activeHours: 0, fmlaHours: 0, totalHours: 0,
-            fmlaSplit: false, threshold: null, billedAmount: '0.00', withholdingAmount: null,
-            notes: [`${plan.message} — not posted or billed`],
-            excluded: true,
-            ...(comparesPosted ? { currentHours: 0, currentBilledAmount: '0.00', billedDifference: '0.00' } : {}),
-          });
-          continue;
-        }
-        const chosen = plan?.action === 'use' ? await storage.workers.getWorker(plan.workerId) : undefined;
-        const worker = chosen ?? (padded ? workersBySsn.get(padded) : undefined);
+        const plan = planRow(wizardData, i);
+        // A stopped row cannot be processed yet, but its figures are shown
+        // for the outcome Verify proposes (its provisional decision).
+        const proposed = plan?.action === 'block' ? plan.row.provisional : null;
+        const useWorkerId = plan?.action === 'use' ? plan.workerId
+          : proposed?.action === 'attach' && proposed.workerId ? proposed.workerId : null;
+        const creates = plan?.action === 'create' || proposed?.action === 'create';
+        const createsWithoutSsn = plan?.action === 'create' ? plan.withoutSsn : !!proposed?.createWithoutSsn;
+        const chosen = useWorkerId ? await storage.workers.getWorker(useWorkerId) : undefined;
+        // An explicit create never posts to the SSN's existing holder.
+        const worker = chosen ?? (!creates && padded ? workersBySsn.get(padded) : undefined);
         // Every existing worker is keyed by worker id, however the row
         // reached it (own SSN or a Verify decision): Process replaces that
         // worker's month with the later row, so Preview must count it once.
-        const key = worker ? `worker-${worker.id}` : padded ?? `row-${i}`;
+        // A row Verify creates a worker for has no SSN owner yet; one created
+        // without an actual SSN never shares a key with another row.
+        const key = worker ? `worker-${worker.id}`
+          : creates && (createsWithoutSsn || (padded && bySsn.has(padded))) ? `row-${i}` : padded ?? `row-${i}`;
 
         const notes: string[] = [];
         if (plan?.action === 'use') notes.push(plan.message);
+        if (plan?.action === 'create') notes.push(plan.message);
         if (plan?.action === 'block') notes.push(`${plan.message} (Process is refused until then)`);
         if (plan?.action === 'warn') notes.push(plan.warning.replace(/^warning: /, ''));
         if (bySsn.has(key)) {
@@ -783,6 +785,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
 
         const option = row.employmentStatus ? await this.resolveEmploymentStatusOption(row.employmentStatus) : undefined;
         const statusName = option?.name ?? String(row.employmentStatus ?? '');
+        const statusCode = (option as { code?: string | null } | undefined)?.code ?? null;
         if (!option) {
           notes.push(`Employment status "${row.employmentStatus}" could not be resolved`);
         }
@@ -876,6 +879,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
           name,
           workerId,
           statusName,
+          statusCode,
           reportedHours: hours,
           activeHours: fmlaSplit ? activeHours : hours,
           fmlaHours,
@@ -1027,34 +1031,32 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   }
 
   /**
-   * Feed-processing hook (duck-typed from `processFeedData`): apply the
-   * Verify Workers decision for one row before its SSN is looked up.
-   * Returns undefined when Verify has nothing to say about the row.
+   * Feed-processing hook (duck-typed from `processFeedData`): the Verify
+   * Workers plan for one row, applied before its SSN is looked up. Returns
+   * undefined when Verify has nothing to say about the row.
    */
   protected async resolveRowWorker(rowIndex: number, _row: Record<string, any>, wizard: any): Promise<
-    { skip: string } | { workerId: string; message?: string } | { block: string } | { warning: string } | undefined
+    { workerId: string; message?: string } | { create: true; withoutSsn: boolean; message?: string }
+    | { block: string } | { warning: string } | undefined
   > {
-    const plan = planRow((wizard?.data as any) || {}, rowIndex, await verifyBlockingEnabledFresh());
+    const plan = planRow((wizard?.data as any) || {}, rowIndex);
     if (!plan) return undefined;
-    if (plan.action === 'skip') return { skip: plan.message };
     if (plan.action === 'block') return { block: plan.message };
-    if (plan.action === 'use') return { workerId: plan.workerId, message: plan.message };
     if (plan.action === 'warn') return { warning: plan.warning };
-    return undefined; // create: canCreateWorker decides
+    if (plan.action === 'use') return { workerId: plan.workerId, message: plan.message };
+    return { create: true, withoutSsn: plan.withoutSsn, message: plan.message };
   }
 
   /**
    * Feed-processing hook (duck-typed from `processFeedData`): gate creation
-   * of a worker whose SSN is unknown. A row scanned by Verify Workers follows
-   * its plan (a decided "create new" proceeds; an unreviewed match proceeds
-   * with a warning only while blocking is off). Uploads prepared before the
-   * rebuilt Verify step keep their SSN-keyed "confirm"/"reject" decisions.
+   * of a worker whose SSN is unknown. A row scanned by Verify Workers
+   * follows its plan; uploads prepared before the Verify step existed keep
+   * their SSN-keyed "confirm"/"reject" decisions.
    */
   protected async canCreateWorker(ssn: string, _row: Record<string, any>, wizard: any, rowIndex?: number): Promise<string | void> {
     const data = (wizard.data as any) || {};
     if (rowIndex !== undefined) {
-      const plan = planRow(data, rowIndex, await verifyBlockingEnabledFresh());
-      if (plan?.action === 'create') return plan.warning;
+      const plan = planRow(data, rowIndex);
       if (plan?.action === 'block') throw new Error(plan.message);
       if (plan) return;
     }
@@ -1069,27 +1071,20 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   }
 
   /**
-   * Feed-processing hook (duck-typed from `processFeedData`): after a row
-   * decided "different person" creates its worker, record each matched
-   * existing worker as not a duplicate of it, so the pair is not flagged
-   * again.
+   * Feed-processing hook (duck-typed from `processFeedData`): once a row's
+   * worker is known (found, attached or created), apply the Verify Workers
+   * decision's identity side effects — the alias (scenario D), the Reported
+   * SSN (unconfirmed) / Alternate tax ID (A, C, B without a document), the
+   * documented SSN replacement (B) — and open the row's Worker Identity
+   * Review item. A side effect that cannot be applied (e.g. the alternate ID
+   * already belongs to another worker) never fails the row: the hours have
+   * posted, so the row goes to review with the problem named. Returns those
+   * problems for the row's result message.
    */
-  protected async afterCreateWorker(workerId: string, rowIndex: number, wizard: any): Promise<void> {
-    const data = (wizard?.data as any) || {};
-    const plan = planRow(data, rowIndex, await verifyBlockingEnabledFresh());
-    if (plan?.action !== 'create') return;
-    const decision = decisionFor(plan.row, readDecisions(data));
-    if (decision?.decision !== 'create_new') return;
-    const ids = new Set(plan.row.matches.map((m) => m.workerId).filter((id): id is string => !!id));
-    if (plan.reviewItemId) {
-      const item = await storage.workerIdentityReview.getById(plan.reviewItemId);
-      for (const c of reviewItemCandidates(item)) ids.add(c.workerId);
-    }
-    for (const other of ids) {
-      if (other === workerId) continue;
-      await storage.workerIdentityReview.recordNotDuplicate(workerId, other, decision.decidedBy,
-        'Recorded as a different person in the monthly hours upload Verify Workers step');
-    }
+  protected async afterRowWorker(workerId: string, rowIndex: number, row: Record<string, any>, wizard: any, isNewWorker: boolean): Promise<string[]> {
+    const plan = planRow((wizard?.data as any) || {}, rowIndex);
+    if (!plan || (plan.action !== 'use' && plan.action !== 'create')) return [];
+    return applyVerifySideEffects(plan, { workerId, rowIndex, row, wizardId: wizard.id, employerId: wizard.entityId ?? null, isNewWorker });
   }
 
   /**

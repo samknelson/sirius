@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import multer from "multer";
 import { storage } from "../../storage";
+import { runInTransaction } from "../../storage/transaction-context";
 import { logger } from "../../logger";
 import { validateAgainstSchema } from "../../lib/json-schema-validator";
 import { enforcePluginGating } from "../_core";
@@ -181,18 +182,23 @@ async function persistStepResult(
   result: WizardStepResult | void,
   expectedData?: unknown,
 ): Promise<Wizard | undefined> {
-  const fresh = await storage.wizards.getById(wizardId);
-  const data: any = fresh?.data || {};
-  if (result && result.data) Object.assign(data, result.data);
-  data.progress = data.progress || {};
-  data.progress[stepId] = {
-    ...data.progress[stepId],
-    status: "completed",
-    completedAt: new Date().toISOString(),
-  };
-  const updates: Record<string, unknown> = { data };
-  if (result && result.status) updates.status = result.status;
-  return storage.wizards.update(wizardId, updates, expectedType, expectedData);
+  // Locked read-modify-write: two submits on one wizard (e.g. decisions on
+  // different rows) must not replace each other's data.
+  return runInTransaction(async () => {
+    await storage.wizards.lockForUpdate(wizardId);
+    const fresh = await storage.wizards.getById(wizardId);
+    const data: any = fresh?.data || {};
+    if (result && result.data) Object.assign(data, result.data);
+    data.progress = data.progress || {};
+    data.progress[stepId] = {
+      ...data.progress[stepId],
+      status: "completed",
+      completedAt: new Date().toISOString(),
+    };
+    const updates: Record<string, unknown> = { data };
+    if (result && result.status) updates.status = result.status;
+    return storage.wizards.update(wizardId, updates, expectedType, expectedData);
+  });
 }
 
 function csvEscape(value: unknown): string {

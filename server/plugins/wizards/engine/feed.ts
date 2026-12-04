@@ -806,7 +806,8 @@ export abstract class FeedWizard extends BaseWizard {
           // it out (held or removed), or refuse it while undecided.
           const decided = typeof (this as any).resolveRowWorker === 'function'
             ? await (this as any).resolveRowWorker(rowIndex, row, wizard) as
-                { skip: string } | { workerId: string; message?: string } | { block: string } | { warning: string } | undefined
+                { skip: string } | { workerId: string; message?: string } | { block: string } | { warning: string }
+                | { create: true; withoutSsn: boolean; message?: string } | undefined
             : undefined;
           if (decided && 'block' in decided) throw new Error(decided.block);
           if (decided && 'skip' in decided) {
@@ -820,10 +821,20 @@ export abstract class FeedWizard extends BaseWizard {
             continue;
           }
           const chosenWorkerId = decided && 'workerId' in decided ? decided.workerId : null;
-          const decisionNote = decided && 'workerId' in decided ? decided.message ?? null
+          const decisionNote = decided && ('workerId' in decided || 'create' in decided) ? decided.message ?? null
             : decided && 'warning' in decided ? decided.warning : null;
+          // A decision's identity side effects, once the row's worker is known
+          // (BAO Verify Workers: aliases, alternate IDs, SSN changes, review).
+          const afterRowWorker = async (workerId: string, isNew: boolean): Promise<string[]> =>
+            typeof (this as any).afterRowWorker === 'function'
+              ? await (this as any).afterRowWorker(workerId, rowIndex, row, wizard, isNew) as string[]
+              : [];
 
-          if (mode === 'update') {
+          // An explicit create decision never resolves to the SSN's holder:
+          // it takes the create path in both modes.
+          const explicitCreate = !!(decided && 'create' in decided);
+
+          if (mode === 'update' && !explicitCreate) {
             // Update mode: find existing worker by SSN
             if (!ssn) {
               throw new Error('SSN is required for update mode');
@@ -847,6 +858,7 @@ export abstract class FeedWizard extends BaseWizard {
               await storage.workers.updateWorkerContactBirthDate(existingWorker.id, birthDate);
             }
 
+            const identityIssues = await afterRowWorker(existingWorker.id, false);
             let hoursProcessed = true;
             let hoursError: string | undefined;
             let contactInfoProcessed = true;
@@ -904,6 +916,7 @@ export abstract class FeedWizard extends BaseWizard {
             updatedCount++;
             const processingIssues: string[] = [];
             if (decisionNote) processingIssues.push(decisionNote);
+            for (const issue of identityIssues) processingIssues.push(`identity review: ${issue}`);
             if (ssnSsaWarning) processingIssues.push(ssnSsaWarning);
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
@@ -945,9 +958,17 @@ export abstract class FeedWizard extends BaseWizard {
             let creationWarning: string | null = null;
             let keepIdentity = false;
             if (decided && 'warning' in decided) creationWarning = decided.warning;
+            if (decided && 'create' in decided && decided.message) creationWarning = decided.message;
+            // A worker created without an actual SSN (invalid tax ID) never
+            // takes the SSN, so no other row can resolve to it by SSN either.
+            // An explicit create whose SSN already has a holder (e.g. an
+            // earlier row of this file) also creates without the SSN rather
+            // than posting to that holder.
+            const createWithoutSsn = explicitCreate
+              && (!!(decided as { withoutSsn?: boolean }).withoutSsn || !!lookupWorker(ssn));
 
             // Check if worker with this SSN already exists (prefetched map)
-            const existingWorker = decided && 'workerId' in decided ? undefined : lookupWorker(ssn);
+            const existingWorker = (decided && 'workerId' in decided) || explicitCreate ? undefined : lookupWorker(ssn);
             if (decided && 'workerId' in decided) {
               workerId = decided.workerId;
               keepIdentity = true;
@@ -973,11 +994,13 @@ export abstract class FeedWizard extends BaseWizard {
               // Set SSN for the new worker. SSA-rule-invalid (e.g. ITIN-style)
               // SSNs are accepted here with a per-row warning; parse and
               // duplicate checks remain blocking in storage.
-              const created = await storage.workers.updateWorkerSSN(workerId, ssn, { allowSsaRuleInvalid: !!ssnSsaWarning, reason: "upload" });
-              // Keep the prefetch map current so a duplicate SSN later in the
-              // file resolves to this just-created worker.
-              if (created) {
-                workersBySsn.set(ssn.replace(/[^0-9]/g, ''), created);
+              if (!createWithoutSsn) {
+                const created = await storage.workers.updateWorkerSSN(workerId, ssn, { allowSsaRuleInvalid: !!ssnSsaWarning, reason: "upload" });
+                // Keep the prefetch map current so a duplicate SSN later in the
+                // file resolves to this just-created worker.
+                if (created) {
+                  workersBySsn.set(ssn.replace(/[^0-9]/g, ''), created);
+                }
               }
               isNewWorker = true;
               if (typeof (this as any).afterCreateWorker === 'function') {
@@ -998,6 +1021,7 @@ export abstract class FeedWizard extends BaseWizard {
               await storage.workers.updateWorkerContactBirthDate(workerId, birthDate);
             }
 
+            const identityIssues = await afterRowWorker(workerId, isNewWorker);
             let hoursProcessed = true;
             let hoursError: string | undefined;
             let contactInfoProcessed = true;
@@ -1062,6 +1086,7 @@ export abstract class FeedWizard extends BaseWizard {
             const workerAction = isNewWorker ? 'created' : 'updated';
             const processingIssues: string[] = [];
             if (creationWarning) processingIssues.push(creationWarning);
+            for (const issue of identityIssues) processingIssues.push(`identity review: ${issue}`);
             if (ssnSsaWarning) processingIssues.push(ssnSsaWarning);
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);

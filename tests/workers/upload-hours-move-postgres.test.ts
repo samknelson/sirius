@@ -231,10 +231,15 @@ describe("moving one upload row's hours between workers against PostgreSQL", () 
     // Row 2 (a different SSN) was explicitly assigned to worker A, so both
     // rows wrote A's single month of hours; row 1 matched A's own SSN.
     await q(`UPDATE wizards SET data = data || $2::jsonb WHERE id = $1`, [wizardId, {
-      verifyNewWorkers: { version: 2, blocking: false, checkedRows: 2, completedAt: "2026-04-01T00:00:00Z",
-        rows: [{ rowIndex: 1, rowKey: "k1", kind: "new_ssn", ssnMasked: "***-**-7777", firstName: "Bo", lastName: "Lee",
-          dateOfBirth: null, level: "strong", matches: [], held: false }] },
-      newWorkerDecisions: { "1": { decision: "use_existing", workerId: a, rowKey: "k1", decidedBy: null, decidedAt: "2026-04-01T00:00:00Z" } },
+      verifyNewWorkers: { version: 3, mode: "post_and_flag", checkedRows: 2, workMonthYmd: null, completedAt: "2026-04-01T00:00:00Z",
+        rows: [{ rowIndex: 1, rowKey: "k1", ssnMasked: "***-**-7777", firstName: "Bo", lastName: "Lee",
+          dateOfBirth: null, scenario: "new_worker", flagged: true, level: "strong", openReview: true, reviewReason: null,
+          stops: false, stopReason: null, candidateIds: [a], reportedWorkerIds: [],
+          provisional: { action: "create", workerId: null, recordAlias: false, recordSystemId: null, replaceSsn: false, createWithoutSsn: false },
+          impact: { hours: 0, billed: null, statusName: null, workerDependentCharges: [], benefitMonthYmd: null } }] },
+      newWorkerDecisions: { "1": { kind: "attach", scenario: "new_worker", openReview: false, reviewReason: null, byStaff: true,
+        result: { action: "attach", workerId: a, recordAlias: true, recordSystemId: null, replaceSsn: false, createWithoutSsn: false },
+        rowKey: "k1", decidedBy: null, decidedAt: "2026-04-01T00:00:00Z" } },
     }]);
     const sameHours = [uploadRows[0], { ...uploadRows[1], numberOfHours: "60" }];
     await expect(previewUploadHoursMove(request(), { loadUploadRows: async () => sameHours })).rejects.toThrow(/Row 2 of this upload was also posted/);

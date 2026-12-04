@@ -28,7 +28,7 @@ import { getClient, onAfterCommit, runInTransaction } from "../../storage/transa
 import { withChargePluginsSuppressed, getRequestContext } from "../../middleware/request-context";
 import { eventBus, EventType } from "../event-bus";
 import { uploadLaunchArguments } from "@shared/s1-imported-upload";
-import { readScan, readDecisions, decisionFor } from "../../plugins/wizards/engine/types/bao-verify-workers";
+import { effectiveWorkerId } from "../../plugins/wizards/engine/types/bao-verify-workers";
 import {
   SchemaInfo,
   WorkerMergeError,
@@ -240,13 +240,8 @@ async function buildPlan(
       refuse(`The same SSN appears on ${others.map((o) => `row ${o.i + 1}`).join(", ")} of this upload, so the month's hours cannot be attributed to ${rowLabel} alone. Correct the hours by hand.`);
     }
   }
-  const scan = readScan(data);
-  const decisions = readDecisions(data);
-  const decidedWorker = (rowIndex: number): string | null => {
-    const scanned = scan?.rows.find((r) => r.rowIndex === rowIndex);
-    const d = scanned ? decisionFor(scanned, decisions) : null;
-    return d && (d.decision === "use_existing" || d.decision === "ssn_changed") && d.workerId ? d.workerId : null;
-  };
+  // A Verify Workers attach decision (provisional or decided) names the worker.
+  const decidedWorker = (rowIndex: number): string | null => effectiveWorkerId(data, rowIndex) ?? null;
   // A later upload or correction for the same employer and month rewrote
   // the month's hours: they are no longer this row's.
   const siblings = await rows<{ id: string; type: string; data: any }>(sql`

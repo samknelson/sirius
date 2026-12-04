@@ -40,7 +40,8 @@ import {
 } from "./feed-steps";
 
 import { buildVerifyStep } from "./bao-verify-step";
-import { verifyBlockingEnabledFresh, verifyProcessBlocker } from "../engine/types/bao-verify-workers";
+import { currentVerifyMode, verifyProcessBlocker } from "../engine/types/bao-verify-workers";
+import { reconcileResolvedReviews } from "./bao-verify-step";
 
 /** Registered in the environment-variable registry; in-app overridable. */
 const S1_MIGRATED_UPLOAD_PROCESSING_ENABLED = "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED";
@@ -219,13 +220,14 @@ function buildBaoProcessStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
   base.getRunBlocker = (wizard) => migratedProcessBlocker(wizard) ?? verifyProcessBlocker((wizard.data as any) || {});
   const baseRun = base.run!;
   base.run = async (ctx: WizardStepContext) => {
-    const data = (ctx.wizard.data as any) || {};
+    // A row the fund resolved (review list) unblocks the upload.
+    const data = await reconcileResolvedReviews(ctx, ctx.wizard);
     if (!data.previewResults) {
       throw new Error(
         "Preview is missing or out of date — run the Preview step before processing",
       );
     }
-    const blocker = migratedProcessBlocker(ctx.wizard) ?? verifyProcessBlocker(data, await verifyBlockingEnabledFresh());
+    const blocker = migratedProcessBlocker(ctx.wizard) ?? verifyProcessBlocker(data, await currentVerifyMode());
     if (blocker) throw new Error(blocker);
     // The monthly upload and every correction for an employer/month post to
     // the same hours rows and ledger totals: one posting at a time, covering
