@@ -200,9 +200,43 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
   it("does not enroll a zero-balance account settled by an unrelated credit", async () => {
     await fixture.pool.query("INSERT INTO ledger (charge_plugin,charge_plugin_key,amount,ea_id,statement_ymd) VALUES ('manual','unrelated-credit',-100,'ea','2026-01-01')");
     const evidence = await fixture.storage.ledger.entries.getCobraLifecycleEvidence("worker", "cobra", "case");
-    expect(evidence).toEqual([{ ym: "2026-01", caseChargeCents: 10000, paymentCents: 0, hasOtherObligation: false }]);
+    expect(evidence).toEqual([{
+      ym: "2026-01", caseChargeCents: 10000, paymentCents: 0, hasOtherObligation: false,
+      importedChargeCents: 0, importedPaymentCents: 0,
+    }]);
     expect((await lifecycle.reconcileCobraCaseStatus("case", { mode: "live" })).targetStatusName).toBe("Delinquent");
     expect((await state()).status_id).not.toBe("enrolled");
+  });
+  it("counts imported S1 history for a migrated case and ignores S1's copy of a native premium", async () => {
+    await fixture.pool.query("UPDATE sitespecific_bao_cobra_cases SET source='migrated', initial_payment_deadline_ymd=NULL");
+    await fixture.pool.query("INSERT INTO ledger (charge_plugin,charge_plugin_key,amount,ea_id,reference_type,statement_ymd) VALUES ('s1-import','s1-charge',100,'ea','s1_ledger','2026-01-01'),('s1-import','s1-pay',-100,'ea','payment','2026-01-01'),('s1-import','s1-feb',100,'ea',NULL,'2026-02-01'),('s1-import','s1-feb-pay',-100,'ea','payment','2026-02-01')");
+    const evidence = await fixture.storage.ledger.entries.getCobraLifecycleEvidence("worker", "cobra", "case");
+    expect(evidence).toEqual([
+      { ym: "2026-01", caseChargeCents: 10000, paymentCents: 0, hasOtherObligation: false, importedChargeCents: 10000, importedPaymentCents: 10000 },
+      { ym: "2026-02", caseChargeCents: 0, paymentCents: 0, hasOtherObligation: false, importedChargeCents: 10000, importedPaymentCents: 10000 },
+    ]);
+    const result = await lifecycle.reconcileCobraCaseStatus("case", { mode: "live" });
+    expect(result.blockers).toEqual([]);
+    expect(result.targetStatusName).toBe("Enrolled");
+    expect((await state()).payment_status).toBe("paid");
+  });
+  it("refuses migrated case saves that collide with another case under the lock", async () => {
+    const entry = {
+      source: "migrated", statusId: "closed", coveredPersonWorkerId: "worker", subscriberWorkerId: "worker",
+      relationship: "self", cobraEffectiveYmd: "2024-01-01", electionMadeYmd: "2024-01-01", maxPeriodYmd: "2024-06-30",
+    } as any;
+    // The fixture's native case ('case', open, 2026-01-01 → 2099) blocks an open or overlapping migrated case.
+    await expect(fixture.storage.baoCobraCases.createMigrated({ ...entry, statusId: "enrolled", maxPeriodYmd: null }, false))
+      .rejects.toThrow("MIGRATED_CASE_CONFLICT");
+    const migrated = await fixture.storage.baoCobraCases.createMigrated(entry, true);
+    await expect(fixture.storage.baoCobraCases.updateMigrated(migrated.id, { statusId: "enrolled", maxPeriodYmd: null }, false))
+      .rejects.toThrow("MIGRATED_CASE_CONFLICT");
+    await expect(fixture.storage.baoCobraCases.updateMigrated(migrated.id, { maxPeriodYmd: "2026-03-31" }, true))
+      .rejects.toThrow("MIGRATED_CASE_CONFLICT");
+    const extended = await fixture.storage.baoCobraCases.updateMigrated(migrated.id, { maxPeriodYmd: "2024-12-31" }, true);
+    expect(extended.maxPeriodYmd).toBe("2024-12-31");
+    await expect(fixture.storage.baoCobraCases.updateMigrated("case", { maxPeriodYmd: null }, false))
+      .rejects.toThrow(/requires a migrated case/);
   });
   it("re-evaluates case election removal without retaining paid state", async () => {
     await tx.runInTransaction(() => postAllocation());

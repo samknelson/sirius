@@ -190,7 +190,7 @@
 - [EDI family file order](edi-family-file-order.md) — readback orders families subscriber-first; dependents without a subscriber row are held back (QMSCO exempt), never sent alone.
 - [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
-- [S1 category routing](s1-category-routing.md) — why S1 categories get their own S2 accounts; native COBRA/DP attribution of imports is out of scope.
+- [S1 category routing](s1-category-routing.md) — separate S2 accounts per S1 category, plus the approved rule for counting imported COBRA/DP history.
 - [ContentEditable selection](contenteditable-object-selection.md) — caret can report adjacent; [linked images](linked-image-contenteditable-move.md) move whole anchor.
 - [Width probes](nav-measurement-scrollwidth.md) — clip absolute probes; [flex auto margins](flex-toolbar-width-measurement.md) stay out of budgets.
 - [Editor menus in dialogs](editor-menus-inside-dialogs.md) — block Radix dialog dismissal while an inner menu handles Escape.

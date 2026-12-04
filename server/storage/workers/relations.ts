@@ -23,6 +23,8 @@ export interface WorkerRelationWithDetails extends WorkerRelation {
 
 export interface SearchWorkerRelationsParams {
   workerId?: string;
+  /** Relations where EITHER side is one of these workers (bulk reads). */
+  eitherWorkerIds?: string[];
   role?: 'worker_1' | 'worker_2' | 'either';
   activeAt?: Date | null;
   relationTypeId?: string;
@@ -268,6 +270,14 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
           );
           if (eitherSide) conds.push(eitherSide);
         }
+      }
+      if (params.eitherWorkerIds) {
+        if (params.eitherWorkerIds.length === 0) return [];
+        const eitherSide = or(
+          inArray(workerRelations.worker1, params.eitherWorkerIds),
+          inArray(workerRelations.worker2, params.eitherWorkerIds),
+        );
+        if (eitherSide) conds.push(eitherSide);
       }
       if (params.relationTypeId) {
         conds.push(eq(workerRelations.relationType, params.relationTypeId));

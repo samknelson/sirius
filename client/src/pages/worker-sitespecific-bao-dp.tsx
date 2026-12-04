@@ -26,8 +26,9 @@ type DpMonthStatus = "paid" | "partial" | "unpaid";
 
 type DpMonth = {
   month: string;
-  electionId: string;
-  dpRelationshipId: string;
+  electionId: string | null;
+  dpRelationshipId: string | null;
+  source?: "native" | "s1-import";
   dpWorkerId: string | null;
   netCharge: string;
   paidAmount: string;
@@ -40,6 +41,8 @@ type DpState = {
   balance: string;
   totalCharges: string;
   totalPaid: string;
+  /** S1 copies of months this system also billed; excluded from the totals. */
+  ignoredImportedCharges?: string;
   months: DpMonth[];
 };
 
@@ -124,7 +127,9 @@ function WorkerDpContent() {
   const owesMoney = Number.isFinite(balanceNum) && balanceNum > 0.005;
 
   const dependentName = (m: DpMonth): string => {
-    return data.dependents[m.dpRelationshipId] ?? "Domestic partner";
+    if (!m.dpRelationshipId) return "Imported S1 history (partner not identified)";
+    const name = data.dependents[m.dpRelationshipId] ?? "Domestic partner";
+    return m.source === "s1-import" ? `${name} (imported from S1)` : name;
   };
 
   return (
@@ -186,6 +191,13 @@ function WorkerDpContent() {
               </p>
             </div>
           </div>
+
+          {state.ignoredImportedCharges && Number(state.ignoredImportedCharges) > 0 && (
+            <p className="text-sm text-muted-foreground mb-4" data-testid="text-dp-ignored-imported">
+              {formatCurrency(state.ignoredImportedCharges)} of imported S1 charges is not counted
+              because this system also billed those months.
+            </p>
+          )}
 
           {state.months.length === 0 ? (
             <p className="text-sm text-muted-foreground" data-testid="text-dp-no-charges">

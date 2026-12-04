@@ -26,7 +26,7 @@ import type { WorkerTrustElection } from "@shared/schema/trust/elections-schema"
  * COBRA monthly premium charge plugin.
  *
  * Runs on the CRON trigger. For every COBRA case with an election made whose
- * status is not closed, it bills the covered person's COBRA ledger account
+ * status is not closed (except migrated S1 cases, which S1 bills), it bills the covered person's COBRA ledger account
  * (this config's account) one entry per coverage month, from the COBRA
  * effective month through the current month, capped at the earlier of the
  * case's maximum coverage period and the COBRA election's end date.
@@ -216,7 +216,11 @@ class BaoCobraChargePlugin extends ChargePlugin {
     }
 
     try {
-      let activeCases = await storage.baoCobraCases.listElectedActiveCases();
+      // Migrated S1 cases are billed by S1: their premiums arrive as imported
+      // `s1-import` history. Native billing would re-bill every month since
+      // the S1 election started, so they are never billing targets here.
+      let activeCases = (await storage.baoCobraCases.listElectedActiveCases())
+        .filter((c) => c.source !== "migrated");
       // Scoped run (election-saved fast path): only this worker's cases.
       const scopeWorkerId = cron.workerId;
       if (scopeWorkerId) {

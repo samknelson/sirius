@@ -4,6 +4,11 @@ import {
   pickFirstByAccountOrder,
 } from "../../../plugins/ledger/charge/charge-config-resolution";
 import type { Ledger, WorkerTrustElection } from "@shared/schema";
+import type { WorkerRelation } from "@shared/schema";
+
+/** Same pattern the DP charge plugin uses (not imported: importing the
+ * plugin module registers it as a side effect). */
+const DP_RELATION_TYPE_NAME_PATTERN = "%domestic partner%";
 
 export const DP_CHARGE_PLUGIN_ID = "sitespecific-bao-dp";
 
@@ -40,8 +45,11 @@ export type DpMonthPaymentStatus = "paid" | "partial" | "unpaid";
 export interface DpChargeMonthStatus {
   /** Coverage month, YYYY-MM. */
   month: string;
-  electionId: string;
-  dpRelationshipId: string;
+  /** Null only for imported S1 months that match no single election + DP. */
+  electionId: string | null;
+  dpRelationshipId: string | null;
+  /** `s1-import`: migrated S1 history attributed by month (see below). */
+  source: "native" | "s1-import";
   /** The DP dependent's worker id, when recorded on the entry. */
   dpWorkerId: string | null;
   /** Net posted member charge for this (DP, month): base + adjustments. */
@@ -54,14 +62,19 @@ export interface DpChargeMonthStatus {
 export interface DpPaymentStateResult {
   accountId: string;
   configId: string;
-  /** Signed balance on the DP account (positive = owed). */
+  /** Amount owed (positive) or credit: the ledger balance minus imported S1
+   * charges ignored because a native charge bills the same month. */
   balance: string;
+  /** Raw signed DP account balance, ignored imported charges included. */
+  ledgerBalance: string;
   /** Total of all net posted DP charges. */
   totalCharges: string;
   /** Total credited against charges (totalCharges - balance, floored at 0). */
   totalPaid: string;
   /** Per (DP, month) charge rows in chronological order. */
   months: DpChargeMonthStatus[];
+  /** Imported S1 charges ignored because a native DP charge bills the month. */
+  ignoredImportedCharges: string;
 }
 
 /** True only when charge entries survive reversal for a DP coverage month. */
@@ -79,27 +92,75 @@ interface DpPaymentCalculationInput {
   balance: number;
   elections: WorkerTrustElection[];
   entriesByElection: ReadonlyMap<string, readonly Ledger[]>;
+  /** Net migrated S1 non-payment amounts on the DP account, per month. */
+  importedMonths?: ReadonlyArray<{ ym: string; cents: number }>;
+  /** The subscriber's domestic-partner relations (either side). */
+  dpRelations?: ReadonlyArray<WorkerRelation>;
+  workerId?: string;
+}
+
+const coversYm = (startYmd: string | null, endYmd: string | null, ym: string) =>
+  (!startYmd || startYmd.slice(0, 7) <= ym) && (!endYmd || endYmd.slice(0, 7) >= ym);
+
+/**
+ * The single (election, DP relationship) covering an imported month, or null
+ * when none or several do. Elections must be the subscriber's own and list
+ * the DP relationship; both must cover the month.
+ */
+function attributeImportedDpMonth(
+  ym: string,
+  workerId: string | undefined,
+  elections: readonly WorkerTrustElection[],
+  dpRelations: readonly WorkerRelation[],
+): { electionId: string; dpRelationshipId: string; dpWorkerId: string | null } | null {
+  const matches: Array<{ electionId: string; dpRelationshipId: string; dpWorkerId: string | null }> = [];
+  for (const election of elections) {
+    if (workerId && election.workerId !== workerId) continue;
+    if (!coversYm(election.startYmd, election.endYmd ?? null, ym)) continue;
+    for (const rel of dpRelations) {
+      if (!(election.relationshipIds ?? []).includes(rel.id)) continue;
+      if (!coversYm(rel.startYmd ?? null, rel.endYmd ?? null, ym)) continue;
+      matches.push({
+        electionId: election.id,
+        dpRelationshipId: rel.id,
+        dpWorkerId: rel.worker1 === election.workerId ? rel.worker2 : rel.worker1,
+      });
+    }
+  }
+  return matches.length === 1 ? matches[0] : null;
 }
 
 /**
  * Pure FIFO calculation shared by the single and batch loaders. Elections
  * and each election's entries are consumed in loader order, preserving the
  * existing tie order when multiple rows have the same billing month.
+ *
+ * Imported S1 history (agreed rule, Dec 2026): a positive net imported
+ * charge month counts as a DP charge month unless a native DP charge bills
+ * that month — then the imported charge is ignored for status and removed
+ * from the balance used for FIFO, so the month is never owed twice. An
+ * imported month is attributed to the single covering (election, DP); when
+ * none or several cover it, it is listed with null ids (still part of the
+ * oldest-first payment order, never matched by per-partner consumers).
  */
-function calculateDpPaymentState({
+export function calculateDpPaymentState({
   accountId,
   configId,
   balance,
   elections,
   entriesByElection,
+  importedMonths = [],
+  dpRelations = [],
+  workerId,
 }: DpPaymentCalculationInput): DpPaymentStateResult {
   const byKey = new Map<
     string,
     {
       month: string;
-      electionId: string;
-      dpRelationshipId: string;
+      electionId: string | null;
+      dpRelationshipId: string | null;
       dpWorkerId: string | null;
+      source: "native" | "s1-import";
       net: number;
     }
   >();
@@ -117,6 +178,7 @@ function calculateDpPaymentState({
         electionId: election.id,
         dpRelationshipId: meta.dpRelationshipId,
         dpWorkerId: meta.dpWorkerId ?? null,
+        source: "native" as const,
         net: 0,
       };
       row.net += parseFloat(entry.amount);
@@ -125,13 +187,35 @@ function calculateDpPaymentState({
     }
   }
 
-  const rows = Array.from(byKey.values())
+  const nativeRows = Array.from(byKey.values())
     .map((r) => ({ ...r, net: Number(r.net.toFixed(2)) }))
-    .filter((r) => Math.abs(r.net) >= 0.005)
+    .filter((r) => Math.abs(r.net) >= 0.005);
+  const nativeChargeMonths = new Set(nativeRows.filter((r) => r.net >= 0.005).map((r) => r.month));
+  let ignoredImportedCents = 0;
+  const importedRows: typeof nativeRows = [];
+  for (const imported of importedMonths) {
+    if (imported.cents <= 0) continue; // net credits stay in the balance only
+    if (nativeChargeMonths.has(imported.ym)) {
+      ignoredImportedCents += imported.cents;
+      continue;
+    }
+    const owner = attributeImportedDpMonth(imported.ym, workerId, elections, dpRelations);
+    importedRows.push({
+      month: imported.ym,
+      electionId: owner?.electionId ?? null,
+      dpRelationshipId: owner?.dpRelationshipId ?? null,
+      dpWorkerId: owner?.dpWorkerId ?? null,
+      source: "s1-import",
+      net: imported.cents / 100,
+    });
+  }
+  // Stable sort keeps native rows ahead of imported rows within a month.
+  const rows = [...nativeRows, ...importedRows]
     .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
 
+  const effectiveBalance = Number((balance - ignoredImportedCents / 100).toFixed(2));
   const totalCharges = rows.reduce((sum, r) => sum + r.net, 0);
-  const totalPaid = Math.max(0, Number((totalCharges - balance).toFixed(2)));
+  const totalPaid = Math.max(0, Number((totalCharges - effectiveBalance).toFixed(2)));
 
   let remainingPaid = totalPaid;
   const months: DpChargeMonthStatus[] = rows.map((r) => {
@@ -144,6 +228,7 @@ function calculateDpPaymentState({
       electionId: r.electionId,
       dpRelationshipId: r.dpRelationshipId,
       dpWorkerId: r.dpWorkerId,
+      source: r.source,
       netCharge: r.net.toFixed(2),
       paidAmount: applied.toFixed(2),
       status,
@@ -153,10 +238,12 @@ function calculateDpPaymentState({
   return {
     accountId,
     configId,
-    balance: balance.toFixed(2),
+    balance: effectiveBalance.toFixed(2),
+    ledgerBalance: balance.toFixed(2),
     totalCharges: totalCharges.toFixed(2),
     totalPaid: totalPaid.toFixed(2),
     months,
+    ignoredImportedCharges: (ignoredImportedCents / 100).toFixed(2),
   };
 }
 
@@ -200,12 +287,24 @@ export async function computeDpPaymentState(
     entriesByElection.set(election.id, entries);
   }
 
+  const importedMonths = await storage.ledger.entries.getS1ImportedChargesByMonth([workerId], accountId);
+  // Relations matter only for attributing imported months.
+  const dpRelations = importedMonths.length
+    ? await storage.workerRelations.searchWorkerRelations({
+      workerId,
+      relationTypeNameILike: DP_RELATION_TYPE_NAME_PATTERN,
+    })
+    : [];
+
   return calculateDpPaymentState({
     accountId,
     configId: config.id,
     balance,
     elections,
     entriesByElection,
+    importedMonths,
+    dpRelations,
+    workerId,
   });
 }
 
@@ -230,19 +329,31 @@ export async function computeDpPaymentStates(
   const accountId = config.account;
   const balances: Array<{ entityId: string; accountId: string; total: string }> = [];
   const elections: WorkerTrustElection[] = [];
+  const imported: Array<{ workerId: string; ym: string; cents: number }> = [];
+  const relations: WorkerRelation[] = [];
   // These existing storage methods bind one parameter per worker. Bound the
   // input without splitting any worker's history across separate calculations.
   for (let offset = 0; offset < uniqueWorkerIds.length; offset += 5_000) {
     const chunk = uniqueWorkerIds.slice(offset, offset + 5_000);
-    const [chunkBalances, chunkElections] = await Promise.all([
+    const [chunkBalances, chunkElections, chunkImported] = await Promise.all([
       storage.ledger.entries.getBalancesByEntityAndAccount(
         "worker", chunk, [accountId],
       ),
       // listByWorker delegates to this exact sort, preserving per-worker order.
       storage.workerTrustElections.search({ workerIds: chunk, sort: "startDesc" }),
+      storage.ledger.entries.getS1ImportedChargesByMonth(chunk, accountId),
     ]);
     for (const balance of chunkBalances) balances.push(balance);
     for (const election of chunkElections) elections.push(election);
+    for (const row of chunkImported) imported.push(row);
+    // Relations matter only for attributing imported months.
+    const importedWorkers = Array.from(new Set(chunkImported.map((row) => row.workerId)));
+    if (importedWorkers.length) {
+      for (const rel of await storage.workerRelations.searchWorkerRelations({
+        eitherWorkerIds: importedWorkers,
+        relationTypeNameILike: DP_RELATION_TYPE_NAME_PATTERN,
+      })) relations.push(rel);
+    }
   }
 
   const electionIds = elections.map((election) => election.id);
@@ -265,6 +376,21 @@ export async function computeDpPaymentStates(
     electionsByWorker.get(election.workerId)?.push(election);
   }
 
+  const importedByWorker = new Map<string, Array<{ ym: string; cents: number }>>();
+  for (const row of imported) {
+    const list = importedByWorker.get(row.workerId) ?? [];
+    list.push({ ym: row.ym, cents: row.cents });
+    importedByWorker.set(row.workerId, list);
+  }
+  const relationsByWorker = new Map<string, WorkerRelation[]>();
+  for (const rel of relations) {
+    for (const side of new Set([rel.worker1, rel.worker2])) {
+      const list = relationsByWorker.get(side) ?? [];
+      list.push(rel);
+      relationsByWorker.set(side, list);
+    }
+  }
+
   for (const workerId of uniqueWorkerIds) {
     result.set(
       workerId,
@@ -274,6 +400,9 @@ export async function computeDpPaymentStates(
         balance: balanceByWorker.get(workerId) ?? 0,
         elections: electionsByWorker.get(workerId) ?? [],
         entriesByElection,
+        importedMonths: importedByWorker.get(workerId) ?? [],
+        dpRelations: relationsByWorker.get(workerId) ?? [],
+        workerId,
       }),
     );
   }

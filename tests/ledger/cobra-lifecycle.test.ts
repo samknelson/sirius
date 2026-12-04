@@ -130,3 +130,45 @@ describe("COBRA built-in help", () => {
     for (const path of ["/cobra/cases-other", "/workers/w/sitespecific/bao/cobra/other", "/workers/w/benefits", "/config/helps", "/config/sitespecific/bao/cobra-rates"]) expect(matches(path)).toBe(false);
   });
 });
+
+describe("imported S1 COBRA history", () => {
+  const raw = (over: Partial<import("@shared/schema/sitespecific/bao/cobra-lifecycle").CobraRawMonthEvidence>) => ({
+    ym: "2026-02", nativeChargeCents: 0, nativePaymentCents: 0,
+    importedChargeCents: 0, importedPaymentCents: 0, hasOtherNativeObligation: false, ...over,
+  });
+
+  it("uses the native premium and ignores an imported duplicate charge, keeping imported payments", async () => {
+    const { attributeCobraMonth } = await import("@shared/schema/sitespecific/bao/cobra-lifecycle");
+    expect(attributeCobraMonth(raw({ nativeChargeCents: 100, importedChargeCents: 100, importedPaymentCents: 100 }), false))
+      .toMatchObject({ caseChargeCents: 100, paymentCents: 100, chargeSource: "native", ignoredImportedChargeCents: 100 });
+    expect(attributeCobraMonth(raw({ importedChargeCents: 90, importedPaymentCents: 40 }), false))
+      .toMatchObject({ caseChargeCents: 90, paymentCents: 40, chargeSource: "imported", hasOtherObligation: false });
+  });
+
+  it("flags imported rows in a month another case covers, never guessing", async () => {
+    const { attributeCobraMonth, cobraMonthSharedWithOtherCase } = await import("@shared/schema/sitespecific/bao/cobra-lifecycle");
+    const cases = [
+      { id: "a", cobraEffectiveYmd: "2025-01-01", maxPeriodYmd: "2026-03-31" },
+      { id: "b", cobraEffectiveYmd: "2026-02-01", maxPeriodYmd: null },
+    ];
+    expect(cobraMonthSharedWithOtherCase(cases, "a", "2026-01")).toBe(false);
+    expect(cobraMonthSharedWithOtherCase(cases, "a", "2026-02")).toBe(true);
+    expect(attributeCobraMonth(raw({ importedChargeCents: 90, importedPaymentCents: 90 }), true))
+      .toMatchObject({ caseChargeCents: 0, paymentCents: 0, hasOtherObligation: true });
+    // No imported rows: sharing a window is not ambiguous by itself.
+    expect(attributeCobraMonth(raw({ nativeChargeCents: 50, nativePaymentCents: 50 }), true).hasOtherObligation).toBe(false);
+  });
+
+  it("decides migrated cases with ordinary grace and no initial obligation", async () => {
+    const { decideCobraLifecycle } = await import("@shared/schema/sitespecific/bao/cobra-lifecycle");
+    const base = {
+      electedYmd: "2025-01-01", effectiveYmd: "2025-01-01", initialDeadlineYmd: null,
+      maxPeriodYmd: null, currentClosed: false, migrated: true,
+    };
+    expect(decideCobraLifecycle({ ...base, todayYmd: "2025-02-15", months: [] }))
+      .toMatchObject({ status: "Enrolled", paymentStatus: "paid", blockers: [] });
+    const unpaid = [{ ym: "2025-02", caseChargeCents: 100, paymentCents: 0 }];
+    expect(decideCobraLifecycle({ ...base, todayYmd: "2025-02-20", months: unpaid }).status).toBe("Enrolled");
+    expect(decideCobraLifecycle({ ...base, todayYmd: "2025-03-05", months: unpaid }).status).toBe("Delinquent");
+  });
+});

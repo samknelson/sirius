@@ -94,6 +94,7 @@ let rates: Record<
 (storage as any).ledger = {
   entries: {
     getBalancesByEntityAndAccount: async () => [{ total: dpBalance }],
+    getS1ImportedChargesByMonth: async () => [],
     getByReferenceAndConfig: async (refId: string, cfgId: string) =>
       refId === ELECTION && cfgId === DP_CONFIG_ID ? dpEntries : [],
   },

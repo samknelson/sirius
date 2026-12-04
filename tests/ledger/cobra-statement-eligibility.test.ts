@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 
 const mocks = vi.hoisted(() => ({
   storage: {
-    baoCobraCases: { listElectedActiveCasesForCoveredPerson: vi.fn() },
+    baoCobraCases: { listElectedActiveCasesForCoveredPerson: vi.fn(), search: vi.fn() },
     workerTrustElections: { listByWorker: vi.fn() },
     pluginConfigs: { search: vi.fn() },
     ledger: { entries: { getCobraStatementMonthEvidence: vi.fn() } },
@@ -54,6 +54,34 @@ describe("COBRA statement-month eligibility", () => {
       { config: { id: "config-1", pluginId: "sitespecific-bao-cobra", enabled: true }, subsidiary: { scope: "global", account: "cobra-account" } },
     ]);
     mocks.storage.ledger.entries.getCobraStatementMonthEvidence.mockResolvedValue(null);
+    mocks.storage.baoCobraCases.search.mockResolvedValue([baseCase]);
+  });
+
+  it("counts a paid imported S1 month and ignores an imported duplicate of a native premium", async () => {
+    mocks.storage.ledger.entries.getCobraStatementMonthEvidence.mockResolvedValueOnce({
+      balanceCents: 0, caseChargeCents: 0, hasAllocation: false,
+      importedChargeCents: 10000, importedPaymentCents: 10000,
+    });
+    expect((await evaluate()).eligible).toBe(true);
+    // Native 100 + imported duplicate 100, one native allocation of 100: balance 100 is S1's copy.
+    mocks.storage.ledger.entries.getCobraStatementMonthEvidence.mockResolvedValueOnce({
+      balanceCents: 10000, caseChargeCents: 10000, hasAllocation: true,
+      importedChargeCents: 10000, importedPaymentCents: 0,
+    });
+    expect((await evaluate()).eligible).toBe(true);
+  });
+
+  it("denies an imported month another case of the person also covers", async () => {
+    mocks.storage.baoCobraCases.search.mockResolvedValue([
+      baseCase, { ...baseCase, id: "case-2", cobraEffectiveYmd: "2026-03-01", maxPeriodYmd: null },
+    ]);
+    mocks.storage.ledger.entries.getCobraStatementMonthEvidence.mockResolvedValueOnce({
+      balanceCents: 0, caseChargeCents: 0, hasAllocation: false,
+      importedChargeCents: 10000, importedPaymentCents: 10000,
+    });
+    const result = await evaluate();
+    expect(result.eligible).toBe(false);
+    expect(result.reason).toMatch(/shared with another COBRA case/);
   });
 
   it("fails closed without a configured account or posted charge", async () => {
@@ -152,7 +180,10 @@ describe("bounded ledger evidence query", () => {
     const result = await createLedgerEntryStorage().getCobraStatementMonthEvidence(
       "worker-1", "cobra-account", "case-1", "2026-04",
     );
-    expect(result).toEqual({ balanceCents: 0, caseChargeCents: 10000, hasAllocation: true });
+    expect(result).toEqual({
+      balanceCents: 0, caseChargeCents: 10000, hasAllocation: true,
+      importedChargeCents: 0, importedPaymentCents: 0,
+    });
     const query = new PgDialect().sqlToQuery(execute.mock.calls[0][0] as any);
     expect(query.params).toEqual(expect.arrayContaining([
       "case-1", "2026-04-01", "2026-05-01", "worker-1", "cobra-account",

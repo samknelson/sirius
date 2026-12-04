@@ -462,6 +462,16 @@ doesn't match. It must never point at production.
   elections stage no worker field — all 40 reject; smoke covers the real
   paths).
 
+- `load-cobra-cases.ts` — after elections: one `migrated` BAO COBRA case per
+  S1 COBRA election (S1 has no case records), linked through the election's
+  `data.cobraCaseId` (owned by this loader; load-elections preserves it).
+  Covered person = subscriber = election worker; effective and election-made
+  dates = election start (convention flagged in case `data`); max period =
+  election end; no offer/elect/initial-payment deadlines; Enrolled while
+  open, Closed once ended. A native case that is open or overlaps the window
+  blocks the election (`cobra_case_conflict` finding). Migrated cases do not
+  get native COBRA billing: their history is the imported S1 ledger rows.
+
 - `load-benefit-history.ts` — T17: `sirius_trust_worker_benefit` coverage
   spans → per-month `trust_wmb` rows through `storage.trust.wmb`
   (notification+charge suppressed). A month is covered only when the span

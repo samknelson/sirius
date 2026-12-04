@@ -131,7 +131,15 @@ export interface LedgerEntryFilter {
 export interface LedgerEntryStorage {
   /** Exact, per-EA running balance evidence; rejects failed or unreadable reads. */
   hasNonzeroBalanceHistory(entityType: string, entityId: string, accountIds: string[]): Promise<boolean>;
-  getCobraLifecycleEvidence(workerId: string, accountId: string, caseId: string): Promise<import("@shared/schema/sitespecific/bao/cobra-lifecycle").CobraMonthEvidence[]>;
+  /** Native evidence in the CobraMonthEvidence fields (payments = native
+   * cleared allocations; other obligations exclude migrated S1 rows), plus
+   * the month's migrated S1 amounts for case attribution. */
+  getCobraLifecycleEvidence(workerId: string, accountId: string, caseId: string): Promise<Array<
+    import("@shared/schema/sitespecific/bao/cobra-lifecycle").CobraMonthEvidence & {
+      importedChargeCents: number;
+      importedPaymentCents: number;
+    }
+  >>;
   /** Zero-sum statement credit attribution, atomic and keyed to the immutable attempt. */
   applyCheckoutCreditTransfers(attemptId: string, eaId: string, transfers: CheckoutCreditTransfer[]): Promise<void>;
   getAll(): Promise<Ledger[]>;
@@ -142,7 +150,20 @@ export interface LedgerEntryStorage {
     balanceCents: number;
     caseChargeCents: number;
     hasAllocation: boolean;
+    /** Net migrated S1 (`s1-import`) non-payment rows in the month. */
+    importedChargeCents: number;
+    /** Net migrated S1 payment credits in the month. */
+    importedPaymentCents: number;
   } | null>;
+  /**
+   * Net migrated S1 (`s1-import`) non-payment amounts per worker and
+   * statement month on one account. Money is integer cents.
+   */
+  getS1ImportedChargesByMonth(workerIds: string[], accountId: string): Promise<Array<{
+    workerId: string;
+    ym: string;
+    cents: number;
+  }>>;
   getOutstandingStatementMonths(
     eaId: string,
     excluded: { year: number; month: number },
@@ -1179,7 +1200,12 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           BOOL_OR(l.charge_plugin = 'payment-simple-allocation'
                   AND l.reference_type = 'payment'
                   AND l.amount < 0
-                  AND NULLIF(l.data->>'allocationId', '') IS NOT NULL) AS has_allocation
+                  AND NULLIF(l.data->>'allocationId', '') IS NOT NULL) AS has_allocation,
+          SUM(CASE WHEN l.charge_plugin = 's1-import'
+                    AND l.reference_type IS DISTINCT FROM 'payment'
+                   THEN l.amount * 100 ELSE 0 END)::bigint AS imported_charge_cents,
+          SUM(CASE WHEN l.charge_plugin = 's1-import' AND l.reference_type = 'payment'
+                   THEN -l.amount * 100 ELSE 0 END)::bigint AS imported_payment_cents
         FROM ledger_ea ea
         JOIN ledger l ON l.ea_id = ea.id
           AND l.statement_ymd >= ${`${ym}-01`}::date
@@ -1193,13 +1219,36 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         case_charge_cents: string | null;
         has_base_charge: boolean | null;
         has_allocation: boolean | null;
+        imported_charge_cents: string | null;
+        imported_payment_cents: string | null;
       } | undefined;
       if (!row?.balance_cents) return null;
       return {
         balanceCents: Number(row.balance_cents),
         caseChargeCents: row.has_base_charge ? Number(row.case_charge_cents) : 0,
         hasAllocation: row.has_allocation === true,
+        importedChargeCents: Number(row.imported_charge_cents ?? 0),
+        importedPaymentCents: Number(row.imported_payment_cents ?? 0),
       };
+    },
+
+    async getS1ImportedChargesByMonth(workerIds, accountId) {
+      if (workerIds.length === 0) return [];
+      const result = await getClient().execute(sqlRaw`
+        SELECT ea.entity_id AS worker_id, to_char(l.statement_ymd, 'YYYY-MM') AS ym,
+               SUM(l.amount * 100)::bigint AS cents
+        FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
+        WHERE ea.entity_type = 'worker'
+          AND ea.entity_id IN (${sqlRaw.join(workerIds.map((id) => sqlRaw`${id}`), sqlRaw`, `)})
+          AND ea.account_id = ${accountId}
+          AND l.charge_plugin = 's1-import'
+          AND l.reference_type IS DISTINCT FROM 'payment'
+          AND l.statement_ymd IS NOT NULL
+        GROUP BY ea.entity_id, to_char(l.statement_ymd, 'YYYY-MM')
+        ORDER BY ym
+      `);
+      return (result.rows as unknown as Array<{ worker_id: string; ym: string; cents: string }>)
+        .map((row) => ({ workerId: row.worker_id, ym: row.ym, cents: Number(row.cents) }));
     },
 
     async getCobraLifecycleEvidence(workerId, accountId, caseId) {
@@ -1212,7 +1261,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           BOOL_OR(l.charge_plugin = 'sitespecific-bao-cobra'
                   AND l.reference_type = 'cobra_case'
                   AND l.reference_id = ${caseId} AND l.amount > 0) AS has_base,
-          BOOL_OR(l.amount > 0 AND NOT COALESCE((
+          BOOL_OR(l.amount > 0 AND l.charge_plugin IS DISTINCT FROM 's1-import' AND NOT COALESCE((
             l.charge_plugin = 'sitespecific-bao-cobra'
             AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
             AND l.reference_id IS NOT DISTINCT FROM ${caseId}
@@ -1221,7 +1270,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
                     AND l.reference_type = 'payment' AND l.amount < 0
                     AND NULLIF(l.data->>'allocationId', '') IS NOT NULL
                     AND p.status = 'cleared' AND pt.direction = 'credit'
-                   THEN -l.amount * 100 ELSE 0 END)::bigint AS payment_cents
+                   THEN -l.amount * 100 ELSE 0 END)::bigint AS payment_cents,
+          -- Migrated S1 rows name no case; attribution happens in the caller.
+          SUM(CASE WHEN l.charge_plugin = 's1-import'
+                    AND l.reference_type IS DISTINCT FROM 'payment'
+                   THEN l.amount * 100 ELSE 0 END)::bigint AS imported_charge_cents,
+          SUM(CASE WHEN l.charge_plugin = 's1-import' AND l.reference_type = 'payment'
+                   THEN -l.amount * 100 ELSE 0 END)::bigint AS imported_payment_cents
         FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
         LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
         LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
@@ -1232,11 +1287,14 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       `);
       return (result.rows as unknown as Array<{
         ym: string; charge_cents: string; has_base: boolean; payment_cents: string; has_other_obligation: boolean;
+        imported_charge_cents: string; imported_payment_cents: string;
       }>).map((row) => ({
         ym: row.ym,
         caseChargeCents: row.has_base ? Number(row.charge_cents) : 0,
         paymentCents: Number(row.payment_cents),
         hasOtherObligation: row.has_other_obligation === true,
+        importedChargeCents: Number(row.imported_charge_cents ?? 0),
+        importedPaymentCents: Number(row.imported_payment_cents ?? 0),
       }));
     },
 

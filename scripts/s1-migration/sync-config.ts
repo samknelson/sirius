@@ -50,6 +50,10 @@ export const KNOWN_FINDING_KINDS = [
   "category_unknown", // category outside the four known values → stays on EE Contributions
   "category_conflict", // AR stamp disagrees with its referenced payment's category
   "ledger_json_unparsed", // AR ledger_json not parseable → no stamp
+  // cobra-cases: an S1 COBRA election overlaps a native (or earlier
+  // migrated) case, or is linked to a native case. No migrated case is
+  // created; staff decide which case owns the history.
+  "cobra_case_conflict",
 ] as const;
 export type FindingKind = (typeof KNOWN_FINDING_KINDS)[number];
 
@@ -246,6 +250,16 @@ export const FLEET: FleetStep[] = [
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,
+  },
+  {
+    // S1 COBRA elections → migrated COBRA cases (S1 has no case records).
+    id: "cobra-cases",
+    script: "load-cobra-cases.ts",
+    loader: "s1-cobra-cases",
+    logicVersion: 1,
+    supportsForceReconcile: true,
+    supportsAllowFindings: true,
+    supportsAllowRejects: false,
   },
   {
     id: "benefit-history",
@@ -469,6 +483,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "category_unknown",
       "category_conflict",
       "ledger_json_unparsed",
+      "cobra_case_conflict",
     ],
     steps: {
       files: {},
@@ -506,6 +521,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       relationships: {},
       "employee-ids": { allowRejects: ["duplicate_code"] }, // 2 synthetic
       elections: { allowRejects: ["relation_unmapped"] }, // synthetic dangling relation refs
+      "cobra-cases": {},
       "benefit-history": {
         // §4 row 9 traps + relation_unmapped (dangling relation refs reach
         // t17 in the regenerated staging — same list the elections/benefits
@@ -579,6 +595,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "category_unknown",
       "category_conflict",
       "ledger_json_unparsed",
+      "cobra_case_conflict",
     ],
     steps: {
       "seed-trust-config": {},
@@ -639,6 +656,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
           "appeal_end_not_after_start",
         ],
       },
+      "cobra-cases": {},
       "benefit-history": {
         allowRejects: [
           "start_missing",
@@ -723,6 +741,10 @@ export function validateSyncConfig(): void {
     throw new Error(
       "sync-config: policy-benefit seed must run immediately after trust catalog and before elections",
     );
+  }
+  const cobraCases = FLEET.findIndex((s) => s.id === "cobra-cases");
+  if (cobraCases < 0 || cobraCases < elections) {
+    throw new Error("sync-config: cobra-cases must run after elections");
   }
   const known = new Set<string>(KNOWN_FINDING_KINDS);
   for (const [name, p] of Object.entries(PROFILES)) {

@@ -635,15 +635,28 @@ export function registerBaoCobraRoutes(
           return res.status(409).json({ message: "Unknown COBRA status" });
         }
 
+        // Only the S1 migration creates migrated cases.
+        if (parsed.source === "migrated" && existing.source !== "migrated") {
+          return res.status(400).json({ message: "Only the S1 migration can mark a case as migrated" });
+        }
         // Deadlines are always recomputed from the (possibly updated) source,
         // effective date, and election date — never taken from the request.
+        // Migrated cases keep their stored dates: S1 never had deadlines, and
+        // their end date is the S1 election's end, not a derived maximum.
         const nextSource = parsed.source ?? existing.source;
         const nextEffectiveYmd = parsed.cobraEffectiveYmd ?? existing.cobraEffectiveYmd;
         const nextElectionYmd =
           parsed.electionMadeYmd !== undefined
             ? parsed.electionMadeYmd
             : existing.electionMadeYmd;
-        const deadlines = computeCobraDeadlines(nextSource, nextEffectiveYmd, nextElectionYmd);
+        const deadlines = nextSource === "migrated"
+          ? {
+            offerYmd: existing.offerYmd,
+            lastDayToElectYmd: existing.lastDayToElectYmd,
+            initialPaymentDeadlineYmd: existing.initialPaymentDeadlineYmd,
+            maxPeriodYmd: existing.maxPeriodYmd,
+          }
+          : computeCobraDeadlines(nextSource, nextEffectiveYmd, nextElectionYmd);
 
         const record = await casesStorage.updateEnforcingInvariants(req.params.id, {
           ...(parsed.source !== undefined ? { source: parsed.source } : {}),

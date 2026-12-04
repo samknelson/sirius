@@ -745,15 +745,22 @@ export type BaoCobraRateWithBenefit = BaoCobraRate & {
   benefitName: string | null;
 };
 
-/** Where a COBRA case came from. */
-export const BAO_COBRA_CASE_SOURCES = ["wmb_event", "life_event", "manual"] as const;
+/**
+ * Where a COBRA case came from. `migrated` cases are created only by the S1
+ * migration from S1 COBRA elections (S1 has no case records): staff cannot
+ * create them, their deadline fields are not derived, and their payment
+ * status comes from imported S1 history (no initial-payment obligation).
+ */
+export const BAO_COBRA_CASE_SOURCES = ["wmb_event", "life_event", "manual", "migrated"] as const;
 export type BaoCobraCaseSource = (typeof BAO_COBRA_CASE_SOURCES)[number];
+/** Sources staff may choose when creating a case. */
+export const BAO_COBRA_STAFF_CASE_SOURCES = ["wmb_event", "life_event", "manual"] as const;
 
 export const sitespecificBaoCobraCases = pgTable(
   "sitespecific_bao_cobra_cases",
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    /** Where the case came from: wmb_event | life_event | manual. */
+    /** Where the case came from: wmb_event | life_event | manual | migrated. */
     source: varchar("source").notNull().$type<BaoCobraCaseSource>(),
     statusId: varchar("status_id").notNull(),
     qualifyingEventId: varchar("qualifying_event_id"),
@@ -877,7 +884,7 @@ export type ListBaoCobraRatesQuery = z.infer<typeof listBaoCobraRatesQuerySchema
 
 export const createBaoCobraCaseRequestSchema = z
   .object({
-    source: z.enum(BAO_COBRA_CASE_SOURCES),
+    source: z.enum(BAO_COBRA_STAFF_CASE_SOURCES),
     statusId: z.string().min(1, "A status is required"),
     qualifyingEventId: z.string().min(1).nullable().optional(),
     coveredPersonWorkerId: z.string().min(1, "A covered person is required"),

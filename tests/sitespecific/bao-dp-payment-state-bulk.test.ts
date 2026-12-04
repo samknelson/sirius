@@ -12,6 +12,8 @@ const CONFIG_ID = "config-dp";
 let elections: any[];
 let entries: any[];
 let balances: Record<string, string>;
+let imported: Array<{ workerId: string; ym: string; cents: number }>;
+let relations: any[];
 let calls: Record<string, number>;
 
 const charge = (
@@ -92,6 +94,16 @@ const charge = (
       calls.bulkEntries += 1;
       return entries.filter((entry) => referenceIds.includes(entry.referenceId));
     },
+    async getS1ImportedChargesByMonth(workerIds: string[]) {
+      return imported.filter((row) => workerIds.includes(row.workerId));
+    },
+  },
+};
+
+(storage as any).workerRelations = {
+  async searchWorkerRelations(params: { workerId?: string; eitherWorkerIds?: string[] }) {
+    const ids = params.eitherWorkerIds ?? [params.workerId];
+    return relations.filter((r) => ids.includes(r.worker1) || ids.includes(r.worker2));
   },
 };
 
@@ -107,6 +119,8 @@ beforeEach(() => {
   balances = {};
   elections = [];
   entries = [];
+  imported = [];
+  relations = [];
 });
 
 describe("bulk DP payment state", () => {
@@ -176,5 +190,50 @@ describe("bulk DP payment state", () => {
       singleElections: 0,
       singleEntries: 0,
     });
+  });
+
+  it("counts imported S1 months without double counting native ones (single = bulk)", async () => {
+    elections = [{
+      id: "election-a", workerId: "worker-1", startYmd: "2024-01-01", endYmd: null,
+      relationshipIds: ["rel-dp"],
+    }];
+    relations = [
+      { id: "rel-dp", worker1: "worker-1", worker2: "dp-1", startYmd: "2023-01-01", endYmd: null },
+    ];
+    // 2024-02 is billed natively AND in S1: S1's copy is ignored.
+    entries = [charge("election-a", "2024-02", "50.00", "rel-dp")];
+    imported = [
+      { workerId: "worker-1", ym: "2024-01", cents: 5000 },
+      { workerId: "worker-1", ym: "2024-02", cents: 5000 },
+      { workerId: "worker-1", ym: "2023-06", cents: 2000 }, // before the election
+    ];
+    // Ledger balance includes all three imported charges + native: 170 owed − 90 paid.
+    balances = { "worker-1": "80.00" };
+
+    const single = await computeDpPaymentState("worker-1");
+    const bulk = await computeDpPaymentStates(["worker-1"]);
+    expect(bulk.get("worker-1")).toEqual(single);
+    expect(single?.ignoredImportedCharges).toBe("50.00");
+    expect(single?.ledgerBalance).toBe("80.00");
+    expect(single?.balance).toBe("30.00");
+    expect(single?.totalCharges).toBe("120.00");
+    expect(single?.months.map((m) => [m.month, m.source, m.electionId, m.dpRelationshipId, m.status])).toEqual([
+      ["2023-06", "s1-import", null, null, "paid"],
+      ["2024-01", "s1-import", "election-a", "rel-dp", "paid"],
+      ["2024-02", "native", "election-a", "rel-dp", "partial"],
+    ]);
+  });
+
+  it("does not ask for payment of an ignored S1 duplicate once the native month is paid", async () => {
+    elections = [{ id: "election-a", workerId: "worker-1", startYmd: "2024-01-01", endYmd: null, relationshipIds: ["rel-dp"] }];
+    relations = [{ id: "rel-dp", worker1: "worker-1", worker2: "dp-1", startYmd: "2023-01-01", endYmd: null }];
+    entries = [charge("election-a", "2024-02", "50.00", "rel-dp")];
+    imported = [{ workerId: "worker-1", ym: "2024-02", cents: 5000 }];
+    // Native 50 + S1 duplicate 50 − 50 paid: the ledger still shows 50.
+    balances = { "worker-1": "50.00" };
+    const state = await computeDpPaymentState("worker-1");
+    expect(state?.ledgerBalance).toBe("50.00");
+    expect(state?.balance).toBe("0.00");
+    expect(state?.months.map((m) => m.status)).toEqual(["paid"]);
   });
 });

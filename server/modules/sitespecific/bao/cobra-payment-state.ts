@@ -5,7 +5,12 @@ import {
 import {
   type CobraPaymentState,
 } from "@shared/schema/sitespecific/bao/cobra";
-import { decideCobraLifecycle, type CobraLifecycleDecision } from "@shared/schema/sitespecific/bao/cobra-lifecycle";
+import {
+  attributeCobraMonth,
+  cobraMonthSharedWithOtherCase,
+  decideCobraLifecycle,
+  type CobraLifecycleDecision,
+} from "@shared/schema/sitespecific/bao/cobra-lifecycle";
 import type { BaoCobraCase } from "@shared/schema/sitespecific/bao/schema";
 
 export const COBRA_CHARGE_PLUGIN_ID = "sitespecific-bao-cobra";
@@ -50,9 +55,21 @@ export async function evaluateCobraCasePayment(
   const endYm = [todayYmd, theCase.maxPeriodYmd, election.endYmd]
     .filter((v): v is string => Boolean(v)).sort()[0].slice(0, 7);
   const startYm = theCase.cobraEffectiveYmd.slice(0, 7);
+  // Migrated S1 rows name no case: they count toward this case only in months
+  // no other case of the covered person also covers (attributeCobraMonth).
+  const personCases = await listCoveredPersonCases(theCase.coveredPersonWorkerId);
   const months = (await storage.ledger.entries.getCobraLifecycleEvidence(
     theCase.coveredPersonWorkerId, accountId, theCase.id,
-  )).filter((m) => m.ym >= startYm && m.ym <= endYm);
+  ))
+    .filter((m) => m.ym >= startYm && m.ym <= endYm)
+    .map((m) => attributeCobraMonth({
+      ym: m.ym,
+      nativeChargeCents: m.caseChargeCents,
+      nativePaymentCents: m.paymentCents,
+      importedChargeCents: m.importedChargeCents ?? 0,
+      importedPaymentCents: m.importedPaymentCents ?? 0,
+      hasOtherNativeObligation: m.hasOtherObligation === true,
+    }, cobraMonthSharedWithOtherCase(personCases, theCase.id, m.ym)));
   const decision = decideCobraLifecycle({
     electedYmd: theCase.electionMadeYmd,
     effectiveYmd: theCase.cobraEffectiveYmd,
@@ -60,11 +77,18 @@ export async function evaluateCobraCasePayment(
     maxPeriodYmd: theCase.maxPeriodYmd,
     todayYmd,
     currentClosed: false,
+    migrated: theCase.source === "migrated",
     months,
   });
   // This is case obligation remaining, NOT the entire worker/account balance.
   const owed = months.reduce((sum, m) => sum + Math.max(0, m.caseChargeCents - m.paymentCents), 0);
   return { ...decision, balance: (owed / 100).toFixed(2) };
+}
+
+/** Every case (any status) whose covered person is this worker. */
+export async function listCoveredPersonCases(workerId: string): Promise<BaoCobraCase[]> {
+  return (await storage.baoCobraCases.search({ workerId }))
+    .filter((c) => c.coveredPersonWorkerId === workerId);
 }
 
 /** Read-only explanation for both staff and worker surfaces. */

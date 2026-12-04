@@ -62,6 +62,23 @@ export interface BaoCobraCasesStorage {
   ): Promise<BaoCobraCase | undefined>;
   delete(id: string): Promise<boolean>;
   /**
+   * MIGRATION-ONLY create of a `migrated` case (S1 COBRA election → case).
+   * Holds the per-covered-person lock and refuses MIGRATED_CASE_CONFLICT when
+   * another case of the person is open (and this one would be) or overlaps
+   * the window. Unlike createEnforcingInvariants it does not refuse
+   * ACTIVE_BENEFITS_EXIST: the migrated election itself is the coverage.
+   */
+  createMigrated(entry: InsertBaoCobraCase, statusIsClosed: boolean): Promise<BaoCobraCase>;
+  /**
+   * MIGRATION-ONLY update of a `migrated` case, with the same conflict check
+   * as createMigrated applied to the resulting row under the lock.
+   */
+  updateMigrated(
+    id: string,
+    changes: Partial<InsertBaoCobraCase>,
+    statusIsClosed: boolean,
+  ): Promise<BaoCobraCase>;
+  /**
    * True when the worker already has an active (non-closed-status) case as
    * covered person, other than excludeCaseId.
    */
@@ -229,6 +246,34 @@ async function assertInvariants(
   }
 }
 
+/**
+ * Another case of the covered person that a migrated case would collide
+ * with: open while this one is open, or a window overlapping this one's.
+ * Case windows run effective date -> max period (open-ended when null).
+ */
+async function hasMigratedCaseConflict(
+  coveredPersonWorkerId: string,
+  startYmd: string,
+  endYmd: string | null,
+  statusIsClosed: boolean,
+  excludeCaseId?: string,
+): Promise<boolean> {
+  const result = await getClient().execute(sql`
+    SELECT 1
+      FROM ${cases} c
+      LEFT JOIN ${optionsBaoCobraStatus} s ON s.id = c.status_id
+     WHERE c.covered_person_worker_id = ${coveredPersonWorkerId}
+       AND (${excludeCaseId ?? null}::text IS NULL OR c.id <> ${excludeCaseId ?? null}::text)
+       AND (
+         (${!statusIsClosed}::boolean AND COALESCE(s.closed, false) = false)
+         OR (c.cobra_effective_ymd <= COALESCE(${endYmd}::date, DATE '9999-12-31')
+             AND ${startYmd}::date <= COALESCE(c.max_period_ymd, DATE '9999-12-31'))
+       )
+     LIMIT 1
+  `);
+  return result.rows.length > 0;
+}
+
 export function createBaoCobraCasesStorage(): BaoCobraCasesStorage {
   return {
     async getForUpdate(id) {
@@ -375,6 +420,45 @@ export function createBaoCobraCasesStorage(): BaoCobraCasesStorage {
           else emitCobraCaseSaved(results[0], 'updated');
         }
         return results[0];
+      });
+    },
+
+    async createMigrated(entry, statusIsClosed) {
+      if (entry.source !== "migrated") throw new Error("createMigrated requires source 'migrated'");
+      if (!(await this.tableExists())) {
+        throw new Error("COMPONENT_TABLE_NOT_FOUND");
+      }
+      return runInTransaction(async () => {
+        await lockCoveredPerson(entry.coveredPersonWorkerId);
+        if (await hasMigratedCaseConflict(
+          entry.coveredPersonWorkerId, entry.cobraEffectiveYmd, entry.maxPeriodYmd ?? null, statusIsClosed,
+        )) {
+          throw new Error("MIGRATED_CASE_CONFLICT");
+        }
+        const [created] = await getClient().insert(cases).values(entry).returning();
+        emitCobraCaseSaved(created, 'created');
+        return created;
+      });
+    },
+
+    async updateMigrated(id, changes, statusIsClosed) {
+      if (!(await this.tableExists())) {
+        throw new Error("COMPONENT_TABLE_NOT_FOUND");
+      }
+      return runInTransaction(async () => {
+        const [current] = await getClient().select().from(cases).where(eq(cases.id, id));
+        if (!current) throw new Error("CASE_NOT_FOUND");
+        if (current.source !== "migrated") throw new Error("updateMigrated requires a migrated case");
+        const next = { ...current, ...changes };
+        await lockCoveredPerson(next.coveredPersonWorkerId);
+        if (await hasMigratedCaseConflict(
+          next.coveredPersonWorkerId, next.cobraEffectiveYmd, next.maxPeriodYmd ?? null, statusIsClosed, id,
+        )) {
+          throw new Error("MIGRATED_CASE_CONFLICT");
+        }
+        const [updated] = await getClient().update(cases).set(changes).where(eq(cases.id, id)).returning();
+        emitCobraCaseUpdated(current, updated);
+        return updated;
       });
     },
 
@@ -579,6 +663,21 @@ export const baoCobraCasesLoggingConfig: StorageLoggingConfig<BaoCobraCasesStora
       getHostEntityId: (args, result) => result?.coveredPersonWorkerId,
       getDescription: (args, result) =>
         `Created COBRA case (source ${result?.source}) effective ${result?.cobraEffectiveYmd}`,
+    },
+    createMigrated: {
+      enabled: true,
+      getEntityId: (args, result) => result?.id,
+      getHostEntityId: (args, result) => result?.coveredPersonWorkerId,
+      getDescription: (args, result) =>
+        `Created migrated COBRA case (S1) effective ${result?.cobraEffectiveYmd}`,
+    },
+    updateMigrated: {
+      enabled: true,
+      before: async (args, storage) => storage.getRaw(args[0]),
+      getEntityId: (args) => args[0],
+      getHostEntityId: (args, result, beforeState) =>
+        result?.coveredPersonWorkerId ?? beforeState?.coveredPersonWorkerId,
+      getDescription: () => `Updated migrated COBRA case (S1)`,
     },
     createEnforcingInvariants: {
       enabled: true,

@@ -1,7 +1,7 @@
 import { withStorageLogging } from '../../../../../storage/middleware/logging';
 import { getClient, runInTransaction } from '../../../../../storage/transaction-context';
 import { workerTrustElections, type WorkerTrustElection, type EnrollmentType } from '@shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { defineLoggingConfig } from '../../../../../storage/middleware/logging';
 
 import { validateElection, emitTrustElectionSaved, describeElection, ElectionBeforeState } from '../../../../../storage/trust/elections';
@@ -45,6 +45,13 @@ getById(id: string): Promise<WorkerTrustElection | undefined>;
    * staff edits must use `update`.
    */
   updateForMigration(id: string, input: MigrationElectionInput): Promise<WorkerTrustElection | undefined>;
+
+  /**
+   * MIGRATION-ONLY: set or clear `data.cobraCaseId` (the migrated COBRA case
+   * link owned by the COBRA cases loader). Touches nothing else; coverage
+   * shape is unchanged, so no election event fires.
+   */
+  setCobraCaseLinkForMigration(id: string, cobraCaseId: string | null): Promise<WorkerTrustElection | undefined>;
 }
 
 export function createS1WorkerTrustElectionsOperations(): S1WorkerTrustElectionsOperations {
@@ -149,7 +156,20 @@ async getById(id: string) { const [row] = await getClient().select().from(worker
         }
         return updated;
       });
-    }
+    },
+
+    async setCobraCaseLinkForMigration(id, cobraCaseId) {
+      const [updated] = await getClient()
+        .update(workerTrustElections)
+        .set({
+          data: cobraCaseId
+            ? sql`jsonb_set(COALESCE(${workerTrustElections.data}, '{}'::jsonb), '{cobraCaseId}', to_jsonb(${cobraCaseId}::text))`
+            : sql`COALESCE(${workerTrustElections.data}, '{}'::jsonb) - 'cobraCaseId'`,
+        })
+        .where(eq(workerTrustElections.id, id))
+        .returning();
+      return updated;
+    },
   };
 }
 
@@ -167,6 +187,10 @@ hostEntityId: (args, result, before) =>
         const r = result || (beforeState as ElectionBeforeState | undefined)?.election;
         return `Updated trust election (S1 sync) for ${await describeElection(r?.workerId, r?.startYmd)}`;
       },
+    },
+    setCobraCaseLinkForMigration: {
+      getDescription: async (_args, result) =>
+        `Linked trust election to migrated COBRA case for ${await describeElection(result?.workerId, result?.startYmd)}`,
     }}});
 
 export const s1Elections = withStorageLogging(createS1WorkerTrustElectionsOperations(), loggingConfig);

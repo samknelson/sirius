@@ -216,8 +216,19 @@ interface CurrentRow {
 /** Exact S1-wins drift check: migration-owned fields plus the data stash
  * (canonical-compared — Postgres jsonb reorders keys; memory:
  * jsonb-adopt-compare-key-order). Array order is significant (delta order). */
-function rowMatches(row: CurrentRow, w: ResolvedElection): boolean {
+/** `cobraCaseId` is owned by the COBRA cases loader (migrated case link),
+ * not by S1: it is excluded from drift and carried across S1-wins updates. */
+function currentCobraCaseId(row: CurrentRow): string | null {
   const rowData = typeof row.data === "string" ? JSON.parse(row.data) : row.data ?? null;
+  const id = rowData && typeof rowData === "object" ? (rowData as Record<string, unknown>).cobraCaseId : null;
+  return typeof id === "string" && id ? id : null;
+}
+
+function rowMatches(row: CurrentRow, w: ResolvedElection): boolean {
+  const parsed = typeof row.data === "string" ? JSON.parse(row.data) : row.data ?? null;
+  const rowData = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+    ? Object.fromEntries(Object.entries(parsed as Record<string, unknown>).filter(([k]) => k !== "cobraCaseId"))
+    : parsed;
   return (
     row.worker_id === w.workerId &&
     row.employer_id === w.employerId &&
@@ -771,7 +782,10 @@ async function main() {
                   benefitIds: r.benefitIds,
                   relationshipIds: r.relationshipIds,
                   enrollmentType: r.enrollmentType,
-                  data: r.data,
+                  data: (() => {
+                    const caseId = currentCobraCaseId(current);
+                    return caseId ? { ...r.data, cobraCaseId: caseId } : r.data;
+                  })(),
                 }),
               ),
             );

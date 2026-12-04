@@ -8,8 +8,13 @@ import {
 import { registerEligibilityPlugin } from "../registry";
 import { storage } from "../../../../storage/database";
 import {
+  listCoveredPersonCases,
   resolveCobraAccountId,
 } from "../../../../modules/sitespecific/bao/cobra-payment-state";
+import {
+  attributeCobraMonth,
+  cobraMonthSharedWithOtherCase,
+} from "@shared/schema/sitespecific/bao/cobra-lifecycle";
 import type { WorkerTrustElection } from "@shared/schema/trust/elections-schema";
 import type { BaoCobraCase } from "@shared/schema/sitespecific/bao/schema";
 
@@ -30,6 +35,7 @@ type BaoCobraConfig = BaseEligibilityConfig;
  *   through the maximum-period month).
  * - A net positive premium for this case and a posted allocation exist on the
  *   COBRA account in the requested statement month, whose net balance is zero.
+ *   Migrated S1 charges/payments count by attributeCobraMonth.
  *   Grace controls case lifecycle, not benefit eligibility.
  */
 class BaoCobraPlugin extends EligibilityPlugin<BaoCobraConfig> {
@@ -133,16 +139,37 @@ class BaoCobraPlugin extends EligibilityPlugin<BaoCobraConfig> {
       const evidence = await storage.ledger.entries.getCobraStatementMonthEvidence(
         workerId, accountId, theCase.id, asOfYm,
       );
-      if (!evidence || evidence.caseChargeCents <= 0) {
+      // Migrated S1 history counts by the shared attribution rule: a native
+      // premium wins the month (a duplicate imported charge is not owed
+      // twice); imported rows shared with another case are ambiguous.
+      const importedChargeCents = evidence?.importedChargeCents ?? 0;
+      const importedPaymentCents = evidence?.importedPaymentCents ?? 0;
+      const hasImported = importedChargeCents !== 0 || importedPaymentCents !== 0;
+      const attributed = evidence ? attributeCobraMonth({
+        ym: asOfYm,
+        nativeChargeCents: evidence.caseChargeCents,
+        nativePaymentCents: 0,
+        importedChargeCents,
+        importedPaymentCents,
+        hasOtherNativeObligation: false,
+      }, hasImported && cobraMonthSharedWithOtherCase(
+        await listCoveredPersonCases(workerId), theCase.id, asOfYm,
+      )) : null;
+      if (attributed?.hasOtherObligation) {
+        denialReason = `Imported S1 COBRA history in ${monthLabel} is shared with another COBRA case and cannot be attributed`;
+        continue;
+      }
+      if (!evidence || !attributed || attributed.caseChargeCents <= 0) {
         denialReason = `No posted COBRA charge for this case in ${monthLabel}`;
         continue;
       }
-      if (!evidence.hasAllocation) {
+      if (!evidence.hasAllocation && attributed.attributedImportedPaymentCents <= 0) {
         denialReason = `No payment allocated to the COBRA statement month ${monthLabel}`;
         continue;
       }
-      if (evidence.balanceCents !== 0) {
-        denialReason = `COBRA statement month ${monthLabel} has a nonzero balance (${(evidence.balanceCents / 100).toFixed(2)})`;
+      const balanceCents = evidence.balanceCents - attributed.ignoredImportedChargeCents;
+      if (balanceCents !== 0) {
+        denialReason = `COBRA statement month ${monthLabel} has a nonzero balance (${(balanceCents / 100).toFixed(2)})`;
         continue;
       }
       return {

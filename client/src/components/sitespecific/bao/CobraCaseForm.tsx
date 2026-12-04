@@ -64,6 +64,7 @@ const SOURCE_LABELS: Record<BaoCobraCaseSource, string> = {
   wmb_event: "WMB Event",
   life_event: "Life Event",
   manual: "Manual",
+  migrated: "Migrated from S1",
 };
 
 export function cobraSourceLabel(source: string | null | undefined): string {
@@ -305,7 +306,9 @@ export function CobraCaseForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {BAO_COBRA_CASE_SOURCES.map((s) => (
+                {BAO_COBRA_CASE_SOURCES.filter(
+                  (s) => s !== "migrated" || source === "migrated",
+                ).map((s) => (
                   <SelectItem key={s} value={s}>
                     {SOURCE_LABELS[s]}
                   </SelectItem>

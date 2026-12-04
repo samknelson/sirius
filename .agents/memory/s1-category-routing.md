@@ -1,6 +1,6 @@
 ---
 name: S1 category account routing
-description: How S1 categorized payments/ledger rows map to S2 accounts in T18/T19, why the preflight fails closed, and what remains intentionally unattributed.
+description: How S1 categorized payments/ledger rows map to S2 accounts in T18/T19, why the preflight fails closed, and the approved rule for counting imported COBRA/DP history (incl. migrated COBRA cases).
 ---
 S1 keeps COBRA, DP, EE hours purchase and EE contributions on ONE account; S2 splits them so each benefit's own rules see their history. Rules:
 - A ledger row that references a payment follows the PAYMENT's category for its account (stamp-first value is still recorded in data); a disagreeing stamp is a `category_conflict` finding, not a reject.
@@ -9,4 +9,13 @@ S1 keeps COBRA, DP, EE hours purchase and EE contributions on ONE account; S2 sp
 
 **Why:** with everything on Employee Contributions, October payments looked unpaid and COBRA/DP/ECHP history counted against members under the EE Contributions rule while staying invisible to its own rules (operator rulings R1–R4, Dec 2026).
 
-**How to apply:** imported rows use charge_plugin `s1-import` and remain migration-owned, so the native COBRA lifecycle and DP per-month state do NOT treat them as their own charges/allocations — they only affect account balances. Native attribution is a separate business decision, explicitly out of scope. The financial identity audit must use the same routing as the loaders or every routed row reads as a fund mismatch.
+**How to apply:** the financial identity audit must use the same routing as the loaders or every routed row reads as a fund mismatch.
+
+## Imported history counts toward status (user ruling, Dec 2026)
+Imported S1 rows on the COBRA/DP accounts count toward COBRA case and DP month status by statement month. A native charge wins its month, so S1's copy never counts twice; imported payments always count. When ownership of an imported month is ambiguous (two COBRA cases, or no single DP election+partner), never guess: COBRA blocks for staff, DP shows unattributed history.
+
+S1 has no COBRA cases, so each S1 COBRA election gets a `migrated` case. S1 billed those months, so native COBRA billing must not bill them too. A migrated case must never be created or reshaped into another case's window; that is a staff conflict.
+
+**Why:** the operator wanted imported history to show as paid/unpaid months without double counting native billing.
+
+**How to apply:** amounts shown as owed must exclude ignored S1 duplicates, or members are asked to pay a month already settled natively.
