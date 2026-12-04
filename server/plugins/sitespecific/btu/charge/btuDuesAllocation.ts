@@ -1,4 +1,4 @@
-import { ChargePlugin } from "../base";
+import { ChargePlugin } from "../../../ledger/charge/base";
 import { 
   TriggerType, 
   PluginContext, 
@@ -7,9 +7,9 @@ import {
   LedgerTransaction,
   LedgerNotification,
   LedgerEntryVerification,
-} from "../types";
-import { registerChargePlugin } from "../registry";
-import type { ChargePluginMetadata } from "../types";
+} from "../../../ledger/charge/types";
+import { registerChargePlugin } from "../../../ledger/charge/registry";
+import type { ChargePluginMetadata } from "../../../ledger/charge/types";
 import { z } from "zod";
 import { logger } from "../../../../logger";
 import { storage } from "../../../../storage";

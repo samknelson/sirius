@@ -57,6 +57,9 @@ import { setMetadataComponentGate } from "./storage/entity-metadata-component-ga
 // Side-effect imports: trigger plugin / provider / access-policy registration.
 import "./plugins/ledger/charge";
 import { registerWmbChargePluginListener } from "./plugins/ledger/charge";
+// BTU remains centrally composed; its charge registers unconditionally and
+// relies on the shared registry's component gates, not startup conditions.
+import "./plugins/sitespecific/btu/charge/btuDuesAllocation";
 import "./plugins/wc-vendors";
 import "./plugins/trust/eligibility";
 

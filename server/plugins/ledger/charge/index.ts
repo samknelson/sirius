@@ -133,7 +133,6 @@ export function registerChargePluginKind(): void {
   kindRegistered = true;
 }
 
-// Import and register all plugins
+// Import and register Ledger's built-in plugins.
 // import "./plugins/hourFixed"; // Temporarily disabled - no charge plugins active
 import "./plugins/paymentSimpleAllocation";
-import "./plugins/btuDuesAllocation";
