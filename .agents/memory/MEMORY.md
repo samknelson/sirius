@@ -77,7 +77,7 @@
 - [Self-restart needs a supervisor](self-restart-supervision.md) — exit non-zero (75); a restart policy is unreadable from inside, so supervision is yes/no/unknown; prove a restart via a boot identity, not a 200.
 - [Deploy env var sources](deploy-env-var-sources.md) — ECS container env comes ONLY from GitHub `APP_*` vars/secrets; the repo `deploy/env.<env>.json` source is referenced as if it works but is unbuilt (silent no-op).
 - Notifier recipient lifecycle — [compose per recipient](notifier-per-recipient-message.md); [senders own comm creation/writeback](notifier-comm-writeback.md).
-- Dialog/modal gotchas — [scroll lock vs portaled dropdowns](dialog-scroll-lock-portal-wheel.md) (stop wheel/touchmove on the list, not `<Popover modal>`) + [seeding runs in the render phase](modal-render-phase-seeding.md) (useModalSeed; an effect on `open` lands too late).
+- Dialog/modal gotchas — [scroll lock vs portaled dropdowns](dialog-scroll-lock-portal-wheel.md) (stop wheel/touchmove on the list, not `<Popover modal>`) + [seeding runs in the render phase](modal-render-phase-seeding.md) (useModalSeed); [inner editor menus](editor-menus-inside-dialogs.md) block dismissal.
 - [Plugin config public addressing](plugin-config-public-addressing.md) — config ids are per-database, so a public URL needs a manifest-declared alias; resolve id-then-alias, refuse ambiguity at call time in the ONE shared refusal.
 - [Notification receipt column](notification-receipt-column.md) — a comm-link column that gates resending must be voided in the entity's UPDATE (null-stripped value compare) and its write-back guarded by the sender's snapshot.
 - [After-commit sibling history boundary](after-commit-sibling-history-boundary.md) — write an entity's history row INSIDE the save's tx (a listener records the wrong save, or none yet); order by the captured save stamp; diff the unfiltered read.
@@ -193,7 +193,7 @@
 - [S1 category routing](s1-category-routing.md) — separate S2 accounts per S1 category, plus the approved rule for counting imported COBRA/DP history.
 - [ContentEditable selection](contenteditable-object-selection.md) — caret can report adjacent; [linked images](linked-image-contenteditable-move.md) move whole anchor.
 - [Width probes](nav-measurement-scrollwidth.md) — clip absolute probes; [flex auto margins](flex-toolbar-width-measurement.md) stay out of budgets.
-- [Editor menus in dialogs](editor-menus-inside-dialogs.md) — block Radix dialog dismissal while an inner menu handles Escape.
 - [Duplicate-worker matching](worker-match-index.md) — index refresh in source tx; nightly pairs are never deleted/reopened; S1 deletions are unstamped; side tables need merge rules.
 - Worker merges — [catalog](worker-merge-catalog.md) (every FK needs a rule; ledger never moves) + [S1 follow](s1-merge-follow.md) (merge step owns merged-away workers, not the sweep).
 - [BAO stale employment](bao-stale-employment-authority.md) — twelve full intervening work months, then historical day-one termination; authoritative history, not a display lookback.
+- [Upload verify-step privacy](upload-verify-privacy.md) — upload wizard data is employer-readable and client-patchable; identity decisions are server-owned.

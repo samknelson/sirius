@@ -335,8 +335,9 @@ async function main() {
     const verifyResult: any = await timed("verify-scan", () => verifyStep.run!(verifyCtx));
     await mergeWizardData(verifyResult.data);
     snapshot.verify = {
-      newWorkers: verifyResult.data.verifyNewWorkers.rows.length,
-      withCandidates: verifyResult.data.verifyNewWorkers.rows.filter((r: any) => r.candidates.length > 0).length,
+      checkedRows: verifyResult.data.verifyNewWorkers.checkedRows,
+      flaggedRows: verifyResult.data.verifyNewWorkers.rows.length,
+      heldRows: verifyResult.data.verifyNewWorkers.rows.filter((r: any) => r.held).length,
     };
 
     // 3. Preview.

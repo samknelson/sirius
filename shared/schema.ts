@@ -1193,6 +1193,34 @@ export const wizardEmployerMonthly = pgTable("wizard_employer_monthly", {
   index("idx_wizard_employer_monthly_employer").on(table.employerId),
 ]);
 
+/**
+ * Upload rows held for fund review (duplicate-worker spec, Parts D3/E): an
+ * employer row that matches a worker the employer does not report is kept
+ * out of the upload's hours and charges and waits here. `payload` is the
+ * uploaded row; `candidates` holds the matched worker ids and levels only.
+ * At most one OPEN item per (wizard, row).
+ */
+export const workerMatchReview = pgTable("worker_match_review", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  wizardId: varchar("wizard_id").notNull().references(() => wizards.id, { onDelete: 'cascade' }),
+  rowIndex: integer("row_index").notNull(),
+  employerId: varchar("employer_id").references(() => employers.id, { onDelete: 'set null' }),
+  payload: jsonb("payload").notNull(),
+  candidates: jsonb("candidates").notNull(),
+  status: varchar("status").notNull().default("open"),
+  decision: varchar("decision"),
+  resolvedBy: varchar("resolved_by").references(() => users.id, { onDelete: 'set null' }),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+}, (table) => [
+  uniqueIndex("worker_match_review_open_row_uniq")
+    .on(table.wizardId, table.rowIndex)
+    .where(sql`(status)::text = 'open'::text`),
+  index("worker_match_review_status_created_idx").on(table.status, table.createdAt),
+]);
+
+export type WorkerMatchReview = typeof workerMatchReview.$inferSelect;
+
 export const wizardFeedMappings = pgTable("wizard_feed_mappings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),

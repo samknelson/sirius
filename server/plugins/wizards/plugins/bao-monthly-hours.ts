@@ -39,6 +39,9 @@ import {
   prepareFeedDataUpdate,
 } from "./feed-steps";
 
+import { buildVerifyStep } from "./bao-verify-step";
+import { verifyProcessBlocker } from "../engine/types/bao-verify-workers";
+
 /** Registered in the environment-variable registry; in-app overridable. */
 const S1_MIGRATED_UPLOAD_PROCESSING_ENABLED = "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED";
 
@@ -49,209 +52,11 @@ const S1_MIGRATED_UPLOAD_PROCESSING_ENABLED = "S1_MIGRATED_UPLOAD_PROCESSING_ENA
  *   Upload → Map → Validate → Verify New Workers → Process → Review
  *
  * Modeled on the GBHET legal-workers monthly wizard MINUS the benefits step,
- * PLUS a `verify` step: before processing, every row whose SSN matches no
- * existing worker is listed together with near-match candidates (same
- * name/DOB, different SSN) for optional review. Confirmed and unreviewed
- * rows create a new worker during processing (unreviewed rows carry a
- * warning in the results); explicitly rejected rows fail with a clear
- * per-row error instead of creating a possible duplicate.
+ * PLUS a `verify` step (bao-verify-step.ts): every row is checked for a
+ * possible existing worker with the duplicate-worker match library, and the
+ * decisions made there decide which worker a row posts to, whether it is
+ * removed, or whether it is held for fund review.
  */
-
-interface VerifyRow {
-  rowIndex: number;
-  ssnDigits: string;
-  ssnMasked: string;
-  firstName: string | null;
-  lastName: string | null;
-  dateOfBirth: string | null;
-  candidates: Array<{
-    id: string;
-    siriusId: string | null;
-    displayName: string | null;
-    given: string | null;
-    family: string | null;
-    birthDate: string | null;
-    ssnLast4: string | null;
-  }>;
-}
-
-function maskSsnDigits(digits: string): string {
-  if (digits.length < 4) return "***-**-****";
-  return `***-**-${digits.slice(-4)}`;
-}
-
-function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
-  return {
-    id: "verify",
-    name: "Verify New Workers",
-    description:
-      "Confirm or reject creation of workers whose SSN is not in the system",
-    kind: "run",
-    retrySafe: true,
-    component: "VerifyNewWorkers",
-    getState: (wizard) => {
-      const data = (wizard.data as any) || {};
-      // Verification only makes sense after a clean validation.
-      const vr = data.validationResults;
-      const validated =
-        vr &&
-        (vr.invalidRows ?? 0) === 0 &&
-        !(vr.unmappedStatuses && vr.unmappedStatuses.length > 0);
-      if (!validated) {
-        return wizard.currentStep === "verify" ? "in_progress" : "pending";
-      }
-      const verify = data.verifyNewWorkers as
-        | { rows: VerifyRow[]; completedAt?: string }
-        | undefined;
-      if (!verify) {
-        return wizard.currentStep === "verify" ? "in_progress" : "pending";
-      }
-      // Once the scan has run, the step is complete: reviewing each row is
-      // recommended but not required. Unreviewed rows are still created
-      // during processing, with a warning attached; rejected rows are
-      // skipped.
-      return "completed";
-    },
-    run: async (ctx: WizardStepContext) => {
-      const { mappedRows, wizard } = await engine.loadMappedRows(
-        ctx.wizardId,
-      );
-
-      // Bulk-resolve every SSN in the file in one query instead of a
-      // per-row lookup; padded SSNs absent from the map are new workers.
-      const paddedSsns: string[] = [];
-      for (const row of mappedRows) {
-        const rawSsn = row.ssn?.toString().trim();
-        if (!rawSsn) continue;
-        const digits = rawSsn.replace(/\D/g, "");
-        if (digits.length === 0 || digits.length > 9) continue;
-        paddedSsns.push(digits.padStart(9, "0"));
-      }
-      const existingBySsn =
-        await ctx.storage.workers.getWorkersBySSNs(paddedSsns);
-
-      const rows: VerifyRow[] = [];
-      const seenSsns = new Set<string>();
-      let processed = 0;
-      for (let i = 0; i < mappedRows.length; i++) {
-        const row = mappedRows[i];
-        processed++;
-        if (processed % 50 === 0) {
-          const pct = Math.min(
-            99,
-            Math.round((processed / mappedRows.length) * 100),
-          );
-          void ctx.reportProgress(pct);
-        }
-        const rawSsn = row.ssn?.toString().trim();
-        if (!rawSsn) continue;
-        const digits = rawSsn.replace(/\D/g, "");
-        if (digits.length === 0 || digits.length > 9) continue;
-        const padded = digits.padStart(9, "0");
-        if (seenSsns.has(padded)) continue;
-
-        const existing = existingBySsn.get(padded);
-        if (existing) continue;
-        seenSsns.add(padded);
-
-        const firstName = row.firstName?.toString().trim() || null;
-        const lastName = row.lastName?.toString().trim() || null;
-        let birthDate: string | null = null;
-        const rawDob = row.dateOfBirth?.toString().trim();
-        if (rawDob) {
-          try {
-            birthDate = (engine as any).parseDate(rawDob) ?? null;
-          } catch {
-            birthDate = null;
-          }
-        }
-
-        const candidates = await ctx.storage.workers.findPotentialSsnMatches({
-          given: firstName,
-          family: lastName,
-          birthDate,
-          employerId: wizard.entityId,
-        });
-
-        rows.push({
-          rowIndex: i,
-          ssnDigits: padded,
-          ssnMasked: maskSsnDigits(padded),
-          firstName,
-          lastName,
-          dateOfBirth: birthDate,
-          candidates,
-        });
-      }
-
-      // Drop stale decisions for SSNs no longer in the file.
-      const data = (wizard.data as any) || {};
-      const priorDecisions = (data.newWorkerDecisions || {}) as Record<
-        string,
-        string
-      >;
-      const keptDecisions: Record<string, string> = {};
-      for (const r of rows) {
-        if (priorDecisions[r.ssnDigits]) {
-          keptDecisions[r.ssnDigits] = priorDecisions[r.ssnDigits];
-        }
-      }
-
-      return {
-        data: {
-          verifyNewWorkers: {
-            rows,
-            completedAt: new Date().toISOString(),
-          },
-          newWorkerDecisions: keptDecisions,
-        },
-      };
-    },
-    getData: async (ctx: WizardStepContext) => {
-      const data = (ctx.wizard.data as any) || {};
-      return {
-        verifyNewWorkers: data.verifyNewWorkers ?? null,
-        newWorkerDecisions: data.newWorkerDecisions ?? {},
-      };
-    },
-    submit: async (ctx: WizardStepContext) => {
-      const input = ctx.input as {
-        decisions?: Record<string, string>;
-      };
-      const decisions = input.decisions;
-      if (!decisions || typeof decisions !== "object") {
-        throw new Error("A decisions object is required");
-      }
-      const data = (ctx.wizard.data as any) || {};
-      const verify = data.verifyNewWorkers as
-        | { rows: VerifyRow[] }
-        | undefined;
-      if (!verify) {
-        throw new Error(
-          "Run the new-worker scan before submitting decisions",
-        );
-      }
-      const knownSsns = new Set(verify.rows.map((r) => r.ssnDigits));
-      const merged: Record<string, string> = {
-        ...((data.newWorkerDecisions || {}) as Record<string, string>),
-      };
-      for (const [ssnDigits, decision] of Object.entries(decisions)) {
-        if (!knownSsns.has(ssnDigits)) {
-          throw new Error(
-            `Decision submitted for an SSN not in the scan results`,
-          );
-        }
-        if (decision !== "confirm" && decision !== "reject") {
-          throw new Error(
-            `Invalid decision "${decision}" — must be "confirm" or "reject"`,
-          );
-        }
-        merged[ssnDigits] = decision;
-      }
-      return { data: { newWorkerDecisions: merged } };
-    },
-  };
-}
 
 /**
  * Preview step: read-only computation of per-worker hour totals (with the
@@ -313,6 +118,15 @@ export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResu
   const result = prepareFeedDataUpdate(ctx);
   if ("error" in result && result.error) return result;
   const mergedData = (result as { data?: any }).data;
+  // Verify Workers state is server-owned: a generic data update can never
+  // write it (it would choose a row's worker or lift a hold). Keep what the
+  // step stored; the reset below may still clear it.
+  if (mergedData) {
+    for (const key of ["verifyNewWorkers", "newWorkerDecisions"] as const) {
+      if (key in existing) mergedData[key] = existing[key];
+      else delete mergedData[key];
+    }
+  }
   if (mergedData && mergedData.validationResults === undefined) {
     delete mergedData.verifyNewWorkers;
     delete mergedData.newWorkerDecisions;
@@ -402,7 +216,7 @@ export function migratedProcessBlocker(wizard: { data: unknown }): string | unde
 function buildBaoProcessStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
   const base = buildProcessStep(engine);
   // Migrated S1 uploads can be prepared now; posting them waits for cutover.
-  base.getRunBlocker = migratedProcessBlocker;
+  base.getRunBlocker = (wizard) => migratedProcessBlocker(wizard) ?? verifyProcessBlocker((wizard.data as any) || {});
   const baseRun = base.run!;
   base.run = async (ctx: WizardStepContext) => {
     const data = (ctx.wizard.data as any) || {};
@@ -411,7 +225,7 @@ function buildBaoProcessStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
         "Preview is missing or out of date — run the Preview step before processing",
       );
     }
-    const blocker = migratedProcessBlocker(ctx.wizard);
+    const blocker = migratedProcessBlocker(ctx.wizard) ?? verifyProcessBlocker(data);
     if (blocker) throw new Error(blocker);
     // The monthly upload and every correction for an employer/month post to
     // the same hours rows and ledger totals: one posting at a time, covering
@@ -520,9 +334,14 @@ function parseYearMonth(
   return { year, month };
 }
 
-/** Only correction creation may set the link to an original upload. */
+/**
+ * Only correction creation may set the link to an original upload, and only
+ * the Verify step's own handlers may write its scan and decisions (they
+ * decide which worker a row posts to and whether it is held).
+ */
 function withoutCorrectionLink(data: unknown): Record<string, unknown> {
-  const { correctsWizardId: _link, ...rest } = (data ?? {}) as Record<string, unknown>;
+  const { correctsWizardId: _link, verifyNewWorkers: _scan, newWorkerDecisions: _decisions, ...rest } =
+    (data ?? {}) as Record<string, unknown>;
   return rest;
 }
 

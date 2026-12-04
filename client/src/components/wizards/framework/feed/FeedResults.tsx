@@ -233,6 +233,9 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
               value={r.failureCount ?? 0}
               tone={r.failureCount ? "danger" : "muted"}
             />
+            {r.skippedCount ? (
+              <Stat label="Held or removed" value={r.skippedCount} tone="muted" />
+            ) : null}
           </div>
 
           {/* BTU worker import: employer match breakdown + reprocess */}

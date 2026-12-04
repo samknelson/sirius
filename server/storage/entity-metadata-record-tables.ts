@@ -117,6 +117,8 @@ export const entityMetadataContexts: Record<string, MetadataRecordContext> = {
   worker_edls: context(coreSchema.workerEdls, "Worker EDLS Settings", null),
   worker_hours: context(coreSchema.workerHours, "Worker Hours", "/hours/{id}"),
   worker_ids: context(coreSchema.workerIds, "Worker Identifiers", null),
+  worker_match_review: context(coreSchema.workerMatchReview, "Worker Match Review Items", null),
+  worker_not_duplicate: context(coreSchema.workerNotDuplicate, "Workers Marked Not Duplicates", null),
   worker_ratings: context(coreSchema.workerRatings, "Worker Ratings", null),
   worker_relations: context(coreSchema.workerRelations, "Worker Relations", null),
   worker_skills: context(coreSchema.workerSkills, "Worker Skills", null, ["worker_skill"]),

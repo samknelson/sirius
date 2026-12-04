@@ -188,7 +188,8 @@ export interface ProcessError {
 export interface RowResult {
   hasIssues?: boolean;
   rowIndex: number;
-  status: 'success' | 'error';
+  /** 'skipped': deliberately left out of this upload (e.g. held for review); not a failure. */
+  status: 'success' | 'error' | 'skipped';
   message: string;
 }
 
@@ -209,6 +210,8 @@ export interface ProcessResults {
   updatedCount: number;
   successCount: number;
   failureCount: number;
+  /** Rows deliberately left out (held for review or removed); absent when none. */
+  skippedCount?: number;
   errors: ProcessError[]; // Legacy - derived from rowResults for backward compatibility
   rowResults: RowResult[]; // Detailed results for each row
   resultsFileId?: string; // ID of the generated results CSV file
@@ -751,6 +754,7 @@ export abstract class FeedWizard extends BaseWizard {
     let createdCount = 0;
     let updatedCount = 0;
     let failureCount = 0;
+    let skippedCount = 0;
     const allErrors: ProcessError[] = [];
     const rowResults: RowResult[] = [];
     
@@ -796,19 +800,42 @@ export abstract class FeedWizard extends BaseWizard {
           // Parse birth date to YYYY-MM-DD format if provided
           const birthDate = rawBirthDate ? this.parseDate(rawBirthDate) : null;
 
+          // An identity decision taken before processing (BAO Verify
+          // Workers), applied in BOTH modes: post the row to a chosen worker
+          // without touching that worker's name, date of birth or SSN, leave
+          // it out (held or removed), or refuse it while undecided.
+          const decided = typeof (this as any).resolveRowWorker === 'function'
+            ? await (this as any).resolveRowWorker(rowIndex, row, wizard) as
+                { skip: string } | { workerId: string; message?: string } | { block: string } | { warning: string } | undefined
+            : undefined;
+          if (decided && 'block' in decided) throw new Error(decided.block);
+          if (decided && 'skip' in decided) {
+            skippedCount++;
+            rowResults.push({ rowIndex, status: 'skipped', message: decided.skip });
+            onProgress?.({
+              processed: rowIndex + 1, total: totalRows, createdCount, updatedCount,
+              successCount: createdCount + updatedCount, failureCount,
+            });
+            processRun?.counts(rowIndex + 1, totalRows);
+            continue;
+          }
+          const chosenWorkerId = decided && 'workerId' in decided ? decided.workerId : null;
+          const decisionNote = decided && 'workerId' in decided ? decided.message ?? null
+            : decided && 'warning' in decided ? decided.warning : null;
+
           if (mode === 'update') {
             // Update mode: find existing worker by SSN
             if (!ssn) {
               throw new Error('SSN is required for update mode');
             }
 
-            const existingWorker = lookupWorker(ssn);
+            const existingWorker = chosenWorkerId ? { id: chosenWorkerId } : lookupWorker(ssn);
             if (!existingWorker) {
               throw new Error(`No worker found with SSN ${ssn}`);
             }
 
             // Update worker name components if provided
-            if (firstName || lastName) {
+            if (!chosenWorkerId && (firstName || lastName)) {
               await storage.workers.updateWorkerContactNameComponents(existingWorker.id, {
                 given: firstName || undefined,
                 family: lastName || undefined
@@ -816,7 +843,7 @@ export abstract class FeedWizard extends BaseWizard {
             }
 
             // Update birth date if provided
-            if (birthDate) {
+            if (!chosenWorkerId && birthDate) {
               await storage.workers.updateWorkerContactBirthDate(existingWorker.id, birthDate);
             }
 
@@ -876,6 +903,7 @@ export abstract class FeedWizard extends BaseWizard {
 
             updatedCount++;
             const processingIssues: string[] = [];
+            if (decisionNote) processingIssues.push(decisionNote);
             if (ssnSsaWarning) processingIssues.push(ssnSsaWarning);
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
@@ -915,10 +943,16 @@ export abstract class FeedWizard extends BaseWizard {
             let workerId: string;
             let isNewWorker = false;
             let creationWarning: string | null = null;
-            
+            let keepIdentity = false;
+            if (decided && 'warning' in decided) creationWarning = decided.warning;
+
             // Check if worker with this SSN already exists (prefetched map)
-            const existingWorker = lookupWorker(ssn);
-            if (existingWorker) {
+            const existingWorker = decided && 'workerId' in decided ? undefined : lookupWorker(ssn);
+            if (decided && 'workerId' in decided) {
+              workerId = decided.workerId;
+              keepIdentity = true;
+              if (decided.message) creationWarning = decided.message;
+            } else if (existingWorker) {
               // Worker exists, update it
               workerId = existingWorker.id;
             } else {
@@ -927,7 +961,7 @@ export abstract class FeedWizard extends BaseWizard {
               // returned string is attached to the row as a warning while
               // creation still proceeds.
               if (typeof (this as any).canCreateWorker === 'function') {
-                const warning = await (this as any).canCreateWorker(ssn, row, wizard);
+                const warning = await (this as any).canCreateWorker(ssn, row, wizard, rowIndex);
                 if (typeof warning === 'string' && warning) {
                   creationWarning = warning;
                 }
@@ -946,10 +980,13 @@ export abstract class FeedWizard extends BaseWizard {
                 workersBySsn.set(ssn.replace(/[^0-9]/g, ''), created);
               }
               isNewWorker = true;
+              if (typeof (this as any).afterCreateWorker === 'function') {
+                await (this as any).afterCreateWorker(workerId, rowIndex, wizard);
+              }
             }
 
             // Update name components if provided
-            if (firstName || lastName) {
+            if (!keepIdentity && (firstName || lastName)) {
               await storage.workers.updateWorkerContactNameComponents(workerId, {
                 given: firstName || undefined,
                 family: lastName || undefined
@@ -957,7 +994,7 @@ export abstract class FeedWizard extends BaseWizard {
             }
 
             // Update birth date if provided
-            if (birthDate) {
+            if (!keepIdentity && birthDate) {
               await storage.workers.updateWorkerContactBirthDate(workerId, birthDate);
             }
 
@@ -1155,6 +1192,7 @@ export abstract class FeedWizard extends BaseWizard {
       updatedCount,
       successCount: createdCount + updatedCount,
       failureCount,
+      ...(skippedCount > 0 ? { skippedCount } : {}),
       errors: allErrors,
       rowResults,
       resultsFileId,
@@ -1222,7 +1260,7 @@ export abstract class FeedWizard extends BaseWizard {
       if (result) {
         outputRows.push([
           ...originalRow,
-          result.status === 'success' ? 'success' : 'error',
+          result.status === 'success' ? 'success' : result.status === 'skipped' ? 'skipped' : 'error',
           result.message
         ]);
       } else {

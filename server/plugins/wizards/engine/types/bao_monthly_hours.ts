@@ -15,6 +15,7 @@ import { isStatusBilled } from '../../../ledger/charge/plugins/sitespecific-bao-
 import { withChargeConfigCache } from '../../../../middleware/request-context.js';
 import { withChargeBatchCollector } from '../../../ledger/charge/charge-batch.js';
 import type { ManagedProcessRun } from '../../process-run';
+import { decisionFor, planRow, readDecisions, readScan, verifyBlockingEnabled } from './bao-verify-workers';
 import {
   monthlyUploadWithholdingEnabled,
   uploadLaunchArguments,
@@ -96,6 +97,8 @@ export interface PreviewWorkerRow {
   billedAmount: string;
   withholdingAmount: string | null;
   notes: string[];
+  /** Held for fund review or removed in Verify Workers: not posted or billed. */
+  excluded?: boolean;
   /** Correction previews only: hours currently posted for this employer/month. */
   currentHours?: number | null;
   /** Correction previews only: estimated billing for the posted hours at current rates. */
@@ -146,10 +149,12 @@ export interface PreviewResults {
  *   this upload selected as its allocation source (charge plugin
  *   `bao-er-report-to-ee-allocation`). Idempotent per upload+worker; blocked
  *   once the upload's allocations are consumed by a payment.
- * - New-worker creation is reviewed (optionally) in the Verify step:
- *   `canCreateWorker` blocks creation only for rows explicitly rejected in
- *   `wizard.data.newWorkerDecisions`; unreviewed rows are created with a
- *   warning attached to the row result.
+ * - Every row is checked for a possible existing worker in the Verify
+ *   step (see bao-verify-workers.ts). `resolveRowWorker`, `canCreateWorker`
+ *   and `afterCreateWorker` apply its decisions: post to a chosen worker,
+ *   leave a removed or held row out of hours and charges, create a new worker
+ *   and record the "not a duplicate" pairs. With blocking off, unreviewed
+ *   rows are processed as before with a warning.
  */
 export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   name = 'bao_monthly_hours';
@@ -728,6 +733,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
       return { hours, billed };
     };
 
+    const blocking = verifyBlockingEnabled();
     return this.runWithEmployerStatusContext(employerId, async () => {
       const bySsn = new Map<string, PreviewWorkerRow>();
 
@@ -736,11 +742,34 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
         const rawSsn = row.ssn?.toString().trim();
         const digits = (rawSsn || '').replace(/\D/g, '');
         const padded = digits.length > 0 && digits.length <= 9 ? digits.padStart(9, '0') : null;
-        const key = padded ?? `row-${i}`;
+        const plan = planRow(wizardData, i, blocking);
+        if (plan?.action === 'skip') {
+          // Held or removed in Verify Workers: no hours, no billing.
+          bySsn.set(`row-${i}`, {
+            rowIndex: i,
+            ssnMasked: padded ? `***-**-${padded.slice(-4)}` : '(invalid SSN)',
+            name: [row.firstName, row.lastName].map((v) => v?.toString().trim()).filter(Boolean).join(' ') || null,
+            workerId: null, statusName: '', reportedHours: 0, activeHours: 0, fmlaHours: 0, totalHours: 0,
+            fmlaSplit: false, threshold: null, billedAmount: '0.00', withholdingAmount: null,
+            notes: [`${plan.message} — not posted or billed`],
+            excluded: true,
+            ...(comparesPosted ? { currentHours: 0, currentBilledAmount: '0.00', billedDifference: '0.00' } : {}),
+          });
+          continue;
+        }
+        const chosen = plan?.action === 'use' ? await storage.workers.getWorker(plan.workerId) : undefined;
+        const worker = chosen ?? (padded ? workersBySsn.get(padded) : undefined);
+        // Every existing worker is keyed by worker id, however the row
+        // reached it (own SSN or a Verify decision): Process replaces that
+        // worker's month with the later row, so Preview must count it once.
+        const key = worker ? `worker-${worker.id}` : padded ?? `row-${i}`;
 
         const notes: string[] = [];
+        if (plan?.action === 'use') notes.push(plan.message);
+        if (plan?.action === 'block') notes.push(`${plan.message} (Process is refused until then)`);
+        if (plan?.action === 'warn') notes.push(plan.warning.replace(/^warning: /, ''));
         if (bySsn.has(key)) {
-          notes.push('Duplicate SSN in file — later row replaces earlier one (matches processing behavior)');
+          notes.push('Same worker as an earlier row — later row replaces earlier one (matches processing behavior)');
         }
 
         const name = [row.firstName, row.lastName].map((v) => v?.toString().trim()).filter(Boolean).join(' ') || null;
@@ -757,7 +786,6 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
           notes.push(`Employment status "${row.employmentStatus}" could not be resolved`);
         }
 
-        const worker = padded ? workersBySsn.get(padded) : undefined;
         const workerId = worker?.id ?? null;
         if (!worker) {
           notes.push('New worker (will be created during processing)');
@@ -877,7 +905,7 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
         ...(comparesPosted ? { comparesPosted: true } : {}),
         workers,
         totals: {
-          workers: workers.length,
+          workers: workers.filter((w) => !w.excluded).length,
           reportedHours: sum((w) => w.reportedHours),
           activeHours: sum((w) => w.activeHours),
           fmlaHours: sum((w) => w.fmlaHours),
@@ -998,38 +1026,69 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   }
 
   /**
-   * Feed-processing hook (duck-typed from `processFeedData`): gate creation
-   * of a worker whose SSN is unknown. Decisions are keyed by the SSN's
-   * digits. An explicit "reject" in the Verify step still blocks creation
-   * (throw = row fails); an unreviewed row is created anyway but carries a
-   * warning (returned string) so the operator can see it in the results —
-   * especially when Verify surfaced possible existing-worker matches.
+   * Feed-processing hook (duck-typed from `processFeedData`): apply the
+   * Verify Workers decision for one row before its SSN is looked up.
+   * Returns undefined when Verify has nothing to say about the row.
    */
-  protected async canCreateWorker(ssn: string, _row: Record<string, any>, wizard: any): Promise<string | void> {
-    const digits = String(ssn || '').replace(/\D/g, '');
+  protected async resolveRowWorker(rowIndex: number, _row: Record<string, any>, wizard: any): Promise<
+    { skip: string } | { workerId: string; message?: string } | { block: string } | { warning: string } | undefined
+  > {
+    const plan = planRow((wizard?.data as any) || {}, rowIndex, verifyBlockingEnabled());
+    if (!plan) return undefined;
+    if (plan.action === 'skip') return { skip: plan.message };
+    if (plan.action === 'block') return { block: plan.message };
+    if (plan.action === 'use') return { workerId: plan.workerId, message: plan.message };
+    if (plan.action === 'warn') return { warning: plan.warning };
+    return undefined; // create: canCreateWorker decides
+  }
+
+  /**
+   * Feed-processing hook (duck-typed from `processFeedData`): gate creation
+   * of a worker whose SSN is unknown. A row scanned by Verify Workers follows
+   * its plan (a decided "create new" proceeds; an unreviewed match proceeds
+   * with a warning only while blocking is off). Uploads prepared before the
+   * rebuilt Verify step keep their SSN-keyed "confirm"/"reject" decisions.
+   */
+  protected async canCreateWorker(ssn: string, _row: Record<string, any>, wizard: any, rowIndex?: number): Promise<string | void> {
     const data = (wizard.data as any) || {};
-    const decisions = (data.newWorkerDecisions || {}) as Record<string, string>;
-    const decision = decisions[digits];
-    if (decision === 'confirm') return;
-    if (decision === 'reject') {
+    if (rowIndex !== undefined) {
+      const plan = planRow(data, rowIndex, verifyBlockingEnabled());
+      if (plan?.action === 'create') return plan.warning;
+      if (plan?.action === 'block') throw new Error(plan.message);
+      if (plan) return;
+    }
+    const digits = String(ssn || '').replace(/\D/g, '');
+    const legacy = (data.newWorkerDecisions || {})[digits];
+    if (legacy === 'confirm') return;
+    if (legacy === 'reject') {
       throw new Error('Worker creation was rejected in the Verify New Workers step');
     }
-    // Not reviewed: create anyway, but warn — and call out near-match
-    // candidates from the Verify scan when we have them.
-    const verifyRows = (data.verifyNewWorkers?.rows || []) as Array<{
-      ssnDigits?: string;
-      candidates?: Array<{ displayName?: string | null; siriusId?: string | null }>;
-    }>;
-    const verifyRow = verifyRows.find((r) => r.ssnDigits === digits);
-    const candidates = verifyRow?.candidates || [];
-    if (candidates.length > 0) {
-      const names = candidates
-        .slice(0, 3)
-        .map((c) => c.displayName || (c.siriusId != null ? `#${c.siriusId}` : 'unknown'))
-        .join(', ');
-      return `warning: new worker created without review — possible existing match(es): ${names}`;
-    }
+    if (readScan(data)) return; // scanned, no match: nothing to warn about
     return 'warning: new worker created without review in the Verify New Workers step';
+  }
+
+  /**
+   * Feed-processing hook (duck-typed from `processFeedData`): after a row
+   * decided "different person" creates its worker, record each matched
+   * existing worker as not a duplicate of it, so the pair is not flagged
+   * again.
+   */
+  protected async afterCreateWorker(workerId: string, rowIndex: number, wizard: any): Promise<void> {
+    const data = (wizard?.data as any) || {};
+    const plan = planRow(data, rowIndex, verifyBlockingEnabled());
+    if (plan?.action !== 'create') return;
+    const decision = decisionFor(plan.row, readDecisions(data));
+    if (decision?.decision !== 'create_new') return;
+    const ids = new Set(plan.row.matches.map((m) => m.workerId).filter((id): id is string => !!id));
+    if (plan.reviewItemId) {
+      const item = await storage.workerMatchReview.getById(plan.reviewItemId);
+      for (const c of ((item?.candidates as Array<{ workerId: string }>) ?? [])) ids.add(c.workerId);
+    }
+    for (const other of ids) {
+      if (other === workerId) continue;
+      await storage.workerMatchReview.recordNotDuplicate(workerId, other, decision.decidedBy,
+        'Recorded as a different person in the monthly hours upload Verify Workers step');
+    }
   }
 
   /**

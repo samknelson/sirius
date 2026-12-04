@@ -718,6 +718,11 @@ registerEnvironmentVariables([
   // Anything but "true" (case-insensitive) reads as off.
   { name: "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED", description: "Set to true at cutover to allow Process on employer uploads migrated from S1. Off by default; native uploads are unaffected.", secret: false, category: "sitespecific.bao", changeTakesEffect: "immediate",
     transform: (value) => (value ?? "").trim().toLowerCase() === "true" ? "true" : "false" },
+  // Off until duplicate-worker match calibration is signed off: matches in
+  // the monthly hours upload's Verify step are warnings only, nothing is held
+  // for fund review and Process is never refused for them.
+  { name: "WORKER_MATCH_UPLOAD_BLOCKING_ENABLED", description: "Set to true once duplicate-worker matching is calibrated: Strong matches in the BAO monthly hours upload block new-worker creation until resolved, every match needs a decision, and employer rows matching a worker they do not report are held for fund review. Off by default (matches are warnings only).", secret: false, category: "sitespecific.bao", changeTakesEffect: "immediate",
+    transform: (value) => (value ?? "").trim().toLowerCase() === "true" ? "true" : "false" },
 ]);
 
 // ---------------------------------------------------------------------------

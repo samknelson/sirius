@@ -726,7 +726,7 @@ export class WorkerRatingsImportWizard extends FeedWizard {
       if ((row.rowIndex + 1) % batchSize === 0) {
         report(row.rowIndex + 1, {
           index: row.rowIndex,
-          status: last?.status ?? 'success',
+          status: last?.status === 'error' ? 'error' : 'success',
           error: last?.status === 'error' ? last.message : undefined,
         });
       }
