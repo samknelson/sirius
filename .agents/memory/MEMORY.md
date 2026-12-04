@@ -186,7 +186,7 @@
 - [Optional container browser](optional-container-browser.md) — owner requires opt-in derived PDF images; ordinary production recipes must stay browser-free.
 - [Worker Sirius ID model](worker-sirius-id-model.md) — app-defined nullable unique string on every site; DB numbering only when a site opts in with authority 's2'.
 - [Additional framework guidance](additional-framework-guidance.md) — supplementary notes on shared registries, UI behavior, storage, infrastructure and integration boundaries.
-- [Long merge copies location](long-merge-workspace-location.md) — keep multi-session merge clones/worktrees in ignored scratch/, never /tmp; a restart wiped one.
+- [Long merge copies location](long-merge-workspace-location.md) — keep multi-session merge copies in workspace scratch, never /tmp; inspect ignored evidence before retiring a clean copy.
 - [Legacy account backfills](legacy-account-backfill.md) — owner approved universal scalar-account adoption, not client/plugin allowlists or a new migration registry.
 - [Recovery source isolation](recovery-source-isolation.md) — automatic checkpoints may contain partial work; preserve the full tree and verify released source before preparing a recovery.
 - [Drizzle SQL predicate grouping](drizzle-sql-predicate-grouping.md) — raw OR fragments need parentheses; and() groups the whole expression, not each fragment.

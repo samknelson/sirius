@@ -1,0 +1,12 @@
+{
+  "trackedFilesBefore": 5021,
+  "trackedFilesAfter": 5196,
+  "docsPathsBefore": 88,
+  "docsPathsAfter": 88,
+  "scratchHttpAccessStatus": 403,
+  "guardChecksPassed": 10,
+  "dockerContextsPassed": 8,
+  "scratchAllocatedBytesAfter": 65941504,
+  "savedHistoryAllocatedBytesAfter": 177205248,
+  "disposableCheckoutRemoved": true
+}

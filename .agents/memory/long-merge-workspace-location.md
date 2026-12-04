@@ -14,3 +14,10 @@ notes in `scratch/` survived.
 
 **How to apply:** any work expected to span more than one session or to be
 reported before landing — create it inside the workspace, never `/tmp`.
+
+Before retiring a clone, inspect its ignored outputs separately even when its
+source is clean and already merged. Preserve unique user evidence as tracked
+scratch files before deleting the copy.
+
+**Why:** a clean merge rehearsal still held ignored verification captures that
+would otherwise have been discarded with its regenerable dependencies.
