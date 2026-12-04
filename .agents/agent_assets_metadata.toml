@@ -329,3 +329,17 @@ mtime_ms = 1796384514840
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/0d71b343-2e92-4f39-8282-80043ff179e8/84495f87-eb10-4246-858a-7be6dc731176"
 storage_version_token = "1796384523427796"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "sKZkxFq1cp7A8jMkERPwN"
+uri = "file://scratch/reviews/security-2289/assessment.html"
+type = "html"
+title = "Sirius security assessment"
+description = "Complete report: prioritized findings, evidence, dependency results, coverage inventory, limitations and remediation sequence. Verified in the isolated task workspace; ignored files are not assumed to transfer to main."
+logical_id = "c318e5cb-4248-4c9e-bfb7-f58fb24b651f"
+content_hash = "sha256:8f86025782f1ca5c65f6a71e151937837309e3184be39a54ed2a8707916e7558"
+size = 41295
+mtime_ms = 1796381669781
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/c318e5cb-4248-4c9e-bfb7-f58fb24b651f/ff95b056-0151-4c07-8b91-effe1325adbf"
+storage_version_token = "1796388196150170"
+content_type = "text/html"
