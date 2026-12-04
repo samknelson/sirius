@@ -1,4 +1,4 @@
-- [Working review documents](working-review-documents.md) — cleanup reports stay outside Git; deliver full text and never equate isolated scratch files with main-workspace delivery.
+- [Working review documents](working-review-documents.md) — owner chose ONE tracked scratch directory; no new root work dirs; supersedes ignored-report policy after repeated losses.
 - [Component-owned guidance](component-owned-guidance.md) — feature-specific decisions move with their removable owner; read its local memory before editing.
 - [BTU Organizing ownership](btu-organizing-ownership.md) — intentionally BTU-only, not optional Card Check enrichment; the Card Check prerequisite belongs to this report alone.
 - [Contract Chat direction](contract-chat-direction.md) — thin vendor-neutral wrapper for contract-specific chat; Foray is the first provider, not the only intended one.

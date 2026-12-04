@@ -3,7 +3,10 @@ name: Long merge copies must live in the workspace
 description: where to keep an isolated clone/worktree for multi-session merges so a sandbox restart doesn't erase it
 ---
 Keep isolated merge or rehearsal copies (clones, worktrees) under the workspace,
-e.g. a Git worktree in ignored `scratch/`, and commit progress inside it often.
+inside the existing `scratch/`, and commit progress inside them often. Do not
+introduce another root directory. The owner's newer tracked-working-files policy
+is in `working-review-documents.md`; do not stage a nested repository's internals
+or mistake a Git link for retention of its unique working files.
 
 **Why:** on 2026-12-03 a sandbox restart wiped `/tmp`, destroying a long-running feature-to-main
 merge copy that held several sessions of conflict resolution and fixes. Only

@@ -1,10 +1,10 @@
 ---
 name: Working review documents
-description: Why long-report delivery requires a verified main-workspace scratch copy.
+description: Owner chose one tracked scratch directory after repeated isolated-report losses.
 ---
 
-The owner relies on long reports as working inputs for later decisions. Their retention requirements are in `replit.md` under **Retained working documents**, including the required main-workspace copy.
+**Rule:** The owner explicitly replaced the no-reports-in-Git policy on 2026-12-04: use the existing `scratch/` as the ONE home for non-product working material, retain working contents in Git so isolated tasks transfer the actual files, and never create another root working directory. This supersedes older advice to keep reports Git-ignored. The consolidation was requested as a plan; do not infer that the migration has already run.
 
 **Why:** This failure recurred: an isolated dependency audit published Library metadata, but its ignored report and evidence inventory were absent from the main workspace. The later review could not read the report. The owner explicitly repeated that long reports must be written into `scratch/` and kept there. Saving to isolated scratch did not satisfy that requirement. Stronger instructions alone then failed to prevent the same delivery failure for a security assessment: retention needs an actual content-transfer mechanism, not just a directory convention.
 
-**How to apply:** Treat report transfer and read-back in the main workspace as a delivery requirement, not an optional follow-up after an isolated task finishes. Follow the retention rules in `replit.md`; do not mistake a Library entry or merge of attachment metadata for transfer of the file contents.
+**How to apply:** Track the actual working deliverables, not just attachment metadata, and verify main-workspace read-back after task application. Keep scratch excluded from publishing and Docker; Git retention does not imply deployment inclusion. Maintained product documentation remains source, not scratch. Inventory dependencies, nested repositories, caches, credentials and large files before migrating existing material; never use bulk staging to commit secrets or dependency installations.
