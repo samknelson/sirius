@@ -61,3 +61,15 @@ working directory.
 **How to apply:** Verify entrypoint resolution from both supported directories.
 Generated container commands must explicitly establish their documented working
 directory rather than assume it was inherited from the configuration shell.
+
+Storage operations that exist only to serve a temporary migration belong with
+that migration, rather than remaining in an entity owner's permanent API for
+hypothetical future reuse.
+
+**Why:** The owner intends to delete temporary migration components entirely,
+including infrastructure elsewhere that exists solely to serve them.
+
+**How to apply:** Check actual production callers, local aliases, internal
+delegation and test-only references before deciding ownership. Keep genuinely
+shared operations with their entity. Flag embedded cross-cutting mechanisms for
+an architecture discussion rather than presenting them as simple method moves.
