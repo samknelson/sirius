@@ -19,3 +19,15 @@ bind its real dependencies before the mocks exist.
 **How to apply:** Import the fixture before the subject in consuming tests, keep
 the mock declarations in that fixture, and use a separate named export for
 their shared controls.
+
+Advanced Vitest execution needs reporter initialization before running explicit
+specifications obtained from a planning-only instance.
+
+**Why:** In Vitest 5.1.1, creating an instance and globbing specifications does
+not initialize the default reporters. Calling the explicit execution API
+immediately afterward fails with an undefined reporter state, even though the
+plan itself is valid.
+
+**How to apply:** Keep planning free of test collection/fixtures; initialize the
+instance with `standalone()` before `runTestSpecifications()`. Verify an actual
+execution, not just a dry run, when modifying this integration.
