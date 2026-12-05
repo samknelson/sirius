@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   handlers: new Map<string, (payload: any) => Promise<void>>(),
   afterCommit: [] as Array<() => void>,
@@ -22,7 +22,10 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
 }));
 vi.mock("../../../../server/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock("../../../../server/services/event-bus", () => ({
-  EventType: { PAYMENT_SAVED: "payment.saved" },
+  EventType: {
+    PAYMENT_SAVED: "payment.saved", PARTICIPANT_SAVED: "participant.saved",
+    HOURS_SAVED: "hours.saved", CRON: "cron",
+  },
   eventBus: {
     getHandlerCount: () => state.handlers.size,
     on: ({ event, handler }: any) => state.handlers.set(event, handler),
@@ -33,13 +36,23 @@ vi.mock("../../../../server/services/event-bus", () => ({
   },
 }));
 import { triggerPaymentChargePlugins } from "../../../../server/modules/ledger/payments";
-import { registerChargePluginListeners } from "../../../../server/plugins/ledger/charge/listener";
-beforeEach(() => {
-  state.handlers.clear(); state.afterCommit = []; state.emit.mockClear();
-  state.execute.mockReset().mockResolvedValue({ executed: [], notifications: [], totalTransactions: [] });
-  registerChargePluginListeners();
+import * as chargeListeners from "../../../../server/plugins/ledger/charge/listener";
+import { eventBus, EventType } from "../../../../server/services/event-bus";
+beforeAll(() => {
+  chargeListeners.registerParticipantChargeListener();
 });
-it.each([false, true])("does not double-execute billing through the saved-event listener (allocation: %s)", async allocation => {
+beforeEach(() => {
+  state.handlers.delete("payment.saved");
+  state.afterCommit = []; state.emit.mockClear();
+  state.execute.mockReset().mockResolvedValue({ executed: [], notifications: [], totalTransactions: [] });
+});
+it("exposes only the participation listener, never a broad billing registration", () => {
+  expect(Object.keys(chargeListeners)).toEqual(["registerParticipantChargeListener"]);
+  expect([...state.handlers.keys()]).toEqual(["participant.saved"]);
+});
+it.each([false, true])("reconciles inline and publishes an observational saved event (allocation: %s)", async allocation => {
+  const observed = vi.fn();
+  state.handlers.set("payment.saved", observed);
   const receipt = {
     id: "original-receipt", amount: "100.00", status: "cleared", ledgerEaId: "ea",
     paymentType: "check", dateReceived: null, dateCleared: null, memo: null,
@@ -51,9 +64,38 @@ it.each([false, true])("does not double-execute billing through the saved-event 
   state.afterCommit.forEach(callback => callback());
   await Promise.resolve();
   expect(state.emit).toHaveBeenCalledWith("payment.saved", expect.objectContaining({ paymentId: receipt.id, chargesHandled: true }));
+  expect(observed).toHaveBeenCalledTimes(1);
   expect(state.execute).toHaveBeenCalledTimes(1);
 });
-it("still reconciles legacy event-only payment saves", async () => {
-  await state.handlers.get("payment.saved")!({ paymentId: "legacy", status: "cleared" });
+it("does not turn unowned hours, payment or cron events into billing instructions", async () => {
+  await eventBus.emit(EventType.HOURS_SAVED, { hoursId: "hours" } as any);
+  await eventBus.emit(EventType.PAYMENT_SAVED, { paymentId: "legacy", status: "cleared" } as any);
+  await eventBus.emit(EventType.CRON, { jobId: "job" } as any);
+  expect(state.execute).not.toHaveBeenCalled();
+});
+it("does not start another billing run while inline reconciliation is still pending", async () => {
+  let release!: () => void;
+  let started!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const executing = new Promise<void>(resolve => { started = resolve; });
+  state.execute.mockImplementationOnce(async () => {
+    started();
+    await pending;
+    return { executed: [], notifications: [], totalTransactions: [] };
+  });
+  const saving = triggerPaymentChargePlugins({
+    id: "receipt", amount: "100.00", status: "cleared", ledgerEaId: "ea",
+    paymentType: "check", details: {},
+  } as any);
+  await executing;
+  try {
+    // Deliberately unmarked: absence of chargesHandled is not authority to bill.
+    await eventBus.emit(EventType.PAYMENT_SAVED, { paymentId: "receipt" } as any);
+    expect(state.execute).toHaveBeenCalledTimes(1);
+  } finally {
+    release();
+    await saving;
+  }
+  state.afterCommit.forEach(callback => callback());
   expect(state.execute).toHaveBeenCalledTimes(1);
 });

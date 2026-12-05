@@ -132,7 +132,7 @@ export function registerChargePluginKind(): void {
     // its duplicate-collision rejection for this kind.
   });
   kindRegistered = true;
-  // Do not activate the other legacy listeners: those callers own reconciliation.
+  // Participation is the only event-owned trigger (see ./README.md).
   registerParticipantChargeListener();
 }
 

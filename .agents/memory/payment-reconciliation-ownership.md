@@ -16,3 +16,14 @@ independent event consumer.
 together; publish observational events after commit, outside the old ambient
 transaction. Preserve event-only consumers without adding a second execution
 for saves already handled inline.
+
+Apply the same ownership rule to hours and scheduled billing: a supported
+trigger does not imply that a generic domain-event subscriber should exist.
+Do not keep a broad dormant registrar as a compatibility path for tests.
+
+**Why:** tests that enable consumers absent from real startup can falsely
+promise event-only billing support and leave a dangerous future startup option.
+
+**How to apply:** verify the actual production owner, make tests register only
+that owner, and prove overlapping notifications cannot start a second execution
+while the first is pending. Do not infer safety from sequential replay.
