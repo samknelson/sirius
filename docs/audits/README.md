@@ -13,6 +13,8 @@ means only the date this cleanup preserved it, not a new assessment.
 
 | Bundle / entry | Snapshot and limits / still-open acceptance | Consumers and maintenance |
 | --- | --- | --- |
+| [Component relocation and dependencies](components/README.md) | Rerunnable source snapshots; physical relocation and observed references, not removal/startup certification | Run `npx tsx scripts/tools/audit-components.ts`; preserve each dated table, JSON evidence and manifest in Git |
+| [Deep software security review](security/README.md) | 2026-12-05 pinned-source assessment; incomplete SAST and deployment limits explicitly recorded; findings are not remediation | Permanent Git-retained reports and sanitized evidence; committed-byte checks run during integration |
 | [Test cost](test-cost/REPORT.md) | Original source/environment dates in benchmark-environment.json; mixed cache and bounded synthetic sample, not a current full-suite baseline | Keep all 19 files together. Inventory JSON annotates affected-test resources; four helpers are opt-in reproduction tools, not product tests. Historical paths/hashes remain evidence |
 | [Payment initiation safety](payment-safety/checkout-initiation-safety.md) | Retained 2026-12-05; reported employer production impact and target attempt still unverified | Payment reviewers; do not trigger checkout/recovery to investigate |
 | [Ledger identity](ledger-identity/ledger-identity-integrity-review.md) + [SQL](ledger-identity/ledger-identity-review.sql) | Retained 2026-12-05; no remote investigation/repair, production impact unverified; mutable attribution and lookup/uniqueness findings retained | Authorized financial review; SQL is aggregate read-only input **also read by the existing PostgreSQL identity test** |
@@ -41,5 +43,6 @@ The final Trust extraction already moved its documents. Keep them removable:
 - [EDI background evidence](../../components/trust.providers.edi/docs/edi-evidence-background-verification.md)
   accompanies the [carrier references](../../components/trust.providers.edi/docs/edi/README.md).
 
-The owner reserved `docs/audits/security/` for a future assessment. There is no
-report there yet; do not create an empty placeholder or imply it was performed.
+The owner reserved `docs/audits/security/` for permanent security assessments.
+The completed assessment and retention proof are indexed there. Preserve its
+actual committed files; a Library entry or a link alone is not retained delivery.

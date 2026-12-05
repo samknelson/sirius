@@ -1,0 +1,67 @@
+/**
+ * Best-effort ownership of code not yet relocated into component directories.
+ * Longest prefix wins. Keep this explicit: a file in shared core cannot safely
+ * be assigned to a component simply because it mentions that component.
+ * Directory-owned source and declared schema paths take precedence.
+ */
+export const CORE_COMPONENT_PATHS: readonly [string, string][] = [
+  ["server/storage/worker-comms-compliance", "worker.comms_compliance"],
+  ["server/services/benefits-scan", "trust.benefits.scan"],
+  ["server/storage/wmb-scan-queue", "trust.benefits.scan"],
+  ["server/services/wmb-scan", "trust.benefits.scan"],
+  ["server/storage/sitespecific/btu/political", "sitespecific.btu.political"],
+  ["server/modules/sitespecific/btu/political", "sitespecific.btu.political"],
+  ["shared/schema/sitespecific/btu/political", "sitespecific.btu.political"],
+  ["server/storage/sitespecific/btu", "sitespecific.btu"],
+  ["server/modules/sitespecific/btu", "sitespecific.btu"],
+  ["shared/schema/sitespecific/btu", "sitespecific.btu"],
+  ["server/storage/ledger-payment-batch", "ledger.payment.batch"],
+  ["shared/schema/ledger/payment-batch", "ledger.payment.batch"],
+  ["server/storage/dispatch/job-group", "dispatch.job_group"],
+  ["shared/schema/dispatch/job-group", "dispatch.job_group"],
+  ["server/storage/dispatch/facility", "dispatch.facility"],
+  ["shared/schema/dispatch/facility", "dispatch.facility"],
+  ["server/modules/dispatch", "dispatch"],
+  ["server/storage/dispatch", "dispatch"],
+  ["shared/schema/dispatch", "dispatch"],
+  ["server/plugins/dispatch", "dispatch"],
+  ["server/storage/ledger", "ledger"],
+  ["server/modules/ledger", "ledger"],
+  ["server/plugins/ledger", "ledger"],
+  ["shared/schema/ledger", "ledger"],
+  ["server/storage/bulk", "bulk"],
+  ["server/modules/bulk", "bulk"],
+  ["shared/schema/bulk", "bulk"],
+  ["server/storage/facilit", "facility"],
+  ["server/modules/facilit", "facility"],
+  ["shared/schema/facility", "facility"],
+  ["server/storage/cardcheck", "cardcheck"],
+  ["server/modules/cardcheck", "cardcheck"],
+  ["shared/schema/cardcheck", "cardcheck"],
+  ["server/storage/contract", "contract"],
+  ["server/modules/contract", "contract"],
+  ["shared/schema/contract", "contract"],
+  ["server/storage/events", "event"],
+  ["server/modules/events", "event"],
+  ["shared/schema/event", "event"],
+  ["server/storage/bargaining", "bargainingunits"],
+  ["server/modules/bargaining", "bargainingunits"],
+];
+
+/** Core storage namespaces; relocated components' createStorage exports augment this. */
+export const CORE_STORAGE_OWNERS: Readonly<Record<string, string>> = {
+  ledger: "ledger",
+  workerCommsCompliance: "worker.comms_compliance",
+  cardcheckDefinitions: "cardcheck", cardchecks: "cardcheck",
+  facilities: "facility", facilityContacts: "facility",
+  dispatchJobs: "dispatch", dispatches: "dispatch",
+  dispatchJobGroups: "dispatch.job_group", dispatchJobFacility: "dispatch.facility",
+  events: "event", eventOccurrences: "event", eventParticipants: "event",
+  bargainingUnits: "bargainingunits", contracts: "contract",
+  companies: "employer.company", employerCompanies: "employer.company",
+  bulkMessages: "bulk", bulkRecipients: "bulk",
+  btuCsg: "sitespecific.btu", btuEmployerMap: "sitespecific.btu",
+  btuTerritories: "sitespecific.btu", btuSchoolTypes: "sitespecific.btu",
+  btuRegions: "sitespecific.btu", btuSchoolAttributes: "sitespecific.btu",
+  btuPolitical: "sitespecific.btu.political",
+};

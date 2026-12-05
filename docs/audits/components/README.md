@@ -1,0 +1,25 @@
+# Component relocation and dependency audits
+
+These reports are permanent Git-tracked source snapshots. Never delete them
+when a task/agent closes, exclude them from Git, or substitute Library metadata
+for the actual files.
+
+## Rerun
+
+```sh
+npx tsx scripts/tools/audit-components.ts
+```
+
+The read-only generator reuses component discovery and the table-reference
+auditor. It writes a new dated/revisioned directory here on each run, preserving
+earlier reports. Each contains an alphabetical Markdown table, a self-contained
+HTML table, matching JSON rows, file/line reference evidence and SHA-256 manifest.
+Commit the actual files and this index after reviewing them.
+
+The table distinguishes declared dependencies from observed undeclared
+references. Literal component-ID mentions are marked `?` when no stronger edge
+was detected. This is a structural source audit, not proof that every candidate
+is a hard dependency or that component deletion/startup has been tested.
+Core code ownership is explicitly approximate; see each report's method.
+
+## Saved runs
