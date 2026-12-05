@@ -4,7 +4,7 @@ import type { WorkerIdentityReviewView, WorkerMatchIdentity, IdentityReviewCandi
 import { reviewItemCandidates } from "../storage/workers/identity-review";
 import { compareMatchScores } from "./worker-match";
 import { previewUploadHoursMove, runUploadHoursMove } from "./worker-merge/move-upload-hours";
-import { readDecisions, readScan, type StoredDecision } from "../plugins/wizards/engine/types/bao-verify-workers";
+import { leavesSsnQuestion, readDecisions, readScan, WHICH_SSN_REVIEW_REASON, type StoredDecision } from "../plugins/wizards/engine/types/bao-verify-workers";
 import { systemWorkerIdTypeById } from "@shared/worker-identity";
 import type { UploadHoursMovePreview, UploadHoursMoveResult } from "@shared/worker-merge";
 import {
@@ -417,8 +417,10 @@ export async function resolveIdentityReviewUpload(id: string, userId: string | n
       kind: input.decision === "create_new" ? "create" : input.decision === "ssn_changed" ? "ssn_changed" : "attach",
       result,
       scenario: input.decision === "ssn_changed" ? "B" : row.scenario,
-      openReview: false,
-      reviewReason: row.reviewReason,
+      // Resolving the stopped row decides the worker only: a reported SSN
+      // saved unconfirmed still opens "Which SSN is right?" at Process.
+      openReview: leavesSsnQuestion(result),
+      reviewReason: leavesSsnQuestion(result) ? WHICH_SSN_REVIEW_REASON : row.reviewReason,
       rowKey: row.rowKey,
       decidedBy: userId,
       byStaff: true,

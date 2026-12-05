@@ -60,7 +60,7 @@ npx tsx scripts/oneoffs/report-duplicate-workers-walkthrough.ts
 
 The runner sets the upload mode, waits 32 seconds for the settings cache, and restores the previous mode when it finishes. Set `WALKTHROUGH_STOP_AFTER=verify` to stop after Verify Workers.
 
-File uploads need a `private` filesystem. Development had none, so this walkthrough added the in-app override `ENV_FILESYSTEMS` in the development database only. It defines a local `private` filesystem at `/home/runner/files/private`. The value must be stored as a plain JSON **string**: a JSON object crashes the filesystem parser at boot. The app must be restarted after any change to it.
+File uploads need a `private` filesystem. Development had none, so this walkthrough added the in-app override `ENV_FILESYSTEMS` in the development database only. It defines a local `private` filesystem at `/home/runner/files/private`. The value must reach the app as a JSON **string**: a JSON object is ignored. Because the app's database read decodes JSON text once more, store it double-encoded (`to_jsonb('"{...escaped config...}"'::text)`), and check that the boot log says "Parsed 1 filesystem(s) from FILESYSTEMS". The app must be restarted after any change to it.
 
 ### Staging
 
@@ -107,12 +107,13 @@ File uploads need a `private` filesystem. Development had none, so this walkthro
 ## What each mode showed
 
 - **Post and flag.** Every row posted under its provisional decision, and the employer's total was final at Process.
-  - Seven review items opened. Staff resolved all seven without changing any employer total.
+  - Eight review items opened, including "Which SSN is right?" for Scenario B without a document (row 4). Staff resolved all eight without changing any employer total.
   - The employer user saw "We matched this row to an existing worker. The fund may follow up." on rows matched to an existing worker. The employer had no options.
 - **Stop and resolve.** 9 rows were stopped, and Verify Workers showed "9 rows are stopped in Verify Workers…". When the employer user tried to continue past Verify Workers, the server refused (HTTP 400, "Complete the current step before proceeding"), and the upload stayed on Verify. Nothing posted until every stopped row was resolved.
   - The employer was offered, in the spec's order, fix the file → pick the worker (only workers they report) → SSN document (Scenario A only) → contact the fund.
   - **Pick the worker** was offered on 6 of the 9 stopped rows: rows 1, 2, 3, 4, 6 and 10. The other 3 rows (5, 7 and 11) offered only fix the file or contact the fund.
-  - The walkthrough exercised the employer's pick only on row 1. Staff resolved the other 8 from the review list. The upload then posted the same $7,200.00.
+  - The walkthrough exercised the employer's pick only on row 1. Staff decided the two Scenario B rows on the Verify step and resolved the other 6 from the review list. The upload then posted the same $7,200.00.
+  - After Process, "Which SSN is right?" was open for rows 1, 2 and 4 (Scenario A, Scenario A reversed and Scenario B without a document), including row 2, which staff had resolved from the review list.
 
 ### Employer view of the other-employer Strong match (row 11)
 
@@ -131,10 +132,10 @@ Opening that worker's page returned 403, "No access to this worker".
 
 ### Things the walkthrough found that differ from the spec
 
-The walkthrough recorded these and did not change them:
+The walkthrough recorded these. Findings 1 and 2 have since been fixed and the walkthrough rerun; the rest are unchanged:
 
-1. **Scenario B without a document opens no review item in either mode.** The reported SSN stays "Reported SSN (unconfirmed)" on Bernard Nodoc, but nothing appears in Identity Review. The spec says "Without one: a review item."
-2. **In Stop and resolve, staff resolving a stopped Scenario A row closes the item for good.** After Process, Rita Reversal still has the reported SSN as *unconfirmed*, and no "Which SSN is right?" item remains. The "confirm the reported SSN is right" step of Scenario A reversed could therefore only be shown in Post and flag. When the employer picked the worker instead (row 1), the item did stay open for the fund.
+1. **Fixed: Scenario B without a document opened no review item in either mode.** The spec says "Without one: a review item." Now, whenever a row posts to an existing worker and saves its SSN as Reported SSN (unconfirmed), Process opens "Which SSN is right?", whoever chose the worker. The rerun shows the item for Bernard Nodoc in both modes.
+2. **Fixed: in Stop and resolve, staff resolving a stopped Scenario A row closed the item for good.** Resolving a stopped row decides only which worker gets the hours. The SSN question now opens again at Process, so the rerun could confirm Rita Reversal's reported SSN in Stop and resolve too.
 3. **Scenario B rows start as "Possible existing worker", not as A or D.** The new SSN is more than a keying error away. Until someone chooses "SSN changed", the provisional decision is "Creates a new worker". In Post and flag, an upload processed without that choice would create a duplicate worker that staff then merge.
 4. **"Not the same person" in Post and flag behaves differently from "create new" in Stop and resolve.** In Post and flag it creates "Pat Other" without the row's birth date, and "Pat Other" stays as an alias on Dana Different. Stop and resolve's "create new" keeps the birth date and adds no alias.
 5. **Refused employer actions return HTTP 500 rather than a 4xx.** The message text is correct.
@@ -144,7 +145,7 @@ The walkthrough recorded these and did not change them:
 
 | Question | What the walkthrough showed |
 |---|---|
-| Which mode production uses, and which levels stop an upload | Both modes bill the same $7,200.00 and reach the same $13,680.00 employer total.<br>**Post and flag:** the employer finishes in one pass, and staff do the identity work later (7 items).<br>**Stop and resolve with Strong only:** 9 of 12 rows were stopped. That includes every Scenario C row: in this build, stop mode stops invalid tax IDs even when they match by name and DOB.<br>The employer could pick the worker on 6 stopped rows. On the other 3 rows (the ITIN, the invalid SSN with no match, and the other-employer match), the only paths were fixing the file or the fund.<br>Only one employer pick (row 1) was exercised. Whether employer picks on the other five rows give the same results as staff resolution was not tested.<br>Medium-level stops were not exercised. No fixture produced a Medium match. |
+| Which mode production uses, and which levels stop an upload | Both modes bill the same $7,200.00 and reach the same $13,680.00 employer total.<br>**Post and flag:** the employer finishes in one pass, and staff do the identity work later (8 items).<br>**Stop and resolve with Strong only:** 9 of 12 rows were stopped. That includes every Scenario C row: in this build, stop mode stops invalid tax IDs even when they match by name and DOB.<br>The employer could pick the worker on 6 stopped rows. On the other 3 rows (the ITIN, the invalid SSN with no match, and the other-employer match), the only paths were fixing the file or the fund.<br>Only one employer pick (row 1) was exercised. Whether employer picks on the other five rows give the same results as staff resolution was not tested.<br>Medium-level stops were not exercised. No fixture produced a Medium match. |
 | May employers pick "Different person: create new worker" for Medium matches? | The employer was never offered "create new worker" in either mode. Their options were fix file, pick worker, SSN document and contact fund. No Medium match occurred, so this remains a design choice. Today only staff can create a new worker for a flagged row. |
 | Should an invalid tax ID with no match create a worker or stop the row? | **Post and flag:** rows 5 (ITIN) and 7 (000-11-2222) created workers with no actual SSN. The value was kept as an Alternate tax ID, with a "Worker has no valid SSN" review item.<br>**Stop and resolve** (with `allowInvalidTaxId` off): both rows stopped until staff chose "create new", with the same end result.<br>Billing is identical either way. |
 | Is John's BTU alias model used as is? | Not tested against John's model. This build stores aliases in its own `contact_names` table. Row 8 ("Alvarez Michael") and row 9 ("Maricruz Murillo") were saved as aliases and the legal names did not change. Matching found both rows on the exact SSN. Whether to adopt John's tables is still open. |

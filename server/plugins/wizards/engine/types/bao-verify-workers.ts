@@ -114,6 +114,20 @@ export interface StoredDecision {
   decidedAt: string;
 }
 
+export const WHICH_SSN_REVIEW_REASON = "Which SSN is right?";
+
+/**
+ * A decision that posts to an existing worker and saves the row's SSN as
+ * Reported SSN (unconfirmed) leaves "Which SSN is right?" for the fund
+ * (spec section 4, scenarios A and B without a document). Choosing the
+ * worker, by staff or on the review list, does not answer it: Process
+ * always opens that question for the row.
+ */
+export function leavesSsnQuestion(result: VerifyRowDecision): boolean {
+  return result.action === "attach" && !!result.workerId && !result.replaceSsn
+    && result.recordSystemId?.kind === "reported_unconfirmed";
+}
+
 export function readScan(data: any): VerifyScan | null {
   const scan = data?.verifyNewWorkers;
   return scan && scan.version === VERIFY_SCAN_VERSION && Array.isArray(scan.rows) ? scan as VerifyScan : null;

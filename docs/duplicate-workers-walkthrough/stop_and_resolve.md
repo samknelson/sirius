@@ -1,6 +1,6 @@
 # Duplicate workers walkthrough: Stop and resolve (`stop_and_resolve`)
 
-Run 2026-12-05 00:06 UTC in development, generated from `evidence-stop_and_resolve.json`. Test employer **DUP WALKTHROUGH EMPLOYER**, upload month November 2026, 12 rows of 100 Active hours each at $6.00/hour. All names and numbers are fictional.
+Run 2026-12-05 05:28 UTC in development, generated from `evidence-stop_and_resolve.json`. Test employer **DUP WALKTHROUGH EMPLOYER**, upload month November 2026, 12 rows of 100 Active hours each at $6.00/hour. All names and numbers are fictional.
 
 ## Summary bar (Verify Workers, as first shown)
 
@@ -56,6 +56,7 @@ File: Rita Reversal, SSN ending 2223, DOB 3/3/82. On file as 199-11-2224 (the ty
 | Employer sees | Scenario A: apparent SSN keying error; note: none; workers offered: Rita Reversal; options: fix_file, pick_worker, ssn_document, contact_fund |
 | Decision before Process | attach by staff: Posts to Rita Reversal; Saves "Rita Reversal" as another name the worker is known by; Adds Reported SSN ending 2223 as an alternate ID |
 | Action | stopped: Scenario A reversed → use_existing: HTTP 200 |
+| Review item after Process | Scenario A: apparent SSN keying error → staff: confirm-ssn use_reported (HTTP 200) |
 
 ### Row 3: Scenario B with a document
 
@@ -90,6 +91,7 @@ File: Bernard Nodoc, SSN ending 6662, DOB 6/21/81. Genuinely new SSN; staff choo
 | Employer sees | Possible existing worker; note: none; workers offered: Bernard Nodoc; options: fix_file, pick_worker, contact_fund |
 | Decision before Process | ssn_changed by staff (now Scenario B: genuinely changed SSN): Posts to Bernard Nodoc; Adds Reported SSN ending 6662 as an alternate ID |
 | Action | B without a document: HTTP 200 |
+| Review item after Process | Scenario B: genuinely changed SSN → staff: confirm-ssn keep_actual (HTTP 200) |
 
 ### Row 5: Scenario C: ITIN
 
@@ -249,12 +251,12 @@ November 2026 ledger lines after the review items were resolved (memos name the 
 | Maricruz Hernandez murillo | 1985-09-09 | ending 9991 | none | Maricruz Murillo | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 | Isabel Itin | 1992-12-12 | none | Alternate tax ID ending 1234 | none | 2026-11 100h (test employer) |
 | Mitchell Mctester | 1980-01-15 | ending 1112 | Incorrectly reported SSN ending 1113 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
-| Bernard Nodoc | 1981-06-21 | ending 5552 | Reported SSN (unconfirmed) ending 6662 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
+| Bernard Nodoc | 1981-06-21 | ending 5552 | Incorrectly reported SSN ending 6662 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 | Nolan Nomatch | 1993-03-13 | none | Alternate tax ID ending 2222 | none | 2026-11 100h (test employer) |
 | Pat Other | 1995-06-06 | none | none | none | 2026-11 100h (test employer) |
 | Oscar Otherplace | 1988-02-02 | ending 2221 | none | none | 2026-10 120h (other employer) |
 | Oscar Otherplace | 1988-02-02 | ending 3331 | none | none | 2026-11 100h (test employer) |
-| Rita Reversal | 1982-03-03 | ending 2224 | Reported SSN (unconfirmed) ending 2223 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
+| Rita Reversal | 1982-03-03 | ending 2223 | Incorrectly reported SSN ending 2224 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 | Zelda Zeros | 1990-07-07 | ending 7771 | none | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 
 ## Employer-user view of the other-employer Strong match (row 11)
@@ -272,9 +274,9 @@ Signed in as the fixture employer user (dupwalk-employer@example.invalid), who r
 
 ## Run log
 
-- Seeded employer fe489aff-83f2-4be8-bb0d-7c1552dc058f
+- Seeded employer 7168f261-4e6c-4b8a-807b-68d8090acb03
 - Upload mode set to stop_and_resolve; waiting 32s for the settings cache
-- Employer created upload ef005006-8c05-49da-96b0-d2f13fc2895a
+- Employer created upload f95ce0be-8d70-4cbb-aff4-d813ca4ce545
 - Validate: {"valid":12,"invalid":0}
 - Verify Workers ran; employer and staff views captured
 - Staff: B with a document -> 200
@@ -290,4 +292,6 @@ Signed in as the fixture employer user (dupwalk-employer@example.invalid), who r
 - Staff resolved stopped row 10 (Strong match at another employer) as create_new -> 200
 - Processed
 - Staff review row 0 (Scenario A) confirm-ssn keep_actual -> 200
+- Staff review row 1 (Scenario A reversed) confirm-ssn use_reported -> 200
+- Staff review row 3 (Scenario B without a document) confirm-ssn keep_actual -> 200
 - Upload mode restored to unset

@@ -17,7 +17,7 @@
 import { storage } from "../../../../storage/index.js";
 import { logger } from "../../../../logger.js";
 import { SYSTEM_WORKER_ID_TYPE_BY_KIND } from "@shared/worker-identity";
-import type { VerifyRowPlan } from "./bao-verify-workers";
+import { leavesSsnQuestion, WHICH_SSN_REVIEW_REASON, type VerifyRowPlan } from "./bao-verify-workers";
 
 type PostedPlan = Extract<VerifyRowPlan, { action: "use" | "create" }>;
 
@@ -79,8 +79,13 @@ export async function applyVerifySideEffects(plan: PostedPlan, ctx: {
     }
   }
 
-  const openReview = (plan.openReview && plan.source !== "review") || problems.length > 0;
+  // The SSN question stays open whoever chose the worker (a review-list
+  // resolution included): only the fund's confirm-SSN action answers it.
+  const ssnQuestion = leavesSsnQuestion(d) && done.includes("system_id");
+  const openReview = (plan.openReview && plan.source !== "review") || ssnQuestion || problems.length > 0;
   if (openReview) {
+    const reason = ssnQuestion ? WHICH_SSN_REVIEW_REASON
+      : plan.reviewReason ?? (problems.length ? "An identity change from this row could not be applied" : null);
     try {
       await storage.workerIdentityReview.upsertOpenForRow({
         scenario: plan.scenario,
@@ -90,7 +95,8 @@ export async function applyVerifySideEffects(plan: PostedPlan, ctx: {
           action: d.action,
           workerId,
           newWorker: ctx.isNewWorker,
-          reason: plan.reviewReason ?? (problems.length ? "An identity change from this row could not be applied" : null),
+          reason,
+          reviewReason: reason,
           source: plan.source,
           recordAlias: d.recordAlias,
           recordSystemIdKind: d.recordSystemId?.kind ?? null,

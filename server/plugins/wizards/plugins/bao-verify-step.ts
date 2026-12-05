@@ -9,8 +9,10 @@ import {
   maskSsnDigits,
   readDecisions,
   decisionsImpactKey,
+  leavesSsnQuestion,
   readScan,
   verifyProcessBlocker,
+  WHICH_SSN_REVIEW_REASON,
   type StoredDecision,
   type VerifyImpact,
   type VerifyRow,
@@ -202,8 +204,11 @@ export async function reconcileResolvedReviews(ctx: Pick<WizardStepContext, "sto
         result = { ...row.provisional, action: "create", workerId: null, recordAlias: false,
           createWithoutSsn: row.provisional.createWithoutSsn || !!row.ssnWorkerId, replaceSsn: false };
       }
-      decisions[String(row.rowIndex)] = { kind: "review_resolved", result, scenario: row.scenario, openReview: false,
-        reviewReason: row.reviewReason, rowKey: row.rowKey, decidedBy: item.resolvedBy ?? null, byStaff: true,
+      // Resolving the stopped row decides the worker only: a reported SSN
+      // saved unconfirmed still opens "Which SSN is right?" at Process.
+      const ssnQuestion = leavesSsnQuestion(result);
+      decisions[String(row.rowIndex)] = { kind: "review_resolved", result, scenario: row.scenario, openReview: ssnQuestion,
+        reviewReason: ssnQuestion ? WHICH_SSN_REVIEW_REASON : row.reviewReason, rowKey: row.rowKey, decidedBy: item.resolvedBy ?? null, byStaff: true,
         decidedAt: (item.resolvedAt ?? new Date()).toISOString?.() ?? new Date().toISOString() };
       changed = true;
     }
@@ -509,10 +514,11 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         const openReview = d ? d.openReview : row.openReview;
         const reviewLine = scan.mode === null
           ? null
-          : d?.kind === "review_resolved" ? "Resolved by the fund."
+          : d?.kind === "review_resolved" || (d?.byStaff && row.reviewItemId && scan.mode === "stop_and_resolve")
+            ? (openReview ? `Resolved by the fund. Opens a Worker Identity Review item: ${WHICH_SSN_REVIEW_REASON}` : "Resolved by the fund.")
           : row.reviewItemId && scan.mode === "stop_and_resolve"
             ? (d ? "Fund review item stays open; the employer is no longer waiting." : "Fund review item open: Employer is waiting.")
-            : openReview ? `Opens a Worker Identity Review item${row.reviewReason ? `: ${row.reviewReason}` : ""}.` : "No follow-up review.";
+            : openReview ? `Opens a Worker Identity Review item${(d ? d.reviewReason : row.reviewReason) ? `: ${d ? d.reviewReason : row.reviewReason}` : ""}.` : "No follow-up review.";
         const stopped = scan.mode === "stop_and_resolve" && row.stops && !d;
         const isScenario = (["A", "B", "C", "D"] as string[]).includes(scenario);
         const reportedTarget = effective.action === "attach" && !!effective.workerId && row.reportedWorkerIds.includes(effective.workerId);
@@ -718,8 +724,10 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           // A staff decision is the review. An employer's choice (including a
           // documented SSN change) stays open for the fund, and Process turns
           // the stopped item into a posted one.
-          openReview: !staff,
-          reviewReason: scenario === "B" && !result.replaceSsn ? "Which SSN is right?" : freshRow.reviewReason,
+          // A staff decision answers "which worker" only: a reported SSN saved
+          // unconfirmed still leaves "Which SSN is right?" for the fund.
+          openReview: !staff || leavesSsnQuestion(result),
+          reviewReason: leavesSsnQuestion(result) || (scenario === "B" && !result.replaceSsn) ? WHICH_SSN_REVIEW_REASON : freshRow.reviewReason,
           rowKey: freshRow.rowKey,
           decidedBy: userId,
           byStaff: staff,

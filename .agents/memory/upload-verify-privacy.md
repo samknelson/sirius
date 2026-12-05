@@ -13,3 +13,5 @@ description: Why the monthly hours Verify Workers step keeps employer-safe data 
 - Clearing persisted step output needs an explicit `null`: wizard progress writes are JSON-merged, so an `undefined` key silently keeps the old value.
 - Staff vs employer is decided by the `staff` permission; employer ownership checks also admit staff.
 - Upload mode unset = warnings only; choosing the production mode is the fund's call.
+- Choosing the worker (employer pick, staff Verify decision, or review-list resolution of a stopped row) never answers "Which SSN is right?". Any posted decision that saves the row's SSN as Reported SSN (unconfirmed) opens that question at Process, even after the stopped-row item was resolved.
+  **Why:** spec section 4 (A and B without a document); the walkthrough found staff decisions silently closing it, leaving reported SSNs unconfirmed forever.

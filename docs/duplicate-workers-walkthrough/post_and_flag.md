@@ -1,6 +1,6 @@
 # Duplicate workers walkthrough: Post and flag (`post_and_flag`)
 
-Run 2026-12-05 00:07 UTC in development, generated from `evidence-post_and_flag.json`. Test employer **DUP WALKTHROUGH EMPLOYER**, upload month November 2026, 12 rows of 100 Active hours each at $6.00/hour. All names and numbers are fictional.
+Run 2026-12-05 05:27 UTC in development, generated from `evidence-post_and_flag.json`. Test employer **DUP WALKTHROUGH EMPLOYER**, upload month November 2026, 12 rows of 100 Active hours each at $6.00/hour. All names and numbers are fictional.
 
 ## Summary bar (Verify Workers, as first shown)
 
@@ -81,6 +81,7 @@ File: Bernard Nodoc, SSN ending 6662, DOB 6/21/81. Genuinely new SSN; staff choo
 | Employer sees | Possible existing worker; note: none; workers offered: Bernard Nodoc; options: none |
 | Decision before Process | ssn_changed by staff (now Scenario B: genuinely changed SSN): Posts to Bernard Nodoc; Adds Reported SSN ending 6662 as an alternate ID |
 | Action | B without a document: HTTP 200 |
+| Review item after Process | Scenario B: genuinely changed SSN → staff: confirm-ssn keep_actual (HTTP 200) |
 
 ### Row 5: Scenario C: ITIN
 
@@ -229,11 +230,11 @@ November 2026 ledger lines after the review items were resolved (memos name the 
 | Maricruz Hernandez murillo | 1985-09-09 | ending 9991 | none | Maricruz Murillo | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 | Isabel Itin | 1992-12-12 | none | Alternate tax ID ending 1234 | none | 2026-11 100h (test employer) |
 | Mitchell Mctester | 1980-01-15 | ending 1112 | Incorrectly reported SSN ending 1113 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
-| Bernard Nodoc | 1981-06-21 | ending 5552 | Reported SSN (unconfirmed) ending 6662 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
+| Bernard Nodoc | 1981-06-21 | ending 5552 | Incorrectly reported SSN ending 6662 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 | Nolan Nomatch | 1993-03-13 | none | Alternate tax ID ending 2222 | none | 2026-11 100h (test employer) |
 | Pat Other | none | none | none | none | 2026-11 100h (test employer) |
-| Oscar Otherplace | 1988-02-02 | ending 2221 | none | none | 2026-10 120h (other employer) |
 | Oscar Otherplace | 1988-02-02 | ending 3331 | none | none | 2026-11 100h (test employer) |
+| Oscar Otherplace | 1988-02-02 | ending 2221 | none | none | 2026-10 120h (other employer) |
 | Rita Reversal | 1982-03-03 | ending 2223 | Incorrectly reported SSN ending 2224 | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 | Zelda Zeros | 1990-07-07 | ending 7771 | none | none | 2026-10 120h (test employer); 2026-11 100h (test employer) |
 
@@ -250,9 +251,9 @@ Signed in as the fixture employer user (dupwalk-employer@example.invalid), who r
 
 ## Run log
 
-- Seeded employer 991b4e4b-85e3-4918-8c44-8217ccdb1502
+- Seeded employer 2b3a3032-dfc2-4531-bae7-93a793152d65
 - Upload mode set to post_and_flag; waiting 32s for the settings cache
-- Employer created upload 3071abd5-3f24-4246-a67b-9dc8f0eab27e
+- Employer created upload 746add01-d144-411e-87e7-3e6e3a9ec3ed
 - Validate: {"valid":12,"invalid":0}
 - Verify Workers ran; employer and staff views captured
 - Staff: B with a document -> 200
@@ -261,6 +262,7 @@ Signed in as the fixture employer user (dupwalk-employer@example.invalid), who r
 - Processed
 - Staff review row 0 (Scenario A) confirm-ssn keep_actual -> 200
 - Staff review row 1 (Scenario A reversed) confirm-ssn use_reported -> 200
+- Staff review row 3 (Scenario B without a document) confirm-ssn keep_actual -> 200
 - Staff review row 4 (Scenario C: ITIN) confirm -> 200
 - Staff review row 5 (Scenario C: all zeros, name/DOB match) confirm -> 200
 - Staff review row 6 (Scenario C: invalid, no match) confirm -> 200

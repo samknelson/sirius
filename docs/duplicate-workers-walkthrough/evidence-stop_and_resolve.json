@@ -1,29 +1,29 @@
 {
   "mode": "stop_and_resolve",
-  "ranAt": "2026-12-05T00:06:27.311Z",
+  "ranAt": "2026-12-05T05:28:27.639Z",
   "seeded": {
-    "employerId": "fe489aff-83f2-4be8-bb0d-7c1552dc058f",
-    "otherEmployerId": "7c4a42ee-63f4-449d-a4a2-3df1120ce0aa",
+    "employerId": "7168f261-4e6c-4b8a-807b-68d8090acb03",
+    "otherEmployerId": "0d2817d4-b396-4ef5-9833-6282933671fc",
     "workers": {
-      "A": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
-      "A_REVERSED": "d952a935-6586-4a77-8d61-09269f901203",
-      "B_DOC": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
-      "B_NODOC": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
-      "C_ZEROS": "53f78801-b8b8-4071-8991-23fcd563fb1e",
-      "D_SWAP": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
-      "D_SUBSET": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
-      "D_DIFFERENT": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
-      "EXACT": "607179bb-c935-4305-9228-d115b88d169f",
-      "OTHER_EMPLOYER": "c425c2d6-60f8-4b45-8425-b4097d1fe65a"
+      "A": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
+      "A_REVERSED": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
+      "B_DOC": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
+      "B_NODOC": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
+      "C_ZEROS": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
+      "D_SWAP": "882def3d-4141-4f4e-be7c-f5a879317a2f",
+      "D_SUBSET": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
+      "D_DIFFERENT": "b96ce860-2dea-41a9-beb3-7160a980a230",
+      "EXACT": "7ecdc1df-e8a7-44c3-a45d-2ce1cf71468a",
+      "OTHER_EMPLOYER": "5de7ce5e-f61f-4e0c-94e7-01aff4270474"
     },
-    "staffUserId": "7a84bd88-b3eb-4844-ba4f-3e2514286177",
-    "employerUserId": "7deb3170-6d98-4dc0-b3f0-d10c255d467c",
+    "staffUserId": "e5827dd6-9ab4-45db-bf27-51c53a0cf475",
+    "employerUserId": "64d89a56-c768-4e3b-9e00-b651653f2181",
     "accountId": "60d56ecb-cef8-4246-89ec-1a78e0c09ed6"
   },
   "steps": [
-    "Seeded employer fe489aff-83f2-4be8-bb0d-7c1552dc058f",
+    "Seeded employer 7168f261-4e6c-4b8a-807b-68d8090acb03",
     "Upload mode set to stop_and_resolve; waiting 32s for the settings cache",
-    "Employer created upload ef005006-8c05-49da-96b0-d2f13fc2895a",
+    "Employer created upload f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
     "Validate: {\"valid\":12,\"invalid\":0}",
     "Verify Workers ran; employer and staff views captured",
     "Staff: B with a document -> 200",
@@ -39,6 +39,8 @@
     "Staff resolved stopped row 10 (Strong match at another employer) as create_new -> 200",
     "Processed",
     "Staff review row 0 (Scenario A) confirm-ssn keep_actual -> 200",
+    "Staff review row 1 (Scenario A reversed) confirm-ssn use_reported -> 200",
+    "Staff review row 3 (Scenario B without a document) confirm-ssn keep_actual -> 200",
     "Upload mode restored to unset"
   ],
   "totals": {
@@ -184,16 +186,16 @@
       ]
     }
   },
-  "wizardId": "ef005006-8c05-49da-96b0-d2f13fc2895a",
+  "wizardId": "f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
   "validationResults": {
     "errors": [],
     "totalRows": 12,
     "validRows": 12,
-    "completedAt": "2026-12-05T00:06:59.650Z",
+    "completedAt": "2026-12-05T05:28:59.941Z",
     "diagnostics": {
       "lookupMs": 0,
-      "loadParseMapMs": 6,
-      "rowValidationMs": 3
+      "loadParseMapMs": 7,
+      "rowValidationMs": 5
     },
     "invalidRows": 0,
     "ssnWarnings": [
@@ -232,7 +234,7 @@
     "scan": {
       "mode": "stop_and_resolve",
       "checkedRows": 12,
-      "completedAt": "2026-12-05T00:07:00.804Z",
+      "completedAt": "2026-12-05T05:29:01.082Z",
       "workMonth": "Nov 2026"
     },
     "modeChanged": false,
@@ -285,13 +287,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+          "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
           "name": "Mitchell McTester",
           "ssnLast4": "1112"
         },
         "workers": [
           {
-            "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+            "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
             "name": "Mitchell McTester",
             "ssnLast4": "1112"
           }
@@ -341,13 +343,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+          "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
           "name": "Rita Reversal",
           "ssnLast4": "2224"
         },
         "workers": [
           {
-            "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+            "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
             "name": "Rita Reversal",
             "ssnLast4": "2224"
           }
@@ -398,7 +400,7 @@
         "target": null,
         "workers": [
           {
-            "workerId": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+            "workerId": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
             "name": "Bonnie Changed",
             "ssnLast4": "3331"
           }
@@ -448,7 +450,7 @@
         "target": null,
         "workers": [
           {
-            "workerId": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+            "workerId": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
             "name": "Bernard Nodoc",
             "ssnLast4": "5552"
           }
@@ -540,13 +542,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+          "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
           "name": "Zelda Zeros",
           "ssnLast4": "7771"
         },
         "workers": [
           {
-            "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+            "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
             "name": "Zelda Zeros",
             "ssnLast4": "7771"
           }
@@ -633,13 +635,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+          "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
           "name": "Michael Alvarez",
           "ssnLast4": "8881"
         },
         "workers": [
           {
-            "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+            "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
             "name": "Michael Alvarez",
             "ssnLast4": "8881"
           }
@@ -678,13 +680,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+          "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
           "name": "Maricruz Hernandez Murillo",
           "ssnLast4": "9991"
         },
         "workers": [
           {
-            "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+            "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
             "name": "Maricruz Hernandez Murillo",
             "ssnLast4": "9991"
           }
@@ -729,13 +731,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+          "workerId": "b96ce860-2dea-41a9-beb3-7160a980a230",
           "name": "Dana Different",
           "ssnLast4": "1111"
         },
         "workers": [
           {
-            "workerId": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+            "workerId": "b96ce860-2dea-41a9-beb3-7160a980a230",
             "name": "Dana Different",
             "ssnLast4": "1111"
           }
@@ -811,7 +813,7 @@
     "scan": {
       "mode": "stop_and_resolve",
       "checkedRows": 12,
-      "completedAt": "2026-12-05T00:07:00.804Z",
+      "completedAt": "2026-12-05T05:29:01.082Z",
       "workMonth": "Nov 2026"
     },
     "modeChanged": false,
@@ -864,7 +866,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+          "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
           "name": "Mitchell McTester",
           "siriusId": null,
           "birthDate": "1980-01-15",
@@ -872,7 +874,7 @@
         },
         "workers": [
           {
-            "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+            "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
             "name": "Mitchell McTester",
             "siriusId": null,
             "birthDate": "1980-01-15",
@@ -887,7 +889,7 @@
         ],
         "canUploadDocument": true,
         "decision": null,
-        "reviewItemId": "b3f55c2b-f7f1-4352-9a5e-1e187c8af5c4",
+        "reviewItemId": "a6515dc0-4f97-40d6-9007-d314aaa6c83c",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -926,7 +928,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+          "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
           "name": "Rita Reversal",
           "siriusId": null,
           "birthDate": "1982-03-03",
@@ -934,7 +936,7 @@
         },
         "workers": [
           {
-            "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+            "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
             "name": "Rita Reversal",
             "siriusId": null,
             "birthDate": "1982-03-03",
@@ -949,7 +951,7 @@
         ],
         "canUploadDocument": true,
         "decision": null,
-        "reviewItemId": "a91cc627-01b4-4597-bcd9-c371de1bbe00",
+        "reviewItemId": "35cc92ff-cc72-4453-98c1-99b9c246fbcc",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -989,7 +991,7 @@
         "target": null,
         "workers": [
           {
-            "workerId": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+            "workerId": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
             "name": "Bonnie Changed",
             "siriusId": null,
             "birthDate": "1979-05-05",
@@ -1004,7 +1006,7 @@
         ],
         "canUploadDocument": false,
         "decision": null,
-        "reviewItemId": "d529fc7c-bb75-4f48-a1da-1e9007561992",
+        "reviewItemId": "4a552f8f-a652-4d01-abcb-4e16eaa36ef6",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -1044,7 +1046,7 @@
         "target": null,
         "workers": [
           {
-            "workerId": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+            "workerId": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
             "name": "Bernard Nodoc",
             "siriusId": null,
             "birthDate": "1981-06-21",
@@ -1059,7 +1061,7 @@
         ],
         "canUploadDocument": false,
         "decision": null,
-        "reviewItemId": "1235ff1f-95b6-4162-bf82-c7a73c4aeb70",
+        "reviewItemId": "aba1d3fe-c11b-4537-9d4d-c0251976c053",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -1107,7 +1109,7 @@
         ],
         "canUploadDocument": false,
         "decision": null,
-        "reviewItemId": "5f65fa33-7e08-42d1-9170-5215d65ebd21",
+        "reviewItemId": "e30a1478-4186-4b68-80f0-84385a8b95c6",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -1145,7 +1147,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+          "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
           "name": "Zelda Zeros",
           "siriusId": null,
           "birthDate": "1990-07-07",
@@ -1153,7 +1155,7 @@
         },
         "workers": [
           {
-            "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+            "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
             "name": "Zelda Zeros",
             "siriusId": null,
             "birthDate": "1990-07-07",
@@ -1168,7 +1170,7 @@
         ],
         "canUploadDocument": true,
         "decision": null,
-        "reviewItemId": "151769ef-a00e-44a9-b184-0c7b6056bba3",
+        "reviewItemId": "46f0d8fc-912d-48dd-8c73-e14053ce2d86",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -1216,7 +1218,7 @@
         ],
         "canUploadDocument": false,
         "decision": null,
-        "reviewItemId": "4d6ab152-9029-44df-bcce-9e1537eed7e1",
+        "reviewItemId": "f5d92d89-f50d-4a6a-a667-013b9a03fcf6",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -1249,7 +1251,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+          "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
           "name": "Michael Alvarez",
           "siriusId": null,
           "birthDate": "1975-08-08",
@@ -1257,7 +1259,7 @@
         },
         "workers": [
           {
-            "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+            "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
             "name": "Michael Alvarez",
             "siriusId": null,
             "birthDate": "1975-08-08",
@@ -1302,7 +1304,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+          "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
           "name": "Maricruz Hernandez Murillo",
           "siriusId": null,
           "birthDate": "1985-09-09",
@@ -1310,7 +1312,7 @@
         },
         "workers": [
           {
-            "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+            "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
             "name": "Maricruz Hernandez Murillo",
             "siriusId": null,
             "birthDate": "1985-09-09",
@@ -1361,7 +1363,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+          "workerId": "b96ce860-2dea-41a9-beb3-7160a980a230",
           "name": "Dana Different",
           "siriusId": null,
           "birthDate": "1970-01-01",
@@ -1369,7 +1371,7 @@
         },
         "workers": [
           {
-            "workerId": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+            "workerId": "b96ce860-2dea-41a9-beb3-7160a980a230",
             "name": "Dana Different",
             "siriusId": null,
             "birthDate": "1970-01-01",
@@ -1384,7 +1386,7 @@
         ],
         "canUploadDocument": true,
         "decision": null,
-        "reviewItemId": "d8a9919d-755a-47f7-9d4a-27daaf7ef3c3",
+        "reviewItemId": "c5b4940c-38b0-4a9d-8b0d-6292cb1290f7",
         "reviewStatus": "open",
         "employerWaiting": true
       },
@@ -1424,7 +1426,7 @@
         "target": null,
         "workers": [
           {
-            "workerId": "c425c2d6-60f8-4b45-8425-b4097d1fe65a",
+            "workerId": "5de7ce5e-f61f-4e0c-94e7-01aff4270474",
             "name": "Oscar Otherplace",
             "siriusId": null,
             "birthDate": "1988-02-02",
@@ -1439,7 +1441,7 @@
         ],
         "canUploadDocument": false,
         "decision": null,
-        "reviewItemId": "ee57b515-09ee-407a-9f86-e83ddd1d3612",
+        "reviewItemId": "1c43c1aa-f26f-4dd6-b976-16eb5f7a0616",
         "reviewStatus": "open",
         "employerWaiting": true
       }
@@ -1518,7 +1520,7 @@
     "scan": {
       "mode": "stop_and_resolve",
       "checkedRows": 12,
-      "completedAt": "2026-12-05T00:07:00.804Z",
+      "completedAt": "2026-12-05T05:29:01.082Z",
       "workMonth": "Nov 2026"
     },
     "modeChanged": false,
@@ -1572,13 +1574,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+          "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
           "name": "Mitchell McTester",
           "ssnLast4": "1112"
         },
         "workers": [
           {
-            "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+            "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
             "name": "Mitchell McTester",
             "ssnLast4": "1112"
           }
@@ -1628,13 +1630,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+          "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
           "name": "Rita Reversal",
           "ssnLast4": "2224"
         },
         "workers": [
           {
-            "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+            "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
             "name": "Rita Reversal",
             "ssnLast4": "2224"
           }
@@ -1672,7 +1674,7 @@
           "hours": "100 hours for Nov 2026 go to Bonnie Changed",
           "benefits": "Counts toward Bonnie Changed's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund.",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -1680,13 +1682,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+          "workerId": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
           "name": "Bonnie Changed",
           "ssnLast4": "3331"
         },
         "workers": [
           {
-            "workerId": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+            "workerId": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
             "name": "Bonnie Changed",
             "ssnLast4": "3331"
           }
@@ -1697,7 +1699,7 @@
         "decision": {
           "kind": "ssn_changed",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:01.911Z"
+          "decidedAt": "2026-12-05T05:29:02.171Z"
         }
       },
       {
@@ -1723,7 +1725,7 @@
           "hours": "100 hours for Nov 2026 go to Bernard Nodoc",
           "benefits": "Counts toward Bernard Nodoc's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund. Opens a Worker Identity Review item: Which SSN is right?",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -1731,13 +1733,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+          "workerId": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
           "name": "Bernard Nodoc",
           "ssnLast4": "5552"
         },
         "workers": [
           {
-            "workerId": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+            "workerId": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
             "name": "Bernard Nodoc",
             "ssnLast4": "5552"
           }
@@ -1748,7 +1750,7 @@
         "decision": {
           "kind": "ssn_changed",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:01.998Z"
+          "decidedAt": "2026-12-05T05:29:02.241Z"
         }
       },
       {
@@ -1829,13 +1831,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+          "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
           "name": "Zelda Zeros",
           "ssnLast4": "7771"
         },
         "workers": [
           {
-            "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+            "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
             "name": "Zelda Zeros",
             "ssnLast4": "7771"
           }
@@ -1922,13 +1924,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+          "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
           "name": "Michael Alvarez",
           "ssnLast4": "8881"
         },
         "workers": [
           {
-            "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+            "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
             "name": "Michael Alvarez",
             "ssnLast4": "8881"
           }
@@ -1967,13 +1969,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+          "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
           "name": "Maricruz Hernandez Murillo",
           "ssnLast4": "9991"
         },
         "workers": [
           {
-            "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+            "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
             "name": "Maricruz Hernandez Murillo",
             "ssnLast4": "9991"
           }
@@ -2018,13 +2020,13 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+          "workerId": "b96ce860-2dea-41a9-beb3-7160a980a230",
           "name": "Dana Different",
           "ssnLast4": "1111"
         },
         "workers": [
           {
-            "workerId": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+            "workerId": "b96ce860-2dea-41a9-beb3-7160a980a230",
             "name": "Dana Different",
             "ssnLast4": "1111"
           }
@@ -2121,7 +2123,7 @@
     "scan": {
       "mode": "stop_and_resolve",
       "checkedRows": 12,
-      "completedAt": "2026-12-05T00:07:00.804Z",
+      "completedAt": "2026-12-05T05:29:01.082Z",
       "workMonth": "Nov 2026"
     },
     "modeChanged": false,
@@ -2172,7 +2174,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+          "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
           "name": "Mitchell McTester",
           "siriusId": null,
           "birthDate": "1980-01-15",
@@ -2180,7 +2182,7 @@
         },
         "workers": [
           {
-            "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+            "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
             "name": "Mitchell McTester",
             "siriusId": null,
             "birthDate": "1980-01-15",
@@ -2198,9 +2200,9 @@
         "decision": {
           "kind": "attach",
           "byStaff": false,
-          "decidedAt": "2026-12-05T00:07:02.139Z"
+          "decidedAt": "2026-12-05T05:29:02.360Z"
         },
-        "reviewItemId": "b3f55c2b-f7f1-4352-9a5e-1e187c8af5c4",
+        "reviewItemId": "a6515dc0-4f97-40d6-9007-d314aaa6c83c",
         "reviewStatus": "open",
         "employerWaiting": false
       },
@@ -2228,7 +2230,7 @@
           "hours": "100 hours for Nov 2026 go to Rita Reversal",
           "benefits": "Counts toward Rita Reversal's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund. Opens a Worker Identity Review item: Which SSN is right?",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2236,7 +2238,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+          "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
           "name": "Rita Reversal",
           "siriusId": null,
           "birthDate": "1982-03-03",
@@ -2244,7 +2246,7 @@
         },
         "workers": [
           {
-            "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+            "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
             "name": "Rita Reversal",
             "siriusId": null,
             "birthDate": "1982-03-03",
@@ -2262,9 +2264,9 @@
         "decision": {
           "kind": "attach",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:02.276Z"
+          "decidedAt": "2026-12-05T05:29:02.481Z"
         },
-        "reviewItemId": "a91cc627-01b4-4597-bcd9-c371de1bbe00",
+        "reviewItemId": "35cc92ff-cc72-4453-98c1-99b9c246fbcc",
         "reviewStatus": "confirmed",
         "employerWaiting": false
       },
@@ -2291,7 +2293,7 @@
           "hours": "100 hours for Nov 2026 go to Bonnie Changed",
           "benefits": "Counts toward Bonnie Changed's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund.",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2299,7 +2301,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+          "workerId": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
           "name": "Bonnie Changed",
           "siriusId": null,
           "birthDate": "1979-05-05",
@@ -2307,7 +2309,7 @@
         },
         "workers": [
           {
-            "workerId": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+            "workerId": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
             "name": "Bonnie Changed",
             "siriusId": null,
             "birthDate": "1979-05-05",
@@ -2325,9 +2327,9 @@
         "decision": {
           "kind": "ssn_changed",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:01.911Z"
+          "decidedAt": "2026-12-05T05:29:02.171Z"
         },
-        "reviewItemId": "d529fc7c-bb75-4f48-a1da-1e9007561992",
+        "reviewItemId": "4a552f8f-a652-4d01-abcb-4e16eaa36ef6",
         "reviewStatus": "changed",
         "employerWaiting": false
       },
@@ -2354,7 +2356,7 @@
           "hours": "100 hours for Nov 2026 go to Bernard Nodoc",
           "benefits": "Counts toward Bernard Nodoc's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund. Opens a Worker Identity Review item: Which SSN is right?",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2362,7 +2364,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+          "workerId": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
           "name": "Bernard Nodoc",
           "siriusId": null,
           "birthDate": "1981-06-21",
@@ -2370,7 +2372,7 @@
         },
         "workers": [
           {
-            "workerId": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+            "workerId": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
             "name": "Bernard Nodoc",
             "siriusId": null,
             "birthDate": "1981-06-21",
@@ -2388,9 +2390,9 @@
         "decision": {
           "kind": "ssn_changed",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:01.998Z"
+          "decidedAt": "2026-12-05T05:29:02.241Z"
         },
-        "reviewItemId": "1235ff1f-95b6-4162-bf82-c7a73c4aeb70",
+        "reviewItemId": "aba1d3fe-c11b-4537-9d4d-c0251976c053",
         "reviewStatus": "changed",
         "employerWaiting": false
       },
@@ -2417,7 +2419,7 @@
           "hours": "100 hours for Nov 2026 go to a new worker",
           "benefits": "Counts toward the new worker's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund.",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2437,9 +2439,9 @@
         "decision": {
           "kind": "create",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:02.337Z"
+          "decidedAt": "2026-12-05T05:29:02.520Z"
         },
-        "reviewItemId": "5f65fa33-7e08-42d1-9170-5215d65ebd21",
+        "reviewItemId": "e30a1478-4186-4b68-80f0-84385a8b95c6",
         "reviewStatus": "changed",
         "employerWaiting": false
       },
@@ -2466,7 +2468,7 @@
           "hours": "100 hours for Nov 2026 go to Zelda Zeros",
           "benefits": "Counts toward Zelda Zeros's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund.",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2474,7 +2476,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+          "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
           "name": "Zelda Zeros",
           "siriusId": null,
           "birthDate": "1990-07-07",
@@ -2482,7 +2484,7 @@
         },
         "workers": [
           {
-            "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+            "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
             "name": "Zelda Zeros",
             "siriusId": null,
             "birthDate": "1990-07-07",
@@ -2500,9 +2502,9 @@
         "decision": {
           "kind": "attach",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:02.394Z"
+          "decidedAt": "2026-12-05T05:29:02.567Z"
         },
-        "reviewItemId": "151769ef-a00e-44a9-b184-0c7b6056bba3",
+        "reviewItemId": "46f0d8fc-912d-48dd-8c73-e14053ce2d86",
         "reviewStatus": "confirmed",
         "employerWaiting": false
       },
@@ -2529,7 +2531,7 @@
           "hours": "100 hours for Nov 2026 go to a new worker",
           "benefits": "Counts toward the new worker's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund.",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2549,9 +2551,9 @@
         "decision": {
           "kind": "create",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:02.447Z"
+          "decidedAt": "2026-12-05T05:29:02.604Z"
         },
-        "reviewItemId": "4d6ab152-9029-44df-bcce-9e1537eed7e1",
+        "reviewItemId": "f5d92d89-f50d-4a6a-a667-013b9a03fcf6",
         "reviewStatus": "changed",
         "employerWaiting": false
       },
@@ -2584,7 +2586,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+          "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
           "name": "Michael Alvarez",
           "siriusId": null,
           "birthDate": "1975-08-08",
@@ -2592,7 +2594,7 @@
         },
         "workers": [
           {
-            "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+            "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
             "name": "Michael Alvarez",
             "siriusId": null,
             "birthDate": "1975-08-08",
@@ -2637,7 +2639,7 @@
         },
         "employerNote": null,
         "target": {
-          "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+          "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
           "name": "Maricruz Hernandez Murillo",
           "siriusId": null,
           "birthDate": "1985-09-09",
@@ -2645,7 +2647,7 @@
         },
         "workers": [
           {
-            "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+            "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
             "name": "Maricruz Hernandez Murillo",
             "siriusId": null,
             "birthDate": "1985-09-09",
@@ -2683,7 +2685,7 @@
           "hours": "100 hours for Nov 2026 go to a new worker",
           "benefits": "Counts toward the new worker's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund.",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2693,7 +2695,7 @@
         "target": null,
         "workers": [
           {
-            "workerId": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+            "workerId": "b96ce860-2dea-41a9-beb3-7160a980a230",
             "name": "Dana Different",
             "siriusId": null,
             "birthDate": "1970-01-01",
@@ -2711,9 +2713,9 @@
         "decision": {
           "kind": "create",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:02.499Z"
+          "decidedAt": "2026-12-05T05:29:02.643Z"
         },
-        "reviewItemId": "d8a9919d-755a-47f7-9d4a-27daaf7ef3c3",
+        "reviewItemId": "c5b4940c-38b0-4a9d-8b0d-6292cb1290f7",
         "reviewStatus": "changed",
         "employerWaiting": false
       },
@@ -2739,7 +2741,7 @@
           "hours": "100 hours for Nov 2026 go to a new worker",
           "benefits": "Counts toward the new worker's eligibility for Feb 2027",
           "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
-          "followUp": "Fund review item stays open; the employer is no longer waiting.",
+          "followUp": "Resolved by the fund.",
           "stop": null,
           "hoursValue": 100,
           "billedValue": "600.00",
@@ -2749,7 +2751,7 @@
         "target": null,
         "workers": [
           {
-            "workerId": "c425c2d6-60f8-4b45-8425-b4097d1fe65a",
+            "workerId": "5de7ce5e-f61f-4e0c-94e7-01aff4270474",
             "name": "Oscar Otherplace",
             "siriusId": null,
             "birthDate": "1988-02-02",
@@ -2767,9 +2769,9 @@
         "decision": {
           "kind": "create",
           "byStaff": true,
-          "decidedAt": "2026-12-05T00:07:02.549Z"
+          "decidedAt": "2026-12-05T05:29:02.687Z"
         },
-        "reviewItemId": "ee57b515-09ee-407a-9f86-e83ddd1d3612",
+        "reviewItemId": "1c43c1aa-f26f-4dd6-b976-16eb5f7a0616",
         "reviewStatus": "changed",
         "employerWaiting": false
       }
@@ -2795,7 +2797,7 @@
             "Scenario A: posted to the existing worker (flagged for fund review)"
           ],
           "rowIndex": 0,
-          "workerId": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+          "workerId": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-1113",
@@ -2811,10 +2813,10 @@
         {
           "name": "Rita Reversal",
           "notes": [
-            "Scenario A: posted to the existing worker"
+            "Scenario A: posted to the existing worker (flagged for fund review)"
           ],
           "rowIndex": 1,
-          "workerId": "d952a935-6586-4a77-8d61-09269f901203",
+          "workerId": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-2223",
@@ -2833,7 +2835,7 @@
             "Scenario B: posted to the existing worker"
           ],
           "rowIndex": 2,
-          "workerId": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+          "workerId": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-4441",
@@ -2849,10 +2851,10 @@
         {
           "name": "Bernard Nodoc",
           "notes": [
-            "Scenario B: posted to the existing worker"
+            "Scenario B: posted to the existing worker (flagged for fund review)"
           ],
           "rowIndex": 3,
-          "workerId": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+          "workerId": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-6662",
@@ -2891,7 +2893,7 @@
             "Scenario C: posted to the existing worker"
           ],
           "rowIndex": 5,
-          "workerId": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+          "workerId": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-0000",
@@ -2930,7 +2932,7 @@
             "Scenario D: posted to the existing worker"
           ],
           "rowIndex": 7,
-          "workerId": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+          "workerId": "882def3d-4141-4f4e-be7c-f5a879317a2f",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-8881",
@@ -2949,7 +2951,7 @@
             "Scenario D: posted to the existing worker"
           ],
           "rowIndex": 8,
-          "workerId": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+          "workerId": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-9991",
@@ -3006,7 +3008,7 @@
           "name": "Edna Exact",
           "notes": [],
           "rowIndex": 11,
-          "workerId": "607179bb-c935-4305-9228-d115b88d169f",
+          "workerId": "7ecdc1df-e8a7-44c3-a45d-2ce1cf71468a",
           "fmlaHours": 0,
           "fmlaSplit": false,
           "ssnMasked": "***-**-4441",
@@ -3020,14 +3022,14 @@
           "withholdingAmount": null
         }
       ],
-      "completedAt": "2026-12-05T00:07:02.786Z",
+      "completedAt": "2026-12-05T05:29:02.887Z",
       "withholdingMapped": false
     },
     "correctionExists": false
   },
   "workersAfterProcess": [
     {
-      "id": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+      "id": "882def3d-4141-4f4e-be7c-f5a879317a2f",
       "given": "Michael",
       "family": "Alvarez",
       "dob": "1975-08-08",
@@ -3054,7 +3056,7 @@
       ]
     },
     {
-      "id": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+      "id": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
       "given": "Bonnie",
       "family": "Changed",
       "dob": "1979-05-05",
@@ -3080,7 +3082,7 @@
       ]
     },
     {
-      "id": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+      "id": "b96ce860-2dea-41a9-beb3-7160a980a230",
       "given": "Dana",
       "family": "Different",
       "dob": "1970-01-01",
@@ -3096,7 +3098,7 @@
       ]
     },
     {
-      "id": "607179bb-c935-4305-9228-d115b88d169f",
+      "id": "7ecdc1df-e8a7-44c3-a45d-2ce1cf71468a",
       "given": "Edna",
       "family": "Exact",
       "dob": "1983-04-04",
@@ -3117,7 +3119,7 @@
       ]
     },
     {
-      "id": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+      "id": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
       "given": "Maricruz",
       "family": "Hernandez murillo",
       "dob": "1985-09-09",
@@ -3144,7 +3146,7 @@
       ]
     },
     {
-      "id": "45c11f86-95be-4955-aca6-d69e8d0c6c6d",
+      "id": "f69cc054-458e-4b34-beec-68617d39302d",
       "given": "Isabel",
       "family": "Itin",
       "dob": "1992-12-12",
@@ -3165,7 +3167,7 @@
       ]
     },
     {
-      "id": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+      "id": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
       "given": "Mitchell",
       "family": "Mctester",
       "dob": "1980-01-15",
@@ -3191,7 +3193,7 @@
       ]
     },
     {
-      "id": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+      "id": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
       "given": "Bernard",
       "family": "Nodoc",
       "dob": "1981-06-21",
@@ -3217,7 +3219,7 @@
       ]
     },
     {
-      "id": "d5fc4980-9a2d-4f71-b9b7-81d7b33e27d6",
+      "id": "25e12119-85da-4884-8d09-ae2b5c11fe7e",
       "given": "Nolan",
       "family": "Nomatch",
       "dob": "1993-03-13",
@@ -3238,7 +3240,7 @@
       ]
     },
     {
-      "id": "a7e88b9d-40b1-4f20-909b-1b519db57663",
+      "id": "1c894872-0305-4eff-8e28-5a44cfeffd77",
       "given": "Pat",
       "family": "Other",
       "dob": "1995-06-06",
@@ -3254,7 +3256,7 @@
       ]
     },
     {
-      "id": "c425c2d6-60f8-4b45-8425-b4097d1fe65a",
+      "id": "5de7ce5e-f61f-4e0c-94e7-01aff4270474",
       "given": "Oscar",
       "family": "Otherplace",
       "dob": "1988-02-02",
@@ -3270,7 +3272,7 @@
       ]
     },
     {
-      "id": "a9749438-03a4-470e-87d2-aba2d1790f18",
+      "id": "ceea61ab-73e5-4948-abc0-e0581c4afccb",
       "given": "Oscar",
       "family": "Otherplace",
       "dob": "1988-02-02",
@@ -3286,7 +3288,7 @@
       ]
     },
     {
-      "id": "d952a935-6586-4a77-8d61-09269f901203",
+      "id": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
       "given": "Rita",
       "family": "Reversal",
       "dob": "1982-03-03",
@@ -3312,7 +3314,7 @@
       ]
     },
     {
-      "id": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+      "id": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
       "given": "Zelda",
       "family": "Zeros",
       "dob": "1990-07-07",
@@ -3336,13 +3338,13 @@
   "reviewItemsAfterProcess": [
     {
       "case": "Scenario A",
-      "id": "b3f55c2b-f7f1-4352-9a5e-1e187c8af5c4",
+      "id": "a6515dc0-4f97-40d6-9007-d314aaa6c83c",
       "scenario": "A",
       "scenarioLabel": "Scenario A: apparent SSN keying error",
-      "reason": null,
-      "employerId": "fe489aff-83f2-4be8-bb0d-7c1552dc058f",
+      "reason": "Which SSN is right?",
+      "employerId": "7168f261-4e6c-4b8a-807b-68d8090acb03",
       "employerName": "DUP WALKTHROUGH EMPLOYER",
-      "wizardId": "ef005006-8c05-49da-96b0-d2f13fc2895a",
+      "wizardId": "f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
       "rowIndex": 0,
       "uploadMonth": "2026-11",
       "uploaded": {
@@ -3353,14 +3355,14 @@
         "dateOfBirth": "1/15/80"
       },
       "worker": {
-        "id": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+        "id": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
         "name": "Mitchell McTester",
         "siriusId": null,
         "ssnLast4": "1112",
         "birthDate": "1980-01-15"
       },
       "employerWaiting": false,
-      "createdAt": "2026-12-05T00:07:00.804Z",
+      "createdAt": "2026-12-05T05:29:01.082Z",
       "daysOpen": 0,
       "status": "open",
       "resolvedAt": null,
@@ -3370,15 +3372,147 @@
       "decisionLabel": null,
       "heldRow": false,
       "upload": {
-        "wizardId": "ef005006-8c05-49da-96b0-d2f13fc2895a",
+        "wizardId": "f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
         "type": "bao_monthly_hours",
         "status": "completed",
-        "href": "/wizards/ef005006-8c05-49da-96b0-d2f13fc2895a"
+        "href": "/wizards/f95ce0be-8d70-4cbb-aff4-d813ca4ce545"
       },
       "reportedSsns": [
         {
-          "id": "8c29628c-174d-48f9-bc73-c817506683df",
+          "id": "39809492-2087-4f8b-a735-3f671ee5e381",
           "last4": "1113",
+          "matchesUpload": true
+        }
+      ],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": true,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm-ssn keep_actual",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Scenario A reversed",
+      "id": "ac97046d-1438-498d-9455-04df7aa240bc",
+      "scenario": "A",
+      "scenarioLabel": "Scenario A: apparent SSN keying error",
+      "reason": "Which SSN is right?",
+      "employerId": "7168f261-4e6c-4b8a-807b-68d8090acb03",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
+      "rowIndex": 1,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Rita Reversal",
+        "given": "Rita",
+        "family": "Reversal",
+        "ssnLast4": "2223",
+        "dateOfBirth": "3/3/82"
+      },
+      "worker": {
+        "id": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
+        "name": "Rita Reversal",
+        "siriusId": null,
+        "ssnLast4": "2224",
+        "birthDate": "1982-03-03"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T05:29:04.082Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/f95ce0be-8d70-4cbb-aff4-d813ca4ce545"
+      },
+      "reportedSsns": [
+        {
+          "id": "8c37324f-b127-46b7-b1ca-e80475475977",
+          "last4": "2223",
+          "matchesUpload": true
+        }
+      ],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": true,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm-ssn use_reported",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Scenario B without a document",
+      "id": "2366b0ea-6a29-4f42-85c4-116a9ffeb84a",
+      "scenario": "B",
+      "scenarioLabel": "Scenario B: genuinely changed SSN",
+      "reason": "Which SSN is right?",
+      "employerId": "7168f261-4e6c-4b8a-807b-68d8090acb03",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
+      "rowIndex": 3,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Bernard Nodoc",
+        "given": "Bernard",
+        "family": "Nodoc",
+        "ssnLast4": "6662",
+        "dateOfBirth": "6/21/81"
+      },
+      "worker": {
+        "id": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
+        "name": "Bernard Nodoc",
+        "siriusId": null,
+        "ssnLast4": "5552",
+        "birthDate": "1981-06-21"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T05:29:04.242Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "f95ce0be-8d70-4cbb-aff4-d813ca4ce545",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/f95ce0be-8d70-4cbb-aff4-d813ca4ce545"
+      },
+      "reportedSsns": [
+        {
+          "id": "e0d8beac-30e6-408c-9092-6d37b3c8e2c7",
+          "last4": "6662",
           "matchesUpload": true
         }
       ],
@@ -3403,7 +3537,7 @@
   ],
   "workersAfterReview": [
     {
-      "id": "22784ff9-f3f6-47d2-9f4f-8e05c2250a01",
+      "id": "882def3d-4141-4f4e-be7c-f5a879317a2f",
       "given": "Michael",
       "family": "Alvarez",
       "dob": "1975-08-08",
@@ -3430,7 +3564,7 @@
       ]
     },
     {
-      "id": "d7618328-fda5-4eb3-907e-0b3f747a59dc",
+      "id": "ca34cd3e-014f-4073-a9f1-68c5c40ba003",
       "given": "Bonnie",
       "family": "Changed",
       "dob": "1979-05-05",
@@ -3456,7 +3590,7 @@
       ]
     },
     {
-      "id": "4b08f23e-70a8-453a-8a62-5e90094a59a9",
+      "id": "b96ce860-2dea-41a9-beb3-7160a980a230",
       "given": "Dana",
       "family": "Different",
       "dob": "1970-01-01",
@@ -3472,7 +3606,7 @@
       ]
     },
     {
-      "id": "607179bb-c935-4305-9228-d115b88d169f",
+      "id": "7ecdc1df-e8a7-44c3-a45d-2ce1cf71468a",
       "given": "Edna",
       "family": "Exact",
       "dob": "1983-04-04",
@@ -3493,7 +3627,7 @@
       ]
     },
     {
-      "id": "ced46fc2-6bef-49d4-a6e5-c85b1334b08a",
+      "id": "0ad14b12-f84a-46d0-871c-e29866f07fc9",
       "given": "Maricruz",
       "family": "Hernandez murillo",
       "dob": "1985-09-09",
@@ -3520,7 +3654,7 @@
       ]
     },
     {
-      "id": "45c11f86-95be-4955-aca6-d69e8d0c6c6d",
+      "id": "f69cc054-458e-4b34-beec-68617d39302d",
       "given": "Isabel",
       "family": "Itin",
       "dob": "1992-12-12",
@@ -3541,7 +3675,7 @@
       ]
     },
     {
-      "id": "6c213cb8-831a-48d0-85d3-9d97dd86dd2c",
+      "id": "3b254dd9-dedd-4415-ac15-ebb3c8a52eb5",
       "given": "Mitchell",
       "family": "Mctester",
       "dob": "1980-01-15",
@@ -3567,14 +3701,14 @@
       ]
     },
     {
-      "id": "f1a1be03-0d45-4727-8994-7442fc2ca35a",
+      "id": "06944fc1-aa47-4835-a4ac-cdbfc53ac94e",
       "given": "Bernard",
       "family": "Nodoc",
       "dob": "1981-06-21",
       "ssn": "199155552",
       "ids": [
         {
-          "type": "system:ssn-reported-unconfirmed",
+          "type": "system:ssn-incorrectly-reported",
           "value": "199166662"
         }
       ],
@@ -3593,7 +3727,7 @@
       ]
     },
     {
-      "id": "d5fc4980-9a2d-4f71-b9b7-81d7b33e27d6",
+      "id": "25e12119-85da-4884-8d09-ae2b5c11fe7e",
       "given": "Nolan",
       "family": "Nomatch",
       "dob": "1993-03-13",
@@ -3614,7 +3748,7 @@
       ]
     },
     {
-      "id": "a7e88b9d-40b1-4f20-909b-1b519db57663",
+      "id": "1c894872-0305-4eff-8e28-5a44cfeffd77",
       "given": "Pat",
       "family": "Other",
       "dob": "1995-06-06",
@@ -3630,7 +3764,7 @@
       ]
     },
     {
-      "id": "c425c2d6-60f8-4b45-8425-b4097d1fe65a",
+      "id": "5de7ce5e-f61f-4e0c-94e7-01aff4270474",
       "given": "Oscar",
       "family": "Otherplace",
       "dob": "1988-02-02",
@@ -3646,7 +3780,7 @@
       ]
     },
     {
-      "id": "a9749438-03a4-470e-87d2-aba2d1790f18",
+      "id": "ceea61ab-73e5-4948-abc0-e0581c4afccb",
       "given": "Oscar",
       "family": "Otherplace",
       "dob": "1988-02-02",
@@ -3662,15 +3796,15 @@
       ]
     },
     {
-      "id": "d952a935-6586-4a77-8d61-09269f901203",
+      "id": "e1aaafff-7df2-47c7-a08f-fbd23b71e972",
       "given": "Rita",
       "family": "Reversal",
       "dob": "1982-03-03",
-      "ssn": "199112224",
+      "ssn": "199112223",
       "ids": [
         {
-          "type": "system:ssn-reported-unconfirmed",
-          "value": "199112223"
+          "type": "system:ssn-incorrectly-reported",
+          "value": "199112224"
         }
       ],
       "aliases": null,
@@ -3688,7 +3822,7 @@
       ]
     },
     {
-      "id": "53f78801-b8b8-4071-8991-23fcd563fb1e",
+      "id": "5b861411-204c-4c32-ba8f-a53c23a95fc8",
       "given": "Zelda",
       "family": "Zeros",
       "dob": "1990-07-07",
@@ -3715,7 +3849,7 @@
       "message": "No access to this worker",
       "error": "ACCESS_DENIED",
       "policy": "worker.view",
-      "entityId": "c425c2d6-60f8-4b45-8425-b4097d1fe65a"
+      "entityId": "5de7ce5e-f61f-4e0c-94e7-01aff4270474"
     }
   }
 }
