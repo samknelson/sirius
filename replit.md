@@ -212,6 +212,12 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     findings. The existing working-files gate verifies manifests; post-merge setup
     verifies actual committed report bytes automatically. Exclude this private
     archive from publishing, Docker and public file access, never from Git.
+-   **Recurring component audits:** keep the relocation/dependency report snapshots
+    in `docs/audits/components/`, as explicitly requested by the owner. Run
+    `npx tsx scripts/tools/audit-components.ts` to add a new dated snapshot, not
+    overwrite an earlier one. Commit the actual tables, JSON evidence and manifests;
+    an asset attachment alone is not retention. This is maintained audit history,
+    not disposable scratch or generated build output.
 -   **Technical/privacy exceptions are explicit.** Never commit credentials,
     session cookies, signed links or private-record dumps. Keep dependencies,
     repository internals and disposable compiler/build caches out of Git; use

@@ -22,4 +22,26 @@ was detected. This is a structural source audit, not proof that every candidate
 is a hard dependency or that component deletion/startup has been tested.
 Core code ownership is explicitly approximate; see each report's method.
 
+## Latest report
+
+<!-- latest -->
+The latest saved run is listed below.
+<!-- /latest -->
+
+## Verify the generator
+
+```sh
+node --import tsx docs/audits/components/verify-generator.mjs
+```
+
+This optional synthetic check exercises import aliases/barrels, storage access,
+classification and exclusions without booting the app or using a database.
+It is not an automatic application test suite.
+
 ## Saved runs
+
+Runs are listed oldest first. The initial run used a narrower core ownership
+map and included asset imports among unresolved imports; use the latest report
+for the current method and source snapshot.
+
+- [2026-12-05 — 8a40d6258264](2026-12-05-8a40d6258264/REPORT.md) · [HTML](2026-12-05-8a40d6258264/REPORT.html)

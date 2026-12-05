@@ -55,6 +55,7 @@ export function componentAudit(root: string, files: string[]) {
     !f.endsWith(".d.ts") && !ownTools.has(f) && existsSync(resolve(root, f)) &&
     (!f.endsWith(".json") || /^components\/[^/]+\/component\.json$/.test(f))));
   const edges: Edge[] = [], unresolvedImports: { file: string; line: number; specifier: string }[] = [];
+  const assetImports: { file: string; line: number; specifier: string }[] = [];
   const seen = new Set<string>();
   function add(from: string | null, to: string | undefined, kind: string, file: string, line: number, symbol: string) {
     if (!to || !definitions.has(to) || from === to || ownTools.has(file)) return;
@@ -67,6 +68,7 @@ export function componentAudit(root: string, files: string[]) {
   const converted = ts.convertCompilerOptionsFromJson(config.config.compilerOptions ?? {}, root);
   if (converted.errors.length) throw new Error("Cannot parse TypeScript compiler options for import resolution.");
   const options = converted.options;
+  options.pathsBasePath = root;
   const resolution = ts.createModuleResolutionCache(root, s => s, options);
   function target(file: string, specifier: string) {
     const result = ts.resolveModuleName(specifier, resolve(root, file), options, ts.sys, resolution).resolvedModule;
@@ -129,7 +131,18 @@ export function componentAudit(root: string, files: string[]) {
   for (const file of scanned) {
     const s = source(file), from = owner(file);
     const line = (node: ts.Node) => s.getLineAndCharacterOfPosition(node.getStart(s)).line + 1;
+    const namespaceBindings = new Map<string, string>();
+    for (const statement of s.statements) if (ts.isImportDeclaration(statement) &&
+      ts.isStringLiteral(statement.moduleSpecifier) && statement.importClause?.namedBindings &&
+      ts.isNamespaceImport(statement.importClause.namedBindings)) {
+      const resolved = target(file, statement.moduleSpecifier.text);
+      if (resolved) namespaceBindings.set(statement.importClause.namedBindings.name.text, resolved);
+    }
     const recordImport = (node: ts.Node, specifier: string, kind: string, names: string[]) => {
+      if (/\.(?:css|scss|sass|less|svg|png|jpe?g|webp|gif|woff2?|ttf)(?:\?.*)?$/.test(specifier)) {
+        assetImports.push({ file, line: line(node), specifier });
+        return;
+      }
       const resolved = target(file, specifier);
       if (!resolved) {
         if (/^\.|^@\//.test(specifier) || specifier.startsWith("@shared/")) unresolvedImports.push({ file, line: line(node), specifier });
@@ -159,6 +172,16 @@ export function componentAudit(root: string, files: string[]) {
         const base = node.expression.getText(s);
         if (/(?:^|\.)(?:storage|Storage)$/.test(base)) add(from, namespaces.get(node.name.text), "storage", file, line(node), node.getText(s));
       }
+      if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && namespaceBindings.has(node.expression.text)) {
+        for (const id of exportOwners(namespaceBindings.get(node.expression.text)!, node.name.text)) {
+          add(from, id, "namespace-import-via-barrel", file, line(node), node.getText(s));
+        }
+      }
+      if (ts.isQualifiedName(node) && ts.isIdentifier(node.left) && namespaceBindings.has(node.left.text)) {
+        for (const id of exportOwners(namespaceBindings.get(node.left.text)!, node.right.text)) {
+          add(from, id, "type-import-via-barrel", file, line(node), node.getText(s));
+        }
+      }
       if (ts.isElementAccessExpression(node) && node.argumentExpression && ts.isStringLiteral(node.argumentExpression)) {
         const base = node.expression.getText(s);
         if (/(?:^|\.)(?:storage|Storage)$/.test(base)) add(from, namespaces.get(node.argumentExpression.text), "storage", file, line(node), node.getText(s));
@@ -184,6 +207,7 @@ export function componentAudit(root: string, files: string[]) {
     const outgoing = edges.filter(e => e.from === id && active(e));
     const undeclared = sorted(outgoing.filter(e => !e.declared).map(e => e.to));
     const mentionOnly = undeclared.filter(to => outgoing.filter(e => e.to === to).every(e => e.kind === "id-mention"));
+    const toolsOnly = undeclared.filter(to => outgoing.filter(e => e.to === to).every(e => e.scope === "tool"));
     const status = !directory || (directory.coreRegistered && !owned.length) ? "Not moved"
       : directory.coreRegistered || inbound.length ? "Moved but still referenced in core" : "Fully moved out of core";
     const notes = [
@@ -191,14 +215,14 @@ export function componentAudit(root: string, files: string[]) {
       ...(directory?.coreRegistered ? ["Core-registered transition"] : []),
       ...(inbound.length ? [`Core references: ${inbound.filter(e => e.scope === "runtime").length} runtime, ${inbound.filter(e => e.scope === "tool").length} tools`] : []),
       ...(mentionOnly.length ? [`ID mentions only: ${mentionOnly.join(", ")}`] : []),
-      ...(!directory ? ["Core ownership is path/schema-based; unattributed shared-core references are retained separately"] : []),
+      ...(toolsOnly.length ? [`Tools only: ${toolsOnly.join(", ")}`] : []),
     ];
-    return { id, status, declared: sorted(definitions.get(id)!), undeclared, mentionOnly, notes,
+    return { id, status, declared: sorted(definitions.get(id)!), undeclared, mentionOnly, toolsOnly, notes,
       directory: directory?.directory ?? null, coreRegistered: directory?.coreRegistered ?? false,
       runtimeFilesInDirectory: owned.length, coreReferenceCount: inbound.length };
   });
   edges.sort((a, b) => compare(a.from ?? "", b.from ?? "") || compare(a.to, b.to) || compare(a.file, b.file) || a.line - b.line || compare(a.kind, b.kind));
-  return { rows, edges, unresolvedImports, namespaceConflicts: sorted(namespaceConflicts),
+  return { rows, edges, unresolvedImports, assetImports, namespaceConflicts: sorted(namespaceConflicts),
     coreOwnershipPrefixes: prefixes, storageNamespaces: Object.fromEntries(namespaces),
     sources: scanned.map(path => ({ path, sha256: hash(readFileSync(resolve(root, path))) })) };
 }
@@ -207,6 +231,7 @@ export async function main() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   const index = resolve(root, "docs/audits/components/README.md");
   if (!existsSync(index)) throw new Error("Retained audit entry point missing; restore docs/audits/components/README.md.");
+  if (!readFileSync(index, "utf8").includes("<!-- latest -->")) throw new Error("Audit index is missing its latest-report marker.");
   const revision = git(root, ["rev-parse", "HEAD"]);
   const files = git(root, ["ls-files", "--", "components", "server", "shared", "client/src", "scripts", "tests"]).split("\n");
   const audit = componentAudit(root, files);
@@ -219,14 +244,15 @@ export async function main() {
   mkdirSync(resolve(root, output), { recursive: true });
   const metadata = { date, revision, workingTreeChanges: git(root, ["diff", "--name-only", "HEAD"]).split("\n").filter(Boolean),
     filesScanned: audit.sources.length, components: audit.rows.length };
-  const intro = `# Component relocation and dependency audit\n\nDate: ${date}. Reviewed revision: \`${revision}\`.\n\n${audit.rows.length} components; ${audit.sources.length} source files scanned. Source-only structural audit, not enabled-state or removal/startup verification.\n\n`;
+  const intro = `# Component relocation and dependency audit\n\nDate: ${date}. Reviewed revision: \`${revision}\`.\n\n${audit.rows.length} components; ${audit.sources.length} source files scanned. Source-only structural audit, not enabled-state or removal/startup verification.\n\nWorking-tree changes at scan time: ${metadata.workingTreeChanges.length ? metadata.workingTreeChanges.join(", ") : "none"}.\n\n`;
   const rules = `## Reading the table\n\n- **Fully moved out of core:** a component directory with runtime source, no core registration and no observed non-generated core runtime/tool references.\n- **Moved but still referenced in core:** directory source exists, but core registration or core code references remain. A reference may be a legitimate guard/compatibility link, not a removal blocker.\n- **Not moved:** no directory, or only a transitional manifest without runtime implementation.\n- **Declared:** direct top-level \`dependsOnComponents\` only. Parents/transitive dependencies are not treated as direct declarations.\n- **Undeclared dependencies / references:** observed imports (including types/barrels), storage/table use, or exact component-ID literals absent from that direct list. **?** means only ID mentions were found: a review candidate, not proof of functional dependency. Other links also require checking runtime guards before changing declarations.\n- Runtime and tool code determine the table. Generated bridges, tests and historical migrations are retained in evidence but do not determine status/dependency cells. Comments/docs/scratch are not scanned. The audit generator excludes itself.\n- Unmoved core ownership uses declared schema paths and an explicit longest-prefix map. Shared core files with no defensible owner stay unattributed; the evidence retains their inbound references instead of inventing component dependencies.\n- Dynamic/computed imports/IDs, storage aliases/destructuring and non-literal SQL may escape detection. See JSON evidence for unresolved imports and namespace ambiguities. A blank cell is “none detected,” not a proof of independence.\n\n`;
   const headers = ["Component", "Status", "Declared dependencies", "Undeclared dependencies / references", "Notes"];
   const cells = audit.rows.map(r => [r.id, r.status, r.declared.join(", ") || "—",
     r.undeclared.map(id => id + (r.mentionOnly.includes(id) ? " ?" : "")).join(", ") || "—", r.notes.join("; ")]);
   const markdown = intro + rules + `## Components\n\n| ${headers.join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n` +
     cells.map(row => `| ${row.map(v => v.replaceAll("|", "\\|").replaceAll("\n", " ")).join(" | ")} |`).join("\n") +
-    "\n\n## Reproduce and inspect\n\nRun `npx tsx scripts/tools/audit-components.ts` from the repository. Every run saves a new snapshot; no prior audit is overwritten. `report.json` contains the same rows, and `evidence.json` contains file/line/type for every observation plus ownership rules, exclusions and source hashes. Commit the actual snapshot files after reviewing them; HTML/Library metadata alone is not retention.\n";
+    `\n\n## Coverage limits\n\nUnresolved code imports: ${audit.unresolvedImports.length} (${audit.unresolvedImports.filter(i => i.file.startsWith("components/") && !i.file.includes("/scripts/") && !i.file.includes("/tests/")).length} in component runtime source). Asset imports classified separately: ${audit.assetImports.length}. Ambiguous storage namespaces omitted: ${audit.namespaceConflicts.length}. All locations are retained in evidence; unresolved paths are not silently treated as independent.\n` +
+    "\n## Reproduce and inspect\n\nRun `npx tsx scripts/tools/audit-components.ts` from the repository. Every run saves a new snapshot; no prior audit is overwritten. `report.json` contains the same rows, and `evidence.json` contains file/line/type for every observation plus ownership rules, exclusions and source hashes. Commit the actual snapshot files after reviewing them; HTML/Library metadata alone is not retention.\n";
   const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Component audit</title><style>body{font:14px/1.5 system-ui;margin:24px;color:#17202a}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd4dd;padding:8px;text-align:left;vertical-align:top}th{background:#edf2f7;position:sticky;top:0}td:first-child{font-family:monospace}pre{white-space:pre-wrap;font:inherit}tr:nth-child(even){background:#f8fafc}</style><pre>${escape(intro + rules)}</pre><table><thead><tr>${headers.map(h => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${cells.map(row => `<tr>${row.map(c => `<td>${escape(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></html>\n`;
   const outputs: Record<string, string> = {
@@ -247,7 +273,8 @@ export async function main() {
     }
   }
   const current = readFileSync(index, "utf8");
-  writeFileSync(index, current + `\n- [${date} — ${revision.slice(0, 12)}${suffix > 2 ? ` (run ${suffix - 1})` : ""}](${output.split("/").at(-1)}/REPORT.md) · [HTML](${output.split("/").at(-1)}/REPORT.html)\n`);
+  const link = `[${date} — ${revision.slice(0, 12)}${suffix > 2 ? ` (run ${suffix - 1})` : ""}](${output.split("/").at(-1)}/REPORT.md) · [HTML](${output.split("/").at(-1)}/REPORT.html)`;
+  writeFileSync(index, current.replace(/<!-- latest -->[\s\S]*?<!-- \/latest -->/, `<!-- latest -->\n${link}\n<!-- /latest -->`) + `\n- ${link}\n`);
   console.log(JSON.stringify({ output, ...metadata, statuses: Object.fromEntries([...new Set(audit.rows.map(r => r.status))].map(s => [s, audit.rows.filter(r => r.status === s).length])), observedEdges: audit.edges.length, unresolvedImports: audit.unresolvedImports.length,
     retention: `Files are not Git-retained until committed. Stage ${output}/ and docs/audits/components/README.md, then commit.` }, null, 2));
 }
