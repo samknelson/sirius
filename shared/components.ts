@@ -84,6 +84,13 @@ export interface ComponentDefinition {
    * See docs/architecture/component-dependencies.md.
    */
   dependsOnComponents?: string[];
+  /**
+   * Optional integrations, offered only when the referenced component is
+   * available. Informational: never an enable/disable, migration-order or
+   * source-presence prerequisite. Callers still need runtime availability
+   * checks and source-safe integration seams; this does not permit unsafe imports.
+   */
+  optionalReferences?: string[];
 }
 
 export interface ComponentConfig {

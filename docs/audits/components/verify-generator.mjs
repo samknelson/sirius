@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { componentAudit } from "../../../scripts/tools/audit-components.ts";
+import { readDefinition, discoverComponentDirectories } from "../../../scripts/optional-components.ts";
+import { checkDeclaredDependencies } from "../../../shared/component-prerequisites.ts";
 
 const cache = resolve("scratch/.cache/component-audit");
 mkdirSync(cache, { recursive: true });
@@ -80,12 +82,44 @@ try {
     assert.deepEqual(row(id).undeclared, []);
     assert.ok(audit.edges.some(e => e.from === id && e.to === "gamma" && !e.declared));
   }
+  // Optional metadata must classify evidence without granting any lifecycle
+  // prerequisite or generating phantom runtime observations.
+  put("components/alpha/shared/component.ts", `export const component = {
+    id:"alpha", dependsOnComponents:["delta"], optionalReferences:["beta","absent.target"]};`);
+  put("components/beta/shared/component.ts", `export const component = {
+    id:"beta", optionalReferences:["alpha"]};`);
+  const optionalAudit = componentAudit(root, files);
+  const alpha = optionalAudit.rows.find(r => r.id === "alpha");
+  assert.deepEqual(alpha.declared, ["delta"]);
+  assert.deepEqual(alpha.optional, ["absent.target", "beta"]);
+  assert.deepEqual(alpha.undeclared, ["event", "gamma"]);
+  assert.deepEqual(alpha.optionalObserved, ["beta"]);
+  assert.deepEqual(alpha.optionalStructural, ["beta"]);
+  assert.ok(optionalAudit.edges.some(e => e.from === "alpha" && e.to === "beta" && e.optionalDeclared && !e.declared));
+  assert.ok(!optionalAudit.edges.some(e => e.from === "beta" && e.to === "alpha"));
+  // Missing optional source and reciprocal optional references are legal.
+  assert.ok(discoverComponentDirectories(root).find(c => c.id === "alpha").optionalReferences.includes("absent.target"));
+  for (const literal of ['["alpha"]', '["beta","beta"]', '[""]', '["Bad ID"]', '["delta"]', '"beta"']) {
+    assert.throws(() => readDefinition("fixture.ts",
+      `export const component={id:"alpha",dependsOnComponents:["delta"],optionalReferences:${literal}};`),
+      /optionalReferences|both required and optional/);
+  }
+  const checks = [];
+  assert.deepEqual(await checkDeclaredDependencies(
+    { id: "alpha", dependsOnComponents: ["delta"], optionalReferences: ["beta", "absent.target"] },
+    id => { checks.push(id); return { id, name: id }; },
+    () => false,
+    async () => { throw new Error("No optional table probes allowed"); },
+  ), [{ componentId: "delta", componentName: "delta", reason: "disabled", missingTables: [] }]);
+  assert.deepEqual(checks, ["delta"]);
   console.log(JSON.stringify({
-    passed: true, assertions: 27,
+    passed: true,
     covered: ["complete alphabetical registry", "three relocation states", "core-registered placeholders",
       "declared vs undeclared", "aliases/direct/type/barrel/namespace imports", "storage access",
       "ID-only caveat", "generated/test/migration exclusion", "owner-approved migration review exclusions retain rows and evidence",
-      "no neutral-barrel, this.events or debug log-level false positive"],
+      "no neutral-barrel, this.events or debug log-level false positive",
+      "optional classification preserves structural evidence", "missing optional source and reciprocal links",
+      "optional metadata validation", "optional references never enter prerequisite checks"],
     safety: "Tiny temporary source files only; no application, database, vendor calls or installed-state changes.",
   }, null, 2));
 } finally { rmSync(root, { recursive: true, force: true }); }

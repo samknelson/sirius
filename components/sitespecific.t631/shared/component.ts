@@ -6,4 +6,5 @@ export const component: ComponentDefinition = {
   description: "Teamsters 631 customization, including the T631 main menu layout.",
   enabledByDefault: false,
   category: "site-specific",
+  optionalReferences: ["contract.chat", "dispatch", "employer.company", "facility", "grievance"],
 };

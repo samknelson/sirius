@@ -4,4 +4,5 @@ export const component: ComponentDefinition = {
   description: "Excludes workers with active dispatch bans from dispatch eligibility",
   enabledByDefault: false, category: "dispatch",
   dependsOnComponents: ["dispatch"],
+  optionalReferences: ["dispatch.facility"],
 };

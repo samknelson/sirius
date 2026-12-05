@@ -1,3 +1,41 @@
+# Required prerequisites and optional references
+
+Audience: component developers and administrators. Update this section when
+the registry, discovery, Components screen or dependency audit contract changes.
+
+`dependsOnComponents` is the single top-level declaration of **mandatory**
+prerequisites. `optionalReferences` is a separate top-level literal string array
+of component IDs describing **uses if available** integrations:
+
+```ts
+dependsOnComponents: ["dispatch"],
+optionalReferences: ["dispatch.facility"],
+```
+
+Optional references are informational. They do not enter the prerequisite DAG,
+enable checks, reverse-disable checks, migration order, or source-presence
+requirements. An optional target can be absent from a particular build. Cycles
+of optional references are allowed; mandatory cycles remain errors. Discovery
+rejects malformed arrays/IDs, duplicates, self-references, and overlap with
+mandatory prerequisites. Since absent targets are legal, a well-formed typo
+cannot always be distinguished from an intentionally absent component.
+
+Declare an optional reference only after verifying the relevant route, plugin,
+hook or UI checks availability. This metadata **does not implement a guard**,
+excuse unguarded SQL/foreign keys, or permit a static import of source that might
+be removed. Existing import and table-link rules are unchanged. Optional
+structural coupling remains visible in audit notes and raw evidence.
+
+The Components page shows required lists and optional lists separately, including
+enabled/disabled/not-installed labels for optional targets. These labels report
+component state, not schema readiness or integration health. Missing optional
+source never prevents using the base component.
+
+The repeatable audit includes both lists, removes declared optional edges from
+the undeclared column, and preserves observed optional edges separately in JSON.
+Do not convert unresolved coupling into an optional declaration just to reduce
+the number of audit findings.
+
 # Component dependencies
 
 Bulk Messaging (`components/bulk/`) has no hard optional-component

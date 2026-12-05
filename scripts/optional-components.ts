@@ -60,6 +60,7 @@ export interface DiscoveredComponent {
   coreRegistered: boolean;
   /** Every component ID this one declares a dependency on (core or optional). */
   dependsOn: string[];
+  optionalReferences: string[];
   /** Tables this component's schema manifest declares it owns. */
   tables: string[];
   /** Definition module; absent for core-registered directories. */
@@ -131,7 +132,7 @@ export function readDefinition(path: string, text = readFileSync(path, "utf8")):
   const [object] = found;
   const id = objectProperty(object, "id");
   if (!id || !ts.isStringLiteral(id)) throw new Error(`${path}: component id must be a string literal`);
-  return { id: id.text, dependsOn: declaredDependencies(object, path), tables: declaredTables(object), schemaPath: declaredSchemaPath(object) };
+  return { id: id.text, dependsOn: declaredDependencies(object, path), optionalReferences: declaredOptionalReferences(object, path, id.text), tables: declaredTables(object), schemaPath: declaredSchemaPath(object) };
 }
 
 /**
@@ -147,6 +148,25 @@ function declaredDependencies(object: ts.ObjectLiteralExpression, where: string)
   const dependencies = stringArray(objectProperty(object, "dependsOnComponents"), where);
   if (new Set(dependencies).size !== dependencies.length) throw new Error(`${where}: dependsOnComponents lists a component twice`);
   return dependencies;
+}
+
+function declaredOptionalReferences(object: ts.ObjectLiteralExpression, where: string, id: string): string[] {
+  const expression = objectProperty(object, "optionalReferences");
+  if (expression && (!ts.isArrayLiteralExpression(expression) || !expression.elements.every(ts.isStringLiteral))) {
+    throw new Error(`${where}: optionalReferences must be a literal array of component IDs`);
+  }
+  const references = expression ? (expression as ts.ArrayLiteralExpression).elements.map(e => (e as ts.StringLiteral).text) : [];
+  if (new Set(references).size !== references.length) throw new Error(`${where}: optionalReferences lists a component twice`);
+  const required = declaredDependencies(object, where);
+  for (const reference of references) {
+    if (!/^[a-z][a-z0-9_-]*(?:\.[a-z0-9_-]+)*$/.test(reference) || reference === id) {
+      throw new Error(`${where}: invalid optionalReferences ID "${reference}" (must not reference itself)`);
+    }
+    if (required.includes(reference)) throw new Error(`${where}: "${reference}" is both required and optional`);
+  }
+  // Unknown IDs are allowed: optional source may intentionally be absent.
+  // Optional cycles are not prerequisite cycles and do not enter the DAG.
+  return references;
 }
 
 /** Declared table names of a definition's schema manifest (literal strings only). */
@@ -165,6 +185,7 @@ export function coreComponentIds(root = resolve(import.meta.dirname, "..")): Set
 
 interface DeclaredComponent {
   dependsOn: string[];
+  optionalReferences: string[];
   /** Tables the component's schema manifest declares it owns. */
   tables: string[];
   /** Workspace-relative schema module named by `schemaManifest.schemaPath`, if any. */
@@ -192,6 +213,7 @@ export function coreComponentDeclarations(root: string, text = readFileSync(reso
         if (!id || !ts.isStringLiteral(id)) continue;
         ids.set(id.text, {
           dependsOn: declaredDependencies(element, `${path} (component "${id.text}")`),
+          optionalReferences: declaredOptionalReferences(element, `${path} (component "${id.text}")`, id.text),
           tables: declaredTables(element),
           schemaPath: declaredSchemaPath(element),
         });
@@ -257,6 +279,7 @@ export function discoverComponentDirectories(root = resolve(import.meta.dirname,
           directory: where,
           coreRegistered: true,
           dependsOn: core.get(entry.name)!.dependsOn,
+          optionalReferences: core.get(entry.name)!.optionalReferences,
           tables: core.get(entry.name)!.tables,
           shared: [],
           server: [],
@@ -271,7 +294,7 @@ export function discoverComponentDirectories(root = resolve(import.meta.dirname,
       }
       if (!manifest.definition) throw new Error(`${where}/${MANIFEST} must name its "definition" module`);
       const definition = modulePath(manifest.definition);
-      const { id, dependsOn, tables } = readDefinition(resolve(root, definition));
+      const { id, dependsOn, optionalReferences, tables } = readDefinition(resolve(root, definition));
       if (id !== entry.name) {
         throw new Error(`${where} defines component "${id}". The directory name must equal the component ID.`);
       }
@@ -280,6 +303,7 @@ export function discoverComponentDirectories(root = resolve(import.meta.dirname,
         directory: where,
         coreRegistered: false,
         dependsOn,
+        optionalReferences,
         tables,
         definition,
         shared: (manifest.shared ?? []).map(modulePath),

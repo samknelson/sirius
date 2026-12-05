@@ -13,7 +13,7 @@ import { auditComponentTableLinks, coreComponentDeclarations, discoverComponentD
 import { CORE_COMPONENT_PATHS, CORE_STORAGE_OWNERS } from "./component-audit-ownership";
 
 type Scope = "runtime" | "tool" | "migration" | "test" | "generated";
-type Edge = { from: string | null; to: string; kind: string; file: string; line: number; symbol: string; scope: Scope; coreFile: boolean; declared: boolean };
+type Edge = { from: string | null; to: string; kind: string; file: string; line: number; symbol: string; scope: Scope; coreFile: boolean; declared: boolean; optionalDeclared: boolean };
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const sorted = (items: Iterable<string>) => [...new Set(items)].sort(compare);
 const hash = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
@@ -30,6 +30,9 @@ export function componentAudit(root: string, files: string[]) {
   const byId = new Map(directories.map(d => [d.id, d]));
   const definitions = new Map([...core].map(([id, d]) => [id, d.dependsOn]));
   for (const d of directories) definitions.set(d.id, d.dependsOn);
+  const optionalReferences = new Map([...core].map(([id, d]) => [id, d.optionalReferences]));
+  for (const d of directories) optionalReferences.set(d.id, d.optionalReferences);
+  const definitionFiles = new Set(["shared/components.ts", ...directories.flatMap(d => d.definition ? [d.definition] : [])]);
   const ids = sorted(definitions.keys());
   const parsed = new Map<string, ts.SourceFile>();
   const text = (file: string) => readFileSync(resolve(root, file), "utf8");
@@ -63,7 +66,7 @@ export function componentAudit(root: string, files: string[]) {
   const seen = new Set<string>();
   function add(from: string | null, to: string | undefined, kind: string, file: string, line: number, symbol: string) {
     if (!to || !definitions.has(to) || from === to || ownTools.has(file)) return;
-    const edge = { from, to, kind, file, line, symbol, scope: scope(file), coreFile: !file.startsWith("components/"), declared: from ? definitions.get(from)!.includes(to) : false };
+    const edge = { from, to, kind, file, line, symbol, scope: scope(file), coreFile: !file.startsWith("components/"), declared: from ? definitions.get(from)!.includes(to) : false, optionalDeclared: from ? optionalReferences.get(from)!.includes(to) : false };
     const key = JSON.stringify(edge);
     if (!seen.has(key)) { seen.add(key); edges.push(edge); }
   }
@@ -157,6 +160,8 @@ export function componentAudit(root: string, files: string[]) {
       else for (const name of names) for (const id of exportOwners(resolved, name)) add(from, id, `${kind}-via-barrel`, file, line(node), `${specifier}#${name}`);
     };
     const visit = (node: ts.Node): void => {
+      if (definitionFiles.has(file) && ts.isPropertyAssignment(node) &&
+          ["dependsOnComponents", "optionalReferences"].includes(node.name.getText(s).replaceAll('"', "").replaceAll("'", ""))) return;
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const clause = node.importClause, bindings = clause?.namedBindings;
         const names = [...(clause?.name ? ["default"] : []),
@@ -212,7 +217,9 @@ export function componentAudit(root: string, files: string[]) {
     const inbound = edges.filter(e => e.to === id && e.coreFile && active(e));
     const outgoing = edges.filter(e => e.from === id && active(e));
     const ignored = dependencyReviewIgnored.has(id);
-    const undeclared = ignored ? [] : sorted(outgoing.filter(e => !e.declared).map(e => e.to));
+    const undeclared = ignored ? [] : sorted(outgoing.filter(e => !e.declared && !e.optionalDeclared).map(e => e.to));
+    const optionalObserved = sorted(outgoing.filter(e => e.optionalDeclared).map(e => e.to));
+    const optionalStructural = sorted(outgoing.filter(e => e.optionalDeclared && e.kind !== "id-mention").map(e => e.to));
     const mentionOnly = undeclared.filter(to => outgoing.filter(e => e.to === to).every(e => e.kind === "id-mention"));
     const toolsOnly = undeclared.filter(to => outgoing.filter(e => e.to === to).every(e => e.scope === "tool"));
     const status = !directory || (directory.coreRegistered && !owned.length) ? "Not moved"
@@ -223,9 +230,10 @@ export function componentAudit(root: string, files: string[]) {
       ...(inbound.length ? [`Core references: ${inbound.filter(e => e.scope === "runtime").length} runtime, ${inbound.filter(e => e.scope === "tool").length} tools`] : []),
       ...(mentionOnly.length ? [`ID mentions only: ${mentionOnly.join(", ")}`] : []),
       ...(toolsOnly.length ? [`Tools only: ${toolsOnly.join(", ")}`] : []),
+      ...(optionalStructural.length ? [`Optional structural coupling still observed (declaration is not a safety exemption): ${optionalStructural.join(", ")}`] : []),
       ...(ignored ? ["Dependency review permanently excluded by owner; raw references retained in evidence"] : []),
     ];
-    return { id, status, declared: sorted(definitions.get(id)!), undeclared, mentionOnly, toolsOnly, dependencyReviewIgnored: ignored, notes,
+    return { id, status, declared: sorted(definitions.get(id)!), optional: sorted(optionalReferences.get(id)!), optionalObserved, optionalStructural, undeclared, mentionOnly, toolsOnly, dependencyReviewIgnored: ignored, notes,
       directory: directory?.directory ?? null, coreRegistered: directory?.coreRegistered ?? false,
       runtimeFilesInDirectory: owned.length, coreReferenceCount: inbound.length };
   });
@@ -253,16 +261,28 @@ export async function main() {
   const metadata = { date, revision, workingTreeChanges: git(root, ["diff", "--name-only", "HEAD"]).split("\n").filter(Boolean),
     filesScanned: audit.sources.length, components: audit.rows.length };
   const intro = `# Component relocation and dependency audit\n\nDate: ${date}. Reviewed revision: \`${revision}\`.\n\n${audit.rows.length} components; ${audit.sources.length} source files scanned. Source-only structural audit, not enabled-state or removal/startup verification.\n\nWorking-tree changes at scan time: ${metadata.workingTreeChanges.length ? metadata.workingTreeChanges.join(", ") : "none"}.\n\n`;
-  const rules = `## Reading the table\n\n- **Fully moved out of core:** a component directory with runtime source, no core registration and no observed non-generated core runtime/tool references.\n- **Moved but still referenced in core:** directory source exists, but core registration or core code references remain. A reference may be a legitimate guard/compatibility link, not a removal blocker.\n- **Not moved:** no directory, or only a transitional manifest without runtime implementation.\n- **Declared:** direct top-level \`dependsOnComponents\` only. Parents/transitive dependencies are not treated as direct declarations.\n- **Undeclared dependencies / references:** observed imports (including types/barrels), storage/table use, or exact component-ID literals absent from that direct list. **?** means only ID mentions were found: a review candidate, not proof of functional dependency. Other links also require checking runtime guards before changing declarations.\n- Runtime and tool code determine the table. Generated bridges, tests and historical migrations are retained in evidence but do not determine status/dependency cells. Comments/docs/scratch are not scanned. The audit generator excludes itself. Logging-level \`debug\` literals in logger/logs modules are classified separately, not mistaken for the debug component.\n- Unmoved core ownership uses declared schema paths and an explicit longest-prefix map. Shared core files with no defensible owner stay unattributed; the evidence retains their inbound references instead of inventing component dependencies.\n- Dynamic/computed imports/IDs, storage aliases/destructuring and non-literal SQL may escape detection. See JSON evidence for unresolved imports and namespace ambiguities. A blank cell is “none detected,” not a proof of independence.\n\n`;
-  const headers = ["Component", "Status", "Declared dependencies", "Undeclared dependencies / references", "Notes"];
-  const cells = audit.rows.map(r => [r.id, r.status, r.declared.join(", ") || "—",
+  const rules = `## Reading the table
+
+- **Fully moved out of core:** a component directory with runtime source, no core registration and no observed non-generated core runtime/tool references.
+- **Moved but still referenced in core:** directory source exists, but core registration or core code references remain. A reference may be a legitimate guard/compatibility link, not a removal blocker.
+- **Not moved:** no directory, or only a transitional manifest without runtime implementation.
+- **Required dependencies:** direct top-level \`dependsOnComponents\` only. Parents/transitive dependencies are not treated as direct declarations.
+- **Undeclared dependencies / references:** observed imports (including types/barrels), storage/table use, or exact component-ID literals absent from BOTH the required and optional lists. **?** means only ID mentions were found: a review candidate, not proof of functional dependency. Other links also require checking runtime guards before changing declarations.
+- Runtime and tool code determine the table. Generated bridges, tests and historical migrations are retained in evidence but do not determine status/dependency cells. Comments/docs/scratch are not scanned. The audit generator excludes itself. Logging-level \`debug\` literals in logger/logs modules are classified separately, not mistaken for the debug component.
+- Unmoved core ownership uses declared schema paths and an explicit longest-prefix map. Shared core files with no defensible owner stay unattributed; the evidence retains their inbound references instead of inventing component dependencies.
+- Dynamic/computed imports/IDs, storage aliases/destructuring and non-literal SQL may escape detection. See JSON evidence for unresolved imports and namespace ambiguities. A blank cell is “none detected,” not a proof of independence.
+
+`;
+  const optionalRules = `## Optional-reference declarations\n\n- **Required dependencies** are direct \`dependsOnComponents\` prerequisites. **Uses if available** lists direct \`optionalReferences\`; these never block enable/disable, source discovery or migration ordering.\n- Undeclared cells exclude both declaration lists. Optional observations remain in evidence with \`optionalDeclared: true\`; the existing \`declared\` flag means required only. Rows expose \`optionalObserved\` and \`optionalStructural\` separately. A declaration does not prove runtime guards or safe source removal and does not exempt imports, SQL or foreign keys from existing checks.\n- Optional targets may be absent. Optional reciprocal links are not mandatory dependency cycles. Definition metadata is not counted as executable evidence.\n\n`;
+  const headers = ["Component", "Status", "Required dependencies", "Uses if available", "Undeclared dependencies / references", "Notes"];
+  const cells = audit.rows.map(r => [r.id, r.status, r.declared.join(", ") || "—", r.optional.join(", ") || "—",
     r.dependencyReviewIgnored ? "Ignored by owner" : r.undeclared.map(id => id + (r.mentionOnly.includes(id) ? " ?" : "")).join(", ") || "—", r.notes.join("; ")]);
-  const markdown = intro + rules + `## Components\n\n| ${headers.join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n` +
+  const markdown = intro + rules + optionalRules + `## Components\n\n| ${headers.join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n` +
     cells.map(row => `| ${row.map(v => v.replaceAll("|", "\\|").replaceAll("\n", " ")).join(" | ")} |`).join("\n") +
     `\n\n## Coverage limits\n\nUnresolved code imports: ${audit.unresolvedImports.length} (${audit.unresolvedImports.filter(i => i.file.startsWith("components/") && !i.file.includes("/scripts/") && !i.file.includes("/tests/")).length} in component runtime source). Asset imports classified separately: ${audit.assetImports.length}. Ambiguous storage namespaces omitted: ${audit.namespaceConflicts.length}. All locations are retained in evidence; unresolved paths are not silently treated as independent.\n` +
     "\n## Reproduce and inspect\n\nRun `npx tsx scripts/tools/audit-components.ts` from the repository. Every run saves a new snapshot; no prior audit is overwritten. `report.json` contains the same rows, and `evidence.json` contains file/line/type for every observation plus ownership rules, exclusions and source hashes. Commit the actual snapshot files after reviewing them; HTML/Library metadata alone is not retention.\n";
   const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Component audit</title><style>body{font:14px/1.5 system-ui;margin:24px;color:#17202a}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd4dd;padding:8px;text-align:left;vertical-align:top}th{background:#edf2f7;position:sticky;top:0}td:first-child{font-family:monospace}pre{white-space:pre-wrap;font:inherit}tr:nth-child(even){background:#f8fafc}</style><pre>${escape(intro + rules)}</pre><table><thead><tr>${headers.map(h => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${cells.map(row => `<tr>${row.map(c => `<td>${escape(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></html>\n`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Component audit</title><style>body{font:14px/1.5 system-ui;margin:24px;color:#17202a}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd4dd;padding:8px;text-align:left;vertical-align:top}th{background:#edf2f7;position:sticky;top:0}td:first-child{font-family:monospace}pre{white-space:pre-wrap;font:inherit}tr:nth-child(even){background:#f8fafc}</style><pre>${escape(intro + rules + optionalRules)}</pre><table><thead><tr>${headers.map(h => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${cells.map(row => `<tr>${row.map(c => `<td>${escape(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></html>\n`;
   const outputs: Record<string, string> = {
     "REPORT.md": markdown, "REPORT.html": html,
     "report.json": JSON.stringify({ ...metadata, rows: audit.rows }, null, 2) + "\n",

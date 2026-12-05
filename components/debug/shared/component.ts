@@ -6,5 +6,6 @@ export const component: ComponentDefinition = {
   description: "Debug tools and developer utilities",
   enabledByDefault: false,
   category: "developer",
+  optionalReferences: ["dispatch"],
   permissions: [{ key: "debug", description: "Access to debug tools and raw data viewers" }],
 };

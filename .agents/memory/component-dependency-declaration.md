@@ -2,11 +2,22 @@
 name: Component dependency declaration
 description: One dependsOnComponents list per component; what reads it, what the hierarchy means, and why some links are only audited
 ---
-Every component declares dependencies ONLY in top-level `dependsOnComponents`; the nested schema-manifest list was retired and discovery refuses it. Core may depend only on core. Dotted-ID parents are naming, never an implied dependency.
+Mandatory prerequisites belong only in top-level `dependsOnComponents`; the nested schema-manifest list was retired. Core may require only core. Dotted-ID parents are naming, never an implied dependency.
 
 **Why:** two lists were read differently by build and enable; the hierarchy can't be a dependency because several dotted parents are not components at all.
 
 **How to apply:** FKs and raw SQL into another component's declared tables fail lint; Drizzle table imports and core references are audit-only (`check-component-imports.ts --audit`) because many are runtime-gated soft links. Keep docs/component-dependencies.md in sync when declaring new links.
+
+The owner wants optional integrations declared separately from mandatory
+prerequisites and visible to administrators, without changing lifecycle rules.
+
+**Why:** Undeclared-reference audits otherwise mix intentionally guarded
+integrations with actual missing prerequisites.
+
+**How to apply:** Record only demonstrably optional links as optional references.
+Never use the label to conceal unsafe execution or source coupling; retain that
+evidence and review it separately. Optional links do not justify a hard
+dependency or an automatic enable/disable.
 
 Owner-approved policy: a functional prerequisite can justify a hard dependency even without a foreign key. Do not infer that every runtime-gated link should become hard.
 

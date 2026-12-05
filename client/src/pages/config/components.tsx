@@ -560,6 +560,28 @@ export default function ComponentsConfigPage() {
                       </TableCell>
                       <TableCell className="font-medium">
                         {component.name}
+                        {!!component.dependsOnComponents?.length && (
+                          <div className="mt-2 text-sm font-normal" data-testid={`required-components-${component.id}`}>
+                            <span className="font-medium">Required components: </span>
+                            {component.dependsOnComponents.join(", ")}
+                          </div>
+                        )}
+                        {!!component.optionalReferences?.length && (
+                          <div className="mt-2 text-sm font-normal" data-testid={`optional-references-${component.id}`}>
+                            <span className="font-medium">Uses if available:</span>
+                            <ul className="list-disc pl-4 break-words">
+                              {component.optionalReferences.map(id => {
+                                const target = componentConfigs.find(c => c.componentId === id);
+                                return <li key={id}>
+                                  {target?.definition?.name ?? id}
+                                  {target?.definition?.name && <span className="font-mono text-xs"> ({id})</span>}
+                                  {" — "}{!target || target.installed === false ? "not installed" : target.enabled ? "enabled" : "disabled"}
+                                </li>;
+                              })}
+                            </ul>
+                            <p className="text-muted-foreground">Not required. Integration-specific checks still apply when enabled.</p>
+                          </div>
+                        )}
                         {needsReadiness && (
                           <div className="mt-2 text-sm font-normal break-words" data-testid={`readiness-${component.id}`}>
                             {readiness.isError || (!readiness.isFetching && !readiness.isPending && !prerequisiteStatus) ? (

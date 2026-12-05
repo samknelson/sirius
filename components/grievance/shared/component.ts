@@ -5,6 +5,7 @@ export const component: ComponentDefinition = {
   description: "Functionality for tracking and managing grievances",
   enabledByDefault: false,
   category: "core",
+  optionalReferences: ["bargainingunits"],
   managesSchema: true,
   schemaManifest: {
     version: 18,
