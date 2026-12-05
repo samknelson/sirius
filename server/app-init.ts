@@ -63,6 +63,7 @@ import "./storage/ledger-entity-names";
 import { closeSnapshotEntityRegistration } from "./modules/snapshots";
 import { wireCommViewAccess } from "./services/comm/view-access";
 import { setMetadataComponentGate } from "./storage/entity-metadata-component-gate";
+import { registerBtuPoliticalCommsCompliance } from "./storage/sitespecific/btu/political/comms-compliance";
 
 // Side-effect imports: trigger plugin / provider / access-policy registration.
 import "./plugins/ledger/charge";
@@ -270,6 +271,7 @@ export async function bootstrapApp(
 
   // Initialize the permission system
   for (const contribution of componentStartups) await contribution.register?.();
+  registerBtuPoliticalCommsCompliance();
   initializePermissions();
   logger.info("Permission system initialized with core permissions", { source: "startup" });
 

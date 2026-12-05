@@ -29,7 +29,8 @@ export const workerCommsPopulationHook = alterHooks.declareSync<WorkerCommsPopul
   semantics: "Preserve opaque saved fields. Add only owned filter inputs, window, report metadata and reference checks; never change host criteria. Return user-correctable errors. Unavailable contributors inspect nothing.",
 });
 export const workerCommsOptionsHook = alterHooks.declare<
-  WorkerCommsOptionsExtensions, Record<string, never>
+  WorkerCommsOptionsExtensions & Pick<WorkerCommsOptions, "representatives" | "politicalEnabled">,
+  Record<string, never>
 >({
   id: "workers.comms.options",
   description: "Contribute owned communication-report filter choices",

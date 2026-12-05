@@ -25,18 +25,22 @@ export function compliancePopulationCte(definition: WorkerCommsDefinition, refer
   for (const [component, selected] of [
     ["trust.benefits", retainedBenefitIds !== undefined && (!Array.isArray(retainedBenefitIds) || retainedBenefitIds.length > 0)],
     ["bargainingunits", !!p.bargainingUnitId],
-    ["sitespecific.btu.political", !!p.representativeId],
   ] as const) {
     if (selected && !isComponentEnabledSync(component)) {
       throw new WorkerCommsError(`This definition requires the ${component} component`, 409);
     }
   }
   const plan = prepareWorkerCommsPopulation(p, referenceMonth);
+  // Keep the saved wire field, but only an available contributor may interpret
+  // it. A disabled/absent owner must never silently broaden an existing report.
+  if (p.representativeId && plan.filterExtensions.representativeId !== p.representativeId) {
+    throw new WorkerCommsError("A selected representative is unavailable. Edit the definition before running it.", 409);
+  }
   // Opaque saved extension data is never forwarded to the query interpreter.
   const population = buildWorkerPopulationCondition({
     nameIdSearch: p.nameIdSearch, contactSearch: p.contactSearch, memberStatusIds: p.memberStatusIds,
     employerId: p.employerId, employerTypeId: p.employerTypeId,
-    bargainingUnitId: p.bargainingUnitId, representativeId: p.representativeId,
+    bargainingUnitId: p.bargainingUnitId,
     jobTitle: p.jobTitle, hasMultipleEmployers: p.hasMultipleEmployers, contactStatus: p.contactStatus,
     ...plan.filterExtensions,
   }, plan.window);
@@ -64,21 +68,19 @@ export function createWorkerCommsComplianceStorage() {
     async options(): Promise<Omit<WorkerCommsOptions, "canManage" | "canBulk">> {
       const client = getClient();
       const bargainingUnitsEnabled = isComponentEnabledSync("bargainingunits");
-      const politicalEnabled = isComponentEnabledSync("sitespecific.btu.political");
       async function lookup(query: ReturnType<typeof sql>) {
         return (await client.execute(query)).rows as { id: string; name: string }[];
       }
-      const [tags, memberStatuses, employers, employerTypes, bargainingUnits, representatives, extensions] = await Promise.all([
+      const [tags, memberStatuses, employers, employerTypes, bargainingUnits, extensions] = await Promise.all([
         lookup(sql`SELECT id,name FROM options_comm_tags ORDER BY name,id`),
         lookup(sql`SELECT id,name FROM options_worker_ms ORDER BY name,id`),
         lookup(sql`SELECT id,name FROM employers ORDER BY name,id`),
         lookup(sql`SELECT id,name FROM options_employer_type ORDER BY name,id`),
         bargainingUnitsEnabled ? lookup(sql`SELECT id,name FROM bargaining_units ORDER BY name,id`) : [],
-        politicalEnabled ? lookup(sql`SELECT id,name FROM sitespecific_btu_political_officials ORDER BY name,id`) : [],
-        alterHooks.run(workerCommsOptionsHook, {}, {}),
+        alterHooks.run(workerCommsOptionsHook, { representatives: [], politicalEnabled: false }, {}),
       ]);
-      return { ...extensions, tags, memberStatuses, employers, employerTypes, bargainingUnits, representatives,
-        bargainingUnitsEnabled, politicalEnabled };
+      return { ...extensions, tags, memberStatuses, employers, employerTypes, bargainingUnits,
+        bargainingUnitsEnabled };
     },
     async report(definition: WorkerCommsDefinition, view: ComplianceView, page: number, pageSize: number, referenceMonth = currentReferenceMonth()): Promise<WorkerCommsReport> {
       const result = await getClient().execute(sql`${compliancePopulationCte(definition, referenceMonth)},
