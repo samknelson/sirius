@@ -100,10 +100,10 @@ describe("worker directory filter controls", () => {
         <ContextualWorkerFilters
           filters={filters} appliedFilters={filters} onChange={setFilters}
           employers={[{ id: "employer-a", name: "Cedar Works", isActive: true, typeId: null } as any]}
-          employerTypes={[]} bargainingUnits={[]} memberStatuses={[]}
+          employerTypes={[]} bargainingUnits={[]}
           employmentStatuses={[{ id: "leave", name: "Leave", employed: true }]}
           workStatuses={[]} industries={[]} politicalOfficials={[]} fieldReps={[]}
-          bargainingUnitsEnabled={false} cardcheckEnabled={false} stewardEnabled={false}
+          bargainingUnitsEnabled={false} membershipControlsAvailable={false} stewardEnabled={false}
           stewardLabel="Shop Steward" btuEnabled={false}
           politicalEnabled={false} extendedFilters={false}
           fieldRepsLoading={false} fieldRepsError={false} onRetryFieldReps={() => {}}
@@ -142,9 +142,9 @@ describe("worker directory filter controls", () => {
         <ContextualWorkerFilters
           filters={filters} appliedFilters={appliedFilters} onChange={setFilters}
           employers={[{ id: "employer-a", name: "Cedar Works", isActive: true, typeId: null } as any]}
-          employerTypes={[]} bargainingUnits={[]} memberStatuses={[]}
+          employerTypes={[]} bargainingUnits={[]}
           employmentStatuses={[]} workStatuses={[]} industries={[]} politicalOfficials={[]}
-          fieldReps={[]} bargainingUnitsEnabled={false} cardcheckEnabled={false}
+          fieldReps={[]} bargainingUnitsEnabled={false} membershipControlsAvailable={false}
           stewardEnabled={false} stewardLabel="Shop Steward" btuEnabled={false}
           politicalEnabled={false} extendedFilters={false}
           fieldRepsLoading={false} fieldRepsError={false} onRetryFieldReps={() => {}}
@@ -185,9 +185,9 @@ describe("worker directory filter controls", () => {
       return (
         <ContextualWorkerFilters
           filters={filters} appliedFilters={filters} onChange={() => {}}
-          employers={[]} employerTypes={[]} bargainingUnits={[]} memberStatuses={[]}
+          employers={[]} employerTypes={[]} bargainingUnits={[]}
           employmentStatuses={[]} workStatuses={[]} industries={[]} politicalOfficials={[]}
-          fieldReps={[]} bargainingUnitsEnabled={false} cardcheckEnabled={false}
+          fieldReps={[]} bargainingUnitsEnabled={false} membershipControlsAvailable={false}
           stewardEnabled={false} stewardLabel="Shop Steward" btuEnabled={false}
           politicalEnabled={false} extendedFilters={false}
           fieldRepsLoading={false} fieldRepsError={false} onRetryFieldReps={() => {}}

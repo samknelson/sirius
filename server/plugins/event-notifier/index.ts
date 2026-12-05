@@ -388,7 +388,6 @@ export { ALL_NOTIFICATION_MEDIA };
 // Plugin registrations (side-effect imports — each file self-registers).
 import "./plugins/dispatch-status-notifier";
 import "./plugins/worker-ban-notifier";
-import "./plugins/cardcheck-status-notifier";
 import "./plugins/wc-usage-alert";
 import "./plugins/ws-usage-client-alert";
 import "./plugins/ws-usage-plugin-alert";

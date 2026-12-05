@@ -141,6 +141,7 @@
 - [Oneoff confirmation and cancellation races](oneoff-confirmation-races.md) — invalidate approvals after intervening work; terminal completion must atomically compete with cancellation; canonicalize JSONB inputs.
 - [Session-history boundaries](session-history-anonymous-scope.md) — user-associated capture only, no storage audit/metadata, opt-in retention; first observed values silently establish baselines.
 - [Browser verification transport](browser-verification-transport.md) — use pipe transport when endpoint discovery stalls; isolate test identities from shared authentication.
+- [Long verification services](detached-shell-process-reaping.md) — use managed background processes; daemon startup success does not prove survival after a one-shot shell.
 - [Queued task completion](task-queue-completion.md) — direct chat work can leave a queued entry; verify available controls, avoid duplicate background work, and check dependencies before cleanup.
 - [Browser identifier scope](browser-identifier-scope.md) — copyable profile label, never a credential; existing variable-path initialization only, without new coordination or logging changes.
 - [Primary repository intent](primary-repository-intent.md) — origin targets samknelson/sirius, superseding the older grievance instruction; keep Freeman separate.

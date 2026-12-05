@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock("../../server/storage", () => ({ storage: {} }));
 vi.mock("@shared/alter", () => ({
-  alterHooks: { declare: (definition: unknown) => definition, run: mocks.run },
+  alterHooks: { declare: (definition: unknown) => definition, run: mocks.run,
+    declareSync: (definition: unknown) => definition,
+    runSync: (_hook: unknown, value: unknown) => value },
 }));
 import { validatePolicyRequestInputs } from "../../server/modules/access-policies";
 

@@ -7,6 +7,9 @@ import { alterHooks } from "../../shared/alter";
 import { registerWorkerExportRoute } from "../../server/modules/workers/export";
 import { parseWorkerSsnFilter } from "../../server/modules/workers/ssn-filter";
 import type { WorkerExportCursor, WorkerWithDetails } from "../../server/storage/workers";
+// This suite exercises forwarding with the producer available. Unavailable
+// saved restrictions have their own table-free refusal coverage.
+vi.mock("../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
 
 const batchCalls: Array<{
   params: Record<string, unknown>;

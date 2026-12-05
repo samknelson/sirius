@@ -109,8 +109,6 @@ import { type HelpStorage, createHelpStorage } from "./helps";
 import { type TokenEntitiesStorage, createTokenEntitiesStorage } from "./token-entities";
 import { type EmployerPolicyHistoryStorage, createEmployerPolicyHistoryStorage, employerPolicyHistoryLoggingConfig } from "./employers/policy-history";
 import { notifyWorkerEvidenceChanged } from "./workers/evidence-changed";
-import { type CardcheckDefinitionStorage, createCardcheckDefinitionStorage, cardcheckDefinitionLoggingConfig } from "./cardcheck-definitions";
-import { type CardcheckStorage, createCardcheckStorage, cardcheckLoggingConfig, setCardcheckStorageDeps } from "./cardchecks";
 import { type EsigStorage, createEsigStorage, esigLoggingConfig } from "./esigs";
 import { type SessionStorage, createSessionStorage, sessionLoggingConfig } from "./system/sessions";
 import { type ProcessesStorage, createProcessesStorage } from "./system/processes";
@@ -191,8 +189,6 @@ export interface IStorage extends ComponentStorage {
   policies: PolicyStorage;
   bargainingUnits: BargainingUnitStorage;
   employerPolicyHistory: EmployerPolicyHistoryStorage;
-  cardcheckDefinitions: CardcheckDefinitionStorage;
-  cardchecks: CardcheckStorage;
   esigs: EsigStorage;
   sessions: SessionStorage;
   flood: FloodStorage;
@@ -274,8 +270,6 @@ export class DatabaseStorage implements IStorage {
   policies: PolicyStorage;
   bargainingUnits: BargainingUnitStorage;
   employerPolicyHistory: EmployerPolicyHistoryStorage;
-  cardcheckDefinitions: CardcheckDefinitionStorage;
-  cardchecks: CardcheckStorage;
   esigs: EsigStorage;
   sessions: SessionStorage;
   flood: FloodStorage;
@@ -447,23 +441,10 @@ export class DatabaseStorage implements IStorage {
       ),
       employerPolicyHistoryLoggingConfig,
     );
-    this.cardcheckDefinitions = withStorageLogging(
-      createCardcheckDefinitionStorage(),
-      cardcheckDefinitionLoggingConfig,
-    );
-    this.cardchecks = withStorageLogging(
-      createCardcheckStorage(),
-      cardcheckLoggingConfig,
-    );
     this.esigs = withStorageLogging(
       createEsigStorage(),
       esigLoggingConfig,
     );
-    setCardcheckStorageDeps({
-      getFileById: this.files.getById.bind(this.files),
-      updateFile: this.files.update.bind(this.files),
-      createEsig: this.esigs.createEsig.bind(this.esigs),
-    });
     this.sessions = withStorageLogging(
       createSessionStorage(),
       sessionLoggingConfig,

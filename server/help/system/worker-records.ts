@@ -116,16 +116,6 @@ export const workerRecordHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>A shared definition can be used by many workers. An assignment does not by itself establish benefit coverage. If removal is refused because of linked records, investigate those links rather than deleting unrelated data.</p>`,
   },
   {
-    id: "system:cardcheck-records",
-    paths: ["/workers/%/union/cardchecks", "/cardchecks/%", "/cardcheck-definitions", "/cardcheck-definitions/%"],
-    summary: "Review cardcheck evidence and the definition it satisfies before changing a worker's record or a shared cardcheck requirement.",
-    details: `
-      <h3>Purpose</h3><p>Track cardchecks and maintain definitions used to assess completeness.</p>
-      <h3>Before you start</h3><p>Cardchecks must be enabled. Worker reading, record maintenance, and definition changes have their own access checks.</p>
-      <h3>How to use this page</h3><ol><li>Check the worker and cardcheck definition.</li><li>Review dates, signature evidence, and any linked files available on the record.</li><li>Before editing or removing evidence, check the organizing and report workflows that use it.</li></ol>
-      <h3>Limitations and common problems</h3><p>A missing cardcheck means the required recorded evidence was not found; it does not establish a person's intent. Editing a shared definition can change completeness for many workers. Do not treat a record edit as a newly obtained signature.</p>`,
-  },
-  {
     id: "system:worker-bans",
     paths: ["/workers/%/bans"],
     summary: "Review dated worker bans and their configured behavior before adding, changing, or removing restrictions that can affect dispatch acceptance.",

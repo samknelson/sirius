@@ -5,7 +5,6 @@ import {
   optionsWorkerWs,
 } from "@shared/schema";
 import { WORKER_EXTRA_FIELDS } from "../../../storage/token-entities";
-import { CARDCHECK_TOKEN_FIELDS, cardcheckTokenRow } from "@shared/cardcheck-notification";
 import { registerTokenPlugin } from "../registry";
 import { memo, tokenEntityOf, type TokenEntity, type TokenEvalContext } from "../types";
 
@@ -70,24 +69,6 @@ const MEMBER_STATUS_SAMPLE_SETS = [
   { id: "martian", label: "Martian", values: { name: "Member in good standing" } },
   { id: "historical", label: "Historical", values: { name: "Member in good standing" } },
   { id: "mythological", label: "Mythological", values: { name: "Withdrawn" } },
-];
-
-const CARDCHECK_SAMPLE_SETS = [
-  {
-    id: "martian",
-    label: "Martian",
-    values: { type: "Authorization", status: "Signed", signed_date: "March 14, 2031" },
-  },
-  {
-    id: "historical",
-    label: "Historical",
-    values: { type: "Authorization", status: "Signed", signed_date: "December 10, 1843" },
-  },
-  {
-    id: "mythological",
-    label: "Mythological",
-    values: { type: "Authorization", status: "Not signed", signed_date: "—" },
-  },
 ];
 
 /**
@@ -164,7 +145,6 @@ registerTokenPlugin({
     return loadWorkerEntity(ctx, ctx.contactId);
   },
 });
-
 /**
  * `{{contact.worker…}}` — the worker record behind a contact, the
  * mirror of `{{worker.contact…}}`.
@@ -288,70 +268,6 @@ registerTokenPlugin({
     const out: TokenEntity = {
       kind: "member_status",
       row: { name: names.join(" / ") },
-    };
-    return out;
-  },
-});
-
-/**
- * {{worker.cardcheck.field(name="type"|"status"|"signed_date")}} — the
- * worker's most recent cardcheck.
- *
- * Card checks are an optional component: where it is switched off there
- * are no card checks to speak of (its tables need not even exist), and
- * the worker's Cardchecks tab — the page the derived link leaves point
- * at — is not reachable. So the segment is gated the way the dispatch
- * segments are gated on dispatch, and the `path`/`url` leaves inherit
- * the gate through the location declaration below. Gating narrows what
- * is OFFERED; a template that already names the segment keeps
- * validating and renders blank.
- */
-registerTokenPlugin({
-  metadata: {
-    id: "token.worker.cardcheck",
-    name: "Cardcheck",
-    description: "The worker's most recent cardcheck",
-    segmentName: "cardcheck",
-    inputTypes: ["worker"],
-    outputType: "cardcheck",
-    requiredComponent: "cardcheck",
-    // Assembled in code rather than read straight from a table: `type`
-    // is the definition's name, and `worker_id` is the cardcheck column
-    // the location below is built from.
-    entityFields: CARDCHECK_TOKEN_FIELDS,
-    sampleSets: CARDCHECK_SAMPLE_SETS,
-    previewEntity: {
-      gate: { scope: "record", policy: "cardcheck.view" },
-      async load(storage, id) {
-        const cardcheck = await storage.cardchecks.getCardcheckById(id);
-        if (!cardcheck) return null;
-        const definition = await storage.cardcheckDefinitions.getCardcheckDefinitionById(cardcheck.cardcheckDefinitionId);
-        const row = cardcheckTokenRow({ ...cardcheck, type: definition?.name ?? "Unknown" });
-        return {
-          entity: { kind: "cardcheck", row },
-          label: `${row.type} — ${row.status}`,
-        };
-      },
-    },
-    // No page of its own: the worker's cardchecks tab is where the
-    // record is listed, reached through the row's worker id.
-    entityLocation: {
-      tabEntity: "worker",
-      idField: "worker_id",
-      defaultTab: "cardchecks",
-    },
-  },
-  async resolve(entity, _args, ctx) {
-    const w = tokenEntityOf(entity, "worker");
-    const workerId = w?.row.id;
-    if (typeof workerId !== "string") return null;
-    const cc = await memo(ctx, `cardcheck:${workerId}`, async () => {
-      return (await ctx.storage.tokenEntities.getLatestCardcheckForWorker(workerId)) ?? null;
-    });
-    if (!cc) return null;
-    const out: TokenEntity = {
-      kind: "cardcheck",
-      row: cardcheckTokenRow(cc),
     };
     return out;
   },

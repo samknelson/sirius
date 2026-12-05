@@ -4,7 +4,6 @@
 import "./core/001_component_cache";
 import "./core/002_wizard_employment_status_mappings";
 import "./core/002_create_ledger_table";
-import "./core/003_rename_source_nid_to_external_id";
 import "./core/004_add_clerk_auth_provider_type";
 import "./core/006_ledger_statement_ymd";
 import "./core/002_drop_replit_user_id";
@@ -106,7 +105,6 @@ import "./core/1112_delete_legacy_comm_service_configs";
 import "./core/1113_retarget_twilio_lookup_usage_alerts";
 import "./core/1114_wc_stats_configuration";
 import "./core/1115_merge_wc_stats_on_configuration_delete";
-import "./core/1116_rename_btu_cardcheck_vendor";
 import "./core/1117_wc_cache_configuration";
 import "./core/1118_add_ws_clients_data";
 import "./core/1119_unify_job_runs";
@@ -139,7 +137,6 @@ import "./core/1126_worker_id_type_unique";
 import "./core/1127_processes";
 import "./core/1128_semaphores";
 import "./core/1129_dashboard_refresh";
-import "./core/1130_cardcheck_status_notifier";
 // Renumbered work from a colliding migration lineage. Migration 1116 repairs
 // its core prerequisites independently of optional component installation.
 import "./core/1132_worker_hours_worker_id_idx";

@@ -107,11 +107,11 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:linked-user-settings",
-    paths: ["/config/employers/user-settings", "/config/workers/user-settings", "/config/workers/list-settings"],
+    paths: ["/config/employers/user-settings", "/config/workers/user-settings"],
     summary: "Configure linked-user defaults or worker-list behavior for the selected audience without assuming those settings create every account or grant universal access.",
     details: `
       <h3>Purpose</h3><p>Maintain employer or worker user defaults, or the separate worker-list settings shown by the page.</p>
-      <h3>Before you start</h3><p>Administrator access and each required login or cardcheck component are needed. Worker and employer roles serve different scopes.</p>
+      <h3>Before you start</h3><p>Administrator access and each required login component are needed. Worker and employer roles serve different scopes.</p>
       <h3>How to use this page</h3><ol><li>Confirm the audience named by the page.</li><li>Review configured required and optional roles or list settings.</li><li>Before saving, check how linked users or filtered worker lists will be affected.</li></ol>
       <h3>Limitations and common problems</h3><p>A default role does not authorize all organization records. Changing list settings is not changing worker evidence. Existing account linkage and sign-in-provider identity require separate review.</p>`,
   },

@@ -4,6 +4,17 @@ import "./../../components/bookmark/server/plugins/system/flood/plugins/bookmark
 import "./../../components/bulk/shared/access-policies/bulk/edit";
 import "./../../components/bulk/server/plugins/tokens/plugins/bulk-participant";
 import "./../../components/bulk/server/plugins/system/cron/plugins/bulkDeliver";
+import "./../../components/cardcheck/server/help";
+import "./../../components/cardcheck/server/plugins/worker-list/plugins/membershipColumn";
+import "./../../components/cardcheck/server/plugins/wc-vendors/plugins/btu-cardcheck";
+import "./../../components/cardcheck/server/plugins/dashboard/plugins/btu-bu-summary";
+import "./../../components/cardcheck/server/plugins/wizards/plugins/btu-cardcheck-import";
+import "./../../components/cardcheck/server/plugins/wizards/plugins/btu-cardcheck-sig-import";
+import "./../../components/cardcheck/server/plugins/wizards/plugins/btu-cardcheck-scrape-import";
+import "./../../components/cardcheck/server/plugins/tokens/cardcheck";
+import "./../../components/cardcheck/shared/access-policies/cardcheck/edit";
+import "./../../components/cardcheck/shared/access-policies/cardcheck/view";
+import "./../../components/cardcheck/server/plugins/event-notifier/plugins/cardcheck-status-notifier";
 import "./../../components/contract.chat/server/plugins/wc-vendors/plugins/contract-chat-dummy";
 import "./../../components/contract.chat.foray/server/plugins/wc-vendors/plugins/contract-chat-foray";
 import "./../../components/dispatch.asi/server/plugins/system/denorm/plugins/dispatch/asi-sign-in";

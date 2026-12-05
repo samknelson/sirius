@@ -32,8 +32,6 @@ import './worker/comm';
 import './comm/view';
 
 
-import './cardcheck/view';
-import './cardcheck/edit';
 
 import './esig/view';
 import './esig/edit';

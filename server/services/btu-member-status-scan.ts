@@ -1,6 +1,7 @@
 import { storage } from "../storage";
 import { toChargeConfig } from "../plugins/ledger/charge/charge-config-resolution";
 import { logger } from "../logger";
+import { isComponentEnabledSync } from "./component/cache";
 
 const DEFAULT_DELINQUENT_DAYS = 60;
 
@@ -68,6 +69,7 @@ async function getCurrentMemberStatusCode(workerId: string, industryId: string, 
 }
 
 export async function scanWorkerMemberStatus(workerId: string): Promise<ScanResult> {
+  if (!isComponentEnabledSync("cardcheck")) throw new Error("Card Check is unavailable for membership scanning");
   const statusMap = await getMemberStatusMap();
   const industryId = await getIndustryId();
   const duesAccountId = await getDuesAccountId();
@@ -143,6 +145,7 @@ export async function scanWorkerMemberStatus(workerId: string): Promise<ScanResu
 }
 
 export async function scanAllWorkers(mode: "live" | "test"): Promise<BulkScanResult> {
+  if (!isComponentEnabledSync("cardcheck")) throw new Error("Card Check is unavailable for membership scanning");
   const statusMap = await getMemberStatusMap();
   const industryId = await getIndustryId();
   const duesAccountId = await getDuesAccountId();

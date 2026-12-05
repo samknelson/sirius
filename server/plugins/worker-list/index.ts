@@ -10,8 +10,6 @@ import { workerListPluginRegistry } from "./registry";
 
 export * from "./types";
 export { workerListPluginRegistry, registerWorkerListPlugin } from "./registry";
-export { MEMBERSHIP_COLUMN_PLUGIN_ID } from "./plugins/membershipColumn";
-export { getMembershipColumnSettings } from "./settings";
 
 let kindRegistered = false;
 function registerWorkerListKind(): void {
@@ -59,13 +57,13 @@ function registerWorkerListKind(): void {
     // single row with defaults that preserve today's behavior exactly
     // (member-status view, no account/definition overrides).
     seedDefault: (plugin) => {
-      const p = plugin as { metadata: { id: string; name: string } };
+      const p = plugin as { metadata: { id: string; name: string }; defaultSettings?: Record<string, unknown> };
       return {
         pluginId: p.metadata.id,
         name: p.metadata.name,
         enabled: true,
         ordering: 0,
-        data: { displayMode: "member-status", cardcheckDefinitionIds: [] },
+        data: p.defaultSettings ?? {},
       };
     },
   });
@@ -85,4 +83,3 @@ export function initializeWorkerListPluginSystem(): void {
 }
 
 // Plugin registrations (side-effect imports — each file self-registers).
-import "./plugins/membershipColumn";

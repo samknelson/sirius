@@ -106,7 +106,6 @@ export function createPolicyContext(options: PolicyContextOptions): PolicyContex
         'employer': async (id) => storage.employers?.getEmployer?.(id),
         'contact': async (id) => storage.contacts?.getContact?.(id),
         'file': async (id) => storage.files?.getById?.(id),
-        'cardcheck': async (id) => storage.cardchecks?.getCardcheckById?.(id),
         'esig': async (id) => storage.esigs?.getEsigById?.(id),
       };
       

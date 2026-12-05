@@ -1,0 +1,36 @@
+{
+  "definition": "shared/component.ts",
+  "schema": ["shared/schema/cardcheck/schema.ts"],
+  "shared": ["shared/cardcheck-notification.ts"],
+  "coreMigrations": [
+    "scripts/migrate/core/003_rename_source_nid_to_external_id.ts",
+    "scripts/migrate/core/1116_rename_btu_cardcheck_vendor.ts",
+    "scripts/migrate/core/1130_cardcheck_status_notifier.ts"
+  ],
+  "server": [
+    "server/help.ts",
+    "server/plugins/worker-list/plugins/membershipColumn.ts",
+    "server/plugins/wc-vendors/plugins/btu-cardcheck.ts",
+    "server/plugins/dashboard/plugins/btu-bu-summary.ts",
+    "server/plugins/wizards/plugins/btu-cardcheck-import.ts",
+    "server/plugins/wizards/plugins/btu-cardcheck-sig-import.ts",
+    "server/plugins/wizards/plugins/btu-cardcheck-scrape-import.ts",
+    "server/plugins/tokens/cardcheck.ts",
+    "shared/access-policies/cardcheck/edit.ts",
+    "shared/access-policies/cardcheck/view.ts",
+    "server/plugins/event-notifier/plugins/cardcheck-status-notifier.ts"
+  ],
+  "storage": "server/storage.ts",
+  "metadata": "server/metadata.ts",
+  "startup": "server/startup.ts",
+  "contributions": "shared/contributions.ts",
+  "client": "client/src/contributions.tsx",
+  "developerChecks": "developer-checks.json",
+  "maintenanceGuards": {
+    "server/plugins/wc-vendors/plugins/btu-cardcheck.ts": {
+      "handlerContainers": ["operations"],
+      "handlerProperty": "run",
+      "vendorIdentifiers": ["puppeteer", "goto", "pdf", "fetch"]
+    }
+  }
+}

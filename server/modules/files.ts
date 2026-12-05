@@ -1,3 +1,4 @@
+import { associatedDocumentPolicy } from "@shared/document-access-policy";
 import type { Express, Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
@@ -87,13 +88,12 @@ export function registerFileRoutes(
           // Map entity types to their edit policies
           const entityPolicyMap: Record<string, string> = {
             'esig': 'esig.edit',
-            'cardcheck': 'cardcheck.edit',
             'worker': 'worker.edit',
             'employer': 'employer.view',
             // Add more entity types as needed
           };
           
-          const policyToCheck = entityPolicyMap[entityType];
+          const policyToCheck = associatedDocumentPolicy(entityType, "edit", "file", entityPolicyMap[entityType]);
           
           if (!policyToCheck) {
             // Unknown entity type - deny access to prevent bypass

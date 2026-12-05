@@ -12,6 +12,7 @@ export const reportBtuWorkersInvalidCardcheckPlugin: WizardPlugin = {
     "List workers whose cardcheck answers no longer satisfy the selected cardcheck definition",
   requiredPolicy: "admin",
   requiredComponent: "sitespecific.btu",
+  requiredComponents: ["cardcheck"],
   category: "Workers",
   isReport: true,
   needsReadOnlyDb: true,

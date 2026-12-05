@@ -14,7 +14,7 @@ function staffRoute(Page: ComponentType) {
 
 export const contributions: ComponentBrowserContributions = {
   slots: [
-    { slot: "workers.table", component: "trust.elections",
+    { slot: "workers.membership", component: "trust.elections",
       section: lazy(() => import("./components/trust/membership-evidence").then(module => ({ default: module.ElectionMembershipEvidenceProvider }))) },
     { slot: "workers.membership-evidence", component: "trust.elections",
       section: lazy(() => import("./components/trust/membership-evidence").then(module => ({ default: module.ElectionMembershipEvidence }))) },

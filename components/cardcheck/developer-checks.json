@@ -1,0 +1,3 @@
+{
+  "readOnlyFlagExemptFiles": ["server/plugins/wizards/engine/types/btu_cardcheck_import.ts"]
+}

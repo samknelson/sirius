@@ -198,9 +198,8 @@ export const workerTabTree: HierarchicalTab[] = [
     ]
   },
   { 
-    id: 'union', label: 'Union', hrefTemplate: '/workers/{id}/union/cardchecks', policyId: 'worker.view', navigateToFirstAccessibleChild: true,
+    id: 'union', label: 'Union', hrefTemplate: '/workers/{id}/union/bargaining-unit', policyId: 'worker.view', navigateToFirstAccessibleChild: true,
     children: [
-      { id: 'cardchecks', label: 'Cardchecks', hrefTemplate: '/workers/{id}/union/cardchecks', policyId: 'worker.view', component: 'cardcheck' },
       { id: 'bargaining-unit', label: 'Bargaining Unit', hrefTemplate: '/workers/{id}/union/bargaining-unit', permission: 'staff', component: 'bargainingunits' },
     ]
   },

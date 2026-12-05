@@ -137,24 +137,6 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
     }
   });
 
-  // Special-case: cardcheck definitions are not unified-options, but the
-  // trust eligibility "cardcheck" plugin needs them as a remote-options
-  // source. Register this BEFORE the generic `/api/options/:type` so it
-  // matches first.
-  app.get(
-    "/api/options/cardcheck-definition",
-    requireAccess('authenticated'),
-    requireComponent("cardcheck"),
-    async (_req: Request, res: Response) => {
-      try {
-        const definitions = await storage.cardcheckDefinitions.getAllCardcheckDefinitions();
-        res.json(definitions.map((d) => ({ id: d.id, name: d.name })));
-      } catch (error) {
-        res.status(500).json({ message: "Failed to fetch cardcheck definitions" });
-      }
-    },
-  );
-
   // Facilities exposed as a read-only remote-options source. Register
   // BEFORE the generic `/api/options/:type` so it matches first.
   app.get(

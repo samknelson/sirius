@@ -14,6 +14,12 @@ Installation means the source is present at build time. It does **not** mean
 the component is enabled. Each component keeps its ID, persisted flag,
 dependencies and schema-migration counter.
 
+Card Check is a discovered owner in `components/cardcheck/`, not a core-registered
+component. Generic cards do not require BTU. BTU's Organizing and invalid-card
+reports retain local dual gates; Benefits and Elections use validated optional
+storage rather than a feature-wide dependency. See the
+[extraction and restoration evidence](cardcheck-extraction.md).
+
 ## Scoped dispatch extensions
 
 Dispatch children own their routes, tabs, settings, options fields, events,

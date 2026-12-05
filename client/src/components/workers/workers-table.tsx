@@ -16,7 +16,7 @@ import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { parsePhoneNumber } from "libphonenumber-js";
-import { ComponentSlot, ComponentWrappers, useWorkerFilterMatcher, useWorkerFilterNormalizer } from "@/lib/component-contributions";
+import { ComponentSlot, ComponentWrappers, useWorkerFilterMatcher, useWorkerFilterNormalizer, useComponentSlotAvailable } from "@/lib/component-contributions";
 import {
   Select,
   SelectContent,
@@ -93,18 +93,12 @@ interface WorkersTableProps {
   appliedFilters?: WorkerFilters;
   /** Opt in only on the workers page; other table consumers do not support these controls. */
   enableExtendedFilters?: boolean;
+  /** Explicit directory-only opt-in; restricted pickers must leave this off. */
+  directoryExtensions?: boolean;
   selectable?: boolean;
   selectedIds?: Set<string>;
   onSelectionChange?: (selectedIds: Set<string>) => void;
   disabledIds?: Set<string>;
-}
-
-interface CardcheckStatusSummary {
-  workerId: string;
-  definitionId: string;
-  definitionName: string;
-  definitionIcon: string;
-  status: 'signed' | 'pending' | 'revoked' | 'none';
 }
 
 interface WorkerWithContact extends Worker {
@@ -187,6 +181,7 @@ export function WorkersTable({
   enableContextualFilters = false,
   appliedFilters: externalAppliedFilters,
   enableExtendedFilters = false,
+  directoryExtensions = false,
   selectable = false,
   selectedIds,
   onSelectionChange,
@@ -240,16 +235,9 @@ export function WorkersTable({
   const { data: componentConfigs = [], isSuccess: componentConfigsLoaded } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
   });
-  const cardcheckEnabled = componentConfigs.find(c => c.componentId === "cardcheck")?.enabled ?? false;
+  const hasMembershipControls = useComponentSlotAvailable("workers.filters.membership-status");
+  const membershipControlsAvailable = directoryExtensions && hasMembershipControls;
   const politicalEnabled = componentConfigs.find(c => c.componentId === "sitespecific.btu.political")?.enabled ?? false;
-  // Reset member status filter when cardcheck is disabled
-  useEffect(() => {
-    if (!componentConfigsLoaded) return;
-    if (!cardcheckEnabled && filters.memberStatusId !== "all") {
-      updateFilter("memberStatusId", "all");
-    }
-  }, [componentConfigsLoaded, cardcheckEnabled, filters.memberStatusId]);
-
   // Reset representative filter when political component is disabled
   useEffect(() => {
     if (!componentConfigsLoaded) return;
@@ -310,7 +298,7 @@ export function WorkersTable({
   });
   const { data: industryOptions = [] } = useQuery<{ id: string; name: string }[]>({
     queryKey: ["/api/options/industry"],
-    enabled: enableContextualFilters && canReadStaffWorkerIds && cardcheckEnabled,
+    enabled: enableContextualFilters && canReadStaffWorkerIds && membershipControlsAvailable,
   });
   const {
     data: fieldRepOptions = [],
@@ -347,77 +335,6 @@ export function WorkersTable({
     return map;
   }, [bargainingUnits]);
 
-
-  // Fetch cardcheck status summary (only when cardcheck is enabled)
-  const { data: cardcheckStatusSummary = [] } = useQuery<CardcheckStatusSummary[]>({
-    queryKey: ["/api/cardchecks/status-summary"],
-    enabled: workers.length > 0 && cardcheckEnabled,
-  });
-
-  // Fetch cardcheck definitions for filters (only when cardcheck is enabled)
-  const { data: cardcheckDefinitions = [] } = useQuery<{ id: string; name: string; data?: { icon?: string } | null }[]>({
-    queryKey: ["/api/cardcheck/definitions"],
-    enabled: cardcheckEnabled,
-    staleTime: 0,
-  });
-
-  // Create map for worker cardcheck statuses
-  const cardcheckMap = useMemo(() => {
-    const map = new Map<string, CardcheckStatusSummary[]>();
-    for (const summary of cardcheckStatusSummary) {
-      if (!map.has(summary.workerId)) {
-        map.set(summary.workerId, []);
-      }
-      map.get(summary.workerId)!.push(summary);
-    }
-    return map;
-  }, [cardcheckStatusSummary]);
-
-  // Get cardcheck definitions with icons for filter dropdowns
-  // Use status summary as primary source (synced with column display), 
-  // fall back to definitions for definitions without worker records yet
-  const cardcheckDefinitionsWithIcons = useMemo(() => {
-    const defsMap = new Map<string, { id: string; name: string; icon: string }>();
-    
-    // First, add definitions from status summary (always in sync with column display)
-    for (const summary of cardcheckStatusSummary) {
-      if (summary.definitionIcon && !defsMap.has(summary.definitionId)) {
-        defsMap.set(summary.definitionId, {
-          id: summary.definitionId,
-          name: summary.definitionName,
-          icon: summary.definitionIcon,
-        });
-      }
-    }
-    
-    // Then add any additional definitions with icons from definitions query
-    for (const def of cardcheckDefinitions) {
-      if (def.data?.icon && !defsMap.has(def.id)) {
-        defsMap.set(def.id, {
-          id: def.id,
-          name: def.name,
-          icon: def.data.icon,
-        });
-      }
-    }
-    
-    return Array.from(defsMap.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [cardcheckStatusSummary, cardcheckDefinitions]);
-
-  // Fetch member status options (when cardcheck is enabled, for membership column)
-  const { data: memberStatusOptions = [] } = useQuery<MemberStatusOption[]>({
-    queryKey: ["/api/options/worker-ms"],
-    enabled: cardcheckEnabled,
-  });
-
-  // Create map for member status lookup by ID
-  const memberStatusMap = useMemo(() => {
-    const map = new Map<string, MemberStatusOption>();
-    for (const ms of memberStatusOptions) {
-      map.set(ms.id, ms);
-    }
-    return map;
-  }, [memberStatusOptions]);
 
   // Fetch worker ID types configured to show on lists
   const {
@@ -462,54 +379,6 @@ export function WorkersTable({
     }
     return map;
   }, [workerIdsForList]);
-
-  // Effective worker-list column settings (display mode of the Membership
-  // column). Defaults to member-status when unconfigured, matching today's
-  // behavior exactly.
-  const { data: listSettings } = useQuery<{
-    displayMode: "member-status" | "authorization";
-    accountConfigured: boolean;
-    cardcheckDefinitionIds: string[];
-  }>({
-    queryKey: ["/api/workers/list-settings"],
-    enabled: cardcheckEnabled,
-  });
-  const authorizationMode = listSettings?.displayMode === "authorization";
-
-  // Batch "has a signed cardcheck of a configured definition" lookup —
-  // only needed in authorization mode.
-  const { data: cardcheckAuthMap = {} } = useQuery<Record<string, boolean>>({
-    queryKey: ["/api/workers/cardcheck-authorizations", workerIdsList],
-    queryFn: async () => {
-      if (workerIdsList.length === 0) return {};
-      const res = await fetch("/api/workers/cardcheck-authorizations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerIds: workerIdsList }),
-        credentials: "include",
-      });
-      if (!res.ok) return {};
-      return res.json();
-    },
-    enabled: workerIdsList.length > 0 && cardcheckEnabled && authorizationMode,
-  });
-
-  // Fetch latest dues payment (and account balance) for displayed workers
-  const { data: latestDuesMap = {} } = useQuery<Record<string, { amount?: string; date?: string; balance?: string }>>({
-    queryKey: ["/api/workers/latest-dues", workerIdsList],
-    queryFn: async () => {
-      if (workerIdsList.length === 0) return {};
-      const res = await fetch("/api/workers/latest-dues", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerIds: workerIdsList }),
-        credentials: "include",
-      });
-      if (!res.ok) return {};
-      return res.json();
-    },
-    enabled: workerIdsList.length > 0 && cardcheckEnabled,
-  });
 
   // Create map for worker employers
   const employerMap = new Map(workerEmployers.map(we => [we.workerId, we.employers]));
@@ -752,10 +621,10 @@ export function WorkersTable({
       contactStatus: exportFilters.contactStatus,
       hasMultipleEmployers: exportFilters.hasMultipleEmployers,
       jobTitle: exportFilters.jobTitle,
-      memberStatusIds: cardcheckEnabled && exportFilters.memberStatusIds?.length
+      memberStatusIds: exportFilters.memberStatusIds?.length
         ? exportFilters.memberStatusIds
-        : cardcheckEnabled && exportFilters.memberStatusId !== "all" ? [exportFilters.memberStatusId] : [],
-      memberStatusId: !cardcheckEnabled ? "all" : exportFilters.memberStatusIds?.length === 1
+        : exportFilters.memberStatusId !== "all" ? [exportFilters.memberStatusId] : [],
+      memberStatusId: exportFilters.memberStatusIds?.length === 1
         ? exportFilters.memberStatusIds[0]
         : exportFilters.memberStatusId,
       representativeIds: politicalEnabled && exportFilters.representativeIds?.length
@@ -928,14 +797,13 @@ export function WorkersTable({
                 employers={employers}
                 employerTypes={employerTypes}
                 bargainingUnits={bargainingUnits}
-                memberStatuses={memberStatusOptions}
                 employmentStatuses={employmentStatusOptions}
                 workStatuses={workStatusOptions}
                 industries={industryOptions}
                 politicalOfficials={politicalOfficials}
                 fieldReps={fieldRepOptions}
                 bargainingUnitsEnabled={bargainingUnitsEnabled}
-                cardcheckEnabled={cardcheckEnabled}
+                membershipControlsAvailable={membershipControlsAvailable}
                 stewardEnabled={stewardEnabled}
                 stewardLabel={term("steward")}
                 btuEnabled={btuEnabled}
@@ -1102,45 +970,7 @@ export function WorkersTable({
               />
             </div>
 
-            {/* Member Status Filter - only show when cardcheck component is enabled */}
-            {cardcheckEnabled && (
-              <div className="w-56">
-                <Select
-                  value={filters.memberStatusId || "all"}
-                  onValueChange={(value) => updateFilter("memberStatusId", value)}
-                >
-                  <SelectTrigger data-testid="select-member-status-filter">
-                    <div className="flex items-center gap-2">
-                      <Users size={16} className="text-muted-foreground" />
-                      <SelectValue placeholder="All Statuses" />
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Member Statuses</SelectItem>
-                    <SelectItem value="none">
-                      <span className="text-muted-foreground italic">No Status</span>
-                    </SelectItem>
-                    {memberStatusOptions
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map((ms) => {
-                        const color = ms.code === 'paid' ? 'text-green-600'
-                          : ms.code === 'delinquent' ? 'text-red-600'
-                          : ms.code === 'pend' ? 'text-yellow-600'
-                          : 'text-muted-foreground';
-                        return (
-                          <SelectItem
-                            key={ms.id}
-                            value={ms.id}
-                            data-testid={`select-member-status-${ms.id}`}
-                          >
-                            <span className={color}>{ms.name}</span>
-                          </SelectItem>
-                        );
-                      })}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            {directoryExtensions && <ComponentSlot name="workers.filters.legacy-member-status" props={{ filters, onChange: setFilters }} />}
 
             {/* Representative Filter - only show when political component is enabled */}
             {politicalEnabled && politicalOfficials.length > 0 && (
@@ -1227,11 +1057,6 @@ export function WorkersTable({
                 <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <span>Contact</span>
                 </th>
-                {cardcheckEnabled && (
-                  <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    <span>Membership</span>
-                  </th>
-                )}
                 {sections.map(section => <Fragment key={section.id}>{section.headers}</Fragment>)}
                 {/* List-enabled worker-ID types render inside the Worker Name
                     cell (no per-ID columns) so the table fits without
@@ -1424,155 +1249,6 @@ export function WorkersTable({
                       )}
                     </div>
                   </td>
-                  {cardcheckEnabled && (
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {(() => {
-                        const msIds = worker.denormMsIdsParsed || [];
-                        const statuses = msIds
-                          .map(msId => memberStatusMap.get(msId))
-                          .filter((ms): ms is MemberStatusOption => ms !== undefined);
-                        const statusName = statuses.length > 0 ? statuses[0].name : null;
-                        const dues = latestDuesMap[worker.id];
-                        const buName = worker.bargainingUnitName;
-
-                        if (authorizationMode) {
-                          const authorized = cardcheckAuthMap[worker.id] === true;
-                          const balance = dues?.balance;
-                          return (
-                            <HoverCard>
-                              <HoverCardTrigger asChild>
-                                <div className="cursor-pointer flex flex-col" data-testid={`membership-${worker.id}`}>
-                                  {buName && (
-                                    <span className="text-xs text-muted-foreground" data-testid={`membership-bu-${worker.id}`}>{buName}</span>
-                                  )}
-                                  {/* Member statuses: smaller text, stacked one per line (mirrors BTU change) */}
-                                  {statuses.length > 0 && (
-                                    <span className="flex flex-col" data-testid={`membership-status-${worker.id}`}>
-                                      {statuses.map(ms => (
-                                        <span key={ms.id} className="text-xs font-medium text-foreground">{ms.name}</span>
-                                      ))}
-                                    </span>
-                                  )}
-                                  <ComponentSlot name="workers.membership-evidence" props={{ workerId: worker.id, variant: "compact" }} />
-                                  {authorized && (
-                                    <span className="text-sm font-medium text-green-600" data-testid={`membership-authorized-${worker.id}`}>
-                                      Authorized
-                                    </span>
-                                  )}
-                                  {balance !== undefined && (
-                                    <span className="text-xs text-muted-foreground" data-testid={`membership-balance-${worker.id}`}>
-                                      Balance: ${parseFloat(balance).toFixed(2)}
-                                    </span>
-                                  )}
-                                </div>
-                              </HoverCardTrigger>
-                              <HoverCardContent className="w-64" data-testid={`membership-hover-${worker.id}`}>
-                                <div className="space-y-2">
-                                  {buName && (
-                                    <p className="text-xs text-muted-foreground">{buName}</p>
-                                  )}
-                                  {statuses.length > 0 && (
-                                    <div data-testid={`membership-hover-status-${worker.id}`}>
-                                      {statuses.map(ms => (
-                                        <p key={ms.id} className="text-sm font-semibold text-foreground">{ms.name}</p>
-                                      ))}
-                                    </div>
-                                  )}
-                                  <ComponentSlot name="workers.membership-evidence" props={{ workerId: worker.id, variant: "details" }} />
-                                  {authorized && (
-                                    <p className="text-sm font-semibold text-green-600">Withholding Authorized</p>
-                                  )}
-                                  <div className="text-sm text-muted-foreground">
-                                    {balance !== undefined && (
-                                      <p>Balance: ${parseFloat(balance).toFixed(2)}</p>
-                                    )}
-                                    {dues?.amount !== undefined && dues?.date ? (
-                                      <>
-                                        <p>Last payment: ${parseFloat(dues.amount).toFixed(2)}</p>
-                                        <p>Date: {dues.date}</p>
-                                      </>
-                                    ) : (
-                                      <p className="italic">No payments on record</p>
-                                    )}
-                                  </div>
-                                  <Link href={`/workers/${worker.id}/union/cardchecks`}>
-                                    <span className="text-sm text-primary hover:underline cursor-pointer" data-testid={`link-cardchecks-${worker.id}`}>
-                                      View Card Checks →
-                                    </span>
-                                  </Link>
-                                </div>
-                              </HoverCardContent>
-                            </HoverCard>
-                          );
-                        }
-
-                        if (!statusName && !buName) {
-                          return <span className="text-sm text-muted-foreground italic" data-testid={`membership-${worker.id}`}>-</span>;
-                        }
-
-                        const content = (
-                          <div className="flex flex-col" data-testid={`membership-${worker.id}`}>
-                            {buName && (
-                              <span className="text-xs text-muted-foreground" data-testid={`membership-bu-${worker.id}`}>{buName}</span>
-                            )}
-                            {/* Member statuses: smaller text, stacked one per line (mirrors BTU change) */}
-                            {statuses.length > 0 ? (
-                              statuses.map(ms => {
-                                const msColor = ms.code === 'paid' ? 'text-green-600'
-                                  : ms.code === 'delinquent' ? 'text-red-600'
-                                  : ms.code === 'pend' ? 'text-yellow-600'
-                                  : 'text-muted-foreground';
-                                return (
-                                  <span key={ms.id} className={`text-xs font-medium ${msColor}`}>
-                                    {ms.name}
-                                  </span>
-                                );
-                              })
-                            ) : (
-                              <span className="text-xs text-muted-foreground italic">-</span>
-                            )}
-                          </div>
-                        );
-
-                        if (!statusName) {
-                          return content;
-                        }
-
-                        return (
-                          <HoverCard>
-                            <HoverCardTrigger asChild>
-                              <div className="cursor-pointer">
-                                {content}
-                              </div>
-                            </HoverCardTrigger>
-                            <HoverCardContent className="w-64" data-testid={`membership-hover-${worker.id}`}>
-                              <div className="space-y-2">
-                                {buName && (
-                                  <p className="text-xs text-muted-foreground">{buName}</p>
-                                )}
-                                {statuses.map(ms => (
-                                  <p key={ms.id} className="text-sm font-semibold text-foreground">{ms.name}</p>
-                                ))}
-                                {dues?.amount !== undefined && dues?.date ? (
-                                  <div className="text-sm text-muted-foreground">
-                                    <p>Last dues: ${parseFloat(dues.amount).toFixed(2)}</p>
-                                    <p>Date: {dues.date}</p>
-                                  </div>
-                                ) : (
-                                  <p className="text-sm text-muted-foreground italic">No dues on record</p>
-                                )}
-                                <Link href={`/workers/${worker.id}/union/cardchecks`}>
-                                  <span className="text-sm text-primary hover:underline cursor-pointer" data-testid={`link-cardchecks-${worker.id}`}>
-                                    View Card Checks →
-                                  </span>
-                                </Link>
-                              </div>
-                            </HoverCardContent>
-                          </HoverCard>
-                        );
-                      })()}
-                    </td>
-                  )}
                   {sections.map(section => <Fragment key={section.id}>{section.cells(worker)}</Fragment>)}
                   <td className="px-3 py-4 whitespace-nowrap">
                     <TooltipProvider>
@@ -1721,6 +1397,6 @@ export function WorkersTable({
     onFilterChange: setFilters,
     extendedFilters: enableExtendedFilters,
     workerIds: workerIdsList,
-    membershipAuthorizationEnabled: cardcheckEnabled && authorizationMode,
+    directoryExtensions,
   }}>{content}</ComponentWrappers>;
 }

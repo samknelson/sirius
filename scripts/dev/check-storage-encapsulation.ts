@@ -120,7 +120,6 @@ const READONLY_FLAG_EXEMPT_FILES = [
   'server/plugins/wizards/engine/types/report_employer_users.ts',
   'server/plugins/wizards/engine/types/report_btu_workers_invalid_cardcheck.ts',
   'server/plugins/wizards/engine/types/btu_dues_allocation.ts',
-  'server/plugins/wizards/engine/types/btu_cardcheck_import.ts',
 ];
 
 // drizzle-orm value exports that only introspect table definitions or test a

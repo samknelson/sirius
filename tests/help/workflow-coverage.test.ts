@@ -28,6 +28,13 @@ const rows = coverage.split("\n").filter(line => /^\| F\d\d \|/.test(line)).map(
     ids: cells[3].split(", ").map(id => `system:${id}`), negative: cells[4], browser: cells[7] };
 });
 const byFamily = new Map(rows.map(row => [row.family, row]));
+// Only the extracted entries/path additions travel with the owner. Keep the
+// other ban, union, BTU and user-settings cases in these mixed audit families.
+const componentOwnedHelpIds = new Set([
+  "system:cardcheck-records", "system:btu-cardcheck-import",
+  "system:btu-signature-import", "system:btu-cardcheck-scraper",
+]);
+const componentOwnedPath = (path: string) => /^\/(?:workers\/[^/]+\/union\/cardchecks|cardchecks|cardcheck-definitions|sitespecific\/btu\/cardcheck-(?:import|sig-import|scrape-import)|config\/workers\/list-settings)(?:\/|$)/.test(path);
 const idsFor = (path: string) => findSystemHelpsForPath(path).map(entry => entry.id);
 let fixtureEnabled = false;
 const dynamicHelp: SystemHelpEntry = {
@@ -119,7 +126,7 @@ describe("audited authenticated workflow help", () => {
   it.each(rows)("$family independently matches its focus entry, not its near-miss", row => {
     expect(idsFor(row.positive)).toContain(row.ids[0]);
     expect(idsFor(row.negative)).not.toContain(row.ids[0]);
-    for (const id of row.ids) expect(getSystemHelp(id), `${row.family}: ${id}`).toBeDefined();
+    for (const id of row.ids.filter(id => !componentOwnedHelpIds.has(id))) expect(getSystemHelp(id), `${row.family}: ${id}`).toBeDefined();
   });
 
   it("covers every scoped audit route with that family's named entries, not an unrelated broad match", () => {
@@ -131,6 +138,7 @@ describe("audited authenticated workflow help", () => {
       const ids = byFamily.get(family)!.ids;
       const templates = [...line.split("|")[2].split(";")[0].matchAll(/`(\/[^`]+)`/g)].map(match => match[1]);
       for (const path of templates.flatMap(expandBraces).flatMap(concretePaths)) {
+        if (componentOwnedPath(path)) continue;
         // A worker profile root cannot be expressed with one-segment specificity
         // in this matcher. Do not leak identity-editor guidance onto checkout,
         // benefits, or dispatch to manufacture a passing root match.

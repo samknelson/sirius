@@ -7,8 +7,7 @@ import {
 } from "../types";
 import { registerEligibilityPlugin } from "../registry";
 import { storage } from "../../../../../../../server/storage/database";
-import { cardchecks } from "@shared/schema";
-import { and, eq } from "drizzle-orm";
+import { cardcheckEvidence } from "../cardcheck-evidence";
 
 interface CardcheckConfig extends BaseEligibilityConfig {
   cardcheckDefinitionId: string;
@@ -21,6 +20,7 @@ class CardcheckPlugin extends EligibilityPlugin<CardcheckConfig> {
     description:
       "Worker must have a signed cardcheck of the specified definition to be eligible.",
     requiredComponent: "cardcheck",
+    unavailableBehavior: "refuse",
     needsReadOnlyDb: true,
     configSchema: {
       type: "object",
@@ -45,7 +45,9 @@ class CardcheckPlugin extends EligibilityPlugin<CardcheckConfig> {
     if (!c.cardcheckDefinitionId || typeof c.cardcheckDefinitionId !== "string") {
       return { valid: false, errors: ["cardcheckDefinitionId is required"] };
     }
-    const def = await storage.cardcheckDefinitions.getCardcheckDefinitionById(
+    const evidence = cardcheckEvidence(storage);
+    if (!evidence) return { valid: false, errors: ["Card Check is unavailable"] };
+    const def = await evidence.definitions.getCardcheckDefinitionById(
       c.cardcheckDefinitionId,
     );
     if (!def) {
@@ -61,7 +63,9 @@ class CardcheckPlugin extends EligibilityPlugin<CardcheckConfig> {
     context: EligibilityContext,
     config: CardcheckConfig,
   ): Promise<EligibilityResult> {
-    const def = await storage.cardcheckDefinitions.getCardcheckDefinitionById(
+    const evidence = cardcheckEvidence(storage);
+    if (!evidence) return { eligible: false, reason: "Configured Card Check requirement is unavailable" };
+    const def = await evidence.definitions.getCardcheckDefinitionById(
       config.cardcheckDefinitionId,
     );
     if (!def) {
@@ -71,20 +75,10 @@ class CardcheckPlugin extends EligibilityPlugin<CardcheckConfig> {
       };
     }
 
-    const hasSigned = await storage.readOnly.query(async (client) => {
-      const [row] = await client
-        .select({ id: cardchecks.id })
-        .from(cardchecks)
-        .where(
-          and(
-            eq(cardchecks.workerId, context.subscriberWorker.id),
-            eq(cardchecks.cardcheckDefinitionId, config.cardcheckDefinitionId),
-            eq(cardchecks.status, "signed"),
-          ),
-        )
-        .limit(1);
-      return !!row;
-    });
+    const signedIds = await evidence.cards.getSignedWorkerIds(
+      [context.subscriberWorker.id], [config.cardcheckDefinitionId],
+    );
+    const hasSigned = signedIds.includes(context.subscriberWorker.id);
 
     if (hasSigned) {
       return {

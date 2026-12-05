@@ -3,16 +3,25 @@ import { TRUST_ELECTION_SAVED, type TrustElectionSavedPayload } from "../../../t
 import {
   eventBus,
   EventType,
+  type EventName,
   type HoursSavedPayload,
   type PaymentSavedPayload,
   type WorkerMshSavedPayload,
   type WorkerWshSavedPayload,
   type WorkerRelationSavedPayload,
   type ContactEligibilitySavedPayload,
-  type CardcheckSavedPayload,
   type LedgerEntrySavedPayload,
   type WorkerEmploymentSavedPayload,
 } from "../../../../server/services/event-bus";
+
+/** Optional producer evidence; no source dependency or Card Check registration. */
+interface CardcheckSavedPayload {
+  cardcheckId: string;
+  workerId: string;
+  status: string;
+  signedYmd: string | null;
+  operation: "created" | "updated" | "deleted";
+}
 import { onAfterCommit } from "../../../../server/storage/transaction-context";
 import { isWmbScanWrite } from "./write-context";
 import { storage } from "../../../../server/storage";
@@ -661,8 +670,8 @@ export function initWmbAutoRescan(): void {
     eventBus.on({
       name: "wmb-auto-rescan-cardcheck",
       description: "Re-scans a worker's benefits when a cardcheck is signed, revoked, or deleted (current month plus the cardcheck's signed month).",
-      event: EventType.CARDCHECK_SAVED,
-      handler: handleCardcheckSaved,
+      event: "cardcheck.saved" as EventName,
+      handler: payload => handleCardcheckSaved(payload as CardcheckSavedPayload),
     }),
     eventBus.on({
       name: "wmb-auto-rescan-employment",

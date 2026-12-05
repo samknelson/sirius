@@ -35,7 +35,6 @@ export default function Workers() {
   const { data: componentConfigs = [], isSuccess: componentConfigsLoaded } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
   });
-  const cardcheckEnabled = hasComponent("cardcheck");
   const bargainingUnitsEnabled = hasComponent("bargainingunits");
   const politicalEnabled = hasComponent("sitespecific.btu.political");
   const stewardEnabled = hasComponent("worker.steward");
@@ -201,13 +200,6 @@ export default function Workers() {
 
   useEffect(() => {
     if (!authReady) return;
-    if (cardcheckEnabled) return;
-    setFilters(current => current.memberStatusIds?.length ? { ...current, memberStatusIds: [] } : current);
-    setAppliedFilters(current => current.memberStatusIds?.length ? { ...current, memberStatusIds: [] } : current);
-  }, [authReady, cardcheckEnabled]);
-
-  useEffect(() => {
-    if (!authReady) return;
     if (bargainingUnitsEnabled) return;
     setFilters(current => current.bargainingUnitIds?.length ? { ...current, bargainingUnitIds: [] } : current);
     setAppliedFilters(current => current.bargainingUnitIds?.length ? { ...current, bargainingUnitIds: [] } : current);
@@ -269,12 +261,10 @@ export default function Workers() {
     contactStatus: appliedFilters.contactStatus,
     hasMultipleEmployers: appliedFilters.hasMultipleEmployers,
     jobTitle: appliedFilters.jobTitle,
-    memberStatusId: cardcheckEnabled
-      ? appliedFilters.memberStatusIds?.length === 1
+    memberStatusId: appliedFilters.memberStatusIds?.length === 1
         ? appliedFilters.memberStatusIds[0]
-        : appliedFilters.memberStatusId
-      : "all",
-    memberStatusIds: cardcheckEnabled ? appliedFilters.memberStatusIds ?? [] : [],
+        : appliedFilters.memberStatusId,
+    memberStatusIds: appliedFilters.memberStatusIds ?? [],
     representativeId: politicalEnabled
       ? appliedFilters.representativeIds?.length === 1
         ? appliedFilters.representativeIds[0]
@@ -300,7 +290,6 @@ export default function Workers() {
     appliedFilters,
     appliedExtensions,
     bargainingUnitsEnabled,
-    cardcheckEnabled,
     politicalEnabled,
     stewardEnabled,
     btuEnabled,
@@ -454,6 +443,7 @@ export default function Workers() {
           onRemoveAppliedFilter={handleRemoveAppliedFilter}
           enableContextualFilters
            enableExtendedFilters
+           directoryExtensions
           selectable
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}

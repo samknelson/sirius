@@ -466,15 +466,6 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, win
       )`
     : sql``;
 
-  const selectedStatuses = params.memberStatusIds?.length ? params.memberStatusIds : memberStatusId && memberStatusId !== "all" ? [memberStatusId] : [];
-  const memberStatusCondition = selectedStatuses.length && isComponentEnabledSync("cardcheck")
-    ? sql`AND (
-      ${selectedStatuses.includes('none') ? sql`NOT EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id)` : sql`false`}
-      OR EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id
-        AND wmd.ms_id IN (${sql.join(selectedStatuses.map(id => sql`${id}`), sql`, `)}))
-    )`
-    : sql``;
-
   const selectedRepresentatives = params.representativeIds?.length ? params.representativeIds : representativeId && representativeId !== "all" ? [representativeId] : [];
   const representativeCondition = (selectedRepresentatives.length && politicalEnabled)
     ? sql`AND EXISTS (
@@ -511,7 +502,7 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, win
       )`
     : sql``;
 
-  return alterHooks.runSync(workerPopulationHook, sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${memberStatusCondition} ${representativeCondition} ${workStatusCondition} ${stewardCondition} ${fieldRepCondition}`, { params, window });
+  return alterHooks.runSync(workerPopulationHook, sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${representativeCondition} ${workStatusCondition} ${stewardCondition} ${fieldRepCondition}`, { params, window });
 }
 
 async function _searchWorkers(params: InternalSearchParams): Promise<InternalSearchResult> {

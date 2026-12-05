@@ -5,6 +5,7 @@
  * upgrade that first omits their source. Never create/drop tables or flip flags.
  */
 export const legacyCoreComponentTables: Readonly<Record<string, readonly string[]>> = {
+  cardcheck: ["cardcheck_definitions", "cardchecks"],
   bulk: ["bulk_messages", "bulk_messages_email", "bulk_messages_sms", "bulk_messages_postal", "bulk_messages_inapp", "bulk_participants"],
   "trust.providers": ["options_trust_provider_type", "trust_providers", "trust_provider_contacts"],
   "trust.benefits": [

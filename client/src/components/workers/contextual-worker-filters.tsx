@@ -27,7 +27,6 @@ interface ContextualWorkerFiltersProps {
   employers: Employer[];
   employerTypes: { id: string; name: string }[];
   bargainingUnits: { id: string; siriusId?: string; name: string; data?: { icon?: string } | null }[];
-  memberStatuses: StatusOption[];
   employmentStatuses: StatusOption[];
   workStatuses: StatusOption[];
   industries: { id: string; name: string }[];
@@ -37,7 +36,7 @@ interface ContextualWorkerFiltersProps {
   fieldRepsError: boolean;
   onRetryFieldReps: () => void;
   bargainingUnitsEnabled: boolean;
-  cardcheckEnabled: boolean;
+  membershipControlsAvailable: boolean;
   stewardEnabled: boolean;
   stewardLabel: string;
   btuEnabled: boolean;
@@ -69,10 +68,10 @@ export function ContextualWorkerFilters(props: ContextualWorkerFiltersProps) {
   const idPrefix = useId();
   const {
     filters, appliedFilters, onChange, employers, employerTypes, bargainingUnits,
-    memberStatuses, employmentStatuses, workStatuses, industries, politicalOfficials,
+    employmentStatuses, workStatuses, industries, politicalOfficials,
     fieldReps,
     fieldRepsLoading, fieldRepsError, onRetryFieldReps,
-    bargainingUnitsEnabled, cardcheckEnabled, politicalEnabled,
+    bargainingUnitsEnabled, membershipControlsAvailable, politicalEnabled,
     stewardEnabled, stewardLabel, btuEnabled,
     extendedFilters,
     contactQuery, appliedContact, onContactChange, onApply, onRemoveApplied, onClear,
@@ -138,16 +137,6 @@ export function ContextualWorkerFilters(props: ContextualWorkerFiltersProps) {
     name: status.name,
     group: status.employed === true ? "Employed" : status.employed === false ? "Not employed" : "Employment flag not set",
   }));
-  const memberOptions = [
-    { id: "none", name: "No membership status", group: "No status" },
-    ...memberStatuses.map(status => ({
-      id: status.id,
-      name: status.name,
-      group: status.industryId
-        ? industries.find(industry => industry.id === status.industryId)?.name ?? "Unknown industry"
-        : "No industry",
-    })),
-  ];
   const workOptions = [
     { id: "none", name: "No current work status", group: "No status" },
     ...workStatuses.map(status => ({
@@ -157,7 +146,7 @@ export function ContextualWorkerFilters(props: ContextualWorkerFiltersProps) {
     })),
   ];
   const selectedMemberLabels = (appliedFilters.memberStatusIds ?? []).map(id =>
-    id === "none" ? "No membership status" : memberStatuses.find(status => status.id === id)?.name ?? `Unknown (${id})`,
+    id === "none" ? "No membership status" : `Unknown (${id})`,
   );
   const selectedWorkLabels = (appliedFilters.workStatusIds ?? []).map(id =>
     id === "none" ? "No current work status" : workStatuses.find(status => status.id === id)?.name ?? `Unknown (${id})`,
@@ -181,7 +170,9 @@ export function ContextualWorkerFilters(props: ContextualWorkerFiltersProps) {
   if (appliedFilters.employerTypeId !== "all") chips.push({ key: "employerTypeId", label: `Employer type: ${employerTypes.find(type => type.id === appliedFilters.employerTypeId)?.name ?? "Selected"}` });
   if (appliedFilters.jobTitle) chips.push({ key: "jobTitle", label: `Job title: ${appliedFilters.jobTitle}` });
   if (appliedFilters.hasMultipleEmployers) chips.push({ key: "hasMultipleEmployers", label: "Multiple employers" });
-  if (appliedFilters.memberStatusIds?.length) chips.push({ key: "memberStatusIds", label: `Membership: ${selectedMemberLabels.join(", ")}` });
+  if (appliedFilters.memberStatusIds?.length && !tableSections.some(section => section.filterChips?.some(chip => chip.key === "memberStatusIds"))) {
+    chips.push({ key: "memberStatusIds", label: `Membership: ${selectedMemberLabels.join(", ")}` });
+  }
   if (appliedFilters.bargainingUnitIds?.length) chips.push({ key: "bargainingUnitIds", label: `${appliedFilters.bargainingUnitIds.length} bargaining unit${appliedFilters.bargainingUnitIds.length === 1 ? "" : "s"}` });
   if (appliedFilters.isSteward && appliedFilters.isSteward !== "all") chips.push({ key: "isSteward", label: appliedFilters.isSteward === "yes" ? `Assigned ${stewardLabel}` : `No ${stewardLabel} assignment` });
   if (appliedFilters.fieldRepIds?.length) chips.push({ key: "fieldRepIds", label: `${appliedFilters.fieldRepIds.length} field representative${appliedFilters.fieldRepIds.length === 1 ? "" : "s"}` });
@@ -200,7 +191,7 @@ export function ContextualWorkerFilters(props: ContextualWorkerFiltersProps) {
     </span>
   );
 
-  const membershipVisible = bargainingUnitsEnabled || cardcheckEnabled || stewardEnabled || btuEnabled;
+  const membershipVisible = bargainingUnitsEnabled || membershipControlsAvailable || stewardEnabled || btuEnabled;
   return (
     <section className="rounded-md border bg-card" data-testid="contextual-worker-filters" aria-label="Worker filters">
       <Accordion type="multiple" value={openSections} onValueChange={setOpenSections} className="divide-y">
@@ -228,7 +219,7 @@ export function ContextualWorkerFilters(props: ContextualWorkerFiltersProps) {
             <AccordionTrigger className="py-3 hover:no-underline">
               {header("Membership", [
                 bargainingUnitsEnabled && filters.bargainingUnitIds?.length ? `${filters.bargainingUnitIds.length} units` : "",
-                cardcheckEnabled && filters.memberStatusIds?.length ? `${filters.memberStatusIds.length} statuses` : "",
+                membershipControlsAvailable && filters.memberStatusIds?.length ? `${filters.memberStatusIds.length} statuses` : "",
                 stewardEnabled && filters.isSteward && filters.isSteward !== "all" ? `${filters.isSteward === "yes" ? "Assigned" : "Unassigned"} ${stewardLabel}` : "",
                 btuEnabled && filters.fieldRepIds?.length ? `${filters.fieldRepIds.length} field reps` : "",
               ].filter(Boolean).join(" · ") || "All membership and units", Boolean(
@@ -243,11 +234,7 @@ export function ContextualWorkerFilters(props: ContextualWorkerFiltersProps) {
                 options={mkOptions(bargainingUnits.map(unit => ({ id: unit.id, name: unit.name })), filters.bargainingUnitIds ?? [])}
                   placeholder="All bargaining units" searchPlaceholder="Search bargaining units..." selectionActions
                   testId="select-bargaining-unit-filter" />)}
-                {cardcheckEnabled && field("Membership statuses", <MultiSelect aria-label="Membership statuses"
-                  value={filters.memberStatusIds ?? []} onChange={value => change("memberStatusIds", value)}
-                  options={mkOptions(memberOptions, filters.memberStatusIds ?? [])}
-                  placeholder="All membership statuses" searchPlaceholder="Search statuses..." selectionActions
-                  testId="select-member-status-filter" />)}
+                {membershipControlsAvailable && <ComponentSlot name="workers.filters.membership-status" props={{ filters, onChange, field }} />}
                 {stewardEnabled && field("Steward assignment", <Select value={filters.isSteward || "all"}
                   onValueChange={value => change("isSteward", value as WorkerFilters["isSteward"])}>
                   <SelectTrigger aria-label="Steward assignment" data-testid="select-steward-filter"><SelectValue /></SelectTrigger>

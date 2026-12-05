@@ -1,0 +1,10 @@
+[
+  {
+    "fixture": "cc_legacy_on",
+    "source": "installed",
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 4423,
+    "directoryMembershipRendered": true
+  }
+]

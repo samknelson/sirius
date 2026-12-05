@@ -171,7 +171,6 @@ const baseConfigSections: NavSection[] = [
     icon: Users,
     items: [
       { path: "/config/workers/user-settings", label: "Worker User Settings", icon: Settings, testId: "nav-config-users-worker-settings", permission: "admin" },
-      { path: "/config/workers/list-settings", label: "Worker List", icon: Settings, testId: "nav-config-worker-list-settings", permission: "admin", requiresComponent: "cardcheck" },
     ],
   },
   {

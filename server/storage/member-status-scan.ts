@@ -1,7 +1,21 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { workers } from "@shared/schema";
-import { cardchecks } from "@shared/schema/cardcheck/schema";
+import { optionalComponentStorage } from "../services/component/optional-storage";
 import { getClient } from "./transaction-context";
+
+interface SignedCardEvidence {
+  getSignedWorkerIds(workerIds: string[], definitionIds?: string[]): Promise<string[]>;
+  getAllSignedWorkerIds(): Promise<string[]>;
+}
+async function signedCardEvidence(): Promise<SignedCardEvidence> {
+  const { storage } = await import("./index");
+  const evidence = optionalComponentStorage<SignedCardEvidence>(storage, "cardcheck", "cardchecks",
+    (value): value is SignedCardEvidence => value !== null && typeof value === "object"
+      && typeof Reflect.get(value, "getSignedWorkerIds") === "function"
+      && typeof Reflect.get(value, "getAllSignedWorkerIds") === "function");
+  if (!evidence) throw new Error("Card Check is required for the BTU member status scan");
+  return evidence;
+}
 
 /** Read projections for the cross-domain member-status scan; decisions stay in the service. */
 export interface MemberStatusScanStorage {
@@ -57,12 +71,7 @@ export function createMemberStatusScanStorage(): MemberStatusScanStorage {
     },
 
     async hasSignedCard(workerId) {
-      const rows = await getClient()
-        .select({ id: cardchecks.id })
-        .from(cardchecks)
-        .where(and(eq(cardchecks.workerId, workerId), eq(cardchecks.status, "signed")))
-        .limit(1);
-      return rows.length > 0;
+      return (await (await signedCardEvidence()).getSignedWorkerIds([workerId])).includes(workerId);
     },
 
     async getLatestPayment(eaId) {
@@ -99,10 +108,7 @@ export function createMemberStatusScanStorage(): MemberStatusScanStorage {
     },
 
     async getSignedCardWorkerIds() {
-      const result = await getClient().execute<{ worker_id: string }>(sql`
-        SELECT DISTINCT worker_id FROM cardchecks WHERE status = 'signed'
-      `);
-      return result.rows.map(row => row.worker_id);
+      return (await signedCardEvidence()).getAllSignedWorkerIds();
     },
 
     async getWorkerLedgerAccounts(accountId) {

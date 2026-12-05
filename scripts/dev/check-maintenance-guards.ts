@@ -193,9 +193,6 @@ export const VENDOR_MARKER_EXEMPT: Record<string, string> = {
   "server/plugins/wc-vendors/plugins/census-geocoder.ts":
     "The Census endpoint is called only by a registered wc-vendor operation handler; " +
     "HANDLERS_ON_FRAMEWORK audits that delegation and the framework supplies refusal.",
-  "server/plugins/wc-vendors/plugins/btu-cardcheck.ts":
-    "The BTU browser and PDF endpoints are reached only by registered wc-vendor operation handlers; " +
-    "HANDLERS_ON_FRAMEWORK audits that delegation and the framework supplies refusal.",
   "server/services/webclient/client.ts":
     "The fetch callback is the web-client framework's intentional transport boundary. It is the " +
     "framework implementation itself, not a caller that can bypass the framework.",
@@ -973,11 +970,6 @@ export const HANDLERS_ON_FRAMEWORK: Record<
     handlerContainers: ["operations"],
     handlerProperty: "run",
     vendorIdentifiers: ["client"],
-  },
-  "server/plugins/wc-vendors/plugins/btu-cardcheck.ts": {
-    handlerContainers: ["operations"],
-    handlerProperty: "run",
-    vendorIdentifiers: ["puppeteer", "goto", "pdf", "fetch"],
   },
   "server/plugins/wc-vendors/plugins/census-geocoder.ts": {
     handlerContainers: ["operations"],

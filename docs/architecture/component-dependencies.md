@@ -159,7 +159,7 @@ current source.
 | `trust.benefits.scan` | `trust.benefits`, `trust.elections`, `worker.relations` | benefit eligibility scanning, election policy resolution, queue discovery and covered relationships |
 | `trust.benefits.eligibility.exemptions` | `trust.benefits` | owner-confirmed functional dependency: benefit eligibility plugin exemptions |
 | `sitespecific.bao` | `ledger`, `trust.benefits`, `trust.providers`, `trust.providers.edi`, `worker.relations`, `facility`, `trust.elections`, `trust.benefits.scan`, `trust.benefits.eligibility.exemptions`, `contract`, `dispatch`, `event` | existing functional prerequisites plus owner-approved Contracts, Dispatch and Events; no disabled retained-data exception |
-| `sitespecific.btu` | `bargainingunits`, `cardcheck` | owner-approved prerequisites |
+| `sitespecific.btu` | `bargainingunits` | Card Check is a local prerequisite of Organizing and Card Check integrations, not of all BTU |
 | `sitespecific.gbhet.legal` | `sitespecific.gbhet`, `ledger`, `trust.benefits`, `dispatch` | existing prerequisites plus owner-approved Dispatch |
 | `sitespecific.gbhet.shifts` | `sitespecific.gbhet`, `ledger`, `bargainingunits`, `dispatch` | existing prerequisites plus owner-approved Bargaining Units and Dispatch |
 | `sitespecific.t631.interviews` | `dispatch`, `dispatch.facility` | dispatch job queries and owner-approved Dispatch Facilities prerequisite |
@@ -225,7 +225,7 @@ read with `isComponentEnabledSync("dispatch.job_group")`.
 | core historical migrations | component tables | authored global migrations that are existence-guarded or scoped to the component's migration runner |
 
 Core-defined components without their own directory (for example `dispatch`,
-`cardcheck`, `sitespecific.btu`) have their code in core. Core references to
+`sitespecific.btu`) have their code in core. Core references to
 their tables are their own code and cannot be attributed statically; the
 `--audit` listing shows them as `(core) -> <component>`. They become checkable
 when the component moves into its own directory.

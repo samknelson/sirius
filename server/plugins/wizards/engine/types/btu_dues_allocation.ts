@@ -2,7 +2,17 @@ import { FeedWizard, FeedField, FeedConfig, FeedData, ValidationError, ProcessRe
 import { WizardStatus, WizardStep, createStandardStatuses, LaunchArgument } from '../base.js';
 import { storage } from '../../../../storage/index.js';
 import { createBtuWorkerImportStorage } from '../../../../storage/sitespecific/btu/worker-import.js';
-import { SignedCardcheckWithDetails } from '../../../../storage/cardchecks.js';
+interface SignedCardcheckWithDetails {
+  cardcheckId: string;
+  workerId: string;
+  workerSiriusId: string | null;
+  workerName: string;
+  bargainingUnitId: string | null;
+  bargainingUnitName: string | null;
+  employerNames: string[];
+  rate: number | null;
+  signedDate: Date | null;
+}
 import { createBargainingUnitStorage, type BargainingUnitData } from '../../../../storage/bargaining-units.js';
 import { toChargeConfig } from '../../../../plugins/ledger/charge/charge-config-resolution.js';
 import { executeChargePlugins, TriggerType, DuesImportSavedContext } from '../../../../plugins/ledger/charge/index.js';
@@ -10,7 +20,19 @@ import { scanWorkerMemberStatus } from '../../../../services/btu-member-status-s
 import { readSpreadsheetRows } from "../../../../services/files/spreadsheet-reader";
 import { downloadWizardAttachment } from '../../attachments.js';
 import { logger } from '../../../../logger.js';
-import { workerIds, cardchecks, workers, contacts, bargainingUnits, employers } from '@shared/schema';
+import { workerIds, workers, contacts, bargainingUnits, employers } from '@shared/schema';
+import { optionalComponentStorage } from "../../../../services/component/optional-storage";
+
+interface CardEvidence {
+  getSignedCardchecks(): Promise<Array<{
+    id: string; workerId: string; rate: number | null; signedDate: Date | null;
+  }>>;
+}
+function cardEvidence() {
+  return optionalComponentStorage<CardEvidence>(storage, "cardcheck", "cardchecks",
+    (value): value is CardEvidence => value !== null && typeof value === "object"
+      && typeof Reflect.get(value, "getSignedCardchecks") === "function");
+}
 import { eq, sql } from 'drizzle-orm';
 
 export interface CardCheckComparisonEntry {
@@ -583,12 +605,12 @@ export class BtuDuesAllocationWizard extends FeedWizard {
     }
 
     const allocatedWorkersList = Array.from(allocatedWorkers.values());
-    const comparisonReport = await BtuDuesAllocationWizard.generateComparisonReport(
+    const comparisonReport = cardEvidence() ? await BtuDuesAllocationWizard.generateComparisonReport(
       allocatedWorkersList,
       workersNotFound,
       accountId,
       wizardId,
-    );
+    ) : null;
 
     const results: ProcessResults = {
       totalRows,
@@ -607,6 +629,7 @@ export class BtuDuesAllocationWizard extends FeedWizard {
         processResults: results,
         skippedDuplicateCount,
         cardCheckComparisonReport: comparisonReport,
+        cardCheckComparisonUnavailable: comparisonReport === null,
         allocatedWorkers: allocatedWorkersList,
         transactionDates: Array.from(transactionDateSet).sort(),
         accountId,
@@ -616,7 +639,7 @@ export class BtuDuesAllocationWizard extends FeedWizard {
 
     const uniqueWorkerIds = new Set(allocatedWorkersList.map(w => w.workerId));
     let msUpdated = 0;
-    for (const wId of uniqueWorkerIds) {
+    for (const wId of cardEvidence() ? uniqueWorkerIds : []) {
       try {
         const scanResult = await scanWorkerMemberStatus(wId);
         if (scanResult.changed) msUpdated++;
@@ -646,11 +669,10 @@ export class BtuDuesAllocationWizard extends FeedWizard {
     accountId: string,
     wizardId: string,
   ): Promise<CardCheckComparisonReport> {
+    const evidence = cardEvidence();
+    if (!evidence) throw new Error("Card Check is unavailable for this comparison");
     const signedCardchecks = await storage.readOnly.query(async (db) => {
-      const signedCards = await db
-        .select()
-        .from(cardchecks)
-        .where(eq(cardchecks.status, "signed"));
+      const signedCards = await evidence.getSignedCardchecks();
 
       if (signedCards.length === 0) return [] as SignedCardcheckWithDetails[];
 

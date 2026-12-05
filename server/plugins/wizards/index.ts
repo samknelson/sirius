@@ -26,9 +26,6 @@ import "./plugins/report-btu-workers-invalid-cardcheck";
 import "./plugins/btu-worker-import";
 import "./plugins/btu-building-rep-import";
 import "./plugins/btu-dues-allocation";
-import "./plugins/btu-cardcheck-import";
-import "./plugins/btu-cardcheck-sig-import";
-import "./plugins/btu-cardcheck-scrape-import";
 import "./plugins/employer-onboarding";
 
 let kindRegistered = false;

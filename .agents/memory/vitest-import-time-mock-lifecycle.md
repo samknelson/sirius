@@ -9,16 +9,17 @@ Observe import-time side effects after the runner's per-test cleanup, rather tha
 **How to apply:** For tests asserting registration, reset the module cache and dynamically import the subject in per-test setup, after mock initialization. Keep asserting the actual registrar call and exported plugin identity; do not manually invoke registration, replay saved calls, or disable cleanup globally.
 
 Shared fixture modules must register mocks before the application subject is
-imported. Export a hoisted binding in a separate export statement, rather than
-directly exporting its declaration.
+imported. Expose hoisted controls through a getter after module initialization,
+or a separate export statement, rather than directly exporting the declaration.
 
 **Why:** Vitest's hoisting transform rejects a directly exported hoisted
 declaration during collection. Loading the subject before the fixture can also
 bind its real dependencies before the mocks exist.
 
 **How to apply:** Import the fixture before the subject in consuming tests, keep
-the mock declarations in that fixture, and use a separate named export for
-their shared controls.
+the mock declarations in that fixture, and expose their shared controls through
+a getter or separate named export. Do not re-register the generic test cases
+when an optional owner's test only needs the shared blocked transport.
 
 Advanced Vitest execution needs reporter initialization before running explicit
 specifications obtained from a planning-only instance.

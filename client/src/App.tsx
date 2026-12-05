@@ -189,7 +189,6 @@ const PermissionsPage = lazy(() => import("@/pages/config/users/permissions"));
 const PoliciesPage = lazy(() => import("@/pages/config/users/policies"));
 // Fork compatibility URLs below reuse upstream role views instead of restoring
 // three removed, duplicate role editors.
-const WorkerListSettingsPage = lazy(() => import("@/pages/config/worker-list-settings"));
 const SessionsPage = lazy(() => import("@/pages/sessions"));
 const FloodEventsPage = lazy(() => import("@/pages/flood-events"));
 const PostalAddressesConfigPage = lazy(() => import("@/pages/config/addresses"));
@@ -305,12 +304,6 @@ const PolicyView = lazy(() => import("@/pages/policy-view"));
 const PolicyEdit = lazy(() => import("@/pages/policy-edit"));
 const PoliciesConfigPage = lazy(() => import("@/pages/config/policies"));
 const BargainingUnitsConfigPage = lazy(() => import("@/pages/config/bargaining-units"));
-const CardcheckDefinitionsPage = lazy(() => import("@/pages/cardcheck-definitions"));
-const CardcheckDefinitionViewPage = lazy(() => import("@/pages/cardcheck-definition-view"));
-const CardcheckDefinitionEditPage = lazy(() => import("@/pages/cardcheck-definition-edit"));
-const WorkerCardchecks = lazy(() => import("@/pages/worker-cardchecks"));
-const CardcheckViewPage = lazy(() => import("@/pages/cardcheck-view"));
-const CardcheckReportPage = lazy(() => import("@/pages/cardcheck-report"));
 const EventsListPage = lazy(() => import("@/pages/events"));
 const EventViewPage = lazy(() => import("@/pages/event-view"));
 const EventEditPage = lazy(() => import("@/pages/event-edit"));
@@ -330,9 +323,6 @@ const BtuSchoolTypesListPage = lazy(() => import("@/pages/sitespecific/btu/schoo
 const BtuRegionsListPage = lazy(() => import("@/pages/sitespecific/btu/regions-list"));
 const BtuWorkerImportPage = lazy(() => import("@/pages/sitespecific/btu/worker-import"));
 const BtuDuesAllocationPage = lazy(() => import("@/pages/sitespecific/btu/dues-allocation"));
-const BtuCardcheckImportPage = lazy(() => import("@/pages/sitespecific/btu/cardcheck-import"));
-const BtuCardcheckSigImportPage = lazy(() => import("@/pages/sitespecific/btu/cardcheck-sig-import"));
-const BtuCardcheckScrapeImportPage = lazy(() => import("@/pages/sitespecific/btu/cardcheck-scrape-import"));
 const BtuBuildingRepImportPage = lazy(() => import("@/pages/sitespecific/btu/building-rep-import"));
 const WorkerPoliticalProfile = lazy(() => import("@/pages/worker-political-profile"));
 const PoliticalProfilesReport = lazy(() => import("@/pages/political-profiles-report"));
@@ -773,13 +763,6 @@ function Router() {
       </Route>
 
 
-      <Route path="/workers/:id/union/cardchecks">
-        <ProtectedRoute tabId="cardchecks" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerCardchecks />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/dispatch/status">
         <ProtectedRoute tabId="dispatch-status" entityType="worker">
@@ -840,13 +823,6 @@ function Router() {
 
 
 
-      <Route path="/cardchecks/:id">
-        <ProtectedRoute component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/employment/current">
         <ProtectedRoute tabId="current" entityType="worker">
@@ -1026,13 +1002,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/reports/cardchecks">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckReportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/reports/political-profiles">
         <ProtectedRoute permission="staff" component="sitespecific.btu.political">
@@ -1646,29 +1615,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/sitespecific/btu/cardcheck-import">
-        <ProtectedRoute permission="admin" component="sitespecific.btu">
-          <AuthenticatedLayout>
-            <BtuCardcheckImportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/sitespecific/btu/cardcheck-sig-import">
-        <ProtectedRoute permission="admin" component="sitespecific.btu">
-          <AuthenticatedLayout>
-            <BtuCardcheckSigImportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/sitespecific/btu/cardcheck-scrape-import">
-        <ProtectedRoute permission="admin" component="sitespecific.btu">
-          <AuthenticatedLayout>
-            <BtuCardcheckScrapeImportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/sitespecific/btu/building-rep-import">
         <ProtectedRoute permission="admin" component="sitespecific.btu">
@@ -1694,29 +1640,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/cardcheck-definitions">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckDefinitionsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cardcheck-definitions/:id/edit">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckDefinitionEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cardcheck-definitions/:id">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckDefinitionViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
 
       {/* Bargaining Units routes */}
@@ -1846,15 +1769,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/workers/list-settings">
-        <ProtectedRoute permission="admin" component="cardcheck">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <WorkerListSettingsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/admin/users/sessions">
         <ProtectedRoute permission="admin">

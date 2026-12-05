@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { FeedWizard } from '../../server/plugins/wizards/engine/feed';
-import { BtuCardcheckImportWizard } from '../../server/plugins/wizards/engine/types/btu_cardcheck_import';
 import { BtuDuesAllocationWizard } from '../../server/plugins/wizards/engine/types/btu_dues_allocation';
 
 class SharedDateParserHarness extends FeedWizard {
@@ -42,24 +41,6 @@ describe('shared feed date validation', () => {
 
   it.each([
     [
-      'BTU card-check short year',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: '2/29/24' },
-      'signatureDate',
-    ],
-    [
-      'BTU card-check timestamp suffix',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: '2/29/2024 10:30 AM' },
-      'signatureDate',
-    ],
-    [
-      'BTU card-check ISO timestamp',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: '2024-02-29T10:30:00Z' },
-      'signatureDate',
-    ],
-    [
       'BTU dues short year',
       new BtuDuesAllocationWizard(),
       { bpsEmployeeId: '123', amount: 10, date: '2/29/24' },
@@ -90,12 +71,6 @@ describe('shared feed date validation', () => {
 
   it.each([
     [
-      'BTU card-check',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: '2/30/2024 10:30 AM' },
-      'signatureDate',
-    ],
-    [
       'BTU dues allocation',
       new BtuDuesAllocationWizard(),
       { bpsEmployeeId: '123', amount: 10, date: '2/30/24' },
@@ -114,12 +89,6 @@ describe('shared feed date validation', () => {
       'date',
     ],
     [
-      'BTU card-check fallback text',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: 'February 30, 2024' },
-      'signatureDate',
-    ],
-    [
       'BTU dues malformed ISO timestamp',
       new BtuDuesAllocationWizard(),
       { bpsEmployeeId: '123', amount: 10, date: '2024-02-29Tgarbage' },
@@ -130,24 +99,6 @@ describe('shared feed date validation', () => {
       new BtuDuesAllocationWizard(),
       { bpsEmployeeId: '123', amount: 10, date: '2/29/2024 99:99' },
       'date',
-    ],
-    [
-      'BTU card-check impossible clock time',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: '2/29/2024 24:00' },
-      'signatureDate',
-    ],
-    [
-      'BTU card-check impossible ISO hour',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: '2024-02-29T24:00:00Z' },
-      'signatureDate',
-    ],
-    [
-      'BTU card-check impossible ISO minute',
-      new BtuCardcheckImportWizard(),
-      { bpsEmployeeId: '123', signatureDate: '2024-02-29T23:60:00Z' },
-      'signatureDate',
     ],
     [
       'BTU dues impossible ISO hour',

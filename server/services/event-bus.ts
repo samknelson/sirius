@@ -6,7 +6,6 @@ import type {
   WorkerDispatchStatus,
 } from "@shared/schema";
 
-import type { CardcheckStatusChangePayload } from "@shared/cardcheck-notification";
 
 export const EVENT_BUS_MAX_EMIT_DEPTH = 100;
 
@@ -58,7 +57,6 @@ export class EventBusEmitDepthExceededError extends Error {
  * third spelling: new events use the convention above.
  */
 export enum EventType {
-  CARDCHECK_STATUS_CHANGE_AFTER = "cardcheck.status-change.after",
   ENTITY_NOTE_SAVE_AFTER = "entity.note.save.after",
   ENTITY_NOTE_DELETE_AFTER = "entity.note.delete.after",
   SESSION_SAVE_AFTER = "session.save.after",
@@ -79,7 +77,6 @@ export enum EventType {
   WORKER_MSH_SAVED = "worker.msh.saved",
   WORKER_RELATION_SAVED = "worker.relation.saved",
   CONTACT_ELIGIBILITY_SAVED = "contact.eligibility.saved",
-  CARDCHECK_SAVED = "cardcheck.saved",
   LEDGER_ENTRY_SAVED = "ledger.entry.saved",
   WORKER_EMPLOYMENT_SAVED = "worker.employment.saved",
   EMPLOYER_INDUSTRY_SAVED = "employer.industry.saved",
@@ -325,22 +322,6 @@ export interface ContactEligibilitySavedPayload {
 }
 
 /**
- * Emitted after a cardcheck write that changes the worker's signed-cardcheck
- * situation commits: a create with status "signed", an update that moves the
- * status to or from "signed" (sign / revoke), or a delete. Pure metadata
- * edits that leave signed-ness unchanged do NOT emit. `signedYmd` is the
- * cardcheck's signed date (the effective month for eligibility), null when
- * the card was never signed.
- */
-export interface CardcheckSavedPayload {
-  cardcheckId: string;
-  workerId: string;
-  status: string;
-  signedYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
-/**
  * Emitted after a ledger entry (charge, adjustment, or payment-allocation
  * row) create, update, or delete commits on a WORKER-owned ledger account.
  * Storage is the single emission point, so every code path that mutates
@@ -533,7 +514,6 @@ export interface CommStatusCallbackAppliedPayload {
 }
 
 export interface EventPayloadMap extends ComponentEventPayloadMap {
-  [EventType.CARDCHECK_STATUS_CHANGE_AFTER]: CardcheckStatusChangePayload;
   [EventType.ENTITY_NOTE_SAVE_AFTER]: EntityNoteChangedPayload;
   [EventType.ENTITY_NOTE_DELETE_AFTER]: EntityNoteChangedPayload;
   [EventType.AUTH_SIGN_IN_AFTER]: SignInAfterPayload;
@@ -554,7 +534,6 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.WORKER_MSH_SAVED]: WorkerMshSavedPayload;
   [EventType.WORKER_RELATION_SAVED]: WorkerRelationSavedPayload;
   [EventType.CONTACT_ELIGIBILITY_SAVED]: ContactEligibilitySavedPayload;
-  [EventType.CARDCHECK_SAVED]: CardcheckSavedPayload;
   [EventType.LEDGER_ENTRY_SAVED]: LedgerEntrySavedPayload;
   [EventType.WORKER_EMPLOYMENT_SAVED]: WorkerEmploymentSavedPayload;
   [EventType.EMPLOYER_INDUSTRY_SAVED]: EmployerIndustrySavedPayload;

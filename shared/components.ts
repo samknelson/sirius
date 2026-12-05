@@ -259,19 +259,6 @@ export const componentRegistry: ComponentDefinition[] = [
     }
   },
   {
-    id: "cardcheck",
-    name: "Card Check",
-    description: "Worker cardcheck functionality",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/cardcheck/schema.ts",
-      tables: ["cardcheck_definitions", "cardchecks"]
-    }
-  },
-  {
     id: "contract",
     name: "Contract",
     description: "Management of contract text (contracts, their articles, and the sections within each article)",
@@ -293,7 +280,7 @@ export const componentRegistry: ComponentDefinition[] = [
     name: "BTU Customization",
     description: "Custom functionality for BTU",
     enabledByDefault: false,
-    dependsOnComponents: ["bargainingunits", "cardcheck"],
+    dependsOnComponents: ["bargainingunits"],
     category: "site-specific",
     managesSchema: true,
     schemaManifest: {

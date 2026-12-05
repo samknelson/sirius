@@ -1,0 +1,29 @@
+[
+  {
+    "fixture": "cc_installed",
+    "source": "installed",
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 4209,
+    "report": 200,
+    "genericCardWithBtuOff": 200,
+    "help": [
+      {
+        "id": "system:cardcheck-records",
+        "paths": [
+          "/workers/%/union/cardchecks",
+          "/cardchecks/%",
+          "/cardcheck-definitions",
+          "/cardcheck-definitions/%",
+          "/reports/cardchecks"
+        ],
+        "summary": "Review cardcheck evidence and the definition it satisfies before changing a worker's record or a shared cardcheck requirement.",
+        "details": "<h3>Purpose</h3><p>Track cardchecks and maintain definitions used to assess completeness.</p>\n    <h3>Before you start</h3><p>Card Check must be enabled. Worker reading, record maintenance, reports and definition changes have their own access checks. Generic cards do not require BTU.</p>\n    <h3>How to use this page</h3><ol><li>Check the worker and cardcheck definition.</li><li>Review dates, signature evidence, and linked files.</li><li>Check the report population and its saved restrictions before downloading results.</li><li>Before editing or removing evidence, check the organizing and report workflows that use it.</li></ol>\n    <h3>Limitations and common problems</h3><p>Missing evidence does not establish a person's intent. Editing a shared definition can change completeness for many workers. Do not treat a record edit as a newly obtained signature.</p>",
+        "data": null,
+        "source": "system"
+      }
+    ],
+    "organizing": 404,
+    "snapshotCaptured": true
+  }
+]

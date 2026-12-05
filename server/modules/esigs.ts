@@ -1,3 +1,4 @@
+import { associatedDocumentPolicy } from "@shared/document-access-policy";
 import type { Express } from "express";
 import type { IStorage } from "../storage/database";
 import { insertEsigSchema, insertFileSchema } from "@shared/schema";
@@ -135,12 +136,7 @@ export function registerEsigsRoutes(
       // Entity-based access check
       const { entityType, entityId } = req.body;
       if (entityType && entityId) {
-        // Map entity type to the appropriate edit policy
-        const policyMap: Record<string, string> = {
-          cardcheck: "cardcheck.edit",
-        };
-        
-        const policyId = policyMap[entityType];
+        const policyId = associatedDocumentPolicy(entityType, "edit", "signature");
         if (!policyId) {
           return res.status(400).json({ message: `Unsupported entity type: ${entityType}` });
         }

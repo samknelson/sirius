@@ -7,26 +7,10 @@ import {
   optionsWorkerWs,
   optionsWorkerMs,
   bargainingUnits,
-  cardchecks,
-  cardcheckDefinitions,
 } from "@shared/schema";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 
 type Row = Record<string, unknown>;
-
-export interface TokenCardcheckRow {
-  id: string;
-  /**
-   * The worker the card check belongs to. A card check has no page of
-   * its own — the worker's cardchecks tab is where it is shown — so the
-   * row has to carry the id that page is reached by, or a message about
-   * a card check can link nowhere.
-   */
-  workerId: string;
-  type: string | null;
-  status: string | null;
-  signedDate: Date | null;
-}
 
 /**
  * Token-entity storage. Entity getters return FULL rows (select *) so
@@ -51,7 +35,6 @@ export interface TokenEntitiesStorage {
   getBargainingUnitRow(buId: string): Promise<Row | undefined>;
   getWorkStatusRow(wsId: string): Promise<Row | undefined>;
   getMemberStatusNames(msIds: string[]): Promise<string[]>;
-  getLatestCardcheckForWorker(workerId: string): Promise<TokenCardcheckRow | undefined>;
   /**
    * Display name of a referenced row, used by the field token to
    * render FK values (options tables etc.) as their `name` column.
@@ -215,35 +198,6 @@ export function createTokenEntitiesStorage(): TokenEntitiesStorage {
         .where(inArray(optionsWorkerMs.id, msIds))
         .orderBy(optionsWorkerMs.sequence);
       return rows.map((r) => r.name);
-    },
-
-    async getLatestCardcheckForWorker(workerId) {
-      const client = getClient();
-      const rows = await client
-        .select({
-          id: cardchecks.id,
-          workerId: cardchecks.workerId,
-          type: cardcheckDefinitions.name,
-          status: cardchecks.status,
-          signedDate: cardchecks.signedDate,
-        })
-        .from(cardchecks)
-        .innerJoin(
-          cardcheckDefinitions,
-          eq(cardcheckDefinitions.id, cardchecks.cardcheckDefinitionId),
-        )
-        .where(eq(cardchecks.workerId, workerId))
-        .orderBy(sql`${cardchecks.signedDate} DESC NULLS LAST`)
-        .limit(1);
-      const row = rows[0];
-      if (!row) return undefined;
-      return {
-        id: row.id,
-        workerId: row.workerId,
-        type: row.type ?? null,
-        status: row.status ?? null,
-        signedDate: row.signedDate ?? null,
-      };
     },
 
     async getNameByReference(tableName, keyColumn, id) {

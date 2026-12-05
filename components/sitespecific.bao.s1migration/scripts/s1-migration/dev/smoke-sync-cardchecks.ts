@@ -580,7 +580,7 @@ async function main() {
     const probeId = eventBus.on({
       name: "smoke-cardcheck-saved-probe",
       description: "smoke: captures CARDCHECK_SAVED emits for relocation assertions",
-      event: EventType.CARDCHECK_SAVED,
+      event: "cardcheck.saved",
       handler: async (p) => { emits.push({ workerId: p.workerId, status: p.status }); },
     });
     try {

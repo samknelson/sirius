@@ -40,8 +40,6 @@ const context = (
 
 const coreMetadataContexts: Record<string, MetadataRecordContext> = {
   bargaining_units: context(coreSchema.bargainingUnits, "Bargaining Units", "/bargaining-units/{id}"),
-  cardcheck_definitions: context(coreSchema.cardcheckDefinitions, "Card Check Definitions", "/cardcheck-definitions/{id}"),
-  cardchecks: context(coreSchema.cardchecks, "Card Checks", "/cardchecks/{id}"),
   companies: context(coreSchema.companies, "Companies", "/companies/{id}"),
   contact_phone: context(coreSchema.phoneNumbers, "Phone Numbers", null),
   contact_postal: context(coreSchema.contactPostal, "Addresses", null),

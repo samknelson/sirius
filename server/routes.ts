@@ -9,7 +9,6 @@ import { createBoundedUpload } from "./middleware/bounded-upload";
 import { sql } from "drizzle-orm";
 import { ALTERNATE_TAX_ID } from "@shared/utils/worker-tax-identity";
 import { storage } from "./storage";
-import { pickFirstByAccountOrder, toChargeConfig } from "./plugins/ledger/charge/charge-config-resolution";
 import { insertWorkerSchema, type WorkerId, type ContactPostal, type PhoneNumber } from "@shared/schema";
 import { z } from "zod";
 import { normalizeWorkerDirectoryFilters, WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
@@ -87,8 +86,6 @@ import { registerEventNotifierMetaRoutes } from "./modules/event-notifier-meta";
 import { registerTokenStudioRoutes } from "./modules/token-studio";
 import { registerLetterTemplateRoutes } from "./modules/letter-templates";
 import { registerCommComposeRoutes } from "./modules/comm-compose";
-import { registerCardcheckDefinitionsRoutes } from "./modules/cardcheck-definitions";
-import { registerCardchecksRoutes } from "./modules/cardchecks";
 import { registerBtuOrganizingRoutes } from "./modules/sitespecific/btu/organizing";
 import { registerEsigsRoutes } from "./modules/esigs";
 import { registerSessionRoutes } from "./modules/system/sessions";
@@ -495,16 +492,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Communications tabs, bound to the record the page is about
   registerCommComposeRoutes(app, requireAuth, requireAccess);
   
-  // Register cardcheck definitions routes
-  registerCardcheckDefinitionsRoutes(
-    app,
-    requireAuth,
-    requirePermission,
-    requireAccess,
-  );
-
-  // Register cardchecks routes
-  registerCardchecksRoutes(app, requireAuth, requirePermission, requireAccess);
   // Literal /api/employers/organizing must precede /api/employers/:id.
   registerBtuOrganizingRoutes(app, requireAuth, requirePermission, requireAccess);
 
@@ -617,96 +604,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     app, requireAccess("worker.list"), requireAuth, requirePermission,
     storage.workers, parseWorkersWithDetailsFilters,
   );
-
-  // POST /api/workers/latest-dues - Get latest dues payment info for a batch of workers
-  app.post("/api/workers/latest-dues", requireAuth, requirePermission("staff"), async (req, res) => {
-    try {
-      const { workerIds } = req.body;
-      if (!Array.isArray(workerIds) || workerIds.length === 0) {
-        return res.json({});
-      }
-      const limitedWorkerIds = workerIds.slice(0, 100);
-      // Account resolution: the worker-list membership-column config (when it
-      // names an account) wins; otherwise fall back to the legacy behavior of
-      // the first enabled btu-dues-allocation charge config's account.
-      const { getMembershipColumnSettings } = await import("./plugins/worker-list/settings");
-      const wlSettings = await getMembershipColumnSettings();
-      let duesAccountId = wlSettings?.accountId;
-      if (!duesAccountId) {
-        const config = pickFirstByAccountOrder(
-          (await storage.pluginConfigs.search("charge", {
-            pluginId: 'btu-dues-allocation',
-            enabled: true,
-          })).map(toChargeConfig),
-        );
-        const settings = (config?.settings ?? null) as { accountIds?: string[] } | null;
-        duesAccountId = settings?.accountIds?.[0];
-      }
-      const duesMap: Record<string, { amount?: string; date?: string; balance?: string }> = {};
-      if (duesAccountId) {
-        const [latest, balances] = await Promise.all([
-          storage.ledger.entries.getLatestByAccountAndEntities(duesAccountId, 'worker', limitedWorkerIds),
-          storage.ledger.entries.getBalancesByEntityAndAccount('worker', limitedWorkerIds, [duesAccountId]),
-        ]);
-        for (const row of latest) {
-          duesMap[row.entityId] = { amount: row.amount, date: row.date };
-        }
-        for (const row of balances) {
-          duesMap[row.entityId] = { ...(duesMap[row.entityId] ?? {}), balance: row.total };
-        }
-      }
-      res.json(duesMap);
-    } catch (error) {
-      console.error("Failed to fetch latest dues:", error);
-      res.status(500).json({ message: "Failed to fetch latest dues" });
-    }
-  });
-
-  // GET /api/workers/list-settings - Effective worker-list column settings for
-  // staff viewers (the admin-gated /api/plugins/worker-list/configs surface is
-  // not readable by plain staff, so the list page reads this instead).
-  app.get("/api/workers/list-settings", requireAuth, requirePermission("staff"), async (req, res) => {
-    try {
-      const { getMembershipColumnSettings } = await import("./plugins/worker-list/settings");
-      const settings = await getMembershipColumnSettings();
-      res.json({
-        displayMode: settings?.displayMode ?? "member-status",
-        accountConfigured: !!settings?.accountId,
-        cardcheckDefinitionIds: settings?.cardcheckDefinitionIds ?? [],
-      });
-    } catch (error) {
-      console.error("Failed to fetch worker list settings:", error);
-      res.status(500).json({ message: "Failed to fetch worker list settings" });
-    }
-  });
-
-  // POST /api/workers/cardcheck-authorizations - Batch "has a signed cardcheck
-  // of a configured definition" lookup for the displayed workers (authorization
-  // display mode of the Membership column).
-  app.post("/api/workers/cardcheck-authorizations", requireAuth, requirePermission("staff"), async (req, res) => {
-    try {
-      const { workerIds } = req.body;
-      if (!Array.isArray(workerIds) || workerIds.length === 0) {
-        return res.json({});
-      }
-      const limitedWorkerIds = workerIds.slice(0, 100);
-      const { getMembershipColumnSettings } = await import("./plugins/worker-list/settings");
-      const settings = await getMembershipColumnSettings();
-      const signedIds = await storage.cardchecks.getSignedWorkerIds(
-        limitedWorkerIds,
-        settings?.cardcheckDefinitionIds ?? [],
-      );
-      const signedSet = new Set(signedIds);
-      const out: Record<string, boolean> = {};
-      for (const id of limitedWorkerIds) {
-        out[id] = signedSet.has(id);
-      }
-      res.json(out);
-    } catch (error) {
-      console.error("Failed to fetch cardcheck authorizations:", error);
-      res.status(500).json({ message: "Failed to fetch cardcheck authorizations" });
-    }
-  });
 
   registerWorkerExportRoute(app, requireAuth, requirePermission, {
     workers: storage.workers,
