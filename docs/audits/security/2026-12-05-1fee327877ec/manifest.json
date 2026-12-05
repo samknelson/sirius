@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "sourceRevision": "1fee327877ec22238945f018540f6d4ac02eb7b6",
+  "note": "Manifest and verification receipt are excluded from their own hash set to avoid cycles; both must still be committed ordinary files.",
+  "files": [
+    {
+      "path": "REPORT.html",
+      "bytes": 1754,
+      "sha256": "c9f0f007b694b505c82e0dd4bdfe3d11eb5a1454dd2ab9a3fcef3539c0979553"
+    },
+    {
+      "path": "REPORT.md",
+      "bytes": 1239,
+      "sha256": "9ce2e54d5a994f608e1d325ffd0af67b22407be5159c8fd91480cb638a5db6c8"
+    },
+    {
+      "path": "build-archive.mjs",
+      "bytes": 2097,
+      "sha256": "f7c0eccdd4827e2f3c6169793ea4a5b103ec225332ff856fce8c37cadf9df741"
+    },
+    {
+      "path": "commands.md",
+      "bytes": 878,
+      "sha256": "b6a3102a58ffb62d926166558e007471251d68a4b20ebbc4e7a1cfa199e686e9"
+    },
+    {
+      "path": "coverage.md",
+      "bytes": 870,
+      "sha256": "db15072d6c629d75921220a58e809c72ac04225442f4d901608dcc794c6847a4"
+    },
+    {
+      "path": "findings.json",
+      "bytes": 112,
+      "sha256": "4aa82b3fcdbe0611982e844c99eb5714c5287a0667689291ee753d3c87a76103"
+    },
+    {
+      "path": "probe.txt",
+      "bytes": 79,
+      "sha256": "7cec3358a93a2ca3c3cbdb6a7ab75ff27e0e86a11271401d6421d21578b3fdc1"
+    }
+  ]
+}

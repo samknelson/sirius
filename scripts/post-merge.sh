@@ -11,6 +11,10 @@
 # Idempotent and non-interactive. Stdin is closed by the runner.
 set -euo pipefail
 
+# Fail before installation if an integrated security assessment lost real files.
+# This reads committed main blobs, not asset metadata or the worker's filesystem.
+node scripts/dev/check-security-audits.mjs --committed
+
 # Retained working documents are tracked and transferred by Git.
 # Directory creation is safe to repeat and must never clear existing contents.
 mkdir -p scratch/reviews

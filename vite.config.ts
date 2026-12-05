@@ -55,7 +55,7 @@ export default defineConfig({
     },
     fs: {
       strict: true,
-      deny: ["**/.*", "**/scratch/**"],
+      deny: ["**/.*", "**/scratch/**", "**/docs/audits/security/**"],
     },
   },
 });

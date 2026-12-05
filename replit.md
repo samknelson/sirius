@@ -204,6 +204,14 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     Never equate Library metadata, chat text, a Git link or an ignored file with
     retained delivery. Deliver the full report plus an attachment; do not clear
     or overwrite earlier reports.
+-   **Permanent security-audit exception:** keep deep security assessments and
+    sanitized evidence in `docs/audits/security/<date>-<source-revision>/`, with
+    its retained index. These are permanent Git-tracked records, not disposable
+    reports. Never delete, ignore, relocate or replace them during task closure,
+    integration or cleanup. Commit a starter before long work and checkpoint
+    findings. The existing working-files gate verifies manifests; post-merge setup
+    verifies actual committed report bytes automatically. Exclude this private
+    archive from publishing, Docker and public file access, never from Git.
 -   **Technical/privacy exceptions are explicit.** Never commit credentials,
     session cookies, signed links or private-record dumps. Keep dependencies,
     repository internals and disposable compiler/build caches out of Git; use

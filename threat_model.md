@@ -15,7 +15,9 @@ Configuration and enabled components vary by installation. Source-visible defaul
 are not evidence of deployed configuration.
 
 This is a maintained security reference, not an assurance statement or a findings
-tracker. Working assessments belong in the ignored `scratch/reviews/` area.
+tracker. Permanent security assessments and sanitized evidence belong in the
+Git-tracked `docs/audits/security/` archive; other working reviews use tracked
+scratch. Audit archives must not ship or be publicly served.
 
 ## Assets
 
@@ -68,13 +70,13 @@ tracker. Working assessments belong in the ignored `scratch/reviews/` area.
   `server/services/files/`, HTML utilities, delivery shaping, document parsers.
 - Egress: `server/services/webclient/`, vendor plugins, filesystem providers,
   identity-provider clients, and component file-transfer adapters.
-- Build/deployment: npm `package-lock.json`, `package.json`, `Dockerfile`,
+- Build/deployment: npm `package-lock.json`, `package.json`,
   `docker/Dockerfile.universal`, `vite.config.ts`, `server/vite.ts`, environment
   registry, and database TLS configuration. The secondary pnpm lockfile must not
   be mistaken for the npm production dependency tree.
 - `server/`, `shared/`, `client/`, and component runtime trees are production
   review surfaces. Tests, development tooling, migration/oneoff scripts, and the
-  design artifact need separate execution/reachability classification.
+   retired design snapshots need separate execution/reachability classification.
 
 ## Threat Categories
 
