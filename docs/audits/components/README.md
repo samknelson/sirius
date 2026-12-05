@@ -28,7 +28,7 @@ structural references remain in the notes and machine-readable evidence.
 ## Latest report
 
 <!-- latest -->
-[2026-12-05 — 119834f06ce8](2026-12-05-119834f06ce8/REPORT.md) · [HTML](2026-12-05-119834f06ce8/REPORT.html)
+[2026-12-05 — 119834f06ce8](2026-12-05-119834f06ce8/REPORT.md) · [HTML](2026-12-05-119834f06ce8/REPORT.html) · [Reviewed findings](2026-12-05-119834f06ce8/REVIEW.md)
 <!-- /latest -->
 
 The earlier compliance and steward cleanup runs below were captured independently;
