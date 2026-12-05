@@ -25,11 +25,11 @@ Core code ownership is explicitly approximate; see each report's method.
 ## Latest report
 
 <!-- latest -->
-[2026-12-05 — 99eb90b0b915](2026-12-05-99eb90b0b915/REPORT.md) · [HTML](2026-12-05-99eb90b0b915/REPORT.html)
+[2026-12-05 — 99eb90b0b915](2026-12-05-99eb90b0b915/REPORT.md) · [HTML](2026-12-05-99eb90b0b915/REPORT.html) · [Reviewed findings](2026-12-05-99eb90b0b915/REVIEW.md)
 <!-- /latest -->
 
-The compliance and steward cleanup runs below were captured independently.
-Neither is a combined post-merge audit. Their original contents and manifests
+The earlier compliance and steward cleanup runs below were captured independently;
+the latest combined run includes both merged changes. Their original contents and manifests
 are preserved; the colliding initial steward run has a distinct directory.
 
 ## Verify the generator
@@ -70,4 +70,4 @@ current method and source snapshot; the historical files are not overwritten.
 
 - [2026-12-05 — 2da6c93ef169 (run 2)](2026-12-05-2da6c93ef169-2/REPORT.md) · [HTML](2026-12-05-2da6c93ef169-2/REPORT.html)
 
-- [2026-12-05 — 99eb90b0b915](2026-12-05-99eb90b0b915/REPORT.md) · [HTML](2026-12-05-99eb90b0b915/REPORT.html)
+- [2026-12-05 — 99eb90b0b915](2026-12-05-99eb90b0b915/REPORT.md) · [HTML](2026-12-05-99eb90b0b915/REPORT.html) · [Reviewed findings](2026-12-05-99eb90b0b915/REVIEW.md)

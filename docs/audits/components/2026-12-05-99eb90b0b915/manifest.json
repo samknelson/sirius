@@ -20,6 +20,11 @@
       "path": "evidence.json",
       "bytes": 2113125,
       "sha256": "718daa25831984405f3b1ba6f9e79edf59c0b5e859492724ece7113f6848e981"
+    },
+    {
+      "path": "REVIEW.md",
+      "bytes": 11618,
+      "sha256": "f463366ead79c4fb253431d2a0ee2a5910277b59314cbbdc29760e1840cba4b7"
     }
   ]
 }
