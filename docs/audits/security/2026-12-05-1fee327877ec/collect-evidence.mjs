@@ -23,7 +23,15 @@ const triaged = dependencies.map(item => {
     references: item.details?.references?.filter(r => r.type === "ADVISORY").slice(0, 3),
     scanner: item.source };
 });
-save("dependency-triage.json", { sourceRevision: revision, authority: "package-lock.json (npm ci)", counts: counts(triaged.map(i => i.classification)), findings: triaged });
+const unique = [...new Map(triaged.filter(i => i.npmMatches.length).map(i => [i.id, i])).values()];
+save("dependency-triage.json", { sourceRevision: revision, authority: "package-lock.json (npm ci)",
+  rawRecords: triaged.length, rawClassificationCounts: counts(triaged.map(i => i.classification)),
+  uniqueNpmAdvisoryVersions: unique.length,
+  uniqueNpmSeverities: counts(unique.map(i => i.severity)),
+  uniqueNpmClasses: counts(unique.map(i => i.classification)),
+  uniqueRuntimeSeverities: counts(unique.filter(i => i.classification.startsWith("npm-runtime")).map(i => i.severity)),
+  deduplication: "Advisory ID includes package/version. Identical records repeated across npm and pnpm are counted once; a package advisory is not a confirmed application exploit.",
+  findings: triaged });
 // Replace very long advisory prose with normalized records, preserving every
 // advisory ID, affected version/range, fix, lockfile attribution and source.
 for (const name of readdirSync(evidence).filter(p => /^dependency-results-\d+\.json$/.test(p))) {

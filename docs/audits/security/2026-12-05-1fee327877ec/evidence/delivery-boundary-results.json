@@ -1,0 +1,82 @@
+{
+  "gitFixtures": [
+    {
+      "case": "complete committed archive",
+      "passed": true
+    },
+    {
+      "case": "missing archive index",
+      "passed": true,
+      "message": "[security-audits] FAILED: ENOENT: no such file or directory, lstat 'docs/audits/security/retention-index.json'"
+    },
+    {
+      "case": "missing full report",
+      "passed": true,
+      "message": "[security-audits] FAILED: ENOENT: no such file or directory, lstat 'docs/audits/security/2026-12-05-1fee327877ec/REPORT.md'"
+    },
+    {
+      "case": "modified committed report bytes",
+      "passed": true,
+      "message": "[security-audits] FAILED: Audit bytes differ from committed HEAD: docs/audits/security/2026-12-05-1fee327877ec/REPORT.md"
+    },
+    {
+      "case": "tracked report matching Git ignore",
+      "passed": true,
+      "message": "[security-audits] FAILED: Audit file is Git-ignored: docs/audits/security/README.md"
+    },
+    {
+      "case": "symlink in place of retained evidence",
+      "passed": true,
+      "message": "[security-audits] FAILED: Audit symlink refused: docs/audits/security/2026-12-05-1fee327877ec/probe.txt"
+    },
+    {
+      "case": "report removed from Git tracking",
+      "passed": true,
+      "message": "[security-audits] FAILED: Audit file is not tracked as an ordinary blob: docs/audits/security/2026-12-05-1fee327877ec/REPORT.md"
+    },
+    {
+      "case": "entire archive disappeared",
+      "passed": true,
+      "message": "[security-audits] FAILED: ENOENT: no such file or directory, lstat 'docs/audits/security'"
+    }
+  ],
+  "dockerContexts": [
+    {
+      "ignore": "docker/Docker.gbhet-legal.dockerignore",
+      "auditExcluded": true,
+      "scratchExcluded": true,
+      "method": "Actual BuildKit COPY/local export, no network or app build"
+    },
+    {
+      "ignore": "docker/Dockerfile.bao.dockerignore",
+      "auditExcluded": true,
+      "scratchExcluded": true,
+      "method": "Actual BuildKit COPY/local export, no network or app build"
+    },
+    {
+      "ignore": "docker/Dockerfile.freeman.dockerignore",
+      "auditExcluded": true,
+      "scratchExcluded": true,
+      "method": "Actual BuildKit COPY/local export, no network or app build"
+    },
+    {
+      "ignore": "docker/Dockerfile.pdf.dockerignore",
+      "auditExcluded": true,
+      "scratchExcluded": true,
+      "method": "Actual BuildKit COPY/local export, no network or app build"
+    },
+    {
+      "ignore": "docker/Dockerfile.t631.dockerignore",
+      "auditExcluded": true,
+      "scratchExcluded": true,
+      "method": "Actual BuildKit COPY/local export, no network or app build"
+    },
+    {
+      "ignore": "docker/Dockerfile.universal.dockerignore",
+      "auditExcluded": true,
+      "scratchExcluded": true,
+      "method": "Actual BuildKit COPY/local export, no network or app build"
+    }
+  ],
+  "scope": "Disposable Git repositories and no-network source contexts only. No live app, database or secrets accessed."
+}

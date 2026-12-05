@@ -37,6 +37,16 @@ Lazy-import failures can name a healthy page when its optimized dependencies are
 
 **How to apply:** Inspect failed dependency requests through the proxy before changing the named page. Do not remove Vite's dependency cache while the server is running.
 
+Independent Vite verification servers must use a separate cache directory and
+disable dependency discovery when they only exercise middleware.
+
+**Why:** A standalone filesystem-denial probe reused the application's default
+optimization cache and caused the live preview to return 504 Outdated Optimize
+Dep responses. Sharing a source root does not isolate Vite's disk state.
+
+**How to apply:** Put a probe cache under the approved scratch cache directory;
+never rebuild or replace the running app's dependency cache from another server.
+
 Public development modules must not renew authenticated application sessions.
 
 **Why:** Browsers send the same session cookie with hundreds of Vite module requests. Treating every module as account activity serialized database session writes and flooded session-save events; the history listener itself was not recursive.

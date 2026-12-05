@@ -11,7 +11,15 @@
       "staff",
       "workers.ssn"
     ],
+    "executedPermissionGates": [
+      "staff"
+    ],
     "note": "The synthetic tax number is intentionally invalid. No real record was read."
+  },
+  "workerDetails": {
+    "workersViewWithoutStaffGranted": true,
+    "storageProjectionRetainsFullSyntheticSsn": true,
+    "note": "Actual policy and pure storage projection; GET detail serialization traced in source, not booted against a database."
   },
   "anonymousParser": {
     "method": "GET",
@@ -20,6 +28,11 @@
     "finalStatus": 401,
     "configuredCeiling": "50mb",
     "note": "Only 21 bytes were sent. No capacity/load test; risk magnitude follows source limits and ordering."
+  },
+  "paymentWebhookAdmission": {
+    "missingOriginStatus": 403,
+    "signatureHandlerReached": false,
+    "note": "Real origin middleware, synthetic terminal handler; provider-signature validation was not called."
   },
   "fileInline": {
     "approvedSvgRemainsSandboxed": true,
@@ -37,8 +50,8 @@
     "note": "SDK correlation configuration probe only; no signed assertion or end-to-end replay was generated."
   },
   "archiveExpansion": {
-    "compressedBytes": 97,
+    "compressedBytes": 203,
     "expandedBytes": 65536,
-    "note": "Small compression illustration only; no archive bomb or application parser exploit was executed."
+    "note": "Small actual AdmZip getData illustration only; no archive bomb, file persistence or full wizard exploit was executed."
   }
 }

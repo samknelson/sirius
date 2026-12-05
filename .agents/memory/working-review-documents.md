@@ -32,3 +32,16 @@ the archive out of publishing/public file access, not out of Git.
 **Docker policy:** The owner specifically requires both a scratch-local Docker ignore marker and exclusion in EVERY effective Docker ignore variant. Preserve that local protective marker as an intentional exception when centralizing deployment recipes; it is not another maintained build variant.
 
 **Long-review delivery:** Prove report tracking and committed-content read-back before expensive isolated review work, checkpoint findings as work proceeds, and verify the full final report plus evidence in a fresh Git extraction. A task-ready report is not yet verified delivery to main.
+
+**Large scanner results:** Save each normalized scanner result directly to its
+retained archive before retaining or logging combined results in the execution
+notebook. Avoid accumulating raw security-scan payloads in top-level variables.
+
+**Why:** A combined scan of this repository exceeded the notebook's 32 MiB
+memory limit and reset its variables. Committed starter files survived, but the
+unsaved payload had to be regenerated. An incomplete retry is a coverage gap,
+never evidence of a clean scan.
+
+**How to apply:** Use local callback variables, immediately write the minimal
+complete evidence needed, and checkpoint it. Do not rely on notebook state as
+the only copy during long reviews.

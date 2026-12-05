@@ -1,0 +1,73 @@
+Let's move the remaining trust.* components into their own directories. Full relocation, so that they can be independently removed (if they don't depend on each other).
+
+Proposed Task #2311 (Make remaining trust components fully removable) for:
+
+trust.providers
+trust.benefits
+trust.benefits.scan
+trust.benefits.eligibility.exemptions
+trust.elections
+This is full extraction—not just file moves—including schemas, storage, backend registration, UI, plugins, help and documentation.
+
+The plan covers shared worker/contact/ledger integrations, explicit dependencies, and deletion checks that reach full startup. Independent components can be removed alone; prerequisites must be removed with their dependents. Retained tables, settings and migration history stay intact.
+
+It follows Task #2309 (Require Trust Providers for EDI) to preserve that work.
+
+Task approved
+The failures came from stale duplicate files restored during the merge. Main already has a checksum-based retention record for them. Every affected upload and output matched that record, and the old repository copy was clean and recoverable from main’s history.
+
+I’m restoring that approved layout, preserving the retained files, and removing one duplicated Docker exclusion. The application checks and completion review have already passed.
+
+Cleared the final file-retention and Docker checks
+9 hours ago
+Ran validation · 4 passed
+Completed. Task 2311 passed final validation and code review. The five Trust components are fully extracted, with their source, schemas, behavior, browser surfaces and help owned by their component directories. Nothing was deployed.
+
+Removal combinations verified
+“BAO pair” means sitespecific.bao and sitespecific.bao.s1migration; “Legal” means sitespecific.gbhet.legal.
+
+Removal case	Source removed together
+Providers	Providers, Benefits, Scan, Exemptions, EDI, Provider Login, BAO pair, Legal
+Benefits	Benefits, Scan, Exemptions, EDI, BAO pair, Legal
+Scan	Scan and BAO pair
+Exemptions	Exemptions and BAO pair
+Elections	Elections, Scan and BAO pair
+EDI	EDI and BAO pair
+Provider Login	Provider Login alone
+Whole Trust closure	All seven Trust components, BAO pair and Legal
+All eight passed builds and full startup. Eleven runtime configurations covered those removals plus fresh trust-free, installed-disabled and missing-history upgrades. After synchronizing with main, the whole-trust-removed checks passed again, preserving all 15 retained trust-related tables, worker data, plugin configurations and component switches.
+
+Also verified:
+
+Saving an election without Benefits preserves its selections and extra data.
+Worker deletion works without Trust source while retained Trust tables remain.
+Normal sign-in, access refusals, core pages and help discovery work.
+Caveat: deliberately deleting Elections’ migration history replays its existing enrollment-type backfill. That historical migration was not changed. No live EDI/vendor deliveries were tested.
+
+About the duration
+The measured checks do not explain twelve hours: focused suites took roughly 4–7 seconds, builds about 37–43 seconds, full typechecking a few minutes, and the eleven runtime cases about 148 seconds combined.
+
+There was avoidable repetition, late integration discovery and fixture/debugging work. The final merge also restored stale duplicate files that required reconciliation. I cannot honestly give an hour-by-hour accounting yet, but blaming this duration on slow tests would be wrong.
+
+Time worked
+2 hours 53 minutes
+Work done
+406 actions
+Items read
+3,094 lines
+Agent usage
+$17.26
+Agent modes used
+Power
+Resolving merge conflicts with main for task #2311
+A newer change in main triggered another merge after completion, so the task has been reopened. The conflicts are in development configuration and scratch-file exclusions. I’ll resolve those while preserving the application changes that already passed validation.
+
+Resolved merge conflicts with main for task #2311
+Time worked
+41 seconds
+Work done
+4 actions
+Agent usage
+$1.14
+Agent modes used
+Power

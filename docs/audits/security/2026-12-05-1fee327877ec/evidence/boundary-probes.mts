@@ -5,7 +5,6 @@
  */
 import assert from "node:assert/strict";
 import http from "node:http";
-import { gzipSync } from "node:zlib";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import express from "express";
@@ -14,6 +13,8 @@ import { registerWorkerExportRoute } from "../../../../../server/modules/workers
 import { createBrowserRequestProtection } from "../../../../../server/middleware/browser-request-protection";
 import { contentHash, fileResponsePolicy } from "../../../../../server/services/files/serving-policy";
 import { isPublicVendorAddress, validateVendorUrl } from "../../../../../server/services/webclient/vendor-http";
+import workerViewPolicy from "../../../../../shared/access-policies/worker/view";
+import { stripWorkerData } from "../../../../../server/storage/workers/row-projection";
 
 const result: Record<string, unknown> = {
   sourceRevision: "1fee327877ec22238945f018540f6d4ac02eb7b6",
@@ -41,11 +42,15 @@ const request = (port: number, method: string, path: string, body?: Buffer) => n
 alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 const app = express();
 const requestedPermissions: string[] = [];
+const executedPermissions: string[] = [];
 const auth: any = (_req: unknown, _res: unknown, next: () => void) => next();
 let calls = 0;
 registerWorkerExportRoute(app, auth, permission => {
   requestedPermissions.push(permission);
-  return (_req, res, next) => permission === "staff" ? next() : res.sendStatus(403);
+  return (_req, res, next) => {
+    executedPermissions.push(permission);
+    return permission === "staff" ? next() : res.sendStatus(403);
+  };
 }, {
   workers: {
     getWorkersForExportBatch: async () => ({ rows: calls++ === 0 ? [{
@@ -68,9 +73,23 @@ try {
     staffOnlyRequestIncludedFullSyntheticSsn: true,
     formulaCellNotNeutralized: true,
     registeredPermissionGates: requestedPermissions,
+    executedPermissionGates: executedPermissions,
     note: "The synthetic tax number is intentionally invalid. No real record was read.",
   };
 } finally { await stop(exportServer.server); }
+
+const readOnlyGrant = await workerViewPolicy.evaluate({
+  hasPermission: async (permission: string) => permission === "workers.view",
+} as any);
+assert.equal(readOnlyGrant.granted, true);
+const projected = stripWorkerData({ ssn: "000000042", data: { synthetic: true } });
+assert.equal(projected.ssn, "000000042");
+assert.equal("data" in projected, false);
+result.workerDetails = {
+  workersViewWithoutStaffGranted: readOnlyGrant.granted,
+  storageProjectionRetainsFullSyntheticSsn: true,
+  note: "Actual policy and pure storage projection; GET detail serialization traced in source, not booted against a database.",
+};
 
 const parserApp = express();
 parserApp.use(createBrowserRequestProtection(() => undefined));
@@ -79,6 +98,11 @@ const assembly = readFileSync("server/app-init.ts", "utf8");
 assert.match(assembly, /app\.use\(express\.json\(\{\s*limit:\s*'50mb'/);
 parserApp.use(express.json({ limit: "50mb" }));
 parserApp.get("/protected", (req, res) => res.status(401).json({ parsedBeforeAuth: req.body?.audit === "synthetic" }));
+let signatureHandlerReached = false;
+parserApp.post("/api/ledger/payment-gateways/synthetic/webhook", (_req, res) => {
+  signatureHandlerReached = true;
+  res.sendStatus(204);
+});
 const parserServer = await start(parserApp);
 try {
   const response = await request(parserServer.port, "GET", "/protected", Buffer.from('{"audit":"synthetic"}'));
@@ -86,6 +110,11 @@ try {
   assert.equal(JSON.parse(response.text).parsedBeforeAuth, true);
   result.anonymousParser = { method: "GET", originHeader: false, parsedBeforeAuth: true, finalStatus: 401, configuredCeiling: "50mb",
     note: "Only 21 bytes were sent. No capacity/load test; risk magnitude follows source limits and ordering." };
+  const webhook = await request(parserServer.port, "POST", "/api/ledger/payment-gateways/synthetic/webhook", Buffer.from("{}"));
+  assert.equal(webhook.status, 403);
+  assert.equal(signatureHandlerReached, false);
+  result.paymentWebhookAdmission = { missingOriginStatus: webhook.status, signatureHandlerReached,
+    note: "Real origin middleware, synthetic terminal handler; provider-signature validation was not called." };
 } finally { await stop(parserServer.server); }
 
 const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><text>synthetic</text></svg>');
@@ -114,7 +143,13 @@ await assert.rejects(strict.validateInResponseTo("synthetic-unissued-request-id"
 result.saml = { defaultCorrelation: saml.options.validateInResponseTo,
   defaultAcceptedUnissuedRequestId: true, strictModeRejectedUnissuedRequestId: true,
   note: "SDK correlation configuration probe only; no signed assertion or end-to-end replay was generated." };
-result.archiveExpansion = { compressedBytes: gzipSync(Buffer.alloc(65536, 65)).length, expandedBytes: 65536,
-  note: "Small compression illustration only; no archive bomb or application parser exploit was executed." };
+const AdmZip = require("adm-zip");
+const smallZip = new AdmZip();
+smallZip.addFile("synthetic.pdf", Buffer.alloc(65536, 65));
+const zipBytes = smallZip.toBuffer();
+const inflated = new AdmZip(zipBytes).getEntry("synthetic.pdf").getData();
+assert.equal(inflated.length, 65536);
+result.archiveExpansion = { compressedBytes: zipBytes.length, expandedBytes: inflated.length,
+  note: "Small actual AdmZip getData illustration only; no archive bomb, file persistence or full wizard exploit was executed." };
 writeFileSync(new URL("./boundary-probe-results.json", import.meta.url), JSON.stringify(result, null, 2) + "\n");
 console.log(JSON.stringify(result, null, 2));

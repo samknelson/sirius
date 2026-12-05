@@ -1,11 +1,28 @@
 {
   "sourceRevision": "1fee327877ec22238945f018540f6d4ac02eb7b6",
   "authority": "package-lock.json (npm ci)",
-  "counts": {
+  "rawRecords": 187,
+  "rawClassificationCounts": {
     "npm-runtime-installed; exploitability-not-proven": 129,
     "npm-dev-only": 8,
     "not-in-authoritative-npm-resolution": 50
   },
+  "uniqueNpmAdvisoryVersions": 128,
+  "uniqueNpmSeverities": {
+    "low": 9,
+    "high": 56,
+    "moderate": 63
+  },
+  "uniqueNpmClasses": {
+    "npm-runtime-installed; exploitability-not-proven": 123,
+    "npm-dev-only": 5
+  },
+  "uniqueRuntimeSeverities": {
+    "low": 9,
+    "high": 53,
+    "moderate": 61
+  },
+  "deduplication": "Advisory ID includes package/version. Identical records repeated across npm and pnpm are counted once; a package advisory is not a confirmed application exploit.",
   "findings": [
     {
       "id": "GHSA-vpq2-c234-7xj6@@tootallnate/once-2.0.0",

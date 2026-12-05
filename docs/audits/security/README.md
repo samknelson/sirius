@@ -7,7 +7,7 @@ Attachments and chat summaries are supplementary copies, not the archive.
 
 | Assessment | Reviewed revision | Status |
 | --- | --- | --- |
-| [2026-12-05 software review](2026-12-05-1fee327877ec/REPORT.md) | `1fee327877ec22238945f018540f6d4ac02eb7b6` | In progress |
+| [2026-12-05 software review](2026-12-05-1fee327877ec/REPORT.md) | `1fee327877ec22238945f018540f6d4ac02eb7b6` | Completed with limitations; remediation not performed |
 
 `retention-index.json` lists the retained assessments. Each assessment has a
 checksum manifest. Run `node scripts/dev/check-security-audits.mjs --committed`

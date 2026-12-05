@@ -1,0 +1,7 @@
+{
+  "status": 403,
+  "deniedActualAuditProbe": true,
+  "explicitRepositoryAllow": true,
+  "source": "vite.config.ts fs.deny",
+  "scope": "Isolated Vite middleware only; no application plugins, auth, DB or live app boot."
+}
