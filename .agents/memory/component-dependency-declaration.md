@@ -36,3 +36,15 @@ rules and explicitly retained administrator-controlled actions without cascades.
 
 **How to apply:** Show unavailable prerequisites without changing saved flags,
 automatically repairing tables, or introducing additional refusal rules.
+
+Time Off Sick must remain independent of EDLS. The owner permits
+`edls -> worker.tos` and explicitly rejects `worker.tos -> edls`.
+
+**Why:** Absence tracking is standalone worker functionality; scheduling is a
+consumer of that functionality. Historical placement of scheduling integration
+inside the absence component does not justify reversing this product boundary.
+
+**How to apply:** Keep absence records, worker-facing management and generic
+absence behavior scheduler-independent. EDLS-specific absence views, scheduling
+enrichment and supervisor integration belong with EDLS. Do not resolve a cycle
+by retaining the forbidden dependency or moving a scheduling tool into TOS.
