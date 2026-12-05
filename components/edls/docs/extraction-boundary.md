@@ -66,6 +66,9 @@ are intentional. No core forwarding module is retained.
 
 EDLS manages sheets, crews, department tasks, supervisors and audit history.
 `/edls/tos` lists workers on active Time Off Sick alongside upcoming assignments.
+The page, API and navigation belong to EDLS, which declares `worker.tos` as a
+prerequisite. Time Off Sick remains independently usable: its records, worker
+tab, banner and reminders do not import or require EDLS.
 The summary dashboard intentionally retains its date controls when empty and is
 gated by `edls` plus `edls.coordinator`. Operator scripts now live under
 `components/edls/scripts/oneoffs/`; run them from the repository root and retain

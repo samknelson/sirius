@@ -7,7 +7,7 @@ export const component: ComponentDefinition = {
   enabledByDefault: false,
   category: "core",
   managesSchema: true,
-  dependsOnComponents: ["dispatch.job_group", "facility", "event"],
+  dependsOnComponents: ["dispatch.job_group", "facility", "event", "worker.tos"],
   schemaManifest: {
     version: 1,
     schemaPath: "./components/edls/shared/schema/edls/schema.ts",

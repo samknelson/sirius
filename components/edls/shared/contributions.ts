@@ -44,6 +44,8 @@ export const contributions: ComponentContributions = {
         { id: "edls-assignments", label: "Assignments", icon: "List", href: "/edls/assignments", testId: "menu-edls-assignments", gate: { allOf: [{ component: "edls" }, { policy: "edls.coordinator" }] } },
       ] },
       { id: "edls-reports", label: "Reports", icon: "FileText", href: "/reports/edls", testId: "menu-edls-reports", gate: { policy: "edls.reader" } },
+      { id: "edls-tos", label: "Absences", icon: "Stethoscope", href: "/edls/tos",
+        testId: "menu-edls-tos", gate: { allOf: [{ component: "worker.tos" }, { policy: "edls.any" }] } },
     ],
   } }],
 };

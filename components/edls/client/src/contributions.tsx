@@ -8,6 +8,7 @@ export const contributions: ComponentBrowserContributions = {
     { path: "/edls/sheets", page: route("SheetsRoute"), layout: "bare" },
     { path: "/edls/workers", page: route("WorkersRoute"), layout: "bare" },
     { path: "/edls/assignments", page: route("AssignmentsRoute"), layout: "bare" },
+    { path: "/edls/tos", page: lazy(() => import("./tos-route")), layout: "bare" },
     { path: "/edls/sheet/:id", page: route("DetailsRoute"), layout: "bare" },
     { path: "/edls/sheet/:id/next-assignments", page: route("NextRoute"), layout: "bare" },
     { path: "/edls/sheet/:id/assignments", page: route("AssignRoute"), layout: "bare" },

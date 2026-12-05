@@ -106,7 +106,7 @@ current source.
 | Component | Depends on | Evidence |
 | --- | --- | --- |
 | `dispatch.facility` (core) | `dispatch`, `facility` | FKs from `dispatch_job_facility` |
-| `edls` | `dispatch.job_group`, `facility`, `event` | FKs from `edls_sheets`, migrations, queries; owner-approved Events prerequisite |
+| `edls` | `dispatch.job_group`, `facility`, `event`, `worker.tos` | FKs, queries, Events and EDLS-owned absence scheduling integration |
 | `dispatch.bullpen`, `dispatch.department`, `dispatch.fore` | `dispatch` | FKs into `dispatch_jobs`, migrations, queries |
 | `dispatch.asi`, `dispatch.dnc`, `dispatch.eba`, `dispatch.hfe`, `dispatch.ban`, `dispatch.singleshift` | `dispatch` | owner-confirmed functional dependencies; these features require dispatch even without an FK |
 | `trust.benefits` | `trust.providers`, `trust.elections`, `worker.relations` | provider FK and owner-approved elections/relationship prerequisites |
@@ -122,7 +122,8 @@ current source.
 | `grievance.settlement` | `grievance` | FK into `grievances`; client calls `/api/grievances` |
 | `trust.providers.edi` | `system.sftp.client`, `worker.relations`, `trust.benefits`, `trust.providers` | SFTP subsidiary FK; benefit-driven membership and covered relationships; dashboard reads Trust Providers unconditionally |
 | `worker.certifications` | `worker.skills` | imports and schema link |
-| `worker.tos`, `worker.aat` | `edls` | imports EDLS hooks/storage; `worker.tos` client calls `/api/edls/supervisor-context` |
+| `worker.tos` | — | standalone absence records, worker tab, banner and reminders; no EDLS dependency |
+| `worker.aat` | `edls` | imports EDLS hooks/storage |
 | `worker.ratings` | `edls`, `dispatch` | EDLS integration and owner-approved Dispatch prerequisite |
 | `worker.steward` | `bargainingunits` | owner-approved Bargaining Units prerequisite |
 | `trust.elections` | `worker.relations` | owner-approved relationship tracking prerequisite |
@@ -143,6 +144,21 @@ These declarations do not change saved component settings. The existing
 to inspect the dynamic prerequisite list, enable prerequisites separately,
 and disable dependents before prerequisites. No help copy changes are needed
 because those actions, labels and readiness meanings are unchanged.
+
+### Standalone Time Off Sick
+
+The owner requires `edls -> worker.tos`, never the reverse. EDLS owns the
+`/edls/tos` scheduling page, `/api/edls/tos`, its menu entry and its EDLS settings,
+assignment and supervisor enrichment. URLs, access policies and both API
+component guards are preserved. The combined scheduling/absence seed tool stays
+in EDLS.
+
+Time Off Sick owns absence records and their worker APIs, the worker employment
+tab, configuration, banner and reminders. It has no scheduling prerequisite.
+Disabling or removing EDLS does not require removing Time Off Sick; the usual
+reverse-dependency rules still apply to other components that require EDLS.
+The EDLS-owned `system:edls-absence-scheduling` built-in help explains this
+boundary on `/edls/tos`.
 
 Covered transitively (no new declaration): `sitespecific.freeman` and
 `sitespecific.freeman.edls_migrate` import the `dispatch_job_group` and
