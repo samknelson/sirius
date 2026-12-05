@@ -173,6 +173,7 @@ export const componentRegistry: ComponentDefinition[] = [
     description: "Functionality for tracking charges and payments",
     enabledByDefault: false,
     category: "core",
+    optionalReferences: ["event"],
     permissions: [
       {
         key: "employer.ledger",
@@ -345,7 +346,8 @@ export const componentRegistry: ComponentDefinition[] = [
     name: "Events",
     description: "In-person and virtual events that contacts can register for",
     enabledByDefault: false,
-    category: "core"
+    category: "core",
+    optionalReferences: ["ledger"],
   },
   {
     id: "bargainingunits",

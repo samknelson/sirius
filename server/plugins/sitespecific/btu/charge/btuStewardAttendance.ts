@@ -76,7 +76,7 @@ class BtuStewardAttendancePlugin extends ChargePlugin {
       },
     },
     requiredComponent: "sitespecific.btu",
-    requiredComponents: ["worker.steward"],
+    requiredComponents: ["worker.steward", "event", "ledger"],
   };
 
   private async computeExpectedEntry(

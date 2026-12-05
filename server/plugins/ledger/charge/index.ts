@@ -6,6 +6,7 @@ import {
   baseSearchSchemaShape,
 } from "../../_core";
 import { chargePluginRegistry } from "./registry";
+import { registerParticipantChargeListener } from "./listener";
 
 export * from "./types";
 export * from "./base";
@@ -131,6 +132,8 @@ export function registerChargePluginKind(): void {
     // its duplicate-collision rejection for this kind.
   });
   kindRegistered = true;
+  // Do not activate the other legacy listeners: those callers own reconciliation.
+  registerParticipantChargeListener();
 }
 
 // Import and register Ledger's built-in plugins.

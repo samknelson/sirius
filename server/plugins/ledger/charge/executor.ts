@@ -12,6 +12,12 @@ import { mergeEnabledChargeConfigs, toChargeConfig } from "./charge-config-resol
 import { storage } from "../../../storage";
 import { dateToYmd } from "@shared/utils/date";
 
+async function isComponentEnabled(id: string): Promise<boolean> {
+  // Keep the route/storage/registry cycle out of module initialization.
+  const { isComponentEnabled: check } = await import("../../../modules/components");
+  return check(id);
+}
+
 export interface PluginExecutionSummary {
   pluginId: string;
   success: boolean;
@@ -57,6 +63,13 @@ export async function executeChargePlugins(
   options?: ExecuteChargePluginsOptions,
 ): Promise<ChargePluginExecutionResult> {
   const trigger = context.trigger;
+
+  // Retained configs are inert while their integration is unavailable. Check
+  // before reading configs/tables, including when called outside an HTTP route.
+  if (!await isComponentEnabled("ledger") ||
+      (trigger === TriggerType.PARTICIPANT_SAVED && !await isComponentEnabled("event"))) {
+    return { executed: [], totalTransactions: [], notifications: [] };
+  }
 
   // Migration mode: bulk loaders wrap their storage writes in
   // withChargePluginsSuppressed so historical data loads cannot generate new
@@ -302,6 +315,7 @@ export async function hasRunnableChargePlugins(): Promise<{
   runnable: boolean;
   pluginIds: string[];
 }> {
+  if (!await isComponentEnabled("ledger")) return { runnable: false, pluginIds: [] };
   const enabledPlugins = await getAllEnabledChargePlugins();
   if (enabledPlugins.length === 0) return { runnable: false, pluginIds: [] };
   const enabledConfigs = await storage.pluginConfigs.search("charge", { enabled: true });

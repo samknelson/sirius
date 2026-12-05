@@ -64,6 +64,7 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
     details: `
       <h3>Purpose</h3><p>Maintain the configured rules used to calculate and reconcile charges.</p>
       <h3>Before you start</h3><p>Administrator access and required ledger or site features are needed. Verify the account, payment type direction, rates, and plugin-specific prerequisites before enabling a financial rule.</p>
+      <p>Participation charge plugins also require Events. BTU Steward Attendance additionally requires BTU Customization and Shop Stewards. These rules are unavailable when a required feature is disabled; retained configurations cannot charge while Ledger is disabled. Events participation remains usable without Ledger.</p>
       <h3>How to use this page</h3><ol><li>Inspect existing enabled rules for overlapping scope.</li><li>Choose the intended plugin and complete its schema.</li><li>Review effective dates and financial targets before saving or enabling.</li><li>Review subsequent ledger evidence through the relevant workflow.</li></ol>
       <h3>Limitations and common problems</h3><p>A save is not proof of a charge run or a provider collection. Consumers can reconcile later; do not promise historical recalculation from a configuration edit. Missing rates or ambiguous configuration need correction before processing affected work.</p>`,
   },

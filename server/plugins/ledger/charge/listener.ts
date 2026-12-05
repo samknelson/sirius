@@ -99,12 +99,7 @@ export function registerChargePluginListeners(): void {
     handler: handlePaymentSaved,
   });
 
-  eventBus.on({
-    name: "ledger-charge:participant-saved",
-    description: "Runs all charge plugins registered for the PARTICIPANT_SAVED trigger.",
-    event: EventType.PARTICIPANT_SAVED,
-    handler: handleParticipantSaved,
-  });
+  registerParticipantChargeListener();
 
   eventBus.on({
     name: "ledger-charge:cron",
@@ -117,5 +112,19 @@ export function registerChargePluginListeners(): void {
     service: "charge-plugin-listener",
     handlerCount: eventBus.getHandlerCount(),
   });
+}
+
+let participantListenerRegistered = false;
+
+/** Only participation is event-owned; other save paths may reconcile inline. */
+export function registerParticipantChargeListener(): void {
+  if (participantListenerRegistered) return;
+  eventBus.on({
+    name: "ledger-charge:participant-saved",
+    description: "Reconciles participation charges when Events and Ledger are enabled.",
+    event: EventType.PARTICIPANT_SAVED,
+    handler: handleParticipantSaved,
+  });
+  participantListenerRegistered = true;
 }
 

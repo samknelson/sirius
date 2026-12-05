@@ -92,8 +92,9 @@ export const conditionalDomainHelp: SystemHelpEntry[] = [
     details: `
       <h3>Purpose</h3><p>Review events, manage registrations, and inspect the roster for the intended occurrence.</p>
       <h3>Before you start</h3><p>Events must be enabled. List/create/type configuration and event tabs have their own staff or administrator gates. A route named Self-Register is not proof that every signed-in user has access.</p>
+      <p>You can manage participation without Ledger. Participation charges or attendance awards require both Events and Ledger, plus an enabled charge configuration and any additional requirements of that charge plugin. When Ledger is disabled, saved charge configurations do not run.</p>
       <h3>How to use this page</h3><ol><li>Confirm the event and date, including the intended occurrence for repeating events.</li><li>Review existing participants before registering someone.</li><li>Check the roster for the recorded registration and attendance information.</li><li>Before deleting an event, read its confirmation and consider registrations and related attendance evidence.</li></ol>
-      <h3>Limitations and common problems</h3><p>Registration is not attendance. Removing an event or participant is not an automatic notification or recall. Correct the selected occurrence before repeating a registration that appears missing.</p>`,
+      <h3>Limitations and common problems</h3><p>Registration is not attendance. A successful registration confirms participation was saved, not that a charge or award was posted. Removing an event or participant is not an automatic notification or recall. Correct the selected occurrence before repeating a registration that appears missing.</p>`,
   },
   {
     id: "system:event-scan-checkin",

@@ -3,6 +3,7 @@ const f = vi.hoisted(() => ({
   search: vi.fn(), enabled: vi.fn(), plugin: vi.fn(), available: vi.fn(),
 }));
 vi.mock("../../server/storage", () => ({ storage: { pluginConfigs: { search: f.search } } }));
+vi.mock("../../server/modules/components", () => ({ isComponentEnabled: async () => true }));
 vi.mock("../../server/logger", () => ({ logger: { debug: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("../../server/plugins/ledger/charge/registry", () => ({
   getEnabledChargePluginsByTrigger: f.enabled, getChargePlugin: f.plugin, isChargePluginEnabled: f.available,
