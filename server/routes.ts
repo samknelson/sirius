@@ -130,6 +130,8 @@ import {
 } from "./services/component/cache";
 import { requirePermission, requirePermissionOrAdmin } from "./middleware/require-permission";
 import { registerWorkerDeleteRoute } from "./modules/workers/delete";
+import { toPublicWorker, toPublicWorkerListRow } from "./storage/workers/row-projection";
+import { registerWorkerDetailRoute, savePublicWorkerSsn } from "./modules/workers/public-record";
 
 // Authentication middleware
 const requireAuth = isAuthenticated;
@@ -519,7 +521,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   app.get("/api/workers/with-details", requireAuth, requireAccess("worker.list"), async (req, res) => {
     try {
       const workers = await storage.workers.getWorkersWithDetails();
-      res.json(workers);
+      res.json(workers.map(toPublicWorkerListRow));
     } catch (error) {
       console.error("Failed to fetch workers with details:", error);
       res.status(500).json({ message: "Failed to fetch workers" });
@@ -874,7 +876,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   app.get("/api/workers", requireAuth, requireAccess("worker.list"), async (req, res) => {
     try {
       const workers = await storage.workers.getAllWorkers();
-      res.json(workers);
+      res.json(workers.map(toPublicWorker));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch workers" });
     }
@@ -912,30 +914,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   });
 
 
-  // GET /api/workers/:id - Get a specific worker (requires worker.view policy: staff or worker with matching email)
-  app.get("/api/workers/:id", requireAccess('worker.view', req => req.params.id), async (req, res) => {
-    try {
-      const { id } = req.params;
-      const worker = await storage.workers.getWorker(id);
-
-      if (!worker) {
-        res.status(404).json({ message: "Worker not found" });
-        return;
-      }
-
-      // Fetch contact to get name fields
-      const contact = await storage.contacts.getContact(worker.contactId);
-      
-      res.json({
-        ...worker,
-        firstName: contact?.given || null,
-        lastName: contact?.family || null,
-        displayName: contact?.displayName || null,
-      });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch worker" });
-    }
-  });
+  registerWorkerDetailRoute(app, requireAccess, storage);
 
   // POST /api/workers - Create a new worker (requires staff permission)
   app.post("/api/workers", requireAuth, requirePermission("staff"), async (req, res) => {
@@ -945,7 +924,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         return res.status(400).json({ message: "Worker name is required" });
       }
       const worker = await storage.workers.createWorker(name.trim());
-      res.status(201).json(worker);
+      res.status(201).json(toPublicWorker(worker));
     } catch (error) {
       res.status(500).json({ message: "Failed to create worker" });
     }
@@ -979,7 +958,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
           return;
         }
         
-        res.json(worker);
+        res.json(toPublicWorker(worker));
       }
       // Handle birth date updates
       else if (birthDate !== undefined) {
@@ -990,19 +969,19 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
           return;
         }
         
-        res.json(worker);
+        res.json(toPublicWorker(worker));
       }
       // Handle SSN updates
       else if (ssn !== undefined) {
         try {
-          const worker = await storage.workers.updateWorkerSSN(id, ssn);
+          const worker = await savePublicWorkerSsn(storage.workers, id, ssn);
           
           if (!worker) {
             res.status(404).json({ message: "Worker not found" });
             return;
           }
 
-          res.json(worker);
+          res.json(toPublicWorker(worker));
         } catch (error: any) {
           if (error.message === "SSN already exists for another worker") {
             res.status(409).json({
@@ -1022,7 +1001,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
           return;
         }
 
-        res.json(worker);
+        res.json(toPublicWorker(worker));
       }
       // Support both old format (name) and new format (nameComponents)
       else if (nameComponents) {
@@ -1034,7 +1013,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
           return;
         }
 
-        res.json(worker);
+        res.json(toPublicWorker(worker));
       } else if (name && typeof name === "string" && name.trim()) {
         // Old format: simple name string (for backwards compatibility)
         const worker = await storage.workers.updateWorkerContactName(id, name.trim());
@@ -1044,7 +1023,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
           return;
         }
 
-        res.json(worker);
+        res.json(toPublicWorker(worker));
       } else {
         return res.status(400).json({
           message: "Worker name, name components, email, birth date, or SSN are required",
@@ -1085,7 +1064,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
           return;
         }
 
-        res.json(worker);
+        res.json(toPublicWorker(worker));
         return;
       }
 

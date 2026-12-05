@@ -184,7 +184,7 @@ function WorkerDetailsContent() {
               </label>
               {worker.ssn ? (
                 <p className="text-foreground font-mono" data-testid="text-worker-ssn">
-                  {worker.ssn.replace(/(\d{3})(\d{2})(\d{4})/, '$1-$2-$3')}
+                  Saved (not displayed)
                 </p>
               ) : (
                 <p className="text-muted-foreground text-sm" data-testid="text-no-ssn">

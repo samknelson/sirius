@@ -27,3 +27,15 @@ prerequisite for unrelated application features.
 **How to apply:** Provision through migrations. At feature use, missing or
 invalid configuration should produce a clear, read-only refusal; do not
 silently recreate it or restore the special boot call.
+
+Saved Social Security numbers are search-only, not a disclosure entitlement.
+Any full-number viewing or export workflow needs an explicit product decision
+before implementation; neither staff/admin status nor SSN search access is
+implicit permission to disclose a saved number.
+
+**Why:** The owner required correction of ordinary worker/CSV disclosure while
+preserving internal identity reconciliation and worker self-service editing.
+
+**How to apply:** Keep internal identity access distinct from public responses.
+Do not solve a response leak by removing identity data from every storage read
+or by widening the search permission into a full-number viewing permission.

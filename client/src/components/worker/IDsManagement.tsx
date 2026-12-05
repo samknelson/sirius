@@ -8,7 +8,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { ALTERNATE_TAX_ID } from "@shared/utils/worker-tax-identity";
 import { apiRequest } from "@/lib/queryClient";
-import { Worker, formatSSN, unformatSSN, validateSSN } from "@shared/schema";
+import { Worker, unformatSSN, validateSSN } from "@shared/schema";
+import { isUnchangedSsn, SAVED_SSN } from "@shared/utils/worker-ssn";
 import { Loader2, Save, CreditCard, Plus, Edit, Trash2, X } from "lucide-react";
 import {
   Select,
@@ -92,7 +93,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
   // Update SSN mutation
   const updateSSNMutation = useMutation({
     mutationFn: async (ssn: string) => {
-      const unformattedSSN = unformatSSN(ssn);
+      const unformattedSSN = isUnchangedSsn(ssn) ? ssn : unformatSSN(ssn);
       return apiRequest("PUT", `/api/workers/${workerId}`, { ssn: unformattedSSN });
     },
     onSuccess: () => {
@@ -191,11 +192,15 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
   };
 
   const handleEditSSN = () => {
-    setEditedSSN(formatSSN(worker?.ssn) || "");
+    setEditedSSN(worker?.ssn ? SAVED_SSN : "");
     setIsEditingSSN(true);
   };
 
   const handleSaveSSN = () => {
+    if (isUnchangedSsn(editedSSN)) {
+      setIsEditingSSN(false);
+      return;
+    }
     const unformatted = unformatSSN(editedSSN);
     
     if (unformatted.length === 0) {
@@ -357,7 +362,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
       <Card>
         <CardHeader>
           <CardTitle>Social Security Number</CardTitle>
-          <CardDescription>Manage worker's SSN. Entering a corrected SSN keeps existing Alternate Tax IDs.</CardDescription>
+          <CardDescription>Saved SSNs are never displayed. Replace the masked value to correct an SSN, or clear it to remove it. Entering a corrected SSN keeps existing Alternate Tax IDs.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {!isEditingSSN ? (
@@ -369,7 +374,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
                 <div className="flex-1">
                   <Label className="text-sm text-muted-foreground">Social Security Number</Label>
                   <p className="text-lg font-semibold text-foreground font-mono" data-testid="text-worker-ssn">
-                    {worker?.ssn ? formatSSN(worker.ssn) : "Not set"}
+                    {worker?.ssn ? "Saved (not displayed)" : "Not set"}
                   </p>
                 </div>
                 <Button

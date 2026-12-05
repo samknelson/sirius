@@ -17,6 +17,7 @@ import { normalizeWorkerFilterExtensions } from "../../storage/workers/query-ext
 import { getWorkerExportPlan, type WorkerExportColumn } from "./export-extensions";
 import { parseWorkerSsnFilter, WorkerSsnFilterError } from "./ssn-filter";
 import { normalizeWorkerDirectoryFilters, WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
+import { toPublicWorkerListRow } from "../../storage/workers/row-projection";
 
 export interface WorkerExportDependencies {
   workers: Pick<WorkerStorage, "getWorkersForExportBatch">;
@@ -57,30 +58,19 @@ function withExportTimeout<T>(
   });
 }
 
-function formatSSN(ssn: string | null): string {
-  if (!ssn) return "";
-  const digits = ssn.replace(/\D/g, "");
-  if (digits.length === 9) {
-    return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
-  }
-  return ssn;
-}
-
 function workerToCsvRow(
-  worker: WorkerWithDetails,
+  worker: Omit<WorkerWithDetails, "ssn">,
   showOnListsTypes: ShowOnListsIdType[],
   workerIdMap: Map<string, Map<string, string>>,
   employerNameMap: Map<string, string>,
   memberStatusNameMap: Map<string, string>,
   extensions: readonly WorkerExportColumn[],
-  includeSsn: boolean,
 ): Record<string, string> {
   const row: Record<string, string> = {
     "First Name": worker.given || "",
     "Middle Name": worker.middle || "",
     "Last Name": worker.family || "",
   };
-  if (includeSsn) row.SSN = formatSSN(worker.ssn);
 
   for (const idType of showOnListsTypes) {
     row[idType.name] = workerIdMap.get(worker.id)?.get(idType.id) || "";
@@ -118,13 +108,11 @@ function workerToCsvRow(
 function buildColumns(
   showOnListsTypes: ShowOnListsIdType[],
   extensions: readonly WorkerExportColumn[],
-  includeSsn: boolean,
 ): string[] {
   return [
     "First Name",
     "Middle Name",
     "Last Name",
-    ...(includeSsn ? ["SSN"] : []),
     ...showOnListsTypes.map((type) => type.name),
     "Job Title",
     "Bargaining Unit",
@@ -295,7 +283,7 @@ export function registerWorkerExportRoute(
         const memberStatusNameMap = new Map<string, string>(
           memberStatusOptions.map((option) => [option.id, option.name]),
         );
-        const columns = buildColumns(showOnListsTypes, exportPlan.columns, !ssnFilter);
+        const columns = buildColumns(showOnListsTypes, exportPlan.columns);
         if (new Set(columns).size !== columns.length) throw new Error("Duplicate worker export column");
 
         const filename = `workers_export_${new Date()
@@ -391,13 +379,12 @@ export function registerWorkerExportRoute(
           );
           const csvRows = workers.map((worker: WorkerWithDetails) =>
             workerToCsvRow(
-              worker,
+              toPublicWorkerListRow(worker),
               showOnListsTypes,
               workerIdMap,
               employerNameMap,
               memberStatusNameMap,
               exportPlan.columns,
-              !ssnFilter,
             ),
           );
 
