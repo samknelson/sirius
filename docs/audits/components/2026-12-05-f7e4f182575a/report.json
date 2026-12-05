@@ -1,0 +1,1580 @@
+{
+  "date": "2026-12-05",
+  "revision": "f7e4f182575a1d567209a1c6fe82ddf00bf0cf49",
+  "workingTreeChanges": [
+    "components/debug/README.md",
+    "components/debug/server/modules/eligible-workers-sql.ts",
+    "components/debug/server/startup.ts",
+    "components/debug/server/storage/eligible-workers.ts",
+    "components/debug/tests/request-date-and-routes.test.ts",
+    "server/modules/dispatch/jobs.ts"
+  ],
+  "filesScanned": 4350,
+  "components": 69,
+  "rows": [
+    {
+      "id": "bargainingunits",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "cardcheck",
+        "ledger"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 33 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 33
+    },
+    {
+      "id": "bookmark",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "16 runtime source files in directory"
+      ],
+      "directory": "components/bookmark",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 16,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "bulk",
+      "status": "Moved but still referenced in core",
+      "declared": [],
+      "optional": [
+        "ledger"
+      ],
+      "optionalObserved": [
+        "ledger"
+      ],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "54 runtime source files in directory",
+        "Core references: 2 runtime, 0 tools"
+      ],
+      "directory": "components/bulk",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 54,
+      "coreReferenceCount": 2
+    },
+    {
+      "id": "cardcheck",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "bargainingunits"
+      ],
+      "mentionOnly": [
+        "bargainingunits"
+      ],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 106 runtime, 2 tools",
+        "ID mentions only: bargainingunits"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 108
+    },
+    {
+      "id": "contract",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 45 runtime, 5 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 50
+    },
+    {
+      "id": "contract.chat",
+      "status": "Fully moved out of core",
+      "declared": [
+        "contract"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "16 runtime source files in directory"
+      ],
+      "directory": "components/contract.chat",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 16,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "contract.chat.foray",
+      "status": "Fully moved out of core",
+      "declared": [
+        "contract.chat"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "contract"
+      ],
+      "mentionOnly": [
+        "contract"
+      ],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "4 runtime source files in directory",
+        "ID mentions only: contract"
+      ],
+      "directory": "components/contract.chat.foray",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 4,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "debug",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [
+        "dispatch"
+      ],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "13 runtime source files in directory"
+      ],
+      "directory": "components/debug",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 13,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "dispatch.facility",
+        "dispatch.job_group",
+        "employer.company",
+        "facility"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 191 runtime, 34 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 225
+    },
+    {
+      "id": "dispatch.asi",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "10 runtime source files in directory"
+      ],
+      "directory": "components/dispatch.asi",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 10,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch.ban",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [
+        "dispatch.facility"
+      ],
+      "optionalObserved": [
+        "dispatch.facility"
+      ],
+      "optionalStructural": [],
+      "undeclared": [
+        "dispatch.singleshift",
+        "facility"
+      ],
+      "mentionOnly": [
+        "dispatch.singleshift",
+        "facility"
+      ],
+      "toolsOnly": [
+        "dispatch.singleshift"
+      ],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "7 runtime source files in directory",
+        "ID mentions only: dispatch.singleshift, facility",
+        "Tools only: dispatch.singleshift"
+      ],
+      "directory": "components/dispatch.ban",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 7,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch.bullpen",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "8 runtime source files in directory"
+      ],
+      "directory": "components/dispatch.bullpen",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 8,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch.department",
+      "status": "Moved but still referenced in core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "15 runtime source files in directory",
+        "Core references: 0 runtime, 1 tools"
+      ],
+      "directory": "components/dispatch.department",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 15,
+      "coreReferenceCount": 1
+    },
+    {
+      "id": "dispatch.dnc",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "16 runtime source files in directory"
+      ],
+      "directory": "components/dispatch.dnc",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 16,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch.eba",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "17 runtime source files in directory"
+      ],
+      "directory": "components/dispatch.eba",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 17,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch.facility",
+      "status": "Not moved",
+      "declared": [
+        "dispatch",
+        "facility"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 16 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 16
+    },
+    {
+      "id": "dispatch.fore",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "event"
+      ],
+      "mentionOnly": [
+        "event"
+      ],
+      "toolsOnly": [
+        "event"
+      ],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "15 runtime source files in directory",
+        "ID mentions only: event",
+        "Tools only: event"
+      ],
+      "directory": "components/dispatch.fore",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 15,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch.hfe",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "12 runtime source files in directory"
+      ],
+      "directory": "components/dispatch.hfe",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 12,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "dispatch.job_group",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 25 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 25
+    },
+    {
+      "id": "dispatch.singleshift",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "3 runtime source files in directory"
+      ],
+      "directory": "components/dispatch.singleshift",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 3,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "edls",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch.job_group",
+        "event",
+        "facility",
+        "worker.tos"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "99 runtime source files in directory"
+      ],
+      "directory": "components/edls",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 99,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "employer.company",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 58 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 58
+    },
+    {
+      "id": "employer.login",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "1 runtime source files in directory"
+      ],
+      "directory": "components/employer.login",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 1,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "event",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "ledger"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 38 runtime, 1 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 39
+    },
+    {
+      "id": "facility",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 54 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 54
+    },
+    {
+      "id": "grievance",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [
+        "bargainingunits"
+      ],
+      "optionalObserved": [
+        "bargainingunits"
+      ],
+      "optionalStructural": [],
+      "undeclared": [
+        "event"
+      ],
+      "mentionOnly": [
+        "event"
+      ],
+      "toolsOnly": [
+        "event"
+      ],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "53 runtime source files in directory",
+        "ID mentions only: event",
+        "Tools only: event"
+      ],
+      "directory": "components/grievance",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 53,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "grievance.contract",
+      "status": "Fully moved out of core",
+      "declared": [
+        "contract",
+        "grievance"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "10 runtime source files in directory"
+      ],
+      "directory": "components/grievance.contract",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 10,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "grievance.settlement",
+      "status": "Fully moved out of core",
+      "declared": [
+        "grievance"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "16 runtime source files in directory"
+      ],
+      "directory": "components/grievance.settlement",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 16,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "internationalization",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "1 runtime source files in directory"
+      ],
+      "directory": "components/internationalization",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 1,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "internationalization.weglot",
+      "status": "Fully moved out of core",
+      "declared": [
+        "internationalization"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "3 runtime source files in directory"
+      ],
+      "directory": "components/internationalization.weglot",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 3,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "ledger",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "ledger.payment.batch"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 159 runtime, 39 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 198
+    },
+    {
+      "id": "ledger.dummy_gateway",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 2 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 2
+    },
+    {
+      "id": "ledger.payment.batch",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 27 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 27
+    },
+    {
+      "id": "ledger.stripe",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 3 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 3
+    },
+    {
+      "id": "sitespecific.bao",
+      "status": "Fully moved out of core",
+      "declared": [
+        "contract",
+        "dispatch",
+        "event",
+        "facility",
+        "ledger",
+        "trust.benefits",
+        "trust.benefits.eligibility.exemptions",
+        "trust.benefits.scan",
+        "trust.elections",
+        "trust.providers",
+        "trust.providers.edi",
+        "worker.relations"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "257 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.bao",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 257,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.bao.s1migration",
+      "status": "Fully moved out of core",
+      "declared": [
+        "cardcheck",
+        "sitespecific.bao",
+        "trust.benefits",
+        "trust.benefits.eligibility.exemptions",
+        "trust.benefits.scan",
+        "trust.elections",
+        "worker.relations"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": true,
+      "notes": [
+        "26 runtime source files in directory",
+        "Dependency review permanently excluded by owner; raw references retained in evidence"
+      ],
+      "directory": "components/sitespecific.bao.s1migration",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 26,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.btu",
+      "status": "Not moved",
+      "declared": [
+        "bargainingunits",
+        "cardcheck"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "worker.steward"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 94 runtime, 2 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 96
+    },
+    {
+      "id": "sitespecific.btu.political",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 18 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 18
+    },
+    {
+      "id": "sitespecific.freeman",
+      "status": "Fully moved out of core",
+      "declared": [
+        "edls"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "dispatch.job_group",
+        "facility"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "26 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.freeman",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 26,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.freeman.authorization",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "9 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.freeman.authorization",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 9,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.freeman.edls_migrate",
+      "status": "Fully moved out of core",
+      "declared": [
+        "edls",
+        "sitespecific.freeman"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": true,
+      "notes": [
+        "18 runtime source files in directory",
+        "Dependency review permanently excluded by owner; raw references retained in evidence"
+      ],
+      "directory": "components/sitespecific.freeman.edls_migrate",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 18,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.gbhet",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "2 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.gbhet",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 2,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.gbhet.legal",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch",
+        "ledger",
+        "sitespecific.gbhet",
+        "trust.benefits"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "55 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.gbhet.legal",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 55,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.gbhet.pension",
+      "status": "Fully moved out of core",
+      "declared": [
+        "ledger",
+        "sitespecific.gbhet"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "22 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.gbhet.pension",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 22,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.gbhet.shifts",
+      "status": "Fully moved out of core",
+      "declared": [
+        "bargainingunits",
+        "dispatch",
+        "ledger",
+        "sitespecific.gbhet"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "17 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.gbhet.shifts",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 17,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.hta",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch",
+        "employer.company"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "13 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.hta",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 13,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.t631",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [
+        "contract.chat",
+        "dispatch",
+        "employer.company",
+        "facility",
+        "grievance"
+      ],
+      "optionalObserved": [
+        "contract.chat",
+        "dispatch",
+        "employer.company",
+        "facility",
+        "grievance"
+      ],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "2 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.t631",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 2,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.t631.client",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch",
+        "dispatch.job_group",
+        "edls",
+        "facility",
+        "worker.aat",
+        "worker.tos"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "24 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.t631.client",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 24,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "sitespecific.t631.interviews",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch",
+        "dispatch.facility"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "21 runtime source files in directory"
+      ],
+      "directory": "components/sitespecific.t631.interviews",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 21,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "system.mask_mode",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 3 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 3
+    },
+    {
+      "id": "system.session_history",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "14 runtime source files in directory"
+      ],
+      "directory": "components/system.session_history",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 14,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "system.sftp.client",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "17 runtime source files in directory"
+      ],
+      "directory": "components/system.sftp.client",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 17,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "trust.benefits",
+      "status": "Moved but still referenced in core",
+      "declared": [
+        "trust.elections",
+        "trust.providers",
+        "worker.relations"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "cardcheck",
+        "ledger"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "118 runtime source files in directory",
+        "Core references: 2 runtime, 0 tools"
+      ],
+      "directory": "components/trust.benefits",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 118,
+      "coreReferenceCount": 2
+    },
+    {
+      "id": "trust.benefits.eligibility.exemptions",
+      "status": "Moved but still referenced in core",
+      "declared": [
+        "trust.benefits"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "15 runtime source files in directory",
+        "Core references: 1 runtime, 0 tools"
+      ],
+      "directory": "components/trust.benefits.eligibility.exemptions",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 15,
+      "coreReferenceCount": 1
+    },
+    {
+      "id": "trust.benefits.scan",
+      "status": "Moved but still referenced in core",
+      "declared": [
+        "trust.benefits",
+        "trust.elections",
+        "worker.relations"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "sitespecific.gbhet.legal"
+      ],
+      "mentionOnly": [
+        "sitespecific.gbhet.legal"
+      ],
+      "toolsOnly": [
+        "sitespecific.gbhet.legal"
+      ],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "35 runtime source files in directory",
+        "Core references: 1 runtime, 0 tools",
+        "ID mentions only: sitespecific.gbhet.legal",
+        "Tools only: sitespecific.gbhet.legal"
+      ],
+      "directory": "components/trust.benefits.scan",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 35,
+      "coreReferenceCount": 1
+    },
+    {
+      "id": "trust.elections",
+      "status": "Moved but still referenced in core",
+      "declared": [
+        "worker.relations"
+      ],
+      "optional": [
+        "trust.benefits"
+      ],
+      "optionalObserved": [
+        "trust.benefits"
+      ],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "28 runtime source files in directory",
+        "Core references: 1 runtime, 0 tools"
+      ],
+      "directory": "components/trust.elections",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 28,
+      "coreReferenceCount": 1
+    },
+    {
+      "id": "trust.providers",
+      "status": "Moved but still referenced in core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "ledger"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "46 runtime source files in directory",
+        "Core references: 1 runtime, 0 tools"
+      ],
+      "directory": "components/trust.providers",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 46,
+      "coreReferenceCount": 1
+    },
+    {
+      "id": "trust.providers.edi",
+      "status": "Moved but still referenced in core",
+      "declared": [
+        "system.sftp.client",
+        "trust.benefits",
+        "trust.providers",
+        "worker.relations"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "60 runtime source files in directory",
+        "Core references: 0 runtime, 1 tools"
+      ],
+      "directory": "components/trust.providers.edi",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 60,
+      "coreReferenceCount": 1
+    },
+    {
+      "id": "trust.providers.login",
+      "status": "Fully moved out of core",
+      "declared": [
+        "trust.providers"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "10 runtime source files in directory"
+      ],
+      "directory": "components/trust.providers.login",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 10,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "worker.aat",
+      "status": "Fully moved out of core",
+      "declared": [
+        "edls"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "15 runtime source files in directory"
+      ],
+      "directory": "components/worker.aat",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 15,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "worker.badges",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "11 runtime source files in directory"
+      ],
+      "directory": "components/worker.badges",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 11,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "worker.certifications",
+      "status": "Fully moved out of core",
+      "declared": [
+        "worker.skills"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "14 runtime source files in directory"
+      ],
+      "directory": "components/worker.certifications",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 14,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "worker.comms_compliance",
+      "status": "Not moved",
+      "declared": [],
+      "optional": [
+        "bargainingunits",
+        "trust.benefits"
+      ],
+      "optionalObserved": [
+        "bargainingunits",
+        "trust.benefits"
+      ],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "Definition/implementation remains in core",
+        "Core references: 13 runtime, 0 tools"
+      ],
+      "directory": null,
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 0,
+      "coreReferenceCount": 13
+    },
+    {
+      "id": "worker.login",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "1 runtime source files in directory"
+      ],
+      "directory": "components/worker.login",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 1,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "worker.ratings",
+      "status": "Fully moved out of core",
+      "declared": [
+        "dispatch",
+        "edls"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "23 runtime source files in directory"
+      ],
+      "directory": "components/worker.ratings",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 23,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "worker.relations",
+      "status": "Moved but still referenced in core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "17 runtime source files in directory",
+        "Core references: 0 runtime, 8 tools"
+      ],
+      "directory": "components/worker.relations",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 17,
+      "coreReferenceCount": 8
+    },
+    {
+      "id": "worker.skills",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [
+        "dispatch"
+      ],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "16 runtime source files in directory"
+      ],
+      "directory": "components/worker.skills",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 16,
+      "coreReferenceCount": 0
+    },
+    {
+      "id": "worker.steward",
+      "status": "Moved but still referenced in core",
+      "declared": [
+        "bargainingunits"
+      ],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "24 runtime source files in directory",
+        "Core references: 13 runtime, 0 tools"
+      ],
+      "directory": "components/worker.steward",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 24,
+      "coreReferenceCount": 13
+    },
+    {
+      "id": "worker.tos",
+      "status": "Fully moved out of core",
+      "declared": [],
+      "optional": [],
+      "optionalObserved": [],
+      "optionalStructural": [],
+      "undeclared": [],
+      "mentionOnly": [],
+      "toolsOnly": [],
+      "dependencyReviewIgnored": false,
+      "notes": [
+        "16 runtime source files in directory"
+      ],
+      "directory": "components/worker.tos",
+      "coreRegistered": false,
+      "runtimeFilesInDirectory": 16,
+      "coreReferenceCount": 0
+    }
+  ]
+}

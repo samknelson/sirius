@@ -360,6 +360,7 @@ export const componentRegistry: ComponentDefinition[] = [
     description: "Dispatch functionality",
     enabledByDefault: false,
     category: "core",
+    optionalReferences: ["debug"],
     managesSchema: true,
     schemaManifest: {
       version: 3,

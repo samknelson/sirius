@@ -14,6 +14,7 @@ import { runPoll } from "../../services/dispatch/poll";
 import { sendInapp } from "../../services/comm/senders/inapp";
 import { logger } from "../../logger";
 import { parseYmdParts } from "@shared/utils/date";
+import { registerSqlRoutes } from "./eligible-workers-sql";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
 
@@ -42,6 +43,7 @@ export function registerDispatchJobsRoutes(
   requireAuth: any,
   requirePermission: any,
 ) {
+  registerSqlRoutes(app);
   const dispatchComponent = requireComponent("dispatch");
 
   app.get(

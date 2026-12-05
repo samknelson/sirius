@@ -28,7 +28,7 @@ structural references remain in the notes and machine-readable evidence.
 ## Latest report
 
 <!-- latest -->
-[2026-12-05 — 119834f06ce8](2026-12-05-119834f06ce8/REPORT.md) · [HTML](2026-12-05-119834f06ce8/REPORT.html) · [Reviewed findings](2026-12-05-119834f06ce8/REVIEW.md)
+[2026-12-05 — f7e4f182575a (run 3)](2026-12-05-f7e4f182575a-3/REPORT.md) · [HTML](2026-12-05-f7e4f182575a-3/REPORT.html) · [Debug/Dispatch findings](2026-12-05-f7e4f182575a-3/REVIEW.md)
 <!-- /latest -->
 
 The earlier compliance and steward cleanup runs below were captured independently;
@@ -78,3 +78,9 @@ current method and source snapshot; the historical files are not overwritten.
 - [2026-12-05 — 929a8379089f](2026-12-05-929a8379089f/REPORT.md) · [HTML](2026-12-05-929a8379089f/REPORT.html)
 
 - [2026-12-05 — 119834f06ce8](2026-12-05-119834f06ce8/REPORT.md) · [HTML](2026-12-05-119834f06ce8/REPORT.html)
+
+- [2026-12-05 — f7e4f182575a](2026-12-05-f7e4f182575a/REPORT.md) · [HTML](2026-12-05-f7e4f182575a/REPORT.html)
+
+- [2026-12-05 — f7e4f182575a (run 2)](2026-12-05-f7e4f182575a-2/REPORT.md) · [HTML](2026-12-05-f7e4f182575a-2/REPORT.html)
+
+- [2026-12-05 — f7e4f182575a (run 3)](2026-12-05-f7e4f182575a-3/REPORT.md) · [HTML](2026-12-05-f7e4f182575a-3/REPORT.html)

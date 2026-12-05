@@ -6,7 +6,6 @@ import { getEffectiveUser } from "../../../server/modules/masquerade";
 import { storage } from "../../../server/storage";
 import { registerSamlCapture } from "./saml";
 import { registerEventBusIntrospectRoutes } from "./modules/event-bus-introspect";
-import { registerSqlRoutes } from "./modules/eligible-workers-sql";
 
 export function register(): void {
   registerSamlCapture();
@@ -32,5 +31,4 @@ export function register(): void {
 }
 export const registerRoutes: NonNullable<ComponentStartup["registerRoutes"]> = app => {
   registerEventBusIntrospectRoutes(app);
-  registerSqlRoutes(app);
 };

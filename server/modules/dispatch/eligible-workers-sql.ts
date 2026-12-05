@@ -1,8 +1,9 @@
 import type { Express } from "express";
-import { requireAccess } from "../../../../server/services/access-policy-evaluator";
-import { requireComponent } from "../../../../server/modules/components";
-import { eligibleWorkersSql } from "../storage/eligible-workers";
+import { requireAccess } from "../../services/access-policy-evaluator";
+import { requireComponent } from "../components";
+import { eligibleWorkersSql } from "../../storage/dispatch/eligible-workers-sql";
 
+/** Dispatch owns its SQL diagnostic; Debug is only a runtime prerequisite. */
 export function registerSqlRoutes(app: Express) {
   app.get("/api/dispatch-jobs/:id/eligible-workers-sql",
     requireComponent("dispatch"), requireAccess("admin"), requireComponent("debug"),

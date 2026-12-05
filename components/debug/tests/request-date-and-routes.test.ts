@@ -2,13 +2,12 @@ import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vites
 import express from "express";
 import type { Server } from "node:http";
 
-const state = vi.hoisted(() => ({ enabled: true, dispatch: true, admin: true, signedIn: true, permission: vi.fn(), effective: vi.fn(), sql: vi.fn() }));
+const state = vi.hoisted(() => ({ enabled: true, dispatch: true, admin: true, signedIn: true, permission: vi.fn(), effective: vi.fn() }));
 vi.mock("../../../server/storage", () => ({ storage: {
   users: { userHasPermission: state.permission },
 } }));
 vi.mock("../../../server/logger", () => ({ storageLogger: { info: vi.fn() }, logger: { error: vi.fn() } }));
 vi.mock("../../../server/modules/masquerade", () => ({ getEffectiveUser: state.effective }));
-vi.mock("../server/storage/eligible-workers", () => ({ eligibleWorkersSql: state.sql }));
 vi.mock("../../../server/services/access-policy-evaluator", () => ({
   requireAccess: () => (_req: any, res: any, next: any) => {
     if (!state.signedIn) return res.status(401).json({ message: "Unauthorized" });
@@ -45,7 +44,6 @@ beforeEach(() => {
   state.enabled = state.dispatch = state.admin = state.signedIn = true;
   state.permission.mockReset().mockResolvedValue(true);
   state.effective.mockReset().mockResolvedValue({ dbUser: { id: "effective-user" } });
-  state.sql.mockReset().mockResolvedValue({ sql: "private-sql", params: [], appliedConditions: [] });
 });
 describe("component registration", () => {
   it.each(["GET", "POST"])("uses the same effective-admin override for %s", async method => {
@@ -73,24 +71,27 @@ describe("component registration", () => {
   it.each(["success", "access_denied", "saml_error"] as const)("observes %s without affecting authentication", outcome => {
     expect(() => observeSaml({ body: { SAMLResponse: "fixture" } } as any, outcome)).not.toThrow();
   });
-  it.each(["anonymous", "non-admin", "disabled", "dispatch-disabled"])("refuses direct diagnostics for %s", async condition => {
+  it.each(["anonymous", "non-admin", "disabled"])("refuses direct diagnostics for %s", async condition => {
     if (condition === "anonymous") state.signedIn = false;
     if (condition === "non-admin") state.admin = false;
     if (condition === "disabled") state.enabled = false;
-    if (condition === "dispatch-disabled") state.dispatch = false;
-    const endpoints = condition === "dispatch-disabled" ? ["/api/dispatch-jobs/job/eligible-workers-sql"] : [
+    const endpoints = [
       "/api/admin/debug/event-bus/catalog", "/api/admin/debug/event-bus/recent",
-      "/api/dispatch-jobs/job/eligible-workers-sql",
     ];
     for (const path of endpoints) {
       const response = await fetch(base + path);
       expect(response.status).toBe(condition === "anonymous" ? 401 : 403);
       expect(await response.text()).not.toContain("private-sql");
     }
-    expect(state.sql).not.toHaveBeenCalled();
-    if (condition !== "dispatch-disabled") {
-      const response = await fetch(`${base}/api/admin/debug/event-bus/clear`, { method: "POST" });
-      expect(response.status).toBe(condition === "anonymous" ? 401 : 403);
+    const response = await fetch(`${base}/api/admin/debug/event-bus/clear`, { method: "POST" });
+    expect(response.status).toBe(condition === "anonymous" ? 401 : 403);
+  });
+  it("keeps Event Bus usable without Dispatch and does not register Dispatch routes", async () => {
+    state.dispatch = false;
+    for (const path of ["/api/admin/debug/event-bus/catalog", "/api/admin/debug/event-bus/recent"]) {
+      expect((await fetch(base + path)).status).toBe(200);
     }
+    expect((await fetch(`${base}/api/admin/debug/event-bus/clear`, { method: "POST" })).status).toBe(200);
+    expect((await fetch(`${base}/api/dispatch-jobs/job/eligible-workers-sql`)).status).toBe(404);
   });
 });

@@ -19,7 +19,9 @@ restart to omit the feature; hot source removal is not supported.
   `debug`, in addition to the host record's normal access.
 - `/api/dispatch-jobs/:id/eligible-workers-sql` requires enabled Dispatch,
   enabled Debug and admin access. SQL compilation uses the normal eligibility
-  query builder. Ordinary worker listing and plugin construction stay in Dispatch.
+  query builder. The route and compiler belong to Dispatch, not Debug; removing
+  Dispatch's source does not load them through Debug startup. Ordinary worker
+  listing and plugin construction stay in Dispatch.
 - ECHP's date input is admin-only. Both eligibility and purchase send the input
   in their query and the query identity changes with it. Disabled/unmounted
   contributions no longer supply inputs. The server independently resolves the

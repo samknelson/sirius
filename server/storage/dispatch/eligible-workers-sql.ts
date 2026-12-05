@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { workerDispatchStatus, contacts } from "@shared/schema";
-import { buildEligibleWorkersQuery, type EligibleWorkersFilters } from "../../../../server/storage/dispatch/eligible-workers";
+import { buildEligibleWorkersQuery, type EligibleWorkersFilters } from "./eligible-workers";
 
 export async function eligibleWorkersSql(jobId: string, limit: number, offset: number, filters: EligibleWorkersFilters) {
   const result = await buildEligibleWorkersQuery(jobId, filters);

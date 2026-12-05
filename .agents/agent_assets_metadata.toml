@@ -441,3 +441,17 @@ mtime_ms = 1796483934132
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/2ea8ac5a-e7f5-41c9-b9ac-341aebfb076b/691e46ef-9bde-42d6-97f0-530b384d21d7"
 storage_version_token = "1796484062299207"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Euu7o2VOOmxgWJWC3Q30C"
+uri = "file://docs/audits/components/2026-12-05-f7e4f182575a-3/REPORT.html"
+type = "html"
+title = "Updated component dependency snapshot"
+description = "Retained audit snapshot after moving the SQL diagnostic to Dispatch. Detailed findings and verification are saved beside the report."
+logical_id = "a5e3b71c-b176-4cfe-9d1a-0f9914277cb5"
+content_hash = "sha256:ebeb790164dbb0728c36afe1f87f3e6c42cf82b2da204a367fb61db15f1176aa"
+size = 16978
+mtime_ms = 1796485462515
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/a5e3b71c-b176-4cfe-9d1a-0f9914277cb5/252bb185-55a8-4cbb-b100-b03f676c588c"
+storage_version_token = "1796485576835308"
+content_type = "text/html"
