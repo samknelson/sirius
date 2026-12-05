@@ -29,7 +29,8 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
       <h3>Purpose</h3><p>Review SFTP client destinations, connection settings, logs, and supported test operations.</p>
       <h3>Before you start</h3><p>Administrator access and SFTP Client are required. Confirm the intended remote organization and use approved credential handling; never store connection secrets in help.</p>
       <h3>How to use this page</h3><ol><li>Review destination identity and Connection before changing settings.</li><li>Read Logs to investigate an existing failure first.</li><li>Before a connection test, listing, directory change, or upload, confirm authorization for that remote system.</li><li>For upload, verify Current Path and the actual file: this sends content to the remote destination.</li></ol>
-      <h3>Limitations and common problems</h3><p>A successful connection does not prove directory permissions or downstream file acceptance. A failed response after upload is not proof the remote file was absent. Inspect remote outcomes through approved procedures before retrying.</p>`,
+      <h3>Limitations and common problems</h3><p>A successful connection does not prove directory permissions or downstream file acceptance. A failed response after upload is not proof the remote file was absent. Inspect remote outcomes through approved procedures before retrying.</p>
+      <p>Test uploads accept at most 50 MiB for the complete uncompressed request, including base64 encoding and JSON formatting, and must finish transferring within two minutes. The original file must therefore be smaller than 50 MiB. If shared capacity is unavailable, wait one minute before retrying.</p>`,
   },
   {
     id: "system:business-calendars",

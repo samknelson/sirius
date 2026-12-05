@@ -1,4 +1,4 @@
-import express, { type Request, Response, NextFunction, type Express } from "express";
+import type { Request, Response, NextFunction, Express } from "express";
 import { componentStartups } from "./generated/component-startups";
 // Core hook declarations must precede closure even when no optional component
 // imports them. The route module invoking this hook loads later in boot.
@@ -45,6 +45,7 @@ import type { ResolvedServiceRoles } from "./services/service-roles";
 import { redactSensitiveUrlQuery } from "./utils/redact-url-query";
 import { observeSamlCallback, getMountedSamlCallbackPath } from "./auth/saml-roundtrip";
 import { createBrowserRequestProtection } from "./middleware/browser-request-protection";
+import { createGlobalBodyParser } from "./middleware/bounded-body";
 import { alterHooks } from "@shared/alter";
 import { registerAlterCatalog } from "@shared/alter/catalog";
 import { getComponentById } from "@shared/components";
@@ -101,7 +102,6 @@ import {
 } from "./services/component/cache";
 import { runOrDeferStartupOperation } from "./services/boot/startup-deferrals";
 import { registerPluginCatalogs } from "./plugins/_core/catalogs";
-import { captureCallbackBody, refuseCallbackParseError } from "./services/comm/callback-handlers/verification";
 import { captureHttpPrivacy, isHttpBodyPrivate } from "./services/http-response-privacy";
 
 // Helper function to redact sensitive data from responses before logging.
@@ -132,18 +132,7 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
   app.use(observeSamlCallback);
   app.use(captureHttpPrivacy);
   app.use(createBrowserRequestProtection(getMountedSamlCallbackPath));
-  app.use(express.json({
-    limit: '50mb',
-    verify: (req, res, buffer) => {
-      captureCallbackBody(req as Request, res, buffer);
-      // Payment gateway webhooks verify signatures over the exact bytes.
-      if (/^\/api\/ledger\/payment-gateways\/[^/]+\/webhook(?:\?|$)/.test((req as Request).originalUrl)) {
-        (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.from(buffer);
-      }
-    },
-  }));
-  app.use(express.urlencoded({ extended: false, limit: '50mb' }));
-  app.use(refuseCallbackParseError);
+  app.use(createGlobalBodyParser(getMountedSamlCallbackPath));
 
   app.use((req, res, next) => {
     const start = Date.now();

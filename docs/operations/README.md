@@ -19,6 +19,7 @@ replays, repairs or transfers merely because a document is present.
   [worker-ban boot recovery](worker-ban-boot-recovery.md).
 - [Public Studio images](public-studio-images.md): irreversible publication.
 - [Retired call upgrade refusal](retired-call-upgrade.md).
+- [Request-body admission and required edge controls](request-body-limits.md).
 - Imports: [alternate tax identities](imports/alternate-tax-ids.md) and
   [postal address identity/transitions](imports/postal-address-lines.md).
 - Trust/EDI/scan recovery remains [component-owned](../README.md#component-owned-references).

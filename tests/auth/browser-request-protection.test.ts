@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import multer from "multer";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBrowserRequestProtection } from "../../server/middleware/browser-request-protection";
+import { createGlobalBodyParser } from "../../server/middleware/bounded-body";
 import { setEnvironmentVariableOverride } from "../../server/config/env-registry";
 
 const mocks = vi.hoisted(() => ({ assignPermission: vi.fn(), assignRole: vi.fn(), beforeAuth: vi.fn() }));
@@ -30,7 +31,7 @@ beforeAll(async () => {
   app.use(createBrowserRequestProtection(() => mountedCallback));
   // A canary at the session/provider boundary proves refusal precedes that work.
   app.use((_req, _res, next) => { mocks.beforeAuth(); next(); });
-  app.use(express.json(), express.urlencoded({ extended: false }));
+  app.use(createGlobalBodyParser(() => mountedCallback));
   registerUserRoutes(app, (_req, _res, next) => next(), () => (_req, _res, next) => next());
   app.post("/api/auth/local/login", (_req, res) => res.sendStatus(204));
   app.all("/api/logout", (_req, res) => res.sendStatus(204));
@@ -140,6 +141,29 @@ describe("browser request provenance before session or mutation work", () => {
 });
 
 describe("request body contracts", () => {
+  it.each(["GET", "HEAD", "OPTIONS"])("rejects even a tiny %s body before session or parser work", async method => {
+    const status = await new Promise<number>((resolve, reject) => {
+      const req = http.request(base + "/api/unknown", {
+        method, headers: { "Content-Type": "application/json", "Content-Length": "1" },
+      }, res => { res.resume(); resolve(res.statusCode!); });
+      req.on("error", reject);
+      req.end("{"); // Invalid JSON would give a parser error if it were reached.
+    });
+    expect(status).toBe(400);
+    noWork();
+  });
+
+  it("rejects an unexpected chunked read body before session work", async () => {
+    const status = await new Promise<number>((resolve, reject) => {
+      const req = http.request(base + "/api/unknown", {
+        method: "GET", headers: { "Transfer-Encoding": "chunked", "Content-Type": "application/json" },
+      }, res => { res.resume(); resolve(res.statusCode!); });
+      req.on("error", reject);
+      req.end("{}");
+    });
+    expect(status).toBe(400);
+    noWork();
+  });
   it.each(["application/x-www-form-urlencoded", "text/plain", "multipart/form-data; boundary=test", "application/xml"])(
     "rejects non-JSON bodies on a JSON API: %s", async contentType => {
       expect((await request(permissionPath, { Origin: origin, "Content-Type": contentType }, "permissionKey=admin")).status).toBe(415);

@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from "express";
 import { getEnvironmentVariable } from "../config/env-registry";
 import { WEB_SERVICE_BASE_PATH } from "../modules/webservices/base-path";
+import { requestHasBody, refuseRequestBody } from "./bounded-body";
 
 // Express routes are case-insensitive and accept one trailing slash by default.
 const normalizePath = (path: string) => path.toLowerCase().replace(/\/$/, "");
@@ -64,6 +65,9 @@ export function createBrowserRequestProtection(
   return (req, res, next) => {
     const path = normalizePath(req.path);
     const safeMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method);
+    if ((safeMethod || path === "/api/logout") && requestHasBody(req)) {
+      return refuseRequestBody(req, res, 400, "This endpoint does not accept a request body");
+    }
     // These existing GET handlers change the session / persist derived state.
     // Include HEAD because Express otherwise dispatches it to the GET handler.
     const mutatingRead = req.method !== "OPTIONS" && (

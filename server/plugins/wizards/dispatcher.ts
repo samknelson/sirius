@@ -1,5 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createBoundedUpload } from "../../middleware/bounded-upload";
+import { createLargeJsonBodyParser } from "../../middleware/bounded-body";
 import { storage } from "../../storage";
 import { logger } from "../../logger";
 import { validateAgainstSchema } from "../../utils/json-schema-validator";
@@ -193,21 +194,33 @@ export function registerWizardDispatcherRoutes(
   app: Express,
   requireAuth: AuthMiddleware,
 ): void {
+  const largeJson = createLargeJsonBodyParser();
+  const admitJson = (action: "submit" | "run") => async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const loaded = await loadRegisteredWizard(req, res);
+      if (!loaded) return;
+      const step = await resolveStep(loaded.plugin, req.params.stepId, req, res);
+      if (!step) return;
+      if (!step[action]) {
+        return res.status(400).json({ message: `Step '${step.id}' does not support ${action}` });
+      }
+      res.locals.wizardBodyAdmission = { loaded, step };
+      largeJson(req, res, next);
+    } catch (error) {
+      next(error);
+    }
+  };
+  const admitted = (res: Response) => res.locals.wizardBodyAdmission as {
+    loaded: { wizard: Wizard; plugin: WizardPlugin }; step: WizardStepHandler;
+  };
   // form / review steps
   app.post(
     "/api/wizards/:id/dispatch/:stepId/submit",
     requireAuth,
+    admitJson("submit"),
     async (req, res) => {
       try {
-        const loaded = await loadRegisteredWizard(req, res);
-        if (!loaded) return;
-        const step = await resolveStep(
-          loaded.plugin,
-          req.params.stepId,
-          req,
-          res,
-        );
-        if (!step) return;
+        const { loaded, step } = admitted(res);
         if (!step.submit) {
           return res
             .status(400)
@@ -318,16 +331,9 @@ export function registerWizardDispatcherRoutes(
   app.post(
     "/api/wizards/:id/dispatch/:stepId/run",
     requireAuth,
+    admitJson("run"),
     async (req, res) => {
-      const loaded = await loadRegisteredWizard(req, res);
-      if (!loaded) return;
-      const step = await resolveStep(
-        loaded.plugin,
-        req.params.stepId,
-        req,
-        res,
-      );
-      if (!step) return;
+      const { loaded, step } = admitted(res);
       if (!step.run) {
         return res
           .status(400)

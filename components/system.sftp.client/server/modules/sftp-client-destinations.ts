@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import { createLargeJsonBodyParser } from "../../../../server/middleware/bounded-body";
 import { IStorage } from "../../../../server/storage";
 import { insertSftpClientDestinationSchema, connectionDataSchema } from "../../shared/schema/system/sftp-client-schema";
 import { requireComponent } from "../../../../server/modules/components";
@@ -26,6 +27,7 @@ export function registerSftpClientDestinationRoutes(
   storage: IStorage
 ) {
   const sftpComponent = requireComponent("system.sftp.client");
+  const largeJson = createLargeJsonBodyParser();
 
   app.get("/api/sftp/client-destinations", requireAuth, requireAccess('admin'), sftpComponent, async (req, res) => {
     try {
@@ -119,7 +121,9 @@ export function registerSftpClientDestinationRoutes(
     }
   });
 
-  app.post("/api/sftp/client-destinations/:id/test/:action", requireAuth, requireAccess('admin'), sftpComponent, async (req, res) => {
+  app.post("/api/sftp/client-destinations/:id/test/:action", requireAuth, requireAccess('admin'), sftpComponent,
+    (req, res, next) => req.params.action.toLowerCase() === "upload" ? largeJson(req, res, next) : next(),
+    async (req, res) => {
     try {
       const { id, action } = req.params;
       const dest = await storage.sftpClientDestinations.getById(id);

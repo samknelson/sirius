@@ -22,6 +22,7 @@ import { getOptionsStorage, getOptionsType, type OptionsTypeConfig } from "./opt
 import { optionsMetadata, type OptionsTypeName } from "../storage/unified-options";
 import { isComponentEnabled } from "./components";
 import { requireAccess } from "../services/access-policy-evaluator";
+import { createLargeJsonBodyParser } from "../middleware/bounded-body";
 import { runInTransaction } from "../storage/transaction-context";
 import { logger } from "../logger";
 import { validateContributedOptionsImport } from "./options-contributions";
@@ -967,6 +968,7 @@ export function registerOptionsTransferRoutes(app: Express, componentGate: Reque
     "/api/options/:type/import/preview",
     requireAccess("admin"),
     componentGate,
+    createLargeJsonBodyParser(),
     handleImport(true),
   );
 
@@ -974,6 +976,7 @@ export function registerOptionsTransferRoutes(app: Express, componentGate: Reque
     "/api/options/:type/import/apply",
     requireAccess("admin"),
     componentGate,
+    createLargeJsonBodyParser(),
     handleImport(false),
   );
 }

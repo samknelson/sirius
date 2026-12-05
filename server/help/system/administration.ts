@@ -19,7 +19,8 @@ export const administrationHelp: SystemHelpEntry[] = [
       <h3>Purpose</h3><p>Review the offered option lists and maintain choices for the selected type.</p>
       <h3>Before you start</h3><p>Administrator access and the list's required component are needed. Some lists use their own dedicated page; do not assume every catalog entry is editable through the generic editor.</p>
       <h3>How to use this page</h3><ol><li>Confirm the list type and existing identifiers before adding or editing a choice.</li><li>Before exporting, review whether the selected list contains sensitive local configuration.</li><li>For import, select intended Create new records and Update matched records options, then inspect Preview.</li><li>Before enabling <strong>Delete records missing from the file</strong>, verify the file is complete: applying can permanently remove omitted choices.</li><li>Apply only the reviewed plan and inspect results.</li></ol>
-      <h3>Limitations and common problems</h3><p>A preview does not write changes. Shared choices can be referenced by many records; deleting or changing them can alter offered workflows or be refused by references. Do not import one list's file into another type.</p>`,
+      <h3>Limitations and common problems</h3><p>A preview does not write changes. Shared choices can be referenced by many records; deleting or changing them can alter offered workflows or be refused by references. Do not import one list's file into another type.</p>
+      <p>Import preview and apply each accept an uncompressed JSON request of up to 50 MiB, including the file text and JSON formatting, transferred within two minutes. If it is too large, reduce the import. If capacity is unavailable, wait one minute before retrying. Check the current list before repeating an apply whose result was interrupted.</p>`,
   },
   {
     id: "system:worker-relationship-election-options",

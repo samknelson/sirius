@@ -12,3 +12,4 @@ description: Index of provisioning, authority, cookie, and public authentication
 - [Socket authority](socket-session-authority.md) — persisted generations enforce identity changes across processes.
 - [Account deactivation](account-deactivation-authority.md) — reactivation must not revive old sessions or accept stale saves.
 - [Error disclosure](authentication-error-disclosure.md) — inactive-account explanations require verified identity.
+- [Pre-auth body admission](preauth-body-admission.md) — parser resource refusals must preserve mounted protocol handoff behavior without relaying submitted bodies.

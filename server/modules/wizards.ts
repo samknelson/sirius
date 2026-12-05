@@ -3,6 +3,7 @@ import multer from "multer";
 import { storage } from "../storage";
 import { insertWizardSchema, wizardDataSchema, type WizardData } from "@shared/schema";
 import { requireAccess, buildContext, checkAccess } from "../services/access-policy-evaluator";
+import { createLargeJsonBodyParser } from "../middleware/bounded-body";
 import { wizardPluginRegistry } from "../plugins/wizards";
 import { enforceWizardEntityAccess, enforceWizardRecordAccess } from "../plugins/wizards/entity-access";
 import { enforcePluginGating } from "../plugins/_core";
@@ -385,10 +386,9 @@ export function registerWizardRoutes(
     }
   });
 
-  app.patch("/api/wizards/:id", requireAuth, async (req, res) => {
+  app.patch("/api/wizards/:id", requireAuth, async (req, res, next) => {
     try {
       const { id } = req.params;
-      
       const existing = await storage.wizards.getById(id);
       if (!existing) {
         return res.status(404).json({ message: "Wizard not found" });
@@ -397,7 +397,15 @@ export function registerWizardRoutes(
       if (!recordAccess.ok) {
         return res.status(recordAccess.status).json({ message: recordAccess.message });
       }
-
+      res.locals.wizardBodyRecord = existing;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  }, createLargeJsonBodyParser(), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const existing = res.locals.wizardBodyRecord as NonNullable<Awaited<ReturnType<typeof storage.wizards.getById>>>;
       const validatedData = insertWizardSchema.partial().parse(req.body);
       const recordPlugin = wizardPluginRegistry.get(existing.type);
       if (validatedData.type && validatedData.type !== existing.type &&

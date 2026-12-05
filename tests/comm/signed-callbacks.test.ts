@@ -47,7 +47,8 @@ import { SendGridStatusHandler } from "../../server/services/comm/callback-handl
 import { LobStatusHandler } from "../../server/services/comm/callback-handlers/lob";
 import { TwilioStatusHandler } from "../../server/services/comm/callback-handlers/twilio";
 import { handleStatusCallback } from "../../server/services/comm/callback-handlers/handler";
-import { captureCallbackBody, refuseCallbackParseError, type CallbackRequest } from "../../server/services/comm/callback-handlers/verification";
+import type { CallbackRequest } from "../../server/services/comm/callback-handlers/verification";
+import { createGlobalBodyParser } from "../../server/middleware/bounded-body";
 
 const keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const publicKey = keys.publicKey.export({ type: "spki", format: "der" }).toString("base64");
@@ -137,9 +138,7 @@ describe("HTTP callback boundary", () => {
   let url: string;
   beforeAll(async () => {
     const app = express();
-    app.use(express.json({ verify: captureCallbackBody }));
-    app.use(express.urlencoded({ extended: false }));
-    app.use(refuseCallbackParseError);
+    app.use(createGlobalBodyParser(() => undefined));
     app.post("/api/comm/statuscallback/:commId", (req, res) => {
       void handleStatusCallback(req, res, req.params.commId);
     });
@@ -157,7 +156,7 @@ describe("HTTP callback boundary", () => {
       body: '{"private":"callback-payload-canary"',
     });
     expect(response.status).toBe(400);
-    expect(await response.text()).toBe("Invalid callback body");
+    expect(await response.json()).toEqual({ message: "Invalid request body" });
     expect(Object.values(writes).every((write) => write.mock.calls.length === 0)).toBe(true);
     expect(logs.error).not.toHaveBeenCalled();
   });

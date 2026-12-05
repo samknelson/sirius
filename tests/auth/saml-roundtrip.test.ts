@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
+import { createGlobalBodyParser } from "../../server/middleware/bounded-body";
 import session from "express-session";
 import passport from "passport";
 import type { Server } from "node:http";
@@ -77,7 +78,7 @@ beforeEach(async () => {
   const app = express();
   app.use(observeSamlCallback);
   app.use(createBrowserRequestProtection(getMountedSamlCallbackPath));
-  app.use(express.urlencoded({ extended: false }));
+  app.use(createGlobalBodyParser(getMountedSamlCallbackPath));
   app.use(session({
     secret: "fixture-only-secret", resave: false, saveUninitialized: false,
     cookie: { sameSite: "lax" },
