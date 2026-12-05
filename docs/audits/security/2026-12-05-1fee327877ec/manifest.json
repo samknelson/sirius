@@ -5,13 +5,13 @@
   "files": [
     {
       "path": "REPORT.html",
-      "bytes": 22511,
-      "sha256": "ddd8e68ddcf1fd6a4ee9e5b95376eadd1caa066032caebbf7483412356bed26f"
+      "bytes": 22641,
+      "sha256": "c05956f777ae5acf41b2035f56ece0704c046b81dfb7b5af4544023aeaa06ed5"
     },
     {
       "path": "REPORT.md",
-      "bytes": 21996,
-      "sha256": "a6a178fc2027501326f9dba88a473b86b0de40ce2c360bfc551ee79fdc539557"
+      "bytes": 22126,
+      "sha256": "0e82ebb9516d011a3a14f61c11f18d18e6cb8c989093c4aa1c82d14893886080"
     },
     {
       "path": "build-archive.mjs",
@@ -25,13 +25,13 @@
     },
     {
       "path": "commands.md",
-      "bytes": 4747,
-      "sha256": "e26e6ef812d2d8f1eee47710acc69530bf23466b58bca3b98bba22656a60b029"
+      "bytes": 4746,
+      "sha256": "2a3990088ec6e2e0b4c27cb57375314c20b781651b0e1125c919a55c5c39ada2"
     },
     {
       "path": "coverage.md",
-      "bytes": 6831,
-      "sha256": "f84c525a8508c45be67f501f0fbb0c55c73fa56ada13ffb493d5319037420f7f"
+      "bytes": 6862,
+      "sha256": "a523eab6fb1c4e2705e87eab3c8c2ad3709f84ff4fb155fcb1e08fa7a84669c7"
     },
     {
       "path": "evidence/boundary-probe-results.json",
@@ -45,8 +45,8 @@
     },
     {
       "path": "evidence/delivery-boundary-results.json",
-      "bytes": 2957,
-      "sha256": "6182d196382cbed586a54da34c45a1c593f961d7f90b59fc0c2f4ce44c0ad98a"
+      "bytes": 3220,
+      "sha256": "f4c8310e93a753587d19c31bd5a85670af0e4ac4c9ed7de7822613e60b440e6e"
     },
     {
       "path": "evidence/dependency-results-000.json",
@@ -90,8 +90,8 @@
     },
     {
       "path": "evidence/verify-delivery.py",
-      "bytes": 4033,
-      "sha256": "a8c3f73da9ea0d07cac4590ea2a4e9f8a4be6db2e53c0d757125756c642912a7"
+      "bytes": 4153,
+      "sha256": "45d22616764b1776882446ddf201fc8b5e0b8be6c64213ac90fe9ab44644b73b"
     },
     {
       "path": "evidence/verify-retention.mjs",

@@ -15,6 +15,11 @@
       "message": "[security-audits] FAILED: ENOENT: no such file or directory, lstat 'docs/audits/security/2026-12-05-1fee327877ec/REPORT.md'"
     },
     {
+      "case": "missing completed-assessment verification receipt",
+      "passed": true,
+      "message": "[security-audits] FAILED: ENOENT: no such file or directory, lstat 'docs/audits/security/2026-12-05-1fee327877ec/retention-verification.json'"
+    },
+    {
       "case": "modified committed report bytes",
       "passed": true,
       "message": "[security-audits] FAILED: Audit bytes differ from committed HEAD: docs/audits/security/2026-12-05-1fee327877ec/REPORT.md"

@@ -37,6 +37,7 @@ def failure(name, mutate):
 folder = fixture / "docs/audits/security/2026-12-05-1fee327877ec"
 failure("missing archive index", lambda: (fixture / "docs/audits/security/retention-index.json").unlink())
 failure("missing full report", lambda: (folder / "REPORT.md").unlink())
+failure("missing completed-assessment verification receipt", lambda: (folder / "retention-verification.json").unlink())
 failure("modified committed report bytes", lambda: (folder / "REPORT.md").write_text("corrupt synthetic report"))
 def ignore():
     (fixture / ".gitignore").write_text("/docs/audits/security/\n")

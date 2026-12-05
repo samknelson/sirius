@@ -62,6 +62,13 @@ try {
     for (const required of ["REPORT.md", "REPORT.html", "findings.json", "coverage.md", "commands.md", "probe.txt"]) {
       if (!names.has(required)) throw new Error(`Missing mandatory audit deliverable: ${dir}/${required}`);
     }
+    const findings = JSON.parse(check(`${dir}/findings.json`));
+    if (["completed", "completed_with_limitations"].includes(findings.status)) {
+      const receipt = JSON.parse(check(`${dir}/retention-verification.json`));
+      if (receipt.status !== "verified" || receipt.reviewedApplicationRevision !== manifest.sourceRevision) {
+        throw new Error(`Completed audit requires its verified retention receipt: ${dir}`);
+      }
+    }
     // Unlisted receipts must still be committed; unlisted evidence is a failure.
     function extras(path, prefix = "") {
       for (const entry of readdirSync(path, { withFileTypes: true })) {

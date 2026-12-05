@@ -29,7 +29,7 @@ manifests. Component inventory is in `evidence/source-inventory.json`.
 | Database → transport | storage/db, pg-pool-config | Unverified certificate modes conditional D1; production URL/CA not inspected |
 | Runtime → diagnostic/audit logs | response-redaction, app-init response capture, privacy scan leads, logger/webservice IP paths | Four runtime IP leads accepted-purpose; critical lead traced to synthetic development seed; remaining script leads retained |
 | Repository → image/static | Docker variants and ignore files, npm build/prune/runtime copy, server/vite | Six actual no-network COPY/export contexts excluded audit/scratch; non-root image; no production image launch |
-| Audit → Git/task integration | security-audit checker, working-files gate, post-merge setup | Starter committed/extracted; eight disposable Git positive/negative fixtures; final receipt records final proof |
+| Audit → Git/task integration | security-audit checker, working-files gate, post-merge setup | Starter committed/extracted; nine disposable Git positive/negative fixtures including missing final receipt; final receipt records final proof |
 | Audit → public development/publish | .replitignore, vite.config fs.deny, static dist serving | Real isolated Vite 403 with explicit repository allow; publishing exclusion asserted; no app boot |
 | Third-party dependencies | npm + legacy pnpm records, pinned npm resolutions, scanner ranges | 128 unique matching npm advisory/version records; reachable XLSX prioritized; other advisories require specific input/operation triage |
 

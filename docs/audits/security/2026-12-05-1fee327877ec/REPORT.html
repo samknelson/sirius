@@ -323,9 +323,11 @@ strings as Angular/Vue templates. A generic sanitizer-bypass claim is not proven
   Passing tests describe covered behavior; the export tests do not disprove F1.
 - Scripts TypeScript checking passed. No full suite, live database test or
   permanent browser suite was added.
-- Retention verification exercised eight disposable Git cases, including missing
+- Retention verification exercised nine disposable Git cases, including missing
   index/report/archive, modified bytes, ignored tracked files, symlinks and
   untracked reports. All were handled as expected.
+  Completed assessments also require their verified receipt; starter assessments
+  can be checked before the final receipt exists.
 - Six real no-network Docker context checks excluded the archive and scratch.
   An isolated real Vite filesystem check denied the synthetic audit probe with
   403 even with the repository explicitly allowed.

@@ -51,7 +51,7 @@ static/privacy engine versions were unavailable.
   repository explicitly allowed. Returned 403 for the harmless retained probe.
   Uses its own scratch cache and disables dependency discovery.
 - `python3 docs/audits/security/2026-12-05-1fee327877ec/evidence/verify-delivery.py`
-  passed eight disposable Git positive/negative cases and six real no-network
+  passed nine disposable Git positive/negative cases and six real no-network
   BuildKit COPY/local-export contexts with every maintained ignore variant.
   No Docker application image was built or run.
 

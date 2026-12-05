@@ -1,0 +1,32 @@
+{
+  "status": "verified",
+  "reviewedApplicationRevision": "1fee327877ec22238945f018540f6d4ac02eb7b6",
+  "verifiedArchiveCommit": "9dd4f61755a53f403835588dee9a4f3d3698a555",
+  "verifiedBranch": "main",
+  "workspace": "/home/runner/workspace",
+  "report": {
+    "path": "docs/audits/security/2026-12-05-1fee327877ec/REPORT.md",
+    "bytes": 21996,
+    "sha256": "a6a178fc2027501326f9dba88a473b86b0de40ce2c360bfc551ee79fdc539557",
+    "fullCommittedReadBack": true
+  },
+  "freshExtraction": {
+    "source": "git archive of verifiedArchiveCommit",
+    "manifestFilesVerified": 23,
+    "fullMarkdownAndHtmlMatched": true,
+    "structuredFindings": 6,
+    "ownGitCommittedCheckPassed": true
+  },
+  "checkpoints": {
+    "starterCommit": "35a2cf44f",
+    "starterCommittedCheckAndFreshExtractionPassedBeforeScans": true,
+    "scannerEvidenceCommit": "bf6496b50"
+  },
+  "integration": {
+    "assignedWorkspaceWasMain": true,
+    "mainCommittedReadBackPassed": true,
+    "futurePostMergeGuard": "node scripts/dev/check-security-audits.mjs --committed",
+    "futureIntegrationNotClaimedInAdvance": true
+  },
+  "receiptPolicy": "Generated after verification and committed separately. It and the manifest are excluded from self-hashing; committed byte checks still cover them."
+}
