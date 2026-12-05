@@ -34,7 +34,8 @@ export interface WorkerDispatchHfeWithRelations extends WorkerDispatchHfe {
 }
 
 export interface WorkerDispatchHfeStorage {
-  getAll(): Promise<WorkerDispatchHfe[]>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getAll(): Promise<WorkerDispatchHfe[]>;
   get(id: string): Promise<WorkerDispatchHfe | undefined>;
   getByWorker(workerId: string): Promise<WorkerDispatchHfe[]>;
   getByEmployer(employerId: string): Promise<WorkerDispatchHfe[]>;
@@ -118,10 +119,11 @@ export const workerDispatchHfeLoggingConfig: StorageLoggingConfig<WorkerDispatch
 
 export function createWorkerDispatchHfeStorage(): WorkerDispatchHfeStorage {
   return {
-    async getAll() {
-      const client = getClient();
-      return await client.select().from(workerDispatchHfe);
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getAll() {
+    //   const client = getClient();
+    //   return await client.select().from(workerDispatchHfe);
+    // },
 
     async get(id: string) {
       const client = getClient();

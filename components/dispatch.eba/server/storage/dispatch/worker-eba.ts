@@ -13,7 +13,8 @@ import { DISPATCH_EBA_SAVED } from "../../events";
 export const validate = createNoopValidator();
 
 export interface WorkerDispatchEbaStorage {
-  getAll(): Promise<WorkerDispatchEba[]>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getAll(): Promise<WorkerDispatchEba[]>;
   get(id: string): Promise<WorkerDispatchEba | undefined>;
   getByWorker(workerId: string): Promise<WorkerDispatchEba[]>;
   syncDatesForWorker(workerId: string, dates: string[]): Promise<WorkerDispatchEba[]>;
@@ -63,10 +64,11 @@ export const workerDispatchEbaLoggingConfig: StorageLoggingConfig<WorkerDispatch
 
 export function createWorkerDispatchEbaStorage(): WorkerDispatchEbaStorage {
   return {
-    async getAll() {
-      const client = getClient();
-      return await client.select().from(workerDispatchEba);
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getAll() {
+    //   const client = getClient();
+    //   return await client.select().from(workerDispatchEba);
+    // },
 
     async get(id: string) {
       const client = getClient();

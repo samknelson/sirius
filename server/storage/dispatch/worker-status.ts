@@ -86,7 +86,8 @@ export interface WorkerDispatchStatusWithWorkerName extends WorkerDispatchStatus
 }
 
 export interface WorkerDispatchStatusStorage {
-  getAll(): Promise<WorkerDispatchStatus[]>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getAll(): Promise<WorkerDispatchStatus[]>;
   get(id: string): Promise<WorkerDispatchStatus | undefined>;
   getByWorker(workerId: string): Promise<WorkerDispatchStatus | undefined>;
   create(status: InsertWorkerDispatchStatus): Promise<WorkerDispatchStatus>;
@@ -179,10 +180,11 @@ export const workerDispatchStatusLoggingConfig: StorageLoggingConfig<WorkerDispa
 
 export function createWorkerDispatchStatusStorage(): WorkerDispatchStatusStorage {
   return {
-    async getAll(): Promise<WorkerDispatchStatus[]> {
-      const client = getClient();
-      return client.select().from(workerDispatchStatus);
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getAll(): Promise<WorkerDispatchStatus[]> {
+    //   const client = getClient();
+    //   return client.select().from(workerDispatchStatus);
+    // },
 
 
     async get(id: string): Promise<WorkerDispatchStatus | undefined> {

@@ -497,3 +497,17 @@ mtime_ms = 1796490065356
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/3011360a-e099-4d07-ad53-9638e410fbbc/618efadf-b7a1-4aae-b2bb-8b61b73f7dd6"
 storage_version_token = "1796490079990984"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "f5FmHiJMET6xyMWmspcCS"
+uri = "file://scratch/reviews/dispatch-unused-reads-20261205.md"
+type = "text"
+title = "Dispatch read preservation notes"
+description = "Per-method caller review, preservation disposition, verification and no-help-update rationale."
+logical_id = "13b642be-6f12-43d7-b64a-f6ca3a390085"
+content_hash = "sha256:b1fc3a02b6bf6ae1dfe204d4b26d882d06aee7960c60ca1a57a86fa2bea443d0"
+size = 6406
+mtime_ms = 1796492695549
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/13b642be-6f12-43d7-b64a-f6ca3a390085/73f9afcd-10f9-49f2-80be-3caef1981677"
+storage_version_token = "1796492714839178"
+content_type = "text/markdown"
