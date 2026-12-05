@@ -2,7 +2,7 @@ import type { SystemHelpEntry } from "../../../../../server/help/system";
 
 export const ediPrerequisitesHelp: SystemHelpEntry = {
   id: "system:provider-edi-prerequisites",
-  paths: ["/config/components", "/trust/provider-edi"],
+  paths: ["/trust/provider-edi"],
   summary: "Provider Data Interchange requires Trust Providers to be enabled, alongside its other prerequisites, even when provider data is retained.",
   details: `
     <h3>Purpose</h3>

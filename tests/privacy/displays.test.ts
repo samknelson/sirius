@@ -76,8 +76,8 @@ describe("semantic JSX integration (same compiler in dev and production)", () =>
     }
   });
   it("documents only intended help paths, with safe HTML and explicit limits", () => {
-    for (const path of ["/mask-mode", "/config/components"]) expect(maskModeHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(true);
-    for (const path of ["/mask-mode-other", "/config/components/extra", "/workers", "/config/helps"]) expect(maskModeHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(false);
+    for (const path of ["/mask-mode"]) expect(maskModeHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(true);
+    for (const path of ["/mask-mode-other", "/config/components", "/config/components/extra", "/workers", "/config/helps"]) expect(maskModeHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(false);
     const html = sanitizeHtml(maskModeHelp.details!, "rich-document");
     for (const text of ["API responses", "clipboard", "Notes, documents/files", "keyboard", "HIPAA", "administrator", "Mask Mode ON",
       "Participants", "transaction details", "transaction memos remain unchanged",

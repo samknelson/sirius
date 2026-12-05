@@ -126,10 +126,10 @@ describe("EDI's declared Providers prerequisite", () => {
     expect(help.details).toContain("<h3>Before you start</h3>");
     expect(help.details).toContain("refuse application startup");
     expect(help.details).toContain("first disable Provider Data Interchange");
-    for (const path of ["/config/components", "/trust/provider-edi"]) {
+    for (const path of ["/trust/provider-edi"]) {
       expect(findSystemHelpsForPath(path).map(entry => entry.id)).toContain(id);
     }
-    for (const path of ["/config/components/", "/config/components/extra", "/trust/provider-edi/extra",
+    for (const path of ["/config/components", "/config/components/", "/config/components/extra", "/trust/provider-edi/extra",
       "/trust/providers", "/config/helps", "/workers/example"]) {
       expect(findSystemHelpsForPath(path).map(entry => entry.id)).not.toContain(id);
     }

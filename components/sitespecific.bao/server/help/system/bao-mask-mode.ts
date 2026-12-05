@@ -2,7 +2,7 @@ import type { SystemHelpEntry } from "../../../../../server/help/system";
 
 export const baoMaskModeHelp: SystemHelpEntry = {
   id: "system:bao-mask-mode",
-  paths: ["/mask-mode", "/config/components"],
+  paths: ["/mask-mode"],
   summary: "BAO Mask Mode hides structured case identities, not case narratives, notes, letters, downloads, or underlying data.",
   details: `
     <h3>Purpose</h3><p>Understand BAO case-specific screen masking alongside the general Mask Mode guidance.</p>

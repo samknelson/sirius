@@ -32,7 +32,6 @@ import { registerBenefitsRescanSources } from "./services/benefit-rescan-sources
 import { registerIndustryBenefitsRescan } from "./services/industry-benefits-rescan";
 import { registerCoverageSourceClassification } from "./coverage-source-classification";
 import { withBaoEdiCoverageGuidance } from "./help/system/bao-edi-coverage";
-import { baoPrerequisitesHelp } from "./help/system/bao-prerequisites";
 
 export function register(): void {
   registerCoverageSourceClassification();
@@ -59,7 +58,7 @@ export function register(): void {
       baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp, baoOpenEnrollmentHelp,
       baoOpenEnrollmentWindowsHelp, workerBenefitsSummaryHelp, ...baoBenefitsWorkflowHelp,
       ...baoReportHelp, baoEntityCasesHelp, baoMaskModeHelp,
-      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp, baoPrerequisitesHelp,
+      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp,
     ]),
   });
 }
