@@ -357,3 +357,17 @@ mtime_ms = 1796392417055
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/68eb8d87-0a3e-4603-8856-059ba63017c6/07529f7b-6d3c-49bb-98b9-c9242f801cd9"
 storage_version_token = "1796392477797234"
 content_type = "text/html"
+
+[[outputs]]
+id = "e5bzgggCRogEY3OvSW01L"
+uri = "file://docs/audits/security/2026-12-05-1fee327877ec/REPORT.html"
+type = "html"
+title = "Deep security review — complete report"
+description = "Full retained assessment: findings, evidence, limitations and verification. Also committed in docs/audits/security/2026-12-05-1fee327877ec/."
+logical_id = "cac64af0-e191-4b75-99b3-0f8e5659d7f9"
+content_hash = "sha256:c05956f777ae5acf41b2035f56ece0704c046b81dfb7b5af4544023aeaa06ed5"
+size = 22641
+mtime_ms = 1796471254462
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/cac64af0-e191-4b75-99b3-0f8e5659d7f9/46d17c3b-7435-427c-829b-e5240b641ac4"
+storage_version_token = "1796471320939098"
+content_type = "text/html"
