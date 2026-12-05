@@ -209,7 +209,6 @@ const baseConfigSections: NavSection[] = [
     description: "Trust benefits and provider configuration",
     icon: Heart,
     items: [
-      { path: "/trust-benefits", label: "Trust Benefits", icon: Heart, testId: "nav-trust-benefits", permission: "staff" },
     ],
   },
   {
@@ -563,9 +562,6 @@ const configurationRouteAliases: ReadonlyArray<{
 const standaloneConfigurationRoutes = new Set([
   "/config/phone-numbers",
   "/config/bargaining-units",
-  // Provider user settings render inside the configuration layout but have
-  // no sidebar destination of their own.
-  "/config/trust/providers/user-settings",
 ]);
 
 /**

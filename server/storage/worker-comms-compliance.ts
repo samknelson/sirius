@@ -3,7 +3,8 @@ import { getClient } from "./transaction-context";
 import { buildWorkerPopulationCondition } from "./workers";
 import { isComponentEnabledSync } from "../services/component/cache";
 import type { ComplianceView, WorkerCommsCounts, WorkerCommsDefinition, WorkerCommsOptions, WorkerCommsReport } from "@shared/worker-comms-compliance";
-import { resolveBenefitPeriod } from "@shared/worker-comms-compliance";
+import { alterHooks } from "../../shared/alter";
+import { currentReferenceMonth, prepareWorkerCommsPopulation, workerCommsOptionsHook, WorkerCommsError } from "../services/worker-comms-extensions";
 
 export function qualifyingCommPredicate(definition: WorkerCommsDefinition) {
   // All restrictions refer to ONE communication, not separate per-condition EXISTS.
@@ -15,19 +16,30 @@ export function qualifyingCommPredicate(definition: WorkerCommsDefinition) {
     ${definition.sentThrough ? sql`AND cm.sent < (${definition.sentThrough}::date + INTERVAL '1 day')` : sql``}`;
 }
 
-export function compliancePopulationCte(definition: WorkerCommsDefinition, referenceMonth = currentBenefitMonth()) {
+export function compliancePopulationCte(definition: WorkerCommsDefinition, referenceMonth = currentReferenceMonth()) {
   const p = definition.population;
+  // Retained definition vocabulary only: source removal cannot erase this
+  // refusal, or an old restriction would silently become an unrestricted report.
+  const retainedBenefitIds: unknown = Reflect.get(p, "benefitIds");
   // Refuse a saved restriction whose component is now unavailable: never broaden.
   for (const [component, selected] of [
-    ["trust.benefits", p.benefitIds.length > 0],
+    ["trust.benefits", retainedBenefitIds !== undefined && (!Array.isArray(retainedBenefitIds) || retainedBenefitIds.length > 0)],
     ["bargainingunits", !!p.bargainingUnitId],
     ["sitespecific.btu.political", !!p.representativeId],
   ] as const) {
     if (selected && !isComponentEnabledSync(component)) {
-      throw Object.assign(new Error(`This definition requires the ${component} component`), { status: 409 });
+      throw new WorkerCommsError(`This definition requires the ${component} component`, 409);
     }
   }
-  const population = buildWorkerPopulationCondition(p, resolveBenefitPeriod(p, referenceMonth));
+  const plan = prepareWorkerCommsPopulation(p, referenceMonth);
+  // Opaque saved extension data is never forwarded to the query interpreter.
+  const population = buildWorkerPopulationCondition({
+    nameIdSearch: p.nameIdSearch, contactSearch: p.contactSearch, memberStatusIds: p.memberStatusIds,
+    employerId: p.employerId, employerTypeId: p.employerTypeId,
+    bargainingUnitId: p.bargainingUnitId, representativeId: p.representativeId,
+    jobTitle: p.jobTitle, hasMultipleEmployers: p.hasMultipleEmployers, contactStatus: p.contactStatus,
+    ...plan.filterExtensions,
+  }, plan.window);
   return sql`WITH evidence AS (
     SELECT DISTINCT ON (cm.contact_id) cm.contact_id, cm.id, cm.status, cm.medium, cm.sent
     FROM comm cm INNER JOIN contacts c ON c.id = cm.contact_id
@@ -47,34 +59,28 @@ export function complianceViewPredicate(view: ComplianceView) {
     : view === "without" ? sql`"commId" IS NULL` : sql`true`;
 }
 
-export function currentBenefitMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
 export function createWorkerCommsComplianceStorage() {
   return {
     async options(): Promise<Omit<WorkerCommsOptions, "canManage" | "canBulk">> {
       const client = getClient();
-      const benefitsEnabled = isComponentEnabledSync("trust.benefits");
       const bargainingUnitsEnabled = isComponentEnabledSync("bargainingunits");
       const politicalEnabled = isComponentEnabledSync("sitespecific.btu.political");
       async function lookup(query: ReturnType<typeof sql>) {
         return (await client.execute(query)).rows as { id: string; name: string }[];
       }
-      const [tags, memberStatuses, benefits, employers, employerTypes, bargainingUnits, representatives] = await Promise.all([
+      const [tags, memberStatuses, employers, employerTypes, bargainingUnits, representatives, extensions] = await Promise.all([
         lookup(sql`SELECT id,name FROM options_comm_tags ORDER BY name,id`),
         lookup(sql`SELECT id,name FROM options_worker_ms ORDER BY name,id`),
-        benefitsEnabled ? lookup(sql`SELECT id,name FROM trust_benefits ORDER BY name,id`) : [],
         lookup(sql`SELECT id,name FROM employers ORDER BY name,id`),
         lookup(sql`SELECT id,name FROM options_employer_type ORDER BY name,id`),
         bargainingUnitsEnabled ? lookup(sql`SELECT id,name FROM bargaining_units ORDER BY name,id`) : [],
         politicalEnabled ? lookup(sql`SELECT id,name FROM sitespecific_btu_political_officials ORDER BY name,id`) : [],
+        alterHooks.run(workerCommsOptionsHook, {}, {}),
       ]);
-      return { tags, memberStatuses, benefits, employers, employerTypes, bargainingUnits, representatives,
-        benefitsEnabled, bargainingUnitsEnabled, politicalEnabled };
+      return { ...extensions, tags, memberStatuses, employers, employerTypes, bargainingUnits, representatives,
+        bargainingUnitsEnabled, politicalEnabled };
     },
-    async report(definition: WorkerCommsDefinition, view: ComplianceView, page: number, pageSize: number, referenceMonth = currentBenefitMonth()): Promise<WorkerCommsReport> {
+    async report(definition: WorkerCommsDefinition, view: ComplianceView, page: number, pageSize: number, referenceMonth = currentReferenceMonth()): Promise<WorkerCommsReport> {
       const result = await getClient().execute(sql`${compliancePopulationCte(definition, referenceMonth)},
         filtered AS (SELECT * FROM population WHERE ${complianceViewPredicate(view)}),
         paged AS (SELECT * FROM filtered ORDER BY name,"workerId" LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize})
@@ -84,11 +90,11 @@ export function createWorkerCommsComplianceStorage() {
           (SELECT count(*)::integer FROM filtered) AS total,
           COALESCE((SELECT json_agg(paged ORDER BY name,"workerId") FROM paged), '[]'::json) AS rows`);
       const record = result.rows[0] as unknown as WorkerCommsCounts & Pick<WorkerCommsReport, "rows" | "total">;
-      return { definition, counts: { population: record.population, with: record.with, without: record.without },
-        rows: record.rows, total: record.total, page, pageSize, benefitMonth: referenceMonth,
-        benefitPeriod: resolveBenefitPeriod(definition.population, referenceMonth) };
+      return { ...prepareWorkerCommsPopulation(definition.population, referenceMonth).reportExtensions,
+        definition, counts: { population: record.population, with: record.with, without: record.without },
+        rows: record.rows, total: record.total, page, pageSize, benefitMonth: referenceMonth, referenceMonth };
     },
-    async contacts(definition: WorkerCommsDefinition, view: ComplianceView, referenceMonth = currentBenefitMonth()): Promise<string[]> {
+    async contacts(definition: WorkerCommsDefinition, view: ComplianceView, referenceMonth = currentReferenceMonth()): Promise<string[]> {
       const result = await getClient().execute(sql`${compliancePopulationCte(definition, referenceMonth)}
         SELECT DISTINCT "contactId" FROM population WHERE ${complianceViewPredicate(view)} ORDER BY "contactId"`);
       return result.rows.map(row => String(row.contactId));

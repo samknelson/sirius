@@ -11,6 +11,15 @@ function EdiDashboard() {
 export const contributions: ComponentBrowserContributions = {
   routes: [{ path: "/trust/provider-edi", layout: "bare", page: EdiDashboard }],
   pluginViews: {
+    wizardRecords: {
+      trust_provider_edi: {
+        component: "trust.providers.edi",
+        formReadOnly: data => data?.progress?.run?.status === "in_progress",
+        runErrorMessage: error => /<[^>]+>|^50[234]:/.test(error.message)
+          ? "The server could not confirm this request. Refresh status before taking action."
+          : undefined,
+      },
+    },
     dashboard: { "edi-summary:EdiSummary": lazy(() => import("./plugins/dashboard/edi-summary/EdiSummary").then(m => ({ default: m.EdiSummary }))) },
     wizardSteps: {
       "trust_provider_edi:ConfigPicker": lazy(() => import("./plugins/wizards/trust_provider_edi/ConfigPicker").then(m => ({ default: m.ConfigPicker }))),

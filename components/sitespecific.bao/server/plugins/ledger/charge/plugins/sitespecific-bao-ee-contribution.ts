@@ -1,3 +1,4 @@
+import { WMB_SAVED_TRIGGER, type WmbSavedContext } from "../../../../../../trust.benefits/server/charge-context";
 import { ChargePlugin } from "../../../../../../../server/plugins/ledger/charge/base";
 import {
   TriggerType,
@@ -6,15 +7,14 @@ import {
   type LedgerEntryVerification,
   type PluginContext,
   type PluginExecutionResult,
-  type WmbSavedContext,
 } from "../../../../../../../server/plugins/ledger/charge/types";
 import { registerChargePlugin } from "../../../../../../../server/plugins/ledger/charge/registry";
 import { storage } from "../../../../../../../server/storage/database";
 import type { ChargePluginConfig, Ledger } from "@shared/schema";
 import {
   createPolicyResolutionCache,
-  resolveGrantingWorkerPolicyAsOf,
 } from "../../../../../../../server/services/policy-resolution";
+import { resolveGrantingWorkerPolicyAsOf } from "../../../../../../trust.elections/server/services/policy-resolution";
 import type { WmbEeContributionCoverage } from "../../../../storage/coverage-evidence";
 import { logger } from "../../../../../../../server/logger";
 
@@ -104,7 +104,7 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
     name: "BAO EE Contribution Charges",
     description:
       "Bills one flat monthly employee contribution to the granting subscriber for each policy/benefit/coverage month. Dependent-only coverage is included once; effective-dated policy rates are selected on the first day of the coverage month and corrections reconcile with append-only adjustments.",
-    triggers: [TriggerType.WMB_SAVED, TriggerType.CRON],
+    triggers: [WMB_SAVED_TRIGGER, TriggerType.CRON],
     defaultScope: "global",
     configSchema: { type: "object", properties: {} },
     requiredComponent: "sitespecific.bao",
@@ -293,7 +293,7 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
     config: ChargePluginConfig,
   ): Promise<PluginExecutionResult> {
     if (
-      context.trigger !== TriggerType.WMB_SAVED &&
+      context.trigger !== WMB_SAVED_TRIGGER &&
       context.trigger !== TriggerType.CRON
     ) {
       return {

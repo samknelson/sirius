@@ -1,10 +1,13 @@
 import { getClient, onAfterCommit, runInTransaction } from '../../../../../server/storage/transaction-context';
 import { eventBus, EventType } from '../../../../../server/services/event-bus';
-import { workerRelations, trustWmb, optionsWorkerRelationType, workers, contacts, type WorkerRelation, type InsertWorkerRelation } from '@shared/schema';
+import { workerRelations, optionsWorkerRelationType, workers, contacts, type WorkerRelation, type InsertWorkerRelation } from '@shared/schema';
 import { eq, and, or, desc, lte, gte, isNull, inArray, ne, ilike, sql, type SQL } from 'drizzle-orm';
 import { defineLoggingConfig, type StorageLoggingConfig } from '../../../../../server/storage/middleware/logging';
 import { toYmd, getTodayYmd } from '@shared/utils/date';
-import { enqueueWorkerBenefitRoleHistoryInvalidations } from "../../../../../server/storage/trust/worker-benefit-role-history-invalidation";
+import { notifyWorkerProjectionsChanged } from "../../../../../server/storage/workers/evidence-changed";
+import { relationAffectedWorkersHook, contributedRelationWorkerIds } from "../affected-workers";
+import { readRelationships } from "../relationship-evidence";
+export { contributedRelationWorkerIds } from "../affected-workers";
 
 export interface WorkerRelationOtherWorker {
   id: string;
@@ -42,6 +45,8 @@ export interface WorkerRelationWithTypeName extends WorkerRelation {
 }
 
 export interface WorkerRelationsStorage {
+  readEvidence: typeof readRelationships;
+  readonly affectedWorkersHook: typeof relationAffectedWorkersHook;
   searchWorkerRelations(params: SearchWorkerRelationsParams): Promise<WorkerRelationWithDetails[]>;
   /**
    * Find an active worker_relations row linking a specific subscriber
@@ -234,23 +239,16 @@ export const workerRelationsLoggingConfig = defineLoggingConfig<WorkerRelationsS
     },
   },
 });
-export async function sourcedWmbWorkerIds(relationId: string): Promise<string[]> {
-    const client = getClient();
-    const rows = await client
-      .select({ workerId: trustWmb.workerId })
-      .from(trustWmb)
-      .where(eq(trustWmb.sourceRelationId, relationId));
-    return rows.map((row) => row.workerId);
-  }
-
-export async function enqueueRoleHistoryInvalidations(workerIds: string[]): Promise<void> {
-    await enqueueWorkerBenefitRoleHistoryInvalidations(workerIds);
-  }
+export async function notifyRelationWorkersChanged(workerIds: string[]): Promise<void> {
+  await notifyWorkerProjectionsChanged(workerIds);
+}
 
 
 export function createWorkerRelationsStorage(): WorkerRelationsStorage {
 
   return {
+    affectedWorkersHook: relationAffectedWorkersHook,
+    readEvidence: readRelationships,
     async searchWorkerRelations(params: SearchWorkerRelationsParams): Promise<WorkerRelationWithDetails[]> {
       const client = getClient();
       const role = params.role ?? 'either';
@@ -425,7 +423,7 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
             data: data.data ?? null,
           })
           .returning();
-        await enqueueRoleHistoryInvalidations([created.worker1, created.worker2]);
+        await notifyRelationWorkersChanged([created.worker1, created.worker2]);
         emitWorkerRelationSaved(created, 'created');
         return created;
       });
@@ -436,7 +434,7 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
         const client = getClient();
         const [existing] = await client.select().from(workerRelations).where(eq(workerRelations.id, id));
         if (!existing) return undefined;
-        const sourcedWorkerIds = await sourcedWmbWorkerIds(id);
+        const sourcedWorkerIds = await contributedRelationWorkerIds(id);
 
       // Spec: Edit cannot change worker_1/worker_2
       if (data.worker1 !== undefined && data.worker1 !== existing.worker1) {
@@ -469,7 +467,7 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
         emitWorkerRelationSaved(updated, 'updated');
       }
         if (updated) {
-          await enqueueRoleHistoryInvalidations([
+          await notifyRelationWorkersChanged([
             existing.worker1, existing.worker2, updated.worker1, updated.worker2, ...sourcedWorkerIds,
           ]);
         }
@@ -488,10 +486,10 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
         `);
         // Capture dependent receivers before the optional FK's ON DELETE SET
         // NULL removes the retained source relation id from their WMB rows.
-        const sourcedWorkerIds = await sourcedWmbWorkerIds(id);
+        const sourcedWorkerIds = await contributedRelationWorkerIds(id);
         const [deleted] = await client.delete(workerRelations).where(eq(workerRelations.id, id)).returning();
         if (deleted) {
-          await enqueueRoleHistoryInvalidations([
+          await notifyRelationWorkersChanged([
             deleted.worker1, deleted.worker2, ...sourcedWorkerIds,
           ]);
           emitWorkerRelationSaved(deleted, 'deleted');

@@ -106,11 +106,11 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:linked-user-settings",
-    paths: ["/config/employers/user-settings", "/config/trust/providers/user-settings", "/config/workers/user-settings", "/config/workers/list-settings"],
+    paths: ["/config/employers/user-settings", "/config/workers/user-settings", "/config/workers/list-settings"],
     summary: "Configure linked-user defaults or worker-list behavior for the selected audience without assuming those settings create every account or grant universal access.",
     details: `
-      <h3>Purpose</h3><p>Maintain employer, provider, or worker user defaults, or the separate worker-list settings shown by the page.</p>
-      <h3>Before you start</h3><p>Administrator access and each required login or cardcheck component are needed. Worker, employer, and provider roles serve different scopes.</p>
+      <h3>Purpose</h3><p>Maintain employer or worker user defaults, or the separate worker-list settings shown by the page.</p>
+      <h3>Before you start</h3><p>Administrator access and each required login or cardcheck component are needed. Worker and employer roles serve different scopes.</p>
       <h3>How to use this page</h3><ol><li>Confirm the audience named by the page.</li><li>Review configured required and optional roles or list settings.</li><li>Before saving, check how linked users or filtered worker lists will be affected.</li></ol>
       <h3>Limitations and common problems</h3><p>A default role does not authorize all organization records. Changing list settings is not changing worker evidence. Existing account linkage and sign-in-provider identity require separate review.</p>`,
   },
@@ -168,11 +168,11 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:background-work-monitoring",
-    paths: ["/admin/ebs", "/admin/wmb-scan-queue", "/admin/wmb-scan/%"],
-    summary: "Review scheduled events and benefit-scan queue evidence, distinguishing waiting, running, failed, and completed work before retry or cleanup actions.",
+    paths: ["/admin/ebs"],
+    summary: "Review scheduled event evidence, distinguishing waiting, running, failed, and completed work before retry or cleanup actions.",
     details: `
-      <h3>Purpose</h3><p>Inspect the saved state and results of deferred events or monthly benefit scans.</p>
-      <h3>Before you start</h3><p>Administrator access and relevant scan components are required. These are different queues; an event scheduler is not a benefit decision history.</p>
+      <h3>Purpose</h3><p>Inspect the saved state and results of deferred events.</p>
+      <h3>Before you start</h3><p>Administrator access is required. An event scheduler is not a business decision history.</p>
       <h3>How to use this page</h3><ol><li>Check the queue type, period, record, and current filters.</li><li>Open the saved item and inspect results or failure information.</li><li>Before retry, run, cancel, or cleanup controls, review whether work can send notifications or change coverage records.</li></ol>
       <h3>Limitations and common problems</h3><p>Waiting work can depend on environment scheduling and component state. A stale browser view is not proof the worker stopped. Inspect committed effects before retrying; removal of queue evidence is not a reversal of business effects.</p>`,
   },

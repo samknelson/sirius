@@ -1,11 +1,11 @@
-import { createWorkerEnrollmentFixture } from "../../../worker.relations/tests/wizards/fixtures/enrollment-self-service";
-import { defineEnrollmentScopeContracts } from "../../../worker.relations/tests/wizards/fixtures/enrollment-scope-contracts";
-import { defineEnrollmentDependentContracts } from "../../../worker.relations/tests/wizards/fixtures/enrollment-dependent-contracts";
+import { createWorkerEnrollmentFixture } from "../../../trust.benefits/tests/wizards/fixtures/enrollment-self-service";
+import { defineEnrollmentScopeContracts } from "../../../trust.benefits/tests/wizards/fixtures/enrollment-scope-contracts";
+import { defineEnrollmentDependentContracts } from "../../../trust.benefits/tests/wizards/fixtures/enrollment-dependent-contracts";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { alterHooks } from "@shared/alter";
 import { storage } from "../../../../server/storage";
-import { benefitElectionEnrollmentPlugin } from "../../../../server/plugins/wizards/plugins/benefit-election-enrollment";
-import { lifeEventEnrollmentPlugin } from "../../../../server/plugins/wizards/plugins/life-event-enrollment";
+import { benefitElectionEnrollmentPlugin } from "../../../trust.benefits/server/plugins/wizards/plugins/benefit-election-enrollment";
+import { lifeEventEnrollmentPlugin } from "../../../trust.benefits/server/plugins/wizards/plugins/life-event-enrollment";
 import { openEnrollmentEnrollmentPlugin } from "../../server/plugins/wizards/plugins/open-enrollment-enrollment";
 import { baoCobraEnrollmentPlugin } from "../../server/plugins/wizards/plugins/bao-cobra-enrollment";
 import { registerOpenEnrollmentWindowsRoutes } from "../../server/modules/trust/open-enrollment-windows";

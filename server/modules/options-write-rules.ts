@@ -14,6 +14,7 @@ import { storage } from "../storage";
 import { getOptionsStorage, type OptionsTypeConfig } from "./options-registry";
 import { getDatabaseError, type DatabaseErrorInfo } from "@shared/utils/database-error";
 import { isValidHexColor } from "@shared/utils/color";
+import { optionsMetadata, type OptionsTypeName } from "../storage/unified-options";
 
 /**
  * Map a caught database error to a clear, user-facing message (or null if
@@ -139,8 +140,10 @@ export function validateOptionTypeSpecificFields(
   type: string,
   values: Record<string, unknown>,
 ): string | null {
-  if (type === "color" && values.color !== undefined && !isValidHexColor(values.color)) {
-    return "Color must be a six-digit hex value such as #336699";
+  for (const field of optionsMetadata[type as OptionsTypeName]?.fields ?? []) {
+    if (field.inputType === "color" && values[field.name] !== undefined && !isValidHexColor(values[field.name])) {
+      return `${field.label} must be a six-digit hex value such as #336699`;
+    }
   }
   return null;
 }
@@ -249,15 +252,6 @@ export async function checkOptionDeleteGuard(
   type: string,
   id: string,
 ): Promise<{ status: number; message: string } | null> {
-  // A benefit references its color without a foreign key, so refuse deleting
-  // a color still in use.
-  if (type === "color" && await storage.trustBenefits.isColorOptionReferenced(id)) {
-    return {
-      status: 409,
-      message: "This benefit color is in use and cannot be deleted. Choose another color or No color on each benefit that uses it.",
-    };
-  }
-
   // A component's own guard (for a list it declares or extends) runs first.
   const contributed = await checkContributedOptionsDelete(type, id);
   if (contributed) return contributed;

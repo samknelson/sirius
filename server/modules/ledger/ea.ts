@@ -10,6 +10,7 @@ import { getCompanyMapIfEnabled } from "../employers/employers";
 import { buildContentDisposition } from "../../utils/content-disposition";
 import { respondWithTransactions } from "./transaction-query";
 import { getDatabaseError } from "@shared/utils/database-error";
+import { getAdditionalLedgerEntityNames, ledgerEntityNameKey } from "../../storage/ledger-entity-names";
 
 async function checkEaAccessInline(req: Request, res: Response, ea: { entityType: string; entityId: string }, policyId: string): Promise<boolean> {
   const result = await checkAccessInline(req, policyId, ea.entityId, { entityType: ea.entityType, entityId: ea.entityId });
@@ -36,7 +37,6 @@ export function registerLedgerEaRoutes(app: Express) {
 
       const employerIds = entries.filter(e => e.entityType === "employer").map(e => e.entityId);
       const workerIds = entries.filter(e => e.entityType === "worker").map(e => e.entityId);
-      const tpIds = entries.filter(e => e.entityType === "trustProvider" || e.entityType === "trust_provider").map(e => e.entityId);
 
       const nameMap = new Map<string, string>();
 
@@ -57,18 +57,13 @@ export function registerLedgerEaRoutes(app: Express) {
           }
         }
       }
-      if (tpIds.length > 0) {
-        for (const tid of tpIds) {
-          const tp = await storage.trustProviders.getTrustProvider(tid);
-          if (tp) nameMap.set(tid, tp.name);
-        }
-      }
+      const additionalNames = await getAdditionalLedgerEntityNames(entries, "accounts");
 
       const companyMap = employerIds.length > 0 ? await getCompanyMapIfEnabled() : null;
 
       const enriched = entries.map(e => ({
         ...e,
-        entityName: nameMap.get(e.entityId) || null,
+        entityName: nameMap.get(e.entityId) || additionalNames.get(ledgerEntityNameKey(e)) || null,
         companyName: e.entityType === "employer" ? (companyMap?.get(e.entityId)?.companyName ?? null) : null,
       }));
 
@@ -318,9 +313,9 @@ export function registerLedgerEaRoutes(app: Express) {
         } else {
           entityName = "Unknown Worker";
         }
-      } else if (ea.entityType === "trust_provider") {
-        const provider = await storage.trustProviders.getTrustProvider(ea.entityId);
-        entityName = provider ? provider.name : "Unknown Trust Provider";
+      } else {
+        const names = await getAdditionalLedgerEntityNames([ea], "invoices");
+        entityName = names.get(ledgerEntityNameKey(ea)) ?? entityName;
       }
 
       // Get invoice details

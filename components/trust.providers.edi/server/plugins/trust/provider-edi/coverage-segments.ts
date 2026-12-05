@@ -1,5 +1,5 @@
 import { monthIndex, monthStart } from "./termination-policy";
-import { getCoverageSourceClassification, isCobraCoverageSource } from "@shared/coverage-source-classification";
+import { getCoverageSourceClassification, isCobraCoverageSource } from "../../../../../trust.benefits/shared/coverage-source-classification";
 
 /** Membership EDI only: apply the enabled source policy, never names or row IDs. */
 export const isEdiCobra = (siriusId: string | null | undefined): boolean =>

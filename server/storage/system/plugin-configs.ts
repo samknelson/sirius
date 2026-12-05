@@ -9,7 +9,6 @@ import {
   type PluginConfig,
   type InsertPluginConfig,
   type PluginConfigCharge,
-  type PluginConfigBenefitEligibility,
   type PluginConfigDispatch,
   type PluginConfigDashboard,
   type PluginConfigQuicksearch,
@@ -27,7 +26,6 @@ import { logger } from "../../logger";
 import { notifyLocalConfigurationCommit } from "../../services/configuration-cache-registry";
 import {
   createChargeSubsidiaryStorage,
-  createBenefitEligibilitySubsidiaryStorage,
   createDispatchSubsidiaryStorage,
   createDashboardSubsidiaryStorage,
   createQuicksearchSubsidiaryStorage,
@@ -105,7 +103,6 @@ function emitConfigSaved(
 export type PluginConfigSubsidiary =
   | ComponentPluginConfigSubsidiaryRows[keyof ComponentPluginConfigSubsidiaryRows]
   | PluginConfigCharge
-  | PluginConfigBenefitEligibility
   | PluginConfigDispatch
   | PluginConfigDashboard
   | PluginConfigQuicksearch
@@ -140,10 +137,6 @@ export interface PluginConfigSearchParams extends ComponentSubsidiarySearchParam
   scope?: string;
   employerId?: string | null;
   account?: string | null;
-  // Benefit-eligibility subsidiary
-  policy?: string | null;
-  benefit?: string | null;
-  appliesTo?: string | null;
   // Dispatch subsidiary
   jobType?: string | null;
   // Dashboard subsidiary: admin single-role filter (`role` — configs whose
@@ -295,7 +288,6 @@ export function createPluginConfigStorage(): PluginConfigStorage {
    */
   const subsidiaries: Record<string, SubsidiaryStorage<PluginConfigSubsidiary & object, any>> = {
     charge: createChargeSubsidiaryStorage() as SubsidiaryStorage<any, any>,
-    "trust-eligibility": createBenefitEligibilitySubsidiaryStorage() as SubsidiaryStorage<any, any>,
     "dispatch-eligibility": createDispatchSubsidiaryStorage() as SubsidiaryStorage<any, any>,
     dashboard: createDashboardSubsidiaryStorage() as SubsidiaryStorage<any, any>,
     quicksearch: createQuicksearchSubsidiaryStorage() as SubsidiaryStorage<any, any>,

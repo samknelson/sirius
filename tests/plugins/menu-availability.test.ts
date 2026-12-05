@@ -20,7 +20,12 @@ vi.mock("../../server/storage", () => ({
   } } },
 }));
 vi.mock("@shared/alter", () => ({
-  alterHooks: { declare: (hook: unknown) => hook, run: async (_hook: unknown, tree: unknown) => tree },
+  alterHooks: {
+    declare: (hook: unknown) => hook,
+    declareSync: (hook: unknown) => hook,
+    run: async (_hook: unknown, tree: unknown) => tree,
+    runSync: (_hook: unknown, value: unknown) => value,
+  },
 }));
 vi.mock("../../server/plugins/menu/registry", () => ({
   menuPluginRegistry: {

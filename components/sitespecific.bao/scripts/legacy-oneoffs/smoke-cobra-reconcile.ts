@@ -14,7 +14,7 @@
 
 import { storage } from "../../../../server/storage/database";
 import { loadComponentCache } from "../../../../server/services/component/cache";
-import "../../../../server/plugins/trust/eligibility";
+import "../../../trust.benefits/server/plugins/trust/eligibility";
 import { reconcileCobraCases } from "../../server/services/bao-cobra-case-reconcile";
 
 const JULY_YMD = "2026-07-01";

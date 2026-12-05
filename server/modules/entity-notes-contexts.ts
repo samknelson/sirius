@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { storage } from "../storage";
-import { workers, employers, trustProviders } from "@shared/schema";
+import { workers, employers } from "@shared/schema";
 import { buildContext, checkAccess } from "../services/access-policy-evaluator";
 import {
   registerEntityNoteContext,
@@ -55,16 +55,4 @@ export function registerEntityNoteContexts(): void {
     ...staffOnly(),
   });
 
-  // Trust providers — staff-only, and hidden while `trust.providers` is off.
-  registerEntityNoteContext({
-    id: "trust_provider",
-    table: trustProviders,
-    label: "Trust Providers",
-    recordLabel: "Trust Provider",
-    component: "trust.providers",
-    async entityExists(entityId: string): Promise<boolean> {
-      return Boolean(await storage.trustProviders.getTrustProvider(entityId));
-    },
-    ...staffOnly(),
-  });
 }

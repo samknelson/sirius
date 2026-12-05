@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { sql, type SQL } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { alterHooks } from "../../shared/alter";
 
 const { execute, componentEnabled } = vi.hoisted(() => ({
   execute: vi.fn(),
@@ -12,9 +13,9 @@ vi.mock("../../server/services/event-bus", () => ({ eventBus: {}, EventType: {},
 vi.mock("../../server/storage/system/entity-metadata-order", () => ({ provenanceCreatedDate: vi.fn() }));
 vi.mock("../../server/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-import { workerCommsDefinitionSchema, benefitPeriodSchema, resolveBenefitPeriod, type WorkerCommsDefinition } from "../../shared/worker-comms-compliance";
-import { buildWorkerPopulationCondition } from "../../server/storage/workers";
+import { workerCommsDefinitionSchema, type WorkerCommsDefinition } from "../../shared/worker-comms-compliance";
 import { compliancePopulationCte, createWorkerCommsComplianceStorage, qualifyingCommPredicate } from "../../server/storage/worker-comms-compliance";
+alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 
 const compile = (query: SQL) => new PgDialect().sqlToQuery(query);
 const definition = (overrides: Partial<WorkerCommsDefinition> = {}): WorkerCommsDefinition => ({
@@ -26,53 +27,6 @@ const definition = (overrides: Partial<WorkerCommsDefinition> = {}): WorkerComms
 describe("worker communications compliance", () => {
   beforeEach(() => { vi.clearAllMocks(); componentEnabled.mockReturnValue(true); });
 
-  it("keeps old definitions current-month and resolves lookback across year boundaries", () => {
-    const p = { ...definition().population, benefitIds: ["legal"] };
-    expect(resolveBenefitPeriod(p, "2026-01")).toMatchObject({ mode: "current", fromMonth: "2026-01", throughMonth: "2026-01" });
-    expect(resolveBenefitPeriod({ ...p, benefitPeriod: { mode: "lookback", months: 6 } }, "2026-03"))
-      .toMatchObject({ fromMonth: "2025-10", throughMonth: "2026-03" });
-    expect(resolveBenefitPeriod({ ...p, benefitPeriod: { mode: "lookback", months: 1 } }, "2026-01"))
-      .toMatchObject({ fromMonth: "2026-01", throughMonth: "2026-01" });
-    expect(resolveBenefitPeriod({ ...p, benefitPeriod: { mode: "ever" } }, "2026-10"))
-      .toMatchObject({ fromMonth: null, throughMonth: "2026-10" });
-    expect(resolveBenefitPeriod({ ...p, benefitIds: [], benefitPeriod: { mode: "ever" } }, "2026-10"))
-      .toMatchObject({ mode: "all", fromMonth: null, throughMonth: null });
-  });
-
-  it("validates only known period shapes and real ordered dates, mapping inclusive dates to overlapping months", () => {
-    for (const invalid of [
-      { mode: "typo" }, { mode: "lookback", months: 0 }, { mode: "lookback", months: -1 },
-      { mode: "lookback", months: 1.5 }, { mode: "lookback", months: "6" },
-      { mode: "lookback", months: 1201 }, { mode: "range", from: "", through: "" },
-      { mode: "range", from: "2025-02-29", through: "2025-03-01" },
-      { mode: "range", from: "2025-12-31", through: "2025-01-01" },
-      { mode: "current", from: "2025-01-01" },
-    ]) expect(benefitPeriodSchema.safeParse(invalid).success).toBe(false);
-    const p = { ...definition().population, benefitIds: ["legal"] };
-    expect(resolveBenefitPeriod({ ...p, benefitPeriod: { mode: "range", from: "2025-01-01", through: "2025-12-31" } }, "2026-10"))
-      .toMatchObject({ fromMonth: "2025-01", throughMonth: "2025-12" });
-    expect(resolveBenefitPeriod({ ...p, benefitPeriod: { mode: "range", from: "2024-02-29", through: "2024-03-02" } }, "2026-10"))
-      .toMatchObject({ fromMonth: "2024-02", throughMonth: "2024-03" });
-    expect(resolveBenefitPeriod({ ...p, benefitPeriod: { mode: "range", from: "2025-01-31", through: "2025-01-31" } }, "2026-10"))
-      .toMatchObject({ fromMonth: "2025-01", throughMonth: "2025-01" });
-  });
-
-  it.each([
-    [{ mode: "ever" }, [2026, 10]],
-    [{ mode: "lookback", months: 6 }, [2026, 5, 2026, 10]],
-    [{ mode: "range", from: "2025-01-01", through: "2025-12-31" }, [2025, 1, 2025, 12]],
-  ] as const)("uses one historical EXISTS without the old current-month restriction: %j", (period, bounds) => {
-    const value = definition();
-    const p = { ...value.population, benefitIds: ["legal", "other"], benefitPeriod: benefitPeriodSchema.parse(period) };
-    const query = compile(compliancePopulationCte({ ...value, population: p }, "2026-10"));
-    expect(query.sql.match(/FROM trust_wmb/g)).toHaveLength(1);
-    expect(query.sql).not.toContain("wmb.month =");
-    expect(query.sql).toContain("(wmb.year, wmb.month) <=");
-    expect(query.params).toEqual(expect.arrayContaining(["legal", "other"]));
-    const benefitOffset = query.params.indexOf("other") + 1;
-    expect(query.params.slice(benefitOffset, benefitOffset + bounds.length)).toEqual(bounds);
-  });
-
   it("validates real dates, inclusive range ordering and at least one explicit status", () => {
     const valid = definition();
     expect(workerCommsDefinitionSchema.safeParse({ ...valid, id: undefined }).success).toBe(false); // no arbitrary extension keys
@@ -82,29 +36,6 @@ describe("worker communications compliance", () => {
     expect(workerCommsDefinitionSchema.safeParse({ ...input, statuses: [] }).success).toBe(false);
     expect(workerCommsDefinitionSchema.safeParse({ ...input, statuses: ["invented"] }).success).toBe(false);
     expect(workerCommsDefinitionSchema.safeParse({ ...input, sentFrom: "2026-10-10", sentThrough: "2026-10-01" }).success).toBe(false);
-  });
-
-  it("uses OR within member/benefit choices and AND across dimensions without interpolating IDs", () => {
-    const query = compile(buildWorkerPopulationCondition({
-      memberStatusIds: ["a", "b", "none"], benefitIds: ["benefit-1", "benefit-2"],
-      employerId: "employer' OR true --",
-    }));
-    expect(query.sql).toMatch(/AND \(\s*NOT EXISTS[\s\S]*OR EXISTS[\s\S]*wmd.ms_id IN/);
-    expect(query.sql).toMatch(/AND EXISTS[\s\S]*wmb.benefit_id IN/);
-    expect(query.params).toEqual(expect.arrayContaining(["a", "b", "benefit-1", "benefit-2", "employer' OR true --"]));
-    expect(query.sql).not.toContain("employer' OR true");
-    expect(query.sql).toContain("wmb.month =");
-    expect(query.sql).toContain("wmb.year =");
-  });
-
-  it("preserves singleton worker-list filters and omits empty multi-select restrictions", () => {
-    const single = compile(buildWorkerPopulationCondition({ memberStatusId: "a", benefitId: "benefit-1" }));
-    expect(single.params).toEqual(expect.arrayContaining(["a", "benefit-1"]));
-    const empty = compile(buildWorkerPopulationCondition({ memberStatusIds: [], benefitIds: [] }));
-    expect(empty.sql).not.toContain("worker_msh_denorm");
-    expect(empty.sql).not.toContain("trust_wmb");
-    const noStatus = compile(buildWorkerPopulationCondition({ memberStatusId: "none" }));
-    expect(noStatus.sql).toContain("NOT EXISTS");
   });
 
   it("applies the selected tag, status, medium and date boundaries to the SAME contact's comm", () => {
@@ -144,6 +75,15 @@ describe("worker communications compliance", () => {
     componentEnabled.mockImplementation((name?: string) => name !== component);
     const value = definition();
     expect(() => compliancePopulationCte({ ...value, population: { ...value.population, ...population } })).toThrow("requires");
+  });
+
+  it("retains a latent extension period without turning it into a restriction", () => {
+    componentEnabled.mockImplementation((name?: string) => name !== "trust.benefits");
+    const value = definition();
+    const population = { ...value.population, benefitIds: [], benefitPeriod: { mode: "lookback" as const, months: 12 } };
+    expect(compile(compliancePopulationCte({ ...value, population })).sql).not.toContain("trust_wmb");
+    const parsed = workerCommsDefinitionSchema.parse({ name: value.name, commTagId: value.commTagId, statuses: value.statuses, population });
+    expect(parsed.population.benefitPeriod).toEqual({ mode: "lookback", months: 12 });
   });
 
   it("computes counts, report rows and select-all from the identical shared population/view predicate", async () => {

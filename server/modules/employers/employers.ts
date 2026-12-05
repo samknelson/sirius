@@ -4,6 +4,8 @@ import { type InsertEmployer } from "@shared/schema";
 import { getEffectiveUser } from "../masquerade";
 import { isComponentEnabled } from "../components";
 import { createUnifiedOptionsStorage } from "../../storage/unified-options";
+import { alterHooks } from "../../../shared/alter";
+import { employerCountsHook } from "./count-extensions";
 
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 type PermissionMiddleware = (permissionKey: string) => (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
@@ -176,19 +178,7 @@ export function registerEmployerCountsRoute(
         workerCounts[row.employerId] = row.workerCount;
       }
 
-      const trustBenefitsEnabled = await isComponentEnabled("trust.benefits");
-      let benefitCounts: Record<string, Record<string, number>> | undefined;
-
-      if (trustBenefitsEnabled) {
-        const benefitCountRows = await storage.trust.wmb.getActiveBenefitWorkerCountsByEmployerLatestPeriod();
-        benefitCounts = {};
-        for (const row of benefitCountRows) {
-          if (!benefitCounts[row.employerId]) benefitCounts[row.employerId] = {};
-          benefitCounts[row.employerId][row.benefitId] = row.workerCount;
-        }
-      }
-
-      res.json({ workerCounts, benefitCounts });
+      res.json(await alterHooks.run(employerCountsHook, { workerCounts }, {}));
     } catch (error) {
       console.error("Failed to fetch employer counts:", error);
       res.status(500).json({ message: "Failed to fetch employer counts" });

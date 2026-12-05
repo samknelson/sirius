@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { employers, trustWmb, trustWmbEvents } from "@shared/schema";
 import type { TrustProviderEdiContext } from "./registry";
-import { getCoverageSourceClassification } from "@shared/coverage-source-classification";
+import { getCoverageSourceClassification } from "../../../../../trust.benefits/shared/coverage-source-classification";
 import { COVERAGE_LIMITS } from "./coverage-budget";
 import { monthStart } from "./termination-policy";
 import { maintainedStarts, maintainedConflicts } from "./maintained-coverage";

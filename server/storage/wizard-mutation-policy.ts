@@ -29,6 +29,10 @@ export interface WizardMutationPolicy {
   validateInput?: (data: unknown) => void | Promise<void>;
   /** Navigation may move the cursor without replacing runner-owned data. */
   preserveDataOnNavigate?: (wizard: Wizard) => boolean;
+  /** Restrict progress reads in SQL, before large/private payloads leave the database. */
+  progressData?: (data: SQL<Wizard["data"]>) => SQL<Wizard["data"]>;
+  /** Omit owner-managed payloads from the ordinary manifest response. */
+  manifestData?: (wizard: Wizard) => Wizard["data"];
 }
 
 // Import lazily: storage and wizard implementations depend on each other.
@@ -54,6 +58,21 @@ export async function validateContributedWizardInput(data: unknown): Promise<voi
   for (const plugin of await enabledPolicies()) {
     await plugin.mutationPolicy?.validateInput?.(data);
   }
+}
+
+export async function wizardProgressData(): Promise<SQL<Wizard["data"]>> {
+  let projection = sql<Wizard["data"]>`${wizards.data}`;
+  for (const plugin of await enabledPolicies()) {
+    const transform = plugin.mutationPolicy?.progressData;
+    if (transform) projection = sql<Wizard["data"]>`CASE WHEN ${wizards.type} = ${plugin.id}
+      THEN ${transform(sql<Wizard["data"]>`${wizards.data}`)} ELSE ${projection} END`;
+  }
+  return projection;
+}
+
+export async function wizardManifestData(wizard: Wizard): Promise<Wizard["data"]> {
+  const plugin = (await enabledPolicies()).find(candidate => candidate.id === wizard.type);
+  return plugin?.mutationPolicy?.manifestData?.(wizard) ?? wizard.data;
 }
 
 export async function getWizardMutationRefusal(

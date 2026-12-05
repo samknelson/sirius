@@ -332,65 +332,6 @@ export const componentRegistry: ComponentDefinition[] = [
     }
   },
   {
-    id: "trust.providers",
-    name: "Trust Providers",
-    description: "Management and tracking of trust providers",
-    enabledByDefault: false,
-    category: "core"
-  },
-  {
-    id: "trust.benefits",
-    name: "Trust Benefits",
-    description: "Management of trust benefits and eligibility",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 2,
-      schemaPath: "./shared/schema/trust/benefit-eligibility-schema.ts",
-      tables: [
-        "plugin_configs_benefit_eligibility",
-        "trust_wmb_events",
-        "worker_benefit_role_history_denorm",
-      ]
-    }
-  },
-  {
-    id: "trust.benefits.scan",
-    name: "Trust Benefit Scan",
-    description: "Automated scanning for worker benefit eligibility",
-    dependsOnComponents: ["trust.benefits", "trust.elections"],
-    enabledByDefault: false,
-    category: "trust.benefits"
-  },
-  {
-    id: "trust.benefits.eligibility.exemptions",
-    name: "Eligibility Exemptions",
-    description: "Exempt individual members from specified eligibility plugins",
-    dependsOnComponents: ["trust.benefits"],
-    enabledByDefault: false,
-    category: "trust.benefits.eligibility",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/trust/eligibility-exemptions-schema.ts",
-      tables: ["trust_benefit_eligibility_exemptions"]
-    }
-  },
-  {
-    id: "trust.elections",
-    name: "Trust Elections",
-    description: "Worker elections (stub)",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 3,
-      schemaPath: "./shared/schema/trust/elections-schema.ts",
-      tables: ["worker_trust_elections"]
-    }
-  },
-  {
     id: "event",
     name: "Events",
     description: "In-person and virtual events that contacts can register for",

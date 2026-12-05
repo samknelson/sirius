@@ -48,13 +48,13 @@ beforeEach(() => {
 });
 
 describe("EDI's declared Providers prerequisite", () => {
-  it("preserves all prerequisites and reaches Providers transitively from BAO", () => {
+  it("preserves EDI prerequisites alongside BAO's direct provider uses", () => {
     expect(edi.dependsOnComponents).toEqual([
       "system.sftp.client", "worker.relations", "trust.benefits", "trust.providers",
     ]);
     const bao = getComponentById("sitespecific.bao")!;
     expect(bao.dependsOnComponents).toContain(edi.id);
-    expect(bao.dependsOnComponents).not.toContain("trust.providers");
+    expect(bao.dependsOnComponents).toContain("trust.providers");
   });
 
   it("refuses enable with Providers off before schema work, then succeeds when ready", async () => {
@@ -69,16 +69,27 @@ describe("EDI's declared Providers prerequisite", () => {
   });
 
   it.each([true, false])("refuses Providers disable even with retainData=%s", async retainData => {
+    const benefits = getComponentById("trust.benefits")!;
     const refused = await disableComponentSchema("trust.providers", { retainData });
     expect(refused).toMatchObject({
       success: false, schemaOperations: [],
-      enabledDependents: [{ componentId: edi.id, componentName: edi.name }],
+      enabledDependents: [
+        { componentId: benefits.id, componentName: benefits.name },
+        { componentId: edi.id, componentName: edi.name },
+      ],
     });
     expect(refused.error).toContain("Disable those components first");
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.tableExists).not.toHaveBeenCalled();
     mocks.enabled[edi.id] = false;
-    expect(await disableComponentSchema("trust.providers", { retainData })).toMatchObject({ success: true });
+    expect((await disableComponentSchema("trust.providers", { retainData })).enabledDependents)
+      .toEqual([{ componentId: benefits.id, componentName: benefits.name }]);
+    expect(mocks.update).not.toHaveBeenCalled();
+    mocks.enabled[benefits.id] = false;
+    // Providers now owns real tables. Successful removal here retains them;
+    // both destructive/non-destructive refusal paths above remain write-free.
+    expect(await disableComponentSchema("trust.providers", { retainData: true })).toMatchObject({ success: true });
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith("trust.providers", false);
   });
 
   it.each([
@@ -100,7 +111,8 @@ describe("EDI's declared Providers prerequisite", () => {
   it("does not add startup checks for older dependencies", async () => {
     for (const id of ["system.sftp.client", "worker.relations", "trust.benefits"]) mocks.enabled[id] = false;
     await expect(start()).resolves.toBeUndefined();
-    expect(mocks.tableExists).not.toHaveBeenCalled();
+    expect(mocks.tableExists.mock.calls.map(([table]) => table))
+      .toEqual(getComponentById("trust.providers")!.schemaManifest!.tables);
   });
 
   it("registers owner-local, sanitized prerequisite help only on intended pages", () => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkerTrustElection } from "@shared/schema/trust/elections-schema";
+import type { WorkerTrustElection } from "@shared/schema";
 import type { BaoDpTierTransition } from "@shared/schema";
 
 type Election = Pick<WorkerTrustElection, "id" | "workerId" | "relationshipIds" | "benefitIds">;

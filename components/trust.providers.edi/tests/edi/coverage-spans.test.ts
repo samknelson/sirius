@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { deriveCoverageSpans as derive, type CoverageEndingEvidence } from "../../../../server/services/coverage-spans/derive";
-import type { CoverageFamilyIdentity, CoverageSourceRecord } from "@shared/coverage-span";
+import { deriveCoverageSpans as derive, type CoverageEndingEvidence } from "../../../trust.benefits/server/services/coverage-spans/derive";
+import type { CoverageFamilyIdentity, CoverageSourceRecord } from "../../../trust.benefits/shared/coverage-span";
 
 function deriveCoverageSpans(
   workerId: string, coverage: readonly CoverageSourceRecord[],

@@ -43,8 +43,13 @@ export interface CommPostalDetails {
   data: Record<string, unknown> | null;
 }
 
+export interface ContactMainLinkTypes {
+  worker: true;
+  employer_contact: true;
+}
+
 export interface ContactMainLink {
-  type: "worker" | "employer_contact" | "trust_provider_contact";
+  type: keyof ContactMainLinkTypes;
   url: string;
   label: string;
   entityName: string;

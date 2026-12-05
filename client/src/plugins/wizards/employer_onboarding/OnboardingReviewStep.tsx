@@ -22,6 +22,7 @@ import {
   Check,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
+import { ComponentSlot } from "@/lib/component-contributions";
 
 /**
  * Read-only onboarding summary. Reads everything from the persisted
@@ -42,9 +43,6 @@ export function OnboardingReviewStep({ data }: WizardStepComponentProps) {
     queryKey: ["/api/ledger/accounts"],
   });
 
-  const { data: trustBenefits = [] } = useQuery<any[]>({
-    queryKey: ["/api/trust-benefits"],
-  });
 
   if (!results) {
     return (
@@ -126,24 +124,7 @@ export function OnboardingReviewStep({ data }: WizardStepComponentProps) {
             )}
           </div>
 
-          {data?.benefitIds?.length > 0 && (
-            <div className="p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <Wallet size={18} className="text-primary" />
-                <h3 className="font-medium">Benefit Funds</h3>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {data.benefitIds.map((id: string) => {
-                  const benefit = trustBenefits.find((b: any) => b.id === id);
-                  return (
-                    <Badge key={id} variant="secondary">
-                      {benefit?.name || id}
-                    </Badge>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <ComponentSlot name="wizard.employer-onboarding.review" props={{ data }} />
 
           {results.contacts?.length > 0 && (
             <div className="p-4">

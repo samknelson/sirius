@@ -79,8 +79,6 @@ export interface TabEntityTypes {
   employer: true;
   employer_contact: true;
   company: true;
-  provider: true;
-  provider_contact: true;
   policy: true;
   event: true;
   bargaining_unit: true;
@@ -92,14 +90,12 @@ export interface TabEntityTypes {
   dispatch_job_group: true;
   ledger_account: true;
   ledger_payment: true;
-  trust_benefit: true;
   worker_hours: true;
   user: true;
   ws_client: true;
   bulk_message: true;
   ledger_payment_batch: true;
   facility: true;
-  trust_election: true;
   comm: true;
   contract: true;
   business_calendar: true;
@@ -203,23 +199,6 @@ export const workerTabTree: HierarchicalTab[] = [
     ]
   },
   { 
-    id: 'benefits', label: 'Benefits', hrefTemplate: '/workers/{id}/benefits/current', policyId: 'worker.view',
-    children: [
-      { id: 'benefits-current', label: 'Current', hrefTemplate: '/workers/{id}/benefits/current', policyId: 'worker.view' },
-      { id: 'benefits-history', label: 'History', hrefTemplate: '/workers/{id}/benefits/history', policyId: 'worker.view' },
-      { id: 'benefits-eligibility', label: 'Eligibility', hrefTemplate: '/workers/{id}/benefits/eligibility', policyId: 'worker.view' },
-      { id: 'benefits-scan', label: 'Scan', hrefTemplate: '/workers/{id}/benefits/scan', permission: 'staff' },
-      { id: 'benefits-exemptions', label: 'Exemptions', hrefTemplate: '/workers/{id}/benefits/exemptions', permission: 'staff', component: 'trust.benefits.eligibility.exemptions' },
-    ]
-  },
-  {
-    id: 'elections', label: 'Elections', hrefTemplate: '/workers/{id}/elections/current', policyId: 'worker.view', component: 'trust.elections',
-    children: [
-      { id: 'elections-current', label: 'Current', hrefTemplate: '/workers/{id}/elections/current', policyId: 'worker.view', component: 'trust.elections' },
-      { id: 'elections-list', label: 'List', hrefTemplate: '/workers/{id}/elections/list', permission: 'staff', component: 'trust.elections' },
-    ]
-  },
-  { 
     id: 'union', label: 'Union', hrefTemplate: '/workers/{id}/union/cardchecks', policyId: 'worker.view', navigateToFirstAccessibleChild: true,
     children: [
       { id: 'cardchecks', label: 'Cardchecks', hrefTemplate: '/workers/{id}/union/cardchecks', policyId: 'worker.view', component: 'cardcheck' },
@@ -286,26 +265,11 @@ export const companyTabTree: HierarchicalTab[] = [
 ];
 
 /**
- * Provider entity tab tree
- */
-export const providerTabTree: HierarchicalTab[] = [
-  { id: 'view', label: 'View', hrefTemplate: '/trust/provider/{id}', policyId: 'trust.provider.mine' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/trust/provider/{id}/edit', permission: 'staff' },
-  { id: 'contacts', label: 'Contacts', hrefTemplate: '/trust/provider/{id}/contacts', policyId: 'trust.provider.mine' },
-  { id: 'edi', label: 'EDI', hrefTemplate: '/trust/provider/{id}/edi', permission: 'admin', component: 'trust.providers.edi' },
-  { id: 'notes', label: 'Notes', hrefTemplate: '/trust/provider/{id}/notes', permission: 'staff', component: 'trust.providers', entityContext: { framework: 'entity-notes', contextId: 'trust_provider' } },
-  { id: 'files', label: 'Files', hrefTemplate: '/trust/provider/{id}/files', permission: 'staff', component: 'trust.providers', entityContext: { framework: 'entity-files', contextId: 'trust_provider' } },
-  { id: 'logs', label: 'Logs', hrefTemplate: '/trust/provider/{id}/logs', permission: 'staff' },
-];
-
-/**
  * Policy entity tab tree
  */
 export const policyTabTree: HierarchicalTab[] = [
   { id: 'details', label: 'Details', hrefTemplate: '/policies/{id}', permission: 'staff' },
   { id: 'edit', label: 'Edit', hrefTemplate: '/policies/{id}/edit', permission: 'policies.edit' },
-  { id: 'benefits', label: 'Benefits', hrefTemplate: '/policies/{id}/benefits', permission: 'staff' },
-  { id: 'eligibility', label: 'Eligibility', hrefTemplate: '/policies/{id}/eligibility', permission: 'admin' },
 ];
 
 /**
@@ -462,14 +426,6 @@ export const ledgerPaymentTabTree: HierarchicalTab[] = [
 ];
 
 /**
- * Trust election entity tab tree
- */
-export const trustElectionTabTree: HierarchicalTab[] = [
-  { id: 'details', label: 'Details', hrefTemplate: '/trust/election/{id}', permission: 'staff', component: 'trust.elections' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/trust/election/{id}/edit', permission: 'staff', component: 'trust.elections' },
-];
-
-/**
  * Communication record entity tab tree
  */
 export const commTabTree: HierarchicalTab[] = [
@@ -495,14 +451,6 @@ export const contractTabTree: HierarchicalTab[] = [
   { id: 'outline', label: 'Outline', hrefTemplate: '/contract/{id}/outline', permission: 'staff', component: 'contract' },
   { id: 'fulltext', label: 'Full text', hrefTemplate: '/contract/{id}/full-text', permission: 'staff', component: 'contract' },
   { id: 'logs', label: 'Logs', hrefTemplate: '/contract/{id}/logs', permission: 'staff', component: 'contract' },
-];
-
-/**
- * Trust benefit entity tab tree
- */
-export const trustBenefitTabTree: HierarchicalTab[] = [
-  { id: 'details', label: 'Details', hrefTemplate: '/trust-benefits/{id}', permission: 'staff' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/trust-benefits/{id}/edit', permission: 'staff' },
 ];
 
 /**
@@ -539,33 +487,6 @@ export const employerContactTabTree: HierarchicalTab[] = [
     ],
   },
   { id: 'user', label: 'User', hrefTemplate: '/employer-contacts/{id}/user', policyId: 'employer.manage' },
-];
-
-/**
- * Trust provider contact entity tab tree
- */
-export const providerContactTabTree: HierarchicalTab[] = [
-  { id: 'view', label: 'View', hrefTemplate: '/trust-provider-contacts/{id}', permission: 'providers.view' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/trust-provider-contacts/{id}/edit', permission: 'providers.edit' },
-  { id: 'name', label: 'Name', hrefTemplate: '/trust-provider-contacts/{id}/name', permission: 'providers.edit' },
-  { id: 'email', label: 'Email', hrefTemplate: '/trust-provider-contacts/{id}/email', permission: 'providers.edit' },
-  { id: 'phone-numbers', label: 'Phone Numbers', hrefTemplate: '/trust-provider-contacts/{id}/phone-numbers', permission: 'providers.edit' },
-  { id: 'addresses', label: 'Addresses', hrefTemplate: '/trust-provider-contacts/{id}/addresses', permission: 'providers.edit' },
-  { id: 'providers', label: 'Providers', hrefTemplate: '/trust-provider-contacts/{id}/providers', permission: 'staff' },
-  { 
-    id: 'comm', 
-    label: 'Comm', 
-    hrefTemplate: '/trust-provider-contacts/{id}/comm/history', 
-    permission: 'staff',
-    children: [
-      { id: 'comm-history', label: 'History', hrefTemplate: '/trust-provider-contacts/{id}/comm/history', permission: 'staff' },
-      { id: 'send-sms', label: 'Send SMS', hrefTemplate: '/trust-provider-contacts/{id}/comm/send-sms', permission: 'staff' },
-      { id: 'send-email', label: 'Send Email', hrefTemplate: '/trust-provider-contacts/{id}/comm/send-email', permission: 'staff' },
-      { id: 'send-postal', label: 'Send Postal', hrefTemplate: '/trust-provider-contacts/{id}/comm/send-postal', permission: 'staff' },
-      { id: 'send-inapp', label: 'Send In-App', hrefTemplate: '/trust-provider-contacts/{id}/comm/send-inapp', permission: 'staff' },
-    ],
-  },
-  { id: 'user', label: 'User', hrefTemplate: '/trust-provider-contacts/{id}/user', permission: 'admin' },
 ];
 
 /**
@@ -726,7 +647,6 @@ export const userRolesTabTree: HierarchicalTab[] = [
   { id: 'roles', label: 'Roles', hrefTemplate: '/admin/users/roles', permission: 'admin' },
   { id: 'worker-users', label: 'Worker Users', hrefTemplate: '/admin/users/roles/workers', permission: 'admin' },
   { id: 'employer-users', label: 'Employer Users', hrefTemplate: '/admin/users/roles/employers', permission: 'admin' },
-  { id: 'provider-users', label: 'Provider Users', hrefTemplate: '/admin/users/roles/providers', permission: 'admin' },
 ];
 
 /**
@@ -737,8 +657,6 @@ export const tabTreeRegistry: Partial<Record<TabEntityType, HierarchicalTab[]>> 
   employer: employerTabTree,
   employer_contact: employerContactTabTree,
   company: companyTabTree,
-  provider: providerTabTree,
-  provider_contact: providerContactTabTree,
   policy: policyTabTree,
   event: eventTabTree,
   bargaining_unit: bargainingUnitTabTree,
@@ -750,14 +668,12 @@ export const tabTreeRegistry: Partial<Record<TabEntityType, HierarchicalTab[]>> 
   dispatch_job_group: dispatchJobGroupTabTree,
   ledger_account: ledgerAccountTabTree,
   ledger_payment: ledgerPaymentTabTree,
-  trust_benefit: trustBenefitTabTree,
   worker_hours: workerHoursTabTree,
   user: userTabTree,
   ws_client: wsClientTabTree,
   bulk_message: bulkMessageTabTree,
   ledger_payment_batch: ledgerPaymentBatchTabTree,
   facility: facilityTabTree,
-  trust_election: trustElectionTabTree,
   comm: commTabTree,
   contract: contractTabTree,
   business_calendar: businessCalendarTabTree,

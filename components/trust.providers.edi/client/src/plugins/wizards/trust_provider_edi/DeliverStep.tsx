@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle2, Download, Send, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
-import type { EdiCoverageRunSummary } from "@shared/edi-coverage-choices";
+import type { EdiCoverageRunSummary } from "../../../../../shared/edi-coverage-choices";
 import { GeneratedExclusions } from "./CoverageEntries";
 
 interface DeliverStepData {

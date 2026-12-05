@@ -1,5 +1,5 @@
 import { alterHooks } from "@shared/alter";
-import { coverageSourceClassificationHook } from "@shared/coverage-source-classification";
+import { coverageSourceClassificationHook } from "../../trust.benefits/shared/coverage-source-classification";
 
 export function registerCoverageSourceClassification(): void {
   alterHooks.registerSync(coverageSourceClassificationHook, {

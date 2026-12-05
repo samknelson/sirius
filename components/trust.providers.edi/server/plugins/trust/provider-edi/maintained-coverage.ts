@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, lte, gte, or, sql } from "drizzle-orm";
 import { denorm, denormSpan, denormIssue, trustWmb, employers, workerRelations } from "@shared/schema";
-import { COVERAGE_SPAN_PLUGIN, type CoverageSpanFact, type CoverageIssueFact } from "@shared/coverage-span";
+import { COVERAGE_SPAN_PLUGIN, type CoverageSpanFact, type CoverageIssueFact } from "../../../../../trust.benefits/shared/coverage-span";
 import type { TrustProviderEdiContext } from "./registry";
 import type { SegmentStart, SegmentConflictRecord } from "./coverage-starts";
 import { CoverageBudget, COVERAGE_LIMITS, readBudgetedPages } from "./coverage-budget";

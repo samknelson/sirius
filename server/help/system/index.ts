@@ -3,16 +3,12 @@ import { sanitizeHtml } from "@shared/utils/html";
 import { likePatternMatches } from "../path-match";
 import { alterHooks } from "@shared/alter";
 import { oneoffHelp } from "./oneoff";
-import { ediWizardTerminationHelp } from "./edi-termination-guidance";
-import { trustProvidersHelp } from "./trust-providers";
-import { trustBenefitColorOptionsHelp, trustBenefitColorSelectionHelp } from "./trust-benefit-colors";
 import { richEditorFormattingHelp } from "./editor-formatting";
 import { adminUserPermissionsHelp } from "./admin-user-permissions";
 import { emailMessageDefaultsHelp, postalMessageDefaultsHelp, composeMessageDefaultsHelp } from "./message-defaults";
 import { workerCommsComplianceHelp } from "./worker-comms-compliance";
 import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp, adminTestPaymentHelp, adminAssistedWorkerPaymentHelp } from "./online-checkout";
 import { workerPaymentMethodsHelp } from "./worker-payment-methods";
-import { benefitsWorkflowHelp } from "./benefits-workflows";
 import { financeUploadHelp } from "./finance-uploads";
 import { uploadLimitsHelp } from "./upload-limits";
 import { messagingConfigurationHelp } from "./messaging-configuration";
@@ -62,14 +58,10 @@ const entries: SystemHelpEntry[] = [
   adminAssistedWorkerPaymentHelp,
   workerPaymentMethodsHelp,
   workerCommsComplianceHelp,
-  trustProvidersHelp,
-  trustBenefitColorSelectionHelp,
-  trustBenefitColorOptionsHelp,
   adminUserPermissionsHelp,
   emailMessageDefaultsHelp,
   postalMessageDefaultsHelp,
   composeMessageDefaultsHelp,
-  ...benefitsWorkflowHelp,
   ...financeUploadHelp,
   uploadLimitsHelp,
   ...messagingConfigurationHelp,
@@ -83,7 +75,6 @@ const entries: SystemHelpEntry[] = [
   ...additionalPluginKindHelp,
   ...reportTypeHelp,
   oneoffHelp,
-  ediWizardTerminationHelp,
   denormStatusHelp,
   denormRelationshipsHelp,
 ];

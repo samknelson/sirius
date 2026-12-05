@@ -26,13 +26,10 @@
  * skips, so event replays and rescans never create duplicates.
  */
 
-import {
-  eventBus,
-  EventType,
-  type TrustWmbScanWorkerCompletedPayload,
-  type TrustElectionSavedPayload,
-  type WmbSavedPayload,
-} from "../../../../server/services/event-bus";
+import { WMB_SAVED, type WmbSavedPayload } from "../../../trust.benefits/server/events";
+import { TRUST_WMB_SCAN_WORKER_COMPLETED, type TrustWmbScanWorkerCompletedPayload } from "../../../trust.benefits.scan/server/events";
+import { TRUST_ELECTION_SAVED, type TrustElectionSavedPayload } from "../../../trust.elections/server/events";
+import { eventBus } from "../../../../server/services/event-bus";
 import { storage } from "../../../../server/storage";
 import { logger } from "../../../../server/logger";
 import { isComponentEnabledSync, isCacheInitialized } from "../../../../server/services/component/cache";
@@ -46,7 +43,7 @@ import {
   triggerAppliesToPerson,
   type BaoCobraTriggerConfig,
 } from "@shared/schema";
-import { eligibilityPluginRegistry } from "../../../../server/plugins/trust/eligibility/registry";
+import { eligibilityPluginRegistry } from "../../../trust.benefits/server/plugins/trust/eligibility/registry";
 import { reconcileCobraCaseStatus } from "./bao-cobra-lifecycle";
 import { onAfterCommit, runOutsideTransaction } from "../../../../server/storage/transaction-context";
 
@@ -560,21 +557,21 @@ export function initBaoCobraAutoCase(): void {
       name: "bao-cobra-auto-case-wmb-terminate",
       description:
         "Opens COBRA cases when a WMB scan terminates a medical/dental benefit for a qualifying (configured) reason.",
-      event: EventType.TRUST_WMB_SCAN_WORKER_COMPLETED,
+      event: TRUST_WMB_SCAN_WORKER_COMPLETED,
       handler: handleWmbScanWorkerCompleted,
     }),
     eventBus.on({
       name: "bao-cobra-auto-case-life-event",
       description:
         "Opens COBRA cases for dependents removed by a divorce/death life-event enrollment.",
-      event: EventType.TRUST_ELECTION_SAVED,
+      event: TRUST_ELECTION_SAVED,
       handler: handleElectionSaved,
     }),
     eventBus.on({
       name: "bao-cobra-auto-close",
       description:
         "Closes active un-elected COBRA cases when the person regains active medical/dental benefits.",
-      event: EventType.WMB_SAVED,
+      event: WMB_SAVED,
       handler: async (payload) => {
         // WMB_SAVED is emitted inside createWorkerBenefit's transaction so
         // charge listeners can participate atomically. This reconciliation

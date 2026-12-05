@@ -635,8 +635,11 @@ export function auditComponentTableLinks(root = resolve(import.meta.dirname, "..
  */
 export function checkComponentTableReferences(root = resolve(import.meta.dirname, "..")): string[] {
   const schemas = new Set(schemaModules(root).map(file => relative(root, file).split(sep).join("/")));
+  const { historicalTableReferences } = readComponentDeveloperChecks(root);
   return auditComponentTableLinks(root).flatMap(link => {
     if (link.declared || link.kind === "query") return [];
+    const historyKey = `${link.where.replace(/:\d+$/, "")} -> ${link.table}`;
+    if (link.kind === "raw SQL" && historicalTableReferences[historyKey]) return [];
     if (link.from !== null) {
       return [`${link.where} has a ${link.kind} reference to table "${link.table}" of component "${link.owner}". Declare "${link.owner}" in "${link.from}" dependsOnComponents, or remove the reference.`];
     }
@@ -651,6 +654,7 @@ export function readComponentDeveloperChecks(root = resolve(import.meta.dirname,
     provenanceColumns: {} as Record<string, string>,
     storageEncapsulationBaseline: {} as Record<string, string>,
     envRegistryExemptions: {} as Record<string, string>,
+    historicalTableReferences: {} as Record<string, string>,
     readOnlyFlagExemptFiles: [] as string[],
   };
   for (const component of discoverOptionalComponents(root)) {
@@ -674,6 +678,30 @@ export function readComponentDeveloperChecks(root = resolve(import.meta.dirname,
         const target = key === "provenanceColumns" ? name : localFile(name);
         if (Object.hasOwn(result[key], target)) throw new Error(`Duplicate developer check exception '${target}'`);
         result[key][target] = reason;
+      }
+    }
+    const historical = declaration.historicalTableReferences ?? {};
+    if (!historical || typeof historical !== "object" || Array.isArray(historical)) {
+      throw new Error("Invalid historical table reference declarations");
+    }
+    for (const [file, tables] of Object.entries(historical)) {
+      const target = localFile(file);
+      // Only individual historical SQL migration files can be excepted.
+      // Live queries and declared Drizzle foreign keys still require an edge.
+      if (!/^scripts\/migrate\/(?:core|components\/[^/]+)\/\d+_[^/]+\.ts$/.test(file) ||
+          !tables || typeof tables !== "object" || Array.isArray(tables)) {
+        throw new Error(`Invalid historical migration reference: ${target}`);
+      }
+      for (const [table, reason] of Object.entries(tables)) {
+        if (!/^[a-z_][a-z0-9_]*$/.test(table) || typeof reason !== "string" || !reason.trim()) {
+          throw new Error(`Missing historical table reference reason: ${target}`);
+        }
+        // Check the literal SQL even when the target's source is absent.
+        if (!tableReferences(resolve(root, target), new Map(), new Set([table]))
+          .some(reference => reference.kind === "raw SQL" && reference.table === table)) {
+          throw new Error(`Stale historical table reference: ${target} -> ${table}`);
+        }
+        result.historicalTableReferences[`${target} -> ${table}`] = reason;
       }
     }
     const files = declaration.readOnlyFlagExemptFiles ?? [];

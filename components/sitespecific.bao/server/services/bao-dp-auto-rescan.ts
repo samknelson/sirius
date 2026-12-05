@@ -1,16 +1,11 @@
-import {
-  eventBus,
-  EventType,
-  type PaymentSavedPayload,
-  type TrustElectionSavedPayload,
-  type LedgerEntrySavedPayload,
-} from "../../../../server/services/event-bus";
+import { TRUST_ELECTION_SAVED, type TrustElectionSavedPayload } from "../../../trust.elections/server/events";
+import { eventBus, EventType, type PaymentSavedPayload, type LedgerEntrySavedPayload } from "../../../../server/services/event-bus";
 import { onAfterCommit } from "../../../../server/storage/transaction-context";
-import { isWmbScanWrite } from "../../../../server/middleware/request-context";
+import { isWmbScanWrite } from "../../../trust.benefits.scan/server/services/write-context";
 import { storage } from "../../../../server/storage";
 import { logger } from "../../../../server/logger";
 import { isComponentEnabledSync, isCacheInitialized } from "../../../../server/services/component/cache";
-import { enqueueWorkerMonths } from "../../../../server/services/wmb-auto-rescan";
+import { enqueueWorkerMonths } from "../../../trust.benefits.scan/server/services/wmb-auto-rescan";
 import {
   resolveDpAccountId,
   DP_CHARGE_PLUGIN_ID,
@@ -161,7 +156,7 @@ export function initBaoDpAutoRescan(): void {
       name: "bao-dp-auto-rescan-election",
       description:
         "Re-scans next month's benefits when a DP-covering trust election changes, since DP coverage extends one month ahead of the current month.",
-      event: EventType.TRUST_ELECTION_SAVED,
+      event: TRUST_ELECTION_SAVED,
       handler: handleElectionSaved,
     }),
   );

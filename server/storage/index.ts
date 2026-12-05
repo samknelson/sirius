@@ -42,9 +42,4 @@ export {
   type DenormInvalidationSeed,
   enqueueDenormInvalidations,
 } from "./system/denorm-invalidation";
-export {
-  type WorkerBenefitRoleHistoryStorage,
-  type WorkerBenefitRoleHistoryPayload,
-  createWorkerBenefitRoleHistoryStorage,
-} from "./trust/worker-benefit-role-history";
 export { type LetterTemplateStorage, createLetterTemplateStorage, letterTemplateLoggingConfig } from "./letter-templates";

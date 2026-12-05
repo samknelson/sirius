@@ -36,10 +36,10 @@ vi.mock("../../../../server/plugins/ledger/charge/registry", () => ({
   registerChargePlugin: (plugin: unknown) => { fixture.plugin = plugin; },
   getEnabledChargePluginsByTrigger: async () => [], getAllEnabledChargePlugins: async () => [],
 }));
-vi.mock("../../../../server/plugins/trust/eligibility/registry", () => ({
+vi.mock("../../../trust.benefits/server/plugins/trust/eligibility/registry", () => ({
   eligibilityPluginRegistry: { getAll: () => [] },
 }));
-vi.mock("../../../../server/storage/trust/worker-benefit-role-history-invalidation", () => ({
+vi.mock("../../../trust.benefits/server/storage/trust/worker-benefit-role-history-invalidation", () => ({
   enqueueWorkerBenefitRoleHistoryInvalidations: async () => {},
 }));
 const statuses = [
@@ -61,7 +61,7 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
   let lifecycle: typeof import("../../server/services/bao-cobra-lifecycle");
   let createLedgerEntries: typeof import("../../../../server/plugins/ledger/charge/executor").createLedgerEntries;
   let bus: typeof import("../../../../server/services/event-bus");
-  let createWorkerBenefit: ReturnType<typeof import("../../../../server/storage/trust/wmb").createTrustWmbStorage>["createWorkerBenefit"];
+  let createWorkerBenefit: ReturnType<typeof import("../../../trust.benefits/server/storage/trust/wmb").createTrustWmbStorage>["createWorkerBenefit"];
   const events: unknown[] = [];
   const tables = [
     "ledger_ea", "ledger", "ledger_payments", "options_ledger_payment_type",
@@ -123,7 +123,7 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
     lifecycle.initBaoCobraLifecycle();
     const { initBaoCobraAutoCase } = await import("../../server/services/bao-cobra-auto-case");
     initBaoCobraAutoCase();
-    const { createTrustWmbStorage } = await import("../../../../server/storage/trust/wmb");
+    const { createTrustWmbStorage } = await import("../../../trust.benefits/server/storage/trust/wmb");
     createWorkerBenefit = createTrustWmbStorage().createWorkerBenefit;
     await import("../../../../server/plugins/ledger/charge/plugins/paymentSimpleAllocation");
     ({ createLedgerEntries } = await import("../../../../server/plugins/ledger/charge/executor"));

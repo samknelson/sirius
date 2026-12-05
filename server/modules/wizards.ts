@@ -9,8 +9,7 @@ import { enforcePluginGating } from "../plugins/_core";
 import { createUnifiedOptionsStorage } from "../storage/unified-options.js";
 import { validateAgainstSchema } from "../utils/json-schema-validator";
 import { deleteWizardWithAttachments, listWizardAttachments } from "../plugins/wizards/attachments";
-import { isEnrollmentWizard } from "../plugins/wizards/enrollment/identity";
-import { getWizardMutationRefusal } from "../storage/wizard-mutation-policy";
+import { getWizardMutationRefusal, wizardManifestData } from "../storage/wizard-mutation-policy";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -196,7 +195,7 @@ export function registerWizardRoutes(
         const plugin = wizardPluginRegistry.get(wizard.type);
         // Unsupported records have no declared non-admin authority to reuse.
         if (!plugin && !adminAccess.granted) continue;
-        if ((!isEnrollmentWizard(wizard.type) && !plugin?.listByPluginPolicy) ||
+        if ((!plugin?.strictRecordAccess && !plugin?.listByPluginPolicy) ||
             (await enforceWizardRecordAccess(wizard.id, req as any)).ok) {
           visible.push(wizard);
         }
@@ -262,13 +261,8 @@ export function registerWizardRoutes(
       const plugin = wizardPluginRegistry.get(wizard.type);
       if (plugin) {
         const manifest = await wizardPluginRegistry.computeManifest(plugin, wizard);
-        if (wizard.type === "trust_provider_edi") {
-          // Review evidence is fetched separately, never on heartbeat polls.
-          const { coverageSnapshot: _snapshot, ...data } = (wizard.data as any) ?? {};
-          res.setHeader("Cache-Control", "private, no-store");
-          return res.json({ ...wizard, data, manifest });
-        }
-        return res.json({ ...wizard, manifest });
+        if (plugin.optimisticDataWrites) res.setHeader("Cache-Control", "private, no-store");
+        return res.json({ ...wizard, data: await wizardManifestData(wizard), manifest });
       }
 
       res.json(wizard);
@@ -292,9 +286,12 @@ export function registerWizardRoutes(
       if (frameworkPlugin) {
         // Compatibility for existing staff launchers only. Workers must send
         // explicit scope; ownership is still checked below.
-        if (isEnrollmentWizard(validatedData.type) && !validatedData.entityId &&
-            (await checkAccess('staff', (await buildContext(req as any)).user)).granted) {
-          validatedData.entityId = (validatedData.data as any)?.launchArguments?.workerId;
+        if (frameworkPlugin.getLegacyCreateScope && frameworkPlugin.legacyUnscopedAccess &&
+            !validatedData.entityId && (await checkAccess(
+              frameworkPlugin.legacyUnscopedAccess.policy,
+              (await buildContext(req as any)).user,
+            )).granted) {
+          validatedData.entityId = frameworkPlugin.getLegacyCreateScope(validatedData.data);
         }
         const gate = await enforcePluginGating(
           wizardPluginRegistry.getMetadata(frameworkPlugin),
@@ -415,8 +412,10 @@ export function registerWizardRoutes(
           return res.status(400).json({ message: "Upload settings must be an object." });
         }
       }
-      if (isEnrollmentWizard(existing.type) || (validatedData.type && isEnrollmentWizard(validatedData.type))) {
-        return res.status(400).json({ message: "Enrollment identity and state are server-owned. Use the enrollment steps to make changes." });
+      const recordUpdateRefusal = recordPlugin?.recordUpdateRefusal ??
+        (validatedData.type ? wizardPluginRegistry.get(validatedData.type)?.recordUpdateRefusal : undefined);
+      if (recordUpdateRefusal) {
+        return res.status(400).json({ message: recordUpdateRefusal });
       }
       
       if (validatedData.type) {
@@ -493,7 +492,7 @@ export function registerWizardRoutes(
       }
       
       const wizard = await storage.wizards.update(id, validatedData, existing.type,
-        existing.type === "trust_provider_edi" && validatedData.data !== undefined ? existing.data : undefined);
+        wizardPluginRegistry.get(existing.type)?.optimisticDataWrites && validatedData.data !== undefined ? existing.data : undefined);
       if (!wizard) {
         return res.status(409).json({ message: validatedData.type && validatedData.type !== existing.type
           ? "Wizard type is fixed after setup or work begins. Create a new wizard with the correct type instead."

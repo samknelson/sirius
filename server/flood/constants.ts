@@ -9,6 +9,4 @@ export const NOTIFICATION_FLOOD_EVENTS = {
   postal: "notification-postal",
 } as const;
 export const POSTAL_PDF_PREVIEW_FLOOD_EVENT = "postal-pdf-preview";
-export const WMB_IMMEDIATE_SCAN_FLOOD_EVENT = "wmb-immediate-scan";
-export const WMB_IMMEDIATE_SCAN_WORKER_FLOOD_EVENT = "wmb-immediate-scan-worker";
 export const CHECKOUT_FLOOD_EVENT = "ledger-checkout";

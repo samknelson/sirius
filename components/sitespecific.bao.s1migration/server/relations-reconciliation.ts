@@ -3,7 +3,7 @@ import { getClient, runInTransaction } from '../../../server/storage/transaction
 import { workerRelations, type WorkerRelation, type InsertWorkerRelation } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 
-import { validateRelation, assertNoDuplicateRelation, emitWorkerRelationSaved, enqueueRoleHistoryInvalidations, sourcedWmbWorkerIds } from '../../worker.relations/server/storage/workers/relations';
+import { validateRelation, assertNoDuplicateRelation, emitWorkerRelationSaved, notifyRelationWorkersChanged, contributedRelationWorkerIds } from '../../worker.relations/server/storage/workers/relations';
 
 export interface S1WorkerRelationsOperations {
 
@@ -24,7 +24,7 @@ export function createS1WorkerRelationsOperations(): S1WorkerRelationsOperations
         const client = getClient();
         const [existing] = await client.select().from(workerRelations).where(eq(workerRelations.id, id));
         if (!existing) return undefined;
-        const sourcedWorkerIds = await sourcedWmbWorkerIds(id);
+        const sourcedWorkerIds = await contributedRelationWorkerIds(id);
 
       // Reuse every normal relation invariant (endpoint existence/distinctness,
       // relation type, dates, and overlap). The only difference from update()
@@ -58,7 +58,7 @@ export function createS1WorkerRelationsOperations(): S1WorkerRelationsOperations
         emitWorkerRelationSaved(updated, 'updated');
       }
         if (updated) {
-          await enqueueRoleHistoryInvalidations([
+          await notifyRelationWorkersChanged([
             existing.worker1, existing.worker2, updated.worker1, updated.worker2, ...sourcedWorkerIds,
           ]);
         }

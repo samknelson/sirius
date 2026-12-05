@@ -189,8 +189,6 @@ export function initializeCronPluginSystem(): void {
 // delete-expired-flood-events, dispatch-eba-cleanup, delete-old-cron-logs) were
 // consolidated into data-retention plugins swept by the single dataRetention cron.
 import "./plugins/dataRetention";
-import "./plugins/processWmbBatch";
-import "./plugins/scheduledBenefitScan";
 import "./plugins/logCleanup";
 import "./plugins/btuMemberStatusScan";
 import "./plugins/ledgerChargeCron";

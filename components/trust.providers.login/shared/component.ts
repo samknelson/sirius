@@ -5,6 +5,7 @@ export const component: ComponentDefinition = {
   name: "Trust Provider Login",
   description: "Ability for trust provider contacts to log in",
   enabledByDefault: false,
+  dependsOnComponents: ["trust.providers"],
   category: "authentication",
   permissions: [
     { key: "trust.provider", description: "Provider level access" },

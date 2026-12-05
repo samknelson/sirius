@@ -42,7 +42,7 @@ vi.mock("../../../../server/modules/masquerade", () => ({ getEffectiveUser: vi.f
 vi.mock("../../../../server/plugins/_core/gating", () => ({
   isPluginComponentEnabledAsync: async () => true, enforcePluginGating: async () => ({ ok: true }),
 }));
-vi.mock("../../../../server/plugins/trust/eligibility/registry", () => ({
+vi.mock("../../../trust.benefits/server/plugins/trust/eligibility/registry", () => ({
   eligibilityPluginRegistry: {
     getAll: () => ["hours", "employment"].map(id => ({ id, metadata: { id, name: id } })),
   },

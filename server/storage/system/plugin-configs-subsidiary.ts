@@ -1,7 +1,6 @@
 import { getClient } from '../transaction-context';
 import {
   pluginConfigsCharge,
-  pluginConfigsBenefitEligibility,
   pluginConfigsDispatch,
   pluginConfigsDashboard,
   pluginConfigsQuicksearch,
@@ -9,8 +8,6 @@ import {
   pluginConfigsEventNotifier,
   type PluginConfigCharge,
   type InsertPluginConfigCharge,
-  type PluginConfigBenefitEligibility,
-  type InsertPluginConfigBenefitEligibility,
   type PluginConfigDispatch,
   type InsertPluginConfigDispatch,
   type PluginConfigDashboard,
@@ -92,9 +89,6 @@ export interface SubsidiarySearchParams extends ComponentSubsidiarySearchParams 
   scope?: string;
   employerId?: string | null;
   account?: string | null;
-  policy?: string | null;
-  benefit?: string | null;
-  appliesTo?: string | null;
   jobType?: string | null;
   // Dashboard: the admin "contains this role" filter (`role`) and the
   // render-side "config's roles intersect the viewer's roles" filter
@@ -168,46 +162,6 @@ export function createChargeSubsidiaryStorage(): SubsidiaryStorage<
       if (params.scope !== undefined) out.push(eq(pluginConfigsCharge.scope, params.scope));
       eqOrNull(out, pluginConfigsCharge.employerId, params.employerId);
       eqOrNull(out, pluginConfigsCharge.account, params.account);
-      return out;
-    },
-  };
-}
-
-export function createBenefitEligibilitySubsidiaryStorage(): SubsidiaryStorage<
-  PluginConfigBenefitEligibility,
-  InsertPluginConfigBenefitEligibility
-> {
-  return {
-    table: pluginConfigsBenefitEligibility,
-    async get(id) {
-      const client = getClient();
-      const [row] = await client
-        .select()
-        .from(pluginConfigsBenefitEligibility)
-        .where(eq(pluginConfigsBenefitEligibility.id, id));
-      return row || undefined;
-    },
-    async upsert(row) {
-      const client = getClient();
-      const [result] = await client
-        .insert(pluginConfigsBenefitEligibility)
-        .values(row)
-        .onConflictDoUpdate({
-          target: pluginConfigsBenefitEligibility.id,
-          set: {
-            policy: row.policy ?? null,
-            benefit: row.benefit ?? null,
-            appliesTo: row.appliesTo ?? null,
-          },
-        })
-        .returning();
-      return result;
-    },
-    buildConditions(params) {
-      const out: SQL[] = [];
-      eqOrNull(out, pluginConfigsBenefitEligibility.policy, params.policy);
-      eqOrNull(out, pluginConfigsBenefitEligibility.benefit, params.benefit);
-      containsToken(out, pluginConfigsBenefitEligibility.appliesTo, params.appliesTo);
       return out;
     },
   };

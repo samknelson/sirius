@@ -2,9 +2,9 @@ import { and, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { trustWmbScanQueue, trustWmbScanStatus } from "@shared/schema";
 import { getClient, runInTransaction } from "../../../../../../../../server/storage/transaction-context";
 import {
-  captureCoverageScanReceivers,
   enqueueCoverageSpanInvalidations,
-} from "../../../../../../../../server/storage/trust/coverage-span-invalidation";
+} from "../../../../../../../trust.benefits/server/storage/trust/coverage-span-invalidation";
+import { captureCoverageScanReceivers } from "../../../../../../../trust.benefits.scan/server/storage/coverage-scan-receivers";
 
 /**
  * Migration-only bulk scan reset, deliberately outside the logged storage API.

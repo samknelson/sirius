@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from "react";
+import { z } from "zod";
 import { Check, ChevronDown, X } from "lucide-react";
 import { COMM_STATUSES, COMM_STATUS_LABELS } from "@shared/commStatus";
 import type {
-  BenefitPeriod,
   WorkerCommsDefinition,
   WorkerCommsDefinitionInput,
   WorkerCommsOptions,
 } from "@shared/worker-comms-compliance";
 import { workerCommsDefinitionSchema } from "@shared/worker-comms-compliance";
+import { ComponentSlot, useWorkerFilterNormalizer } from "@/lib/component-contributions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +25,6 @@ interface CommsDefinitionEditorProps {
 }
 
 type DefinitionForm = Omit<WorkerCommsDefinition, "id">;
-type BenefitPeriodMode = BenefitPeriod["mode"];
 
 const CONTACT_STATUSES = [
   ["all", "Any contact status"],
@@ -46,7 +46,7 @@ const MEDIUMS = [
   ["inapp", "In-app"],
 ] as const;
 
-function MultiChoice({
+export function MultiChoice({
   label,
   options,
   value,
@@ -152,7 +152,6 @@ function emptyDefinition(): DefinitionForm {
       nameIdSearch: "",
       contactSearch: "",
       memberStatusIds: [],
-      benefitIds: [],
       employerId: "",
       employerTypeId: "",
       bargainingUnitId: "",
@@ -179,20 +178,12 @@ export function CommsDefinitionEditor({
       medium: definition.medium,
       sentFrom: definition.sentFrom,
       sentThrough: definition.sentThrough,
-      population: { ...definition.population, memberStatusIds: [...definition.population.memberStatusIds], benefitIds: [...definition.population.benefitIds] },
+      population: { ...definition.population, memberStatusIds: [...definition.population.memberStatusIds] },
     } : emptyDefinition(),
   );
-  const initialBenefitPeriod = definition?.population.benefitPeriod;
-  const [benefitPeriodMode, setBenefitPeriodMode] = useState<BenefitPeriodMode>(initialBenefitPeriod?.mode ?? "current");
-  const [lookbackMonths, setLookbackMonths] = useState(
-    initialBenefitPeriod?.mode === "lookback" ? String(initialBenefitPeriod.months) : "6",
-  );
-  const [benefitFrom, setBenefitFrom] = useState(
-    initialBenefitPeriod?.mode === "range" ? initialBenefitPeriod.from : "",
-  );
-  const [benefitThrough, setBenefitThrough] = useState(
-    initialBenefitPeriod?.mode === "range" ? initialBenefitPeriod.through : "",
-  );
+  // Host-owned state survives an optional editor disappearing or loading.
+  const [extensionDrafts, setExtensionDrafts] = useState<Record<string, unknown>>({});
+  const normalizeExtensions = useWorkerFilterNormalizer();
   const [formError, setFormError] = useState("");
 
   const setPopulation = <K extends keyof WorkerCommsDefinitionInput["population"]>(
@@ -212,19 +203,20 @@ export function CommsDefinitionEditor({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError("");
-    const benefitPeriod: BenefitPeriod = benefitPeriodMode === "lookback"
-      ? { mode: "lookback", months: Number(lookbackMonths) }
-      : benefitPeriodMode === "range"
-        ? { mode: "range", from: benefitFrom, through: benefitThrough }
-        : { mode: benefitPeriodMode };
-    const populationWithoutPeriod = { ...form.population };
-    delete populationWithoutPeriod.benefitPeriod;
+    let normalized: Record<string, unknown>;
+    try {
+      normalized = normalizeExtensions(form.population, false, "compliance", extensionDrafts);
+    } catch (error) {
+      setFormError(error instanceof z.ZodError ? error.issues[0]?.message ?? "Check the definition fields and try again."
+        : error instanceof Error ? error.message : "Check the definition fields and try again.");
+      return;
+    }
     const value: WorkerCommsDefinitionInput = {
       ...form,
       name: form.name.trim(),
       population: {
-        ...populationWithoutPeriod,
-        ...(form.population.benefitIds.length > 0 ? { benefitPeriod } : {}),
+        ...form.population,
+        ...normalized,
       },
     };
     const parsed = workerCommsDefinitionSchema.safeParse(value);
@@ -243,7 +235,7 @@ export function CommsDefinitionEditor({
           <div>
             <h3 className="font-semibold">What counts as evidence</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Compliance compares the configured worker population and benefit-history period with communication-history records carrying the chosen tag and a selected status. Creating or queueing a message alone is not evidence; queued and sending are not delivery confirmation, and offline does not confirm physical receipt.
+              Compliance compares the configured worker population with communication-history records carrying the chosen tag and a selected status. Creating or queueing a message alone is not evidence; queued and sending are not delivery confirmation, and offline does not confirm physical receipt.
             </p>
           </div>
         </div>
@@ -321,52 +313,11 @@ export function CommsDefinitionEditor({
             </Select>
           </div>
           <MultiChoice label="Member statuses" options={[{ id: "none", name: "No member status" }, ...options.memberStatuses]} value={form.population.memberStatusIds} onChange={(memberStatusIds) => setPopulation("memberStatusIds", memberStatusIds)} />
-          <MultiChoice label="Benefits" options={options.benefits} value={form.population.benefitIds} onChange={(benefitIds) => setPopulation("benefitIds", benefitIds)} disabled={!options.benefitsEnabled} help={!options.benefitsEnabled ? "Benefits are currently unavailable for editing." : "A worker can match any selected benefit."} />
-          <fieldset className="space-y-3 rounded-md border border-border bg-muted/20 p-3" disabled={form.population.benefitIds.length === 0}>
-            <legend className="px-1 text-sm font-medium">Benefit history period</legend>
-            {form.population.benefitIds.length === 0 ? (
-              <p className="text-xs leading-relaxed text-muted-foreground">Select at least one benefit to apply a history period. With no benefits selected, benefits do not restrict the population.</p>
-            ) : (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="benefit-period-mode">Include benefit history</Label>
-                  <select
-                    id="benefit-period-mode"
-                    value={benefitPeriodMode}
-                    onChange={(event) => setBenefitPeriodMode(event.target.value as BenefitPeriodMode)}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  >
-                    <option value="current">Current benefit month</option>
-                    <option value="ever">Ever through reference month</option>
-                    <option value="lookback">Last N months</option>
-                    <option value="range">Date range</option>
-                  </select>
-                </div>
-                {benefitPeriodMode === "lookback" && (
-                  <div className="space-y-2">
-                    <Label htmlFor="benefit-lookback-months">Number of months</Label>
-                    <Input id="benefit-lookback-months" type="number" min={1} max={1200} step={1} value={lookbackMonths} onChange={(event) => setLookbackMonths(event.target.value)} />
-                    <p className="text-xs leading-relaxed text-muted-foreground">The last N months includes the current month plus the N−1 preceding months.</p>
-                  </div>
-                )}
-                {benefitPeriodMode === "range" && (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="benefit-from">Benefit from</Label>
-                      <Input id="benefit-from" type="date" value={benefitFrom} onChange={(event) => setBenefitFrom(event.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="benefit-through">Benefit through</Label>
-                      <Input id="benefit-through" type="date" value={benefitThrough} onChange={(event) => setBenefitThrough(event.target.value)} />
-                    </div>
-                  </div>
-                )}
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Any selected benefit in any included month is enough to match. Benefit history is evaluated by monthly overlap; communication sent dates above are a separate filter.
-                </p>
-              </>
-            )}
-          </fieldset>
+          <ComponentSlot name="workers.comms.population" props={{
+            population: form.population, options, drafts: extensionDrafts,
+            onChange: (patch: Record<string, unknown>) => setForm(current => ({ ...current, population: { ...current.population, ...patch } })),
+            onDraftChange: (owner: string, draft: unknown) => setExtensionDrafts(current => ({ ...current, [owner]: draft })),
+          }} />
           <div className="space-y-2">
             <Label htmlFor="bargaining-unit">Bargaining unit</Label>
             {!options.bargainingUnitsEnabled ? (

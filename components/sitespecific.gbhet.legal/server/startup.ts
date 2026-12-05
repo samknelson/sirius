@@ -1,4 +1,5 @@
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
+export { registerLegalReportHelp as register } from "./help";
 import { requireAccess, buildContext } from "../../../server/services/access-policy-evaluator";
 import { requireComponent } from "../../../server/modules/components";
 import { previewCancellation, executeCancellation } from "./modules/wizard-cancellation";

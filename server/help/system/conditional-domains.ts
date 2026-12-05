@@ -1,29 +1,6 @@
 import type { SystemHelpEntry } from "./index";
-import { ediTerminationGuidance } from "./edi-termination-guidance";
 
 export const conditionalDomainHelp: SystemHelpEntry[] = [
-  {
-    id: "system:provider-records",
-    paths: ["/trust/provider/%", "/trust/provider/%/edit", "/trust/provider/%/contacts"],
-    summary: "Review provider identity and related contacts without treating provider membership as proof of worker coverage.",
-    details: `
-      <h3>Purpose</h3><p>Maintain a provider record and inspect related contacts.</p>
-      <h3>Before you start</h3><p>Provider features and the relevant tab access are required. Scoped provider access does not grant staff editing or EDI administration.</p>
-      <h3>How to use this page</h3><ol><li>Confirm the provider and inspect its identifiers.</li><li>Review linked contacts and their separate organization associations.</li></ol>
-      <h3>Limitations and common problems</h3><p>A provider contact and benefit definition are separate records. Maintaining a provider does not establish a worker's current eligibility.</p>`,
-  },
-  {
-    id: "system:provider-edi",
-    paths: ["/trust/provider-edi"],
-    summary: "Review configured EDI generation and delivery runs, verifying benefit scope, period, and saved results before generating another provider file.",
-    details: `
-      <h3>Purpose</h3><p>Review enabled EDI file configurations and their most recent generation or delivery wizard. Open the wizard's Parameters to review or change termination choices without editing the carrier configuration.</p>
-      ${ediTerminationGuidance}
-      <h3>Before you start</h3><p>Administrator access, Providers EDI, and a valid file configuration are required. File membership follows the configured benefit identifier; do not assume every benefit belongs to the provider merely because this page names it.</p>
-      <h3>How to use this page</h3><ol><li>Review the configuration, period, and most recent wizard.</li><li>Open existing work and inspect its results before starting a new run.</li><li>On Deliver, choose <strong>Provider file</strong> (the default) for the carrier-native file or <strong>Carrier-layout CSV</strong> for QA. Protect these sensitive personal and coverage exports; store and share them only through approved secure channels.</li><li>Review file population and destination before selecting Deliver or Re-deliver; those actions transfer the native Provider file via SFTP regardless of the download choice.</li></ol>
-      <h3>Results and status meanings</h3><p>A wizard's Completed or Failed state describes its saved work. Generation and external delivery are distinct steps; inspect the relevant result rather than assuming a generated file was accepted by a provider. Both downloads use saved generated rows, including previously delivered runs, without regenerating, completing delivery, or contacting the provider.</p>
-      <h3>Limitations and common problems</h3><p>The Results CSV exports preview columns, not the transmitted layout. Carrier-layout CSV instead shows actual serialized carrier fields in native record order, including constants, empty fields, fillers, truncation, padding and carrier codes. QA-only heading rows and the first-column record-kind labels are not transmitted fields; file headers, column headers, separators and trailers retain their separate layouts. Native CSV providers keep their serialized values and transmitted headers or header suppression; added field headings are QA-only. Import all spreadsheet columns as text to preserve leading zeros, dates, codes and spaces. QA CSV is not a replacement for the native file sent to the carrier and must not be uploaded as one. An empty run may have only headings or header/trailer records; it cannot be sent via SFTP. No configuration or no data is not a successful empty transmission. Correct the displayed prerequisite and check prior run effects before retrying.</p>`,
-  },
   {
     id: "system:dispatch-jobs",
     paths: ["/dispatch/jobs", "/dispatch/job/new", "/dispatch/job/%", "/dispatch/%", "/dispatch/job/%/edit", "/dispatch/job/%/dispatches/list", "/dispatch/job/%/dispatches/cbn", "/dispatch/job/%/eligible-workers/list", "/dispatch/job/%/eligible-workers/check", "/dispatch/job/%/foreperson", "/dispatch/job/%/employer_contacts", "/dispatch/job_groups", "/dispatch/job_group/new", "/dispatch/job_group/%"],

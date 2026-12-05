@@ -8,6 +8,7 @@ import { Play, CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-reac
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { WizardStepComponentProps } from "./types";
+import { useWizardRecordView } from "@/lib/component-contributions";
 
 /**
  * Generic escape-hatch component for `run` steps. Kicks off the async
@@ -18,6 +19,7 @@ import type { WizardStepComponentProps } from "./types";
  */
 export function RunProgressView({ wizardId, wizardType, step, data }: WizardStepComponentProps) {
   const { toast } = useToast();
+  const recordView = useWizardRecordView({ id: wizardId, type: wizardType, data });
   const managedProcess = step.managedProcess === true;
   const tracked = useQuery<any>({
     queryKey: [`/api/wizards/${wizardId}`],
@@ -65,9 +67,7 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
       toast({
         title: "Error",
         description: managedProcess ? "Process admission is not confirmed. Refresh status before taking any action; do not automatically resubmit."
-          : wizardType === "trust_provider_edi" && /<[^>]+>|^50[234]:/.test(err.message)
-            ? "The server could not confirm this request. Refresh status before taking action."
-            : err.message || "Failed to start run",
+          : recordView?.runErrorMessage?.(err) ?? (err.message || "Failed to start run"),
         variant: "destructive",
       });
     },

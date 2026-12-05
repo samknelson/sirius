@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { stringify } from "csv-stringify/browser/esm/sync";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ComponentSlot } from "@/lib/component-contributions";
 
 interface AccountParticipant {
   eaId: string;
@@ -76,8 +77,6 @@ function AccountParticipantsContent() {
       return `/employers/${participant.entityId}`;
     } else if (participant.entityType === "worker") {
       return `/workers/${participant.entityId}`;
-    } else if (participant.entityType === "trust_provider") {
-      return `/trust/provider/${participant.entityId}`;
     }
     return null;
   };
@@ -258,6 +257,9 @@ function AccountParticipantsContent() {
                                 </Button>
                               </Link>
                             )}
+                            <ComponentSlot name="ledger.participant.actions" props={{
+                              eaId: participant.eaId, entityType: participant.entityType, entityId: participant.entityId,
+                            }} />
                           </div>
                         </TableCell>
                       </TableRow>

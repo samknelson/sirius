@@ -25,10 +25,8 @@ import {
   EMPLOYER_CONTACT_ENTITY_KIND,
   EMPLOYER_CONTACT_ROOT_NAME,
 } from "../plugins/tokens/plugins/employer-contact";
-import {
-  PROVIDER_CONTACT_ENTITY_KIND,
-  PROVIDER_CONTACT_ROOT_NAME,
-} from "../plugins/tokens/plugins/trust-provider";
+import { alterHooks } from "@shared/alter";
+import { composeScopeHook, type ComposeScope } from "../services/comm-compose-scope";
 import { renderTemplatePreview } from "./template-preview";
 
 /**
@@ -47,17 +45,14 @@ import { renderTemplatePreview } from "./template-preview";
  * this render, in front of an author who sees the result before they
  * press send.
  *
- * ONE SURFACE, THREE SCOPES. The field specs, the render, the gating
- * and the refusal rules are identical for a worker, an employer contact
- * and a provider contact; the only thing that varies is which roots the
- * author may write against, which is a property of the record the page
- * is about.
+ * ONE SURFACE, MULTIPLE SCOPES. Field specs, rendering, gating and refusal
+ * rules are shared. Retained hosts and component-owned surfaces declare
+ * the roots allowed for the record the page is about.
  */
 
 /**
- * The employer-contact and provider-contact roots exist only where a
- * surface declares them, so `{{employer_contact…}}` stays an unknown
- * token in bulk messaging and in every notifier.
+ * A linked-contact root exists only where its surface declares it, so
+ * `{{employer_contact…}}` stays unknown in bulk messaging and notifiers.
  *
  * Declared at module scope because every reader below — the seeds, the
  * render — needs them to exist by the time it runs, and they all reach
@@ -68,14 +63,6 @@ registerTokenContextRoot({
   kind: EMPLOYER_CONTACT_ENTITY_KIND,
   label: "Employer contact",
   description: "The employer contact this message is being written to",
-});
-
-registerTokenContextRoot({
-  name: PROVIDER_CONTACT_ROOT_NAME,
-  kind: PROVIDER_CONTACT_ENTITY_KIND,
-  label: "Provider contact",
-  description: "The provider contact this message is being written to",
-  requiredComponent: "trust.providers",
 });
 
 /**
@@ -98,22 +85,10 @@ const COMPOSE_ACCESS_POLICY = "staff";
  * these templates, which is what keeps the picker, the tree, the
  * author-time validation and the render from drifting apart.
  *
- * `employer` and `provider` are deliberately NOT roots. Each is reached
- * through the link that names it — `{{employer_contact.employer}}`,
- * `{{provider_contact.provider}}` — the same way `{{worker.home_employer}}`
- * says WHOSE employer it means. As roots of their own they would offer
- * a picker of arbitrary organisations this message has never heard of.
+ * `employer` is deliberately NOT a root. It is reached through the link
+ * naming it — `{{employer_contact.employer}}` — just as
+ * `{{worker.home_employer}}` identifies whose employer is meant.
  */
-interface ComposeScope {
-  name: ComposeScopeName;
-  /** Token entity kind of the record the client names. */
-  kind: TokenEntityType;
-  /** Root the named record seeds. */
-  rootName: string;
-  /** Whom the message is addressed to, from the named record's row. */
-  contactIdOf(row: Record<string, unknown>): string | undefined;
-}
-
 /**
  * The COMPLETE ordered root list for one scope — read from the scope's
  * token context, which is where it is declared (see the registrations
@@ -132,7 +107,7 @@ function contactIdColumn(row: Record<string, unknown>): string | undefined {
   return typeof id === "string" && id ? id : undefined;
 }
 
-const COMPOSE_SCOPES: Record<ComposeScopeName, ComposeScope> = {
+const COMPOSE_SCOPES: Partial<Record<ComposeScopeName, ComposeScope>> = {
   // The page is about the WORKER, so the worker is the record the
   // client names and the contact is derived from it. Naming the contact
   // instead would leave `{{worker…}}` resolving through the recipient
@@ -147,12 +122,6 @@ const COMPOSE_SCOPES: Record<ComposeScopeName, ComposeScope> = {
     name: "employer_contact",
     kind: EMPLOYER_CONTACT_ENTITY_KIND,
     rootName: EMPLOYER_CONTACT_ROOT_NAME,
-    contactIdOf: contactIdColumn,
-  },
-  provider_contact: {
-    name: "provider_contact",
-    kind: PROVIDER_CONTACT_ENTITY_KIND,
-    rootName: PROVIDER_CONTACT_ROOT_NAME,
     contactIdOf: contactIdColumn,
   },
 };
@@ -188,20 +157,6 @@ registerTokenContext({
   rootNames: [EMPLOYER_CONTACT_ROOT_NAME, CONTACT_ROOT_NAME, SYSTEM_ROOT_NAME],
   media: [...COMPOSE_CHANNELS],
   access: COMPOSE_ACCESS_POLICY,
-});
-
-registerTokenContext({
-  id: composeTokenContextId("provider_contact"),
-  name: "Compose to a provider contact",
-  description:
-    "A one-off message written on a trust provider contact's Communications " +
-    "tab, about that provider link.",
-  rootNames: [PROVIDER_CONTACT_ROOT_NAME, CONTACT_ROOT_NAME, SYSTEM_ROOT_NAME],
-  media: [...COMPOSE_CHANNELS],
-  access: COMPOSE_ACCESS_POLICY,
-  // Same gate as the provider-contact root itself: with the component
-  // off there is no such screen and no such context.
-  component: "trust.providers",
 });
 
 /** The scope's record and the person it is addressed to, both gated. */
@@ -243,7 +198,9 @@ async function resolveTarget(
   if (typeof recordId !== "string" || !recordId) {
     return { ok: false, status: 400, message: "No record named" };
   }
-  const scope = COMPOSE_SCOPES[scopeName];
+  const scope = COMPOSE_SCOPES[scopeName]
+    ?? await alterHooks.run(composeScopeHook, null, { name: scopeName });
+  if (!scope) return { ok: false, status: 400, message: "Unknown compose scope" };
   const ctx = { storage, req };
 
   const record = await resolveTokenPreviewEntity(scope.kind, recordId, ctx);

@@ -8,6 +8,6 @@ export const component: ComponentDefinition = {
   category: "site-specific",
   dependsOnComponents: [
     "sitespecific.bao", "cardcheck", "trust.benefits",
-    "trust.benefits.eligibility.exemptions", "trust.elections", "worker.relations",
+    "trust.benefits.eligibility.exemptions", "trust.elections", "trust.benefits.scan", "worker.relations",
   ],
 };

@@ -230,17 +230,6 @@ export function useCompanyTabAccess(companyId: string | undefined, enabled = tru
 }
 
 /**
- * Hook specifically for provider entity tabs
- */
-export function useProviderTabAccess(providerId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'provider', 
-    entityId: providerId, 
-    enabled 
-  });
-}
-
-/**
  * Hook specifically for policy entity tabs
  */
 export function usePolicyTabAccess(policyId: string | undefined, enabled = true) {
@@ -351,28 +340,6 @@ export function useLedgerPaymentTabAccess(paymentId: string | undefined, enabled
 }
 
 /**
- * Hook specifically for trust benefit entity tabs
- */
-export function useTrustBenefitTabAccess(benefitId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'trust_benefit', 
-    entityId: benefitId, 
-    enabled 
-  });
-}
-
-/**
- * Hook specifically for trust election entity tabs
- */
-export function useTrustElectionTabAccess(electionId: string | undefined, enabled = true) {
-  return useTabAccess({
-    entityType: 'trust_election',
-    entityId: electionId,
-    enabled,
-  });
-}
-
-/**
  * Hook specifically for worker hours entity tabs
  */
 export function useWorkerHoursTabAccess(hoursId: string | undefined, enabled = true) {
@@ -389,17 +356,6 @@ export function useWorkerHoursTabAccess(hoursId: string | undefined, enabled = t
 export function useEmployerContactTabAccess(contactId: string | undefined, enabled = true) {
   return useTabAccess({ 
     entityType: 'employer_contact', 
-    entityId: contactId, 
-    enabled 
-  });
-}
-
-/**
- * Hook specifically for trust provider contact entity tabs
- */
-export function useProviderContactTabAccess(contactId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'provider_contact', 
     entityId: contactId, 
     enabled 
   });

@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { storage } from "../../../../server/storage/database";
 import { BaoDpPlugin } from "../../server/plugins/trust/eligibility/plugins/sitespecific-bao-dp";
-import type { EligibilityContext } from "../../../../server/plugins/trust/eligibility/types";
+import type { EligibilityContext } from "../../../trust.benefits/server/plugins/trust/eligibility/types";
 
 const SUB = "sub-1";
 const DP = "dp-1";

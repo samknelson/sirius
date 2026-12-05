@@ -28,7 +28,7 @@ import { cronScheduler } from "../../../../server/plugins/system/cron/scheduler"
 import {
   processNextQueueJob,
   tryImmediateScan,
-} from "../../../../server/services/wmb-scan-queue";
+} from "../../../trust.benefits.scan/server/services/wmb-scan-queue";
 import { finalizeWriteFenceReport } from "../s1-migration/lib/write-fence-report";
 import { getRawProcessEnv } from "../../../../server/config/env-registry";
 

@@ -27,7 +27,7 @@ import type {
   CreateBaoCaseInput,
 } from "../../../storage/sitespecific/bao/cases";
 import { getEnabledComponentIdsSync, isComponentEnabledSync } from "../../../../../../server/services/component/cache";
-import { eligibilityPluginRegistry } from "../../../../../../server/plugins/trust/eligibility/registry";
+import { eligibilityPluginRegistry } from "../../../../../trust.benefits/server/plugins/trust/eligibility/registry";
 
 /** The optional component that owns the exemptions table. */
 export const EXEMPTIONS_COMPONENT_ID = "trust.benefits.eligibility.exemptions";

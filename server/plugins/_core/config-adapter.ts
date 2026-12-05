@@ -133,6 +133,27 @@ export interface PluginConfigEnvelopeField {
   filterable?: boolean;
 }
 
+export type PluginConfigWriteContext = PluginConfigRows & { kind: string; selfId?: string; adapter: PluginConfigAdapter };
+type ConfigKind = NonNullable<ReturnType<typeof import("./kinds").getPluginKind>>;
+type ConfigGate = { ok: true } | { ok: false; status: number; message: string };
+export interface PluginConfigOperationContext {
+  req: import("express").Request;
+  res: import("express").Response;
+  kind: string;
+  adapter: PluginConfigAdapter;
+  registration: ConfigKind;
+  pluginGate(registration: ConfigKind, id: string | null | undefined, req: import("express").Request): Promise<ConfigGate>;
+  ensureValidPlugin(registration: ConfigKind, id: string, data: unknown, res: import("express").Response): Promise<boolean>;
+  hydrate(adapter: PluginConfigAdapter | undefined, envelope: PluginConfigWithSubsidiary): Record<string, unknown>;
+}
+export type PluginConfigOperation = (context: PluginConfigOperationContext) => Promise<void>;
+/** A kind-owned, safe HTTP refusal; unexpected errors remain server failures. */
+export class PluginConfigOperationError extends Error {
+  constructor(readonly status: number, readonly body: Record<string, unknown>) {
+    super(typeof body.message === "string" ? body.message : "Plugin configuration operation refused");
+  }
+}
+
 export interface PluginConfigAdapter<TConfig = any, TSearch = any> {
   /** PluginKind discriminator — matches the `:kind` URL segment. */
   pluginKind: string;
@@ -142,6 +163,11 @@ export interface PluginConfigAdapter<TConfig = any, TSearch = any> {
   searchParamsSchema: z.ZodType<TSearch>;
   /** Split a validated config into base + optional subsidiary rows. */
   toRows(input: TConfig): PluginConfigRows;
+  /** Both callbacks run inside the generic save's transaction and request context. */
+  beforeWrite?(context: PluginConfigWriteContext): Promise<void>;
+  afterWrite?(context: PluginConfigWriteContext): Promise<Record<string, string>>;
+  /** Optional kind-owned operations behind the existing authenticated bulk URLs. */
+  operations?: { bulkCreate?: PluginConfigOperation; merge?: PluginConfigOperation; bulkSettings?: PluginConfigOperation };
   /**
    * Merge a stored envelope back into the flat API shape. Optional — falls
    * back to {@link defaultHydrate} (base columns + flattened subsidiary).

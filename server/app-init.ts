@@ -3,7 +3,9 @@ import { componentStartups } from "./generated/component-startups";
 // Core hook declarations must precede closure even when no optional component
 // imports them. The route module invoking this hook loads later in boot.
 import "@shared/tab-visibility";
-import "@shared/coverage-source-classification";
+import "./modules/employers/count-extensions";
+import "./modules/workers/export-extensions";
+import "./services/worker-comms-extensions";
 import "./auth/sign-in-events";
 import "./auth/saml-observation";
 import "./plugins/system/cron/log-cleanup-defaults";
@@ -11,9 +13,9 @@ import "./services/request-effective-date";
 import "./help/system";
 import "./services/entity-notes/extensions";
 import "./plugins/wizards/enrollment/worker-refusal";
+import "./plugins/wizards/employer-onboarding-extensions";
 import "./storage/ledger/payment-extensions";
 import "./services/record-go";
-import "./services/trust-relationships";
 import "./services/participant-worker-facts";
 import "./plugins/dashboard/plugins/my-shops";
 import type { Server } from "http";
@@ -50,18 +52,23 @@ import { closeSnapshotCaptureRegistration } from "./services/snapshots/capture";
 // Declare endpoint-owned hooks before closure even when no installed component
 // imports their host. Route registration itself remains on the normal lazy path.
 import "./modules/access-policies";
+import "./modules/employers/count-extensions";
+import "./modules/workers/export-extensions";
+import "./plugins/wizards/employer-onboarding-extensions";
+import "./services/comm-compose-scope";
+import "./services/contact-link-contributions";
+import "./services/worker-comms-extensions";
+import "./storage/ledger-entity-names";
 import { closeSnapshotEntityRegistration } from "./modules/snapshots";
 import { wireCommViewAccess } from "./services/comm/view-access";
 import { setMetadataComponentGate } from "./storage/entity-metadata-component-gate";
 
 // Side-effect imports: trigger plugin / provider / access-policy registration.
 import "./plugins/ledger/charge";
-import { registerWmbChargePluginListener } from "./plugins/ledger/charge";
 // BTU remains centrally composed; its charge registers unconditionally and
 // relies on the shared registry's component gates, not startup conditions.
 import "./plugins/sitespecific/btu/charge/btuDuesAllocation";
 import "./plugins/wc-vendors";
-import "./plugins/trust/eligibility";
 
 import { initializeFloodPluginSystem } from "./plugins/system/flood";
 import { migrateLegacyFloodConfigs } from "./plugins/system/flood/migrate-legacy";
@@ -77,7 +84,6 @@ import { initializeWizardPluginSystem } from "./plugins/wizards";
 import { initializeMenuPluginSystem } from "./plugins/menu";
 import { initializeTokenPluginSystem } from "./plugins/tokens";
 import { initDispatchNotifications } from "./services/dispatch/notifications";
-import { initWmbAutoRescan } from "./services/wmb-auto-rescan";
 import "@shared/access-policies/loader";
 import { registerEntityAccessModule } from "./modules/entity-access";
 import { isComponentEnabled } from "./modules/components";
@@ -501,7 +507,6 @@ export async function bootstrapApp(
   // /api/plugins/:kind/manifest endpoint (Task #208). Dashboard +
   // dispatch eligibility register themselves inside their init fns above.
   const { registerChargePluginKind } = await import("./plugins/ledger/charge");
-  const { registerTrustEligibilityKind } = await import("./plugins/trust/eligibility");
   const {
     registerWcVendorPluginKind,
     backfillWcVendorSubsidiaries,
@@ -511,7 +516,6 @@ export async function bootstrapApp(
   } = await import("./plugins/wc-vendors");
   const { initializeWebServiceSystem } = await import("./plugins/web-service");
   registerChargePluginKind();
-  registerTrustEligibilityKind();
   registerWcVendorPluginKind();
   initializeWebServiceSystem();
   await runOrDeferStartupOperation("webclient-vendor-config-reconciliation", async () => {
@@ -563,18 +567,6 @@ export async function bootstrapApp(
   initDispatchNotifications();
   logger.info("Dispatch notifications initialized", { source: "startup" });
 
-  // Initialize automatic WMB rescans on worker data changes
-  initWmbAutoRescan();
-  logger.info("WMB auto-rescan initialized", { source: "startup" });
-
-  // Register charge plugin event listeners.
-  // WMB charges are fully event-driven: trust.wmb storage emits WMB_SAVED and
-  // this listener runs the WMB charge plugins. Only the WMB listener is enabled
-  // here — HOURS/PAYMENT/PARTICIPANT/CRON charge plugins are still invoked
-  // directly from their own write paths, so registering the full
-  // registerChargePluginListeners() would double-charge them.
-  registerWmbChargePluginListener();
-
   // Register cron plugins (kind + adapter + self-registering plugin imports)
   initializeCronPluginSystem();
   logger.info("Cron plugins registered", { source: "startup" });
@@ -610,8 +602,6 @@ export async function bootstrapApp(
   logger.info("System status plugins registered", { source: "startup" });
 
   // Register wizards as the sixth plugin kind (self-registering plugin imports)
-  logger.info("Trust provider EDI system initialized", { source: "startup" });
-
   initializeWizardPluginSystem();
   logger.info("Wizard plugins registered", { source: "startup" });
 

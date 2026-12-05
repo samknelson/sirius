@@ -6,15 +6,6 @@ import { type WorkerStorage, createWorkerStorage, workerLoggingConfig } from "./
 import { createWorkerCommsComplianceStorage, type WorkerCommsComplianceStorage } from "./worker-comms-compliance";
 import { type EmployerStorage, createEmployerStorage, employerLoggingConfig } from "./employers/employers";
 import { type ContactsStorage, createContactsStorage, type AddressStorage, type PhoneNumberStorage, contactLoggingConfig, addressLoggingConfig, phoneNumberLoggingConfig } from "./contacts";
-import { type TrustBenefitStorage, createTrustBenefitStorage, trustBenefitLoggingConfig } from "./trust/benefits";
-import { type TrustProviderStorage, createTrustProviderStorage } from "./trust/providers";
-import { type TrustWmbStorage, createTrustWmbStorage, trustWmbLoggingConfig } from "./trust/wmb";
-import { type TrustWmbEventsStorage, createTrustWmbEventsStorage } from "./trust/wmb-events";
-import {
-  type WorkerBenefitRoleHistoryStorage,
-  createWorkerBenefitRoleHistoryStorage,
-} from "./trust/worker-benefit-role-history";
-import { type TrustProviderContactStorage, createTrustProviderContactStorage, trustProviderContactLoggingConfig } from "./trust/provider/contacts";
 import { type WorkerIdStorage, createWorkerIdStorage, workerIdLoggingConfig } from "./workers/ids";
 import {
   type LedgerStorage,
@@ -123,7 +114,7 @@ import { type BulkMessagesInappStorage, createBulkMessagesInappStorage, bulkMess
 import { type BulkParticipantStorage, createBulkParticipantStorage, bulkParticipantLoggingConfig } from "./bulk/participants";
 import { type BulkTokensStorage, createBulkTokensStorage } from "./bulk/tokens";
 import { type EmployerPolicyHistoryStorage, createEmployerPolicyHistoryStorage, employerPolicyHistoryLoggingConfig } from "./employers/policy-history";
-import { type WmbScanQueueStorage, createWmbScanQueueStorage } from "./wmb-scan-queue";
+import { notifyWorkerEvidenceChanged } from "./workers/evidence-changed";
 import { type CardcheckDefinitionStorage, createCardcheckDefinitionStorage, cardcheckDefinitionLoggingConfig } from "./cardcheck-definitions";
 import { type CardcheckStorage, createCardcheckStorage, cardcheckLoggingConfig, setCardcheckStorageDeps } from "./cardchecks";
 import { type EsigStorage, createEsigStorage, esigLoggingConfig } from "./esigs";
@@ -146,8 +137,6 @@ import { type BtuRegionsStorage, createBtuRegionsStorage } from "./sitespecific/
 import { type BtuSchoolAttributesStorage, createBtuSchoolAttributesStorage } from "./sitespecific/btu/school-attributes";
 import { type WorkerBanStorage, createWorkerBanStorage, workerBanLoggingConfig } from "./worker-bans";
 import { type EntityNotesStorage, type EntityNoteWithDetails, createEntityNotesStorage, entityNotesLoggingConfig } from "./entity-notes";
-import { type WorkerTrustElectionsStorage, createWorkerTrustElectionsStorage, workerTrustElectionsLoggingConfig } from "./trust/elections";
-import { type TrustBenefitEligibilityExemptionsStorage, createTrustBenefitEligibilityExemptionsStorage, trustBenefitEligibilityExemptionsLoggingConfig } from "./trust/eligibility-exemptions";
 import { type WorkerDispatchEligDenormStorage, createWorkerDispatchEligDenormStorage } from "./dispatch/worker-elig-denorm";
 import { type RawSqlStorage, createRawSqlStorage } from "./raw-sql";
 import { type ReadOnlyStorage, createReadOnlyStorage } from "./read-only";
@@ -183,12 +172,6 @@ export interface IStorage extends ComponentStorage {
   workers: WorkerStorage;
   employers: EmployerStorage;
   contacts: ContactsStorage;
-  trustBenefits: TrustBenefitStorage;
-  trustProviders: TrustProviderStorage;
-  trustProviderContacts: TrustProviderContactStorage;
-  trust: { wmb: TrustWmbStorage };
-  trustWmbEvents: TrustWmbEventsStorage;
-  workerBenefitRoleHistory: WorkerBenefitRoleHistoryStorage;
   workerIds: WorkerIdStorage;
   ledger: LedgerStorageWithPaymentMethods;
   employerContacts: EmployerContactStorage;
@@ -214,7 +197,6 @@ export interface IStorage extends ComponentStorage {
   policies: PolicyStorage;
   bargainingUnits: BargainingUnitStorage;
   employerPolicyHistory: EmployerPolicyHistoryStorage;
-  wmbScanQueue: WmbScanQueueStorage;
   cardcheckDefinitions: CardcheckDefinitionStorage;
   cardchecks: CardcheckStorage;
   esigs: EsigStorage;
@@ -236,8 +218,6 @@ export interface IStorage extends ComponentStorage {
   btuSchoolAttributes: BtuSchoolAttributesStorage;
   workerBans: WorkerBanStorage;
   entityNotes: EntityNotesStorage;
-  workerTrustElections: WorkerTrustElectionsStorage;
-  trustBenefitEligibilityExemptions: TrustBenefitEligibilityExemptionsStorage;
   snapshots: SnapshotsStorage;
   authIdentities: AuthIdentitiesStorage;
   workerDispatchEligDenorm: WorkerDispatchEligDenormStorage;
@@ -281,12 +261,6 @@ export class DatabaseStorage implements IStorage {
   workers: WorkerStorage;
   employers: EmployerStorage;
   contacts: ContactsStorage;
-  trustBenefits: TrustBenefitStorage;
-  trustProviders: TrustProviderStorage;
-  trustProviderContacts: TrustProviderContactStorage;
-  trust: { wmb: TrustWmbStorage };
-  trustWmbEvents: TrustWmbEventsStorage;
-  workerBenefitRoleHistory: WorkerBenefitRoleHistoryStorage;
   workerIds: WorkerIdStorage;
   ledger: LedgerStorageWithPaymentMethods;
   employerContacts: EmployerContactStorage;
@@ -312,7 +286,6 @@ export class DatabaseStorage implements IStorage {
   policies: PolicyStorage;
   bargainingUnits: BargainingUnitStorage;
   employerPolicyHistory: EmployerPolicyHistoryStorage;
-  wmbScanQueue: WmbScanQueueStorage;
   cardcheckDefinitions: CardcheckDefinitionStorage;
   cardchecks: CardcheckStorage;
   esigs: EsigStorage;
@@ -334,8 +307,6 @@ export class DatabaseStorage implements IStorage {
   btuSchoolAttributes: BtuSchoolAttributesStorage;
   workerBans: WorkerBanStorage;
   entityNotes: EntityNotesStorage;
-  workerTrustElections: WorkerTrustElectionsStorage;
-  trustBenefitEligibilityExemptions: TrustBenefitEligibilityExemptionsStorage;
   snapshots: SnapshotsStorage;
   authIdentities: AuthIdentitiesStorage;
   workerDispatchEligDenorm: WorkerDispatchEligDenormStorage;
@@ -393,20 +364,6 @@ export class DatabaseStorage implements IStorage {
     );
     this.employers = withStorageLogging(createEmployerStorage(), employerLoggingConfig);
     
-    this.trustBenefits = withStorageLogging(
-      createTrustBenefitStorage(),
-      trustBenefitLoggingConfig,
-    );
-    this.trustProviders = createTrustProviderStorage();
-    this.trust = {
-      wmb: withStorageLogging(createTrustWmbStorage(), trustWmbLoggingConfig),
-    };
-    this.trustWmbEvents = createTrustWmbEventsStorage();
-    this.workerBenefitRoleHistory = createWorkerBenefitRoleHistoryStorage();
-    this.trustProviderContacts = withStorageLogging(
-      createTrustProviderContactStorage(this.contacts),
-      trustProviderContactLoggingConfig,
-    );
     this.workerIds = withStorageLogging(
       createWorkerIdStorage(),
       workerIdLoggingConfig,
@@ -469,14 +426,10 @@ export class DatabaseStorage implements IStorage {
     this.entityMetadataAdmin = createEntityMetadataAdminStorage();
     this.entityMetadataSeed = createEntityMetadataSeedStorage();
 
-    // No logging for wmb scan queue - high-volume internal state changes
-    // Actual benefit changes are logged via the benefits-scan service
-    this.wmbScanQueue = createWmbScanQueueStorage();
-
     this.workerWsh = withStorageLogging(
       createWorkerWshStorage(
         async (workerId: string) => {
-          await this.wmbScanQueue.invalidateWorkerScans(workerId);
+          await notifyWorkerEvidenceChanged(workerId);
         },
       ),
       workerWshLoggingConfig,
@@ -484,7 +437,7 @@ export class DatabaseStorage implements IStorage {
     this.workerMsh = withStorageLogging(
       createWorkerMshStorage(
         async (workerId: string) => {
-          await this.wmbScanQueue.invalidateWorkerScans(workerId);
+          await notifyWorkerEvidenceChanged(workerId);
         }
       ),
       workerMshLoggingConfig
@@ -492,7 +445,7 @@ export class DatabaseStorage implements IStorage {
     this.workerHours = withStorageLogging(
       createWorkerHoursStorage(
         async (workerId: string) => {
-          await this.wmbScanQueue.invalidateWorkerScans(workerId);
+          await notifyWorkerEvidenceChanged(workerId);
         },
       ),
       workerHoursLoggingConfig,
@@ -551,8 +504,6 @@ export class DatabaseStorage implements IStorage {
     this.btuSchoolAttributes = createBtuSchoolAttributesStorage();
     this.workerBans = withStorageLogging(createWorkerBanStorage(), workerBanLoggingConfig);
     this.entityNotes = withStorageLogging(createEntityNotesStorage(), entityNotesLoggingConfig);
-    this.workerTrustElections = withStorageLogging(createWorkerTrustElectionsStorage(), workerTrustElectionsLoggingConfig);
-    this.trustBenefitEligibilityExemptions = withStorageLogging(createTrustBenefitEligibilityExemptionsStorage(), trustBenefitEligibilityExemptionsLoggingConfig);
     this.snapshots = withStorageLogging(createSnapshotsStorage(), snapshotsLoggingConfig);
     this.authIdentities = withStorageLogging(createAuthIdentitiesStorage(), authIdentitiesLoggingConfig);
     this.workerDispatchEligDenorm = createWorkerDispatchEligDenormStorage();

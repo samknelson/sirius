@@ -1,9 +1,10 @@
 import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
+import { enrollmentRecordAccess } from "../../../../../trust.benefits/server/plugins/wizards/enrollment/identity";
 import type { WizardPlugin } from "../../../../../../server/plugins/wizards/types";
 import {
   createEnrollmentFoundation,
   getEnrollmentWorkerRefusal,
-} from "../../../../../../server/plugins/wizards/enrollment/foundation";
+} from "../../../../../trust.benefits/server/plugins/wizards/enrollment/foundation";
 
 const WIZARD_TYPE = "open_enrollment_enrollment";
 
@@ -62,6 +63,7 @@ const foundation = createEnrollmentFoundation({
 export const openEnrollmentEnrollmentPlugin: WizardPlugin = {
   id: WIZARD_TYPE,
   isEnrollment: true,
+  ...enrollmentRecordAccess,
   name: "Open Enrollment",
   description:
     "Run Open Enrollment for a worker while an enrollment window is open: pick the employer/policy, select from every benefit the worker currently qualifies for, add dependents, capture a signature, and post the election. The effective date is fixed to January 1 of the plan year.",

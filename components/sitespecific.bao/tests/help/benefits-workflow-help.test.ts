@@ -16,6 +16,8 @@ import { workerBenefitsSummaryHelp } from "../../server/help/system/worker-benef
 import { baoCobraHelp } from "../../server/help/system/bao-cobra";
 import { baoOpenEnrollmentHelp, baoOpenEnrollmentWindowsHelp } from "../../server/help/system/bao-open-enrollment";
 import { withBaoEdiCoverageGuidance } from "../../server/help/system/bao-edi-coverage";
+import { ediWizardTerminationHelp } from "../../../trust.providers.edi/server/help/system/edi-termination-guidance";
+import { registerBenefitHelp } from "../../../trust.benefits/server/help";
 
 const declarations = [
   workerBenefitsSummaryHelp, baoCobraHelp, baoOpenEnrollmentHelp, baoOpenEnrollmentWindowsHelp,
@@ -25,12 +27,19 @@ const declarations = [
 
 let enabled = true;
 beforeAll(() => {
+  registerBenefitHelp();
+  alterHooks.registerSync(systemHelpEntriesHook, {
+    id: "test.edi-help", component: "trust.providers.edi",
+    priority: 10, metadata: {}, description: "Supply EDI-owned wizard guidance",
+    alter: entries => [...entries, ediWizardTerminationHelp],
+  });
   alterHooks.registerSync(systemHelpEntriesHook, {
     id: "test.bao-benefits-workflow-help", component: "sitespecific.bao",
-    priority: 10, metadata: {}, description: "Offer removable benefit workflow guidance",
+    priority: 20, metadata: {}, description: "Offer removable benefit workflow guidance",
     alter: entries => withBaoEdiCoverageGuidance([...entries, ...declarations]),
   });
-  alterHooks.close({ isKnown: () => true, isEnabled: () => enabled, isEnabledSync: () => enabled });
+  const isEnabled = (id: string) => id !== "sitespecific.bao" || enabled;
+  alterHooks.close({ isKnown: () => true, isEnabled, isEnabledSync: isEnabled });
 });
 const { localHelp, before, local, read } = createHelpRouteFixture();
 const lookup = async (path: string) => {

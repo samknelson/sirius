@@ -9,23 +9,9 @@ import { createHelpRouteFixture } from "./fixtures/help-routes";
 const { localHelp, before, local, url, read } = createHelpRouteFixture();
 
 describe("backfilled guidance through existing authenticated read handlers", () => {
-  it("serves coverage refusal recovery guidance only on the wizard path", async () => {
-    const response = await read("/api/helps/lookup?path=/wizards/fictional-run");
-    const entries = await response.json();
-    const help = entries.find((entry: any) => entry.id === "system:edi-wizard-terminations");
-    expect(help.details).toContain("exceeded dimension");
-    expect(help.details).toContain("application server console");
-    expect(help.details).toContain("Do not repeatedly retry");
-    expect(help.details).toContain("A database failure names the phase and a diagnostic reference");
-    expect(help.details).toContain("another cancellation");
-    expect(help.details).toBe(sanitizeHtml(help.details, "rich-document"));
-    for (const path of ["/wizards", "/config/wizards", "/workers/fictional-run"]) {
-      expect(help.paths.some((pattern: string) => likePatternMatches(pattern, path))).toBe(false);
-    }
-  });
   it("requires sign-in for listing, lookup, and individual built-ins", async () => {
     for (const path of ["/api/helps", "/api/helps/lookup?path=/config/helps",
-      "/api/helps/system:benefits-scan"]) {
+      "/api/helps/system:help-text-listing"]) {
       expect((await fetch(url(path))).status).toBe(401);
     }
   });
@@ -47,7 +33,6 @@ describe("backfilled guidance through existing authenticated read handlers", () 
     ["/wizards/example", "system:upload-limits"],
     ["/workers/example/files", "system:upload-limits"],
     ["/admin/file-browser/private", "system:upload-limits"],
-    ["/workers/example/benefits/scan", "system:benefits-scan"],
     ["/ledger/payment/example/edit", "system:staff-payment-entry"],
     ["/admin/letter-templates/example", "system:letter-template-studio"],
     ["/workers/example/aat", "system:worker-access-tokens"],
@@ -55,7 +40,6 @@ describe("backfilled guidance through existing authenticated read handlers", () 
     ["/edls/sheet/example/manage", "system:edls-scheduling"],
     ["/admin/denorm/example", "system:denorm-maintenance"],
     ["/config/helps", "system:help-text-listing"],
-    ["/wizards/example", "system:enrollment-next"],
   ])("returns inline summary and expanded details for %s", async (path, id) => {
     const response = await read(`/api/helps/lookup?path=${encodeURIComponent(path)}`);
     expect(response.status).toBe(200);
@@ -66,18 +50,6 @@ describe("backfilled guidance through existing authenticated read handlers", () 
     expect(entry.source).toBe("system");
     expect(matches.some((item: { id: string }) => item.id === localHelp.id))
       .toBe(path === "/workers/example/benefits/scan");
-  });
-});
-
-describe("enrollment Next help boundaries", () => {
-  it("is conditional on enrollment and matches generic wizard paths only", () => {
-    const help = getAllSystemHelps().find(entry => entry.id === "system:enrollment-next")!;
-    expect(help.details).toBe(sanitizeHtml(help.details!, "rich-document"));
-    expect(help.details).toContain("Use this guidance for enrollment wizards");
-    expect(help.details).toContain("does not post");
-    for (const path of ["/wizards", "/workers/example", "/trust/enrollment-queue", "/config/wizards", "/__mockup/"]) {
-      expect(help.paths.some(pattern => likePatternMatches(pattern, path))).toBe(false);
-    }
   });
 });
 

@@ -1,7 +1,7 @@
 import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
 import type { WizardPlugin, WizardStepContext } from "../../../../../../server/plugins/wizards/types";
 import type { Wizard } from "@shared/schema";
-import type { EdiCoverageConflict, EdiCoverageConflictReport } from "@shared/edi-coverage-choices";
+import type { EdiCoverageConflict, EdiCoverageConflictReport } from "../../../../shared/edi-coverage-choices";
 import {
   conflictListRange, CONFLICT_LIST_QUERY_MS, MAX_CONFLICT_LIST_MONTHS, monthLabel, readConflictingCoverage,
 } from "../../trust/provider-edi/coverage-conflict-list";

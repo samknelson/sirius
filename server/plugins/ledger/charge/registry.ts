@@ -1,6 +1,6 @@
 import { ChargePlugin } from "./base";
 import { logger } from "../../../logger";
-import type { TriggerType, ChargePluginMetadata } from "./types";
+import type { ChargeTrigger, ChargePluginMetadata } from "./types";
 import { PluginRegistry } from "../../_core";
 import type { BasePluginMetadata } from "../../_core";
 
@@ -31,7 +31,7 @@ export interface ChargePluginManifestEntry {
   id: string;
   name: string;
   description: string;
-  triggers: TriggerType[];
+  triggers: ChargeTrigger[];
   defaultScope: "global" | "employer";
   supportedScopes: readonly ("global" | "employer")[];
   configSchema?: ChargePluginMetadata["configSchema"];
@@ -94,11 +94,11 @@ class ChargePluginRegistry extends PluginRegistry<ChargePlugin, ChargePluginMani
     return this.listIds();
   }
 
-  getByTrigger(trigger: TriggerType): ChargePlugin[] {
+  getByTrigger(trigger: ChargeTrigger): ChargePlugin[] {
     return this.list().filter((plugin) => plugin.canHandle(trigger));
   }
 
-  async getEnabledByTrigger(trigger: TriggerType): Promise<ChargePlugin[]> {
+  async getEnabledByTrigger(trigger: ChargeTrigger): Promise<ChargePlugin[]> {
     const enabled = await this.listEnabledAsync();
     return enabled.filter((plugin) => plugin.canHandle(trigger));
   }
@@ -126,11 +126,11 @@ export async function getAllEnabledChargePlugins(): Promise<RegisteredChargePlug
   return chargePluginRegistry.getAllEnabled();
 }
 
-export function getChargePluginsByTrigger(trigger: TriggerType): ChargePlugin[] {
+export function getChargePluginsByTrigger(trigger: ChargeTrigger): ChargePlugin[] {
   return chargePluginRegistry.getByTrigger(trigger);
 }
 
-export async function getEnabledChargePluginsByTrigger(trigger: TriggerType): Promise<ChargePlugin[]> {
+export async function getEnabledChargePluginsByTrigger(trigger: ChargeTrigger): Promise<ChargePlugin[]> {
   return chargePluginRegistry.getEnabledByTrigger(trigger);
 }
 

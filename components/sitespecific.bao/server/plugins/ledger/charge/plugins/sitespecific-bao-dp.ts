@@ -14,7 +14,7 @@ import { logger } from "../../../../../../../server/logger";
 import { storage } from "../../../../../../../server/storage/database";
 import type { BaoDpTierTransition } from "@shared/schema";
 import type { Ledger, ChargePluginConfig } from "@shared/schema";
-import type { WorkerTrustElection } from "@shared/schema/trust/elections-schema";
+import type { WorkerTrustElection } from "@shared/schema";
 import {
   isDpRelationTypeName,
   priceDpMonth,

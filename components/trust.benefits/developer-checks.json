@@ -1,0 +1,11 @@
+{
+  "historicalTableReferences": {
+    "scripts/migrate/core/1137_add_trust_wmb_source_relation.ts": {
+      "worker_relations": "Existing global history conditionally repaired the relation pointer only when relationship tables existed; no current relationship dependency or identity inference is introduced.",
+      "worker_trust_elections": "Existing global backfill checks for retained elections before reading them; its global version and conditional behavior remain historical rather than a Benefits-to-Elections runtime dependency."
+    },
+    "scripts/migrate/components/trust.benefits/003_create_worker_benefit_role_history_denorm.ts": {
+      "worker_relations": "Historical conditional FK repair checks that the optional relationship table exists; it preserves migration identity and neither requires relationship features nor supplies live relationship authority."
+    }
+  }
+}

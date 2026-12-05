@@ -12,4 +12,4 @@ provider records unconditionally. This does not change benefit-driven membership
 checks. Saved-settings startup enforcement is intentionally limited to the newly
 approved Providers requirement, not EDI's other pre-existing dependencies or a
 global startup policy. Never automatically enable prerequisites or cascade
-disables. BAO's Providers requirement is transitive through EDI.
+disables.

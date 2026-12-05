@@ -6,10 +6,10 @@ import react from "@vitejs/plugin-react";
 import puppeteer from "puppeteer-core";
 import { getAllSystemHelps, findSystemHelpsForPath } from "../../server/help/system";
 import { alterHooks } from "../../shared/alter";
+import { fileURLToPath } from "node:url";
 
 // Run: node --import tsx tests/help/browser.mts
 // No application sessions, database reads/writes, or auth changes.
-alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 const root = process.cwd();
 const local = { id: "fixture-local", source: "config", paths: ["/config/helps"],
   summary: "Local procedure remains intact.", details: "<p>Local content.</p>" };
@@ -26,9 +26,14 @@ const imageCases = [
   ["/workers/fixture/comm/send-email", "system:studio-public-images"],
   ["/config/email", "system:studio-public-images"],
 ] as const;
-const terminationCases = [["/wizards/fixture", "system:edi-wizard-terminations"]] as const;
-const terminationMode = process.argv.includes("--edi-terminations");
-const selectedCases = terminationMode ? terminationCases : process.argv.includes("--public-images") ? imageCases : cases;
+/** Shared transport for the existing core and component-owned help checks. */
+export async function verifyHelpBrowser(options: {
+  cases: readonly (readonly [string, string])[];
+  nearMisses: readonly string[];
+  minimumHeadings: number;
+  assertDetails: (text: string, id: string) => void;
+}) {
+const selectedCases = options.cases;
 const server = await createServer({
   configFile: false, envFile: false, root,
   cacheDir: path.join(root, "node_modules/.vite-help-fixture"),
@@ -79,27 +84,8 @@ try {
       await page.click(`[data-testid="button-help-more-${id}"]`);
       await page.waitForSelector('[data-testid="text-help-details"]');
       const text = await page.$eval('[data-testid="text-help-details"]', el => el.textContent!);
-      if (id === "system:studio-public-images" || id === "system:entity-files-configuration") {
-        assert.match(text, /PNG\/JPEG/);
-        assert.match(text, /public/i);
-        assert.match(text, /cancel/i);
-        assert.match(text, /owner/i);
-      } else if (id === "system:edi-wizard-terminations") {
-        assert.match(text, /Registered membership carrier serializers support generation/);
-        assert.match(text, /does not establish carrier\s+acceptance/);
-        assert.match(text, /Coverage sources/);
-        assert.doesNotMatch(text, /turn both flags off|contract.*blocker/i);
-      } else if (id === "system:staff-payment-entry") {
-        assert.match(text, /Select image/);
-        assert.match(text, /Retry attachment/);
-        assert.match(text, /do not create another payment/);
-        assert.match(text, /Cancel uploads nothing/);
-      } else {
-        assert.match(text, /validation/i);
-        assert.match(text, /Process/i);
-        assert.match(text, /reopen/i);
-      }
-      assert.equal(await page.$$eval('[data-testid="text-help-details"] h3', nodes => nodes.length) >= (terminationMode ? 3 : 4), true);
+      options.assertDetails(text, id);
+      assert.equal(await page.$$eval('[data-testid="text-help-details"] h3', nodes => nodes.length) >= options.minimumHeadings, true);
       assert.equal(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), true);
     }
   }
@@ -112,7 +98,7 @@ try {
     assert.equal(await page.$(`[data-testid="button-edit-help-${id}"]`), null);
   }
   assert.match(await page.$eval('[data-testid="row-help-fixture-local"]', el => el.textContent!), /Local procedure remains intact/);
-  for (const route of terminationMode ? ["/wizards", "/wizards-other/fixture", "/Wizards/fixture", "/trust/providers"] : ["/employers/fixture/wizards/extra", "/ea/fixture/payments", "/ea/fixture/payments/newish"]) {
+  for (const route of options.nearMisses) {
     await page.goto(`http://127.0.0.1:5196${route}`, { waitUntil: "networkidle0" });
     for (const [, id] of selectedCases) assert.equal(await page.$(`[data-testid="help-summary-${id}"]`), null);
   }
@@ -124,4 +110,26 @@ try {
 } finally {
   await browser?.close();
   await Promise.race([server.close(), new Promise((_, reject) => setTimeout(() => reject(new Error("Vite shutdown timed out")), 10_000))]);
+}
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.slice(2).some(arg => arg !== "--public-images")) {
+    throw new Error("Unknown help-browser mode; optional workflow checks live with their component.");
+  }
+  alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+  await verifyHelpBrowser({
+    cases: process.argv.includes("--public-images") ? imageCases : cases,
+    minimumHeadings: 4,
+    nearMisses: ["/employers/fixture/wizards/extra", "/ea/fixture/payments", "/ea/fixture/payments/newish"],
+    assertDetails(text, id) {
+      if (id === "system:studio-public-images" || id === "system:entity-files-configuration") {
+        for (const pattern of [/PNG\/JPEG/, /public/i, /cancel/i, /owner/i]) assert.match(text, pattern);
+      } else if (id === "system:staff-payment-entry") {
+        for (const pattern of [/Select image/, /Retry attachment/, /do not create another payment/, /Cancel uploads nothing/]) assert.match(text, pattern);
+      } else {
+        for (const pattern of [/validation/i, /Process/i, /reopen/i]) assert.match(text, pattern);
+      }
+    },
+  });
 }

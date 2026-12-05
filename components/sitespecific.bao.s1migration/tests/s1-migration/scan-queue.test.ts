@@ -10,7 +10,7 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
   getClient: fixture.getClient,
   runInTransaction: fixture.transaction,
 }));
-vi.mock("../../../../server/storage/trust/coverage-span-invalidation", () => ({
+vi.mock("../../../trust.benefits/server/storage/trust/coverage-span-invalidation", () => ({
   captureCoverageScanReceivers: fixture.capture,
   enqueueCoverageSpanInvalidations: fixture.invalidate,
 }));

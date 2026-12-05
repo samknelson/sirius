@@ -1,5 +1,5 @@
 import { alterHooks } from "@shared/alter";
-import { wmbAutoRescanSourcesHook } from "../../../../server/services/wmb-auto-rescan-sources";
+import { wmbAutoRescanSourcesHook } from "../../../trust.benefits.scan/server/services/wmb-auto-rescan-sources";
 
 export function registerBenefitsRescanSources(): void {
   alterHooks.registerSync(wmbAutoRescanSourcesHook, {

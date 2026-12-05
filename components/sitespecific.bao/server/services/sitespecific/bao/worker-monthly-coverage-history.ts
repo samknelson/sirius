@@ -1,15 +1,15 @@
 import type { TrustWmbScanQueue } from "@shared/schema";
 import type { CoveredDependent, DependentCoverageEvidence } from "@shared/covered-dependent-history";
-import { IMPORTED_COVERAGE_NOTE, type CoverageDecisionSource } from "@shared/monthly-coverage-decision";
+import { IMPORTED_COVERAGE_NOTE, type CoverageDecisionSource } from "../../../../../trust.benefits/shared/monthly-coverage-decision";
 import { resolveImportedHistory } from "./imported-coverage-authority";
-import type { SubscriberDependentHistoryRow } from "../../../../../../server/storage/trust/wmb";
+import type { SubscriberDependentHistoryRow } from "../../../../../trust.benefits/server/storage/trust/wmb";
 import { storage } from "../../../../../../server/storage/database";
 import {
   createPolicyResolutionCache,
   resolveEmployerPolicyAsOf,
 } from "../../../../../../server/services/policy-resolution";
 import { getSystemTimeZone } from "../../../../../../server/config/system-timezone";
-import { getZonedDateParts } from "../../../../../../server/services/benefit-scan-schedule";
+import { getZonedDateParts } from "../../../../../trust.benefits.scan/server/services/benefit-scan-schedule";
 import {
   fromOrdinal,
   lastDayOfMonthYmd,

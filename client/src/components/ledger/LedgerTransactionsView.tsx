@@ -17,6 +17,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { formatAmount as formatCurrencyAmount } from "@shared/currency";
+import { ComponentSlot } from "@/lib/component-contributions";
 
 interface LedgerEntryData {
   workerId?: string;
@@ -80,8 +81,6 @@ function getReferenceLink(
       return `/employers/${referenceId}`;
     case "worker":
       return `/workers/${referenceId}`;
-    case "trustProvider":
-      return `/trust/provider/${referenceId}`;
     case "payment":
       return `/ledger/payment/${referenceId}`;
     case "hour":
@@ -633,6 +632,10 @@ export function LedgerTransactionsView({
                             </Link>
                           ) : null;
                         })()}
+                        <ComponentSlot name="ledger.reference.actions" props={{
+                          referenceType: transaction.referenceType, referenceId: transaction.referenceId,
+                          transactionId: transaction.id,
+                        }} />
                         {showEaLink && (
                           <Link href={`/ea/${transaction.eaId}`}>
                             <Button
@@ -904,6 +907,10 @@ export function LedgerTransactionsView({
                     </Link>
                   ) : null;
                 })()}
+                <ComponentSlot name="ledger.reference.actions" props={{
+                  referenceType: selectedTransaction.referenceType, referenceId: selectedTransaction.referenceId,
+                  transactionId: selectedTransaction.id, modal: true,
+                }} />
                 <Link href={`/ea/${selectedTransaction.eaId}`}>
                   <Button variant="outline" data-testid="modal-button-view-ea">
                     View Account

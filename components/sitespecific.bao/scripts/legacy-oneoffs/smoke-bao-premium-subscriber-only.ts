@@ -1,3 +1,4 @@
+import { WMB_SAVED_TRIGGER } from "../../../trust.benefits/server/charge-context";
 /**
  * Standalone smoke test for the subscriber-only BAO premium charge plugin.
  *
@@ -15,7 +16,6 @@
 import { storage } from "../../../../server/storage/database";
 import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-premium";
 import { getChargePlugin } from "../../../../server/plugins/ledger/charge/registry";
-import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
 
 const SUB = "worker-sub";
 const DEP1 = "worker-dep1";
@@ -109,7 +109,7 @@ const plugin = getChargePlugin("sitespecific-bao-premium")!;
 async function fire(row: CovRow, isDeleted = false) {
   const result = await plugin.execute(
     {
-      trigger: TriggerType.WMB_SAVED,
+      trigger: WMB_SAVED_TRIGGER,
       wmbId: row.id,
       workerId: row.workerId,
       employerId: "emp-1",

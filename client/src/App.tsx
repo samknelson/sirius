@@ -70,23 +70,11 @@ const WorkerNotes = lazy(() => import("@/pages/workers/notes"));
 const WorkerFiles = lazy(() => import("@/pages/workers/files"));
 const EmployerNotes = lazy(() => import("@/pages/employers/notes"));
 const EmployerFiles = lazy(() => import("@/pages/employers/files"));
-const TrustProviderNotesPage = lazy(() => import("@/pages/trust-provider-notes"));
-const TrustProviderFilesPage = lazy(() => import("@/pages/trust-provider-files"));
-const WorkerElectionsCurrent = lazy(() => import("@/pages/workers/elections-current"));
-const WorkerElectionsList = lazy(() => import("@/pages/workers/elections-list"));
-const TrustElectionDetail = lazy(() => import("@/pages/trust/election-detail"));
-const TrustElectionEdit = lazy(() => import("@/pages/trust/election-edit"));
-const EnrollmentQueue = lazy(() => import("@/pages/trust/enrollment-queue"));
 const WorkerLedgerAccounts = lazy(() => import("@/pages/worker-ledger-accounts"));
 const WorkerLedgerPayment = lazy(() => import("@/pages/worker-ledger-payment"));
 const WorkerPaymentMethods = lazy(() => import("@/pages/worker-payment-methods"));
 const SharedCheckoutPage = lazy(() => import("@/pages/shared-checkout"));
 const SharedPaymentReceipt = lazy(() => import("@/pages/shared-payment-receipt"));
-const WorkerBenefitsCurrent = lazy(() => import("@/pages/worker-benefits-current"));
-const WorkerBenefitsHistory = lazy(() => import("@/pages/worker-benefits-history"));
-const WorkerBenefitsEligibility = lazy(() => import("@/pages/worker-benefits-eligibility"));
-const WorkerBenefitsExemptions = lazy(() => import("@/pages/worker-benefits-exemptions"));
-const WorkerBenefitsScan = lazy(() => import("@/pages/worker-benefits-scan"));
 const WorkerCurrentEmployment = lazy(() => import("@/pages/worker-current-employment"));
 const WorkerEmploymentHistory = lazy(() => import("@/pages/worker-employment-history"));
 const WorkerHoursMonthly = lazy(() => import("@/pages/worker-hours-monthly"));
@@ -158,10 +146,6 @@ const PaymentLogs = lazy(() => import("@/pages/payment-logs"));
 const PaymentCreate = lazy(() => import("@/pages/payment-create"));
 const EAPaymentCreate = lazy(() => import("@/pages/ea-payment-create"));
 const EASummary = lazy(() => import("@/pages/ea-summary"));
-const TrustBenefits = lazy(() => import("@/pages/trust-benefits"));
-const TrustBenefitsAdd = lazy(() => import("@/pages/trust-benefits-add"));
-const TrustBenefitView = lazy(() => import("@/pages/trust-benefit-view"));
-const TrustBenefitEdit = lazy(() => import("@/pages/trust-benefit-edit"));
 const ContractsListPage = lazy(() => import("@/pages/contracts/list"));
 const ContractViewPage = lazy(() => import("@/pages/contracts/view"));
 const ContractEditPage = lazy(() => import("@/pages/contracts/edit"));
@@ -172,24 +156,6 @@ const ContractOutlinePage = lazy(() => import("@/pages/contracts/outline"));
 const ContractFullTextPage = lazy(() => import("@/pages/contracts/full-text"));
 const ContractSectionManagePage = lazy(() => import("@/pages/contracts/section-manage"));
 const ContractLogsPage = lazy(() => import("@/pages/contracts/logs"));
-const TrustProvidersPage = lazy(() => import("@/pages/trust-providers"));
-const TrustProviderViewPage = lazy(() => import("@/pages/trust-provider-view"));
-const TrustProviderEditPage = lazy(() => import("@/pages/trust-provider-edit"));
-const TrustProviderContactsPage = lazy(() => import("@/pages/trust-provider-contacts"));
-const TrustProviderContactView = lazy(() => import("@/pages/trust-provider-contact-view"));
-const TrustProviderContactEdit = lazy(() => import("@/pages/trust-provider-contact-edit"));
-const TrustProviderContactName = lazy(() => import("@/pages/trust-provider-contact-name"));
-const TrustProviderContactEmail = lazy(() => import("@/pages/trust-provider-contact-email"));
-const TrustProviderContactPhoneNumbers = lazy(() => import("@/pages/trust-provider-contact-phone-numbers"));
-const TrustProviderContactAddresses = lazy(() => import("@/pages/trust-provider-contact-addresses"));
-const TrustProviderContactProviders = lazy(() => import("@/pages/trust-provider-contact-providers"));
-const TrustProviderContactUser = lazy(() => import("@/pages/trust-provider-contact-user"));
-const TrustProviderContactCommHistory = lazy(() => import("@/pages/trust-provider-contact-comm-history"));
-const TrustProviderContactSendSms = lazy(() => import("@/pages/trust-provider-contact-send-sms"));
-const TrustProviderContactSendEmail = lazy(() => import("@/pages/trust-provider-contact-send-email"));
-const TrustProviderContactSendPostal = lazy(() => import("@/pages/trust-provider-contact-send-postal"));
-const TrustProviderContactSendInApp = lazy(() => import("@/pages/trust-provider-contact-send-inapp"));
-const TrustProviderLogsPage = lazy(() => import("@/pages/trust-provider-logs"));
 const BargainingUnitsPage = lazy(() => import("@/pages/bargaining-units"));
 const BargainingUnitViewPage = lazy(() => import("@/pages/bargaining-unit-view"));
 const BargainingUnitEditPage = lazy(() => import("@/pages/bargaining-unit-edit"));
@@ -210,8 +176,6 @@ const UserSendInApp = lazy(() => import("@/pages/admin/user-send-inapp"));
 const AdminPermissionsPage = lazy(() => import("@/pages/admin/permissions"));
 const LetterTemplatesPage = lazy(() => import("@/pages/admin/letter-templates"));
 const LetterTemplateDetailPage = lazy(() => import("@/pages/admin/letter-template-detail"));
-const WmbScanQueue = lazy(() => import("@/pages/admin/wmb-scan-queue"));
-const WmbScanDetail = lazy(() => import("@/pages/admin/wmb-scan-detail"));
 const CronJobs = lazy(() => import("@/pages/cron-jobs"));
 const CronJobView = lazy(() => import("@/pages/cron-job-view"));
 const CronJobRun = lazy(() => import("@/pages/cron-job-run"));
@@ -339,8 +303,6 @@ const SiteInformation = lazy(() => import("@/pages/site-information"));
 const TerminologyConfigPage = lazy(() => import("@/pages/config/terminology"));
 const PolicyView = lazy(() => import("@/pages/policy-view"));
 const PolicyEdit = lazy(() => import("@/pages/policy-edit"));
-const PolicyBenefits = lazy(() => import("@/pages/policy-benefits"));
-const PolicyEligibility = lazy(() => import("@/pages/policy-eligibility"));
 const PoliciesConfigPage = lazy(() => import("@/pages/config/policies"));
 const BargainingUnitsConfigPage = lazy(() => import("@/pages/config/bargaining-units"));
 const CardcheckDefinitionsPage = lazy(() => import("@/pages/cardcheck-definitions"));
@@ -811,46 +773,6 @@ function Router() {
 
 
 
-      <Route path="/workers/:id/elections/current">
-        <ProtectedRoute tabId="elections-current" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerElectionsCurrent />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/elections/list">
-        <ProtectedRoute tabId="elections-list" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerElectionsList />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/enrollment-queue">
-        <ProtectedRoute permission="staff" component="trust.elections">
-          <AuthenticatedLayout>
-            <EnrollmentQueue />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/election/:id">
-        <ProtectedRoute permission="staff" component="trust.elections">
-          <AuthenticatedLayout>
-            <TrustElectionDetail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/election/:id/edit">
-        <ProtectedRoute permission="staff" component="trust.elections">
-          <AuthenticatedLayout>
-            <TrustElectionEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/workers/:id/union/bargaining-unit">
         <ProtectedRoute tabId="bargaining-unit" entityType="worker">
           <AuthenticatedLayout>
@@ -859,45 +781,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/workers/:id/benefits/current">
-        <ProtectedRoute tabId="benefits-current" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsCurrent />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/history">
-        <ProtectedRoute tabId="benefits-history" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsHistory />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/eligibility">
-        <ProtectedRoute tabId="benefits-eligibility" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsEligibility />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/exemptions">
-        <ProtectedRoute tabId="benefits-exemptions" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsExemptions />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/scan">
-        <ProtectedRoute tabId="benefits-scan" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsScan />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/union/cardchecks">
         <ProtectedRoute tabId="cardchecks" entityType="worker">
@@ -1148,14 +1031,6 @@ function Router() {
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
             <Reports activeCategory="BTU" />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/reports/trust">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <Reports activeCategory="Trust" />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1812,58 +1687,10 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/trust-benefits/add">
-        <ProtectedRoute permission="staff">
-          <AuthenticatedLayout>
-            <TrustBenefitsAdd />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-benefits/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="trust_benefit">
-          <AuthenticatedLayout>
-            <TrustBenefitEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-benefits/:id">
-        <ProtectedRoute tabId="details" entityType="trust_benefit">
-          <AuthenticatedLayout>
-            <TrustBenefitView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-benefits">
-        <ProtectedRoute permission="staff">
-          <AuthenticatedLayout>
-            <TrustBenefits />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/policies/:id/edit">
         <ProtectedRoute tabId="edit" entityType="policy">
           <AuthenticatedLayout>
             <PolicyEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/policies/:id/benefits">
-        <ProtectedRoute tabId="benefits" entityType="policy">
-          <AuthenticatedLayout>
-            <PolicyBenefits />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/policies/:id/eligibility">
-        <ProtectedRoute tabId="eligibility" entityType="policy">
-          <AuthenticatedLayout>
-            <PolicyEligibility />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1896,142 +1723,6 @@ function Router() {
         <ProtectedRoute permission="staff" component="cardcheck">
           <AuthenticatedLayout>
             <CardcheckDefinitionViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/logs">
-        <ProtectedRoute tabId="logs" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderLogsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/notes">
-        <ProtectedRoute tabId="notes" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderNotesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/files">
-        <ProtectedRoute tabId="files" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderFilesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/user">
-        <ProtectedRoute policy="trust.provider.manage" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactUser />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/providers">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactProviders />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/addresses">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactAddresses />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/phone-numbers">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactPhoneNumbers />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/email">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactEmail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/name">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactName />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/edit">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/history">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactCommHistory />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-sms">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendSms />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-email">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendEmail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-postal">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendPostal />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-inapp">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendInApp />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/contacts">
-        <ProtectedRoute tabId="contacts" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderContactsPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -2104,30 +1795,6 @@ function Router() {
         <ProtectedRoute policy="bulk.edit">
           <AuthenticatedLayout>
             <BulkMessageDetailsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id">
-        <ProtectedRoute tabId="view" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/providers">
-        <ProtectedRoute permission="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProvidersPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -2224,16 +1891,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/admin/users/roles/providers">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <UserRolesLayout activeTab="provider-users">
-              <RolesPage view="providers" />
-            </UserRolesLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/admin/users/permissions">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
@@ -2255,16 +1912,6 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <RolesPage view="employers" />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/trust/providers/user-settings">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <RolesPage view="providers" />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
@@ -3554,21 +3201,6 @@ function Router() {
       </Route>
 
 
-      <Route path="/admin/wmb-scan-queue">
-        <ProtectedRoute permission="admin" component="trust.benefits.scan">
-          <AuthenticatedLayout>
-            <WmbScanQueue />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/admin/wmb-scan/:id">
-        <ProtectedRoute permission="admin" component="trust.benefits.scan">
-          <AuthenticatedLayout>
-            <WmbScanDetail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/cron-jobs/:name/view">
         <ProtectedRoute permission="admin">

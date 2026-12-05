@@ -58,13 +58,16 @@ BEGIN
   -- Component enable and boot can both install missing optional triggers.
   -- Serialize the check/create pair, without holding a session lock.
   PERFORM pg_advisory_xact_lock(1919191919);
-  FOREACH table_name IN ARRAY ARRAY[
-    'variables', 'plugin_configs', 'plugin_configs_charge',
-    'plugin_configs_dashboard', 'plugin_configs_quicksearch',
-    'plugin_configs_wc_vendors', 'plugin_configs_event_notifier',
-    'plugin_configs_cron', 'plugin_configs_flood', 'plugin_configs_dispatch',
-    'plugin_configs_benefit_eligibility', 'plugin_configs_trust_provider_edi'
-  ] LOOP
+  -- Subsidiaries follow the framework's table prefix, including retained
+  -- tables whose optional source is absent. No feature vocabulary is needed.
+  FOR table_name IN
+    SELECT c.relname::text FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+      AND (c.relname IN ('variables', 'plugin_configs')
+        OR starts_with(c.relname::text, 'plugin_configs_'))
+    ORDER BY c.relname
+  LOOP
     -- Optional component tables may not exist yet. Component schema creation
     -- calls this function before returning to its configuration backfill.
     IF to_regclass(table_name) IS NOT NULL AND NOT EXISTS (

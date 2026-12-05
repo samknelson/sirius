@@ -1,11 +1,11 @@
-import { EligibilityPlugin } from "../../../../../../../server/plugins/trust/eligibility/base";
+import { EligibilityPlugin } from "../../../../../../trust.benefits/server/plugins/trust/eligibility/base";
 import {
   EligibilityContext,
   EligibilityResult,
   EligibilityPluginMetadata,
   BaseEligibilityConfig,
-} from "../../../../../../../server/plugins/trust/eligibility/types";
-import { registerEligibilityPlugin } from "../../../../../../../server/plugins/trust/eligibility/registry";
+} from "../../../../../../trust.benefits/server/plugins/trust/eligibility/types";
+import { registerEligibilityPlugin } from "../../../../../../trust.benefits/server/plugins/trust/eligibility/registry";
 import { storage } from "../../../../../../../server/storage/database";
 import {
   lastDayOfMonthYmd,

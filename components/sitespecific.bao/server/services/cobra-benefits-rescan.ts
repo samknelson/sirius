@@ -1,5 +1,5 @@
 import { eventBus } from "../../../../server/services/event-bus";
-import { coverageWindowMonths, enqueueWorkerMonths } from "../../../../server/services/wmb-auto-rescan";
+import { coverageWindowMonths, enqueueWorkerMonths } from "../../../trust.benefits.scan/server/services/wmb-auto-rescan";
 import { isCacheInitialized, isComponentEnabledSync } from "../../../../server/services/component/cache";
 import { BaoEvent } from "../events";
 

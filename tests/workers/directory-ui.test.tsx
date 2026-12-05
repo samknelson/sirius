@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WorkersTable } from "../../client/src/components/workers/workers-table";
 
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ hasPermission: () => true }),
+  useAuth: () => ({ hasPermission: () => true, hasComponent: () => false }),
 }));
 vi.mock("@/contexts/TerminologyContext", () => ({
   useTerminology: () => ({ term: (value: string) => value }),
@@ -89,7 +89,7 @@ describe("worker directory filter controls", () => {
   it("defaults a first employer to current and clears dependent mode/status when the last employer is removed", async () => {
     let draft: WorkerFilters = {
       employerId: "all", employerIds: [], employerTypeId: "all", bargainingUnitId: "all",
-      bargainingUnitIds: [], benefitId: "all", benefitIds: [], contactStatus: "all",
+      bargainingUnitIds: [], contactStatus: "all",
       jobTitle: "", memberStatusId: "all", employmentStatusIds: [], workStatusIds: [],
       representativeIds: [], workStatusActive: "all",
     };
@@ -100,12 +100,12 @@ describe("worker directory filter controls", () => {
         <ContextualWorkerFilters
           filters={filters} appliedFilters={filters} onChange={setFilters}
           employers={[{ id: "employer-a", name: "Cedar Works", isActive: true, typeId: null } as any]}
-          employerTypes={[]} bargainingUnits={[]} benefits={[]} memberStatuses={[]}
+          employerTypes={[]} bargainingUnits={[]} memberStatuses={[]}
           employmentStatuses={[{ id: "leave", name: "Leave", employed: true }]}
           workStatuses={[]} industries={[]} politicalOfficials={[]} fieldReps={[]}
           bargainingUnitsEnabled={false} cardcheckEnabled={false} stewardEnabled={false}
-          stewardLabel="Shop Steward" btuEnabled={false} benefitsEnabled={false}
-          politicalEnabled={false} enableBenefitRoleFilters={false}
+          stewardLabel="Shop Steward" btuEnabled={false}
+          politicalEnabled={false} extendedFilters={false}
           fieldRepsLoading={false} fieldRepsError={false} onRetryFieldReps={() => {}}
           contactQuery="" appliedContact="" appliedNameId="" onContactChange={() => {}}
           onApply={() => {}} onRemoveApplied={() => {}} onClear={() => {}}
@@ -128,7 +128,7 @@ describe("worker directory filter controls", () => {
   it("keeps filter state on collapse, gates optional sections, and labels applied mode independently of draft", async () => {
     let draft: WorkerFilters = {
       employerId: "all", employerIds: ["employer-a"], employerTypeId: "all", bargainingUnitId: "all",
-      bargainingUnitIds: [], benefitId: "all", benefitIds: [], contactStatus: "all",
+      bargainingUnitIds: [], contactStatus: "all",
       jobTitle: "", memberStatusId: "all", employmentStatusIds: [], workStatusIds: [],
       representativeIds: [], workStatusActive: "all", employmentMode: "current",
     };
@@ -142,11 +142,11 @@ describe("worker directory filter controls", () => {
         <ContextualWorkerFilters
           filters={filters} appliedFilters={appliedFilters} onChange={setFilters}
           employers={[{ id: "employer-a", name: "Cedar Works", isActive: true, typeId: null } as any]}
-          employerTypes={[]} bargainingUnits={[]} benefits={[]} memberStatuses={[]}
+          employerTypes={[]} bargainingUnits={[]} memberStatuses={[]}
           employmentStatuses={[]} workStatuses={[]} industries={[]} politicalOfficials={[]}
           fieldReps={[]} bargainingUnitsEnabled={false} cardcheckEnabled={false}
           stewardEnabled={false} stewardLabel="Shop Steward" btuEnabled={false}
-          benefitsEnabled={false} politicalEnabled={false} enableBenefitRoleFilters={false}
+          politicalEnabled={false} extendedFilters={false}
           fieldRepsLoading={false} fieldRepsError={false} onRetryFieldReps={() => {}}
           contactQuery="" appliedContact="" appliedNameId="" onContactChange={() => {}}
           onApply={() => setAppliedFilters(filters)} onRemoveApplied={() => {}} onClear={() => {}}
@@ -177,7 +177,7 @@ describe("worker directory filter controls", () => {
       const [loading, setLoading] = useState(false);
       const filters: WorkerFilters = {
         employerId: "all", employerIds: [], employerTypeId: "all", bargainingUnitId: "all",
-        bargainingUnitIds: [], benefitId: "all", benefitIds: [], contactStatus: "all",
+        bargainingUnitIds: [], contactStatus: "all",
         jobTitle: "", memberStatusId: "all", employmentStatusIds: [], workStatusIds: [],
         representativeIds: [], workStatusActive: "all",
       };
@@ -185,11 +185,11 @@ describe("worker directory filter controls", () => {
       return (
         <ContextualWorkerFilters
           filters={filters} appliedFilters={filters} onChange={() => {}}
-          employers={[]} employerTypes={[]} bargainingUnits={[]} benefits={[]} memberStatuses={[]}
+          employers={[]} employerTypes={[]} bargainingUnits={[]} memberStatuses={[]}
           employmentStatuses={[]} workStatuses={[]} industries={[]} politicalOfficials={[]}
           fieldReps={[]} bargainingUnitsEnabled={false} cardcheckEnabled={false}
           stewardEnabled={false} stewardLabel="Shop Steward" btuEnabled={false}
-          benefitsEnabled={false} politicalEnabled={false} enableBenefitRoleFilters={false}
+          politicalEnabled={false} extendedFilters={false}
           fieldRepsLoading={false} fieldRepsError={false} onRetryFieldReps={() => {}}
           contactQuery="" appliedContact="" appliedNameId="" onContactChange={() => {}}
           openSections={openSections} onOpenSectionsChange={setOpenSections}

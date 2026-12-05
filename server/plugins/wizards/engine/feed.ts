@@ -135,12 +135,6 @@ export interface FeedConfig {
   };
 }
 
-export interface BenefitFieldConfig {
-  fieldId: string; // The field ID from the column mapping (e.g., 'benefit_1')
-  benefitId: string; // The trust benefit ID to create WMB records for
-  benefitName?: string; // Display name of the benefit (for UI)
-}
-
 export interface FeedData {
   recordCount?: number;
   generatedAt?: Date;
@@ -152,7 +146,6 @@ export interface FeedData {
   mode?: 'create' | 'update'; // Whether this feed creates new records or updates existing ones
   validationResults?: ValidationResults;
   processResults?: ProcessResults;
-  benefitConfig?: BenefitFieldConfig[]; // Configuration for benefit eligibility fields
 }
 
 export interface ValidationError {
@@ -193,12 +186,6 @@ export interface RowResult {
   message: string;
 }
 
-export interface BenefitSummary {
-  benefitId: string;
-  benefitName: string;
-  count: number;
-}
-
 export interface ChargesSummary {
   count: number;
   totalAmount: string;
@@ -214,7 +201,6 @@ export interface ProcessResults {
   rowResults: RowResult[]; // Detailed results for each row
   resultsFileId?: string; // ID of the generated results CSV file
   completedAt?: Date;
-  benefitsSummary?: BenefitSummary[]; // Summary of benefits created by type
   chargesSummary?: ChargesSummary; // Summary of charges generated
   inactivityScan?: {
     ran: boolean;
@@ -230,7 +216,8 @@ export interface ProcessResults {
 export interface FeedField {
   id: string;
   name: string;
-  type: 'string' | 'number' | 'date' | 'benefit';
+  /** CSV primitive or a semantic type declared and validated by the subclass. */
+  type: string;
   required: boolean; // Required in all cases
   requiredForCreate?: boolean; // Required only when creating new records
   requiredForUpdate?: boolean; // Required only when updating existing records
@@ -240,7 +227,6 @@ export interface FeedField {
   maxLength?: number;
   pattern?: string;
   displayOrder?: number;
-  isBenefitEligibility?: boolean; // Whether this field indicates benefit eligibility
 }
 
 function assertRealCalendarDate(
@@ -261,7 +247,16 @@ function assertRealCalendarDate(
 
 const ADDRESS_FIELD_IDS = new Set(['addressLine1', 'addressLine2', 'city', 'state', 'postalCode']);
 
+export interface FeedProcessingExtension {
+  processWorker(workerId: string, row: Record<string, any>, wizard: unknown): Promise<string[]>;
+  finish(): Promise<Partial<ProcessResults>>;
+}
+
 export abstract class FeedWizard extends BaseWizard {
+  /** Each processing run gets isolated subclass state; never mutate the singleton. */
+  protected createProcessingExtension(_processRun?: ManagedProcessRun): FeedProcessingExtension {
+    return { processWorker: async () => [], finish: async () => ({}) };
+  }
   isFeed: boolean = true;
   /** Optional observation of an actually created worker, before later row work. */
   protected async workerCreated(_workerId: string): Promise<void> {}
@@ -767,8 +762,7 @@ export abstract class FeedWizard extends BaseWizard {
     const allErrors: ProcessError[] = [];
     const rowResults: RowResult[] = [];
     
-    // Track all created benefits for summary aggregation
-    const allCreatedBenefits: Array<{ benefitId: string; benefitName: string; wmbId: string }> = [];
+    const extension = this.createProcessingExtension(processRun);
 
     for (let i = 0; i < totalRows; i += batchSize) {
       const batch = mappedRows.slice(i, Math.min(i + batchSize, totalRows));
@@ -819,9 +813,6 @@ export abstract class FeedWizard extends BaseWizard {
             let hoursError: string | undefined;
             let contactInfoProcessed = true;
             let contactInfoError: string | undefined;
-            let benefitsCreated = 0;
-            let benefitsSkipped = 0;
-            let benefitsErrors: string[] = [];
 
             // Process worker hours if this wizard type supports it
             if (typeof (this as any).processWorkerHours === 'function') {
@@ -843,21 +834,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker benefits if this wizard type supports it
-            if (typeof (this as any).processWorkerBenefits === 'function') {
-              try {
-                const benefitResult = await (this as any).processWorkerBenefits(existingWorker.id, row, wizard);
-                benefitsCreated = benefitResult.created || 0;
-                benefitsSkipped = benefitResult.skipped || 0;
-                benefitsErrors = benefitResult.errors || [];
-                // Collect created benefits for summary
-                if (benefitResult.createdBenefits) {
-                  allCreatedBenefits.push(...benefitResult.createdBenefits);
-                }
-              } catch (err: any) {
-                benefitsErrors.push(err.message || 'Benefits processing failed');
-              }
-            }
+            const extensionIssues = await extension.processWorker(existingWorker.id, row, wizard);
 
             // Process worker payments if this wizard type supports it.
             let paymentsError: string | undefined;
@@ -873,7 +850,7 @@ export abstract class FeedWizard extends BaseWizard {
             const processingIssues: string[] = [];
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
-            if (benefitsErrors.length > 0) processingIssues.push(`benefits: ${benefitsErrors.join(', ')}`);
+            processingIssues.push(...extensionIssues);
             if (paymentsError) processingIssues.push(`payments: ${paymentsError}`);
             
             rowResults.push({
@@ -950,9 +927,6 @@ export abstract class FeedWizard extends BaseWizard {
             let hoursError: string | undefined;
             let contactInfoProcessed = true;
             let contactInfoError: string | undefined;
-            let benefitsCreated = 0;
-            let benefitsSkipped = 0;
-            let benefitsErrors: string[] = [];
 
             // Process worker hours if this wizard type supports it
             if (typeof (this as any).processWorkerHours === 'function') {
@@ -974,21 +948,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker benefits if this wizard type supports it
-            if (typeof (this as any).processWorkerBenefits === 'function') {
-              try {
-                const benefitResult = await (this as any).processWorkerBenefits(workerId, row, wizard);
-                benefitsCreated = benefitResult.created || 0;
-                benefitsSkipped = benefitResult.skipped || 0;
-                benefitsErrors = benefitResult.errors || [];
-                // Collect created benefits for summary
-                if (benefitResult.createdBenefits) {
-                  allCreatedBenefits.push(...benefitResult.createdBenefits);
-                }
-              } catch (err: any) {
-                benefitsErrors.push(err.message || 'Benefits processing failed');
-              }
-            }
+            const extensionIssues = await extension.processWorker(workerId, row, wizard);
 
             // Process worker payments if this wizard type supports it.
             let paymentsError: string | undefined;
@@ -1012,7 +972,7 @@ export abstract class FeedWizard extends BaseWizard {
             if (creationWarning) processingIssues.push(creationWarning);
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
-            if (benefitsErrors.length > 0) processingIssues.push(`benefits: ${benefitsErrors.join(', ')}`);
+            processingIssues.push(...extensionIssues);
             if (paymentsError) processingIssues.push(`payments: ${paymentsError}`);
             
             rowResults.push({
@@ -1089,51 +1049,8 @@ export abstract class FeedWizard extends BaseWizard {
       // Continue without results file - don't fail the whole process
     }
 
-    // Aggregate benefits by type
-    const benefitsSummary: BenefitSummary[] = [];
-    const benefitCounts = new Map<string, { benefitId: string; benefitName: string; count: number }>();
-    for (const benefit of allCreatedBenefits) {
-      const existing = benefitCounts.get(benefit.benefitId);
-      if (existing) {
-        existing.count++;
-      } else {
-        benefitCounts.set(benefit.benefitId, {
-          benefitId: benefit.benefitId,
-          benefitName: benefit.benefitName,
-          count: 1
-        });
-      }
-    }
-    benefitsSummary.push(...Array.from(benefitCounts.values()));
-
-    // Query ledger for charges created from the WMBs
-    let chargesSummary: ChargesSummary | undefined;
-    if (allCreatedBenefits.length > 0) {
-      try {
-        const wmbIds = allCreatedBenefits.map(b => b.wmbId);
-        // Fetch ledger entries for each WMB
-        const allLedgerEntries: Array<{ amount: string | null }> = [];
-        for (const wmbId of wmbIds) {
-          const entries = await storage.ledger.entries.getByReference('wmb', wmbId);
-          allLedgerEntries.push(...entries);
-        }
-        // Always set chargesSummary when benefits are created, even if no ledger entries
-        const totalAmount = allLedgerEntries.reduce((sum: number, entry: { amount: string | null }) => {
-          return sum + parseFloat(entry.amount || '0');
-        }, 0);
-        chargesSummary = {
-          count: allLedgerEntries.length,
-          totalAmount: totalAmount.toFixed(2)
-        };
-      } catch (err) {
-        if (processRun) throw new Error("Process charge summary failed");
-        console.error('Failed to query ledger entries for charges summary:', err);
-        // Set zero charges on error so UI doesn't break
-        chargesSummary = { count: 0, totalAmount: '0.00' };
-      }
-    }
-
     const results: ProcessResults = {
+      ...await extension.finish(),
       totalRows,
       createdCount,
       updatedCount,
@@ -1143,8 +1060,6 @@ export abstract class FeedWizard extends BaseWizard {
       rowResults,
       resultsFileId,
       completedAt: new Date(),
-      benefitsSummary: benefitsSummary.length > 0 ? benefitsSummary : undefined,
-      chargesSummary
     };
 
     // Save processing results to wizard data

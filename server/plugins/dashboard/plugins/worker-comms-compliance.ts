@@ -2,7 +2,7 @@ import { registerDashboardPlugin } from "../registry";
 import type { DashboardPlugin } from "../types";
 import { WORKER_COMMS_COMPONENT } from "@shared/worker-comms-compliance";
 import { listWorkerCommsDefinitions, validateWorkerCommsReferences } from "../../../services/worker-comms-compliance";
-import { currentBenefitMonth } from "../../../storage/worker-comms-compliance";
+import { currentReferenceMonth, prepareWorkerCommsPopulation } from "../../../services/worker-comms-extensions";
 import { logger } from "../../../logger";
 
 export const workerCommsCompliancePlugin: DashboardPlugin = {
@@ -15,19 +15,20 @@ export const workerCommsCompliancePlugin: DashboardPlugin = {
     const definitions = await listWorkerCommsDefinitions(ctx.storage);
     const options = definitions.length ? await ctx.storage.workerCommsCompliance.options() : null;
     const results = [];
-    const referenceMonth = currentBenefitMonth();
+    const referenceMonth = currentReferenceMonth();
     // Sequential bounded queries avoid a large saved-definition list exhausting the pool.
     for (const definition of definitions) {
       try {
         await validateWorkerCommsReferences(ctx.storage, definition, options!);
         const report = await ctx.storage.workerCommsCompliance.report(definition, "all", 1, 1, referenceMonth);
-        results.push({ definition, tagName: options?.tags.find(tag => tag.id === definition.commTagId)?.name ?? "Unavailable tag", counts: report.counts, benefitPeriod: report.benefitPeriod });
+        results.push({ ...prepareWorkerCommsPopulation(definition.population, referenceMonth).reportExtensions,
+          definition, tagName: options?.tags.find(tag => tag.id === definition.commTagId)?.name ?? "Unavailable tag", counts: report.counts });
       } catch (error) {
         logger.warn("Unable to compute worker communication definition", { service: "worker-comms-compliance", definitionId: definition.id, error });
         results.push({ definition, tagName: options?.tags.find(tag => tag.id === definition.commTagId)?.name ?? "Unavailable tag", counts: null, error: "This definition could not be evaluated. Open the report to review its criteria." });
       }
     }
-    return { definitions: results, benefitMonth: referenceMonth };
+    return { definitions: results, benefitMonth: referenceMonth, referenceMonth };
   },
   client: {
     component: "worker-comms-compliance:WorkerCommsCompliance",

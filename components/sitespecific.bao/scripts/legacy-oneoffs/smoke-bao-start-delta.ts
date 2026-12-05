@@ -5,7 +5,7 @@
  */
 import { storage } from "../../../../server/storage/database";
 import { BaoStartDeltaPlugin } from "../../server/plugins/trust/eligibility/plugins/sitespecific-bao-start-delta";
-import type { EligibilityContext } from "../../../../server/plugins/trust/eligibility/types";
+import type { EligibilityContext } from "../../../trust.benefits/server/plugins/trust/eligibility/types";
 
 const DELTA_BENEFIT = "benefit-delta";
 const LIBERTY_BENEFIT = "benefit-liberty";

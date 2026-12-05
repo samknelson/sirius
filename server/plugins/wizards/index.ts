@@ -23,15 +23,12 @@ import "./plugins/report-workers-duplicate-ssn";
 import "./plugins/report-employer-users";
 import "./plugins/report-ledger-integrity";
 import "./plugins/report-btu-workers-invalid-cardcheck";
-import "./plugins/report-elections-only-one-violations";
 import "./plugins/btu-worker-import";
 import "./plugins/btu-dues-allocation";
 import "./plugins/btu-cardcheck-import";
 import "./plugins/btu-cardcheck-sig-import";
 import "./plugins/btu-cardcheck-scrape-import";
 import "./plugins/employer-onboarding";
-import "./plugins/benefit-election-enrollment";
-import "./plugins/life-event-enrollment";
 
 let kindRegistered = false;
 

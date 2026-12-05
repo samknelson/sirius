@@ -13,14 +13,8 @@ import type {
   WorkerExportBatch,
 } from "../../storage/workers";
 import { buildContentDisposition } from "../../utils/content-disposition";
-import {
-  isCacheInitialized,
-  isComponentEnabledSync,
-} from "../../services/component/cache";
-import {
-  normalizeWorkerBenefitRoleFilters,
-  WorkerBenefitRoleFilterError,
-} from "@shared/worker-benefit-role-filters";
+import { normalizeWorkerFilterExtensions } from "../../storage/workers/query-extensions";
+import { getWorkerExportPlan, type WorkerExportColumn } from "./export-extensions";
 import { parseWorkerSsnFilter, WorkerSsnFilterError } from "./ssn-filter";
 import { normalizeWorkerDirectoryFilters, WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
 
@@ -78,7 +72,7 @@ function workerToCsvRow(
   workerIdMap: Map<string, Map<string, string>>,
   employerNameMap: Map<string, string>,
   memberStatusNameMap: Map<string, string>,
-  includeBenefits: boolean,
+  extensions: readonly WorkerExportColumn[],
   includeSsn: boolean,
 ): Record<string, string> {
   const row: Record<string, string> = {
@@ -116,19 +110,14 @@ function workerToCsvRow(
   row.Email = worker.contact_email || "";
   row["Phone Number"] = worker.phone_number || "";
 
-  if (includeBenefits) {
-    row["Current Benefits"] = (worker.benefits || [])
-      .filter((benefit: any) => benefit && benefit.name)
-      .map((benefit: any) => benefit.name)
-      .join("; ");
-  }
+  for (const extension of extensions) row[extension.header] = extension.format(worker);
 
   return row;
 }
 
 function buildColumns(
   showOnListsTypes: ShowOnListsIdType[],
-  includeBenefits: boolean,
+  extensions: readonly WorkerExportColumn[],
   includeSsn: boolean,
 ): string[] {
   return [
@@ -149,7 +138,7 @@ function buildColumns(
     "Country",
     "Email",
     "Phone Number",
-    ...(includeBenefits ? ["Current Benefits"] : []),
+    ...extensions.map(extension => extension.header),
   ];
 }
 
@@ -255,11 +244,6 @@ export function registerWorkerExportRoute(
           query.bargainingUnitId !== "all"
             ? query.bargainingUnitId
             : undefined;
-        const benefitId =
-          typeof query.benefitId === "string" &&
-          query.benefitId !== "all"
-            ? query.benefitId
-            : undefined;
         const hasMultipleEmployers = query.hasMultipleEmployers === "true" || query.hasMultipleEmployers === true;
         const validContactStatuses = [
           "all",
@@ -294,13 +278,10 @@ export function registerWorkerExportRoute(
           query.representativeId !== "all"
             ? query.representativeId
             : undefined;
-        const includeBenefits = query.includeBenefits === "true" || query.includeBenefits === true;
         // Validate before reading export metadata or sending CSV headers. An
         // invalid filter is a client error, not a failed or partial export.
-        const roleFilters = normalizeWorkerBenefitRoleFilters(
-          query,
-          isCacheInitialized() && isComponentEnabledSync("trust.benefits"),
-        );
+        const roleFilters = normalizeWorkerFilterExtensions(query);
+        const exportPlan = getWorkerExportPlan(query);
 
         // These labels define the CSV shape and are read once. Per-worker
         // enrichment is intentionally done below for only the current batch.
@@ -314,7 +295,8 @@ export function registerWorkerExportRoute(
         const memberStatusNameMap = new Map<string, string>(
           memberStatusOptions.map((option) => [option.id, option.name]),
         );
-        const columns = buildColumns(showOnListsTypes, includeBenefits, !ssnFilter);
+        const columns = buildColumns(showOnListsTypes, exportPlan.columns, !ssnFilter);
+        if (new Set(columns).size !== columns.length) throw new Error("Duplicate worker export column");
 
         const filename = `workers_export_${new Date()
           .toISOString()
@@ -341,6 +323,7 @@ export function registerWorkerExportRoute(
           const batch: WorkerExportBatch = await withExportTimeout(
             dependencies.workers.getWorkersForExportBatch(
             {
+              ...exportPlan.workerQuery,
               ssnFilter,
               nameIdSearch,
               contactSearch,
@@ -350,12 +333,10 @@ export function registerWorkerExportRoute(
               employerTypeId,
               bargainingUnitId,
               hasMultipleEmployers,
-              benefitId,
               contactStatus,
               jobTitle,
               memberStatusId,
               representativeId,
-              includeBenefits,
               ...directoryFilters,
               ...roleFilters,
             },
@@ -415,7 +396,7 @@ export function registerWorkerExportRoute(
               workerIdMap,
               employerNameMap,
               memberStatusNameMap,
-              includeBenefits,
+              exportPlan.columns,
               !ssnFilter,
             ),
           );
@@ -464,7 +445,7 @@ export function registerWorkerExportRoute(
           }
         }
       } catch (error) {
-        if (error instanceof WorkerBenefitRoleFilterError || error instanceof WorkerSsnFilterError || error instanceof WorkerDirectoryFilterError) {
+        if (error instanceof WorkerSsnFilterError || error instanceof WorkerDirectoryFilterError) {
           return res.status(400).json({ message: error.message });
         }
         // SQL errors may carry prepared-statement parameters, including a

@@ -1,4 +1,4 @@
-import { wizardComponentRegistry as sharedComponents } from "../../../../tests/wizards/enrollment-browser-registry";
+import { wizardComponentRegistry as sharedComponents } from "../../../trust.benefits/tests/wizards/enrollment-browser-registry";
 import { CobraCoveredPeopleStep } from "../../client/src/plugins/wizards/bao_cobra_enrollment/CobraCoveredPeopleStep";
 import { CobraReviewPostStep } from "../../client/src/plugins/wizards/bao_cobra_enrollment/CobraReviewPostStep";
 

@@ -3,7 +3,6 @@ import { logger } from "../logger";
 
 import type {
   DispatchJob,
-  EnrollmentType,
   WorkerDispatchStatus,
 } from "@shared/schema";
 
@@ -69,7 +68,6 @@ export enum EventType {
   HOURS_SAVED = "hours.saved",
   PAYMENT_SAVED = "payment.saved",
   COMM_STATUS_CALLBACK_APPLIED = "comm.status.callback.applied",
-  WMB_SAVED = "wmb.saved",
   PARTICIPANT_SAVED = "participant.saved",
   DISPATCH_STATUS_SAVED = "dispatch.status.saved",
   DISPATCH_SAVED = "dispatch.saved",
@@ -79,16 +77,12 @@ export enum EventType {
   WORKER_WS_CHANGED = "worker.ws.changed",
   WORKER_WSH_SAVED = "worker.wsh.saved",
   WORKER_MSH_SAVED = "worker.msh.saved",
-  TRUST_ELECTION_SAVED = "trust.election.saved",
-  TRUST_EXEMPTION_SAVED = "trust.exemption.saved",
   WORKER_RELATION_SAVED = "worker.relation.saved",
   CONTACT_ELIGIBILITY_SAVED = "contact.eligibility.saved",
   CARDCHECK_SAVED = "cardcheck.saved",
   LEDGER_ENTRY_SAVED = "ledger.entry.saved",
   WORKER_EMPLOYMENT_SAVED = "worker.employment.saved",
   EMPLOYER_INDUSTRY_SAVED = "employer.industry.saved",
-  TRUST_WMB_SCAN_COMPLETED = "trust.wmb.scan.completed",
-  TRUST_WMB_SCAN_WORKER_COMPLETED = "trust.wmb.scan.worker.completed",
   // Wall-clock heartbeats from the tick emitter cron; see CronTickPayload.
   // One type per period so the bus routes a tick only to the handlers that
   // asked for that period, rather than waking every subscriber every time.
@@ -104,7 +98,6 @@ export enum EventType {
   // that can carry notes or file attachments; see the payloads below.
   WORKER_DELETE_AFTER = "worker.delete.after",
   EMPLOYER_DELETE_AFTER = "employer.delete.after",
-  TRUST_PROVIDER_DELETE_AFTER = "trust.provider.delete.after",
   LEDGER_PAYMENT_DELETE_AFTER = "ledger.payment.delete.after",
   LEDGER_PAYMENT_BATCH_DELETE_AFTER = "ledger.payment-batch.delete.after",
   CRON = "cron",
@@ -197,22 +190,6 @@ export interface PaymentSavedPayload {
    * the synchronous executor path.
    */
   details?: Record<string, unknown> | null;
-}
-
-export interface WmbSavedPayload {
-  wmbId: string;
-  workerId: string;
-  employerId: string;
-  benefitId: string;
-  year: number;
-  month: number;
-  /**
-   * Which worker_relations row sourced the WMB (NULL/absent = the worker's
-   * own subscriber row; set = dependent coverage). Lets charge plugins
-   * retarget dependent-row saves to the subscriber's charge.
-   */
-  sourceRelationId?: string | null;
-  isDeleted?: boolean;
 }
 
 export interface ParticipantSavedPayload {
@@ -316,30 +293,6 @@ export interface WorkerMshSavedPayload {
   effectiveYmd?: string | null;
 }
 
-export interface TrustElectionSavedPayload {
-  electionId: string;
-  workerId: string;
-  /**
-   * Which enrollment stream this election belongs to. May be null for legacy
-   * or manually-created elections that carry no type; per-type notifiers skip
-   * those via `shouldDispatch`.
-   */
-  enrollmentType: EnrollmentType | null;
-  /** Effective period of the election (YYYY-MM-DD); endYmd null = open-ended. */
-  startYmd: string;
-  endYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
-export interface TrustExemptionSavedPayload {
-  exemptionId: string;
-  workerId: string;
-  benefitId: string;
-  startYmd: string;
-  endYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
 /**
  * Emitted after a worker relationship (subscriber → dependent) create,
  * update, or delete commits. When an update moves the date range, storage
@@ -440,45 +393,6 @@ export interface EmployerIndustrySavedPayload {
 
 
 /**
- * Per-worker scan-result event, emitted after one worker's WMB scan queue job
- * result is recorded (successfully). Carries the per-benefit actions
- * (including per-plugin eligibility results) so listeners — e.g. the
- * trust-wmb-terminate denorm plugin — can react without re-reading the queue.
- */
-export interface TrustWmbScanWorkerCompletedPayload {
-  queueId: string;
-  workerId: string;
-  month: number;
-  year: number;
-  actions: Array<{
-    benefitId: string;
-    benefitName: string;
-    scanType: string;
-    eligible: boolean;
-    action: string;
-    executed?: boolean;
-    pluginResults: Array<{
-      pluginKey: string;
-      eligible: boolean;
-      reason?: string;
-      warning?: string;
-    }>;
-  }>;
-}
-
-export interface TrustWmbScanCompletedPayload {
-  statusId: string;
-  month: number;
-  year: number;
-  totalProcessed: number;
-  successCount: number;
-  failedCount: number;
-  benefitsStarted: number;
-  benefitsContinued: number;
-  benefitsTerminated: number;
-}
-
-/**
  * The heartbeat periods the tick emitter can emit, finest first.
  *
  * Declared here rather than beside the emitter because the payload type needs
@@ -557,10 +471,6 @@ export interface EmployerDeleteAfterPayload {
   employerId: string;
 }
 
-export interface TrustProviderDeleteAfterPayload {
-  trustProviderId: string;
-}
-
 export interface LedgerPaymentDeleteAfterPayload {
   paymentId: string;
 }
@@ -633,7 +543,6 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.HOURS_SAVED]: HoursSavedPayload;
   [EventType.PAYMENT_SAVED]: PaymentSavedPayload;
   [EventType.COMM_STATUS_CALLBACK_APPLIED]: CommStatusCallbackAppliedPayload;
-  [EventType.WMB_SAVED]: WmbSavedPayload;
   [EventType.PARTICIPANT_SAVED]: ParticipantSavedPayload;
   [EventType.DISPATCH_STATUS_SAVED]: DispatchStatusSavedPayload;
   [EventType.DISPATCH_SAVED]: DispatchSavedPayload;
@@ -643,16 +552,12 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.WORKER_WS_CHANGED]: WorkerWsChangedPayload;
   [EventType.WORKER_WSH_SAVED]: WorkerWshSavedPayload;
   [EventType.WORKER_MSH_SAVED]: WorkerMshSavedPayload;
-  [EventType.TRUST_ELECTION_SAVED]: TrustElectionSavedPayload;
-  [EventType.TRUST_EXEMPTION_SAVED]: TrustExemptionSavedPayload;
   [EventType.WORKER_RELATION_SAVED]: WorkerRelationSavedPayload;
   [EventType.CONTACT_ELIGIBILITY_SAVED]: ContactEligibilitySavedPayload;
   [EventType.CARDCHECK_SAVED]: CardcheckSavedPayload;
   [EventType.LEDGER_ENTRY_SAVED]: LedgerEntrySavedPayload;
   [EventType.WORKER_EMPLOYMENT_SAVED]: WorkerEmploymentSavedPayload;
   [EventType.EMPLOYER_INDUSTRY_SAVED]: EmployerIndustrySavedPayload;
-  [EventType.TRUST_WMB_SCAN_COMPLETED]: TrustWmbScanCompletedPayload;
-  [EventType.TRUST_WMB_SCAN_WORKER_COMPLETED]: TrustWmbScanWorkerCompletedPayload;
   [EventType.CRON_TICK_10M]: CronTickPayload;
   [EventType.CRON_TICK_1H]: CronTickPayload;
   [EventType.CRON_TICK_2H]: CronTickPayload;
@@ -663,7 +568,6 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.PLUGIN_CONFIG_SAVED]: PluginConfigSavedPayload;
   [EventType.WORKER_DELETE_AFTER]: WorkerDeleteAfterPayload;
   [EventType.EMPLOYER_DELETE_AFTER]: EmployerDeleteAfterPayload;
-  [EventType.TRUST_PROVIDER_DELETE_AFTER]: TrustProviderDeleteAfterPayload;
   [EventType.LEDGER_PAYMENT_DELETE_AFTER]: LedgerPaymentDeleteAfterPayload;
   [EventType.LEDGER_PAYMENT_BATCH_DELETE_AFTER]: LedgerPaymentBatchDeleteAfterPayload;
   [EventType.CRON]: CronPayload;

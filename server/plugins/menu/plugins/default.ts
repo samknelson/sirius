@@ -287,32 +287,9 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
       label: "Trust",
       icon: "Shield",
       testId: "nav-trust",
-      gate: {
-        anyOf: [
-          { allOf: [{ component: "trust.providers" }, { permission: "staff" }] },
-          { allOf: [{ permission: "admin" }, { component: "trust.benefits.scan" }] },
-          { allOf: [{ component: "trust.providers.edi" }, { permission: "admin" }] },
-        ],
-      },
-      children: [
-        {
-          id: "trust-providers",
-          label: "Providers",
-          icon: "Shield",
-          href: "/trust/providers",
-          active: { type: "prefix", value: "/trust/provider" },
-          testId: "menu-trust-providers",
-          gate: { allOf: [{ component: "trust.providers" }, { permission: "staff" }] },
-        },
-        {
-          id: "benefit-scan",
-          label: "Benefit Scan",
-          icon: "ScanLine",
-          href: "/admin/wmb-scan-queue",
-          testId: "menu-benefit-scan",
-          gate: { allOf: [{ permission: "admin" }, { component: "trust.benefits.scan" }] },
-        },
-      ],
+      // Host-owned navigation anchor for independent component contributions.
+      // It carries no feature behavior and empty groups are not offered.
+      children: [],
     },
     {
       id: "events",

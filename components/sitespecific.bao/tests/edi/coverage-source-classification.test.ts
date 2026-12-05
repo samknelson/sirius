@@ -2,8 +2,8 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { alterHooks } from "@shared/alter";
-import { getCoverageSourceClassification } from "@shared/coverage-source-classification";
-import { deriveCoverageSpans } from "../../../../server/services/coverage-spans/derive";
+import { getCoverageSourceClassification } from "../../../trust.benefits/shared/coverage-source-classification";
+import { deriveCoverageSpans } from "../../../trust.benefits/server/services/coverage-spans/derive";
 import { registerCoverageSourceClassification } from "../../server/coverage-source-classification";
 import { isEdiCobra } from "../../../trust.providers.edi/server/plugins/trust/provider-edi/coverage-segments";
 import {

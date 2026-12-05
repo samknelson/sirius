@@ -28,7 +28,7 @@ import {
   resolveHoursImpactHorizon,
   affectedMonthsForHours,
   resetHoursHorizonCache,
-} from "../../../../server/services/wmb-auto-rescan";
+} from "../../../trust.benefits.scan/server/services/wmb-auto-rescan";
 
 const CAP = 11; // MAX_SPAN_MONTHS - 1
 

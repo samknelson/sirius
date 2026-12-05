@@ -25,8 +25,8 @@ vi.mock("../../../../server/services/component/cache", () => ({
   isComponentEnabledSync: vi.fn(() => false),
 }));
 
-import { createWorkerTrustElectionsStorage } from "../../../../server/storage/trust/elections";
-import { createTrustWmbStorage } from "../../../../server/storage/trust/wmb";
+import { createWorkerTrustElectionsStorage } from "../../../trust.elections/server/storage/trust/elections";
+import { createTrustWmbStorage } from "../../../trust.benefits/server/storage/trust/wmb";
 import { createWorkerStorage } from "../../../../server/storage/workers";
 import { createBaoDpRatesStorage } from "../../server/storage/sitespecific/bao/dp-rates";
 

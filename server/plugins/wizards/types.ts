@@ -240,11 +240,19 @@ export interface WizardPlugin extends BasePluginMetadata {
   isReport?: boolean;
   /** Monthly feed wizard: surfaced by the employer monthly uploads dashboard. */
   isMonthly?: boolean;
-  /** Guided worker enrollment; the shared identity and staff-only draft rules apply. */
+  /** Guided enrollment display metadata; access is declared independently below. */
   isEnrollment?: boolean;
+  /** Use saved-record authority at every read/dispatch/list boundary. */
+  strictRecordAccess?: boolean;
+  /** Explicit compatibility policy for old records without a saved entity scope. */
+  legacyUnscopedAccess?: { policy: string; message: string };
+  /** Pure legacy scope proposal; the host checks legacyUnscopedAccess.policy first. */
+  getLegacyCreateScope?: (data: Wizard["data"] | undefined) => string | undefined;
+  /** Refuse generic record updates in favor of the producer's own steps. */
+  recordUpdateRefusal?: string;
   /**
    * Pure, synchronous validation of a persisted record's plugin-owned identity.
-   * Runs after component and shared identity checks, before any role bypass or
+   * Runs after component checks, before any role bypass or
    * read/write access. Return an error to refuse access; undefined continues
    * through the ordinary authorization checks. Must not perform writes.
    */
@@ -296,6 +304,10 @@ export interface WizardPlugin extends BasePluginMetadata {
   managedProcess?: { stepId: string; protocol: string };
   /** Compare the loaded data snapshot when admitting writes and avoid public response caching. */
   optimisticDataWrites?: boolean;
+  /** Scope the framework's own run-lifecycle writes, never arbitrary plugin writes. */
+  scopedRunProgressWrites?: boolean;
+  /** Feed execution progress into the existing bounded, ownership-aware writer. */
+  bufferedRunProgress?: boolean;
   /** Explicit typed listings use the declared plugin policy instead of the admin-only default. */
   listByPluginPolicy?: boolean;
   steps: WizardStepHandler[];

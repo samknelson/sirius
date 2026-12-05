@@ -34,14 +34,6 @@ export interface RequestContext {
    */
   suppressNotifications?: boolean;
   /**
-   * When true, WMB rows being written in this async scope originate from the
-   * benefits scan itself. The WMB auto-rescan listener checks this flag and
-   * skips enqueuing, so a scan's own creates/deletes never feed back into the
-   * scan queue (no self-amplifying loop). Set only via {@link withWmbScanWrites}
-   * around the scan's execution phase.
-   */
-  wmbScanWrite?: boolean;
-  /**
    * A bounded per-worker scan transaction's role-history invalidations. WMB
    * storage adds affected receiver/grantor ids here and the scan flushes them
    * once before that source transaction commits.
@@ -189,16 +181,6 @@ export function withChargePluginsSuppressed<T>(fn: () => Promise<T>): Promise<T>
 }
 
 /**
- * Whether the current async scope is executing benefits-scan writes. Read by
- * the WMB auto-rescan listener to ignore WMB_SAVED events produced by the scan
- * itself. Returns false when there is no ambient context (normal requests,
- * crons), so manual admin edits enqueue normally.
- */
-export function isWmbScanWrite(): boolean {
-  return requestContext.getStore()?.wmbScanWrite === true;
-}
-
-/**
  * Run `fn` in a nested request context that carries a fresh charge-plugin
  * config cache. The charge executor populates the cache on the first lookup
  * for each (pluginId, employerId) pair and reuses it for subsequent rows,
@@ -211,18 +193,6 @@ export function isWmbScanWrite(): boolean {
 export function withChargeConfigCache<T>(fn: () => Promise<T>): Promise<T> {
   const current = requestContext.getStore();
   const next: RequestContext = { ...(current ?? {}), chargeConfigCache: new Map() };
-  return requestContext.run(next, fn);
-}
-
-/**
- * Run `fn` in a nested request context marked as benefits-scan writes. Any
- * WMB_SAVED events emitted inside `fn` are ignored by the WMB auto-rescan
- * listener (loop guard); every other listener (charges, audit) runs normally.
- * The surrounding context is restored automatically on return.
- */
-export function withWmbScanWrites<T>(fn: () => Promise<T>): Promise<T> {
-  const current = requestContext.getStore();
-  const next: RequestContext = { ...(current ?? {}), wmbScanWrite: true };
   return requestContext.run(next, fn);
 }
 

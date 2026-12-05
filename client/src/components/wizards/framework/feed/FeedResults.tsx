@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -348,19 +349,7 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
             </div>
           )}
 
-          {/* Benefits + charges */}
-          {Array.isArray(r.benefitsSummary) && r.benefitsSummary.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-medium">Benefits Created</h3>
-              <div className="flex flex-wrap gap-2">
-                {r.benefitsSummary.map((b: any) => (
-                  <Badge key={b.benefitId} variant="secondary">
-                    {b.benefitName}: {b.count}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
+          <ComponentSlot name="wizard.feed.results.extensions" props={{ results: r }} />
           {r.chargesSummary && (
             <Alert>
               <CheckCircle2 className="h-4 w-4" />

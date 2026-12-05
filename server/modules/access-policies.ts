@@ -179,7 +179,7 @@ export function registerAccessPolicyRoutes(app: Express) {
       }
       
       // For ledger EA entities, look up the EA to get its entity type and ID
-      // Set resolvedEntityId to the underlying entity (employer/worker/provider ID)
+      // Set resolvedEntityId to the underlying entity ID
       // so policy delegation can correctly evaluate entity-level access
       if (entityType === 'ea' && entityId) {
         const ea = await storage.ledger.ea.get(entityId as string);
@@ -284,10 +284,8 @@ export function registerAccessPolicyRoutes(app: Express) {
       const entityPolicyMap: Record<string, string> = {
         worker: 'worker.view',
         employer: 'employer.view',
-        provider: 'trust.provider.mine',
         company: 'staff',
         employer_contact: 'employer.manage',
-        provider_contact: 'trust.provider.mine',
         policy: 'authenticated',
         event: 'authenticated',
         bargaining_unit: 'authenticated',
@@ -297,14 +295,12 @@ export function registerAccessPolicyRoutes(app: Express) {
         dispatch_job_type: 'authenticated',
         ledger_account: 'staff',
         ledger_payment: 'staff',
-        trust_benefit: 'staff',
         worker_hours: 'staff',
         user: 'admin',
         ws_client: 'admin',
         bulk_message: 'bulk.edit',
         ledger_payment_batch: 'staff',
         dispatch_job_group: 'staff',
-        trust_election: 'staff',
         comm: 'comm.view',
         contract: 'staff',
         business_calendar: 'admin',

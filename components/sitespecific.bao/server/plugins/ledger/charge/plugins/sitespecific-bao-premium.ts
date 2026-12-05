@@ -1,9 +1,8 @@
+import { WMB_SAVED_TRIGGER, type WmbSavedContext } from "../../../../../../trust.benefits/server/charge-context";
 import { ChargePlugin } from "../../../../../../../server/plugins/ledger/charge/base";
 import {
-  TriggerType,
   PluginContext,
   PluginExecutionResult,
-  WmbSavedContext,
   LedgerTransaction,
   LedgerNotification,
   LedgerEntryVerification,
@@ -58,7 +57,7 @@ class SitespecificBaoPremiumPlugin extends ChargePlugin {
     name: "BAO Provider Premium",
     description:
       "Charges the trust provider linked to a benefit the effective monthly premium (by coverage tier 1/2/3+) whenever a worker-month-benefit is saved. Statement month = benefit month.",
-    triggers: [TriggerType.WMB_SAVED],
+    triggers: [WMB_SAVED_TRIGGER],
     defaultScope: "global" as const,
     configSchema: {
       type: "object",
@@ -178,7 +177,7 @@ class SitespecificBaoPremiumPlugin extends ChargePlugin {
   }
 
   async execute(context: PluginContext, config: any): Promise<PluginExecutionResult> {
-    if (context.trigger !== TriggerType.WMB_SAVED) {
+    if (context.trigger !== WMB_SAVED_TRIGGER) {
       return {
         success: false,
         transactions: [],

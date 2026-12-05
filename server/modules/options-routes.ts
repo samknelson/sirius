@@ -155,22 +155,6 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
     },
   );
 
-  // Special-case: trust benefits exposed as a remote-options source for
-  // the trust eligibility "linked" plugin's multi-select. Read-only.
-  // Register BEFORE the generic `/api/options/:type` so it matches first.
-  app.get(
-    "/api/options/trust-benefit",
-    requireAccess('authenticated'),
-    async (_req: Request, res: Response) => {
-      try {
-        const benefits = await storage.trustBenefits.getActiveTrustBenefitOptions();
-        res.json(benefits);
-      } catch (error) {
-        res.status(500).json({ message: "Failed to fetch trust benefits" });
-      }
-    },
-  );
-
   // Facilities exposed as a read-only remote-options source. Register
   // BEFORE the generic `/api/options/:type` so it matches first.
   app.get(

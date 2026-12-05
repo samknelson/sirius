@@ -47,6 +47,7 @@ const { state, mockStorage } = vi.hoisted(() => {
     },
     workerRelations: {
       findActiveBetween: vi.fn(),
+      readEvidence: (query: TrustRelationshipQuery) => readFixtureRelationships(query),
     },
   };
 
@@ -54,6 +55,7 @@ const { state, mockStorage } = vi.hoisted(() => {
 });
 
 vi.mock("../../../../server/storage/database", () => ({ storage: mockStorage }));
+vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
 vi.mock("../../../../server/modules/components", () => ({
   getEnabledComponentIds: vi.fn(async () => ["sitespecific.bao"]),
 }));
@@ -62,13 +64,13 @@ import { defaultHydrate, getPluginConfigAdapter } from "../../../../server/plugi
 import {
   evaluateEligibilityRules,
   pluginConfigToEligibilityRule,
-} from "../../../../server/plugins/trust/eligibility/executor";
-import { registerTrustEligibilityKind } from "../../../../server/plugins/trust/eligibility";
+} from "../../../trust.benefits/server/plugins/trust/eligibility/executor";
+import { registerTrustEligibilityKind } from "../../../trust.benefits/server/plugins/trust/eligibility";
 import { BaoEeContributionsPlugin } from "../../server/plugins/trust/eligibility/plugins/sitespecific-bao-ee-contributions";
-import { eligibilityPluginRegistry } from "../../../../server/plugins/trust/eligibility/registry";
-import type { EligibilityRule } from "../../../../server/plugins/trust/eligibility/types";
+import { eligibilityPluginRegistry } from "../../../trust.benefits/server/plugins/trust/eligibility/registry";
+import type { EligibilityRule } from "../../../trust.benefits/server/plugins/trust/eligibility/types";
 import { alterHooks } from "@shared/alter";
-import { trustRelationshipsHook } from "../../../../server/services/trust-relationships";
+import type { TrustRelationshipQuery } from "../../../trust.benefits/server/relationship-evidence";
 
 const PLUGIN_ID = "sitespecific-bao-ee-contributions";
 const ACCOUNT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -140,12 +142,8 @@ beforeEach(() => {
 
 registerTrustEligibilityKind();
 
-// Main resolves relationships through the trust-relationships alter hook
-// (owned by worker.relations). Answer pair lookups from the mocked storage.
-alterHooks.register(trustRelationshipsHook, {
-  id: "tests.bao-ee.relationships", component: "tests", priority: 1000,
-  description: "Fixture relationship authority", metadata: {},
-  alter: async (_previous, { query }) => {
+// Answer pair lookups through the optional relationship storage port.
+async function readFixtureRelationships(query: TrustRelationshipQuery) {
     if (query.kind !== "pair") return [];
     const row = await mockStorage.workerRelations.findActiveBetween(
       query.subscriberWorkerId, query.dependentWorkerId, query.asOfDate,
@@ -155,9 +153,8 @@ alterHooks.register(trustRelationshipsHook, {
       relationType: row.relationType, relationTypeName: null, relationSiriusId: null,
       startYmd: "2000-01-01", endYmd: null,
     }] : [];
-  },
-});
-if (!alterHooks.isClosed()) alterHooks.close({ isKnown: () => true, isEnabled: async () => true });
+}
+if (!alterHooks.isClosed()) alterHooks.close({ isKnown: () => true, isEnabled: async () => true, isEnabledSync: () => true });
 
 describe("BAO EE Contributions plugin metadata and config adapter", () => {
   it("exposes the account remote picker metadata used by the editor", () => {

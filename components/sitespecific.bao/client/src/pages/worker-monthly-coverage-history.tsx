@@ -10,7 +10,7 @@ import "../plugins/dashboard/bao-worker-coverage/bao-worker-coverage.css";
 import { coverageRunLabel, groupCoverageRuns, type CoverageRunStatus } from "./monthly-coverage-runs";
 import type { DependentCoverageEvidence } from "@shared/covered-dependent-history";
 import { CoveredDependentsMonth, CoveredDependentsSpan } from "./covered-dependents";
-import { IMPORTED_COVERAGE_NOTE, type CoverageDecisionSource } from "@shared/monthly-coverage-decision";
+import { IMPORTED_COVERAGE_NOTE, type CoverageDecisionSource } from "../../../../trust.benefits/shared/monthly-coverage-decision";
 
 interface Month {
   year: number;

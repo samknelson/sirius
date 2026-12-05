@@ -1,4 +1,4 @@
-import { createEnrollmentDispatchFixture } from "../../../../tests/wizards/fixtures/enrollment-dispatch";
+import { createEnrollmentDispatchFixture } from "../../../trust.benefits/tests/wizards/fixtures/enrollment-dispatch";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { storage } from "../../../../server/storage";
 import { wizardPluginRegistry } from "../../../../server/plugins/wizards/registry";

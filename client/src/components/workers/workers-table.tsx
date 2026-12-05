@@ -1,5 +1,7 @@
 import { formatEmployerLabel, sortEmployerOptions } from "@/lib/employer-options";
-import { useState, useMemo, useEffect } from "react";
+import { Fragment, useState, useMemo, useEffect } from "react";
+import { ReadTableSections } from "@/lib/contributed-table-sections";
+import { useToast } from "@/hooks/use-toast";
 import { ArrowUpDown, User, Eye, Search, Home, Building2, MapPin, CheckCircle2, XCircle, Scale, Stethoscope, Smile, Eye as EyeIcon, Star, Download, GraduationCap, Heart, Laptop, ShoppingBag, Mail, Phone, FileText, Briefcase, Users, Landmark, type LucideIcon } from "lucide-react";
 import { renderIcon } from "@/components/ui/icon-picker";
 import { Button } from "@/components/ui/button";
@@ -14,10 +16,7 @@ import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { parsePhoneNumber } from "libphonenumber-js";
-import {
-  normalizeWorkerBenefitRoleFilters,
-  type WorkerBenefitRoleFilters,
-} from "@shared/worker-benefit-role-filters";
+import { ComponentSlot, ComponentWrappers, useWorkerFilterMatcher, useWorkerFilterNormalizer } from "@/lib/component-contributions";
 import {
   Select,
   SelectContent,
@@ -46,19 +45,11 @@ export interface WorkerFilters extends Omit<Partial<WorkerDirectoryFilters>, "wo
   employerId: string;
   employerTypeId: string;
   bargainingUnitId: string;
-  benefitId: string;
-  benefitIds?: string[];
   contactStatus: string;
   hasMultipleEmployers?: boolean;
   jobTitle: string;
   memberStatusId: string;
   representativeId?: string;
-  isSubscriber?: "any" | "yes" | "no";
-  isDependent?: "any" | "yes" | "no";
-  subscriberSinceFrom?: string;
-  subscriberSinceThrough?: string;
-  dependentSinceFrom?: string;
-  dependentSinceThrough?: string;
   employerIds?: string[];
   employmentMode?: "current" | "ever" | "custom";
   employmentStatusIds?: string[];
@@ -69,7 +60,6 @@ export interface WorkerFilters extends Omit<Partial<WorkerDirectoryFilters>, "wo
   isSteward?: "all" | "yes" | "no";
   representativeIds?: string[];
   fieldRepIds?: string[];
-  enableBenefitRoleFilters?: boolean;
 }
 
 interface WorkersTableProps {
@@ -97,24 +87,16 @@ interface WorkersTableProps {
   filters?: WorkerFilters;
   onFiltersChange?: (filters: WorkerFilters) => void;
   onClearFilters?: () => void;
-  onRemoveAppliedFilter?: (key: keyof WorkerFilters | "contactSearch" | "nameIdSearch") => void;
+  onRemoveAppliedFilter?: (key: string, reset?: Record<string, unknown>) => void;
   enableContextualFilters?: boolean;
   /** Last-applied filters (apply-button model); used for CSV export so it matches the visible list. */
   appliedFilters?: WorkerFilters;
   /** Opt in only on the workers page; other table consumers do not support these controls. */
-  enableBenefitRoleFilters?: boolean;
+  enableExtendedFilters?: boolean;
   selectable?: boolean;
   selectedIds?: Set<string>;
   onSelectionChange?: (selectedIds: Set<string>) => void;
   disabledIds?: Set<string>;
-}
-
-interface WorkerBenefit {
-  id: string;
-  name: string;
-  typeName: string;
-  typeIcon?: string;
-  color?: string;
 }
 
 interface CardcheckStatusSummary {
@@ -134,9 +116,6 @@ interface WorkerWithContact extends Worker {
   family?: string;
   employers?: EmployerInfo[];
   address?: ContactPostal | null;
-  benefitTypes?: string[];
-  benefitIds?: string[];
-  benefits?: WorkerBenefit[];
   workStatusName?: string;
   bargainingUnitCode?: string | null;
   bargainingUnitName?: string | null;
@@ -207,12 +186,15 @@ export function WorkersTable({
   onRemoveAppliedFilter,
   enableContextualFilters = false,
   appliedFilters: externalAppliedFilters,
-  enableBenefitRoleFilters = false,
+  enableExtendedFilters = false,
   selectable = false,
   selectedIds,
   onSelectionChange,
   disabledIds,
 }: WorkersTableProps) {
+  const normalizeWorkerExtensions = useWorkerFilterNormalizer();
+  const { toast } = useToast();
+  const matchesWorkerExtensions = useWorkerFilterMatcher();
   const { hasPermission } = useAuth();
   const { term } = useTerminology();
   const canReadStaffWorkerIds = hasPermission("staff");
@@ -226,7 +208,6 @@ export function WorkersTable({
     employerId: "all",
     employerTypeId: "all",
     bargainingUnitId: "all",
-    benefitId: "all",
     contactStatus: "all",
     jobTitle: "",
     memberStatusId: "all",
@@ -246,10 +227,6 @@ export function WorkersTable({
   const setFilters = onFiltersChange ?? setInternalFilters;
   
   const selectedEmployerId = filters.employerId;
-  const selectedBenefitId = filters.benefitId;
-  const selectedBenefitIds = filters.benefitIds?.length
-    ? filters.benefitIds
-    : selectedBenefitId !== "all" ? [selectedBenefitId] : [];
   const contactStatusFilter = filters.contactStatus;
   const selectedEmployerTypeId = filters.employerTypeId;
   const selectedBargainingUnitId = filters.bargainingUnitId;
@@ -259,123 +236,12 @@ export function WorkersTable({
     setFilters({ ...filters, [key]: value });
   };
 
-  // Fetch component configs to check if trust benefits is enabled
+  // Retained host component availability.
   const { data: componentConfigs = [], isSuccess: componentConfigsLoaded } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
   });
-  const trustBenefitsEnabled = componentConfigs.find(c => c.componentId === "trust.benefits")?.enabled ?? false;
   const cardcheckEnabled = componentConfigs.find(c => c.componentId === "cardcheck")?.enabled ?? false;
   const politicalEnabled = componentConfigs.find(c => c.componentId === "sitespecific.btu.political")?.enabled ?? false;
-  // The role controls are affirmative checkboxes. Date-only values can exist
-  // in saved/legacy filter state, so surface their intent as checked rather
-  // than hiding the dates and making the filter impossible to inspect.
-  const subscriberRoleEnabled =
-    filters.isSubscriber === "yes" ||
-    (filters.isSubscriber !== "no" &&
-      Boolean(filters.subscriberSinceFrom || filters.subscriberSinceThrough));
-  const dependentRoleEnabled =
-    filters.isDependent === "yes" ||
-    (filters.isDependent !== "no" &&
-      Boolean(filters.dependentSinceFrom || filters.dependentSinceThrough));
-  const showBenefitRoleFilters = enableBenefitRoleFilters && trustBenefitsEnabled;
-
-  const setBenefitRoleEnabled = (
-    role: "subscriber" | "dependent",
-    checked: boolean,
-  ) => {
-    if (checked) {
-      setFilters({
-        ...filters,
-        [role === "subscriber" ? "isSubscriber" : "isDependent"]: "yes",
-      });
-      return;
-    }
-
-    const nextFilters = { ...filters };
-    if (role === "subscriber") {
-      delete nextFilters.isSubscriber;
-      delete nextFilters.subscriberSinceFrom;
-      delete nextFilters.subscriberSinceThrough;
-    } else {
-      delete nextFilters.isDependent;
-      delete nextFilters.dependentSinceFrom;
-      delete nextFilters.dependentSinceThrough;
-    }
-    setFilters(nextFilters);
-  };
-
-  // Values from the previous select-based UI can persist in a bookmarked URL
-  // or pending state. A legacy negative selection now means unchecked/no
-  // restriction; a date-only selection retains its intent by becoming the
-  // affirmative checkbox state.
-  useEffect(() => {
-    const nextFilters = { ...filters };
-    let changed = false;
-
-    if (filters.isSubscriber === "no") {
-      delete nextFilters.isSubscriber;
-      delete nextFilters.subscriberSinceFrom;
-      delete nextFilters.subscriberSinceThrough;
-      changed = true;
-    } else if (
-      filters.isSubscriber !== "yes" &&
-      (filters.subscriberSinceFrom || filters.subscriberSinceThrough)
-    ) {
-      nextFilters.isSubscriber = "yes";
-      changed = true;
-    }
-
-    if (filters.isDependent === "no") {
-      delete nextFilters.isDependent;
-      delete nextFilters.dependentSinceFrom;
-      delete nextFilters.dependentSinceThrough;
-      changed = true;
-    } else if (
-      filters.isDependent !== "yes" &&
-      (filters.dependentSinceFrom || filters.dependentSinceThrough)
-    ) {
-      nextFilters.isDependent = "yes";
-      changed = true;
-    }
-
-    if (changed) setFilters(nextFilters);
-  }, [filters, setFilters]);
-
-  // Reset benefit filter when trust.benefits is disabled
-  useEffect(() => {
-    if (!componentConfigsLoaded) return;
-    if (!trustBenefitsEnabled && (selectedBenefitId !== "all" || filters.benefitIds?.length)) {
-      setFilters({ ...filters, benefitId: "all", benefitIds: [] });
-    }
-  }, [componentConfigsLoaded, trustBenefitsEnabled, selectedBenefitId, filters.benefitIds]);
-
-  // Role-history controls are opt-in because this table is also used by
-  // recipient-selection pages whose endpoints do not support them.
-  useEffect(() => {
-    if (!componentConfigsLoaded) return;
-    if (!showBenefitRoleFilters && enableBenefitRoleFilters) {
-      const {
-        isSubscriber: _isSubscriber,
-        isDependent: _isDependent,
-        subscriberSinceFrom: _subscriberSinceFrom,
-        subscriberSinceThrough: _subscriberSinceThrough,
-        dependentSinceFrom: _dependentSinceFrom,
-        dependentSinceThrough: _dependentSinceThrough,
-        ...withoutRoleFilters
-      } = filters;
-      if (
-        _isSubscriber !== undefined ||
-        _isDependent !== undefined ||
-        _subscriberSinceFrom !== undefined ||
-        _subscriberSinceThrough !== undefined ||
-        _dependentSinceFrom !== undefined ||
-        _dependentSinceThrough !== undefined
-      ) {
-        setFilters(withoutRoleFilters);
-      }
-    }
-  }, [componentConfigsLoaded, enableBenefitRoleFilters, filters, setFilters, showBenefitRoleFilters]);
-
   // Reset member status filter when cardcheck is disabled
   useEffect(() => {
     if (!componentConfigsLoaded) return;
@@ -407,12 +273,6 @@ export function WorkersTable({
   } = useQuery<WorkerEmployerSummary[]>({
     queryKey: ["/api/workers/employers/summary"],
     enabled: workers.length > 0,
-  });
-
-  // Fetch current month benefits for all workers (only when trust.benefits is enabled)
-  const { data: workerCurrentBenefits = [] } = useQuery<any[]>({
-    queryKey: ["/api/workers/benefits/current"],
-    enabled: workers.length > 0 && trustBenefitsEnabled,
   });
 
   // Fetch employers for filter dropdown
@@ -487,11 +347,6 @@ export function WorkersTable({
     return map;
   }, [bargainingUnits]);
 
-  // Fetch trust benefits for filter dropdown (only when trust.benefits is enabled)
-  const { data: trustBenefits = [] } = useQuery<any[]>({
-    queryKey: ["/api/trust-benefits"],
-    enabled: trustBenefitsEnabled,
-  });
 
   // Fetch cardcheck status summary (only when cardcheck is enabled)
   const { data: cardcheckStatusSummary = [] } = useQuery<CardcheckStatusSummary[]>({
@@ -639,26 +494,6 @@ export function WorkersTable({
     enabled: workerIdsList.length > 0 && cardcheckEnabled && authorizationMode,
   });
 
-  // Batch active-election + resolved-policy lookup — only needed in
-  // authorization mode. Policy is derived server-side via the
-  // policy-resolution service (the election's stored policy id is
-  // legacy/audit only).
-  const { data: electionPolicyMap = {} } = useQuery<Record<string, { hasActiveElection: boolean; policyName: string | null }>>({
-    queryKey: ["/api/workers/election-policies", workerIdsList],
-    queryFn: async () => {
-      if (workerIdsList.length === 0) return {};
-      const res = await fetch("/api/workers/election-policies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerIds: workerIdsList }),
-        credentials: "include",
-      });
-      if (!res.ok) return {};
-      return res.json();
-    },
-    enabled: workerIdsList.length > 0 && cardcheckEnabled && authorizationMode,
-  });
-
   // Fetch latest dues payment (and account balance) for displayed workers
   const { data: latestDuesMap = {} } = useQuery<Record<string, { amount?: string; date?: string; balance?: string }>>({
     queryKey: ["/api/workers/latest-dues", workerIdsList],
@@ -678,9 +513,6 @@ export function WorkersTable({
 
   // Create map for worker employers
   const employerMap = new Map(workerEmployers.map(we => [we.workerId, we.employers]));
-
-  // Create map for worker current benefits
-  const currentBenefitsMap = new Map(workerCurrentBenefits.map((wb: any) => [wb.workerId, wb.benefits]));
 
   // Add employer information to workers (contact, phone, and address data already included in workers from optimized endpoint)
   const workersWithNames: WorkerWithContact[] = workers.map((worker: any) => {
@@ -722,42 +554,6 @@ export function WorkersTable({
       };
     }
     
-    // Parse benefit types from JSON array
-    let benefitTypes: string[] = [];
-    if (worker.benefit_types) {
-      try {
-        benefitTypes = Array.isArray(worker.benefit_types) 
-          ? worker.benefit_types 
-          : JSON.parse(worker.benefit_types);
-      } catch {
-        benefitTypes = [];
-      }
-    }
-    
-    // Parse benefit IDs from JSON array
-    let benefitIds: string[] = [];
-    if (worker.benefit_ids) {
-      try {
-        benefitIds = Array.isArray(worker.benefit_ids) 
-          ? worker.benefit_ids 
-          : JSON.parse(worker.benefit_ids);
-      } catch {
-        benefitIds = [];
-      }
-    }
-    
-    // Parse benefits from JSON array
-    let benefits: WorkerBenefit[] = [];
-    if (worker.benefits) {
-      try {
-        benefits = Array.isArray(worker.benefits) 
-          ? worker.benefits 
-          : JSON.parse(worker.benefits);
-      } catch {
-        benefits = [];
-      }
-    }
-    
     return {
       ...worker,
       contactId: worker.contact_id,
@@ -774,9 +570,6 @@ export function WorkersTable({
       family: worker.family,
       employers,
       address,
-      benefitTypes,
-      benefitIds,
-      benefits,
       workStatusName: worker.work_status_name || '',
       bargainingUnitId: worker.bargaining_unit_id || undefined,
       bargainingUnitCode: worker.bargaining_unit_code || undefined,
@@ -785,7 +578,7 @@ export function WorkersTable({
     };
   });
 
-  // Filter workers based on search query, employer, and benefit
+  // Apply host filters and active contributed predicates.
   // When using server-side pagination (isPaginated), skip client-side filters as they're already applied on the server
   const filteredWorkers = useMemo(() => {
     let filtered = workersWithNames;
@@ -813,12 +606,7 @@ export function WorkersTable({
         );
       }
       
-      // Filter by specific benefit if selected (using benefit IDs) - only when trust.benefits is enabled
-      if (trustBenefitsEnabled && selectedBenefitIds.length) {
-        filtered = filtered.filter(worker => 
-          selectedBenefitIds.some(id => worker.benefitIds?.includes(id))
-        );
-      }
+      filtered = filtered.filter(worker => matchesWorkerExtensions(worker, filters));
       
       // Filter by contact status
       if (contactStatusFilter !== "all") {
@@ -895,7 +683,7 @@ export function WorkersTable({
     }
     
     return filtered;
-  }, [workersWithNames, nameIdQuery, contactQuery, workerIdValueMap, selectedEmployerId, selectedEmployerTypeId, selectedBargainingUnitId, selectedBenefitId, selectedBenefitIds, contactStatusFilter, trustBenefitsEnabled, isPaginated]);
+  }, [workersWithNames, nameIdQuery, contactQuery, workerIdValueMap, selectedEmployerId, selectedEmployerTypeId, selectedBargainingUnitId, contactStatusFilter, filters, matchesWorkerExtensions, isPaginated]);
 
   const sortedWorkers = [...filteredWorkers].sort((a, b) => {
     const familyA = a.family || '';
@@ -936,8 +724,13 @@ export function WorkersTable({
     const exportFilters = externalAppliedFilters ?? filters;
     const employmentMode = exportFilters.employmentMode ??
       (exportFilters.employerId && exportFilters.employerId !== "all" ? "ever" : undefined);
-    const exportBenefitRoleFilters: WorkerBenefitRoleFilters =
-      normalizeWorkerBenefitRoleFilters(exportFilters, showBenefitRoleFilters);
+    let exportExtensions: Record<string, unknown>;
+    try {
+      exportExtensions = normalizeWorkerExtensions(exportFilters, enableExtendedFilters, "export");
+    } catch (error) {
+      toast({ title: "Invalid worker filters", description: error instanceof Error ? error.message : "Correct the filters before exporting.", variant: "destructive" });
+      return;
+    }
     const requestFilters: Record<string, unknown> = {
       nameIdSearch: exportNameId,
       contactSearch: exportContact,
@@ -956,10 +749,6 @@ export function WorkersTable({
       bargainingUnitId: !bargainingUnitsEnabled ? "all" : exportFilters.bargainingUnitIds?.length === 1
         ? exportFilters.bargainingUnitIds[0]
         : exportFilters.bargainingUnitId,
-      benefitIds: trustBenefitsEnabled && exportFilters.benefitIds?.length
-        ? exportFilters.benefitIds
-        : trustBenefitsEnabled && exportFilters.benefitId !== "all" ? [exportFilters.benefitId] : [],
-      benefitId: trustBenefitsEnabled ? exportFilters.benefitId : "all",
       contactStatus: exportFilters.contactStatus,
       hasMultipleEmployers: exportFilters.hasMultipleEmployers,
       jobTitle: exportFilters.jobTitle,
@@ -984,8 +773,7 @@ export function WorkersTable({
       }).workStatusActive,
       isSteward: stewardEnabled && exportFilters.isSteward !== "all" ? exportFilters.isSteward : undefined,
       fieldRepIds: btuEnabled ? exportFilters.fieldRepIds ?? [] : [],
-      includeBenefits: trustBenefitsEnabled ? "true" : undefined,
-      ...exportBenefitRoleFilters,
+      ...exportExtensions,
     };
     if (onSecureExport) {
       onSecureExport(requestFilters);
@@ -1024,7 +812,8 @@ export function WorkersTable({
     );
   }
 
-  return (
+  const content = (
+    <ReadTableSections table="workers">{sections => (
     <>
       <Card className="shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-border bg-muted/30">
@@ -1139,7 +928,6 @@ export function WorkersTable({
                 employers={employers}
                 employerTypes={employerTypes}
                 bargainingUnits={bargainingUnits}
-                benefits={trustBenefits}
                 memberStatuses={memberStatusOptions}
                 employmentStatuses={employmentStatusOptions}
                 workStatuses={workStatusOptions}
@@ -1151,12 +939,11 @@ export function WorkersTable({
                 stewardEnabled={stewardEnabled}
                 stewardLabel={term("steward")}
                 btuEnabled={btuEnabled}
-                benefitsEnabled={trustBenefitsEnabled}
                 politicalEnabled={politicalEnabled}
                 fieldRepsLoading={fieldRepsLoading}
                 fieldRepsError={fieldRepsError}
                 onRetryFieldReps={() => { void retryFieldReps(); }}
-                enableBenefitRoleFilters={enableBenefitRoleFilters}
+                extendedFilters={enableExtendedFilters}
                 contactQuery={contactQuery}
                 appliedContact={externalAppliedContact ?? ""}
                 appliedNameId={externalAppliedNameId ?? ""}
@@ -1164,7 +951,7 @@ export function WorkersTable({
                 onOpenSectionsChange={setOpenWorkerFilterSections}
                 onContactChange={setContactQuery}
                 onApply={() => onApplySearch?.()}
-                onRemoveApplied={key => onRemoveAppliedFilter?.(key)}
+                onRemoveApplied={(key, reset) => onRemoveAppliedFilter?.(key, reset)}
                 onClear={() => onClearFilters?.()}
               />
             </div>
@@ -1205,149 +992,7 @@ export function WorkersTable({
           
           {/* Other Filters */}
           <div className={`flex flex-wrap gap-3 ${enableContextualFilters ? "hidden" : ""}`}>
-            {/* Benefit Filter - only show when trust.benefits component is enabled */}
-            {trustBenefitsEnabled && (
-              <div className="w-64">
-                <Select
-                  value={selectedBenefitId}
-                  onValueChange={(value) => updateFilter("benefitId", value)}
-                >
-                  <SelectTrigger data-testid="select-benefit-filter">
-                    <div className="flex items-center gap-2">
-                      <Star size={16} className="text-muted-foreground" />
-                      <SelectValue placeholder="All Benefits" />
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Benefits</SelectItem>
-                    {trustBenefits
-                      .filter(benefit => benefit.isActive)
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map((benefit) => {
-                        const color = benefit.color;
-                        const iconEl = renderIcon(benefit.benefitTypeIcon, color ? "h-3.5 w-3.5" : "h-3.5 w-3.5 text-muted-foreground");
-                        return (
-                          <SelectItem 
-                            key={benefit.id} 
-                            value={benefit.id}
-                            data-testid={`select-benefit-${benefit.id}`}
-                          >
-                            <div className="flex items-center gap-2">
-                              {iconEl ? (
-                                <span style={color ? { color } : undefined} className="inline-flex">{iconEl}</span>
-                              ) : (
-                                <Star className="h-3.5 w-3.5 text-muted-foreground" />
-                              )}
-                              <span>{benefit.name}</span>
-                            </div>
-                          </SelectItem>
-                        );
-                      })}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {/* Historical benefit-role filters are intentionally available only
-                to the workers page. They query retained role history rather
-                than the current-month benefit rows. */}
-            {showBenefitRoleFilters && (
-              <>
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3">
-                    <Checkbox
-                      id="is-subscriber-filter"
-                      checked={subscriberRoleEnabled}
-                      onCheckedChange={(checked) =>
-                        setBenefitRoleEnabled("subscriber", checked === true)
-                      }
-                      data-testid="checkbox-is-subscriber-filter"
-                    />
-                    <label htmlFor="is-subscriber-filter" className="cursor-pointer text-sm font-medium">
-                      Subscriber
-                    </label>
-                  </div>
-                  {subscriberRoleEnabled && (
-                    <div className="flex items-center gap-2">
-                      <label htmlFor="subscriber-since-from" className="text-xs text-muted-foreground">
-                        Since (optional)
-                      </label>
-                      <Input
-                        id="subscriber-since-from"
-                        type="month"
-                        aria-label="Subscriber since from"
-                        value={filters.subscriberSinceFrom ?? ""}
-                        onChange={(event) => setFilters({ ...filters, subscriberSinceFrom: event.target.value })}
-                        className="h-9 w-36 text-foreground"
-                        data-testid="input-subscriber-since-from"
-                      />
-                      <label htmlFor="subscriber-since-through" className="sr-only">Subscriber since through</label>
-                      <Input
-                        id="subscriber-since-through"
-                        type="month"
-                        aria-label="Subscriber since through"
-                        value={filters.subscriberSinceThrough ?? ""}
-                        onChange={(event) => setFilters({ ...filters, subscriberSinceThrough: event.target.value })}
-                        className="h-9 w-36 text-foreground"
-                        data-testid="input-subscriber-since-through"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3">
-                    <Checkbox
-                      id="is-dependent-filter"
-                      checked={dependentRoleEnabled}
-                      onCheckedChange={(checked) =>
-                        setBenefitRoleEnabled("dependent", checked === true)
-                      }
-                      data-testid="checkbox-is-dependent-filter"
-                    />
-                    <label htmlFor="is-dependent-filter" className="cursor-pointer text-sm font-medium">
-                      Dependent
-                    </label>
-                  </div>
-                  {dependentRoleEnabled && (
-                    <div className="flex items-center gap-2">
-                      <label htmlFor="dependent-since-from" className="text-xs text-muted-foreground">
-                        Since (optional)
-                      </label>
-                      <Input
-                        id="dependent-since-from"
-                        type="month"
-                        aria-label="Dependent since from"
-                        value={filters.dependentSinceFrom ?? ""}
-                        onChange={(event) => setFilters({ ...filters, dependentSinceFrom: event.target.value })}
-                        className="h-9 w-36 text-foreground"
-                        data-testid="input-dependent-since-from"
-                      />
-                      <label htmlFor="dependent-since-through" className="sr-only">Dependent since through</label>
-                      <Input
-                        id="dependent-since-through"
-                        type="month"
-                        aria-label="Dependent since through"
-                        value={filters.dependentSinceThrough ?? ""}
-                        onChange={(event) => setFilters({ ...filters, dependentSinceThrough: event.target.value })}
-                        className="h-9 w-36 text-foreground"
-                        data-testid="input-dependent-since-through"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <p
-                  className="basis-full text-xs text-muted-foreground"
-                  aria-live="polite"
-                  data-testid="text-benefit-role-filter-help"
-                >
-                  Select a role, then click Apply. Leave dates blank for all
-                  subscribers or dependents. Optional dates filter the earliest
-                  month of retained coverage, not just current coverage.
-                </p>
-              </>
-            )}
+            <ComponentSlot name="workers.filters.legacy" props={{ filters, onChange: setFilters, extendedFilters: enableExtendedFilters }} />
             
             {/* Contact Status Filter */}
             <div className="w-56">
@@ -1587,11 +1232,7 @@ export function WorkersTable({
                     <span>Membership</span>
                   </th>
                 )}
-                {trustBenefitsEnabled && (
-                  <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    <span>Benefits</span>
-                  </th>
-                )}
+                {sections.map(section => <Fragment key={section.id}>{section.headers}</Fragment>)}
                 {/* List-enabled worker-ID types render inside the Worker Name
                     cell (no per-ID columns) so the table fits without
                     horizontal scrolling — mirrors the BTU layout change. */}
@@ -1797,9 +1438,6 @@ export function WorkersTable({
                         if (authorizationMode) {
                           const authorized = cardcheckAuthMap[worker.id] === true;
                           const balance = dues?.balance;
-                          const election = electionPolicyMap[worker.id];
-                          const hasElection = election?.hasActiveElection === true;
-                          const policyName = election?.policyName ?? null;
                           return (
                             <HoverCard>
                               <HoverCardTrigger asChild>
@@ -1815,13 +1453,7 @@ export function WorkersTable({
                                       ))}
                                     </span>
                                   )}
-                                  {hasElection ? (
-                                    <span className="text-sm font-medium text-foreground" data-testid={`membership-policy-${worker.id}`}>
-                                      {policyName ?? 'Active election'}
-                                    </span>
-                                  ) : (
-                                    <span className="text-sm text-muted-foreground italic" data-testid={`membership-no-election-${worker.id}`}>-</span>
-                                  )}
+                                  <ComponentSlot name="workers.membership-evidence" props={{ workerId: worker.id, variant: "compact" }} />
                                   {authorized && (
                                     <span className="text-sm font-medium text-green-600" data-testid={`membership-authorized-${worker.id}`}>
                                       Authorized
@@ -1846,11 +1478,7 @@ export function WorkersTable({
                                       ))}
                                     </div>
                                   )}
-                                  <p className="text-sm font-semibold text-foreground">
-                                    {hasElection
-                                      ? (policyName ? `Covered by ${policyName}` : 'Current election')
-                                      : 'No current election'}
-                                  </p>
+                                  <ComponentSlot name="workers.membership-evidence" props={{ workerId: worker.id, variant: "details" }} />
                                   {authorized && (
                                     <p className="text-sm font-semibold text-green-600">Withholding Authorized</p>
                                   )}
@@ -1945,34 +1573,7 @@ export function WorkersTable({
                       })()}
                     </td>
                   )}
-                  {trustBenefitsEnabled && (
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <TooltipProvider>
-                        <div className="flex items-center gap-2" data-testid={`benefits-icons-${worker.id}`}>
-                          {worker.benefits && worker.benefits.length > 0 ? (
-                            worker.benefits.map((benefit, index) => {
-                              const color = benefit.color;
-                              const iconEl = renderIcon(benefit.typeIcon, color ? "h-4 w-4" : "h-4 w-4 text-muted-foreground");
-                              return (
-                                <Tooltip key={index}>
-                                  <TooltipTrigger asChild>
-                                    <div className="cursor-help" style={color ? { color } : undefined}>
-                                      {iconEl ?? <Star className="h-4 w-4 text-muted-foreground" />}
-                                    </div>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>{benefit.name}</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              );
-                            })
-                          ) : (
-                            <span className="text-sm text-muted-foreground italic">None</span>
-                          )}
-                        </div>
-                      </TooltipProvider>
-                    </td>
-                  )}
+                  {sections.map(section => <Fragment key={section.id}>{section.cells(worker)}</Fragment>)}
                   <td className="px-3 py-4 whitespace-nowrap">
                     <TooltipProvider>
                       <div className="flex items-center gap-1" data-testid={`employment-indicators-${worker.id}`}>
@@ -2112,5 +1713,14 @@ export function WorkersTable({
       </Card>
 
     </>
+    )}</ReadTableSections>
   );
+  return <ComponentWrappers name="workers.table" props={{
+    filterModel: filters,
+    appliedFilterModel: externalAppliedFilters ?? filters,
+    onFilterChange: setFilters,
+    extendedFilters: enableExtendedFilters,
+    workerIds: workerIdsList,
+    membershipAuthorizationEnabled: cardcheckEnabled && authorizationMode,
+  }}>{content}</ComponentWrappers>;
 }

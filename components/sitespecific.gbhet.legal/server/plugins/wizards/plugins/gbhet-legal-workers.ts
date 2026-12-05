@@ -175,7 +175,7 @@ function buildGbhetSteps(feed: GbhetLegalWorkersWizard): WizardStepHandler[] {
     }
   };
   const map = buildMapStep(feed, "Map Columns", "Map file columns to legal worker fields", [{
-    fieldIds: (feed.getFields?.() ?? []).filter(field => field.type === "benefit" && field.isBenefitEligibility).map(field => field.id),
+    fieldIds: (feed.getFields?.() ?? []).filter(field => field.type === "benefit" && Reflect.get(field, "isBenefitEligibility") === true).map(field => field.id),
     message: REQUIRED_BENEFIT_MAPPING_MESSAGE,
   }]);
   const originalMapSubmit = map.submit!;

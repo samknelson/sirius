@@ -54,5 +54,4 @@ import "./plugins/local-password-change";
 import "./plugins/notifications";
 import "./plugins/webclient-vendor-operation";
 import "./plugins/postal-pdf-preview";
-import "./plugins/wmb-immediate-scan";
 import "./plugins/ledger-checkout";

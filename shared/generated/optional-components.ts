@@ -35,18 +35,23 @@ import { component as definition31 } from "./../../components/sitespecific.t631.
 import { component as definition32 } from "./../../components/sitespecific.t631.interviews/shared/component";
 import { component as definition33 } from "./../../components/system.session_history/shared/component";
 import { component as definition34 } from "./../../components/system.sftp.client/shared/component";
-import { component as definition35 } from "./../../components/trust.providers.edi/shared/component";
-import { component as definition36 } from "./../../components/trust.providers.login/shared/component";
-import { component as definition37 } from "./../../components/worker.aat/shared/component";
-import { component as definition38 } from "./../../components/worker.badges/shared/component";
-import { component as definition39 } from "./../../components/worker.certifications/shared/component";
-import { component as definition40 } from "./../../components/worker.login/shared/component";
-import { component as definition41 } from "./../../components/worker.ratings/shared/component";
-import { component as definition42 } from "./../../components/worker.relations/shared/component";
-import { component as definition43 } from "./../../components/worker.skills/shared/component";
-import { component as definition44 } from "./../../components/worker.steward/shared/component";
-import { component as definition45 } from "./../../components/worker.tos/shared/component";
-const discovered: [string, ComponentDefinition][] = [["bookmark", definition0], ["contract.chat", definition1], ["contract.chat.foray", definition2], ["debug", definition3], ["dispatch.asi", definition4], ["dispatch.ban", definition5], ["dispatch.bullpen", definition6], ["dispatch.department", definition7], ["dispatch.dnc", definition8], ["dispatch.eba", definition9], ["dispatch.fore", definition10], ["dispatch.hfe", definition11], ["dispatch.singleshift", definition12], ["edls", definition13], ["employer.login", definition14], ["grievance", definition15], ["grievance.contract", definition16], ["grievance.settlement", definition17], ["internationalization", definition18], ["internationalization.weglot", definition19], ["sitespecific.bao", definition20], ["sitespecific.bao.s1migration", definition21], ["sitespecific.freeman", definition22], ["sitespecific.freeman.authorization", definition23], ["sitespecific.freeman.edls_migrate", definition24], ["sitespecific.gbhet", definition25], ["sitespecific.gbhet.legal", definition26], ["sitespecific.gbhet.pension", definition27], ["sitespecific.gbhet.shifts", definition28], ["sitespecific.hta", definition29], ["sitespecific.t631", definition30], ["sitespecific.t631.client", definition31], ["sitespecific.t631.interviews", definition32], ["system.session_history", definition33], ["system.sftp.client", definition34], ["trust.providers.edi", definition35], ["trust.providers.login", definition36], ["worker.aat", definition37], ["worker.badges", definition38], ["worker.certifications", definition39], ["worker.login", definition40], ["worker.ratings", definition41], ["worker.relations", definition42], ["worker.skills", definition43], ["worker.steward", definition44], ["worker.tos", definition45]];
+import { component as definition35 } from "./../../components/trust.benefits/shared/component";
+import { component as definition36 } from "./../../components/trust.benefits.eligibility.exemptions/shared/component";
+import { component as definition37 } from "./../../components/trust.benefits.scan/shared/component";
+import { component as definition38 } from "./../../components/trust.elections/shared/component";
+import { component as definition39 } from "./../../components/trust.providers/shared/component";
+import { component as definition40 } from "./../../components/trust.providers.edi/shared/component";
+import { component as definition41 } from "./../../components/trust.providers.login/shared/component";
+import { component as definition42 } from "./../../components/worker.aat/shared/component";
+import { component as definition43 } from "./../../components/worker.badges/shared/component";
+import { component as definition44 } from "./../../components/worker.certifications/shared/component";
+import { component as definition45 } from "./../../components/worker.login/shared/component";
+import { component as definition46 } from "./../../components/worker.ratings/shared/component";
+import { component as definition47 } from "./../../components/worker.relations/shared/component";
+import { component as definition48 } from "./../../components/worker.skills/shared/component";
+import { component as definition49 } from "./../../components/worker.steward/shared/component";
+import { component as definition50 } from "./../../components/worker.tos/shared/component";
+const discovered: [string, ComponentDefinition][] = [["bookmark", definition0], ["contract.chat", definition1], ["contract.chat.foray", definition2], ["debug", definition3], ["dispatch.asi", definition4], ["dispatch.ban", definition5], ["dispatch.bullpen", definition6], ["dispatch.department", definition7], ["dispatch.dnc", definition8], ["dispatch.eba", definition9], ["dispatch.fore", definition10], ["dispatch.hfe", definition11], ["dispatch.singleshift", definition12], ["edls", definition13], ["employer.login", definition14], ["grievance", definition15], ["grievance.contract", definition16], ["grievance.settlement", definition17], ["internationalization", definition18], ["internationalization.weglot", definition19], ["sitespecific.bao", definition20], ["sitespecific.bao.s1migration", definition21], ["sitespecific.freeman", definition22], ["sitespecific.freeman.authorization", definition23], ["sitespecific.freeman.edls_migrate", definition24], ["sitespecific.gbhet", definition25], ["sitespecific.gbhet.legal", definition26], ["sitespecific.gbhet.pension", definition27], ["sitespecific.gbhet.shifts", definition28], ["sitespecific.hta", definition29], ["sitespecific.t631", definition30], ["sitespecific.t631.client", definition31], ["sitespecific.t631.interviews", definition32], ["system.session_history", definition33], ["system.sftp.client", definition34], ["trust.benefits", definition35], ["trust.benefits.eligibility.exemptions", definition36], ["trust.benefits.scan", definition37], ["trust.elections", definition38], ["trust.providers", definition39], ["trust.providers.edi", definition40], ["trust.providers.login", definition41], ["worker.aat", definition42], ["worker.badges", definition43], ["worker.certifications", definition44], ["worker.login", definition45], ["worker.ratings", definition46], ["worker.relations", definition47], ["worker.skills", definition48], ["worker.steward", definition49], ["worker.tos", definition50]];
 for (const [directory, definition] of discovered) {
   if (definition.id !== directory) throw new Error(`components/${directory} defines component ${definition.id}; the directory name must equal the component ID`);
 }

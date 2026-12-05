@@ -1,4 +1,4 @@
-import type { WorkerBenefitCoverage } from "../../../../../../../../server/storage/trust/wmb-events";
+import type { WorkerBenefitCoverage } from "../../../../../../../trust.benefits/server/storage/trust/wmb-events";
 
 export interface HistoricalEvent {
   eventType: "start" | "restart" | "terminate";

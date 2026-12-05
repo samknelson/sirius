@@ -2,7 +2,7 @@ import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import {
   contacts, employers, optionsTrustBenefitType, trustBenefits, trustWmb, workerRelations, workers,
 } from "@shared/schema";
-import type { EdiCoverageEntry, EdiCoverageEntryReason } from "@shared/edi-coverage-choices";
+import type { EdiCoverageEntry, EdiCoverageEntryReason } from "../../../../shared/edi-coverage-choices";
 import type { TrustProviderEdiContext, TrustProviderEdiPlugin } from "./registry";
 import { effectiveBenefitSiriusIds, readAsOfYmd, resolveBenefitIds } from "./base";
 import { CoverageBudget, COVERAGE_LIMITS, readBudgetedPages } from "./coverage-budget";

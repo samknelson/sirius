@@ -4,7 +4,7 @@ import { trustBenefitEligibilityExemptions, trustBenefitEligibilityExemptionData
 import { TRUST_EXEMPTION_SOURCE_S1_APPEAL_ELECTION } from "../../../../../../shared/exemption-source";
 import { eq, sql, type SQL } from 'drizzle-orm';
 
-import { YMD_PATTERN, normalizePluginSet, samePluginSet, TrustBenefitEligibilityExemptionValidationError, assertWorkerExists, assertBenefitExists, emitExemptionSaved, toView } from '../../../../../../../../server/storage/trust/eligibility-exemptions';
+import { YMD_PATTERN, normalizePluginSet, samePluginSet, TrustBenefitEligibilityExemptionValidationError, assertWorkerExists, assertBenefitExists, emitExemptionSaved, toView } from '../../../../../../../trust.benefits.eligibility.exemptions/server/storage/trust/eligibility-exemptions';
 
 export interface S1AppealElectionExemptionInput {
   electionNid: number;

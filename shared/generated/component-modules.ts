@@ -9,5 +9,16 @@ export * from "./../../components/sitespecific.bao/shared/access-policies/worker
 export * from "./../../components/sitespecific.bao/shared/access-policies/worker/dc";
 export * from "./../../components/sitespecific.freeman/shared/freemanCrewleadsTransfer";
 export * from "./../../components/sitespecific.t631.interviews/shared/access-policies/sitespecific/t631/job-interviews";
+export * from "./../../components/trust.benefits/shared/comms-compliance";
+export * from "./../../components/trust.benefits/shared/worker-benefit-role-filters";
+export * from "./../../components/trust.benefits/shared/coverage-span";
+export * from "./../../components/trust.benefits/shared/employer-counts";
+export * from "./../../components/trust.benefits/shared/coverage-source-classification";
+export * from "./../../components/trust.benefits/shared/monthly-coverage-decision";
+export * from "./../../components/trust.benefits.eligibility.exemptions/shared/trust-exemption-source";
+export * from "./../../components/trust.benefits.eligibility.exemptions/shared/trust-exemption-grant";
+export * from "./../../components/trust.benefits.scan/shared/wmb-scan-outcomes";
+export * from "./../../components/trust.providers/shared/access-policies/trust/provider/mine";
+export * from "./../../components/trust.providers/shared/access-policies/trust/provider/ledger";
 export * from "./../../components/trust.providers.login/shared/access-policies/trust/provider/manage";
 export {};

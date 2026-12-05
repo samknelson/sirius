@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { alterHooks } from "@shared/alter";
-import { getWmbAutoRescanSources } from "../../../../server/services/wmb-auto-rescan-sources";
+import { getWmbAutoRescanSources } from "../../../trust.benefits.scan/server/services/wmb-auto-rescan-sources";
 import { registerBenefitsRescanSources } from "../../server/services/benefit-rescan-sources";
 
 let enabled = true;

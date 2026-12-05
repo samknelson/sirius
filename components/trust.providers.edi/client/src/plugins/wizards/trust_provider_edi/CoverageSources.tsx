@@ -13,7 +13,7 @@ import { WizardProgress } from "@/components/wizards/framework/WizardProgress";
 import {
   EDI_COVERAGE_REASONS, type EdiCoverageCandidate, type EdiCoverageDecision, type EdiCoverageEntryReason,
   type EdiCoverageReview,
-} from "@shared/edi-coverage-choices";
+} from "../../../../../shared/edi-coverage-choices";
 import { useCoverageReview } from "./use-coverage-review";
 import { CoverageEntryList, ExclusionDownload, RULE_TEXT, formatWhen } from "./CoverageEntries";
 

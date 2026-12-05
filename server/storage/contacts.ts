@@ -1,4 +1,4 @@
-import { deleteCoverageSpansForWorkers } from "./trust/coverage-span-invalidation";
+import { prepareRecordDeletion, finishRecordDeletion } from "./deletion-effects";
 import { getClient, onAfterCommit, runInTransaction } from './transaction-context';
 import { eventBus, EventType } from '../services/event-bus';
 import {
@@ -6,10 +6,8 @@ import {
   contactPostal,
   phoneNumbers,
   optionsGender,
-  trustProviderContacts,
   employerContacts,
   workers,
-  trustWmb,
   type Contact,
   type InsertContact,
   type ContactPostal,
@@ -35,11 +33,6 @@ async function invalidateContactIdentityAccess(): Promise<void> {
   const { invalidateAccessCache } = await import("../services/access-policy-evaluator");
   onAfterCommit(() => invalidateAccessCache({}));
 }
-import { tableExists } from "./utils";
-import {
-  affectedWorkerBenefitRoleHistoryWorkers,
-  enqueueWorkerBenefitRoleHistoryInvalidations,
-} from "./trust/worker-benefit-role-history-invalidation";
 
 export const addressValidate = createStorageValidator<InsertContactPostal, ContactPostal, {}>(
   (data, existing) => {
@@ -1213,49 +1206,13 @@ export function createContactStorage(): ContactStorage {
           SELECT id FROM workers WHERE contact_id = ${id} FOR UPDATE
         `);
         const deletedWorkerIds = (workerResult.rows as Array<{ id: string }>).map((row) => row.id);
-        const deletedWorkerSet = new Set(deletedWorkerIds);
-        const affectedWorkers = new Set<string>();
-
-        if (deletedWorkerIds.length && await tableExists("worker_relations")) {
-          // Lock the relationship parents before inspecting their sourced WMBs:
-          // a WMB insert's source_relation FK takes KEY SHARE on these rows.
-          const relationsResult = await client.execute(sql`
-            SELECT id, worker_1 AS "worker1", worker_2 AS "worker2"
-            FROM worker_relations
-            WHERE worker_1 IN (${sql.join(deletedWorkerIds.map((workerId) => sql`${workerId}`), sql`, `)})
-               OR worker_2 IN (${sql.join(deletedWorkerIds.map((workerId) => sql`${workerId}`), sql`, `)})
-            FOR UPDATE
-          `);
-          const relations = relationsResult.rows as Array<{
-            id: string;
-            worker1: string;
-            worker2: string;
-          }>;
-          for (const relation of relations) {
-            if (!deletedWorkerSet.has(relation.worker1)) affectedWorkers.add(relation.worker1);
-            if (!deletedWorkerSet.has(relation.worker2)) affectedWorkers.add(relation.worker2);
-          }
-          const relationIds = relations.map((relation) => relation.id);
-          if (relationIds.length) {
-            const wmbResult = await client.execute(sql`
-              SELECT worker_id AS "workerId", source_relation_id AS "sourceRelationId"
-              FROM trust_wmb
-              WHERE source_relation_id IN (${sql.join(relationIds.map((relationId) => sql`${relationId}`), sql`, `)})
-            `);
-            const wmbSources = wmbResult.rows as Array<{
-              workerId: string;
-              sourceRelationId: string | null;
-            }>;
-            for (const workerId of await affectedWorkerBenefitRoleHistoryWorkers(wmbSources)) {
-              if (!deletedWorkerSet.has(workerId)) affectedWorkers.add(workerId);
-            }
-          }
-        }
+        const deletionEffects = await prepareRecordDeletion({
+          recordType: "contact", id, workerIds: deletedWorkerIds, client,
+        });
 
         const result = await client.delete(contacts).where(eq(contacts.id, id)).returning();
         if (result.length) {
-          await deleteCoverageSpansForWorkers(deletedWorkerIds);
-          await enqueueWorkerBenefitRoleHistoryInvalidations([...affectedWorkers]);
+          await finishRecordDeletion(deletionEffects);
         }
         return result.length > 0;
       });

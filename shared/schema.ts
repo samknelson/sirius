@@ -457,129 +457,6 @@ export const workerHours = pgTable("worker_hours", {
   }).onDelete("cascade"),
 }));
 
-export const trustProviders = pgTable("trust_providers", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  data: jsonb("data"),
-});
-
-export const trustProviderContacts = pgTable("trust_provider_contacts", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  providerId: varchar("provider_id").notNull().references(() => trustProviders.id, { onDelete: 'cascade' }),
-  contactId: varchar("contact_id").notNull().references(() => contacts.id, { onDelete: 'cascade' }),
-  contactTypeId: varchar("contact_type_id"),
-  // Relationship-specific job position, same semantics as
-  // employer_contacts.position.
-  position: text("position"),
-}, (table) => [
-  foreignKey({
-    name: "trust_provider_contacts_contact_type_id_options_trust_provider_",
-    columns: [table.contactTypeId],
-    foreignColumns: [optionsTrustProviderType.id],
-  }).onDelete("set null"),
-]);
-
-export const trustBenefits = pgTable("trust_benefits", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  siriusId: varchar("sirius_id").unique(),
-  name: text("name").notNull(),
-  benefitType: varchar("benefit_type").references(() => optionsTrustBenefitType.id, { onDelete: 'set null' }),
-  colorOptionId: varchar("color_option_id").references(() => optionsColor.id, { onDelete: "restrict" }),
-  showOnWorkerList: boolean("show_on_worker_list").default(true).notNull(),
-  isActive: boolean("is_active").default(true).notNull(),
-  description: text("description"),
-  /**
-   * Optional link to the trust provider that underwrites this benefit.
-   * Used by provider premium accounting to identify the provider account
-   * to which premiums should be posted.
-   */
-  providerId: varchar("provider_id").references(() => trustProviders.id, { onDelete: 'set null' }),
-});
-
-export const trustWmb = pgTable("trust_wmb", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  month: integer("month").notNull(),
-  year: integer("year").notNull(),
-  workerId: varchar("worker_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
-  employerId: varchar("employer_id").notNull().references(() => employers.id, { onDelete: 'cascade' }),
-  benefitId: varchar("benefit_id").notNull().references(() => trustBenefits.id, { onDelete: 'cascade' }),
-  // Which worker_relations row sourced this benefit. NULL = the worker's own
-  // benefit (subscriber); set = the benefit came through a relationship
-  // (dependent coverage via the subscriber's election). Declared WITHOUT a
-  // drizzle-level .references() on purpose: worker_relations is owned by the
-  // optional worker.relations component (may be absent from a deployment),
-  // and importing its schema here would create a module cycle. The DB-level
-  // FK (ON DELETE SET NULL) is added conditionally by core migration 1116
-  // when the table exists; the startup drift gate does not compare FKs.
-  sourceRelationId: varchar("source_relation_id"),
-}, (table) => ({
-  // Declared in TABLE-column order (month, year, worker, employer, benefit)
-  // with an explicit name, on purpose. drizzle-kit push's diff is
-  // column-order-sensitive, but its introspection returns constraint columns
-  // in table order (its information_schema query has no ORDER BY on the
-  // constraint ordinal). Declaring the constraint in any other order makes
-  // every `ALLOW_DB_PUSH=1 npx tsx scripts/db-push.ts` run false-positive an
-  // "add constraint" + interactive truncate prompt. The live DB constraint
-  // remains (worker_id, employer_id, benefit_id, month, year) — the startup
-  // drift gate compares column SETS (order-insensitive), so both orders are
-  // accepted and no migration is needed. Do not "fix" this order back.
-  uniqueWorkerEmployerBenefitMonthYear: unique("trust_wmb_worker_id_employer_id_benefit_id_month_year_unique").on(table.month, table.year, table.workerId, table.employerId, table.benefitId),
-  coverageReadiness: index("trust_wmb_benefit_calendar_worker_idx").on(table.benefitId, table.year, table.month, table.workerId),
-}));
-
-// WMB Scan Status - tracks scan runs. Multiple runs may coexist for the same
-// month/year (e.g. a full run plus a later employer-scoped run); each run
-// carries a scope (all workers, or one employer).
-export const trustWmbScanStatus = pgTable("trust_wmb_scan_status", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  month: integer("month").notNull(),
-  year: integer("year").notNull(),
-  scopeType: varchar("scope_type").notNull().default("all"), // all, employer
-  scopeEmployerId: varchar("scope_employer_id").references(() => employers.id, { onDelete: 'cascade' }),
-  status: varchar("status").notNull().default("queued"), // queued, running, completed, failed, stale
-  totalQueued: integer("total_queued").notNull().default(0),
-  processedSuccess: integer("processed_success").notNull().default(0),
-  processedFailed: integer("processed_failed").notNull().default(0),
-  benefitsStarted: integer("benefits_started").notNull().default(0),
-  benefitsContinued: integer("benefits_continued").notNull().default(0),
-  benefitsTerminated: integer("benefits_terminated").notNull().default(0),
-  queuedAt: timestamp("queued_at").default(sql`now()`).notNull(),
-  startedAt: timestamp("started_at"),
-  completedAt: timestamp("completed_at"),
-  lastError: text("last_error"),
-});
-
-// WMB Scan Queue - tracks individual worker scan jobs
-export const trustWmbScanQueue = pgTable("trust_wmb_scan_queue", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  statusId: varchar("status_id").notNull().references(() => trustWmbScanStatus.id, { onDelete: 'cascade' }),
-  workerId: varchar("worker_id").notNull().references(() => workers.id, { onDelete: 'cascade' }),
-  month: integer("month").notNull(),
-  year: integer("year").notNull(),
-  status: varchar("status").notNull().default("pending"), // pending, processing, success, failed, invalidated, skipped
-  triggerSource: varchar("trigger_source").notNull().default("monthly_batch"), // monthly_batch, manual, worker_update
-  resultSummary: jsonb("result_summary"),
-  scheduledFor: timestamp("scheduled_for"),
-  pickedAt: timestamp("picked_at"),
-  completedAt: timestamp("completed_at"),
-  attempts: integer("attempts").notNull().default(0),
-  lastError: text("last_error"),
-}, (table) => ({
-  // A worker appears at most once per scan run; the same worker/month can
-  // exist across multiple runs (full run + employer-scoped run).
-  uniqueStatusWorker: unique().on(table.statusId, table.workerId),
-  // Worker reads must not scan every run; keep the claim/remaining-run
-  // indexes small by excluding terminal history (task 612).
-  workerIdx: index("trust_wmb_scan_queue_worker_idx").on(table.workerId),
-  dependentResultIdx: index("trust_wmb_scan_queue_dependent_result_idx")
-    .using("gin", sql`(${table.resultSummary} -> 'people'::text)`),
-  pendingClaimIdx: index("trust_wmb_scan_queue_pending_claim_idx")
-    .on(table.scheduledFor.asc().nullsLast(), table.id.asc())
-    .where(sql`(status)::text = 'pending'::text`),
-  activeRunIdx: index("trust_wmb_scan_queue_active_run_idx").on(table.statusId)
-    .where(sql`(status)::text = ANY (ARRAY['pending'::text, 'processing'::text])`),
-}));
-
 /** Infrastructure state, not a user-maintained record or audit/provenance entity. */
 export const configurationRevisions = pgTable("configuration_revisions", {
   scope: text("scope").primaryKey(),
@@ -609,26 +486,6 @@ export const optionsWorkerIdType = pgTable("options_worker_id_type", {
   validator: text("validator"),
   data: jsonb("data"),
 });
-
-export const optionsTrustBenefitType = pgTable("options_trust_benefit_type", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  siriusId: varchar("sirius_id", { length: 255 }).unique(),
-  sequence: integer("sequence").notNull().default(0),
-  data: jsonb("data"),
-});
-
-export const optionsColor = pgTable("options_color", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  color: varchar("color").notNull(),
-  description: text("description"),
-  sequence: integer("sequence").notNull().default(0),
-  data: jsonb("data"),
-}, (table) => [
-  unique("options_color_color_unique").on(table.color),
-  check("options_color_color_format_check", sql`${table.color} ~ '^#[0-9A-Fa-f]{6}$'`),
-]);
 
 export const optionsLedgerPaymentType = pgTable("options_ledger_payment_type", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -707,13 +564,6 @@ export const optionsEmploymentStatus = pgTable("options_employment_status", {
   employed: boolean("employed").default(false).notNull(),
   description: text("description"),
   sequence: integer("sequence").notNull().default(0),
-  data: jsonb("data"),
-});
-
-export const optionsTrustProviderType = pgTable("options_trust_provider_type", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  description: text("description"),
   data: jsonb("data"),
 });
 
@@ -1391,36 +1241,6 @@ export {
   type InsertContractSection,
 } from "./schema/contract/schema";
 
-export {
-  workerTrustElections,
-  insertWorkerTrustElectionSchema,
-  createWorkerTrustElectionRequestSchema,
-  updateWorkerTrustElectionRequestSchema,
-  ENROLLMENT_TYPES,
-  type EnrollmentType,
-  type WorkerTrustElection,
-  type WorkerTrustElectionView,
-  type InsertWorkerTrustElection,
-  type CreateWorkerTrustElectionRequest,
-  type UpdateWorkerTrustElectionRequest,
-} from "./schema/trust/elections-schema";
-
-export {
-  trustBenefitEligibilityExemptions,
-  insertTrustBenefitEligibilityExemptionSchema,
-  createTrustBenefitEligibilityExemptionRequestSchema,
-  updateTrustBenefitEligibilityExemptionRequestSchema,
-  trustBenefitEligibilityExemptionSourceSchema,
-  trustBenefitEligibilityExemptionDataFor,
-  readTrustBenefitEligibilityExemptionSource,
-  type TrustBenefitEligibilityExemption,
-  type InsertTrustBenefitEligibilityExemption,
-  type TrustBenefitEligibilityExemptionSource,
-  type TrustBenefitEligibilityExemptionView,
-  type CreateTrustBenefitEligibilityExemptionRequest,
-  type UpdateTrustBenefitEligibilityExemptionRequest,
-} from "./schema/trust/eligibility-exemptions-schema";
-
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users, {
   email: z.string().trim(),
@@ -1496,10 +1316,6 @@ export const insertEmployerContactSchema = createInsertSchema(employerContacts).
   id: true,
 });
 
-export const insertTrustProviderContactSchema = createInsertSchema(trustProviderContacts).omit({
-  id: true,
-});
-
 export const insertWorkerHoursSchema = createInsertSchema(workerHours).omit({
   id: true,
 }).refine((data) => {
@@ -1514,31 +1330,6 @@ export const insertWorkerHoursSchema = createInsertSchema(workerHours).omit({
 }, {
   message: "Invalid day for the specified month and year",
   path: ["day"],
-});
-
-export const insertTrustProviderSchema = createInsertSchema(trustProviders).omit({
-  id: true,
-});
-
-export const insertTrustBenefitSchema = createInsertSchema(trustBenefits).omit({
-  id: true,
-});
-
-export const insertOptionsColorSchema = createInsertSchema(optionsColor).omit({
-  id: true,
-});
-
-export const insertTrustWmbSchema = createInsertSchema(trustWmb).omit({
-  id: true,
-});
-
-export const insertTrustWmbScanStatusSchema = createInsertSchema(trustWmbScanStatus).omit({
-  id: true,
-  queuedAt: true,
-});
-
-export const insertTrustWmbScanQueueSchema = createInsertSchema(trustWmbScanQueue).omit({
-  id: true,
 });
 
 export const insertVariableSchema = createInsertSchema(variables).omit({
@@ -1655,10 +1446,6 @@ export const insertEmployerPolicyHistorySchema = createInsertSchema(employerPoli
   id: true,
 });
 
-export const insertTrustBenefitTypeSchema = createInsertSchema(optionsTrustBenefitType).omit({
-  id: true,
-});
-
 export const insertLedgerPaymentTypeSchema = createInsertSchema(optionsLedgerPaymentType, {
   direction: z.enum(["charge", "credit"]),
 }).omit({
@@ -1684,10 +1471,6 @@ export const insertClassificationSchema = createInsertSchema(optionsClassificati
   code: z.string().trim().nullable().optional(),
   siriusId: z.string().trim().nullable().optional(),
   data: z.record(z.unknown()).nullable().optional(),
-});
-
-export const insertTrustProviderTypeSchema = createInsertSchema(optionsTrustProviderType).omit({
-  id: true,
 });
 
 export const insertEventTypeSchema = createInsertSchema(optionsEventType).omit({
@@ -1798,39 +1581,8 @@ export type BargainingUnit = typeof bargainingUnits.$inferSelect;
 export type InsertEmployerContact = z.infer<typeof insertEmployerContactSchema>;
 export type EmployerContact = typeof employerContacts.$inferSelect;
 
-export type InsertTrustProviderContact = z.infer<typeof insertTrustProviderContactSchema>;
-export type TrustProviderContact = typeof trustProviderContacts.$inferSelect;
-
 export type InsertWorkerHours = z.infer<typeof insertWorkerHoursSchema>;
 export type WorkerHours = typeof workerHours.$inferSelect;
-
-export type InsertTrustProvider = z.infer<typeof insertTrustProviderSchema>;
-export type TrustProvider = typeof trustProviders.$inferSelect;
-
-export type InsertTrustBenefit = z.infer<typeof insertTrustBenefitSchema>;
-export type TrustBenefit = typeof trustBenefits.$inferSelect;
-export type TrustBenefitWithColor = TrustBenefit & {
-  color: string | null;
-  colorOptionName?: string | null;
-  benefitTypeName?: string | null;
-  benefitTypeIcon?: string | null;
-  benefitTypeSequence?: number | null;
-  benefitTypeData?: undefined;
-  benefitTypeShowOnEnrollmentWizards?: boolean | undefined;
-  benefitTypeOnlyOne?: boolean | undefined;
-};
-
-export type InsertOptionsColor = z.infer<typeof insertOptionsColorSchema>;
-export type OptionsColor = typeof optionsColor.$inferSelect;
-
-export type InsertTrustWmb = z.infer<typeof insertTrustWmbSchema>;
-export type TrustWmb = typeof trustWmb.$inferSelect;
-
-export type InsertTrustWmbScanStatus = z.infer<typeof insertTrustWmbScanStatusSchema>;
-export type TrustWmbScanStatus = typeof trustWmbScanStatus.$inferSelect;
-
-export type InsertTrustWmbScanQueue = z.infer<typeof insertTrustWmbScanQueueSchema>;
-export type TrustWmbScanQueue = typeof trustWmbScanQueue.$inferSelect;
 
 export type InsertVariable = z.infer<typeof insertVariableSchema>;
 export type Variable = typeof variables.$inferSelect;
@@ -1944,9 +1696,6 @@ export type WorkerMsh = typeof workerMsh.$inferSelect;
 export type InsertEmployerPolicyHistory = z.infer<typeof insertEmployerPolicyHistorySchema>;
 export type EmployerPolicyHistory = typeof employerPolicyHistory.$inferSelect;
 
-export type InsertTrustBenefitType = z.infer<typeof insertTrustBenefitTypeSchema>;
-export type TrustBenefitType = typeof optionsTrustBenefitType.$inferSelect;
-
 export type InsertLedgerPaymentType = z.infer<typeof insertLedgerPaymentTypeSchema>;
 export type LedgerPaymentType = typeof optionsLedgerPaymentType.$inferSelect;
 
@@ -1961,9 +1710,6 @@ export type Department = typeof optionsDepartment.$inferSelect;
 
 export type InsertClassification = z.infer<typeof insertClassificationSchema>;
 export type Classification = typeof optionsClassifications.$inferSelect;
-
-export type InsertTrustProviderType = z.infer<typeof insertTrustProviderTypeSchema>;
-export type TrustProviderType = typeof optionsTrustProviderType.$inferSelect;
 
 export type InsertEventType = z.infer<typeof insertEventTypeSchema>;
 export type EventType = typeof optionsEventType.$inferSelect;
@@ -2227,24 +1973,6 @@ export const insertPluginConfigChargeSchema = createInsertSchema(pluginConfigsCh
 export type InsertPluginConfigCharge = z.infer<typeof insertPluginConfigChargeSchema>;
 export type PluginConfigCharge = typeof pluginConfigsCharge.$inferSelect;
 
-// Trust benefit eligibility subsidiary — owned by the `trust.benefits`
-// component. Defined in shared/schema/trust/benefit-eligibility-schema.ts and
-// re-exported here so existing `@shared/schema` importers keep working.
-export {
-  pluginConfigsBenefitEligibility,
-  insertPluginConfigBenefitEligibilitySchema,
-  type InsertPluginConfigBenefitEligibility,
-  type PluginConfigBenefitEligibility,
-  trustWmbEvents,
-  insertTrustWmbEventSchema,
-  type InsertTrustWmbEvent,
-  type TrustWmbEvent,
-  workerBenefitRoleHistoryDenorm,
-  insertWorkerBenefitRoleHistoryDenormSchema,
-  type InsertWorkerBenefitRoleHistoryDenorm,
-  type WorkerBenefitRoleHistoryDenorm,
-} from "./schema/trust/benefit-eligibility-schema";
-
 // Dashboard subsidiary — role-based visibility hoisted out of the opaque
 // settings blob. Each dashboard config targets one or MORE roles (a varchar
 // array); a viewer sees the widget when they hold ANY of the config's roles.
@@ -2369,34 +2097,6 @@ export const denorm = pgTable("denorm", {
   index("denorm_config_idx").on(table.configId),
   index("denorm_config_status_stale_idx").on(table.configId, table.status, table.staleAt),
   index("denorm_stale_claim_idx").on(table.configId, table.status, table.claimAt, table.staleAt),
-]);
-
-// Privacy-safe, bounded attribution for coverage readiness work. Rows are
-// aggregated by plugin configuration and a fixed operation category; no
-// worker IDs, source payloads, or per-operation history are retained.
-export const coverageReadinessWork = pgTable("coverage_readiness_work", {
-  configId: varchar("config_id")
-    .notNull()
-    .references(() => pluginConfigs.id, { onDelete: "cascade" }),
-  operation: varchar("operation").notNull(),
-  callCount: bigint("call_count", { mode: "number" }).notNull().default(0),
-  affectedCount: bigint("affected_count", { mode: "number" }).notNull().default(0),
-  lastAffectedCount: integer("last_affected_count").notNull().default(0),
-  lastAt: timestamp("last_at").notNull().defaultNow(),
-}, (table) => [
-  primaryKey({ name: "coverage_readiness_work_pk", columns: [table.configId, table.operation] }),
-  check("coverage_readiness_work_operation_check", sql`${table.operation} IN (
-    'role_history_source_change',
-    'termination_evidence_change',
-    'scan_month_reset',
-    'scan_worker_requeue',
-    'scan_worker_reset',
-    'scan_worker_bulk_reset',
-    'scan_completion_inferred_evidence',
-    'wmb_scan_completion_handoff',
-    'migration_termination_reconciliation',
-    'employer_classification_change'
-  )`),
 ]);
 
 export const insertDenormSchema = createInsertSchema(denorm);

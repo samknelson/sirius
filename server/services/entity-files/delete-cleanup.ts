@@ -48,11 +48,6 @@ const FILE_CONTEXT_BY_EVENT: ReadonlyArray<{
     recordId: (p: EventPayloadMap[EventType.EMPLOYER_DELETE_AFTER]) => p.employerId,
   },
   {
-    event: EventType.TRUST_PROVIDER_DELETE_AFTER,
-    contextId: "trust_provider",
-    recordId: (p: EventPayloadMap[EventType.TRUST_PROVIDER_DELETE_AFTER]) => p.trustProviderId,
-  },
-  {
     event: EventType.LEDGER_PAYMENT_DELETE_AFTER,
     contextId: "ledger_payment",
     recordId: (p: EventPayloadMap[EventType.LEDGER_PAYMENT_DELETE_AFTER]) => p.paymentId,

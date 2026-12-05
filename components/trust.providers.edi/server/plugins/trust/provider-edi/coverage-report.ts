@@ -1,7 +1,7 @@
 import {
   EDI_COVERAGE_REASONS, type EdiCoverageAcknowledgement, type EdiCoverageConflict, type EdiCoverageEntry,
   type EdiCoverageEntryReason, type EdiCoverageRule, type EdiCoverageRunSummary,
-} from "@shared/edi-coverage-choices";
+} from "../../../../shared/edi-coverage-choices";
 import type { CoverageEvidence } from "./coverage-conflicts";
 
 /** Run-owned presentation of an evidence read: what is saved, shown and downloaded. */

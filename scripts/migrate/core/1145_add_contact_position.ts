@@ -14,6 +14,15 @@ import { sql } from "drizzle-orm";
  */
 async function up(): Promise<void> {
   await db.execute(sql`ALTER TABLE employer_contacts ADD COLUMN IF NOT EXISTS position text`);
+  // Only the employer half belongs to core. Retained provider tables may be
+  // present even when their source is absent; missing tables need no change.
+  const providerTable = await db.execute(sql`
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = 'trust_provider_contacts'
+    ) AS exists
+  `);
+  if (providerTable.rows[0]?.exists !== true && providerTable.rows[0]?.exists !== "t") return;
   await db.execute(sql`ALTER TABLE trust_provider_contacts ADD COLUMN IF NOT EXISTS position text`);
 }
 

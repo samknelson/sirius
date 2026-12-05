@@ -1,11 +1,11 @@
-import { EligibilityPlugin } from "../../../../../../../server/plugins/trust/eligibility/base";
+import { EligibilityPlugin } from "../../../../../../trust.benefits/server/plugins/trust/eligibility/base";
 import {
   EligibilityContext,
   EligibilityResult,
   EligibilityPluginMetadata,
   BaseEligibilityConfig,
-} from "../../../../../../../server/plugins/trust/eligibility/types";
-import { registerEligibilityPlugin } from "../../../../../../../server/plugins/trust/eligibility/registry";
+} from "../../../../../../trust.benefits/server/plugins/trust/eligibility/types";
+import { registerEligibilityPlugin } from "../../../../../../trust.benefits/server/plugins/trust/eligibility/registry";
 import { storage } from "../../../../../../../server/storage/database";
 import { computeDpPaymentState } from "../../../../modules/sitespecific/bao/dp-payment-state";
 import {
@@ -13,7 +13,7 @@ import {
   priceDpMonth,
   resolveDpTierTransition,
 } from "../../../../modules/sitespecific/bao/dp-pricing";
-import type { WorkerTrustElection } from "@shared/schema/trust/elections-schema";
+import type { WorkerTrustElection } from "@shared/schema";
 import { BAO_DP_TIER_TRANSITION_LABELS } from "@shared/schema";
 
 type BaoDpConfig = BaseEligibilityConfig;

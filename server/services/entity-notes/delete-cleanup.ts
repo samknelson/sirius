@@ -46,11 +46,6 @@ const NOTE_CONTEXT_BY_EVENT: ReadonlyArray<{
     contextId: "employer",
     recordId: (p: EventPayloadMap[EventType.EMPLOYER_DELETE_AFTER]) => p.employerId,
   },
-  {
-    event: EventType.TRUST_PROVIDER_DELETE_AFTER,
-    contextId: "trust_provider",
-    recordId: (p: EventPayloadMap[EventType.TRUST_PROVIDER_DELETE_AFTER]) => p.trustProviderId,
-  },
 ];
 
 const handlerIds: string[] = [];

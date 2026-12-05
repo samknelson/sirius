@@ -98,12 +98,6 @@ const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
   employer_user_roles_optional: {
     schema: z.array(z.string()).transform((ids) => Array.from(new Set(ids))),
   },
-  trust_provider_user_roles_required: {
-    schema: z.array(z.string()).transform((ids) => Array.from(new Set(ids))),
-  },
-  trust_provider_user_roles_optional: {
-    schema: z.array(z.string()).transform((ids) => Array.from(new Set(ids))),
-  },
 
   // Dispatch-owned settings (component-gated in both directions)
   dispatch_seniority_reset_settings: {

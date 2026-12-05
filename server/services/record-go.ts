@@ -40,13 +40,9 @@ const recordGoAccessRequirements: Record<string, RecordGoAccessRequirement> = {
   facilities: { kind: "policy", id: "facility.view", componentId: "facility" },
   policies: { kind: "policy", id: "admin" },
   sitespecific_btu_csg: { kind: "policy", id: "authenticated", componentId: "sitespecific.btu" },
-  trust_benefits: { kind: "permission", id: "staff" },
-  trust_provider_contacts: { kind: "policy", id: "staff" },
-  trust_providers: { kind: "permission", id: "staff", componentId: "trust.providers" },
   users: { kind: "policy", id: "admin" },
   wizards: { kind: "policy", id: "employer.mine" },
   worker_hours: { kind: "permission", id: "staff" },
-  worker_trust_elections: { kind: "policy", id: "staff", componentId: "trust.elections" },
   workers: { kind: "policy", id: "worker.view" },
   ws_clients: { kind: "permission", id: "admin" },
 };

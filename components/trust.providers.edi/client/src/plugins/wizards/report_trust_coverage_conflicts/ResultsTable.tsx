@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApiErrorMessage } from "@/lib/queryClient";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
-import type { EdiCoverageConflictReport } from "@shared/edi-coverage-choices";
+import type { EdiCoverageConflictReport } from "../../../../../shared/edi-coverage-choices";
 import { CoverageEntryList, formatWhen } from "../trust_provider_edi/CoverageEntries";
 import { downloadStepExport } from "../trust_provider_edi/use-coverage-review";
 

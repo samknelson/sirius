@@ -1,5 +1,5 @@
 import { alterHooks } from "@shared/alter";
-import { exemptionSourceReadHook } from "@shared/trust-exemption-source";
+import { exemptionSourceReadHook } from "../../trust.benefits.eligibility.exemptions/shared/trust-exemption-source";
 import { baoExemptionSourceSchema } from "../shared/exemption-source";
 
 export function registerExemptionSources(): void {

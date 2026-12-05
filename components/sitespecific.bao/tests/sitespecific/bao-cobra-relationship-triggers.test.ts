@@ -63,7 +63,7 @@ vi.mock("../../../../server/storage/unified-options", () => ({
 vi.mock("../../../../server/services/component/cache", () => ({
   isCacheInitialized: () => true, isComponentEnabledSync: () => true,
 }));
-vi.mock("../../../../server/plugins/trust/eligibility/registry", () => ({
+vi.mock("../../../trust.benefits/server/plugins/trust/eligibility/registry", () => ({
   eligibilityPluginRegistry: { get: (key: string) => ({ metadata: { name: key } }) },
 }));
 vi.mock("../../../../server/logger", () => ({

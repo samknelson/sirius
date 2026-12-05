@@ -6,11 +6,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { sql } from "drizzle-orm";
+import { alterHooks } from "@shared/alter";
+import { coverageDecisionEvidenceHook } from "../../../trust.benefits/server/services/coverage-spans/decision-evidence";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { DenormPlugin } from "../../../../server/plugins/system/denorm/types";
 
 const state = vi.hoisted(() => ({ db: undefined as any, context: undefined as any }));
 vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
+vi.mock("../../../../server/storage/database", () => ({
+  storage: { workerRelations: { readEvidence: (query: TrustRelationshipQuery) => readFixtureRelationships(query) } },
+}));
 vi.mock("../../../../server/db", () => ({ db: new Proxy({}, {
   get: (_target, key) => {
     const value = state.db[key];
@@ -39,18 +45,50 @@ import { createDenormSpansStorage } from "../../../../server/storage/system/deno
 import { applyComputed } from "../../../../server/plugins/system/denorm/apply";
 import { maintainedStarts } from "../../server/plugins/trust/provider-edi/maintained-coverage";
 import { assertCoverageEventsReady } from "../../server/plugins/trust/provider-edi/coverage-readiness";
-import { deriveCoverageSpans } from "../../../../server/services/coverage-spans/derive";
-import { COVERAGE_SPAN_PLUGIN, type CoverageSpanPayload } from "@shared/coverage-span";
+import { deriveCoverageSpans } from "../../../trust.benefits/server/services/coverage-spans/derive";
+import { COVERAGE_SPAN_PLUGIN, type CoverageSpanPayload } from "../../../trust.benefits/shared/coverage-span";
 import migration from "../../../../scripts/migrate/core/1226_reconcile_denorm_spans";
-import readinessWorkMigration from "../../../../scripts/migrate/core/1227_coverage_readiness_work";
-import { createCoverageSpanSourceStorage } from "../../../../server/storage/trust/coverage-span-source";
-import { enqueueCoverageSpanInvalidations } from "../../../../server/storage/trust/coverage-span-invalidation";
+import readinessWorkMigration from "../../../trust.benefits/scripts/migrate/core/1227_coverage_readiness_work";
+import { createCoverageSpanSourceStorage } from "../../../trust.benefits/server/storage/trust/coverage-span-source";
+import { enqueueCoverageSpanInvalidations } from "../../../trust.benefits/server/storage/trust/coverage-span-invalidation";
 import { compareCoverageSpanEvidence } from "../../server/services/coverage-spans/compare";
 import { createWorkerStorage } from "../../../../server/storage/workers";
-import { createWmbScanQueueStorage } from "../../../../server/storage/wmb-scan-queue";
 import { maintainedTerminations } from "../../server/plugins/trust/provider-edi/maintained-coverage";
-import { createTrustWmbEventsStorage } from "../../../../server/storage/trust/wmb-events";
 import { createWizardStorage } from "../../../../server/storage/wizards";
+import { createTrustWmbEventsStorage } from "../../../trust.benefits/server/storage/trust/wmb-events";
+import type { TrustRelationshipQuery } from "../../../trust.benefits/server/relationship-evidence";
+
+async function readFixtureRelationships(query: TrustRelationshipQuery) {
+    const client = state.context.getStore() ?? state.db;
+    if (!(await client.execute(sql`SELECT to_regclass('worker_relations') IS NOT NULL AS present`)).rows[0].present) return null;
+    const rows = (await client.execute(sql`SELECT id,worker_1 AS "worker1",worker_2 AS "worker2",
+      '' AS "relationType",NULL AS "relationTypeName",NULL AS "relationSiriusId",
+      NULL AS "startYmd",NULL AS "endYmd" FROM worker_relations`)).rows;
+    if (query.kind === "ids") return rows.filter((row: any) => query.ids.includes(row.id));
+    if (query.kind === "touching") return rows.filter((row: any) => query.workerIds.includes(row.worker1) || query.workerIds.includes(row.worker2));
+    if (query.kind === "subscriber") return rows.filter((row: any) => row.worker1 === query.subscriberWorkerId);
+    return rows.filter((row: any) => row.worker1 === query.subscriberWorkerId && row.worker2 === query.dependentWorkerId);
+}
+
+// EDI consumes the Benefits evidence contract, not a mandatory Scan install.
+// Queue mutation/replay cases live in Scan's existing PostgreSQL suite.
+alterHooks.register(coverageDecisionEvidenceHook, {
+  id: "test.edi.decision-evidence", component: "test.edi", priority: 0, metadata: {},
+  description: "Supply independent persisted decision fixtures to the EDI reader",
+  async alter(_previous, context) {
+    const result = await (state.context.getStore() ?? state.db).execute(sql`
+      SELECT id,worker_id AS "workerId",year,month,result_summary AS "resultSummary"
+      FROM fixture_coverage_decisions ORDER BY completed_at DESC,id DESC
+    `);
+    return result.rows.filter((row: any) => {
+      const period = row.year * 12 + row.month - 1;
+      return (context.firstPeriod === undefined || period >= context.firstPeriod) &&
+        (context.lastPeriod === undefined || period <= context.lastPeriod) &&
+        (context.workerIds.includes(row.workerId) ||
+          row.resultSummary?.people?.some((person: any) => context.workerIds.includes(person.workerId)));
+    }).slice(0, context.maxRows);
+  },
+});
 
 // Always isolated: no application URL, credentials or production records.
 describe("maintained coverage on isolated PostgreSQL", () => {
@@ -193,9 +231,9 @@ describe("maintained coverage on isolated PostgreSQL", () => {
         year int, month int,event_type varchar,data jsonb);
       INSERT INTO trust_wmb_events VALUES ('event','worker','benefit',2026,4,'terminate','{}');
       INSERT INTO trust_wmb_events VALUES ('restart','worker','benefit',2026,3,'restart','{}');
-      CREATE TABLE trust_wmb_scan_queue(id varchar PRIMARY KEY,worker_id varchar,year int,month int,
+      CREATE TABLE fixture_coverage_decisions(id varchar PRIMARY KEY,worker_id varchar,year int,month int,
         status varchar,completed_at timestamp,result_summary jsonb);
-      INSERT INTO trust_wmb_scan_queue VALUES ('scan','worker',2026,4,'success',now(),
+      INSERT INTO fixture_coverage_decisions VALUES ('scan','worker',2026,4,'success',now(),
         '{"actions":[{"benefitId":"benefit","scanType":"continue","eligible":false}]}');
     `);
     const source = await createCoverageSpanSourceStorage().read("worker");
@@ -230,12 +268,12 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     expect(deriveCoverageSpans("worker", corrected.coverage, corrected.families, corrected.events).spans[0].ending).toBeNull();
     // A newer scan by another owner that only mentions this person does not
     // contradict the ending the producer emitted from their own scan.
-    await pool.query(`INSERT INTO trust_wmb_scan_queue VALUES ('subscriber-scan','subscriber',2026,4,'success',
+    await pool.query(`INSERT INTO fixture_coverage_decisions VALUES ('subscriber-scan','subscriber',2026,4,'success',
       now() + interval '1 minute',
       '{"people":[{"workerId":"worker"}],"actions":[{"workerId":"worker","benefitId":"benefit","scanType":"start","eligible":false}]}')`);
     expect((await createCoverageSpanSourceStorage().read("worker")).events)
       .toMatchObject([{ decision: "confirmed", scanId: "scan" }]);
-    await pool.query(`UPDATE trust_wmb_scan_queue SET result_summary =
+    await pool.query(`UPDATE fixture_coverage_decisions SET result_summary =
       '{"actions":[{"benefitId":"benefit","scanType":"continue","eligible":true}]}' WHERE id = 'scan'`);
     expect((await createCoverageSpanSourceStorage().read("worker")).events)
       .toMatchObject([{ decision: "contradicted", scanId: "subscriber-scan" }]);
@@ -387,63 +425,6 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     await expect(maintainedTerminations(context, ["benefit"])).rejects.toThrow("needs correction");
     await payload.replace(d.id, [], []);
   });
-  it("requeueing a completed worker scan invalidates current and retained family receivers atomically", async () => {
-    await pool.query(`
-      CREATE TABLE trust_wmb_scan_status(id varchar PRIMARY KEY,month int,year int,
-        scope_type varchar,scope_employer_id varchar,status varchar,total_queued int,
-        processed_success int,processed_failed int,benefits_started int,benefits_continued int,
-        benefits_terminated int,queued_at timestamp,started_at timestamp,completed_at timestamp,last_error text);
-      INSERT INTO trust_wmb_scan_status(id,month,year,scope_type,status,queued_at)
-        VALUES('run',4,2026,'all','completed',now());
-      ALTER TABLE trust_wmb_scan_queue ADD COLUMN status_id varchar DEFAULT 'run',
-        ADD COLUMN trigger_source varchar, ADD COLUMN scheduled_for timestamp,
-        ADD COLUMN picked_at timestamp, ADD COLUMN attempts int, ADD COLUMN last_error text;
-      UPDATE trust_wmb_scan_queue SET status='success',
-        result_summary=result_summary || '{"people":[{"workerId":"old-dependent"}]}'::jsonb;
-    `);
-    for (const entityId of ["worker", "dependent", "old-dependent"])
-      await status.upsertStatus({ ...seed, entityId, status: "ok" });
-    const before = (await status.get("worker", "config"))!.generation;
-    expect((await createWmbScanQueueStorage().enqueueWorker("worker", 4, 2026, "manual")).status).toBe("pending");
-    for (const entityId of ["worker", "dependent", "old-dependent"])
-      expect((await status.get(entityId, "config"))?.status).toBe("stale");
-    expect((await status.get("worker", "config"))!.generation).toBeGreaterThan(before);
-    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("stale");
-    expect((await createCoverageSpanSourceStorage().read("worker")).events[0].decision).toBe("unsupported");
-  });
-  it.each(["month", "single-invalidation"] as const)(
-    "%s preserves former people/actions recipients before removing scan evidence", async mode => {
-      await pool.query(`INSERT INTO workers VALUES ('old-dependent'),('action-dependent') ON CONFLICT DO NOTHING`);
-      const now = new Date(), month = now.getMonth() + 1, year = now.getFullYear();
-      await pool.query(`UPDATE trust_wmb_scan_status SET month=$1,year=$2,status='completed' WHERE id='run';
-      `, [month, year]);
-      await pool.query(`UPDATE trust_wmb_scan_queue SET month=$1,year=$2,status='success',
-        result_summary='{"people":[{"workerId":"old-dependent"}],"actions":[{"workerId":"action-dependent","benefitId":"benefit","scanType":"continue","eligible":false}]}'::jsonb`,
-      [month, year]);
-      for (const entityId of ["worker", "old-dependent", "action-dependent"]) {
-        const d = await status.upsertStatus({ ...seed, entityId, status: "ok" });
-        await payload.replace(d.id, facts.spans.map(s => ({
-          subjectId: s.benefitId, startMonth: s.startMonth, lastMonth: s.lastCoveredMonth,
-          terminationMonth: "2026-04-01", data: { ...s, workerId: entityId,
-            ending: { month: "2026-04-01", reason: "confirmed-continuation-failure", eventId: `ending-${entityId}` } },
-        })), []);
-      }
-      const queue = createWmbScanQueueStorage();
-      if (mode === "month") {
-        // Only population discovery is stubbed. Reset, snapshot locks,
-        // invalidation and payload/readiness queries use real PostgreSQL.
-        vi.spyOn(queue, "getSubscriberIdsForMonth").mockResolvedValue(["worker"]);
-        await queue.enqueueMonth(month, year);
-      } else if (mode === "single-invalidation") await queue.invalidateWorkerScans("worker");
-      expect((await pool.query("SELECT result_summary FROM trust_wmb_scan_queue")).rows[0].result_summary).toBeNull();
-      for (const entityId of ["worker", "old-dependent", "action-dependent"])
-        expect((await status.get(entityId, "config"))?.status).toBe("stale");
-      const owner = (await status.claimStaleForEntity(seed, `reset-${mode}`))!;
-      await applyComputed(plugin, "config", "worker", { spans: [], issues: [] }, owner.generation, owner.claimToken);
-      // Recomputing just the queue owner cannot make the former recipient's
-      // obsolete ending acceptable. Both live recipients remain in the barrier.
-      await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).rejects.toThrow("2 stale");
-    });
   it("resumes bounded backfill and drains representative synthetic worker spans", async () => {
     await pool.query(`INSERT INTO workers SELECT 'population-' || n FROM generate_series(1,1000) n`);
     const workers = createWorkerStorage({} as never);
@@ -475,7 +456,7 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     }
     expect(applied).toBeGreaterThanOrEqual(1000);
     const readinessStarted = performance.now();
-    expect(await assertCoverageEventsReady(ctx(), [], 0, 0, false)).toMatchObject({ population: 1003 });
+    expect(await assertCoverageEventsReady(ctx(), [], 0, 0, false)).toMatchObject({ population: 1001 });
     process.stdout.write(`LOCAL SYNTHETIC bounded backfill ${JSON.stringify({
       population: 1000, coverageMonthsPerWorker: 24, enqueued, enqueueBatches: batches, applied,
       elapsedMs: Math.round(performance.now() - started),
@@ -484,99 +465,4 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     })}\n`);
   }, 60_000);
 
-  it("reads previous-month evidence from the exact saved person/source, never today's grants", async () => {
-    const action = (sourceRelationId: string) => ({
-      workerId: "snapshot-worker", sourceRelationId, benefitId: "benefit",
-      scanType: "continue", eligible: false, action: "delete",
-    });
-    const summary = {
-      people: [
-        { workerId: "snapshot-worker", sourceRelationId: "current", previousMonthBenefitIds: [] },
-        { workerId: "snapshot-worker", sourceRelationId: "prior", previousMonthBenefitIds: ["benefit"] },
-        { workerId: "snapshot-worker", sourceRelationId: "malformed", previousMonthBenefitIds: [123] },
-        { workerId: "snapshot-worker", sourceRelationId: "unknown" },
-        { workerId: "snapshot-worker", sourceRelationId: "duplicate", previousMonthBenefitIds: [] },
-        { workerId: "snapshot-worker", sourceRelationId: "duplicate", previousMonthBenefitIds: ["benefit"] },
-        { workerId: "other-worker", sourceRelationId: "current", previousMonthBenefitIds: ["benefit"] },
-      ],
-      actions: ["current", "prior", "malformed", "unknown", "duplicate", "missing"].map(action),
-    };
-    await pool.query(`INSERT INTO trust_wmb_scan_queue
-      (id,worker_id,month,year,status,trigger_source,result_summary)
-      VALUES ('snapshot-evidence','snapshot-worker',11,2026,'success','test',$1::jsonb)`,
-    [JSON.stringify(summary)]);
-    const rows = await createTrustWmbEventsStorage().getWorkerScanResults("snapshot-worker");
-    expect(rows).toHaveLength(1);
-    expect(rows[0].resultSummary.actions.map((a: any) => a.previousMonthCovered))
-      .toEqual([false, true, undefined, undefined, undefined, undefined]);
-  });
-
-  it("invalidates spans at scan completion only for retained inferred evidence", async () => {
-    await pool.query(`
-      INSERT INTO trust_wmb_scan_status(id,month,year,scope_type,status,queued_at)
-        VALUES ('handoff-run',4,2026,'all','running',now()),
-               ('plain-run',4,2026,'all','running',now()),
-               ('confirmed-run',4,2026,'all','running',now())
-        ON CONFLICT (id) DO NOTHING;
-      INSERT INTO trust_wmb_scan_queue(id,status_id,worker_id,month,year,status,trigger_source)
-        VALUES ('handoff-job','handoff-run','handoff-owner',4,2026,'processing','test'),
-               ('plain-job','plain-run','plain-owner',4,2026,'processing','test'),
-               ('confirmed-job','confirmed-run','confirmed-owner',4,2026,'processing','test')
-        ON CONFLICT (id) DO NOTHING;
-      INSERT INTO trust_wmb_events(id,worker_id,benefit_id,year,month,event_type,data)
-        VALUES ('inferred-event','inferred-worker','benefit',2026,4,'terminate',
-          '{"provenance":"coverage_inferred"}'),
-               ('confirmed-inferred-event','confirmed-worker','benefit',2026,4,'terminate',
-          '{"provenance":"coverage_inferred"}')
-        ON CONFLICT (id) DO UPDATE SET data=excluded.data;
-    `);
-    for (const entityId of ["inferred-worker", "plain-worker", "confirmed-worker"])
-      await status.upsertStatus({ ...seed, entityId, status: "ok" });
-
-    const queue = createWmbScanQueueStorage();
-    await queue.recordJobResult("handoff-job", true, {
-      people: [{ workerId: "inferred-worker" }],
-      actions: [],
-    }, undefined, [{
-      entityId: "inferred-worker", entityType: "worker", configId: "terminate-config",
-    }]);
-    await queue.recordJobResult("plain-job", true, {
-      people: [{ workerId: "plain-worker" }],
-      actions: [{ workerId: "plain-worker", benefitId: "benefit", scanType: "start", eligible: true }],
-    }, undefined, [{
-      entityId: "plain-worker", entityType: "worker", configId: "terminate-config",
-    }]);
-    await queue.recordJobResult("confirmed-job", true, {
-      people: [{ workerId: "confirmed-worker" }],
-      actions: [{ workerId: "confirmed-worker", benefitId: "benefit", scanType: "continue", eligible: false }],
-    }, undefined, [{
-      entityId: "confirmed-worker", entityType: "worker", configId: "terminate-config",
-    }]);
-
-    expect(await status.get("inferred-worker", "config")).toMatchObject({ status: "stale" });
-    expect(await status.get("plain-worker", "config")).toMatchObject({ status: "ok" });
-    expect(await status.get("confirmed-worker", "config")).toMatchObject({ status: "ok" });
-    await createTrustWmbEventsStorage().replaceForWorkerAndType("confirmed-worker", "terminate", [
-      { benefitId: "benefit", year: 2026, month: 4, data: { failedPlugins: [] } },
-    ]);
-    expect(await status.get("confirmed-worker", "config")).toMatchObject({ status: "stale" });
-    const attribution = await pool.query(`
-      SELECT operation, call_count::text, affected_count::text, last_affected_count
-      FROM coverage_readiness_work ORDER BY config_id, operation
-    `);
-    expect(attribution.rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        operation: "scan_completion_inferred_evidence",
-        call_count: "1",
-        affected_count: "1",
-        last_affected_count: 1,
-      }),
-      expect.objectContaining({
-        operation: "wmb_scan_completion_handoff",
-        call_count: "3",
-        affected_count: "3",
-        last_affected_count: 1,
-      }),
-    ]));
-  });
 });

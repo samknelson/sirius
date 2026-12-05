@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
 import { evidenceHash } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
-import type { EdiCoverageEntry } from "@shared/edi-coverage-choices";
+import type { EdiCoverageEntry } from "../../shared/edi-coverage-choices";
 /** One bounded evidence read: nothing excluded unless a case says so. */
 const evidence = vi.hoisted(() => (over: Record<string, unknown> = {}) => ({
   rule: "exclude-conflicting", excludedIds: new Set<string>(), starts: new Map(), terminationCandidates: null,

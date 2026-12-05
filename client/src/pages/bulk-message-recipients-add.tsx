@@ -3,6 +3,7 @@ import { BulkMessageLayout, useBulkMessageLayout } from "@/components/layouts/Bu
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { WorkersTable, WorkerFilters } from "@/components/workers/workers-table";
+import { useWorkerFilterNormalizer } from "@/lib/component-contributions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -42,7 +43,6 @@ function BulkMessageRecipientsAddContent() {
     employerId: "all",
     employerTypeId: "all",
     bargainingUnitId: "all",
-    benefitId: "all",
     contactStatus: "all",
     jobTitle: "",
     memberStatusId: "all",
@@ -51,6 +51,8 @@ function BulkMessageRecipientsAddContent() {
   const [appliedNameId, setAppliedNameId] = useState("");
   const [appliedContact, setAppliedContact] = useState("");
   const [appliedFilters, setAppliedFilters] = useState<WorkerFilters>(defaultFilters);
+  const normalizeWorkerExtensions = useWorkerFilterNormalizer();
+  const filterExtensions = normalizeWorkerExtensions(appliedFilters, false);
 
   const handleApplySearch = useCallback(() => {
     setAppliedNameId(nameIdInput);
@@ -74,7 +76,7 @@ function BulkMessageRecipientsAddContent() {
       employerId: appliedFilters.employerId,
       employerTypeId: appliedFilters.employerTypeId,
       bargainingUnitId: appliedFilters.bargainingUnitId,
-      benefitId: appliedFilters.benefitId,
+      ...filterExtensions,
       contactStatus: appliedFilters.contactStatus,
       hasMultipleEmployers: appliedFilters.hasMultipleEmployers,
       jobTitle: appliedFilters.jobTitle,

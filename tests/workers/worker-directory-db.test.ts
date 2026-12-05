@@ -17,6 +17,23 @@ import { createWorkerIdStorage } from "../../server/storage/workers/ids";
 import { createBtuTerritoriesStorage } from "../../server/storage/sitespecific/btu/territories";
 import { getClient, runInTransaction } from "../../server/storage/transaction-context";
 import { pool } from "../../server/storage/db";
+import { alterHooks } from "../../shared/alter";
+
+export interface DirectoryFixtureContext {
+  db: ReturnType<typeof getClient>;
+  id: (suffix: string) => string;
+  labels: string[];
+  flags: Set<string>;
+  parity: (filters: WorkersPaginationParams, expected: string[]) => Promise<void>;
+}
+const componentFixtures = import.meta.glob<{
+  register?: () => void;
+  verify?: (context: DirectoryFixtureContext) => Promise<void>;
+}>("../../components/*/tests/workers/directory-fixture.ts", { eager: true });
+for (const fixture of Object.values(componentFixtures)) fixture.register?.();
+alterHooks.close({
+  isKnown: () => true, isEnabled: id => flags.has(id), isEnabledSync: id => flags.has(id),
+});
 
 const enabled = process.env.RUN_WORKER_DIRECTORY_DB === "1";
 const rollback = Symbol("rollback directory fixture");
@@ -100,7 +117,7 @@ describe.skipIf(!enabled)("directory PostgreSQL population parity", () => {
         await parity(normalizeWorkerDirectoryFilters({ employerIds: [], employmentMode: "current", employmentStatusIds: [id("leave")] }), labels);
         flags.delete("bargainingunits");
         flags.delete("cardcheck");
-        await parity({ bargainingUnitIds: [id("unit")], memberStatusIds: [id("ms")], benefitIds: ["disabled"], representativeIds: ["disabled"] }, labels);
+        await parity({ bargainingUnitIds: [id("unit")], memberStatusIds: [id("ms")], representativeIds: ["disabled"] }, labels);
         flags.add("bargainingunits");
         flags.add("cardcheck");
 
@@ -130,15 +147,9 @@ describe.skipIf(!enabled)("directory PostgreSQL population parity", () => {
         flags.delete("sitespecific.btu.political");
         await parity({ isSteward: "yes", fieldRepIds: [id("rep")], representativeIds: [id("official")] }, labels);
 
-        await db.execute(sql`INSERT INTO trust_benefits(id,name) VALUES (${id("benefit")},'Fixture benefit'), (${id("benefit2")},'Fixture second benefit')`);
-        const now = new Date();
-        await db.execute(sql`INSERT INTO trust_wmb(worker_id,employer_id,benefit_id,month,year)
-          VALUES (${id(labels[1])},${id("B")},${id("benefit")},${now.getMonth() + 1},${now.getFullYear()}),
-            (${id(labels[2])},${id("B")},${id("benefit2")},${now.getMonth() + 1},${now.getFullYear()})`);
-        flags.add("trust.benefits");
-        await parity({ benefitIds: [id("benefit"), id("benefit2")] }, [labels[1], labels[2]]);
-        await parity({ benefitIds: [id("benefit")], employerIds: [id("B")], employmentMode: "current" }, [labels[1]]);
-        flags.delete("trust.benefits");
+        for (const fixture of Object.values(componentFixtures)) {
+          await fixture.verify?.({ db, id, labels, flags, parity });
+        }
 
         const types = [
           { name: "Fixture second", sequence: 2, enabled: true },

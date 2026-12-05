@@ -7,8 +7,7 @@ import { enforcePluginGating } from "../_core";
 import { wizardPluginRegistry } from "./registry";
 import { buildContentDisposition } from "../../utils/content-disposition";
 import { enforceWizardEntityAccess, enforceWizardRecordAccess } from "./entity-access";
-import { isEnrollmentWizard } from "./enrollment/identity";
-import { WorkerTrustElectionValidationError } from "../../storage/trust/elections";
+import { InputValidationError } from "../../utils/input-validation-error";
 import type {
   WizardPlugin,
   WizardStepHandler,
@@ -72,7 +71,7 @@ async function loadRegisteredWizard(
   // to the owning entity's users — the plugin-level gate above does not do
   // this. Non-entity wizards skip it and keep their plugin-level gating.
   if (plugin.entityType) {
-    const entityGate = isEnrollmentWizard(wizard.type)
+    const entityGate = plugin.strictRecordAccess
       ? await enforceWizardRecordAccess(wizard.id, req)
       : await enforceWizardEntityAccess(
       plugin,
@@ -226,7 +225,7 @@ export function registerWizardDispatcherRoutes(
               .json({ message: "Invalid input", errors: result.errors });
           }
         }
-        const expectedData = loaded.plugin.id === "trust_provider_edi" || loaded.plugin.optimisticDataWrites
+        const expectedData = loaded.plugin.optimisticDataWrites
           ? loaded.wizard.data : undefined;
         const submit = async (wizard: Wizard) => {
           const ctx = buildStepContext(wizard, step.id, input, req);
@@ -239,10 +238,8 @@ export function registerWizardDispatcherRoutes(
         if (!updated) return res.status(409).json({ message: "The wizard changed or generation is active. Reload before saving." });
         res.json(updated);
       } catch (error) {
-        // Storage-level election validation failures (e.g. the cross-
-        // subscriber dual-coverage rule) are user-correctable input
-        // problems, not dispatch failures — surface them as 400s.
-        if (error instanceof WorkerTrustElectionValidationError) {
+        // Domain input failures are user-correctable, not dispatch failures.
+        if (error instanceof InputValidationError) {
           return res.status(400).json({ message: error.message });
         }
         logger.error("Wizard dispatch submit failed", {
@@ -393,7 +390,7 @@ export function registerWizardDispatcherRoutes(
         return res.status(400).json({ message: error instanceof Error ? error.message : "Invalid run request." });
       }
       const boundedWrite = <T,>(write: () => Promise<T>) =>
-        loaded.plugin.id === "trust_provider_edi" ? withWizardValidationWrite(write) : write();
+        loaded.plugin.scopedRunProgressWrites ? withWizardValidationWrite(write) : write();
       let started;
       try {
         started = await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
@@ -409,7 +406,7 @@ export function registerWizardDispatcherRoutes(
         heartbeatAt: new Date().toISOString(),
       }, true, step.startData ?? {},
       undefined, undefined, loaded.plugin.id, step.retrySafe ? "safe-retry" : "initial",
-      loaded.plugin.id === "trust_provider_edi" || loaded.plugin.optimisticDataWrites ? loaded.wizard.data : undefined));
+      loaded.plugin.optimisticDataWrites ? loaded.wizard.data : undefined));
       } catch {
         return res.status(503).json({ message: "Run admission could not be confirmed. Refresh status before retrying." });
       }
@@ -448,7 +445,7 @@ export function registerWizardDispatcherRoutes(
           const fresh = await storage.wizards.getById(loaded.wizard.id);
           if (!fresh) return;
           const ctx = buildStepContext(fresh, step.id, input, req, undefined, runId);
-          if (loaded.plugin.id === "trust_provider_edi") ctx.reportProgress = async (percentComplete, details) => {
+          if (loaded.plugin.bufferedRunProgress) ctx.reportProgress = async (percentComplete, details) => {
             if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
             writer.report({ percentComplete, ...details });
           };
@@ -521,7 +518,7 @@ export function registerWizardDispatcherRoutes(
         if (step.getData) {
           const ctx = buildStepContext(loaded.wizard, step.id, {}, req);
           const payload = await step.getData(ctx);
-          if (loaded.plugin.id === "trust_provider_edi" || loaded.plugin.optimisticDataWrites) res.setHeader("Cache-Control", "private, no-store");
+          if (loaded.plugin.optimisticDataWrites) res.setHeader("Cache-Control", "private, no-store");
           return res.json(payload);
         }
         if (step.kind !== "results") {
@@ -693,7 +690,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: next.id,
-            ...(plugin.id === "trust_provider_edi" || plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
+            ...(plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }
@@ -716,7 +713,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: prev.id,
-            ...(plugin.id === "trust_provider_edi" || plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
+            ...(plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }

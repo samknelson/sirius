@@ -35,10 +35,13 @@ work is queued. Help is guidance, not an authorization mechanism.
 - `/config/helps` (`client/src/pages/config/helps.tsx`) lists both sources.
   Built-in entries have **System** and **Built-in** labels, not edit/delete
   controls. Database entries remain admin-authored and editable.
-- Prefer built-in entries for shipped product guidance: add a focused file
-  under `server/help/system/`, import `SystemHelpEntry` with `import type`
-  from `./index`, export the entry, then import it and add it to the `entries`
-  array in `server/help/system/index.ts`. Follow `trust-providers.ts`.
+- Prefer built-in entries for shipped product guidance. Component-owned
+  guidance lives in that component and uses the existing
+  `systemHelpEntriesHook` through its discovered startup contribution.
+  Shared-guide additions and component-specific matching paths travel with
+  the owner too; preserve the shared guide's ID. Follow the existing
+  Providers and Benefits contributions. Only retained core guidance belongs
+  under `server/help/system/` and its index's `entries` array.
 - Use a unique, stable `system:<descriptive-name>` ID. Keep the ID when
   changing wording or paths; do not derive it from mutable labels or database
   IDs. The registry rejects duplicates, and APIs refuse system mutations.

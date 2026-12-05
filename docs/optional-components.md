@@ -249,6 +249,13 @@ registration own identity strategies, inbound authentication providers and
 vendor contract augmentation (including `ComponentExternalServices` names for
 maintenance refusals).
 
+Table presentation can use the existing `ComponentWrappers` with a local,
+read-only table-sections provider. Querying and rendering an optional section
+belong to its owner. The host keeps selection/search state above these providers
+so a loading or removed section does not reset host state. Directory-only
+sections require an explicit, component-neutral opt-in; a table reused inside
+an authorized picker must not acquire directory queries or columns.
+
 Component events augment `ComponentEventPayloadMap` and declare their persisted
 string with `registerComponentEvent`. Core consumers use the typed `EventName`
 union and `getEventTypes()` rather than adding optional events to the core enum.
@@ -379,12 +386,69 @@ missing-source setup; never change the shared workspace switches or call live
 vendors. Temporary smoke checks are preferable to a blanket permanent removal
 or browser suite.
 
-## File transfers and provider EDI
+## Trust components, file transfers and provider EDI
 
-`system.sftp.client` and `trust.providers.edi` are removable through full manifests.
-EDI requires SFTP; remove EDI first or remove the pair together. Removing SFTP
-alone fails discovery. Client-specific file-type plugins belong to their
-client component, which must declare its dependency on EDI; EDI does not depend
-on those clients. Trust providers and unrelated Trust features stay in core.
-The configuration-revision trigger's existence-guarded EDI table name and
-authored historical core migration SQL are intentional retained-data exceptions.
+All trust features are independently discovered from the directory matching
+their existing component ID; none is registered by core or requires a core
+forwarding module.
+
+| Owner | Responsibility |
+| --- | --- |
+| `trust.providers` | Provider/type/contact tables, provider administration and contact surfaces, scoped authority and provider integrations with retained hosts |
+| `trust.benefits` | Benefit definitions, monthly coverage, maintained benefit evidence, eligibility infrastructure/configuration and its workflows |
+| `trust.benefits.scan` | Queue/status tables, scan execution, scheduled work, scan reports and operator tools |
+| `trust.benefits.eligibility.exemptions` | Exemption records/types, configuration and their management surfaces |
+| `trust.elections` | Elections, enrollment windows, enrollment management and membership selection |
+
+Each owner also carries its permissions, policies, plugins, browser
+contributions, functional tests and operator guidance. Built-in help and
+component-specific additions to shared guides travel with the owner; local
+admin-authored help is never migrated or rewritten.
+
+Benefits requires Providers. Scan requires Benefits **and Elections**; removing
+Elections alone is invalid while Scan is installed. Exemptions requires Benefits.
+Providers and Elections have no optional prerequisite. In particular, an
+election's saved benefit-ID array does not make Elections depend on Benefits.
+Unavailable optional editors preserve saved selections rather than clearing them.
+
+`trust.providers.edi` requires Providers, Benefits, Relationships and SFTP.
+Its provider preflight remains authoritative. Provider Login requires Providers,
+but shared authentication and account-link infrastructure remain with their
+retained hosts. EDI is independent of Scan. Client-specific EDI formats belong
+to their client, which declares its dependency on EDI, never the reverse.
+
+Always derive reverse dependency closures from installed definitions, not dotted
+names or this prose. BAO and its temporary S1 migration depend on Scan,
+Exemptions, Elections and EDI; remove those dependents with the prerequisite.
+Provider removal also includes Benefits and its consumers. Ledger itself has no
+Providers prerequisite: provider-specific enrichment is an owned contribution.
+See [component dependencies](component-dependencies.md).
+
+Source removal never drops retained tables, clears saved switches or rewrites
+historical migration identities. Exclusively owned historical core migrations
+are contributed by their owner with their original global scope/version.
+Mixed historical migrations remain shared and existence-safe. Historical
+ownership recognizes pre-extraction tables even without optional ownership state,
+including the supported earlier Benefits table sets.
+
+Retained-host vocabulary has narrow compatibility purposes: historical audit
+entity-name normalization, process-family history refusal, and authored mixed
+migration/baseline SQL must keep recognizing old stored identities. These do not
+register or execute an absent feature. Configuration-revision infrastructure
+discovers existing `plugin_configs_*` tables generically, including retained
+subsidiaries; it contains no trust-specific table list.
+
+### Retained communication-definition compatibility
+
+Worker Comms Compliance preserves opaque population fields when their editor is
+unavailable. Only explicit core criteria and fields supplied by enabled
+contributors reach the worker query interpreter; an unknown stored field is
+never itself permission to apply another surface's filter.
+
+Two historical names intentionally remain in the retained host contract:
+`benefitIds` is inspected only to refuse execution when its owner is unavailable,
+so deleting source cannot silently widen a saved population. An empty selection
+with a latent `benefitPeriod` does not impose that prerequisite. `benefitMonth`
+remains a wire alias for the generic reference clock; period validation,
+calculation, choices and presentation belong to `trust.benefits`. Neither
+compatibility rule queries trust tables, clears saved data or enables a feature.

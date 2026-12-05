@@ -4,7 +4,10 @@ import { getClient, onAfterCommit, runInTransaction } from './transaction-contex
 import { checkoutMinor, type CheckoutCreditTransfer } from "@shared/ledger/checkout-selection";
 import { eventBus, EventType } from "../services/event-bus";
 import { logger } from "../logger";
-import { entityMetadata, ledgerAccounts, ledgerEa, ledgerPayments, ledger, employers, workers, contacts, trustProviders, optionsLedgerPaymentType } from "@shared/schema";
+import { entityMetadata, ledgerAccounts, ledgerEa, ledgerPayments, ledger, employers, workers, contacts, optionsLedgerPaymentType } from "@shared/schema";
+import {
+  getAdditionalLedgerEntityNames, getLedgerEntityNamesJoin, ledgerEntityNameKey,
+} from "./ledger-entity-names";
 import { ledgerPaymentBatches, ledgerPaymentBatchAssignments } from "@shared/schema/ledger/payment-batch/schema";
 import type { LedgerPaymentBatch, InsertLedgerPaymentBatch, LedgerPaymentBatchAssignment } from "@shared/schema/ledger/payment-batch/schema";
 import type { LedgerAccount, InsertLedgerAccount, SelectLedgerEa, InsertLedgerEa, LedgerPayment, InsertLedgerPayment, LedgerPaymentWithCreatedDate, LedgerPaymentWithEntity, Ledger, InsertLedger } from "@shared/schema";
@@ -425,7 +428,6 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
       // Batch entity name lookups for ALL participants
       const employerIds = allParticipants.filter(p => p.entityType === 'employer').map(p => p.entityId);
       const workerIds = allParticipants.filter(p => p.entityType === 'worker').map(p => p.entityId);
-      const providerIds = allParticipants.filter(p => p.entityType === 'trust_provider').map(p => p.entityId);
 
       // Fetch all employers
       const employersData = employerIds.length > 0
@@ -449,13 +451,7 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
         : [];
       const workerMap = new Map(workersData.map(w => [w.id, `${w.given} ${w.family}`]));
 
-      // Fetch all trust providers
-      const providersData = providerIds.length > 0
-        ? await client.select({ id: trustProviders.id, name: trustProviders.name })
-            .from(trustProviders)
-            .where(inArray(trustProviders.id, providerIds))
-        : [];
-      const providerMap = new Map(providersData.map(p => [p.id, p.name]));
+      const additionalNames = await getAdditionalLedgerEntityNames(allParticipants, "participants");
 
       // Enrich with entity names
       const enrichedParticipants = allParticipants.map(p => {
@@ -465,8 +461,8 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
           entityName = employerMap.get(p.entityId) || null;
         } else if (p.entityType === 'worker') {
           entityName = workerMap.get(p.entityId) || null;
-        } else if (p.entityType === 'trust_provider') {
-          entityName = providerMap.get(p.entityId) || null;
+        } else {
+          entityName = additionalNames.get(ledgerEntityNameKey(p)) || null;
         }
 
         return {
@@ -1294,7 +1290,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       const client = getClient();
       try {
       const refEmployers = pgAlias(employers, 'ref_employers');
-      const refTrustProviders = pgAlias(trustProviders, 'ref_trust_providers');
+      const extraEntity = getLedgerEntityNamesJoin("transactions", "ledger_extra_entity");
+      const extraReference = getLedgerEntityNamesJoin("transactions", "ledger_extra_reference");
       const refWorkers = pgAlias(workers, 'ref_workers');
       const refContacts = pgAlias(contacts, 'ref_contacts');
 
@@ -1304,13 +1301,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           ea: ledgerEa,
           account: ledgerAccounts,
           employer: employers,
-          trustProvider: trustProviders,
+          extraEntityName: extraEntity.name,
           workerSiriusId: workers.siriusId,
           workerContact: contacts,
           payment: ledgerPayments,
           paymentType: optionsLedgerPaymentType,
           refEmployer: refEmployers,
-          refTrustProvider: refTrustProviders,
+          extraReferenceName: extraReference.referenceName,
           refWorkerSiriusId: refWorkers.siriusId,
           refWorkerContact: refContacts,
         })
@@ -1324,13 +1321,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             eq(ledgerEa.entityId, employers.id)
           )
         )
-        .leftJoin(
-          trustProviders,
-          and(
-            eq(ledgerEa.entityType, 'trustProvider'),
-            eq(ledgerEa.entityId, trustProviders.id)
-          )
-        )
+        .leftJoin(extraEntity.table, extraEntity.on(ledgerEa.entityType, ledgerEa.entityId))
         .leftJoin(
           workers,
           and(
@@ -1363,13 +1354,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             eq(ledger.referenceId, refEmployers.id)
           )
         )
-        .leftJoin(
-          refTrustProviders,
-          and(
-            eq(ledger.referenceType, 'trustProvider'),
-            eq(ledger.referenceId, refTrustProviders.id)
-          )
-        )
+        .leftJoin(extraReference.table, extraReference.on(ledger.referenceType, ledger.referenceId))
         .leftJoin(
           refWorkers,
           and(
@@ -1408,8 +1393,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
 
           if (entityType === 'employer' && row.employer) {
             entityName = row.employer.name;
-          } else if (entityType === 'trustProvider' && row.trustProvider) {
-            entityName = row.trustProvider.name;
+          } else if (row.extraEntityName != null) {
+            entityName = row.extraEntityName;
           } else if (entityType === 'worker') {
             if (row.workerContact) {
               entityName = `${row.workerContact.given} ${row.workerContact.family}`;
@@ -1435,8 +1420,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             }
           } else if (row.entry.referenceType === 'employer' && row.refEmployer) {
             referenceName = `Employer: ${row.refEmployer.name}`;
-          } else if (row.entry.referenceType === 'trustProvider' && row.refTrustProvider) {
-            referenceName = `Trust Provider: ${row.refTrustProvider.name}`;
+          } else if (row.extraReferenceName != null) {
+            referenceName = row.extraReferenceName;
           } else if (row.entry.referenceType === 'worker') {
             if (row.refWorkerContact) {
               referenceName = `Worker: ${row.refWorkerContact.given} ${row.refWorkerContact.family}`;
@@ -1481,7 +1466,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       const client = getClient();
       try {
         const refEmployers = pgAlias(employers, 'ref_employers');
-        const refTrustProviders = pgAlias(trustProviders, 'ref_trust_providers');
+        const extraEntity = getLedgerEntityNamesJoin("transactions", "ledger_extra_entity");
+        const extraReference = getLedgerEntityNamesJoin("transactions", "ledger_extra_reference");
         const refWorkers = pgAlias(workers, 'ref_workers');
         const refContacts = pgAlias(contacts, 'ref_contacts');
 
@@ -1521,12 +1507,12 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           }
           if (viewFilters.entityName) {
             // Mirrors the displayed entityName resolution: employer name →
-            // trust provider name → worker contact name → "Worker #<sirius>"
+            // contributed party name → worker contact name → "Worker #<sirius>"
             // → "<type> <id-prefix>".
             const pattern = `%${escapeLike(viewFilters.entityName)}%`;
             conditions.push(sqlRaw`COALESCE(
               ${employers.name},
-              ${trustProviders.name},
+              ${extraEntity.name},
               NULLIF(TRIM(COALESCE(${contacts.given}, '') || ' ' || COALESCE(${contacts.family}, '')), ''),
               CASE WHEN ${workers.siriusId} IS NOT NULL THEN 'Worker #' || ${workers.siriusId}::text END,
               ${ledgerEa.entityType} || ' ' || left(${ledgerEa.entityId}, 8)
@@ -1545,7 +1531,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           if (needsEntityJoins) {
             countQuery = countQuery
               .leftJoin(employers, and(eq(ledgerEa.entityType, 'employer'), eq(ledgerEa.entityId, employers.id)))
-              .leftJoin(trustProviders, and(eq(ledgerEa.entityType, 'trustProvider'), eq(ledgerEa.entityId, trustProviders.id)))
+              .leftJoin(extraEntity.table, extraEntity.on(ledgerEa.entityType, ledgerEa.entityId))
               .leftJoin(workers, and(eq(ledgerEa.entityType, 'worker'), eq(ledgerEa.entityId, workers.id)))
               .leftJoin(contacts, and(eq(ledgerEa.entityType, 'worker'), eq(workers.contactId, contacts.id)));
           }
@@ -1559,13 +1545,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             ea: ledgerEa,
             account: ledgerAccounts,
             employer: employers,
-            trustProvider: trustProviders,
+            extraEntityName: extraEntity.name,
             workerSiriusId: workers.siriusId,
             workerContact: contacts,
             payment: ledgerPayments,
             paymentType: optionsLedgerPaymentType,
             refEmployer: refEmployers,
-            refTrustProvider: refTrustProviders,
+            extraReferenceName: extraReference.referenceName,
             refWorkerSiriusId: refWorkers.siriusId,
             refWorkerContact: refContacts,
           })
@@ -1573,13 +1559,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
           .innerJoin(ledgerAccounts, eq(ledgerEa.accountId, ledgerAccounts.id))
           .leftJoin(employers, and(eq(ledgerEa.entityType, 'employer'), eq(ledgerEa.entityId, employers.id)))
-          .leftJoin(trustProviders, and(eq(ledgerEa.entityType, 'trustProvider'), eq(ledgerEa.entityId, trustProviders.id)))
+          .leftJoin(extraEntity.table, extraEntity.on(ledgerEa.entityType, ledgerEa.entityId))
           .leftJoin(workers, and(eq(ledgerEa.entityType, 'worker'), eq(ledgerEa.entityId, workers.id)))
           .leftJoin(contacts, and(eq(ledgerEa.entityType, 'worker'), eq(workers.contactId, contacts.id)))
           .leftJoin(ledgerPayments, and(eq(ledger.referenceType, 'payment'), eq(ledger.referenceId, ledgerPayments.id)))
           .leftJoin(optionsLedgerPaymentType, eq(ledgerPayments.paymentType, optionsLedgerPaymentType.id))
           .leftJoin(refEmployers, and(eq(ledger.referenceType, 'employer'), eq(ledger.referenceId, refEmployers.id)))
-          .leftJoin(refTrustProviders, and(eq(ledger.referenceType, 'trustProvider'), eq(ledger.referenceId, refTrustProviders.id)))
+          .leftJoin(extraReference.table, extraReference.on(ledger.referenceType, ledger.referenceId))
           .leftJoin(refWorkers, and(eq(ledger.referenceType, 'worker'), eq(ledger.referenceId, refWorkers.id)))
           .leftJoin(refContacts, and(eq(ledger.referenceType, 'worker'), eq(refWorkers.contactId, refContacts.id)))
           .where(whereClause)
@@ -1594,8 +1580,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
 
           if (entityType === 'employer' && row.employer) {
             entityName = row.employer.name;
-          } else if (entityType === 'trustProvider' && row.trustProvider) {
-            entityName = row.trustProvider.name;
+          } else if (row.extraEntityName != null) {
+            entityName = row.extraEntityName;
           } else if (entityType === 'worker') {
             if (row.workerContact) {
               entityName = `${row.workerContact.given} ${row.workerContact.family}`;
@@ -1621,8 +1607,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             }
           } else if (row.entry.referenceType === 'employer' && row.refEmployer) {
             referenceName = `Employer: ${row.refEmployer.name}`;
-          } else if (row.entry.referenceType === 'trustProvider' && row.refTrustProvider) {
-            referenceName = `Trust Provider: ${row.refTrustProvider.name}`;
+          } else if (row.extraReferenceName != null) {
+            referenceName = row.extraReferenceName;
           } else if (row.entry.referenceType === 'worker') {
             if (row.refWorkerContact) {
               referenceName = `Worker: ${row.refWorkerContact.given} ${row.refWorkerContact.family}`;

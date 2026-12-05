@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
 vi.mock("../../../../server/db", () => ({ db: { execute: mocks.execute } }));
 
 import baoMigration from "../../scripts/migrate/components/sitespecific.bao/1148_open_enrollment_windows";
-import retiredTrustMigration from "../../../../scripts/migrate/components/trust.elections/002_create_open_enrollment_windows";
+import retiredTrustMigration from "../../../trust.elections/scripts/migrate/components/trust.elections/002_create_open_enrollment_windows";
 
 describe("Open Enrollment window schema ownership", () => {
   beforeEach(() => mocks.execute.mockReset());

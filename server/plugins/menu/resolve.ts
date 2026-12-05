@@ -136,6 +136,9 @@ async function resolveItems(
       continue;
     }
 
+    // A host's empty contribution anchor is not an available destination.
+    if (def.children?.length === 0 && !def.href) continue;
+
     let children: ResolvedMenuItem[] | undefined;
     if (def.children && def.children.length > 0) {
       children = await resolveItems(def.children, ctx, employers);

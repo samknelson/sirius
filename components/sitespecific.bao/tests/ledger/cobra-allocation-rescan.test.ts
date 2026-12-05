@@ -21,7 +21,7 @@ vi.mock("../../../../server/services/event-bus", () => ({
 vi.mock("../../../../server/storage/transaction-context", () => ({
   onAfterCommit: (callback: () => void) => callback(),
 }));
-vi.mock("../../../../server/middleware/request-context", () => ({
+vi.mock("../../../trust.benefits.scan/server/services/write-context", () => ({
   isWmbScanWrite: () => false,
 }));
 vi.mock("../../../../server/services/component/cache", () => ({
@@ -36,14 +36,14 @@ vi.mock("../../../../server/storage", () => ({
     },
   },
 }));
-vi.mock("../../../../server/services/wmb-scan-queue", () => ({
+vi.mock("../../../trust.benefits.scan/server/services/wmb-scan-queue", () => ({
   enqueueMonthScan: vi.fn(),
   processNextQueueJob: vi.fn(),
   tryImmediateScan: mocks.tryImmediateScan,
 }));
 
 const { initWmbAutoRescan, shutdownWmbAutoRescan } = await import(
-  "../../../../server/services/wmb-auto-rescan"
+  "../../../trust.benefits.scan/server/services/wmb-auto-rescan"
 );
 beforeAll(() => {
   alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });

@@ -1,4 +1,5 @@
 import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
+import { enrollmentRecordAccess, enrollmentIdentityError } from "../../../../../trust.benefits/server/plugins/wizards/enrollment/identity";
 import type {
   WizardPlugin,
   WizardStepContext,
@@ -13,7 +14,7 @@ import {
   assertEnrollmentEvidence,
   runEnrollmentCreate,
   enrollmentPrepareUpdate,
-} from "../../../../../../server/plugins/wizards/enrollment/foundation";
+} from "../../../../../trust.benefits/server/plugins/wizards/enrollment/foundation";
 import {
   BAO_COBRA_COVERED_LIVES_TIERS,
   BAO_COBRA_ADMIN_FEE_RATE,
@@ -573,7 +574,10 @@ const reviewStep: WizardStepHandler = {
 export const baoCobraEnrollmentPlugin: WizardPlugin = {
   id: WIZARD_TYPE,
   isEnrollment: true,
+  ...enrollmentRecordAccess,
   getRecordIdentityError(wizard) {
+    const identityError = enrollmentIdentityError(wizard);
+    if (identityError) return identityError;
     const data = wizard.data as Record<string, unknown> | null;
     if (data?.coveredPersonWorkerId && data.coveredPersonWorkerId !== data.workerId) {
       return "Enrollment worker identity does not match its authorized scope";

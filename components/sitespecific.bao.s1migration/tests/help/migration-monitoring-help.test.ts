@@ -5,15 +5,18 @@ import { likePatternMatches } from "../../../../server/help/path-match";
 import { sanitizeHtml } from "../../../../shared/utils/html";
 import { createHelpRouteFixture } from "../../../../tests/help/fixtures/help-routes";
 import { s1MigrationMonitoringHelp } from "../../server/help/system/s1-migration-monitoring";
+import { registerBenefitHelp } from "../../../trust.benefits/server/help";
 
 let enabled = true;
 beforeAll(() => {
+  registerBenefitHelp();
   alterHooks.registerSync(systemHelpEntriesHook, {
     id: "test.s1-monitoring-help", component: "sitespecific.bao.s1migration",
     priority: 10, metadata: {}, description: "Offer the removable monitoring guidance",
     alter: entries => [...entries, s1MigrationMonitoringHelp],
   });
-  alterHooks.close({ isKnown: () => true, isEnabled: () => enabled, isEnabledSync: () => enabled });
+  const isEnabled = (id: string) => id !== "sitespecific.bao.s1migration" || enabled;
+  alterHooks.close({ isKnown: () => true, isEnabled, isEnabledSync: isEnabled });
 });
 const { read, localHelp } = createHelpRouteFixture();
 

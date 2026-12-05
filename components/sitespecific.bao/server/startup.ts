@@ -51,7 +51,8 @@ export function register(): void {
   });
   alterHooks.registerSync(systemHelpEntriesHook, {
     id: "sitespecific.bao.system-help", component: "sitespecific.bao",
-    priority: 10, metadata: {},
+    // Enrich entries after their owning components have supplied them.
+    priority: 20, metadata: {},
     description: "Offer BAO built-in guidance while the component is enabled",
     alter: entries => withBaoEdiCoverageGuidance([
       ...entries, baoCareIncentivesHelp, baoCobraHelp, ...baoConfigurationHelp,

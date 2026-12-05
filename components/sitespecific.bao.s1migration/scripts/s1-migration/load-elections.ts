@@ -62,7 +62,7 @@ import {
   withNotificationsSuppressed,
   withChargePluginsSuppressed,
 } from "../../../../server/middleware/request-context";
-import { ENROLLMENT_TYPES, type EnrollmentType } from "../../../../shared/schema/trust/elections-schema";
+import { ENROLLMENT_TYPES, type EnrollmentType } from "@shared/schema";
 import { db, pool as pgPool } from "../../../../server/storage/db";
 import { drainStorageSideEffects } from "../../../../server/storage/drain-storage-side-effects";
 import { sql } from "drizzle-orm";

@@ -1,6 +1,6 @@
-import { createEnrollmentDispatchFixture } from "../../../../tests/wizards/fixtures/enrollment-dispatch";
-import { withEnrollmentBrowser } from "../../../../tests/wizards/fixtures/enrollment-browser";
-import { verifyEnrollmentDependentAge } from "../../../../tests/wizards/fixtures/enrollment-dependent-age-browser";
+import { createEnrollmentDispatchFixture } from "../../../trust.benefits/tests/wizards/fixtures/enrollment-dispatch";
+import { withEnrollmentBrowser } from "../../../trust.benefits/tests/wizards/fixtures/enrollment-browser";
+import { verifyEnrollmentDependentAge } from "../../../trust.benefits/tests/wizards/fixtures/enrollment-dependent-age-browser";
 import { beforeAll, expect, it, vi } from "vitest";
 import { storage } from "../../../../server/storage";
 import { openEnrollmentEnrollmentPlugin } from "../../server/plugins/wizards/plugins/open-enrollment-enrollment";

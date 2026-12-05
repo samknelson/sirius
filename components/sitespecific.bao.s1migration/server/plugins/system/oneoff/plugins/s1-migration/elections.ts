@@ -4,7 +4,7 @@ import { workerTrustElections, type WorkerTrustElection, type EnrollmentType } f
 import { eq } from 'drizzle-orm';
 import { defineLoggingConfig } from '../../../../../../../../server/storage/middleware/logging';
 
-import { validateElection, emitTrustElectionSaved, describeElection, ElectionBeforeState } from '../../../../../../../../server/storage/trust/elections';
+import { validateElection, emitTrustElectionSaved, describeElection, ElectionBeforeState } from '../../../../../../../trust.elections/server/storage/trust/elections';
 
 export interface MigrationElectionInput {
   workerId: string;

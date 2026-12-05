@@ -23,6 +23,13 @@ export * from "./../../components/sitespecific.gbhet.shifts/shared/schema/work-l
 export * from "./../../components/sitespecific.t631.interviews/shared/schema/sitespecific/t631/interviews-schema";
 export * from "./../../components/system.session_history/shared/schema/system/session-history-schema";
 export * from "./../../components/system.sftp.client/shared/schema/system/sftp-client-schema";
+export * from "./../../components/trust.benefits/shared/schema/trust/benefits-schema";
+export * from "./../../components/trust.benefits/shared/schema/trust/benefit-eligibility-schema";
+export * from "./../../components/trust.benefits/shared/schema/trust/coverage-readiness-schema";
+export * from "./../../components/trust.benefits.eligibility.exemptions/shared/schema/trust/eligibility-exemptions-schema";
+export * from "./../../components/trust.benefits.scan/shared/schema/trust/scan-schema";
+export * from "./../../components/trust.elections/shared/schema/trust/elections-schema";
+export * from "./../../components/trust.providers/shared/schema/trust/providers-schema";
 export * from "./../../components/trust.providers.edi/shared/schema/trust/provider-edi-schema";
 export * from "./../../components/worker.aat/shared/schema/worker/aat/schema";
 export * from "./../../components/worker.badges/shared/schema/worker/badges/schema";

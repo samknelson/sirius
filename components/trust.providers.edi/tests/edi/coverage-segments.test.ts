@@ -11,7 +11,7 @@ import {
   type CoverageEvidence, type EvidenceRelation, type EvidenceRow,
 } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
 import { readSourceSegmentStarts as readSegmentStarts, requireSegmentStart } from "../../server/plugins/trust/provider-edi/coverage-starts";
-import type { EdiCoverageEntry } from "@shared/edi-coverage-choices";
+import type { EdiCoverageEntry } from "../../shared/edi-coverage-choices";
 
 const row = (month: number, extra: Partial<EvidenceRow> = {}): EvidenceRow => ({
   id: `parent-${month}`, workerId: "parent", benefitId: "benefit",

@@ -17,7 +17,7 @@
 
 import { storage } from "../../../../server/storage";
 import { logger } from "../../../../server/logger";
-import { isInferredTermination } from "../../../../server/storage/trust/wmb-events";
+import { isInferredTermination } from "../../../trust.benefits/server/storage/trust/wmb-events";
 import {
   openCobraCasesForTermination,
   type WmbTerminationGroup,

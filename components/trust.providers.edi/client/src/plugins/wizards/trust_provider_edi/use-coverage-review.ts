@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { EdiCoverageReview } from "@shared/edi-coverage-choices";
+import type { EdiCoverageReview } from "../../../../../shared/edi-coverage-choices";
 
 // A gateway's HTML is never a useful status or a confirmed job failure.
 async function request<T>(url: string, input?: unknown): Promise<T> {

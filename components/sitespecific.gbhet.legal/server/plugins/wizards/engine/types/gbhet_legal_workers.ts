@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import { FeedWizard, FeedField, ValidationError, type ValidationResults, type ProcessResults } from '../../../../../../../server/plugins/wizards/engine/feed.js';
+import { FeedWizard, type FeedField as BaseFeedField, ValidationError, type ValidationResults, type ProcessResults, type FeedProcessingExtension } from '../../../../../../../server/plugins/wizards/engine/feed.js';
 import { WizardStatus, WizardStep, LaunchArgument } from '../../../../../../../server/plugins/wizards/engine/base.js';
 import { storage } from '../../../../../../../server/storage/index.js';
 import { createUnifiedOptionsStorage } from '../../../../../../../server/storage/unified-options.js';
@@ -17,6 +17,7 @@ import { withChargeBatchCollector } from '../../../../../../../server/plugins/le
 import type { ManagedProcessRun } from '../../../../../../../server/plugins/wizards/process-run';
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
+interface FeedField extends BaseFeedField { isBenefitEligibility?: boolean }
 
 /**
  * Normalize a string for comparison (case-insensitive, whitespace removed)
@@ -49,6 +50,41 @@ function freshRunContext(employerId: string): RunContext {
 const runContextStorage = new AsyncLocalStorage<RunContext>();
 
 export abstract class GbhetLegalWorkersWizard extends FeedWizard {
+  protected override createProcessingExtension(processRun?: ManagedProcessRun): FeedProcessingExtension {
+    const created: Array<{ benefitId: string; benefitName: string; wmbId: string }> = [];
+    return {
+      processWorker: async (workerId, row, wizard) => {
+        try {
+          const result = await this.processWorkerBenefits(workerId, row, wizard);
+          created.push(...(result.createdBenefits ?? []));
+          return result.errors?.length ? [`benefits: ${result.errors.join(", ")}`] : [];
+        } catch (error) {
+          return [`benefits: ${error instanceof Error ? error.message : "Benefits processing failed"}`];
+        }
+      },
+      finish: async () => {
+        const counts = new Map<string, { benefitId: string; benefitName: string; count: number }>();
+        for (const benefit of created) {
+          const previous = counts.get(benefit.benefitId);
+          if (previous) previous.count++;
+          else counts.set(benefit.benefitId, { benefitId: benefit.benefitId, benefitName: benefit.benefitName, count: 1 });
+        }
+        let chargesSummary: { count: number; totalAmount: string } | undefined;
+        if (created.length) {
+          try {
+            const entries: Array<{ amount: string | null }> = [];
+            for (const benefit of created) entries.push(...await storage.ledger.entries.getByReference("wmb", benefit.wmbId));
+            chargesSummary = { count: entries.length, totalAmount: entries.reduce((sum, entry) => sum + parseFloat(entry.amount || "0"), 0).toFixed(2) };
+          } catch (error) {
+            if (processRun) throw new Error("Process charge summary failed");
+            console.error("Failed to query ledger entries for charges summary:", error);
+            chargesSummary = { count: 0, totalAmount: "0.00" };
+          }
+        }
+        return { benefitsSummary: counts.size ? [...counts.values()] : undefined, chargesSummary };
+      },
+    };
+  }
   entityType = 'employer';
   /**
    * The GBHET Legal workflow around its upload: the benefit-column
@@ -229,7 +265,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       { 
         id: 'benefit_1', 
         name: 'Benefit Eligibility 1', 
-        type: 'benefit', 
+        type: 'benefit',
         required: false,
         description: 'Benefit eligibility indicator (Yes/Y/1/X = eligible)',
         displayOrder: 100,
@@ -238,7 +274,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       { 
         id: 'benefit_2', 
         name: 'Benefit Eligibility 2', 
-        type: 'benefit', 
+        type: 'benefit',
         required: false,
         description: 'Benefit eligibility indicator (Yes/Y/1/X = eligible)',
         displayOrder: 101,
@@ -247,7 +283,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       { 
         id: 'benefit_3', 
         name: 'Benefit Eligibility 3', 
-        type: 'benefit', 
+        type: 'benefit',
         required: false,
         description: 'Benefit eligibility indicator (Yes/Y/1/X = eligible)',
         displayOrder: 102,
@@ -256,7 +292,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       { 
         id: 'benefit_4', 
         name: 'Benefit Eligibility 4', 
-        type: 'benefit', 
+        type: 'benefit',
         required: false,
         description: 'Benefit eligibility indicator (Yes/Y/1/X = eligible)',
         displayOrder: 103,
@@ -265,7 +301,7 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
       { 
         id: 'benefit_5', 
         name: 'Benefit Eligibility 5', 
-        type: 'benefit', 
+        type: 'benefit',
         required: false,
         description: 'Benefit eligibility indicator (Yes/Y/1/X = eligible)',
         displayOrder: 104,

@@ -1,3 +1,4 @@
+import { WMB_SAVED_TRIGGER } from "../../../trust.benefits/server/charge-context";
 /**
  * One-time reconciliation for legacy BAO premium charges keyed to DEPENDENT
  * workers (created before the subscriber-only rework).
@@ -81,7 +82,7 @@ async function main() {
     // (and any remaining legacy entries for other configs are self-healed).
     for (const row of refire.values()) {
       const r = await executeChargePlugins({
-        trigger: TriggerType.WMB_SAVED,
+        trigger: WMB_SAVED_TRIGGER,
         wmbId: row.wmb_id,
         workerId: row.worker_id,
         employerId: row.employer_id,

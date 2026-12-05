@@ -4,7 +4,7 @@ export const postalAddressLinesHelp: SystemHelpEntry = {
   id: "system:postal-address-lines",
   paths: [
     "/workers/%/addresses", "/employer-contacts/%/addresses",
-    "/trust-provider-contacts/%/addresses", "/facility/%/addresses",
+    "/facility/%/addresses",
     "/users/%/contact/addresses",
   ],
   summary: "Save street and apartment information separately while keeping previous addresses available in history.",

@@ -20,7 +20,7 @@ import {
   type BaoCobraCase,
 } from "@shared/schema";
 import type { Ledger, ChargePluginConfig } from "@shared/schema";
-import type { WorkerTrustElection } from "@shared/schema/trust/elections-schema";
+import type { WorkerTrustElection } from "@shared/schema";
 
 /**
  * COBRA monthly premium charge plugin.

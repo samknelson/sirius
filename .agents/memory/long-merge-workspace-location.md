@@ -21,3 +21,15 @@ scratch files before deleting the copy.
 
 **Why:** a clean merge rehearsal still held ignored verification captures that
 would otherwise have been discarded with its regenerable dependencies.
+
+After a rebase changes retention rules, reconcile physical working copies with
+main's recorded moves before staging everything. A previously ignored clean
+ancestor copy must not become newly tracked application source.
+
+**Why:** stale copies can be staged again even though main already retained their
+evidence elsewhere. This can also register nested artifacts automatically and
+make deployment-file checks treat archived recipes as active recipes.
+
+**How to apply:** verify canonical copies by checksum and source copies against
+their ancestor, preserve unique evidence, and use narrow technical exceptions
+for disposable copies rather than restoring blanket scratch ignores.

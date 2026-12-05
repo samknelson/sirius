@@ -1,3 +1,4 @@
+import { WMB_SAVED_TRIGGER } from "../../../trust.benefits/server/charge-context";
 /**
  * BAO EE contribution billing regression cases.  This is deliberately an
  * in-memory storage harness: the important behavior is reconciliation of
@@ -10,8 +11,8 @@ import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-ee-contribut
 import { TriggerType, type CronContext } from "../../../../server/plugins/ledger/charge/types";
 import {
   createPolicyResolutionCache,
-  resolveGrantingWorkerPolicyAsOf,
 } from "../../../../server/services/policy-resolution";
+import { resolveGrantingWorkerPolicyAsOf } from "../../../trust.elections/server/services/policy-resolution";
 
 const SUBSCRIBER = "subscriber-1";
 const DEPENDENT = "dependent-1";
@@ -436,7 +437,7 @@ describe("BAO EE contribution charge reconciliation", () => {
     const plugin = getChargePlugin("sitespecific-bao-ee-contribution")!;
     const result = await plugin.execute(
       {
-        trigger: TriggerType.WMB_SAVED,
+        trigger: WMB_SAVED_TRIGGER,
         wmbId: "dependent-wmb-1",
         workerId: DEPENDENT,
         employerId: EMPLOYER,
@@ -483,7 +484,7 @@ describe("BAO EE contribution charge reconciliation", () => {
     const plugin = getChargePlugin("sitespecific-bao-ee-contribution")!;
     await plugin.execute(
       {
-        trigger: TriggerType.WMB_SAVED,
+        trigger: WMB_SAVED_TRIGGER,
         wmbId: "dependent-wmb-1",
         workerId: DEPENDENT,
         employerId: EMPLOYER,

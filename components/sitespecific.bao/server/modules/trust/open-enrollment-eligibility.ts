@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { requireComponent } from "../../../../../server/modules/components";
 import { storage } from "../../../../../server/storage";
-import { WorkerTrustElectionValidationError } from "../../../../../server/storage/trust/elections";
-import { getEnrollmentWorkerRefusal } from "../../../../../server/plugins/wizards/enrollment/foundation";
+import { WorkerTrustElectionValidationError } from "../../../../trust.elections/server/storage/trust/elections";
+import { getEnrollmentWorkerRefusal } from "../../../../trust.benefits/server/plugins/wizards/enrollment/foundation";
 import type { ComponentStartup } from "../../../../../server/services/component/startup-types";
 
 export const registerOpenEnrollmentEligibilityRoute: NonNullable<ComponentStartup["registerRoutes"]> = (app, requireAuth, _permission, access) => {

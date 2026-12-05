@@ -1,8 +1,8 @@
-import { Briefcase, Shield, User } from 'lucide-react';
+import { Briefcase, User } from 'lucide-react';
 import RolesManagement from '@/components/admin/RolesManagement';
 import UserRoleSettings from '@/components/admin/UserRoleSettings';
 
-type RolesView = "roles" | "workers" | "employers" | "providers";
+type RolesView = "roles" | "workers" | "employers";
 
 export default function RolesPage({ view = "roles" }: { view?: RolesView }) {
   if (view === "workers") {
@@ -27,19 +27,6 @@ export default function RolesPage({ view = "roles" }: { view?: RolesView }) {
         optionalVariable="employer_user_roles_optional"
         icon={Briefcase}
         testIdPrefix="employer"
-      />
-    );
-  }
-
-  if (view === "providers") {
-    return (
-      <UserRoleSettings
-        subject="Provider User"
-        subjectPlural="trust provider users"
-        requiredVariable="trust_provider_user_roles_required"
-        optionalVariable="trust_provider_user_roles_optional"
-        icon={Shield}
-        testIdPrefix="provider"
       />
     );
   }

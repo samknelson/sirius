@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { COVERAGE_SPAN_PLUGIN } from "@shared/coverage-span";
+import { COVERAGE_SPAN_PLUGIN } from "../../../../../trust.benefits/shared/coverage-span";
 import type { TrustProviderEdiContext } from "./registry";
 import { COVERAGE_LIMITS } from "./coverage-budget";
 import { isComponentEnabledSync } from "../../../../../../server/services/component/cache";

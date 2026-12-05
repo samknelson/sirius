@@ -1,6 +1,6 @@
 import type { SystemHelpEntry } from "./index";
 
-const contactRoots = ["/workers/%", "/users/%", "/employer-contacts/%", "/trust-provider-contacts/%"];
+const contactRoots = ["/workers/%", "/users/%", "/employer-contacts/%"];
 
 export const messagingConfigurationHelp: SystemHelpEntry[] = [
   {
@@ -70,13 +70,13 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:eligibility-plugin-configuration",
-    paths: ["/admin/plugin-configs/trust-eligibility", "/policies/%/eligibility", "/admin/plugin-configs/dispatch-eligibility", "/config/dispatch-job-type/%/eligibility-plugins"],
-    summary: "Configure scoped eligibility checks and review which records they apply to before enabling rules used by benefits or dispatch decisions.",
+    paths: ["/admin/plugin-configs/dispatch-eligibility", "/config/dispatch-job-type/%/eligibility-plugins"],
+    summary: "Configure scoped eligibility checks and review which records they apply to before enabling rules used by dispatch decisions.",
     details: `
-      <h3>Purpose</h3><p>Maintain eligibility conditions for benefits or dispatch in the scope shown by the host page.</p>
-      <h3>Before you start</h3><p>Administrator access and the relevant component are required. Benefit eligibility is not dispatch eligibility; use the correct kind and policy or job-type scope.</p>
-      <h3>How to use this page</h3><ol><li>Review existing enabled configurations in this scope.</li><li>Choose an offered plugin and fill its required fields and applicability.</li><li>Review start or continuation conditions where offered and any unavailable-choice warnings.</li><li>Save and enable only after checking the affected population.</li></ol>
-      <h3>Results and status meanings</h3><p>Rules are consumed by later eligibility evaluation. A saved rule is not an assignment, election, or coverage grant. Dispatch eligibility does not establish a worker's availability or acceptance.</p>
+      <h3>Purpose</h3><p>Maintain eligibility conditions<!-- eligibility-domain-purpose --> in the scope shown by the host page.</p>
+      <h3>Before you start</h3><p>Administrator access and the relevant component are required. Use the kind and scope shown by the host page.<!-- eligibility-domain-scope --></p>
+      <h3>How to use this page</h3><ol><li>Review existing enabled configurations in this scope.</li><li>Choose an offered plugin and fill its required fields and applicability.</li><li>Review any unavailable-choice warnings.<!-- eligibility-domain-review --></li><li>Save and enable only after checking the affected population.</li></ol>
+      <h3>Results and status meanings</h3><p>Rules are consumed by later eligibility evaluation. A saved rule is not an assignment.<!-- eligibility-domain-results --> Dispatch eligibility does not establish a worker's availability or acceptance.</p>
       <h3>Limitations and common problems</h3><p>Do not assume a save reruns historical decisions. A selected unavailable value may need clearing before an otherwise unrelated edit can save. Check the plugin's validation and scope instead of copying settings from a different kind.</p>`,
   },
   {
@@ -122,12 +122,12 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:benefit-policy-configuration",
-    paths: ["/trust-benefits", "/trust-benefits/add", "/trust-benefits/%", "/policies/%", "/policies/%/edit", "/policies/%/benefits", "/config/policies", "/config/default-policy"],
-    summary: "Maintain benefits and policy membership, checking assignment dates and eligibility rules before changes affect later coverage evaluation.",
+    paths: ["/policies/%", "/policies/%/edit", "/config/policies", "/config/default-policy"],
+    summary: "Maintain policy records and the default policy, checking existing assignments before saving changes.",
     details: `
-      <h3>Purpose</h3><p>Define benefit records, their policy membership, and the default policy used by the application.</p>
-      <h3>Before you start</h3><p>Benefit and policy editing have separate staff or administrator checks. Default policy changes require administrator access. Check existing employer policy history and the intended benefit type.</p>
-      <h3>How to use this page</h3><ol><li>Review the existing benefit or policy before adding another.</li><li>Check active dates, linked benefits, and applicable eligibility configuration.</li><li>Review who receives a changed default before saving it.</li><li>Use the relevant worker scan preview to assess later coverage effects.</li></ol>
-      <h3>Limitations and common problems</h3><p>A policy assignment is not an election or coverage grant. Changing a default or benefit definition does not prove existing recorded coverage has been recalculated. Resolve missing policy or benefit links rather than treating empty eligibility as a positive decision.</p>`,
+      <h3>Purpose</h3><p>Maintain policy records and the default policy used by the application.</p>
+      <h3>Before you start</h3><p>Policy editing requires its staff or administrator checks. Default policy changes require administrator access. Review existing assignments first.</p>
+      <h3>How to use this page</h3><ol><li>Review the existing policy before adding another.</li><li>Check the intended record and its current assignments.</li><li>Review who receives a changed default before saving it.</li></ol>
+      <h3>Limitations and common problems</h3><p>Changing a default does not prove that existing records have been recalculated. Additional configuration and workflows depend on the enabled features that use the policy.</p>`,
   },
 ];

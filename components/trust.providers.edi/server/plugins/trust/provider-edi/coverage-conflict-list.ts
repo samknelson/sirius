@@ -1,7 +1,7 @@
 import { and, eq, exists, gt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { employers, trustWmb } from "@shared/schema";
-import type { EdiCoverageConflict } from "@shared/edi-coverage-choices";
+import type { EdiCoverageConflict } from "../../../../shared/edi-coverage-choices";
 import type { TrustProviderEdiContext } from "./registry";
 import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS, readBudgetedPages, type CoverageCorrelation } from "./coverage-budget";
 import { competingSources, coverageKey, type EvidenceRow, type ExcludedGroup } from "./coverage-conflicts";

@@ -5,6 +5,7 @@ import {
 } from "@shared/component-ownership";
 import { getClient } from "../transaction-context";
 import { tableExists } from "../utils";
+import { legacyCoreComponentTables } from "@shared/legacy-component-ownership";
 
 export const componentOwnershipStorage = {
   async read(): Promise<ComponentOwnership> {
@@ -28,6 +29,30 @@ export const componentOwnershipStorage = {
         definition: { id, name: id, description: "Retained component schema; component source is not present.", enabledByDefault: false },
         tables: state.tables.filter(table => table.status !== "dropped").map(table => table.tableName),
       };
+    }
+    // Older Benefits entries already owned their subsidiary/derived tables,
+    // but not the definitions and monthly coverage that were still core.
+    const historicalIds = Object.keys(legacyCoreComponentTables).filter(id =>
+      legacyCoreComponentTables[id].some(table => !ownership[id]?.tables.includes(table)),
+    );
+    if (historicalIds.length) {
+      const existingTables = await getClient().execute<{ name: string }>(
+        sql`SELECT tablename AS name FROM pg_catalog.pg_tables WHERE schemaname = current_schema()`,
+      );
+      const present = new Set(existingTables.rows.map(row => row.name));
+      for (const id of historicalIds) {
+        const tables = [...new Set([
+          ...(ownership[id]?.tables ?? []),
+          ...legacyCoreComponentTables[id].filter(table => present.has(table)),
+        ])];
+        if (!tables.length) continue;
+        ownership[id] = {
+          definition: ownership[id]?.definition ?? {
+            id, name: id, description: "Retained historically core-owned schema; component source may be absent.", enabledByDefault: false,
+          },
+          tables,
+        };
+      }
     }
     return parseComponentOwnership(ownership);
   },

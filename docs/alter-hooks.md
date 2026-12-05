@@ -8,6 +8,29 @@ build and retained-schema rules.
 
 # Component alter hooks
 
+## Worker query and retained-host extensions
+
+`workers.query.normalize` runs before worker list, count, ID-selection and CSV
+reads. A contributor returns only its normalized fields, or a user-correctable
+error before headers or database reads. Off or absent contributors inspect no
+inputs. The browser uses the existing generated browser-contribution collection
+for the same pure normalization; it does not create another registry or alter
+registration lifecycle.
+
+`workers.query.predicates` appends parameterized, correlated conditions to the
+single shared population. `workers.query.columns` supplies selected-row
+projections; neither may multiply workers or change authorization/pagination.
+
+`workers.export.plan` adds owned CSV columns and selected-row query inputs.
+The host keeps SSN permission checks, core query fields, cursor, streaming and
+escaping authoritative. Contributors format supplied records only; disabled or
+absent contributors add no column and execute no formatter.
+
+`policy.clone-effects` executes owned subsidiary copies inside the policy clone's
+transaction. `employers.counts` enriches the counts response using that request's
+employer selection. Their host computations remain authoritative and their
+contributors participate only while enabled.
+
 An alter hook lets a core function compute a value, then pass it through
 component-owned replacement functions. It is not an event bus, a plugin kind,
 persisted configuration, or a grant-only authorization dispatcher.
@@ -232,3 +255,88 @@ Coverage derivation receives the snapshot as data, and EDI source-comparison
 SQL uses the same criteria with bound parameters. An empty list compiles to
 `false`, never an empty `IN ()` expression. Classification does not grant
 eligibility, change stored coverage, or authorize an action.
+
+### Worker evidence and selected relationship populations
+
+`worker.evidence-changed` runs at the host's existing transactional worker
+hours/status callback boundary. Scan invalidates its own queue on that same
+connection. The callback must not commit, escape the transaction or clear
+another owner's data.
+
+`worker.relationship-owners.query` accepts a trusted bounded SQL SELECT of
+relation IDs and returns a SQL SELECT with one `id` column for owning workers.
+Relationships supplies the join. Null explicitly means authority unavailable;
+Scan probes whether retained dependent coverage needs it before refusing.
+The result stays inside the original SQL population/filter computation.
+
+### Benefit decision evidence
+
+`trust-benefits.coverage-decision-evidence` supplies newest-first, bounded
+decision projections for requested workers and optional calendar-period bounds.
+The producer must honor a supplied read-only executor and timeout, otherwise
+use the caller's ambient transaction. Unrelated people and full scan payloads
+must not cross this boundary.
+
+`trust-benefits.termination-replay-evidence` replays saved per-person/source
+snapshots for maintained benefit endings. Null means unavailable and MUST
+refuse replacement rather than clear saved history. Previous-month coverage is
+read from the saved snapshot, never inferred from today's coverage.
+
+### One-off message scopes
+
+`comm.compose-scope` resolves only a scope the retained compose host does not
+handle. Providers contributes its provider-contact scope; source removal or
+disabling Providers leaves it unavailable without loading a record.
+
+The host keeps its staff gate, the named record's preview authorization and
+the derived addressee's contact authorization. A contribution supplies the
+record kind, declared root and contact-ID projection; it cannot supply an
+arbitrary recipient or replace a retained worker/employer scope. The owner
+registers the same stable token context and ordered roots used by authoring,
+preview and final rendering. Existing context IDs and stored templates do not
+change.
+
+### Ledger party names
+
+`ledger.entity-names` supplies pure SQL projections for component-owned parties.
+Each type/ID must resolve to at most one row, with its display and reference
+names; duplicate declared types refuse rather than multiply financial rows.
+Providers preserves the historical type spellings for each host operation.
+
+Ledger retains account and reference constraints, name filters, totals,
+ordering and pagination in SQL. Selected-party batch enrichment is bounded by
+the requested IDs and uses the caller's connection. Missing/disabled sources
+contribute no owned-table SQL; Ledger keeps the saved parties and amounts,
+using its existing missing-name behavior. Names do not grant access or change
+entity identity.
+
+### Contact destinations
+
+`contact.link-candidates` batches additional links for the offered contact IDs.
+Providers owns its provider/contact join, URLs, labels and priority. The host
+keeps worker links first, preserves the existing link-array order, and chooses
+the main destination without knowing optional entity kinds. Contributions may
+not return another contact's links or override the worker's priority.
+
+This supplies navigation, not authorization: the destination retains its own
+access checks. Disabled or missing components add no links or owned-table
+queries, and saved associations are untouched.
+
+### Component-owned record grants
+
+`worker.view-grant`, `worker.list-grant` and `contact.view-grant` extend authority only after the
+retained host checks at their original boundaries. An earlier grant must be
+preserved; a missing contribution adds no authority. Contact refusal does not
+veto an independent employer association.
+
+`ledger.ea.entity-access` handles otherwise unsupported party types, separately
+for view/edit. It must preserve exact persisted aliases and delegate using the
+same named party ID. Unknown types remain denied; Ledger's staff and
+worker/employer checks stay in the host.
+
+Provider Login owns the provider-user contributions. Providers remains its
+explicit prerequisite, and both flags gate these integrations. Requirements
+metadata travels with the grants for the server's policy-administration view.
+Shared authentication, account matching and cached-grant invalidation remain
+host-owned. This extraction preserves legacy membership lookups rather than
+using an ownership move to broaden account authority.

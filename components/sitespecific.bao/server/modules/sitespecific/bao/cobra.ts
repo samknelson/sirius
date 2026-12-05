@@ -25,7 +25,7 @@ import {
   resolveTriggerForPlugin,
   type BaoCobraTriggerConfigRow,
 } from "@shared/schema";
-import { eligibilityPluginRegistry } from "../../../../../../server/plugins/trust/eligibility/registry";
+import { eligibilityPluginRegistry } from "../../../../../trust.benefits/server/plugins/trust/eligibility/registry";
 import { createUnifiedOptionsStorage } from "../../../../../../server/storage/unified-options";
 import { getDatabaseError } from "@shared/utils/database-error";
 

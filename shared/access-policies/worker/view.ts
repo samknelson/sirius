@@ -1,4 +1,16 @@
 import { definePolicy, registerPolicy, type PolicyContext } from '../index';
+import type { AccessRule } from '../../accessPolicies';
+import { alterHooks } from '../../alter';
+
+export const workerViewGrantHook = alterHooks.declare<
+  { granted: boolean; reason?: string } | null,
+  { readonly ctx: PolicyContext },
+  { readonly requirements: readonly AccessRule[] }
+>({
+  id: 'worker.view-grant',
+  description: 'Extend worker viewing after retained host grants',
+  semantics: 'Grant-only extension. Preserve an earlier grant and the host staff, read-only and ownership checks. No source means no additional authority.',
+});
 
 const policy = definePolicy({
   id: 'worker.view',
@@ -10,7 +22,7 @@ const policy = definePolicy({
     { permission: 'staff' },
     { permission: 'workers.view' },
     { policy: 'worker.mine' },
-    { any: [{ permission: 'provider' }, { permission: 'trust.provider' }, { permission: 'trustprovider' }] }
+    ...alterHooks.implementations(workerViewGrantHook).flatMap(implementation => implementation.metadata.requirements),
   ],
   
   async evaluate(ctx: PolicyContext) {
@@ -26,10 +38,8 @@ const policy = definePolicy({
       return { granted: true, reason: 'Owns this worker record' };
     }
     
-    const isProvider = await ctx.hasPermission('provider') || await ctx.hasPermission('trust.provider') || await ctx.hasPermission('trustprovider');
-    if (isProvider) {
-      return { granted: true, reason: 'Provider access' };
-    }
+    const additional = await alterHooks.run(workerViewGrantHook, null, { ctx });
+    if (additional?.granted) return additional;
     
     return { granted: false, reason: 'No access to this worker' };
   },

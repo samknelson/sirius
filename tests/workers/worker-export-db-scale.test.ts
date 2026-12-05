@@ -123,7 +123,7 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
         for (const params of [
           { sortBy: "lastName", sortOrder: "asc" },
           { sortBy: "firstName", sortOrder: "desc", contactSearch: "@example.invalid" },
-          { sortBy: "employer", sortOrder: "desc", includeBenefits: true, nameIdSearch: "Scale" },
+          { sortBy: "employer", sortOrder: "desc", nameIdSearch: "Scale" },
         ] satisfies WorkersExportParams[]) {
           let cursor: WorkerExportCursor | null = null;
           const seen = new Set<string>();

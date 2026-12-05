@@ -3,7 +3,6 @@ import { checkAccessInline } from "../../services/access-policy-evaluator";
 import type { WizardPlugin } from "./types";
 import { wizardPluginRegistry } from "./registry";
 import { storage } from "../../storage";
-import { enrollmentIdentityError, isEnrollmentWizard } from "./enrollment/identity";
 import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 
 /**
@@ -47,12 +46,13 @@ export async function checkWizardRecordAccess(
       return { ok: false, status: 403, message: "Access denied" };
     }
   }
-  const identityError = enrollmentIdentityError(wizard) ?? plugin.getRecordIdentityError?.(wizard);
+  const identityError = plugin.getRecordIdentityError?.(wizard);
   if (identityError) return { ok: false, status: 403, message: identityError };
-  if (isEnrollmentWizard(wizard.type) && !wizard.entityId) {
-    return await check("staff")
+  if (plugin.strictRecordAccess && !wizard.entityId) {
+    const legacy = plugin.legacyUnscopedAccess;
+    return legacy && await check(legacy.policy)
       ? { ok: true }
-      : { ok: false, status: 403, message: "Legacy enrollment drafts require staff access" };
+      : { ok: false, status: 403, message: legacy?.message ?? "Wizard has no authorized entity scope" };
   }
   if (await check("admin")) return { ok: true };
 

@@ -5,7 +5,6 @@ import type { BasePluginMetadata } from "../../_core";
 export enum TriggerType {
   HOURS_SAVED = "hours_saved",
   PAYMENT_SAVED = "payment_saved",
-  WMB_SAVED = "wmb_saved",
   PARTICIPANT_SAVED = "participant_saved",
   CRON = "cron",
   DUES_IMPORT_SAVED = "dues_import_saved",
@@ -45,19 +44,6 @@ export interface PaymentSavedContext {
    * off owned detail markers to select their allocation handling.
    */
   details?: Record<string, unknown> | null;
-}
-
-export interface WmbSavedContext {
-  trigger: TriggerType.WMB_SAVED;
-  wmbId: string;
-  workerId: string;
-  employerId: string;
-  benefitId: string;
-  year: number;
-  month: number;
-  /** worker_relations row that sourced the WMB; set = dependent coverage. */
-  sourceRelationId?: string | null;
-  isDeleted?: boolean;
 }
 
 export interface ParticipantSavedContext {
@@ -118,7 +104,13 @@ export interface CareIncentiveSavedContext {
   rowIndex: number;
 }
 
-export type PluginContext = HoursSavedContext | PaymentSavedContext | WmbSavedContext | ParticipantSavedContext | CronContext | DuesImportSavedContext | CareIncentiveSavedContext;
+/** Optional producers augment contexts without making Ledger import them. */
+export interface ComponentChargeContexts {}
+export type ChargeTrigger = TriggerType | keyof ComponentChargeContexts;
+export type PluginContext =
+  | HoursSavedContext | PaymentSavedContext | ParticipantSavedContext
+  | CronContext | DuesImportSavedContext | CareIncentiveSavedContext
+  | ComponentChargeContexts[keyof ComponentChargeContexts];
 
 export interface LedgerTransaction {
   chargePlugin: string;
@@ -156,7 +148,7 @@ export interface PluginExecutionResult {
 }
 
 export interface ChargePluginMetadata extends BasePluginMetadata {
-  triggers: TriggerType[];
+  triggers: ChargeTrigger[];
   defaultScope: "global" | "employer";
   /**
    * Which scopes a configuration of this plugin may use. The unified

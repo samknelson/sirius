@@ -1,4 +1,16 @@
 import { definePolicy, registerPolicy, type PolicyContext } from '../index';
+import type { AccessRule } from '../../accessPolicies';
+import { alterHooks } from '../../alter';
+
+export const contactViewGrantHook = alterHooks.declare<
+  { granted: boolean; reason?: string } | null,
+  { readonly ctx: PolicyContext },
+  { readonly requirements: readonly AccessRule[] }
+>({
+  id: 'contact.view-grant',
+  description: 'Extend viewing for a component-owned contact association',
+  semantics: 'Grant-only extension at the existing association boundary. Keep host staff, worker and employer grants. Never replace the named contact or infer an actor.',
+});
 
 const policy = definePolicy({
   id: 'contact.view',
@@ -9,7 +21,7 @@ const policy = definePolicy({
   describeRequirements: () => [
     { permission: 'staff' },
     { all: [{ policy: 'worker.mine' }, { attribute: 'contact of worker' }] },
-    { all: [{ policy: 'trust.provider.mine' }, { attribute: 'contact of provider' }] },
+    ...alterHooks.implementations(contactViewGrantHook).flatMap(implementation => implementation.metadata.requirements),
     { all: [{ policy: 'employer.mine' }, { attribute: 'contact at employer' }] }
   ],
   
@@ -32,15 +44,8 @@ const policy = definePolicy({
       }
     }
     
-    // Check if contact belongs to a provider the user is associated with
-    const providers = await ctx.storage.trustProviders?.getByContactId?.(ctx.entityId);
-    if (providers?.length > 0) {
-      for (const provider of providers) {
-        if (await ctx.checkPolicy('trust.provider.mine', provider.id)) {
-          return { granted: true, reason: 'Contact of associated provider' };
-        }
-      }
-    }
+    const additional = await alterHooks.run(contactViewGrantHook, null, { ctx });
+    if (additional?.granted) return additional;
     
     // Check if contact is at an employer the user is associated with
     const contactEmployerAssocs = await ctx.storage.employerContacts?.getByContactId?.(ctx.entityId);

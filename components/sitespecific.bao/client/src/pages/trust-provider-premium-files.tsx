@@ -1,5 +1,5 @@
 import { useParams } from "wouter";
-import TrustProviderLayout from "@/components/layouts/TrustProviderLayout";
+import TrustProviderLayout from "../../../../trust.providers/client/src/components/layouts/TrustProviderLayout";
 import { PremiumFilesView } from "./config/sitespecific/bao/premium-files";
 
 export default function TrustProviderPremiumFilesPage() {

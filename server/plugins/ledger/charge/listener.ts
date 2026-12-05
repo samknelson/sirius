@@ -1,8 +1,7 @@
-import { eventBus, EventType, HoursSavedPayload, PaymentSavedPayload, WmbSavedPayload, ParticipantSavedPayload, CronPayload } from "../../../services/event-bus";
+import { eventBus, EventType, HoursSavedPayload, PaymentSavedPayload, ParticipantSavedPayload, CronPayload } from "../../../services/event-bus";
 import { executeChargePlugins } from "./executor";
 import { TriggerType } from "./types";
 import { logger } from "../../../logger";
-import { reportChargeResult } from "./execution-observer";
 
 async function handleHoursSaved(payload: HoursSavedPayload): Promise<void> {
   try {
@@ -38,27 +37,6 @@ async function handlePaymentSaved(payload: PaymentSavedPayload): Promise<void> {
     logger.error("Failed to process PAYMENT_SAVED event in charge plugins", {
       service: "charge-plugin-listener",
       paymentId: payload.paymentId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-async function handleWmbSaved(payload: WmbSavedPayload): Promise<void> {
-  try {
-    const result = await executeChargePlugins({ trigger: TriggerType.WMB_SAVED, ...payload });
-    reportChargeResult(result);
-    if (result.totalTransactions.length > 0) {
-      logger.debug("Charge plugins processed WMB_SAVED event", {
-        service: "charge-plugin-listener",
-        wmbId: payload.wmbId,
-        transactionCount: result.totalTransactions.length,
-      });
-    }
-  } catch (error) {
-    reportChargeResult();
-    logger.error("Failed to process WMB_SAVED event in charge plugins", {
-      service: "charge-plugin-listener",
-      wmbId: payload.wmbId,
       error: error instanceof Error ? error.message : String(error),
     });
   }
@@ -122,13 +100,6 @@ export function registerChargePluginListeners(): void {
   });
 
   eventBus.on({
-    name: "ledger-charge:wmb-saved",
-    description: "Runs all charge plugins registered for the WMB_SAVED trigger.",
-    event: EventType.WMB_SAVED,
-    handler: handleWmbSaved,
-  });
-
-  eventBus.on({
     name: "ledger-charge:participant-saved",
     description: "Runs all charge plugins registered for the PARTICIPANT_SAVED trigger.",
     event: EventType.PARTICIPANT_SAVED,
@@ -148,25 +119,3 @@ export function registerChargePluginListeners(): void {
   });
 }
 
-/**
- * Registers ONLY the WMB_SAVED charge-plugin listener.
- *
- * WMB storage no longer calls charge plugins directly — it emits WMB_SAVED and
- * this listener runs the charge plugins via the event bus. The other triggers
- * (HOURS/PAYMENT/PARTICIPANT/CRON) still invoke charge plugins directly from
- * their own write paths, so registering their listeners here would double-charge
- * them. Until those paths are migrated, register the WMB listener in isolation.
- */
-export function registerWmbChargePluginListener(): void {
-  eventBus.on({
-    name: "ledger-charge:wmb-saved",
-    description: "Runs all charge plugins registered for the WMB_SAVED trigger.",
-    event: EventType.WMB_SAVED,
-    handler: handleWmbSaved,
-  });
-
-  logger.info("WMB charge plugin event listener registered", {
-    service: "charge-plugin-listener",
-    handlerCount: eventBus.getHandlerCount(EventType.WMB_SAVED),
-  });
-}

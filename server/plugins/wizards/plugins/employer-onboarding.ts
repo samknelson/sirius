@@ -6,6 +6,7 @@ import {
   provisionClerkAccount,
 } from "../../../services/clerk-provisioning";
 import { logger } from "../../../logger";
+import { employerOnboardingExtensions } from "../employer-onboarding-extensions";
 
 const SERVICE = "employer-onboarding-plugin";
 
@@ -18,7 +19,6 @@ const processSchema = z.object({
   typeId: z.string().uuid().nullable().optional(),
   industryId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional().default(true),
-  benefitIds: z.array(z.string().uuid()).optional().default([]),
   ledgerAccountIds: z.array(z.string().uuid()).optional().default([]),
   contacts: z
     .array(
@@ -64,12 +64,11 @@ async function createEmployerFromWizard(
     typeId: wizardData.typeId,
     industryId: wizardData.industryId,
     isActive: wizardData.isActive ?? true,
-    benefitIds: wizardData.benefitIds || [],
     ledgerAccountIds: wizardData.ledgerAccountIds || [],
     contacts: wizardData.contacts || [],
   });
 
-  if (!parsed.success) {
+  if (!parsed.success || !employerOnboardingExtensions("process", wizardData).valid) {
     throw new Error("Invalid wizard data for processing");
   }
 
@@ -288,7 +287,7 @@ export const employerOnboardingPlugin: WizardPlugin = {
     {
       id: "attributes",
       name: "Attributes",
-      description: "Set employer type, industry, and benefit funds",
+       description: "Set employer attributes and accounts",
       kind: "custom",
       component: "AttributesStep",
       getState: () => "completed",
@@ -296,14 +295,13 @@ export const employerOnboardingPlugin: WizardPlugin = {
         const input = ctx.input as {
           typeId?: string | null;
           industryId?: string | null;
-          benefitIds?: string[];
           ledgerAccountIds?: string[];
         };
         return {
           data: {
+            ...employerOnboardingExtensions("attributes", input).data,
             typeId: input.typeId ?? null,
             industryId: input.industryId ?? null,
-            benefitIds: input.benefitIds ?? [],
             ledgerAccountIds: input.ledgerAccountIds ?? [],
           },
         };

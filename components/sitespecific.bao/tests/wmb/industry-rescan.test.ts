@@ -22,8 +22,8 @@ vi.mock("../../../../server/services/component/cache", () => ({
   isCacheInitialized: () => mocks.initialized,
   isComponentEnabledSync: (id: string) => !mocks.disabled.has(id),
 }));
-vi.mock("../../../../server/services/wmb-scan-queue", () => ({ enqueueMonthScan: mocks.enqueue }));
-vi.mock("../../../../server/services/wmb-auto-rescan", () => ({ requestWmbAutoRescanDrain: mocks.drain }));
+vi.mock("../../../trust.benefits.scan/server/services/wmb-scan-queue", () => ({ enqueueMonthScan: mocks.enqueue }));
+vi.mock("../../../trust.benefits.scan/server/services/wmb-auto-rescan", () => ({ requestWmbAutoRescanDrain: mocks.drain }));
 
 import { registerIndustryBenefitsRescan, shutdownIndustryBenefitsRescan } from "../../server/services/industry-benefits-rescan";
 const payload = { employerId: "employer", previousIndustryId: "old", newIndustryId: "new" };

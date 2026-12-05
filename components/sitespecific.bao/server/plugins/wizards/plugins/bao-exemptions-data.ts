@@ -35,7 +35,7 @@ export function parseExemptionFile(buffer: Buffer, mime: string): string[][] {
 }
 
 export async function choices() {
-  const { eligibilityPluginRegistry } = await import("../../../../../../server/plugins/trust/eligibility/registry");
+  const { eligibilityPluginRegistry } = await import("../../../../../trust.benefits/server/plugins/trust/eligibility/registry");
   const pluginChoices: Array<{ id: string; name: string }> = [];
   for (const { id, metadata } of eligibilityPluginRegistry.getAll()) {
     if (await isPluginComponentEnabledAsync(metadata)) pluginChoices.push({ id, name: metadata.name });

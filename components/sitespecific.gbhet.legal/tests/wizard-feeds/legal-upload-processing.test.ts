@@ -1,3 +1,4 @@
+import { WMB_SAVED_TRIGGER } from "../../../trust.benefits/server/charge-context";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   storage: {} as any, plugin: null as any,
@@ -22,7 +23,6 @@ vi.mock("../../../../server/plugins/ledger/charge/registry", () => ({
 vi.mock("../../../../server/logger", () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() } }));
 import "../../server/plugins/ledger/charge/plugins/gbhetLegalBenefit";
 import { executeChargePlugins } from "../../../../server/plugins/ledger/charge/executor";
-import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
 import { reportChargeResult } from "../../../../server/plugins/ledger/charge/execution-observer";
 import { forecastLegalUpload } from "../../server/plugins/wizards/gbhet-legal-forecast";
 import { gbhetLegalWorkersMonthly } from "../../server/plugins/wizards/engine/types/gbhet_legal_workers_monthly";
@@ -88,7 +88,7 @@ beforeEach(() => {
         grants.some(g => g.workerId === workerId && g.benefitId === benefitId && g.month === month && g.year === year),
       createWorkerBenefit: vi.fn(async (data) => {
         const grant = { ...data, id: `grant-${grants.length}` }; grants.push(grant);
-        const charges = await executeChargePlugins({ trigger: TriggerType.WMB_SAVED, ...data, wmbId: grant.id });
+        const charges = await executeChargePlugins({ trigger: WMB_SAVED_TRIGGER, ...data, wmbId: grant.id });
         reportChargeResult(charges);
         return grant;
       }),

@@ -1,4 +1,4 @@
-import { EnrollmentAction, type WorkerEnrollmentActionsProps } from "../../../../client/src/components/trust/EnrollmentLaunchers";
+import { EnrollmentAction, type WorkerEnrollmentActionsProps } from "../../../trust.elections/client/src/components/trust/EnrollmentLaunchers";
 
 export default function OpenEnrollmentAction({ workerId }: WorkerEnrollmentActionsProps) {
   return <EnrollmentAction workerId={workerId}

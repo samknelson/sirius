@@ -15,28 +15,13 @@ async function getWizardDisplayName(type: string | undefined | null): Promise<st
   return type ? wizardPluginRegistry.get(type)?.name : undefined;
 }
 import { runInTransaction } from './transaction-context';
-import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal } from "./wizard-mutation-policy";
+import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal, wizardProgressData } from "./wizard-mutation-policy";
 
 /**
  * Stub validator - add validation logic here when needed
  */
 export const validate = createNoopValidator<InsertWizard, Wizard>();
 
-
-/** Evaluated by the mutating statement, including after a concurrent admission
- * commits while deletion was waiting on the row. Never trust a pre-delete read. */
-function ediMutationAllowed() {
-  return sql`NOT (${wizards.type} = 'trust_provider_edi' AND (
-    coalesce(${wizards.data} #>> '{progress,run,status}', '') NOT IN ('', 'completed', 'failed')
-    OR coalesce(${wizards.data} #>> '{progress,coverage,status}', '') NOT IN ('', 'completed', 'failed')
-    OR (coalesce(${wizards.data} #>> '{progress,run,status}', '') = ''
-      AND coalesce(${wizards.data} #>> '{progress,run,runId}', '') <> '')
-    OR (coalesce(${wizards.data} #>> '{progress,coverage,status}', '') = ''
-      AND coalesce(${wizards.data} #>> '{progress,coverage,runId}', '') <> '')))`;
-}
-function processDeletionAllowed() {
-  return ediMutationAllowed();
-}
 
 export interface MonthlyWizardCreateParams {
   wizard: InsertWizard;
@@ -50,7 +35,7 @@ export interface WizardStorage {
   withOwnedRun<T>(id: string, step: string, runId: string, work: () => Promise<T>): Promise<T>;
   list(filters?: { type?: string; status?: string; entityId?: string }): Promise<Wizard[]>;
   listAll(): Promise<Pick<Wizard, 'id' | 'type' | 'data'>[]>;
-  /** Progress polling excludes EDI review payloads at the database boundary. */
+  /** Progress polling uses owner-declared projections at the database boundary. */
   getById(id: string, progressOnly?: boolean): Promise<Wizard | undefined>;
   create(wizard: InsertWizard): Promise<Wizard>;
   /**
@@ -153,9 +138,7 @@ export function createWizardStorage(): WizardStorage {
       const [wizard] = await client.select({
         ...getTableColumns(wizards),
         data: progressOnly
-          ? sql<Wizard["data"]>`CASE WHEN ${wizards.type} = 'trust_provider_edi'
-              THEN (${wizards.data} - 'coverageSnapshot' - 'coverageDecisions') #- '{reportMeta,coverageDecisions}'
-              ELSE ${wizards.data} END`
+          ? await wizardProgressData()
           : wizards.data,
       }).from(wizards).where(eq(wizards.id, id));
       return wizard || undefined;
@@ -244,7 +227,6 @@ export function createWizardStorage(): WizardStorage {
         .where(and(
           await wizardMutationAllowed({ operation: "update", updates }),
           expectedData !== undefined ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
-          updates.data !== undefined ? ediMutationAllowed() : undefined,
           // Only an empty, unscoped draft can change type. Check the stored row.
           updates.type !== undefined
             ? or(eq(wizards.type, updates.type), sql`${wizards.status} = 'draft'
@@ -257,7 +239,7 @@ export function createWizardStorage(): WizardStorage {
           expectedType ? eq(wizards.type, expectedType) : undefined,
           typeMixedUpdate && !expectedType ? eq(wizards.type, updates.type!) : undefined,
           updates.status === "deleting"
-            ? and(eq(wizards.id, id), processDeletionAllowed())
+            ? eq(wizards.id, id)
             : and(eq(wizards.id, id), ne(wizards.status, "deleting")),
         ))
         .returning();
@@ -270,7 +252,6 @@ export function createWizardStorage(): WizardStorage {
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
         .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
           await wizardMutationAllowed({ operation: "merge", patch, activeStep, runId }),
-          !(activeStep && runId) ? ediMutationAllowed() : undefined,
           activeStep && runId
             ? sql`${wizards.data} #>> ARRAY['progress', ${activeStep}::text, 'runId']::text[] = ${runId}
                 AND ${wizards.data} #>> ARRAY['progress', ${activeStep}::text, 'status']::text[] = 'in_progress'`
@@ -305,7 +286,6 @@ export function createWizardStorage(): WizardStorage {
           start && expectedData !== undefined
             ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
           start && expectedType ? eq(wizards.type, expectedType) : undefined,
-          start ? ediMutationAllowed() : undefined,
           leasePid !== undefined ? sql`exists (select 1 from pg_locks where locktype = 'advisory'
             and pid = ${leasePid} and granted and classid = 1350
             and objid = hashtext(${'wizard-validation:' + id})::oid and objsubid = 2)` : undefined,
@@ -326,7 +306,7 @@ export function createWizardStorage(): WizardStorage {
 
     async delete(id: string): Promise<boolean> {
       const client = getClient();
-      const result = await client.delete(wizards).where(and(eq(wizards.id, id), processDeletionAllowed(),
+      const result = await client.delete(wizards).where(and(eq(wizards.id, id),
         await wizardMutationAllowed({ operation: "delete" }))).returning();
       return result.length > 0;
     },

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type {
   EdiCoverageEntry, EdiCoverageEntryReason, EdiCoverageExclusionReason, EdiCoverageRule,
-} from "@shared/edi-coverage-choices";
+} from "../../../../shared/edi-coverage-choices";
 import { isEdiCobra, type SegmentCoverage } from "./coverage-segments";
 import { monthEnd, monthIndex, monthStart } from "./termination-policy";
 import type { SegmentStart } from "./coverage-starts";

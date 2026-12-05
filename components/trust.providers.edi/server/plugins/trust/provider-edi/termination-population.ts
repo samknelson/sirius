@@ -1,5 +1,7 @@
 import { and, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
-import { trustWmb, trustWmbEvents, trustWmbScanQueue, workerRelations, employers } from "@shared/schema";
+import { trustWmb, trustWmbEvents, workerRelations, employers } from "@shared/schema";
+import { alterHooks } from "@shared/alter";
+import { coverageDecisionEvidenceHook } from "../../../../../trust.benefits/server/services/coverage-spans/decision-evidence";
 import { assertUnambiguousMonth } from "./coverage-segments";
 import { competingSources, correctionRequired, relationCoversMonth, type EvidenceRow, type ExcludedGroup } from "./coverage-conflicts";
 import { requireSegmentStart, resolveSegmentStarts } from "./coverage-starts";
@@ -245,16 +247,10 @@ export async function readSourceTerminationEvidence(
     }
     // Parent scans can carry individual dependent decisions. Load once per
     // batch, not once per person. Newest attempts supersede older summaries.
-    const scans = await ctx.storage.readOnly.query(db => db.select({
-      workerId: trustWmbScanQueue.workerId, year: trustWmbScanQueue.year,
-      month: trustWmbScanQueue.month, resultSummary: trustWmbScanQueue.resultSummary,
-    }).from(trustWmbScanQueue).where(and(
-      inArray(trustWmbScanQueue.status, ["success", "failed"]),
-      isNotNull(trustWmbScanQueue.resultSummary),
-      sql`${trustWmbScanQueue.year} * 12 + ${trustWmbScanQueue.month} - 1 BETWEEN ${window.firstEnd + 1} AND ${window.report}`,
-      or(inArray(trustWmbScanQueue.workerId, workerIds),
-        ...workerIds.map(id => sql`(${trustWmbScanQueue.resultSummary}->'people') @> jsonb_build_array(jsonb_build_object('workerId', ${id}::text))`)),
-    )).orderBy(desc(trustWmbScanQueue.completedAt), desc(trustWmbScanQueue.id)).limit(5001), limit);
+    const scans = await alterHooks.run(coverageDecisionEvidenceHook, [], {
+      workerIds, firstPeriod: window.firstEnd + 1, lastPeriod: window.report,
+      maxRows: 5001, readOnly: ctx.storage.readOnly, options: limit,
+    });
     if (scans.length > 5000) throw new Error("Termination scan evidence exceeded its safe resource budget. No partial generation is available; ask an administrator to inspect scan history.");
     for (const scan of scans) budget.retain(scan);
     const confirmed = confirmedTerminationIds(batch, scans);

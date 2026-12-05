@@ -31,8 +31,6 @@ import './employer/ledger-methods';
 import './worker/comm';
 import './comm/view';
 
-import './trust/provider/ledger';
-import './trust/provider/mine';
 
 import './cardcheck/view';
 import './cardcheck/edit';

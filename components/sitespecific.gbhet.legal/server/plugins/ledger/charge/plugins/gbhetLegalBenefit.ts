@@ -1,9 +1,8 @@
+import { WMB_SAVED_TRIGGER, type WmbSavedContext } from "../../../../../../trust.benefits/server/charge-context";
 import { ChargePlugin } from "../../../../../../../server/plugins/ledger/charge/base";
 import { 
-  TriggerType, 
   PluginContext, 
   PluginExecutionResult, 
-  WmbSavedContext,
   LedgerTransaction,
   LedgerNotification,
   LedgerEntryVerification,
@@ -35,7 +34,7 @@ class GbhetLegalBenefitPlugin extends ChargePlugin {
     id: "gbhet-legal-benefit",
     name: "GBHET Legal Benefit",
     description: "Charges a monthly rate for GBHET Legal benefits when a worker has the configured benefit in a given month.",
-    triggers: [TriggerType.WMB_SAVED],
+    triggers: [WMB_SAVED_TRIGGER],
     defaultScope: "global" as const,
     configSchema: {
       type: "object",
@@ -137,7 +136,7 @@ class GbhetLegalBenefitPlugin extends ChargePlugin {
     context: PluginContext,
     config: any
   ): Promise<PluginExecutionResult> {
-    if (context.trigger !== TriggerType.WMB_SAVED) {
+    if (context.trigger !== WMB_SAVED_TRIGGER) {
       return {
         success: false,
         transactions: [],
@@ -429,7 +428,7 @@ class GbhetLegalBenefitPlugin extends ChargePlugin {
       }
 
       const wmbContext: WmbSavedContext = {
-        trigger: TriggerType.WMB_SAVED,
+        trigger: WMB_SAVED_TRIGGER,
         wmbId: entry.referenceId,
         workerId: data.workerId,
         employerId: data.employerId,

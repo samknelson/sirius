@@ -10,7 +10,7 @@ import { getApiErrorMessage } from "@/lib/queryClient";
 import {
   EDI_COVERAGE_REASONS, type EdiCoverageConflict, type EdiCoverageEntry, type EdiCoverageEntryReason,
   type EdiCoverageRule, type EdiCoverageRunSummary,
-} from "@shared/edi-coverage-choices";
+} from "../../../../../shared/edi-coverage-choices";
 import { downloadStepExport } from "./use-coverage-review";
 
 const PAGE = 25;

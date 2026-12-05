@@ -1,6 +1,6 @@
 import { beforeAll } from "vitest";
 import { alterHooks } from "@shared/alter";
-import { coverageSourceClassificationHook } from "@shared/coverage-source-classification";
+import { coverageSourceClassificationHook } from "../../../../trust.benefits/shared/coverage-source-classification";
 
 /** Independent criteria: no consumer component or production site IDs required. */
 beforeAll(() => {

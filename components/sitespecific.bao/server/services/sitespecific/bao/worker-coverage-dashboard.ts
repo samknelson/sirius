@@ -1,9 +1,9 @@
 import { formatAmount, getCurrency } from "@shared/currency";
 import type { IStorage } from "../../../../../../server/storage";
 import { getSystemTimeZone } from "../../../../../../server/config/system-timezone";
-import { getZonedDateParts } from "../../../../../../server/services/benefit-scan-schedule";
+import { getZonedDateParts } from "../../../../../trust.benefits.scan/server/services/benefit-scan-schedule";
 import { fetchThresholdStatus } from "../../../plugins/trust/eligibility/plugins/sitespecific-bao-threshold";
-import { resolveGrantingWorkerPolicyAsOf } from "../../../../../../server/services/policy-resolution";
+import { resolveGrantingWorkerPolicyAsOf } from "../../../../../trust.elections/server/services/policy-resolution";
 
 export interface CoverageMonth {
   year: number;

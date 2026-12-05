@@ -1,4 +1,5 @@
 import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
+import { ediWizardMutationPolicy } from "../../../storage/wizard-policy";
 import type { WizardPlugin, WizardStepContext, WizardStepHandler } from "../../../../../../server/plugins/wizards/types";
 import type { Wizard, InsertWizard } from "@shared/schema";
 import {
@@ -21,7 +22,7 @@ import {
 } from "../../trust/provider-edi/coverage-report";
 import type {
   EdiCoverageAcknowledgement, EdiCoverageEntry, EdiCoverageReview, EdiCoverageRunSummary,
-} from "@shared/edi-coverage-choices";
+} from "../../../../shared/edi-coverage-choices";
 
 /**
  * The single trust-provider EDI wizard. Generation, preview, and SFTP
@@ -687,6 +688,10 @@ const deliverStep: WizardStepHandler = {
 
 export const trustProviderEdiWizardPlugin: WizardPlugin = {
   id: WIZARD_ID,
+  optimisticDataWrites: true,
+  scopedRunProgressWrites: true,
+  bufferedRunProgress: true,
+  mutationPolicy: ediWizardMutationPolicy,
   name: "Trust Provider EDI File",
   description:
     "Generate a provider EDI file from a configured EDI file type, preview the records, and deliver the encoded file via SFTP.",

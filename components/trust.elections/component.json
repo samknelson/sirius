@@ -1,0 +1,16 @@
+{
+  "definition": "shared/component.ts",
+  "schema": ["shared/schema/trust/elections-schema.ts"],
+  "storage": "server/storage.ts",
+  "startup": "server/startup.ts",
+  "metadata": "server/metadata.ts",
+  "client": "client/src/contributions.tsx",
+  "contributions": "shared/contributions.ts",
+  "server": ["server/plugins/event-notifier/plugins/trust-election-enrollment-notifier.ts"],
+  "coreMigrations": ["scripts/migrate/core/1010_add_worker_trust_elections_employer_id.ts"],
+  "migrations": [
+    "scripts/migrate/components/trust.elections/001_add_enrollment_type.ts",
+    "scripts/migrate/components/trust.elections/002_create_open_enrollment_windows.ts",
+    "scripts/migrate/components/trust.elections/003_policy_id_nullable.ts"
+  ]
+}

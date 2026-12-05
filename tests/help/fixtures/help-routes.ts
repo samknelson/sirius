@@ -7,7 +7,7 @@ import { registerHelpRoutes } from "../../../server/modules/helps";
 import { likePatternMatches } from "../../../server/help/path-match";
 
 /** Real read handlers with isolated synthetic authentication and local-help storage. */
-export function createHelpRouteFixture() {
+export function createHelpRouteFixture(options: { register?: () => void; enabled?: (id: string) => boolean } = {}) {
   const localHelp = Object.freeze({
     id: "fictional-local-help", paths: ["/workers/%/benefits/scan"],
     summary: "Organization-specific review", details: "<p>Retained local procedure.</p>", data: null,
@@ -23,7 +23,9 @@ export function createHelpRouteFixture() {
   let base: string;
   beforeAll(async () => {
     if (!alterHooks.isClosed()) {
-      alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+      options.register?.();
+      const enabled = options.enabled ?? (() => false);
+      alterHooks.close({ isKnown: () => true, isEnabled: enabled, isEnabledSync: enabled });
     }
     const app = express();
     registerHelpRoutes(app,

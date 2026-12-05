@@ -103,9 +103,11 @@ current source.
 | `edls` | `dispatch.job_group`, `facility` | FKs from `edls_sheets`, migrations, queries |
 | `dispatch.bullpen`, `dispatch.department`, `dispatch.fore` | `dispatch` | FKs into `dispatch_jobs`, migrations, queries |
 | `dispatch.asi`, `dispatch.dnc`, `dispatch.eba`, `dispatch.hfe`, `dispatch.ban`, `dispatch.singleshift` | `dispatch` | owner-confirmed functional dependencies; these features require dispatch even without an FK |
-| `trust.benefits.scan` (core) | `trust.benefits`, `trust.elections` | benefit eligibility scanning; scan policy resolution and queue discovery unconditionally consume elections |
-| `trust.benefits.eligibility.exemptions` (core) | `trust.benefits` | owner-confirmed functional dependency: benefit eligibility plugin exemptions |
-| `sitespecific.bao` | `ledger`, `trust.benefits`, `trust.providers.edi`, `worker.relations`, `facility`, `trust.elections`, `trust.benefits.scan` | functional prerequisites include service-area validation, enrollment, coverage, billing, automatic benefit rescans and scan history; no disabled retained-data exception |
+| `trust.benefits` | `trust.providers` | benefit definitions have a real provider FK; provider tables are no longer core |
+| `trust.providers.login` | `trust.providers` | provider contact/account authority requires provider records, not a dotted-name parent |
+| `trust.benefits.scan` | `trust.benefits`, `trust.elections` | benefit eligibility scanning; scan policy resolution and queue discovery unconditionally consume elections |
+| `trust.benefits.eligibility.exemptions` | `trust.benefits` | owner-confirmed functional dependency: benefit eligibility plugin exemptions |
+| `sitespecific.bao` | `ledger`, `trust.benefits`, `trust.providers`, `trust.providers.edi`, `worker.relations`, `facility`, `trust.elections`, `trust.benefits.scan`, `trust.benefits.eligibility.exemptions` | functional prerequisites include service-area validation, enrollment, coverage, billing, premium provider FKs, automatic benefit rescans and scan history; no disabled retained-data exception |
 | `sitespecific.t631.interviews` | `dispatch` | FK into `dispatch_jobs`, queries, raw SQL |
 | `grievance.contract` | `grievance`, `contract` | FKs into `grievances`, `contract_sections`; client calls `/api/grievances` |
 | `grievance.settlement` | `grievance` | FK into `grievances`; client calls `/api/grievances` |
@@ -167,7 +169,7 @@ All four previously pending questions are resolved:
    Existing route and plugin gates remain as additional protection.
 4. **Both benefit children require `trust.benefits`**:
    `trust.benefits.eligibility.exemptions` and `trust.benefits.scan` declare it
-   in their core definitions. Exemptions act on benefit eligibility plugins;
+   in their discovered definitions. Exemptions act on benefit eligibility plugins;
    the scan runs benefit eligibility.
 
 These are explicit declarations, not a change to the dotted-ID hierarchy
@@ -223,6 +225,17 @@ not change scan scheduling, eligibility, billing, or queue processing and does
 not clean up or replay queued work. Other, pre-existing dependencies retain their
 existing lifecycle behavior; this decision does not add unrelated startup refusals.
 
+### Eligibility Exemptions source ownership
+
+Eligibility Exemptions is discovered from its own directory and requires
+Trust Benefits. BAO declares Exemptions because its appeal outcomes, case
+routes and import wizards call the exemption storage API and interpret its
+provenance. The temporary BAO S1 migration retains its existing direct
+Exemptions prerequisite. Remove the declared reverse dependency closure with
+Exemptions, not the prerequisite by itself. Neither Exemptions nor Elections
+acquires a Scan dependency: exemption evidence invalidates coverage through
+the Benefits host's evidence-range hook, which an available Scan consumes.
+
 ### EDI Providers availability decision (2026-12-04)
 
 Provider Data Interchange requires Trust Providers to be enabled, even when a
@@ -241,3 +254,45 @@ Disabled EDI adds no startup blocker. This is not a global startup dependency
 policy and does not add startup enforcement for EDI's pre-existing dependencies.
 No settings, retained data, membership rules, delivery behavior or runtime gates
 are changed automatically.
+
+### Benefit Scan source ownership
+
+Scan retains its approved direct Benefits and Elections prerequisites. S1
+migration declares Scan directly because it resets Scan-owned queues and uses
+Scan execution helpers; BAO already declares it for real rescan behavior.
+Neither EDI nor worker relationships gains a mandatory Scan dependency.
+
+The worker host offers `worker.relationship-owners.query` for bounded SQL
+population resolution. Relationships supplies its owning-worker query; Scan
+does not name or load relationship tables. Missing authority refuses a scan
+population that has retained dependent coverage, without inventing identities.
+
+Benefits owns decision-evidence and termination-replay hooks. Scan supplies its
+queue reads and per-person saved snapshots through them; EDI consumes the
+Benefits contract. Unavailable replay refuses replacement and retains saved
+endings. The termination evidence producer requires both Benefits and Scan.
+The exact legacy Scan table names in the retained-ownership compatibility
+catalog are historical data only, not executable component behavior.
+
+### Historical conditional SQL is not a runtime prerequisite
+
+Three old migrations conditionally repair the `trust_wmb.source_relation_id`
+foreign key: Benefits-owned global migration 1137, Benefits migration 003 and
+the retained, currently undiscovered worker-relationships migration 001.
+Global 1137 also conditionally reads retained elections for its historical
+backfill. Their SQL checks the optional tables' physical existence. None is
+live relationship or election authority, and none justifies a runtime
+dependency cycle. Their scopes, versions and discovery status are unchanged.
+
+Benefits owns its ten exclusively scoped historical global migrations through
+`coreMigrations`; ownership does not turn them into component-version migrations.
+Mixed global migration 1145 remains core: its employer-contact change always
+runs, while the provider-contact change runs only when that table exists.
+Missing Benefits tables are skipped before any of their historical DDL or
+backfills, including creation of the benefit color-options table.
+
+Each owner records its exact migration file, target table and reason in its
+existing developer-check declaration. The import audit permits only the named
+raw SQL reference in an owner-local migration; ordinary queries, schema FKs,
+other files and stale declarations are not exempt. Checking the SQL directly
+keeps these historical declarations valid when the target source is absent.

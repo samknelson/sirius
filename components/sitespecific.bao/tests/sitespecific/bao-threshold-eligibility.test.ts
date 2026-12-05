@@ -22,8 +22,8 @@ import { updateComponentCache } from "../../../../server/services/component/cach
 import { getOptionsStorage } from "../../../../server/modules/options-registry";
 import { fetchThresholdStatus } from "../../server/plugins/trust/eligibility/plugins/sitespecific-bao-threshold";
 import { resolveBaoThreshold } from "../../server/plugins/trust/eligibility/plugins/bao-shared";
-import { evaluateEligibilityRules } from "../../../../server/plugins/trust/eligibility/executor";
-import { runBenefitsScan } from "../../../../server/services/benefits-scan";
+import { evaluateEligibilityRules } from "../../../trust.benefits/server/plugins/trust/eligibility/executor";
+import { runBenefitsScan } from "../../../trust.benefits.scan/server/services/benefits-scan";
 
 const run = `bao-thresh-${Date.now()}`;
 // Evaluate as of April 2026 => the examined month is January 2026 (dates

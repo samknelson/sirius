@@ -5,22 +5,22 @@ import type { User } from "@shared/schema";
 import { z } from "zod";
 import { isComponentEnabled } from "../modules/components";
 import { checkAccess } from "./access-policy-evaluator";
+import { prepareWorkerCommsPopulation, WorkerCommsError } from "./worker-comms-extensions";
+export { WorkerCommsError } from "./worker-comms-extensions";
 
 const PREFIX = "worker_comms_compliance_definition:";
-export class WorkerCommsError extends Error {
-  constructor(message: string, public status = 400) { super(message); }
-}
 export async function listWorkerCommsDefinitions(storage: IStorage): Promise<WorkerCommsDefinition[]> {
   const rows = await storage.variables.getByNamePrefix(PREFIX);
-  return rows.map(row => ({
-    ...workerCommsDefinitionSchema.parse(row.value),
-    id: row.name.slice(PREFIX.length),
-  })).sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return rows.map(row => {
+    const value = workerCommsDefinitionSchema.parse(row.value);
+    return { ...value, population: prepareWorkerCommsPopulation(value.population).population, id: row.name.slice(PREFIX.length) };
+  }).sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 export async function getWorkerCommsDefinition(storage: IStorage, id: string) {
   const row = await storage.variables.getByName(`${PREFIX}${id}`);
   if (!row) throw new WorkerCommsError("Compliance definition not found", 404);
-  return { ...workerCommsDefinitionSchema.parse(row.value), id };
+  const value = workerCommsDefinitionSchema.parse(row.value);
+  return { ...value, population: prepareWorkerCommsPopulation(value.population).population, id };
 }
 export async function validateWorkerCommsReferences(
   storage: IStorage, definition: WorkerCommsDefinition,
@@ -28,15 +28,16 @@ export async function validateWorkerCommsReferences(
 ) {
   const options = suppliedOptions ?? await storage.workerCommsCompliance.options();
   const p = definition.population;
-  for (const [label, selected, available] of [
-    ["comm tag", [definition.commTagId], options.tags],
-    ["member status", p.memberStatusIds.filter(id => id !== "none"), options.memberStatuses],
-    ["benefit", p.benefitIds, options.benefits],
-    ["employer", p.employerId ? [p.employerId] : [], options.employers],
-    ["employer type", p.employerTypeId ? [p.employerTypeId] : [], options.employerTypes],
-    ["bargaining unit", p.bargainingUnitId ? [p.bargainingUnitId] : [], options.bargainingUnits],
-    ["representative", p.representativeId ? [p.representativeId] : [], options.representatives],
-  ] as const) {
+  const checks = [
+    { label: "comm tag", selected: [definition.commTagId], available: options.tags },
+    { label: "member status", selected: p.memberStatusIds.filter(id => id !== "none"), available: options.memberStatuses },
+    { label: "employer", selected: p.employerId ? [p.employerId] : [], available: options.employers },
+    { label: "employer type", selected: p.employerTypeId ? [p.employerTypeId] : [], available: options.employerTypes },
+    { label: "bargaining unit", selected: p.bargainingUnitId ? [p.bargainingUnitId] : [], available: options.bargainingUnits },
+    { label: "representative", selected: p.representativeId ? [p.representativeId] : [], available: options.representatives },
+    ...prepareWorkerCommsPopulation(p, undefined, options).references,
+  ];
+  for (const { label, selected, available } of checks) {
     if (selected.some(id => !available.some(option => option.id === id))) {
       throw new WorkerCommsError(`A selected ${label} is unavailable. Edit the definition before running it.`, 409);
     }
@@ -45,15 +46,16 @@ export async function validateWorkerCommsReferences(
 export async function saveWorkerCommsDefinition(storage: IStorage, body: unknown, id?: string): Promise<WorkerCommsDefinition> {
   const parsed = workerCommsDefinitionSchema.safeParse(body);
   if (!parsed.success) throw new WorkerCommsError(parsed.error.issues.map(i => `${i.path.join(".")}: ${i.message}`).join("; "));
-  const definition = { ...parsed.data, id: id ?? randomUUID() };
+  const value = { ...parsed.data, population: prepareWorkerCommsPopulation(parsed.data.population).population };
+  const definition = { ...value, id: id ?? randomUUID() };
   await validateWorkerCommsReferences(storage, definition);
   if (id) {
     const row = await storage.variables.getByName(`${PREFIX}${id}`);
     if (!row) throw new WorkerCommsError("Compliance definition not found", 404);
-    const updated = await storage.variables.update(row.id, { value: parsed.data });
+    const updated = await storage.variables.update(row.id, { value });
     if (!updated) throw new WorkerCommsError("Compliance definition no longer exists", 404);
   } else {
-    await storage.variables.create({ name: `${PREFIX}${definition.id}`, value: parsed.data });
+    await storage.variables.create({ name: `${PREFIX}${definition.id}`, value });
   }
   return definition;
 }

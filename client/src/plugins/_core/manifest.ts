@@ -180,11 +180,6 @@ export interface PluginSearchParamsByKind {
     employerId?: string | null;
     account?: string | null;
   };
-  "trust-eligibility": BasePluginSearchParams & {
-    policy?: string | null;
-    benefit?: string | null;
-    appliesTo?: string | null;
-  };
   "client-injection": BasePluginSearchParams;
   "wc-vendors": BasePluginSearchParams;
   "event-notifier": BasePluginSearchParams;

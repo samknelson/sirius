@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { storage } from "../storage";
-import { workers, employers, trustProviders, letterTemplates, wizards, ledgerPayments } from "@shared/schema";
+import { workers, employers, letterTemplates, wizards, ledgerPayments } from "@shared/schema";
 import { bulkMessages } from "@shared/schema/bulk/schema";
 import { ledgerPaymentBatches } from "@shared/schema/ledger/payment-batch/schema";
 import { buildContext, checkAccess } from "../services/access-policy-evaluator";
@@ -113,19 +113,6 @@ export function registerEntityFileContexts(): void {
     recordLabel: "Employer",
     async entityExists(entityId: string): Promise<boolean> {
       return Boolean(await storage.employers.getEmployer(entityId));
-    },
-    ...staffOnly(),
-  });
-
-  // Trust providers — staff-only, and hidden while `trust.providers` is off.
-  registerEntityFileContext({
-    id: "trust_provider",
-    table: trustProviders,
-    label: "Trust Providers",
-    recordLabel: "Trust Provider",
-    component: "trust.providers",
-    async entityExists(entityId: string): Promise<boolean> {
-      return Boolean(await storage.trustProviders.getTrustProvider(entityId));
     },
     ...staffOnly(),
   });

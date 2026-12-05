@@ -386,8 +386,6 @@ export function initializeEventNotifierPluginSystem(): void {
 export { ALL_NOTIFICATION_MEDIA };
 
 // Plugin registrations (side-effect imports — each file self-registers).
-import "./plugins/trust-wmb-scan";
-import "./plugins/trust-election-enrollment-notifier";
 import "./plugins/dispatch-status-notifier";
 import "./plugins/worker-ban-notifier";
 import "./plugins/cardcheck-status-notifier";

@@ -4,6 +4,11 @@ import { registerTrustProviderEdiDashboardRoutes } from "./modules/trust/provide
 import { alterHooks } from "@shared/alter";
 import { systemHelpEntriesHook } from "../../../server/help/system";
 import { ediPrerequisitesHelp } from "./help/system/edi-prerequisites";
+import { ediWizardTerminationHelp } from "./help/system/edi-termination-guidance";
+import { providerEdiHelp } from "./help/system/provider-edi";
+import { ediPluginConfigurationHelp } from "./help/system/edi-plugin-configuration";
+import { conflictingCoverageReportHelp } from "./help/system/conflicting-coverage-report";
+import { addEdiDenormGuidance } from "./help/host-guidance";
 
 export function register(): void {
   initializeTrustProviderEdiSystem();
@@ -11,7 +16,8 @@ export function register(): void {
     id: "trust.providers.edi.system-help", component: "trust.providers.edi",
     priority: 10, metadata: {},
     description: "Explain Provider Data Interchange prerequisites and recovery order",
-    alter: entries => [...entries, ediPrerequisitesHelp],
+    alter: entries => [...entries.map(addEdiDenormGuidance), ediPrerequisitesHelp, providerEdiHelp,
+      ediPluginConfigurationHelp, conflictingCoverageReportHelp, ediWizardTerminationHelp],
   });
 }
 export const registerRoutes: NonNullable<ComponentStartup["registerRoutes"]> =

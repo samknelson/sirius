@@ -1,4 +1,5 @@
-import { eventBus, EventType, type TrustElectionSavedPayload } from "../../../../server/services/event-bus";
+import { TRUST_ELECTION_SAVED, type TrustElectionSavedPayload } from "../../../trust.elections/server/events";
+import { eventBus } from "../../../../server/services/event-bus";
 import { executeChargePlugins } from "../../../../server/plugins/ledger/charge/executor";
 import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
 import { logger } from "../../../../server/logger";
@@ -30,10 +31,10 @@ export function registerCobraElectionChargeListener(): void {
   eventBus.on({
     name: "ledger-charge:cobra-election-saved",
     description: "Immediately bills or reverses COBRA premiums after an election save.",
-    event: EventType.TRUST_ELECTION_SAVED,
+    event: TRUST_ELECTION_SAVED,
     handler: payload => runOutsideTransaction(() => handleTrustElectionSaved(payload)),
   });
   logger.info("COBRA election charge listener registered", {
-    service: "charge-plugin-listener", handlerCount: eventBus.getHandlerCount(EventType.TRUST_ELECTION_SAVED),
+    service: "charge-plugin-listener", handlerCount: eventBus.getHandlerCount(TRUST_ELECTION_SAVED),
   });
 }

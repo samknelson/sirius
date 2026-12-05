@@ -17,7 +17,7 @@ import {
   BAO_CASE_ASSIGN_PERMISSION,
 } from "../../../storage/sitespecific/bao/case-assignment";
 import { approveAppeal, denyAppeal, EXEMPTIONS_COMPONENT_ID, listExemptionChecks } from "../../../services/sitespecific/bao/appeal-outcomes";
-import { TrustBenefitEligibilityExemptionValidationError } from "../../../../../../server/storage/trust/eligibility-exemptions";
+import { TrustBenefitEligibilityExemptionValidationError } from "../../../../../trust.benefits.eligibility.exemptions/server/storage/trust/eligibility-exemptions";
 import { getDatabaseError } from "@shared/utils/database-error";
 
 type Middleware = (req: Request, res: Response, next: NextFunction) => any;

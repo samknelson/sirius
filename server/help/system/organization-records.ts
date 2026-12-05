@@ -1,6 +1,6 @@
 import type { SystemHelpEntry } from "./index";
 
-const entityRoots = ["/workers/%", "/employers/%", "/trust/provider/%"];
+const entityRoots = ["/workers/%", "/employers/%"];
 
 export const organizationRecordHelp: SystemHelpEntry[] = [
   {
@@ -116,13 +116,13 @@ export const organizationRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:organization-contact-links",
-    paths: ["/employer-contacts/all", "/employer-contacts/%", "/employer-contacts/%/edit", "/employer-contacts/%/name", "/employer-contacts/%/employers", "/trust-provider-contacts/%", "/trust-provider-contacts/%/edit", "/trust-provider-contacts/%/name", "/trust-provider-contacts/%/providers"],
+    paths: ["/employer-contacts/all", "/employer-contacts/%", "/employer-contacts/%/edit", "/employer-contacts/%/name", "/employer-contacts/%/employers"],
     summary: "Maintain contacts and their organization associations, distinguishing a shared contact record from membership links and a separate sign-in account.",
     details: `
-      <h3>Purpose</h3><p>Review contact identity and the employers or providers to which the contact is linked.</p>
-      <h3>Before you start</h3><p>Employer and provider contact access use their respective management policies; provider features must be enabled. Linking a user has additional access checks.</p>
-      <h3>How to use this page</h3><ol><li>Search for an existing contact before creating another.</li><li>Confirm name and contact identity.</li><li>Use <strong>Add to Employer</strong> or <strong>Add to Provider</strong> and select the correct organization, contact type, and Position where offered.</li><li>Review individual successes and failures after a multi-employer addition.</li><li>Before removing an association, review any user access derived from that organization link.</li></ol>
-      <h3>Results and status meanings</h3><p>Removing an Employer Association or Provider Association does not delete the contact itself. Editing shared contact details affects every linked use of that contact; unlinking is a different action.</p>
+      <h3>Purpose</h3><p>Review contact identity and the employers<!-- organization-contact-purpose --> to which the contact is linked.</p>
+      <h3>Before you start</h3><p>Employer contact access requires the employer management policy.<!-- organization-contact-prerequisites --> Linking a user has additional access checks.</p>
+      <h3>How to use this page</h3><ol><li>Search for an existing contact before creating another.</li><li>Confirm name and contact identity.</li><li>Use <strong>Add to Employer</strong><!-- organization-contact-action --> and select the correct organization, contact type, and Position where offered.</li><li>Review individual successes and failures after a multi-employer addition.</li><li>Before removing an association, review any user access derived from that organization link.</li></ol>
+      <h3>Results and status meanings</h3><p>Removing an Employer Association<!-- organization-contact-result --> does not delete the contact itself. Editing shared contact details affects every linked use of that contact; unlinking is a different action.</p>
       <h3>Limitations and common problems</h3><p>A contact is not automatically a sign-in user. Do not link a similarly named user without checking identity. A partial bulk-link result requires inspecting failed organizations, not assuming all were added.</p>`,
   },
 ];

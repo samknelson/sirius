@@ -1,5 +1,5 @@
 import { alterHooks } from "@shared/alter";
-import { exemptionSourceReadHook } from "@shared/trust-exemption-source";
+import { exemptionSourceReadHook } from "../../trust.benefits.eligibility.exemptions/shared/trust-exemption-source";
 import { s1ExemptionSourceSchema, TRUST_EXEMPTION_SOURCE_S1_APPEAL_ELECTION } from "../shared/exemption-source";
 import { systemHelpEntriesHook } from "../../../server/help/system";
 import { s1MigrationMonitoringHelp } from "./help/system/s1-migration-monitoring";

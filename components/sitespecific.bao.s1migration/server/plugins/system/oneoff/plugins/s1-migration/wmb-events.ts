@@ -1,8 +1,8 @@
 import { getClient, runInTransaction } from '../../../../../../../../server/storage/transaction-context';
 import { trustWmbEvents } from "@shared/schema";
 import { eq, and, inArray, sql, lte } from "drizzle-orm";
-import { WMB_INFERRED_PROVENANCE, isInferredTermination, createTrustWmbEventsStorage } from '../../../../../../../../server/storage/trust/wmb-events';
-import { enqueueCoverageSpanInvalidations } from "../../../../../../../../server/storage/trust/coverage-span-invalidation";
+import { WMB_INFERRED_PROVENANCE, isInferredTermination, createTrustWmbEventsStorage } from '../../../../../../../trust.benefits/server/storage/trust/wmb-events';
+import { enqueueCoverageSpanInvalidations } from "../../../../../../../trust.benefits/server/storage/trust/coverage-span-invalidation";
 
 export type EventChange = "created" | "unchanged" | "removed" | "skipped";
 

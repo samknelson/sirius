@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   create: vi.fn(async () => ({ id: "open-draft" })),
 }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ hasComponent: (id: string) => state.enabled && id === "sitespecific.bao" }),
+  useAuth: () => ({ hasComponent: (id: string) => id === "trust.benefits" || id === "trust.elections" || (state.enabled && id === "sitespecific.bao") }),
 }));
 vi.mock("@/hooks/use-access-check", () => ({
   useAccessCheck: (policy: string, id: string) => {
@@ -21,7 +21,7 @@ vi.mock("@/hooks/use-access-check", () => ({
 vi.mock("wouter", () => ({ useLocation: () => ["/workers/own-worker/elections/current", state.navigate] }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/lib/queryClient", () => ({ apiRequest: state.create }));
-import { EnrollmentLaunchers } from "@/components/trust/EnrollmentLaunchers";
+import { EnrollmentLaunchers } from "../../../trust.elections/client/src/components/trust/EnrollmentLaunchers";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;

@@ -3,8 +3,8 @@ import { logger } from "../../../../server/logger";
 import { onAfterCommit } from "../../../../server/storage/transaction-context";
 import { eventBus, EventType, type EmployerIndustrySavedPayload } from "../../../../server/services/event-bus";
 import { isCacheInitialized, isComponentEnabledSync } from "../../../../server/services/component/cache";
-import { enqueueMonthScan } from "../../../../server/services/wmb-scan-queue";
-import { requestWmbAutoRescanDrain } from "../../../../server/services/wmb-auto-rescan";
+import { enqueueMonthScan } from "../../../trust.benefits.scan/server/services/wmb-scan-queue";
+import { requestWmbAutoRescanDrain } from "../../../trust.benefits.scan/server/services/wmb-auto-rescan";
 
 const SERVICE_NAME = "bao-industry-benefits-rescan";
 let handlerId: string | undefined;

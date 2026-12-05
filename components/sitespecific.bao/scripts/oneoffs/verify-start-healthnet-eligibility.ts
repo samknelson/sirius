@@ -18,8 +18,8 @@ import { storage } from "../../../../server/storage/database";
 import {
   evaluateBenefitEligibility,
   pluginConfigToEligibilityRule,
-} from "../../../../server/plugins/trust/eligibility/executor";
-import { registerTrustEligibilityKind } from "../../../../server/plugins/trust/eligibility";
+} from "../../../trust.benefits/server/plugins/trust/eligibility/executor";
+import { registerTrustEligibilityKind } from "../../../trust.benefits/server/plugins/trust/eligibility";
 // Register the owned rule explicitly; the core barrel contains only core rules.
 import "../../server/plugins/trust/eligibility/plugins/sitespecific-bao-start-healthnet";
 

@@ -1,3 +1,4 @@
+import { WMB_SAVED_TRIGGER } from "../../../trust.benefits/server/charge-context";
 import { storage } from "../../../../server/storage/database";
 
 const KAISER_BENEFIT_ID = "b30b66ff-c52c-41a3-a0e3-e7fd20394f75";
@@ -18,7 +19,7 @@ async function main() {
     for (const wmb of wmbs) {
       if (wmb.benefitId !== KAISER_BENEFIT_ID || wmb.year !== 2026) continue;
       const result = await executeChargePlugins({
-        trigger: TriggerType.WMB_SAVED,
+        trigger: WMB_SAVED_TRIGGER,
         wmbId: wmb.id,
         workerId,
         employerId: wmb.employerId,

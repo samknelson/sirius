@@ -6,13 +6,10 @@ import { PgTable, TableConfig } from "drizzle-orm/pg-core";
 import { 
   optionsGender,
   optionsWorkerIdType,
-  optionsTrustBenefitType,
-  optionsColor,
   optionsLedgerPaymentType,
   optionsEmployerContactType,
   optionsEmployerType,
   optionsDepartment,
-  optionsTrustProviderType,
   optionsWorkerWs,
   optionsEmploymentStatus,
   optionsEventType,
@@ -48,8 +45,6 @@ export interface OptionsTypeNames {
   "employer-contact-type": true;
   "worker-id-type": true;
   "gender": true;
-  "trust-benefit-type": true;
-  "trust-provider-type": true;
   "worker-ws": true;
   "employment-status": true;
   "event-type": true;
@@ -62,7 +57,6 @@ export interface OptionsTypeNames {
   "worker-ban-type": true;
   "note-type": true;
   "file-type": true;
-  "color": true;
 }
 
 export type OptionsTypeName = keyof OptionsTypeNames & string;
@@ -441,59 +435,6 @@ const optionsMetadata = {
       { name: "name", label: "Name", inputType: "text", required: true, placeholder: "Gender name", showInTable: true, columnHeader: "Name" },
       { name: "code", label: "Code", inputType: "text", required: true, placeholder: "Short code (e.g., M, F)", showInTable: true, columnHeader: "Code" },
       { name: "nota", label: "Not Applicable", inputType: "checkbox", required: false, helperText: "Mark if this represents a non-answer", showInTable: false },
-    ],
-  },
-  "trust-benefit-type": {
-    table: optionsTrustBenefitType,
-    displayName: "Trust Benefit Type",
-    description: "Manage types of trust benefits",
-    singularName: "Trust Benefit Type",
-    pluralName: "Trust Benefit Types",
-    orderByColumn: "sequence" as const,
-    loggingModule: "options.trustBenefitTypes",
-    requiredFields: ["name"],
-    optionalFields: ["siriusId", "description", "sequence", "data"],
-    supportsSequencing: true,
-    fields: [
-      { name: "icon", label: "Icon", inputType: "icon", required: false, placeholder: "Select an icon", showInTable: true, columnHeader: "Icon", columnWidth: "80px", dataField: true },
-      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "Benefit type name", showInTable: true, columnHeader: "Name" },
-      { name: "siriusId", label: "Sirius ID", inputType: "text", required: false, placeholder: "Optional Sirius ID", showInTable: true, columnHeader: "Sirius ID" },
-      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description", showInTable: true, columnHeader: "Description" },
-      { name: "showOnEnrollmentWizards", label: "Show on enrollment wizards", inputType: "checkbox", required: false, default: true, helperText: "When off, benefits of this type are not offered for selection in the enrollment wizards", showInTable: true, columnHeader: "On wizards", dataField: true },
-      { name: "onlyOne", label: "Only one of this type", inputType: "checkbox", required: false, default: false, helperText: "When on, a worker can select at most one benefit of this type in the enrollment wizards", showInTable: true, columnHeader: "One only", dataField: true },
-    ],
-  },
-  "color": {
-    table: optionsColor,
-    displayName: "Benefit Colors",
-    description: "Manage named colors used to tint trust benefit icons",
-    singularName: "Benefit Color",
-    pluralName: "Benefit Colors",
-    orderByColumn: "sequence" as const,
-    loggingModule: "options.colors",
-    requiredFields: ["name", "color"],
-    optionalFields: ["description", "sequence", "data"],
-    supportsSequencing: true,
-    fields: [
-      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "Color name", showInTable: true, columnHeader: "Name" },
-      { name: "color", label: "Color", inputType: "color", required: true, helperText: "Choose a six-digit hex color", showInTable: true, columnHeader: "Color" },
-      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description", showInTable: true, columnHeader: "Description" },
-    ],
-  },
-  "trust-provider-type": {
-    table: optionsTrustProviderType,
-    displayName: "Trust Provider Type",
-    description: "Manage types of trust providers",
-    singularName: "Trust Provider Type",
-    pluralName: "Trust Provider Types",
-    orderByColumn: "name" as const,
-    loggingModule: "options.trustProviderTypes",
-    requiredFields: ["name"],
-    optionalFields: ["description"],
-    supportsSequencing: false,
-    fields: [
-      { name: "name", label: "Name", inputType: "text", required: true, placeholder: "Provider type name", showInTable: true, columnHeader: "Name" },
-      { name: "description", label: "Description", inputType: "textarea", required: false, placeholder: "Optional description", showInTable: true, columnHeader: "Description" },
     ],
   },
   "worker-ws": {

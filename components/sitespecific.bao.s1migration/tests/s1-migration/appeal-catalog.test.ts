@@ -12,7 +12,7 @@ import { PROFILES } from "../../scripts/s1-migration/sync-config";
 import {
   createTrustBenefitEligibilityExemptionRequestSchema,
   trustBenefitEligibilityExemptionSourceSchema,
-} from "../../../../shared/schema/trust/eligibility-exemptions-schema";
+} from "../../../trust.benefits.eligibility.exemptions/shared/schema/trust/eligibility-exemptions-schema";
 import { TRUST_EXEMPTION_SOURCE_S1_APPEAL_ELECTION } from "../../shared/exemption-source";
 
 describe("S1 appeal catalog", () => {
