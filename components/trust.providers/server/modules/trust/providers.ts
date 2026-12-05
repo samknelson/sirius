@@ -11,6 +11,7 @@ export function registerTrustProvidersRoutes(
   requireAccess: any
 ) {
   const trustProvidersComponent = requireComponent("trust.providers");
+  const ledgerComponent = requireComponent("ledger");
 
   // GET /api/trust/providers - Get all trust providers (requires workers.view permission)
   app.get("/api/trust/providers", requireAuth, trustProvidersComponent, requirePermission("staff"), async (req, res) => {
@@ -88,7 +89,14 @@ export function registerTrustProvidersRoutes(
   });
 
   // PATCH /api/trust/provider/:id/ledger-account - Set or clear the provider's linked ledger account
-  app.patch("/api/trust/provider/:id/ledger-account", requireAuth, trustProvidersComponent, requirePermission("staff"), async (req, res) => {
+  app.patch("/api/trust/provider/:id/ledger-account", requireAuth, trustProvidersComponent, requirePermission("staff"), (req, res, next) => {
+    // Clearing only changes provider-owned JSON; it must not need Ledger's
+    // tables. Setting a link must pass the normal Ledger availability gate.
+    if (req.body?.accountId != null) {
+      return ledgerComponent(req, res, next);
+    }
+    next();
+  }, async (req, res) => {
     try {
       const { id } = req.params;
       const parsed = z

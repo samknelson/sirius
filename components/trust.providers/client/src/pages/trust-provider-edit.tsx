@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, getApiErrorMessage } from "@/lib/queryClient";
+import { useAuth } from "@/contexts/AuthContext";
 
 const NO_ACCOUNT = "__none__";
 
@@ -21,6 +22,8 @@ function TrustProviderEditContent() {
   const { id } = useParams<{ id: string }>();
   const { provider } = useTrustProviderLayout();
   const { toast } = useToast();
+  const { hasComponent } = useAuth();
+  const ledgerEnabled = hasComponent("ledger");
   const [, setLocation] = useLocation();
   const [editName, setEditName] = useState(provider?.name || "");
   const linkedAccountId =
@@ -29,16 +32,19 @@ function TrustProviderEditContent() {
     linkedAccountId || NO_ACCOUNT,
   );
 
-  const { data: accounts = [] } = useQuery<AccountOption[]>({
+  const { data: accounts = [], isPending: accountsPending, isError: accountsError } = useQuery<AccountOption[]>({
     queryKey: ["/api/ledger/accounts"],
+    enabled: ledgerEnabled,
   });
 
   const updateMutation = useMutation({
     mutationFn: async (data: { name: string; accountId: string | null }) => {
-      await apiRequest("PATCH", `/api/trust/provider/${id}/ledger-account`, {
-        name: data.name,
-        accountId: data.accountId,
-      });
+      if (data.accountId === (linkedAccountId || null)) {
+        // A name-only edit must not validate or rewrite a retained link.
+        await apiRequest("PATCH", `/api/trust/provider/${id}`, { name: data.name });
+      } else {
+        await apiRequest("PATCH", `/api/trust/provider/${id}/ledger-account`, data);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trust/provider", id] });
@@ -70,7 +76,8 @@ function TrustProviderEditContent() {
 
     updateMutation.mutate({
       name: editName.trim(),
-      accountId: editAccountId === NO_ACCOUNT ? null : editAccountId,
+      accountId: editAccountId === NO_ACCOUNT ? null
+        : ledgerEnabled ? editAccountId : linkedAccountId || null,
     });
   };
 
@@ -109,7 +116,11 @@ function TrustProviderEditContent() {
               </div>
               <div>
                 <label className="text-sm font-medium">Ledger Account</label>
-                <Select value={editAccountId} onValueChange={setEditAccountId}>
+                {ledgerEnabled ? <Select
+                  value={editAccountId}
+                  onValueChange={setEditAccountId}
+                  disabled={accountsPending || accountsError}
+                >
                   <SelectTrigger className="mt-1" data-testid="select-ledger-account">
                     <SelectValue placeholder="Select a ledger account" />
                   </SelectTrigger>
@@ -121,9 +132,35 @@ function TrustProviderEditContent() {
                       </SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+                </Select> : (
+                  <div className="mt-1 space-y-2">
+                    <p className="text-sm text-muted-foreground">
+                      Ledger is not enabled or available. You can still edit the provider name.
+                      {linkedAccountId && editAccountId !== NO_ACCOUNT
+                        ? " The existing account link will be kept unless you clear it."
+                        : linkedAccountId ? " The account link will be cleared when you save." : ""}
+                    </p>
+                    {linkedAccountId && (
+                      <Button
+                        variant="outline"
+                        disabled={updateMutation.isPending}
+                        onClick={() => setEditAccountId(editAccountId === NO_ACCOUNT ? linkedAccountId : NO_ACCOUNT)}
+                        data-testid="button-clear-ledger-account"
+                      >
+                        {editAccountId === NO_ACCOUNT ? "Keep existing link" : "Clear linked account"}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {ledgerEnabled && accountsError && (
+                  <p className="text-sm text-destructive" role="alert">
+                    Ledger accounts could not be loaded. You can still save the provider name without changing its account link.
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground mt-1">
-                  Premium files generated for this provider will post to this account.
+                  {ledgerEnabled
+                    ? "Premium files generated for this provider will post to this account. Select None to clear the link."
+                    : "Linking an account requires Ledger. Clearing a link does not delete the account."}
                 </p>
               </div>
             </div>

@@ -1,0 +1,1 @@
+- [Optional Ledger linking](optional-ledger-linking.md) — require Ledger for setting links, never for provider name edits or explicit clearing.
