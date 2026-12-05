@@ -106,12 +106,12 @@ describe("audited authenticated workflow help", () => {
   });
   it("accounts for the retained core inventory and separate shipped payment ownership", () => {
     // Original audit numbers remain stable when a family moves to its owner.
-    const outsideCore = new Set(["F01", "F02", "F03", "F04", "F05", "F06", "F07", "F10", "F20", "F32", "F33"]);
+    const outsideCore = new Set(["F01", "F02", "F03", "F04", "F05", "F06", "F07", "F10", "F16", "F20", "F32", "F33"]);
     const expected = Array.from({ length: 48 }, (_, i) => `F${String(i + 1).padStart(2, "0")}`)
       .filter(id => !outsideCore.has(id));
     expect(rows.map(row => row.family)).toEqual(expected);
-    expect(new Set(rows.map(row => row.family)).size).toBe(37);
-    expect(rows.filter(row => row.status.startsWith("Source complete"))).toHaveLength(35);
+    expect(new Set(rows.map(row => row.family)).size).toBe(36);
+    expect(rows.filter(row => row.status.startsWith("Source complete"))).toHaveLength(34);
     for (const id of ["F08", "F09"]) expect(byFamily.get(id)?.status).toMatch(/^Separate owner/);
     for (const row of rows) expect(row.browser).toBe("B0");
   });
@@ -127,7 +127,7 @@ describe("audited authenticated workflow help", () => {
     let checked = 0;
     for (const line of audit.split("\n").filter(value => /^\| F\d\d /.test(value))) {
       const family = line.split(" ")[1];
-      if (["F01", "F02", "F08", "F09", "F32", "F33", "F49", "F50"].includes(family)) continue;
+      if (["F01", "F02", "F08", "F09", "F16", "F32", "F33", "F49", "F50"].includes(family)) continue;
       const ids = byFamily.get(family)!.ids;
       const templates = [...line.split("|")[2].split(";")[0].matchAll(/`(\/[^`]+)`/g)].map(match => match[1]);
       for (const path of templates.flatMap(expandBraces).flatMap(concretePaths)) {

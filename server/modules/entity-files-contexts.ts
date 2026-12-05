@@ -1,7 +1,6 @@
 import type { Request } from "express";
 import { storage } from "../storage";
 import { workers, employers, letterTemplates, wizards, ledgerPayments } from "@shared/schema";
-import { bulkMessages } from "@shared/schema/bulk/schema";
 import { ledgerPaymentBatches } from "@shared/schema/ledger/payment-batch/schema";
 import { buildContext, checkAccess } from "../services/access-policy-evaluator";
 import { checkWizardRecordAccess } from "../plugins/wizards/entity-access";
@@ -58,22 +57,6 @@ export function registerEntityFileContexts(): void {
     publishedAsset: true,
     async entityExists(id) { return Boolean(await storage.workers.getWorker(id)); },
     ...staffOnly(),
-  });
-  registerEntityFileContext({
-    id: "bulk_message",
-    table: bulkMessages,
-    label: "Bulk Messages",
-    recordLabel: "Bulk Message",
-    component: "bulk",
-    publishedAsset: true,
-    async entityExists(id) { return Boolean(await storage.bulkMessages.getById(id)); },
-    async checkAccess(_verb, id, req) {
-      const ctx = await buildContext(req);
-      return (await checkAccess("bulk.edit", ctx.user, id)).granted;
-    },
-    async checkPolicyAccess(_verb, id, ctx) {
-      return ctx.checkPolicy("bulk.edit", id);
-    },
   });
   registerEntityFileContext({
     id: "wizard",

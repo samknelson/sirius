@@ -194,7 +194,6 @@ import "./plugins/btuMemberStatusScan";
 import "./plugins/ledgerChargeCron";
 import "./plugins/onlinePaymentRecovery";
 import "./plugins/dispatchJobPoll";
-import "./plugins/bulkDeliver";
 import "./plugins/denormBackfill";
 import "./plugins/denormStale";
 import "./plugins/ebsPump";

@@ -1,0 +1,1 @@
+{"status":"ready","message":"Initialization finished; the application is serving requests.","blockedOn":"none","driftCheck":"passed","bootId":"6263ad8e-7b82-43fe-a9e2-e82bac7c9263","startedAt":"2026-12-05T13:45:30.056Z","serviceRoles":["api-user"],"path":"/api/boot-status","details":"withheld"}

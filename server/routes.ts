@@ -79,7 +79,6 @@ import { registerBootstrapRoutes } from "./modules/system/bootstrap";
 import { registerBargainingUnitsRoutes } from "./modules/bargaining-units";
 import { registerBusinessCalendarRoutes } from "./modules/business-calendars";
 import { registerHelpRoutes } from "./modules/helps";
-import { registerBulkMessageRoutes } from "./modules/bulk/messages";
 import { registerEmployerComplianceRoutes } from "./modules/employer-compliance";
 import { registerWorkerCommsComplianceRoutes } from "./modules/worker-comms-compliance";
 import { registerEmployerRoutes, registerEmployerLookupRoutes, registerEmployerCountsRoute } from "./modules/employers/employers";
@@ -474,9 +473,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerBusinessCalendarRoutes(app, requireAuth, requireAccess, storage);
   registerHelpRoutes(app, requireAuth, requireAccess, storage);
 
-
-  // Register bulk message routes
-  registerBulkMessageRoutes(app, requireAuth, requireAccess, storage);
 
   // Register employer compliance dashboard routes
   registerEmployerComplianceRoutes(app, requireAuth);

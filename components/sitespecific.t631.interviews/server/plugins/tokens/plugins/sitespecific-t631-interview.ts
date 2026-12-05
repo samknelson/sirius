@@ -1,6 +1,6 @@
 import { workers, dispatchJobs } from "@shared/schema";
 import { sitespecificT631JobInterviews } from "../../../../shared/schema/sitespecific/t631/interviews-schema";
-import { WORKER_EXTRA_FIELDS } from "../../../../../../server/storage/bulk/tokens";
+import { WORKER_EXTRA_FIELDS } from "../../../../../../server/storage/token-entities";
 import { WORKER_DEFAULT_LEAF } from "../../../../../../server/plugins/tokens/plugins/worker";
 import { registerTokenPlugin } from "../../../../../../server/plugins/tokens/registry";
 import { memo, tokenEntityOf, type TokenEntity } from "../../../../../../server/plugins/tokens/types";
@@ -107,7 +107,7 @@ registerTokenPlugin({
     const workerId = e?.row.workerId;
     if (typeof workerId !== "string") return null;
     const row = await memo(ctx, `worker-row-by-id:${workerId}`, async () => {
-      return (await ctx.storage.bulkTokens.getWorkerRowById(workerId)) ?? null;
+      return (await ctx.storage.tokenEntities.getWorkerRowById(workerId)) ?? null;
     });
     if (!row) return null;
     const out: TokenEntity = { kind: "worker", row, table: workers };

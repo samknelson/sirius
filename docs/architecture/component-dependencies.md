@@ -1,5 +1,12 @@
 # Component dependencies
 
+Bulk Messaging (`components/bulk/`) has no hard optional-component
+prerequisites. Worker/contact lists and the two compliance report hosts are
+soft consumers through browser contributions and scoped hooks, not reverse
+dependents. Their reporting/selection authority remains available without
+Bulk Messaging. Ledger remains the report/token prerequisite, not a
+prerequisite for ordinary bulk authoring.
+
 **Audience:** component developers and upgrade operators. **Update when:**
 dependency declaration, discovery, prerequisite reporting or enforcement changes.
 Declaration rules are maintained; inventories/verification reflect their stated

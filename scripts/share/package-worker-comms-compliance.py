@@ -18,8 +18,8 @@ FILES = [
     "server/storage/database.ts", "server/routes.ts",
     "server/plugins/dashboard/plugins/worker-comms-compliance.ts",
     "server/plugins/dashboard/index.ts", "server/plugins/menu/plugins/default.ts",
-    "server/modules/bulk/messages.ts", "client/src/App.tsx",
-    "client/src/components/bulk/list-bulk-action.tsx",
+    "components/bulk/server/modules/bulk/messages.ts", "client/src/App.tsx",
+    "components/bulk/client/src/components/bulk/list-bulk-action.tsx",
     "client/src/components/workers/comms-definition-editor.tsx",
     "client/src/pages/worker-comms-compliance.tsx",
     "client/src/plugins/dashboard/worker-comms-compliance/WorkerCommsCompliance.tsx",
@@ -30,7 +30,7 @@ FILES = [
     "tests/comm/worker-comms-benefit-history-db.test.ts",
 ]
 REFERENCES = [
-    "client/src/components/bulk/existing-message-chooser-content.tsx",
+    "components/bulk/client/src/components/bulk/existing-message-chooser-content.tsx",
     "server/storage/worker-search-conditions.ts", "shared/commStatus.ts",
     "shared/utils/date.ts",
 ]

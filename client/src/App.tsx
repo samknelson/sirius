@@ -336,15 +336,6 @@ const BtuCardcheckScrapeImportPage = lazy(() => import("@/pages/sitespecific/btu
 const BtuBuildingRepImportPage = lazy(() => import("@/pages/sitespecific/btu/building-rep-import"));
 const WorkerPoliticalProfile = lazy(() => import("@/pages/worker-political-profile"));
 const PoliticalProfilesReport = lazy(() => import("@/pages/political-profiles-report"));
-const BulkMessagesPage = lazy(() => import("@/pages/bulk-messages"));
-const BulkMessageDetailsPage = lazy(() => import("@/pages/bulk-message-details"));
-const BulkMessageEditPage = lazy(() => import("@/pages/bulk-message-edit"));
-const BulkMessageMessagePage = lazy(() => import("@/pages/bulk-message-message"));
-const BulkMessageLogsPage = lazy(() => import("@/pages/bulk-message-logs"));
-const BulkMessageRecipientsListPage = lazy(() => import("@/pages/bulk-message-recipients-list"));
-const BulkMessageRecipientsAddPage = lazy(() => import("@/pages/bulk-message-recipients-add"));
-const BulkMessageDeliverPage = lazy(() => import("@/pages/bulk-message-deliver"));
-const BulkMessageTestPage = lazy(() => import("@/pages/bulk-message-test"));
 
 // Loading fallback component
 function PageLoader() {
@@ -1723,78 +1714,6 @@ function Router() {
         <ProtectedRoute permission="staff" component="cardcheck">
           <AuthenticatedLayout>
             <CardcheckDefinitionViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/list">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessagesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/edit">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/message">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageMessagePage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/recipients/list">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageRecipientsListPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/recipients/add">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageRecipientsAddPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/deliver">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageDeliverPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/test">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageTestPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/logs">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageLogsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageDetailsPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

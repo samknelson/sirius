@@ -106,13 +106,7 @@ import { type PolicyStorage, createPolicyStorage, policyLoggingConfig } from "./
 import { type BargainingUnitStorage, createBargainingUnitStorage, bargainingUnitLoggingConfig } from "./bargaining-units";
 import { type BusinessCalendarStorage, createBusinessCalendarStorage } from "./business-calendars";
 import { type HelpStorage, createHelpStorage } from "./helps";
-import { type BulkMessageStorage, createBulkMessageStorage, bulkMessageLoggingConfig } from "./bulk/messages";
-import { type BulkMessagesEmailStorage, createBulkMessagesEmailStorage, bulkMessagesEmailLoggingConfig } from "./bulk/messages/email";
-import { type BulkMessagesSmsStorage, createBulkMessagesSmsStorage, bulkMessagesSmsLoggingConfig } from "./bulk/messages/sms";
-import { type BulkMessagesPostalStorage, createBulkMessagesPostalStorage, bulkMessagesPostalLoggingConfig } from "./bulk/messages/postal";
-import { type BulkMessagesInappStorage, createBulkMessagesInappStorage, bulkMessagesInappLoggingConfig } from "./bulk/messages/inapp";
-import { type BulkParticipantStorage, createBulkParticipantStorage, bulkParticipantLoggingConfig } from "./bulk/participants";
-import { type BulkTokensStorage, createBulkTokensStorage } from "./bulk/tokens";
+import { type TokenEntitiesStorage, createTokenEntitiesStorage } from "./token-entities";
 import { type EmployerPolicyHistoryStorage, createEmployerPolicyHistoryStorage, employerPolicyHistoryLoggingConfig } from "./employers/policy-history";
 import { notifyWorkerEvidenceChanged } from "./workers/evidence-changed";
 import { type CardcheckDefinitionStorage, createCardcheckDefinitionStorage, cardcheckDefinitionLoggingConfig } from "./cardcheck-definitions";
@@ -237,13 +231,7 @@ export interface IStorage extends ComponentStorage {
   contracts: ContractStorage;
   businessCalendars: BusinessCalendarStorage;
   helps: HelpStorage;
-  bulkMessages: BulkMessageStorage;
-  bulkMessagesEmail: BulkMessagesEmailStorage;
-  bulkMessagesSms: BulkMessagesSmsStorage;
-  bulkMessagesPostal: BulkMessagesPostalStorage;
-  bulkMessagesInapp: BulkMessagesInappStorage;
-  bulkParticipants: BulkParticipantStorage;
-  bulkTokens: BulkTokensStorage;
+  tokenEntities: TokenEntitiesStorage;
   facilities: FacilityStorage;
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
@@ -326,13 +314,7 @@ export class DatabaseStorage implements IStorage {
   contracts: ContractStorage;
   businessCalendars: BusinessCalendarStorage;
   helps: HelpStorage;
-  bulkMessages: BulkMessageStorage;
-  bulkMessagesEmail: BulkMessagesEmailStorage;
-  bulkMessagesSms: BulkMessagesSmsStorage;
-  bulkMessagesPostal: BulkMessagesPostalStorage;
-  bulkMessagesInapp: BulkMessagesInappStorage;
-  bulkParticipants: BulkParticipantStorage;
-  bulkTokens: BulkTokensStorage;
+  tokenEntities: TokenEntitiesStorage;
   facilities: FacilityStorage;
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
@@ -530,31 +512,7 @@ export class DatabaseStorage implements IStorage {
       letterTemplateLoggingConfig,
     );
     this.helps = createHelpStorage();
-    this.bulkMessages = withStorageLogging(
-      createBulkMessageStorage(),
-      bulkMessageLoggingConfig
-    );
-    this.bulkMessagesEmail = withStorageLogging(
-      createBulkMessagesEmailStorage(),
-      bulkMessagesEmailLoggingConfig
-    );
-    this.bulkMessagesSms = withStorageLogging(
-      createBulkMessagesSmsStorage(),
-      bulkMessagesSmsLoggingConfig
-    );
-    this.bulkMessagesPostal = withStorageLogging(
-      createBulkMessagesPostalStorage(),
-      bulkMessagesPostalLoggingConfig
-    );
-    this.bulkMessagesInapp = withStorageLogging(
-      createBulkMessagesInappStorage(),
-      bulkMessagesInappLoggingConfig
-    );
-    this.bulkParticipants = withStorageLogging(
-      createBulkParticipantStorage(),
-      bulkParticipantLoggingConfig
-    );
-    this.bulkTokens = createBulkTokensStorage();
+    this.tokenEntities = createTokenEntitiesStorage();
     this.facilities = withStorageLogging(createFacilityStorage(this.contacts), facilityLoggingConfig);
     this.contactLinks = createContactLinkStorage();
     this.commTags = withStorageLogging(

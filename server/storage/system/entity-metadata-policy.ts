@@ -12,6 +12,7 @@ import { componentExcludedMetadataTables } from "../../generated/component-metad
 /** Process-owned tables that must not receive record-history metadata. */
 export const EXCLUDED_METADATA_TABLES = [
   "auth_identities",
+  // Historical process-family identity: retained tables never become records.
   "bulk_participants",
   "comm",
   "comm_tags",

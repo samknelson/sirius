@@ -52,7 +52,6 @@ import './employer/dispatch/manage';
 import './dispatch/manage';
 import './dispatch/job-employer-contacts';
 
-import './bulk/edit';
 
 import './facility/view';
 import './facility/edit';

@@ -87,7 +87,7 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
       icon: "Users",
       testId: "nav-workers",
       gate: {
-        anyOf: [{ policy: "worker.list" }, { policy: "bulk.edit" }, { policy: "staff" }],
+        anyOf: [{ policy: "worker.list" }, { policy: "staff" }],
       },
       children: [
         {
@@ -299,15 +299,6 @@ function buildCoreDefaultMenuTree(): MenuItemDef[] {
       active: { type: "prefix", value: "/events" },
       testId: "nav-events",
       gate: { allOf: [{ component: "event" }, { permission: "admin" }] },
-    },
-    {
-      id: "bulk-messages",
-      label: "Bulk Messages",
-      icon: "Megaphone",
-      href: "/bulk/list",
-      active: { type: "prefix", value: "/bulk" },
-      testId: "nav-bulk-messages",
-      gate: { policy: "bulk.edit" },
     },
     {
       id: "ledger-accounts",

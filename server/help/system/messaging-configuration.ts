@@ -26,28 +26,6 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>Accepted, sent, delivered, and read are different evidence. If status is uncertain, investigate the existing record instead of assuming a failed browser request means no message was sent.</p>`,
   },
   {
-    id: "system:bulk-message-preparation",
-    paths: ["/bulk/list", "/bulk/%", "/bulk/%/edit", "/bulk/%/message", "/bulk/%/recipients/list", "/bulk/%/recipients/add", "/bulk/%/logs"],
-    summary: "Prepare reusable bulk content and an explicit recipient list, then inspect tokens and channel eligibility before queuing actual delivery.",
-    details: `
-      <h3>Purpose</h3><p>Maintain the bulk message, selected recipients, and content for each offered medium.</p>
-      <h3>Before you start</h3><p>Bulk access requires its component and the bulk-edit access policy; ordinary staff access alone is not sufficient. Recipient addition and delivery have their own validation.</p>
-      <h3>How to use this page</h3><ol><li>Open the intended message and check its description and state.</li><li>Add and review recipients and their media. The saved participant list is not every future result of the original search.</li><li>Save each medium's required fields in Message; use Studio for tokenized content.</li><li>Check token coverage and defaults for recipients with missing data.</li><li>Review recipient status and Logs before delivery. Protect recipient exports as personal information.</li></ol>
-      <h3>Results and status meanings</h3><p>Saving content or adding a recipient does not send. A participant can be processed with a linked communication or fail before one is created. Inspect the communication's own delivery status when present.</p>
-      <h3>Limitations and common problems</h3><p>Duplicate participants for the same media may be skipped or refused. Missing token data can use defaults, which may still produce misleading text; review the warning before queuing. Contact, consent, and provider restrictions can prevent delivery even when someone is in the recipient list.</p>`,
-  },
-  {
-    id: "system:bulk-message-delivery",
-    paths: ["/bulk/%/deliver", "/bulk/%/test"],
-    summary: "Check real test destinations and recipient readiness before delivery, then follow participant and communication outcomes rather than the message label alone.",
-    details: `
-      <h3>Purpose</h3><p>Use Test for a selected contact and Deliver to manage the saved message's delivery queue.</p>
-      <h3>Before you start</h3><p>Bulk-edit access is required. A test actually sends to the selected contact and can incur charges. Check Test Medium and destination before selecting <strong>Send Test</strong>.</p>
-      <h3>How to use this page</h3><ol><li>Review saved content and token coverage.</li><li>If testing, deliberately select an authorized test contact and inspect the resulting communication.</li><li>Before actual delivery, check the full recipient list and missing-token warning.</li><li>Set a future Send Date if needed and select <strong>Queue for Delivery</strong>.</li><li>Monitor Delivery Progress and individual recipient failures.</li></ol>
-      <h3>Results and status meanings</h3><p>Queued work waits for delivery processing. <strong>Mark Sent</strong> changes the message label; it is not evidence that each recipient received it. <strong>Cancel</strong> removes queued intent, not messages already sent. <strong>Reset to Draft</strong> does not undo delivery or automatically erase processed participant evidence.</p>
-      <h3>Limitations and common problems</h3><p>Do not assume resetting and requeuing safely resends every recipient. Already processed participants are guarded against duplicate processing. Investigate failed and linked communication records before choosing a retry action.</p>`,
-  },
-  {
     id: "system:letter-template-studio",
     paths: ["/admin/letter-templates", "/admin/letter-templates/%"],
     summary: "Maintain reusable message templates for the correct medium and token context, previewing records before applying content to a sending workflow.",

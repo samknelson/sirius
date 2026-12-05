@@ -4,7 +4,7 @@ import {
   bargainingUnits,
   optionsWorkerWs,
 } from "@shared/schema";
-import { WORKER_EXTRA_FIELDS } from "../../../storage/bulk/tokens";
+import { WORKER_EXTRA_FIELDS } from "../../../storage/token-entities";
 import { CARDCHECK_TOKEN_FIELDS, cardcheckTokenRow } from "@shared/cardcheck-notification";
 import { registerTokenPlugin } from "../registry";
 import { memo, tokenEntityOf, type TokenEntity, type TokenEvalContext } from "../types";
@@ -14,7 +14,7 @@ export async function loadWorkerEntity(
   contactId: string,
 ): Promise<TokenEntity | null> {
   const row = await memo(ctx, `worker-row:${contactId}`, async () => {
-    return (await ctx.storage.bulkTokens.getWorkerRowByContactId(contactId)) ?? null;
+    return (await ctx.storage.tokenEntities.getWorkerRowByContactId(contactId)) ?? null;
   });
   if (!row) return null;
   return { kind: "worker", row, table: workers };
@@ -146,7 +146,7 @@ registerTokenPlugin({
     previewEntity: {
       gate: { scope: "record", policy: "worker.view" },
       async load(storage, id) {
-        const row = await storage.bulkTokens.getWorkerRowById(id);
+        const row = await storage.tokenEntities.getWorkerRowById(id);
         if (!row) return null;
         return {
           entity: { kind: "worker", row, table: workers },
@@ -226,7 +226,7 @@ registerTokenPlugin({
     const buId = w?.row.bargainingUnitId;
     if (typeof buId !== "string") return null;
     const row = await memo(ctx, `bu-row:${buId}`, async () => {
-      return (await ctx.storage.bulkTokens.getBargainingUnitRow(buId)) ?? null;
+      return (await ctx.storage.tokenEntities.getBargainingUnitRow(buId)) ?? null;
     });
     if (!row) return null;
     const out: TokenEntity = { kind: "bargaining_unit", row, table: bargainingUnits };
@@ -252,7 +252,7 @@ registerTokenPlugin({
     const wsId = w?.row.wsId;
     if (typeof wsId !== "string") return null;
     const row = await memo(ctx, `ws-row:${wsId}`, async () => {
-      return (await ctx.storage.bulkTokens.getWorkStatusRow(wsId)) ?? null;
+      return (await ctx.storage.tokenEntities.getWorkStatusRow(wsId)) ?? null;
     });
     if (!row) return null;
     const out: TokenEntity = { kind: "work_status", row, table: optionsWorkerWs };
@@ -282,7 +282,7 @@ registerTokenPlugin({
     if (!Array.isArray(msIds) || msIds.length === 0) return null;
     const ids = msIds.filter((v): v is string => typeof v === "string");
     const names = await memo(ctx, `ms-names:${[...ids].sort().join(",")}`, () =>
-      ctx.storage.bulkTokens.getMemberStatusNames(ids),
+      ctx.storage.tokenEntities.getMemberStatusNames(ids),
     );
     if (names.length === 0) return null;
     const out: TokenEntity = {
@@ -346,7 +346,7 @@ registerTokenPlugin({
     const workerId = w?.row.id;
     if (typeof workerId !== "string") return null;
     const cc = await memo(ctx, `cardcheck:${workerId}`, async () => {
-      return (await ctx.storage.bulkTokens.getLatestCardcheckForWorker(workerId)) ?? null;
+      return (await ctx.storage.tokenEntities.getLatestCardcheckForWorker(workerId)) ?? null;
     });
     if (!cc) return null;
     const out: TokenEntity = {

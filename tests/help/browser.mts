@@ -22,7 +22,6 @@ const cases = [
 const imageCases = [
   ["/config/entity-files", "system:entity-files-configuration"],
   ["/admin/letter-templates/fixture", "system:studio-public-images"],
-  ["/bulk/fixture/message", "system:studio-public-images"],
   ["/workers/fixture/comm/send-email", "system:studio-public-images"],
   ["/config/email", "system:studio-public-images"],
 ] as const;

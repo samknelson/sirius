@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
-import { ListBulkAction } from "@/components/bulk/list-bulk-action";
+import { ComponentSlot } from "@/lib/component-contributions";
+import type { ContactListMessageActionProps } from "@/lib/contact-list-message-slot";
 import { apiRequest, serializeQueryKey, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ComponentConfig } from "@shared/components";
@@ -390,15 +391,13 @@ export default function Workers() {
             <span className="text-sm text-muted-foreground" data-testid="text-worker-count">
               {total.toLocaleString()} Workers
             </span>
-            <ListBulkAction
-              selectedContactIds={filterError ? [] : Array.from(selectedIds)}
-              totalMatching={total}
-              visibleSelectedCount={visibleSelectedCount}
-              onSelectAllMatching={handleSelectAllMatching}
-              isSelectingAllMatching={isSelectingAll}
-              sourceLabel="Workers"
-              testIdPrefix="workers-bulk-action"
-            />
+            <ComponentSlot name="contact-list.message-action" props={{
+              selectedContactIds: filterError ? [] : Array.from(selectedIds),
+              totalMatching: total, visibleSelectedCount,
+              onSelectAllMatching: handleSelectAllMatching,
+              isSelectingAllMatching: isSelectingAll, sourceLabel: "Workers",
+              testIdPrefix: "workers-bulk-action",
+            } satisfies ContactListMessageActionProps} />
           </div>
         }
       />

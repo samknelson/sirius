@@ -15,8 +15,10 @@ vi.mock("wouter", () => ({
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ hasComponent: () => false }) }));
 vi.mock("@/components/layout/PageHeader", () => ({ PageHeader: ({ title, actions }: any) => <header><h1>{title}</h1>{actions}</header> }));
-vi.mock("@/components/bulk/list-bulk-action", () => ({
-  ListBulkAction: ({ reportSelection }: any) => <div data-testid="bulk-handoff">{JSON.stringify(reportSelection)}</div>,
+vi.mock("@/lib/component-contributions", () => ({
+  ComponentSlot: ({ name, props }: any) => name === "contact-list.message-action"
+    ? <div data-testid="bulk-handoff">{JSON.stringify(props.reportSelection)}</div> : null,
+  useWorkerFilterNormalizer: () => () => ({}),
 }));
 vi.mock("@/plugins/dashboard/useDashboardContent", () => ({
   useDashboardContent: () => ({ ...state.dashboard, refetch: vi.fn(), isFetching: false }),

@@ -95,7 +95,7 @@ registerTokenPlugin({
     previewEntity: {
       gate: { scope: "record", policy: "employer.view" },
       async load(storage, id) {
-        const row = await storage.bulkTokens.getEmployerRow(id);
+        const row = await storage.tokenEntities.getEmployerRow(id);
         if (!row) return null;
         return {
           entity: { kind: "employer", row, table: employers },
@@ -122,11 +122,11 @@ registerTokenPlugin({
           : undefined) ||
         null;
       if (employerId) {
-        const emp = await ctx.storage.bulkTokens.getEmployerRow(employerId);
+        const emp = await ctx.storage.tokenEntities.getEmployerRow(employerId);
         if (emp) return emp;
       }
       const linked =
-        await ctx.storage.bulkTokens.getFirstEmployerLinkRowForContact(contactId);
+        await ctx.storage.tokenEntities.getFirstEmployerLinkRowForContact(contactId);
       return linked ?? null;
     });
     if (!row) return null;
@@ -156,7 +156,7 @@ registerTokenPlugin({
       null;
     if (typeof employerId !== "string") return null;
     const row = await memo(ctx, `employer-row-by-id:${employerId}`, async () => {
-      return (await ctx.storage.bulkTokens.getEmployerRow(employerId)) ?? null;
+      return (await ctx.storage.tokenEntities.getEmployerRow(employerId)) ?? null;
     });
     if (!row) return null;
     const out: TokenEntity = { kind: "employer", row, table: employers };

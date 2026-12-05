@@ -29,3 +29,14 @@ default and fail startup after the schema checks have already passed.
 bootstrap only for the newly created private cluster. Authenticated requests
 must still supply the configured same-origin provenance; never weaken the
 application's authentication or request guards for a smoke check.
+
+Run a disposable PostgreSQL server as a tracked, foreground background task,
+not merely a daemon launched by `pg_ctl` inside a short-lived shell call.
+
+**Why:** A shell call can report successful startup, then lose its detached
+children when that call ends. The next application check misleadingly fails
+with connection refusal even though initialization and database creation passed.
+
+**How to apply:** Keep the private cluster under ignored workspace scratch,
+track the server process for the whole verification batch, explicitly disable
+TLS for a plain local cluster, and stop it after all fixture clients finish.

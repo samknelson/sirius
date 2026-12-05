@@ -1,0 +1,354 @@
+server/routes.ts:458:  // per token-templated notifier); the fixed surfaces — bulk messaging
+shared/token-contexts.ts:9: * fixed set of ROOTS: bulk messaging writes about the send it is going
+shared/token-contexts.ts:54:   * surface itself (`bulk.edit` for a bulk message, `staff` for a
+shared/legacy-component-ownership.ts:8:  bulk: ["bulk_messages", "bulk_messages_email", "bulk_messages_sms", "bulk_messages_postal", "bulk_messages_inapp", "bulk_participants"],
+shared/worker-comms-compliance.ts:73:  canBulk: boolean;
+server/auth/local-seed.ts:280:    await storage.users.assignPermissionsToRoleBulk(target.id, permissionKeys);
+server/help/system/worker-comms-compliance.ts:18:    <!-- bulk-handoff -->
+server/help/system/message-defaults.ts:10:    <p><strong>Email Letterhead</strong> adds fixed formatted content before every app-sent email body; <strong>Email Footer</strong> adds content once after it. This includes individual, bulk, automated, plain-text-only system messages, and offline records. Either block can be used independently.</p>
+server/help/system/message-defaults.ts:42:    <p>Changes apply to subsequent individual, bulk, automated, and offline app-composed letters, including queued work when it is delivered. Delivery previews use the same PDF layout as sending. Preview guides are not printed. Saved templates and editable bodies do not acquire branding; history retains the effective content and layout settings actually used.</p>
+server/help/system/message-defaults.ts:65:    <p>The settings in effect when delivery runs apply to individual, bulk, automated, queued, and offline-record paths. Saving or previewing a template does not freeze site-wide settings. Communication history keeps the content and layout settings used for that communication.</p>
+server/help/system/finance-uploads.ts:63:      <h3>Before you start</h3><p>Staff access and Ledger are required. Bulk-message actions additionally depend on their own access and component checks.</p>
+server/help/system/finance-uploads.ts:64:      <h3>How to use this page</h3><ol><li>Choose Year, Anchor Month, Upload Type, and Ledger Accounts.</li><li>Use Search, Company, Status, and Balance filters to narrow the view.</li><li>Review individual month cells and balances before selecting employers.</li><li>Before exporting or preparing bulk follow-up, check the selected recipients and protect the downloaded financial information.</li></ol>
+server/help/system/administration.ts:42:      <h3>Before you start</h3><p>Administrator access and an available configured filesystem are required. Each area's component and Configured switch determine availability. Letter Templates, Bulk Messages, and Workers Public Files require public storage and a recipient-reachable HTTPS PUBLIC_URL. Ordinary Workers attachments remain separate; do not make their private filesystem public.</p>
+server/help/system/administration.ts:44:      <h3>Results and status meanings</h3><p>Disabling an area can hide its tab and refuse its routes. Existing migrated attachments may remain readable even when new-upload prerequisites are missing. Studio offers upload only for an existing letter template, bulk draft, or explicitly targeted worker. Notifier settings, employer/provider compose, and message defaults use image URLs instead. Uploading publishes the image immediately and permanently: canceling edits, removing an image from HTML, deleting its owner, and orphan cleanup do not revoke its URL. Never upload confidential documents to these public areas.</p>
+shared/delivery-fields.ts:153: * Bulk messaging, the event notifier's admin templates and the one-off
+shared/delivery-fields.ts:166: * required. That is how the bulk postal editor keeps offering only a
+server/config/env-registry.ts:338:/** Bulk form of {@link registerEnvironmentVariable}. */
+server/storage/database.ts:70:  withAuditedPluginConfigBulkOperations,
+server/storage/database.ts:394:    this.pluginConfigs = withAuditedPluginConfigBulkOperations(
+server/help/system/organization-records.ts:126:      <h3>Limitations and common problems</h3><p>A contact is not automatically a sign-in user. Do not link a similarly named user without checking identity. A partial bulk-link result requires inspecting failed organizations, not assuming all were added.</p>`,
+server/storage/worker-comms-compliance.ts:68:    async options(): Promise<Omit<WorkerCommsOptions, "canManage" | "canBulk">> {
+server/storage/wizards.ts:378: * about `wizard_report_data`: its rows are bulk output of a run, written one
+server/plugins/wizards/types.ts:76:   * Bulk row output must NOT go here — write it to `wizard_report_data`
+server/storage/workers.ts:237:   * Bulk variant of `getWorkerBySSN`: resolve many SSNs in ONE query.
+server/storage/unified-options.ts:24:  bulkMediumEnum,
+server/storage/unified-options.ts:677:        enumOptions: (bulkMediumEnum.enumValues as readonly string[]).map((v) => ({
+server/storage/unified-options.ts:908:  // the List tab or in bulk by the JSON importer — lands in the admin log
+shared/notification-headers.ts:4: * request. Used by bulk-update flows so a mass change doesn't flood recipients.
+server/storage/ledger.ts:181:   * Bulk-insert ledger entries in a single statement. Uses
+server/storage/ledger.ts:184:   * `ChargeTransactionCollector` flush after a bulk-upload processing loop.
+server/storage/ledger.ts:186:  bulkCreate(entries: InsertLedger[]): Promise<Ledger[]>;
+server/storage/ledger.ts:1031:    // One emit per distinct (eaId, statement month, operation) — a bulk
+server/storage/ledger.ts:1863:    async bulkCreate(entries: InsertLedger[]): Promise<Ledger[]> {
+server/storage/ledger.ts:2057:      // bounded bulk query per chunk rather than degrading to one query per
+server/storage/contacts.ts:498:        // bulk statement that swept every row of this contact is not a change
+server/plugins/wizards/plugins/report-steps.ts:8: * through `storage.*`), persists the bulk rows to `wizard_report_data`,
+server/plugins/wizards/plugins/report-steps.ts:64:      // Bulk rows go to wizard_report_data via storage — never wizard.data.
+server/plugins/tokens/types.ts:94:   * Omit it when the records are unrelated to each other (a bulk
+server/plugins/tokens/types.ts:324:   * graph and catalog (bulk messaging has no notifier records, so
+server/storage/worker-hours.ts:61:   * (i.e. a bulk upload that never touches the home flag) — saves 2 DB round-
+server/storage/worker-hours.ts:68:   * fallback when the bulk pre-fetch cache is unavailable — avoids loading
+server/storage/worker-hours.ts:73:   * Bulk read for all workers in a given (employer, year, month): returns a
+server/storage/worker-hours.ts:666:      // that `home` is not being changed by this upsert (bulk uploads that
+server/plugins/tokens/tree.ts:155: * name does not exist for its authors: a bulk message is a list of
+server/plugins/tokens/tree.ts:221: * the flat bulk-messaging list, but an author who has already navigated
+server/storage/entity-notes.ts:50:   * bulk anti-join, which cannot be expressed record by record.
+server/storage/system/entity-metadata-policy.ts:16:  "bulk_participants",
+client/src/components/template-studio/TemplateStudio.tsx:133:   * siblings. Absent when a container's records are unrelated (a bulk
+client/src/components/template-studio/TemplateStudio.tsx:172: * about (a bulk message knows its own recipients), and every record
+client/src/components/template-studio/TemplateStudio.tsx:616:  // a bulk message's employers.
+server/plugins/tokens/preview-entities.ts:219: * The candidates are always a container's own (a bulk message's
+server/storage/system/entity-metadata-order.ts:72: * saw, per record. A bulk statement that swept many rows at once has no
+server/plugins/tokens/evaluate.ts:65: * list binding rather than decorative: a bulk message is a list of
+client/src/components/template-studio/useTokenContext.ts:10: * Every Template Studio launch names a token CONTEXT — bulk messaging,
+server/storage/users.ts:92:  assignPermissionsToRoleBulk(roleId: string, permissionKeys: string[]): Promise<RolePermission[]>;
+server/storage/users.ts:635:    async assignPermissionsToRoleBulk(roleId: string, permissionKeys: string[]): Promise<RolePermission[]> {
+server/plugins/tokens/context-roots.ts:23: *     bulk messaging — which has no notifier records — still treats
+server/storage/entity-files.ts:80:   * this bulk anti-join, which cannot be expressed record by record.
+server/storage/system/plugin-configs.ts:164:  // --- Bulk write (transactional) ---------------------------------------
+server/storage/system/plugin-configs.ts:169:   * the bulk-create route to fan one plugin+settings across many
+server/storage/system/plugin-configs.ts:172:  bulkCreateWithSubsidiary(
+server/storage/system/plugin-configs.ts:183:   * bulk apply-settings route to push one settings change across a
+server/storage/system/plugin-configs.ts:186:  bulkUpdate(
+server/storage/system/plugin-configs.ts:453:    // --- Bulk write (transactional) -------------------------------------
+server/storage/system/plugin-configs.ts:454:    async bulkCreateWithSubsidiary(
+server/storage/system/plugin-configs.ts:479:    async bulkUpdate(
+server/storage/system/plugin-configs.ts:588: * Replace raw bulk loops with transactional calls through the already-wrapped
+server/storage/system/plugin-configs.ts:592:export function withAuditedPluginConfigBulkOperations(
+server/storage/system/plugin-configs.ts:597:    async bulkCreateWithSubsidiary(type, rows) {
+server/storage/system/plugin-configs.ts:611:    async bulkUpdate(updates) {
+server/storage/comm.ts:468:   * so a bulk pre-check and a single send agree on the same row.
+server/plugins/tokens/plugins/worker.ts:181: * `{{bulk_participant.contact.worker}}` resolve.
+server/storage/middleware/logging.ts:64: *   The default for the bulk family, whose log entry summarizes a batch rather
+server/storage/middleware/logging.ts:263:   * For bulk operations whose synthetic log entity has no provenance row,
+server/storage/middleware/logging.ts:505:  // Bulk patterns (createMany, updateMany, deleteMany, bulkCreate, bulkUpdate,
+server/storage/middleware/logging.ts:506:  // bulkDelete) work on arrays, not a single row id. They get bulk-friendly
+server/storage/middleware/logging.ts:510:  const isBulkCreate = /^(bulkCreate|createMany)/i.test(key);
+server/storage/middleware/logging.ts:511:  const isBulkUpdate = /^(bulkUpdate|updateMany)/i.test(key);
+server/storage/middleware/logging.ts:512:  const isBulkDelete = /^(bulkDelete|deleteMany)/i.test(key);
+server/storage/middleware/logging.ts:513:  const isBulk = isBulkCreate || isBulkUpdate || isBulkDelete;
+server/storage/middleware/logging.ts:516:  const isCreate = !isBulk && lower.startsWith('create');
+server/storage/middleware/logging.ts:517:  const isUpdate = !isBulk && lower.startsWith('update');
+server/storage/middleware/logging.ts:518:  const isDelete = !isBulk && lower.startsWith('delete');
+server/storage/middleware/logging.ts:524:  const isConventional = isSingle || isBulk;
+server/storage/middleware/logging.ts:601:  } else if (isBulk) {
+server/storage/middleware/logging.ts:603:      const items = isBulkCreate ? result : args[0];
+server/storage/middleware/logging.ts:607:    if (!isBulkDelete) {
+server/storage/middleware/logging.ts:617:  // matches the legacy `result?.<field>` convention exactly — bulk creates
+server/storage/middleware/logging.ts:689: * The S1 migration loaders call setStorageLogSampling() so bulk historical
+server/storage/middleware/logging.ts:798: * like CRUD (create / delete) and the bulk family, whose single log entry
+server/storage/middleware/logging.ts:800: * file provenance under. A bulk path maintains no per-record metadata; that
+server/storage/middleware/logging.ts:816:  if (/^(bulkCreate|createMany|bulkUpdate|updateMany|bulkDelete|deleteMany)/i.test(methodKey)) {
+server/storage/member-status-scan.ts:72:      // Leave the driver's date representation untouched: single and bulk scans
+server/plugins/tokens/plugins/entity-relations.ts:324:      // Kept out of the flat bulk-messaging catalog (one entry per
+client/src/components/entity-notes/note-display.ts:14:  /** Per-note overrides made since the last bulk action. */
+server/plugins/tokens/plugins/options.ts:165:      // Kept out of the flat bulk-messaging catalog (one entry per
+server/plugins/tokens/plugins/event.ts:22: * event — bulk messaging, ad-hoc fields — `{{event.…}}` is an unknown
+server/services/worker-comms-extensions.ts:25:  options?: Omit<WorkerCommsOptions, "canManage" | "canBulk">;
+server/services/worker-comms-extensions.ts:46:  options?: Omit<WorkerCommsOptions, "canManage" | "canBulk">,
+server/services/worker-comms-compliance.ts:73:/** Re-evaluate current report membership at the bulk handoff, never trust UI IDs. */
+server/services/btu-member-status-scan.ts:14:interface BulkScanResult {
+server/services/btu-member-status-scan.ts:145:export async function scanAllWorkers(mode: "live" | "test"): Promise<BulkScanResult> {
+server/services/btu-member-status-scan.ts:190:  const result: BulkScanResult = {
+server/plugins/system/data-retention/types.ts:31: *     module's per-row delete method (never bulk delete-with-criteria SQL).
+client/src/components/bulk/bulk-provision-users-action.tsx:26:type BulkStatus = "created" | "enabled" | "skipped_no_email" | "conflict" | "error";
+client/src/components/bulk/bulk-provision-users-action.tsx:31:  status: BulkStatus;
+client/src/components/bulk/bulk-provision-users-action.tsx:51:const STATUS_LABELS: Record<BulkStatus, string> = {
+client/src/components/bulk/bulk-provision-users-action.tsx:59:const STATUS_CLASSES: Record<BulkStatus, string> = {
+client/src/components/bulk/bulk-provision-users-action.tsx:67:interface BulkProvisionUsersActionProps {
+client/src/components/bulk/bulk-provision-users-action.tsx:76:export function BulkProvisionUsersAction({
+client/src/components/bulk/bulk-provision-users-action.tsx:83:}: BulkProvisionUsersActionProps) {
+client/src/components/bulk/bulk-provision-users-action.tsx:89:  // Mirror ListBulkAction's gating so we never render a second "Select all matching"
+client/src/components/bulk/bulk-provision-users-action.tsx:90:  // button when bulk messaging is enabled (it already provides one).
+client/src/components/bulk/bulk-provision-users-action.tsx:95:  const bulkEnabled = componentConfig.find((c) => c.componentId === "bulk")?.enabled ?? false;
+client/src/components/bulk/bulk-provision-users-action.tsx:100:  const showSelectAll = !bulkEnabled && totalMatching > visibleSelectedCount && !allMatchingSelected;
+client/src/components/bulk/bulk-provision-users-action.tsx:104:      return apiRequest("POST", "/api/employer-contacts/bulk-provision-users", {
+client/src/components/bulk/bulk-provision-users-action.tsx:114:        title: "Bulk user provisioning complete",
+client/src/components/bulk/bulk-provision-users-action.tsx:131:    <div className="flex items-center gap-2 flex-wrap" data-testid="bulk-provision-users-container">
+client/src/components/bulk/bulk-provision-users-action.tsx:138:          data-testid="bulk-provision-users-select-all-matching"
+client/src/components/bulk/bulk-provision-users-action.tsx:153:        data-testid="bulk-provision-users-trigger"
+client/src/components/bulk/bulk-provision-users-action.tsx:169:        <AlertDialogContent data-testid="bulk-provision-users-confirm-dialog">
+client/src/components/bulk/bulk-provision-users-action.tsx:174:                <div data-testid="bulk-provision-users-confirm-summary">
+client/src/components/bulk/bulk-provision-users-action.tsx:189:            <AlertDialogCancel disabled={mutation.isPending} data-testid="bulk-provision-users-confirm-cancel">
+client/src/components/bulk/bulk-provision-users-action.tsx:198:              data-testid="bulk-provision-users-confirm-run"
+client/src/components/bulk/bulk-provision-users-action.tsx:208:        <DialogContent className="max-w-lg" data-testid="bulk-provision-users-results-dialog">
+client/src/components/bulk/bulk-provision-users-action.tsx:213:                <span data-testid="bulk-provision-users-results-summary">
+client/src/components/bulk/bulk-provision-users-action.tsx:227:                data-testid={`bulk-provision-users-result-${r.contactId}`}
+client/src/components/bulk/bulk-provision-users-action.tsx:237:            <Button variant="outline" onClick={() => setResultsOpen(false)} data-testid="bulk-provision-users-results-close">
+client/src/components/comm/MessageDefaultsSettings.tsx:153:                These defaults are independent of the selected {channel} provider. Changes affect subsequent individual, bulk, automated, and offline messages, including queued work when it is delivered. Blank content removes that branding. Template tokens are not supported here. External Lob templates and remotely hosted documents are unchanged.
+server/plugins/system/cron/plugins/entityMetadataOrphanSweep.ts:23: * never observed: a delete path with no logging config, a bulk delete, a
+client/src/components/comm/CommEmail.tsx:39:  // An email body is HTML — the same field the bulk and notifier
+server/plugins/event-notifier/studio-records.ts:15: * A notifier config is not about a record the way a bulk message is
+client/src/components/ui/multi-select.tsx:102:            <div role="group" aria-label="Bulk selection" className="flex gap-1">
+server/services/entity-notes/cleanup.ts:9: * Individual, never bulk: every removal goes through
+server/services/entity-notes/cleanup.ts:12: * A bulk `delete … where id in (…)` would remove the same rows and log
+server/plugins/_core/config-adapter.ts:169:  /** Optional kind-owned operations behind the existing authenticated bulk URLs. */
+server/plugins/_core/config-adapter.ts:170:  operations?: { bulkCreate?: PluginConfigOperation; merge?: PluginConfigOperation; bulkSettings?: PluginConfigOperation };
+server/services/entity-files/cleanup.ts:11: * Individual, never bulk: every removal goes through
+server/services/comm/undeliverable.ts:30:  /** Who or what was sending — a plugin id, a bulk message id. */
+server/plugins/ledger/charge/charge-batch.ts:4: * PROBLEM: During a bulk upload, each `upsertWorkerHours` fires
+server/plugins/ledger/charge/charge-batch.ts:13: * account pairs, typically 1) then bulk-inserts every accumulated entry in one
+server/plugins/ledger/charge/charge-batch.ts:79:   * targets in the eventual bulk INSERT.
+server/plugins/ledger/charge/charge-batch.ts:171:   * (reusing the request-context `ledgerEaCache` when live), and bulk-insert
+server/plugins/ledger/charge/charge-batch.ts:230:      await storage.ledger.entries.bulkCreate(entries);
+server/plugins/ledger/charge/executor.ts:34: * Throttle for the migration-mode suppression WARN: bulk loaders trigger the
+server/plugins/ledger/charge/executor.ts:61:  // Migration mode: bulk loaders wrap their storage writes in
+server/plugins/ledger/charge/executor.ts:238: * deferred bulk insertion; the wrapper flushes at the end. Otherwise each
+server/plugins/ledger/charge/executor.ts:239: * transaction is written immediately as a stable-key upsert (`bulkCreate`),
+server/plugins/ledger/charge/executor.ts:261:      await storage.ledger.entries.bulkCreate([{
+server/services/comm/validators/phone.ts:320: * provider: after a bulk import, opening a list view would otherwise mean
+client/src/pages/config/options-export.tsx:91:              JSON and paste it into the Import tab to apply changes in bulk.
+client/src/pages/sitespecific/btu/employer-map-list.tsx:94:interface BulkEditValues {
+client/src/pages/sitespecific/btu/employer-map-list.tsx:118:  const [isBulkEditDialogOpen, setIsBulkEditDialogOpen] = useState(false);
+client/src/pages/sitespecific/btu/employer-map-list.tsx:451:  const bulkEditForm = useForm<BulkEditValues>({
+client/src/pages/sitespecific/btu/employer-map-list.tsx:461:  const bulkUpdateMutation = useMutation({
+client/src/pages/sitespecific/btu/employer-map-list.tsx:462:    mutationFn: async (data: { ids: string[]; updates: Partial<BulkEditValues> }) => {
+client/src/pages/sitespecific/btu/employer-map-list.tsx:463:      return await apiRequest("PATCH", "/api/sitespecific/btu/employer-map/bulk", data);
+client/src/pages/sitespecific/btu/employer-map-list.tsx:469:        title: "Bulk Update Complete",
+client/src/pages/sitespecific/btu/employer-map-list.tsx:472:      setIsBulkEditDialogOpen(false);
+client/src/pages/sitespecific/btu/employer-map-list.tsx:474:      bulkEditForm.reset();
+client/src/pages/sitespecific/btu/employer-map-list.tsx:478:        title: "Bulk Update Failed",
+client/src/pages/sitespecific/btu/employer-map-list.tsx:485:  const onBulkEditSubmit = (data: BulkEditValues) => {
+client/src/pages/sitespecific/btu/employer-map-list.tsx:486:    const updates: Partial<BulkEditValues> = {};
+client/src/pages/sitespecific/btu/employer-map-list.tsx:512:    bulkUpdateMutation.mutate({ ids: Array.from(selectedIds), updates });
+client/src/pages/sitespecific/btu/employer-map-list.tsx:515:  const openBulkEditDialog = () => {
+client/src/pages/sitespecific/btu/employer-map-list.tsx:516:    bulkEditForm.reset({
+client/src/pages/sitespecific/btu/employer-map-list.tsx:523:    setIsBulkEditDialogOpen(true);
+client/src/pages/sitespecific/btu/employer-map-list.tsx:961:              <Button size="sm" onClick={openBulkEditDialog} data-testid="button-bulk-edit">
+client/src/pages/sitespecific/btu/employer-map-list.tsx:963:                Bulk Edit
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1534:      <Dialog open={isBulkEditDialogOpen} onOpenChange={setIsBulkEditDialogOpen}>
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1537:            <DialogTitle>Bulk Edit {selectedIds.size} Record{selectedIds.size !== 1 ? "s" : ""}</DialogTitle>
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1542:          <Form {...bulkEditForm}>
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1543:            <form onSubmit={bulkEditForm.handleSubmit(onBulkEditSubmit)} className="space-y-4">
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1545:                control={bulkEditForm.control}
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1552:                        <SelectTrigger data-testid="bulk-select-employer">
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1571:                control={bulkEditForm.control}
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1578:                        <SelectTrigger data-testid="bulk-select-secondary-employer">
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1597:                control={bulkEditForm.control}
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1604:                        <SelectTrigger data-testid="bulk-select-bargaining-unit">
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1623:                control={bulkEditForm.control}
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1630:                        <SelectTrigger data-testid="bulk-select-employment-status">
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1649:                control={bulkEditForm.control}
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1656:                        <SelectTrigger data-testid="bulk-select-territory">
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1678:                  onClick={() => setIsBulkEditDialogOpen(false)}
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1679:                  data-testid="button-cancel-bulk-edit"
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1685:                  disabled={bulkUpdateMutation.isPending}
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1686:                  data-testid="button-submit-bulk-edit"
+client/src/pages/sitespecific/btu/employer-map-list.tsx:1688:                  {bulkUpdateMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+server/storage/system/denorm.ts:139:   * Bulk-insert backfill seeds as `stale` rows; any (entity, config)
+client/src/pages/worker-comms-compliance.tsx:127:  const canBulk = optionsQuery.data?.canBulk ?? false;
+client/src/pages/worker-comms-compliance.tsx:264:            {canBulk && activeDefinition && reportReady && (
+client/src/pages/worker-comms-compliance.tsx:268:                sourceLabel: activeDefinition.name, testIdPrefix: "worker-comms-compliance-bulk",
+client/src/pages/all-employer-contacts.tsx:14:import { BulkProvisionUsersAction } from "@/components/bulk/bulk-provision-users-action";
+client/src/pages/all-employer-contacts.tsx:84:  // accidentally bulk-message recipients that no longer match their current filters.
+client/src/pages/all-employer-contacts.tsx:282:          <BulkProvisionUsersAction
+client/src/pages/all-employer-contacts.tsx:293:            sourceLabel: "Employer Contacts", testIdPrefix: "employer-contacts-bulk-action",
+client/src/pages/political-profiles-report.tsx:129:interface BulkProgress {
+client/src/pages/political-profiles-report.tsx:142:function BulkLookupDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+client/src/pages/political-profiles-report.tsx:145:  const [progress, setProgress] = useState<BulkProgress | null>(null);
+client/src/pages/political-profiles-report.tsx:150:  const startBulkLookup = useCallback(async () => {
+client/src/pages/political-profiles-report.tsx:156:      const response = await fetch("/api/sitespecific/btu/political/bulk-lookup", {
+client/src/pages/political-profiles-report.tsx:164:        const errorData = await response.json().catch(() => ({ message: "Failed to start bulk lookup" }));
+client/src/pages/political-profiles-report.tsx:165:        throw new Error(errorData.message || "Failed to start bulk lookup");
+client/src/pages/political-profiles-report.tsx:184:              const data = JSON.parse(line.slice(6)) as BulkProgress;
+client/src/pages/political-profiles-report.tsx:197:      toast({ title: "Bulk lookup failed", description: msg, variant: "destructive" });
+client/src/pages/political-profiles-report.tsx:203:  const cancelBulkLookup = useCallback(async () => {
+client/src/pages/political-profiles-report.tsx:205:      await fetch("/api/sitespecific/btu/political/bulk-lookup/cancel", {
+client/src/pages/political-profiles-report.tsx:225:          <DialogTitle>Bulk Representative Lookup</DialogTitle>
+client/src/pages/political-profiles-report.tsx:312:              <Button variant="outline" onClick={handleClose} data-testid="button-cancel-bulk-dialog">
+client/src/pages/political-profiles-report.tsx:315:              <Button onClick={startBulkLookup} data-testid="button-start-bulk-lookup">
+client/src/pages/political-profiles-report.tsx:322:            <Button variant="destructive" onClick={cancelBulkLookup} data-testid="button-cancel-bulk-lookup">
+client/src/pages/political-profiles-report.tsx:327:            <Button onClick={handleClose} data-testid="button-close-bulk-results">
+client/src/pages/political-profiles-report.tsx:343:  const [bulkLookupOpen, setBulkLookupOpen] = useState(false);
+client/src/pages/political-profiles-report.tsx:400:              onClick={() => setBulkLookupOpen(true)}
+client/src/pages/political-profiles-report.tsx:401:              data-testid="button-bulk-lookup"
+client/src/pages/political-profiles-report.tsx:404:              Bulk Lookup
+client/src/pages/political-profiles-report.tsx:572:      <BulkLookupDialog
+client/src/pages/political-profiles-report.tsx:573:        open={bulkLookupOpen}
+client/src/pages/political-profiles-report.tsx:574:        onOpenChange={setBulkLookupOpen}
+server/plugins/ledger/charge/ea-cache.ts:7: * During a bulk-upload run (inside `withChargeBatchCollector`) the
+server/storage/system/snapshots.ts:37:   * Bulk "most recent snapshot id" lookup, keyed by entity id. Entities with
+server/storage/system/entity-metadata-admin.ts:162:   * Not a bulk statement and not a transaction: a run that fails partway
+client/src/components/admin/PermissionsManagement.tsx:104:      return await apiRequest('POST', `/api/admin/roles/${roleId}/permissions/bulk`, { permissionKeys });
+client/src/pages/workers.tsx:310:  // accidentally bulk-message recipients that no longer match their current filters.
+client/src/pages/workers.tsx:399:              testIdPrefix: "workers-bulk-action",
+client/src/pages/employers.tsx:4:import { BulkUpdateEmployersDialog } from "@/components/employers/bulk-update-employers-dialog";
+client/src/pages/employers.tsx:33:  const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+client/src/pages/employers.tsx:36:  const canBulkUpdate = hasPermission("staff");
+client/src/pages/employers.tsx:79:            {canBulkUpdate && selectedIds.size > 0 && (
+client/src/pages/employers.tsx:82:                onClick={() => setBulkDialogOpen(true)}
+client/src/pages/employers.tsx:83:                data-testid="button-bulk-update-employers"
+client/src/pages/employers.tsx:86:                Bulk Update ({selectedIds.size})
+client/src/pages/employers.tsx:123:          selectable={canBulkUpdate}
+client/src/pages/employers.tsx:134:      {canBulkUpdate && (
+client/src/pages/employers.tsx:135:        <BulkUpdateEmployersDialog
+client/src/pages/employers.tsx:136:          open={bulkDialogOpen}
+client/src/pages/employers.tsx:137:          onOpenChange={setBulkDialogOpen}
+server/modules/employer-compliance.ts:15:  bulkMessageId: string; participantsCreated: number; participantsExpected: number;
+server/modules/employer-compliance.ts:155:    "/api/employer-compliance/queue-bulk",
+server/modules/employer-compliance.ts:159:    requireAccess("bulk.edit"),
+server/modules/employer-compliance.ts:160:    requireComponent("bulk"),
+server/modules/employer-compliance.ts:163:        const { name, medium, employerIds, contactTypeIds, reportScope, bulkMessageId, templateIds } = req.body ?? {};
+server/modules/employer-compliance.ts:230:          input: { name, medium, bulkMessageId, templateIds }, snapshot,
+server/modules/employer-compliance.ts:245:          error instanceof Error ? error.message : "Failed to queue bulk message";
+server/modules/comm-compose.ts:55: * `{{employer_contact…}}` stays unknown in bulk messaging and notifiers.
+server/modules/file-browser.ts:279:   * fileName) is updated. Folders: recursive provider rename, then a bulk
+client/src/pages/cardcheck-report.tsx:251:  const bulkRevokeMutation = useMutation({
+client/src/pages/cardcheck-report.tsx:253:      const res = await apiRequest("POST", "/api/cardchecks/bulk-revoke", { cardcheckIds });
+client/src/pages/cardcheck-report.tsx:264:        title: "Bulk Revoke Complete",
+client/src/pages/cardcheck-report.tsx:271:        title: "Bulk Revoke Failed",
+client/src/pages/cardcheck-report.tsx:564:                  disabled={bulkRevokeMutation.isPending}
+client/src/pages/cardcheck-report.tsx:827:                bulkRevokeMutation.mutate(Array.from(selectedIds));
+server/modules/cardchecks.ts:228:  app.post("/api/cardchecks/bulk-revoke", requireAuth, cardcheckComponent, requirePermission("staff"), async (req, res) => {
+server/modules/cardchecks.ts:267:      console.error("Failed to bulk revoke cardchecks:", error);
+server/modules/cardchecks.ts:268:      res.status(500).json({ message: "Failed to bulk revoke cardchecks" });
+server/plugins/system/data-retention/plugins/expiredReports.ts:41: * job used a bulk delete-with-criteria storage method; this plugin reads the
+client/src/pages/admin/wc-status.tsx:156:  const [bulkChecking, setBulkChecking] = useState(false);
+client/src/pages/admin/wc-status.tsx:158:  const bulkCheckingRef = useRef(false);
+client/src/pages/admin/wc-status.tsx:200:    if (bulkCheckingRef.current) return;
+client/src/pages/admin/wc-status.tsx:201:    bulkCheckingRef.current = true;
+client/src/pages/admin/wc-status.tsx:202:    setBulkChecking(true);
+client/src/pages/admin/wc-status.tsx:217:      bulkCheckingRef.current = false;
+client/src/pages/admin/wc-status.tsx:218:      setBulkChecking(false);
+client/src/pages/admin/wc-status.tsx:234:            disabled={configurations.length === 0 || anyChecking || bulkChecking}
+client/src/pages/admin/wc-status.tsx:237:            {anyChecking || bulkChecking ? (
+client/src/pages/admin/wc-status.tsx:304:                          disabled={checking || bulkChecking}
+client/src/components/employers/bulk-update-employers-dialog.tsx:29:interface BulkUpdateEmployersDialogProps {
+client/src/components/employers/bulk-update-employers-dialog.tsx:41:export function BulkUpdateEmployersDialog({
+client/src/components/employers/bulk-update-employers-dialog.tsx:48:}: BulkUpdateEmployersDialogProps) {
+client/src/components/employers/bulk-update-employers-dialog.tsx:97:  const bulkMutation = useMutation({
+client/src/components/employers/bulk-update-employers-dialog.tsx:119:          title: "Bulk update complete",
+client/src/components/employers/bulk-update-employers-dialog.tsx:124:          title: "Bulk update completed with errors",
+client/src/components/employers/bulk-update-employers-dialog.tsx:135:        title: "Bulk update failed",
+client/src/components/employers/bulk-update-employers-dialog.tsx:136:        description: errorMessage(error) || "Unable to apply bulk update.",
+client/src/components/employers/bulk-update-employers-dialog.tsx:148:    bulkMutation.mutate({ ids: [...selectedIds], payload: currentPayload });
+client/src/components/employers/bulk-update-employers-dialog.tsx:152:    if (bulkMutation.isPending) return;
+client/src/components/employers/bulk-update-employers-dialog.tsx:159:      <DialogContent className="sm:max-w-md" data-testid="dialog-bulk-update-employers">
+client/src/components/employers/bulk-update-employers-dialog.tsx:161:          <DialogTitle>Bulk Update {selectedIds.length} Employer{selectedIds.length === 1 ? "" : "s"}</DialogTitle>
+client/src/components/employers/bulk-update-employers-dialog.tsx:169:            <Label htmlFor="bulk-industry">Industry</Label>
+client/src/components/employers/bulk-update-employers-dialog.tsx:171:              <SelectTrigger id="bulk-industry" data-testid="select-bulk-industry">
+client/src/components/employers/bulk-update-employers-dialog.tsx:175:                <SelectItem value={UNCHANGED} data-testid="select-item-bulk-industry-unchanged">Leave unchanged</SelectItem>
+client/src/components/employers/bulk-update-employers-dialog.tsx:176:                <SelectItem value={NONE} data-testid="select-item-bulk-industry-none">
+client/src/components/employers/bulk-update-employers-dialog.tsx:180:                  <SelectItem key={industry.id} value={industry.id} data-testid={`select-item-bulk-industry-${industry.id}`}>
+client/src/components/employers/bulk-update-employers-dialog.tsx:189:            <Label htmlFor="bulk-type">Type</Label>
+client/src/components/employers/bulk-update-employers-dialog.tsx:191:              <SelectTrigger id="bulk-type" data-testid="select-bulk-type">
+client/src/components/employers/bulk-update-employers-dialog.tsx:195:                <SelectItem value={UNCHANGED} data-testid="select-item-bulk-type-unchanged">Leave unchanged</SelectItem>
+client/src/components/employers/bulk-update-employers-dialog.tsx:196:                <SelectItem value={NONE} data-testid="select-item-bulk-type-none">
+client/src/components/employers/bulk-update-employers-dialog.tsx:200:                  <SelectItem key={type.id} value={type.id} data-testid={`select-item-bulk-type-${type.id}`}>
+client/src/components/employers/bulk-update-employers-dialog.tsx:210:              <Label htmlFor="bulk-company">Company</Label>
+client/src/components/employers/bulk-update-employers-dialog.tsx:212:                <SelectTrigger id="bulk-company" data-testid="select-bulk-company">
+client/src/components/employers/bulk-update-employers-dialog.tsx:216:                  <SelectItem value={UNCHANGED} data-testid="select-item-bulk-company-unchanged">Leave unchanged</SelectItem>
+client/src/components/employers/bulk-update-employers-dialog.tsx:217:                  <SelectItem value={NONE} data-testid="select-item-bulk-company-none">
+client/src/components/employers/bulk-update-employers-dialog.tsx:221:                    <SelectItem key={company.id} value={company.id} data-testid={`select-item-bulk-company-${company.id}`}>
+client/src/components/employers/bulk-update-employers-dialog.tsx:231:            <Label htmlFor="bulk-active">Active</Label>
+client/src/components/employers/bulk-update-employers-dialog.tsx:233:              <SelectTrigger id="bulk-active" data-testid="select-bulk-active">
+client/src/components/employers/bulk-update-employers-dialog.tsx:237:                <SelectItem value={UNCHANGED} data-testid="select-item-bulk-active-unchanged">Leave unchanged</SelectItem>
+client/src/components/employers/bulk-update-employers-dialog.tsx:238:                <SelectItem value="active" data-testid="select-item-bulk-active-true">Active</SelectItem>
+client/src/components/employers/bulk-update-employers-dialog.tsx:239:                <SelectItem value="inactive" data-testid="select-item-bulk-active-false">Inactive</SelectItem>
+client/src/components/employers/bulk-update-employers-dialog.tsx:249:            disabled={bulkMutation.isPending}
+client/src/components/employers/bulk-update-employers-dialog.tsx:250:            data-testid="button-bulk-cancel"
+client/src/components/employers/bulk-update-employers-dialog.tsx:256:            disabled={!hasChanges || bulkMutation.isPending}
+client/src/components/employers/bulk-update-employers-dialog.tsx:257:            data-testid="button-bulk-apply"
+client/src/components/employers/bulk-update-employers-dialog.tsx:259:            {bulkMutation.isPending ? "Applying..." : `Apply to ${selectedIds.length}`}
+server/modules/token-studio.ts:28: * `?context=bulk_message` — WHAT IS BEING WRITTEN, and therefore both
+server/modules/token-studio.ts:41:  "in, e.g. ?context=bulk_message";
+server/modules/token-studio.ts:48: * answering for surfaces gated three different ways (bulk authors,
+server/modules/token-studio.ts:308:   * it varies with who is asking or which screen they opened: bulk
+server/modules/token-studio.ts:398:   * itself, read server-side. Bulk messaging and the compose screens
+server/modules/token-studio.ts:465:   * Search the tree: `?context=bulk_message&q=ssn`. Matches root,
+server/modules/system/plugins-config.ts:368:  // Historical bulk URLs are retained; their schemas and behavior belong to
+server/modules/system/plugins-config.ts:389:  app.post("/api/plugins/:kind/configs/bulk", requireAuth,
+server/modules/system/plugins-config.ts:390:    operation("bulkCreate", "Bulk operations", "Failed to bulk-create plugin configs"));
+server/modules/system/plugins-config.ts:393:  app.post("/api/plugins/:kind/configs/bulk-settings", requireAuth,
+server/modules/system/plugins-config.ts:394:    operation("bulkSettings", "Bulk operations", "Failed to bulk-update plugin config settings"));
+server/modules/sitespecific/btu/political.ts:184:  let activeBulkJob: { id: string; controller: AbortController } | null = null;
+server/modules/sitespecific/btu/political.ts:186:  app.post("/api/sitespecific/btu/political/bulk-lookup", requireAuth, requirePermission("staff"), componentMiddleware, async (req, res) => {
+server/modules/sitespecific/btu/political.ts:187:    if (activeBulkJob) {
+server/modules/sitespecific/btu/political.ts:188:      return res.status(409).json({ message: "A bulk lookup is already in progress. Please wait for it to finish or cancel it first." });
+server/modules/sitespecific/btu/political.ts:202:    const jobId = `bulk-${Date.now()}`;
+server/modules/sitespecific/btu/political.ts:204:    activeBulkJob = { id: jobId, controller };
+server/modules/sitespecific/btu/political.ts:299:      activeBulkJob = null;
+server/modules/sitespecific/btu/political.ts:304:  app.post("/api/sitespecific/btu/political/bulk-lookup/cancel", requireAuth, requirePermission("staff"), componentMiddleware, async (_req, res) => {
+server/modules/sitespecific/btu/political.ts:305:    if (activeBulkJob) {
+server/modules/sitespecific/btu/political.ts:306:      activeBulkJob.controller.abort();
+server/modules/sitespecific/btu/political.ts:309:      res.json({ message: "No bulk lookup in progress" });
+server/middleware/request-context.ts:47:   * This is the S1→S2 migration mode: bulk loaders (e.g. the T20 hours
+server/middleware/request-context.ts:58:   * searches across rows in a single bulk upload or batch job — configs are
+server/middleware/request-context.ts:78:   * is still live), bulk-inserting accumulated entries in one statement.
+server/middleware/request-context.ts:187: * eliminating the repeated `pluginConfigs.search` calls that a bulk upload
+server/middleware/request-context.ts:297:  // Client opt-in (e.g. bulk-update flows): suppress notifications that this
+server/modules/entity-metadata.ts:130: * of bulk write maintenance mode exists to hold back, so it gets no exemption.
+server/modules/employers/contacts.ts:29: * first creation. Shared by the single-contact provisioning route and the bulk
+server/modules/employers/contacts.ts:159:  // POST /api/employer-contacts/bulk-provision-users - Create or enable user accounts for the
+server/modules/employers/contacts.ts:162:  app.post("/api/employer-contacts/bulk-provision-users", requireAuth, requireAccess('staff'), async (req, res) => {
+server/modules/employers/contacts.ts:177:      type BulkStatus = 'created' | 'enabled' | 'skipped_no_email' | 'conflict' | 'error';
+server/modules/employers/contacts.ts:178:      const results: Array<{ contactId: string; contactName: string | null; status: BulkStatus; message?: string }> = [];
+server/modules/employers/contacts.ts:234:      console.error("Error bulk provisioning employer contact users:", error);
+server/modules/employers/contacts.ts:235:      return res.status(500).json({ message: "Failed to bulk provision users" });
+server/modules/comm.ts:120:  // a link is a same-app path here exactly as it is in a bulk message
+server/modules/worker-comms-compliance.ts:36:    const [options, manage, bulk] = await Promise.all([
+server/modules/worker-comms-compliance.ts:37:      storage.workerCommsCompliance.options(), checkAccess("admin", dbUser), checkAccess("bulk.edit", dbUser),
+server/modules/worker-comms-compliance.ts:39:    res.json({ ...options, canManage: manage.granted, canBulk: bulk.granted && await isComponentEnabled("bulk") });
+server/modules/worker-comms-compliance.ts:60:  app.get(`${prefix}/definitions/:id/contacts`, ...gate, requireAccess("bulk.edit"), requireComponent("bulk"), handle(async (req, res) => {
+server/modules/template-preview.ts:157:  // Failing that, a seeded record may BE a send — a bulk participant,
+server/modules/users.ts:593:  // POST /api/admin/roles/:roleId/permissions/bulk - Bulk assign permissions to role (admin only)
+server/modules/users.ts:594:  app.post("/api/admin/roles/:roleId/permissions/bulk", requireAccess('admin'), async (req, res) => {
+server/modules/users.ts:603:      const assignments = await storage.users.assignPermissionsToRoleBulk(roleId, permissionKeys);
+server/modules/sitespecific/btu/csg.ts:455:  // Bulk update endpoint - MUST be registered before /:id route
+server/modules/sitespecific/btu/csg.ts:456:  const bulkUpdateSchema = z.object({
+server/modules/sitespecific/btu/csg.ts:467:  app.patch("/api/sitespecific/btu/employer-map/bulk", requireAuth, requirePermission("admin"), componentMiddleware, async (req, res) => {
+server/modules/sitespecific/btu/csg.ts:476:      const parseResult = bulkUpdateSchema.safeParse(req.body);
+server/modules/sitespecific/btu/csg.ts:526:      console.error("Failed to bulk update employer map records:", error);
+server/modules/sitespecific/btu/csg.ts:527:      res.status(500).json({ message: "Failed to bulk update records" });
+server/modules/sitespecific/btu/csg.ts:589:  // Bulk import endpoint for CSV data

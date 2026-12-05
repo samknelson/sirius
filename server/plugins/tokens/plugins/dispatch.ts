@@ -1,6 +1,6 @@
 import { workers, employers, dispatchJobs } from "@shared/schema";
 import { workerDispatchStatus } from "../../../../shared/schema/dispatch/schema";
-import { WORKER_EXTRA_FIELDS } from "../../../storage/bulk/tokens";
+import { WORKER_EXTRA_FIELDS } from "../../../storage/token-entities";
 import { WORKER_DEFAULT_LEAF } from "./worker";
 import { registerTokenPlugin } from "../registry";
 import { memo, tokenEntityOf, type TokenEntity } from "../types";
@@ -239,7 +239,7 @@ registerTokenPlugin({
     const workerId = e?.row.workerId;
     if (typeof workerId !== "string") return null;
     const row = await memo(ctx, `worker-row-by-id:${workerId}`, async () => {
-      return (await ctx.storage.bulkTokens.getWorkerRowById(workerId)) ?? null;
+      return (await ctx.storage.tokenEntities.getWorkerRowById(workerId)) ?? null;
     });
     if (!row) return null;
     const out: TokenEntity = { kind: "worker", row, table: workers };

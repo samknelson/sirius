@@ -21,8 +21,8 @@ import {
   optionsWorkerBanType,
   optionsNoteType,
   optionsFileType,
-  bulkMediumEnum,
 } from "@shared/schema";
+import { MEDIUM_NAMES } from "@shared/delivery-fields";
 import { listEntityNoteContexts } from "../services/entity-notes/registry";
 import { listEntityFileContexts } from "../services/entity-files/registry";
 import { defineLoggingConfig, withStorageLogging } from "./middleware/logging";
@@ -674,7 +674,7 @@ const optionsMetadata = {
         showInTable: true,
         columnHeader: "Applies To",
         dataField: true,
-        enumOptions: (bulkMediumEnum.enumValues as readonly string[]).map((v) => ({
+        enumOptions: MEDIUM_NAMES.map((v) => ({
           value: v,
           label: v === "sms" ? "SMS" : v === "email" ? "Email" : v === "inapp" ? "In-App" : v === "postal" ? "Postal" : v,
         })),

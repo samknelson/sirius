@@ -9,7 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Link } from "wouter";
-import { ListBulkAction } from "@/components/bulk/list-bulk-action";
+import { ComponentSlot } from "@/lib/component-contributions";
+import type { ContactListMessageActionProps } from "@/lib/contact-list-message-slot";
 import { BulkProvisionUsersAction } from "@/components/bulk/bulk-provision-users-action";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -286,15 +287,11 @@ export default function AllEmployerContacts() {
             isSelectingAllMatching={isSelectingAll}
             onCompleted={() => setSelectedIds(new Set())}
           />
-          <ListBulkAction
-            selectedContactIds={Array.from(selectedIds)}
-            totalMatching={totalMatching}
-            visibleSelectedCount={visibleSelectedCount}
-            onSelectAllMatching={handleSelectAllMatching}
-            isSelectingAllMatching={isSelectingAll}
-            sourceLabel="Employer Contacts"
-            testIdPrefix="employer-contacts-bulk-action"
-          />
+          <ComponentSlot name="contact-list.message-action" props={{
+            selectedContactIds: Array.from(selectedIds), totalMatching, visibleSelectedCount,
+            onSelectAllMatching: handleSelectAllMatching, isSelectingAllMatching: isSelectingAll,
+            sourceLabel: "Employer Contacts", testIdPrefix: "employer-contacts-bulk-action",
+          } satisfies ContactListMessageActionProps} />
         </div>
       </div>
 

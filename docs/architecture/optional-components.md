@@ -56,6 +56,12 @@ in generic token evaluation.
 
 ## The `component.json` manifest
 
+Bulk Messaging is a fully optional example in `components/bulk/`, not a
+`coreRegistered` relocation. Its README describes the retained-host browser
+slots, scoped report enqueue hook, saved-report token seam and offline-mail
+completion boundary. Removing that directory does not remove core communication
+or Template Studio infrastructure.
+
 Module and script paths are relative to the component directory and must name existing files
 inside that directory. Unknown fields are an error.
 

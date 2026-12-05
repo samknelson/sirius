@@ -166,7 +166,6 @@
 - [Isolated source verification](isolated-source-verification.md) — temporary lint copies need their own initialized Git snapshot; inherited or unborn repositories invalidate the check.
 - [Component dependency declaration](component-dependency-declaration.md) — one top-level dependsOnComponents; hierarchy ≠ dependency; FK/raw SQL linted, Drizzle imports audit-only.
 - [Worker Comms Compliance purpose](worker-comms-compliance-purpose.md) — tagged-comm distribution tracking over multi-select worker populations, with new/existing bulk-message handoff.
-- [Bulk enqueue choices](bulk-enqueue-modal-choices.md) — all enqueue modals offer new/existing messages and optional templates; preserve a compliance message's captured report.
 - [Email consent placement](email-consent-placement.md) — manage saved-address opt-in from contact/worker Email tabs as well as Email Comms, with existing staff permissions.
 - [Compliance letter parity](compliance-letter-parity.md) — owner confirmed letter tokens must match the report's current rules, without adding due-date or aging logic.
 - [Charge plugin stale-entry replacement](charge-plugin-stale-entry-replacement.md) — replace corrected entries via in-place UPDATE (executor insert is soft-fail); periodic idempotency key = config+worker+period, never wizard/row.
@@ -177,7 +176,6 @@
 - [Enabling a component in dev](component-enable-table-first.md) — create its tables via DDL first, then flip the `components` variable; drift gate refuses boot on missing component tables.
 - [Template Studio topics](template-studio-topics.md) — editor ownership, context/root declarations, real-record preview gates, seed supply, and existing library reuse.
 - [Build memory headroom](build-memory-headroom.md) — measure process-tree RSS against publishing RAM; a smaller build-only heap can help, but too small fails compilation.
-- [Offline mailing completion](offline-mail-download-completion.md) — downloading the mailing CSV must mark the bulk message sent; no separate Mark Sent step.
 - [Colliding core migration histories](colliding-core-migration-histories.md) — when two branches stamp different work at one version, renumber one lineage and replay prerequisites first; carried-over migrations may predate renames — rehearse.
 - [Alternate tax identity policy](alternate-tax-id-policy.md) — shared placeholders require correction; unmatched does not prove new; no automatic SSN-to-alternate reconciliation.
 - [Payment reconciliation ownership](payment-reconciliation-ownership.md) — one billing owner per save; inline reconciliation and saved-event consumption must not execute the same payment twice.

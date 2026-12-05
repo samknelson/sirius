@@ -99,11 +99,20 @@ export function useWizardRecordView(wizard: WizardRecordViewContext | undefined)
   return views[0];
 }
 
-/** Renders every enabled component's section for a named page slot, in contribution order. */
-export function ComponentSlot<Props extends object>({ name, props }: { name: string; props: Props }) {
+function useComponentSlots(name: string) {
   const { hasComponent } = useAuth();
-  const sections = componentBrowserContributions
+  return componentBrowserContributions
     .flatMap(p => p.slots ?? [])
     .filter(s => s.slot === name && hasComponent(s.component));
+}
+
+/** Availability follows installed contributions, never just a retained switch. */
+export function useComponentSlotAvailable(name: string): boolean {
+  return useComponentSlots(name).length > 0;
+}
+
+/** Renders every enabled component's section for a named page slot, in contribution order. */
+export function ComponentSlot<Props extends object>({ name, props }: { name: string; props: Props }) {
+  const sections = useComponentSlots(name);
   return <Suspense fallback={null}>{sections.map(({ section: Section }, i) => <Section key={i} {...props} />)}</Suspense>;
 }

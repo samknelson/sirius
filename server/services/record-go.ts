@@ -25,7 +25,6 @@ export type RecordGoAccessRequirement =
  */
 const recordGoAccessRequirements: Record<string, RecordGoAccessRequirement> = {
   bargaining_units: { kind: "policy", id: "admin" },
-  bulk_messages: { kind: "policy", id: "bulk.edit" },
   cardcheck_definitions: { kind: "permission", id: "staff", componentId: "cardcheck" },
   cardchecks: { kind: "policy", id: "cardcheck.view", componentId: "cardcheck" },
   companies: { kind: "policy", id: "staff", componentId: "employer.company" },

@@ -65,7 +65,7 @@ vi.mock("../../../../server/storage", () => ({
         linkedComms.push(input);
       },
     },
-    bulkTokens: {
+    tokenEntities: {
       // The recipient root: `{{contact}}` is the addressee's display name.
       async getContactRow(id: string) {
         return id === CONTACT_ID ? { id, displayName: "Pat Member" } : null;

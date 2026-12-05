@@ -19,7 +19,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ListBulkAction } from "@/components/bulk/list-bulk-action";
+import type { ContactListMessageActionProps } from "@/lib/contact-list-message-slot";
 import { CommsDefinitionEditor } from "@/components/workers/comms-definition-editor";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -261,16 +261,12 @@ export default function WorkerCommsCompliance() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canBulk && activeDefinition && reportReady && (
-              <ListBulkAction
-                selectedContactIds={Array.from(selectedIds)}
-                totalMatching={total}
-                visibleSelectedCount={visibleSelectedCount}
-                onSelectAllMatching={selectAllMatching}
-                isSelectingAllMatching={isSelectingAll}
-                sourceLabel={activeDefinition.name}
-                testIdPrefix="worker-comms-compliance-bulk"
-                reportSelection={{ definitionId: activeDefinition.id, view }}
-              />
+              <ComponentSlot name="contact-list.message-action" props={{
+                selectedContactIds: Array.from(selectedIds), totalMatching: total, visibleSelectedCount,
+                onSelectAllMatching: selectAllMatching, isSelectingAllMatching: isSelectingAll,
+                sourceLabel: activeDefinition.name, testIdPrefix: "worker-comms-compliance-bulk",
+                reportSelection: { definitionId: activeDefinition.id, view },
+              } satisfies ContactListMessageActionProps} />
             )}
             {canManage && (
               <Button size="sm" onClick={() => openEditor(null)}><Plus className="mr-2 h-4 w-4" />New definition</Button>

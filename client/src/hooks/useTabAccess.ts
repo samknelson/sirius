@@ -383,14 +383,6 @@ export function useWsClientTabAccess(clientId: string | undefined, enabled = tru
   });
 }
 
-export function useBulkMessageTabAccess(bulkMessageId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'bulk_message', 
-    entityId: bulkMessageId, 
-    enabled 
-  });
-}
-
 export function useDispatchJobGroupTabAccess(groupId: string | undefined, enabled = true) {
   return useTabAccess({ 
     entityType: 'dispatch_job_group', 

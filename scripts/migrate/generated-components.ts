@@ -2,6 +2,9 @@
 import "./../../components/bookmark/scripts/migrate/core/1100_seed_bookmark_provenance";
 import "./../../components/bookmark/scripts/migrate/core/1101_drop_bookmarks_created_at";
 import "./../../components/bookmark/scripts/migrate/components/bookmark/001_create_bookmarks";
+import "./../../components/bulk/scripts/migrate/components/bulk/001_drop_email_body_text";
+import "./../../components/bulk/scripts/migrate/components/bulk/002_add_postal_body_html";
+import "./../../components/bulk/scripts/migrate/components/bulk/003_move_postal_body_to_body_html";
 import "./../../components/dispatch.bullpen/scripts/migrate/components/dispatch.bullpen/001_create_dispatch_job_event";
 import "./../../components/dispatch.department/scripts/migrate/components/dispatch.department/001_create_department_tables";
 import "./../../components/dispatch.fore/scripts/migrate/components/dispatch.fore/001_create_dispatch_job_fore";

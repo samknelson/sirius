@@ -1154,36 +1154,6 @@ export {
 } from "./schema/sitespecific/btu/schema";
 
 export {
-  bulkMediumEnum,
-  bulkMessageStatusEnum,
-  bulkMessages,
-  insertBulkMessageSchema,
-  type BulkMessage,
-  type InsertBulkMessage,
-  bulkMessagesEmail,
-  insertBulkMessagesEmailSchema,
-  type BulkMessagesEmail,
-  type InsertBulkMessagesEmail,
-  bulkMessagesSms,
-  insertBulkMessagesSmsSchema,
-  type BulkMessagesSms,
-  type InsertBulkMessagesSms,
-  bulkMessagesPostal,
-  insertBulkMessagesPostalSchema,
-  type BulkMessagesPostal,
-  type InsertBulkMessagesPostal,
-  bulkMessagesInapp,
-  insertBulkMessagesInappSchema,
-  type BulkMessagesInapp,
-  type InsertBulkMessagesInapp,
-  bulkParticipantStatusEnum,
-  bulkParticipants,
-  insertBulkParticipantSchema,
-  type BulkParticipant,
-  type InsertBulkParticipant,
-} from "./schema/bulk/schema";
-
-export {
   companies,
   insertCompanySchema,
   type Company,

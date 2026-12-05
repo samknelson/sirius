@@ -298,7 +298,6 @@ export function registerAccessPolicyRoutes(app: Express) {
         worker_hours: 'staff',
         user: 'admin',
         ws_client: 'admin',
-        bulk_message: 'bulk.edit',
         ledger_payment_batch: 'staff',
         dispatch_job_group: 'staff',
         comm: 'comm.view',

@@ -8,6 +8,13 @@ const ProtectedRoute = lazy(() => import("../components/auth/ProtectedRoute"));
 const AuthenticatedLayout = lazy(() => import("../components/layouts/AuthenticatedLayout"));
 const ConfigurationLayout = lazy(() => import("../components/layouts/ConfigurationLayout"));
 
+/** Policy wrapper for discovered routes; the host supplies the normal layout. */
+export function componentPolicyRoute(Page: ComponentType, policy: string) {
+  return function ComponentPolicyRoute() {
+    return <ProtectedRoute policy={policy}><Page /></ProtectedRoute>;
+  };
+}
+
 export function componentTabRoute(Page: ComponentType, tabId: string, entityType: TabEntityType) {
   return function ComponentTabRoute() {
     const { id } = useParams<{ id: string }>();

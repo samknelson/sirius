@@ -54,7 +54,7 @@ export const composeMessageDefaultsHelp: SystemHelpEntry = {
     "/employer-contacts/%/comm/send-email",
     "/workers/%/comm/send-postal", "/users/%/comm/send-postal",
     "/employer-contacts/%/comm/send-postal",
-    "/bulk/%/message", "/admin/letter-templates/%",
+    "/admin/letter-templates/%",
   ],
   summary: "Write only your message body; site-wide branding is added automatically at delivery and stays separate from saved templates.",
   details: `

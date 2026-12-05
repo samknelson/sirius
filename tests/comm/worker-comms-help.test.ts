@@ -19,9 +19,10 @@ describe("worker communication report help", () => {
     const help = getSystemHelp(workerCommsComplianceHelp.id)!;
     expect(help.source).toBe("system");
     expect(help.details).toBe(sanitizeHtml(workerCommsComplianceHelp.details!, "rich-document"));
-    // Benefit-specific guidance is contributed by its owner, not the base help.
-    for (const text of ["<h3>Purpose</h3>", "Only admins", "Neither action sends", "include both calendar days",
-      "not proof of physical receipt", "drafts", "recipient/channel"]) expect(help.details).toContain(text);
+    // Optional action/benefit guidance is contributed by its owner.
+    for (const text of ["<h3>Purpose</h3>", "Only admins", "Running this report does not send", "include both calendar days",
+      "not proof of physical receipt"]) expect(help.details).toContain(text);
+    expect(help.details).not.toContain("Bulk handoff");
     expect(help.summary).not.toMatch(/[<>]/);
   });
 });

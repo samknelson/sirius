@@ -13,7 +13,7 @@ vi.mock("../../server/storage", () => ({
     users: { getUserByEmail: fakes.user },
     cardchecks: { getCardcheckById: fakes.cardcheck },
     cardcheckDefinitions: { getCardcheckDefinitionById: fakes.definition },
-    bulkTokens: { getLatestCardcheckForWorker: fakes.latest },
+    tokenEntities: { getLatestCardcheckForWorker: fakes.latest },
   },
 }));
 import { EventType } from "../../server/services/event-bus";

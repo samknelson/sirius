@@ -40,11 +40,6 @@ const context = (
 
 const coreMetadataContexts: Record<string, MetadataRecordContext> = {
   bargaining_units: context(coreSchema.bargainingUnits, "Bargaining Units", "/bargaining-units/{id}"),
-  bulk_messages: context(coreSchema.bulkMessages, "Bulk Messages", "/bulk/{id}"),
-  bulk_messages_email: context(coreSchema.bulkMessagesEmail, "Bulk Message Email Settings", null),
-  bulk_messages_inapp: context(coreSchema.bulkMessagesInapp, "Bulk Message In-App Settings", null),
-  bulk_messages_postal: context(coreSchema.bulkMessagesPostal, "Bulk Message Postal Settings", null),
-  bulk_messages_sms: context(coreSchema.bulkMessagesSms, "Bulk Message SMS Settings", null),
   cardcheck_definitions: context(coreSchema.cardcheckDefinitions, "Card Check Definitions", "/cardcheck-definitions/{id}"),
   cardchecks: context(coreSchema.cardchecks, "Card Checks", "/cardchecks/{id}"),
   companies: context(coreSchema.companies, "Companies", "/companies/{id}"),

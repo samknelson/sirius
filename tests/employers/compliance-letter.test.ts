@@ -10,6 +10,10 @@ import type { EmployerWithUploads } from "../../server/storage/wizard_employer_m
 import { registerTokenPlugin, tokenPluginRegistry } from "../../server/plugins/tokens/registry";
 import { createTokenEvalContext, renderTokens, validateTokenExpressionForRoots } from "../../server/plugins/tokens/evaluate";
 import "../../server/plugins/tokens/plugins/compliance";
+import { alterHooks } from "../../shared/alter";
+
+// Explicit-argument reports must work without any optional delivery owner.
+alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 
 vi.mock("../../server/logger", () => ({ logger: { warn: vi.fn(), debug: vi.fn() } }));
 const gates = vi.hoisted(() => ({ ledgerEnabled: true }));

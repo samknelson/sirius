@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { useComponentSlotAvailable } from "@/lib/component-contributions";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -43,11 +44,6 @@ interface ProvisionResponse {
   };
 }
 
-interface ComponentConfig {
-  componentId: string;
-  enabled: boolean;
-}
-
 const STATUS_LABELS: Record<BulkStatus, string> = {
   created: "Created",
   enabled: "Enabled",
@@ -86,18 +82,14 @@ export function BulkProvisionUsersAction({
   const [resultsOpen, setResultsOpen] = useState(false);
   const [response, setResponse] = useState<ProvisionResponse | null>(null);
 
-  // Mirror ListBulkAction's gating so we never render a second "Select all matching"
-  // button when bulk messaging is enabled (it already provides one).
-  const { data: componentConfig = [] } = useQuery<ComponentConfig[]>({
-    queryKey: ["/api/components/config"],
-    staleTime: 60000,
-  });
-  const bulkEnabled = componentConfig.find((c) => c.componentId === "bulk")?.enabled ?? false;
+  // An installed action may supply selection controls. A saved switch alone
+  // must not hide the fallback when that optional source is absent.
+  const hasMessageAction = useComponentSlotAvailable("contact-list.message-action");
 
   const selectionCount = selectedContactIds.length;
   const noSelection = selectionCount === 0;
   const allMatchingSelected = totalMatching > 0 && selectionCount >= totalMatching;
-  const showSelectAll = !bulkEnabled && totalMatching > visibleSelectedCount && !allMatchingSelected;
+  const showSelectAll = !hasMessageAction && totalMatching > visibleSelectedCount && !allMatchingSelected;
 
   const mutation = useMutation<ProvisionResponse, Error, void>({
     mutationFn: async () => {

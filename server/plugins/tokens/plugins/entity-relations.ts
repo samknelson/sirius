@@ -267,7 +267,7 @@ async function loadTargetEntity(
     ctx,
     `entity-row:${info.tableName}:${foreignColumn}:${value}`,
     async () => {
-      return await ctx.storage.bulkTokens.getRowByReference(
+      return await ctx.storage.tokenEntities.getRowByReference(
         info.tableName,
         foreignColumn,
         value,

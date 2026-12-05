@@ -19,7 +19,7 @@
     "precheck": "npm run components:discover",
     "check": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.server.json && node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.client.json",
     "test": "vitest run",
-    "test:browser:postal-templates": "node tests/postal-templates/browser.mjs",
+    "test:browser:postal-templates": "node components/bulk/tests/postal-templates/browser.mjs",
     "test:browser:mask-mode": "node --import tsx tests/privacy/browser.mjs",
     "test:browser:message-defaults": "node --import tsx --import ./tests/comm/fixtures/postal-runtime-register.mjs tests/message-defaults/browser.mts",
     "test:browser:config-navigation": "node tests/config-navigation/browser.mjs",

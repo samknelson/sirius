@@ -7,6 +7,7 @@ import "./modules/employers/count-extensions";
 import "./services/steward-contacts";
 import "./modules/workers/export-extensions";
 import "./services/worker-comms-extensions";
+import "./modules/employer-compliance";
 import "./auth/sign-in-events";
 import "./auth/saml-observation";
 import "./plugins/system/cron/log-cleanup-defaults";

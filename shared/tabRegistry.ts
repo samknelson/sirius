@@ -93,7 +93,6 @@ export interface TabEntityTypes {
   worker_hours: true;
   user: true;
   ws_client: true;
-  bulk_message: true;
   ledger_payment_batch: true;
   facility: true;
   comm: true;
@@ -542,22 +541,6 @@ export const ledgerPaymentBatchTabTree: HierarchicalTab[] = [
   { id: 'logs', label: 'Logs', hrefTemplate: '/ledger/payment-batch/{id}/logs', policyId: 'staff', component: 'ledger.payment.batch' },
 ];
 
-export const bulkMessageTabTree: HierarchicalTab[] = [
-  { id: 'details', label: 'Details', hrefTemplate: '/bulk/{id}', policyId: 'bulk.edit' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/bulk/{id}/edit', policyId: 'bulk.edit' },
-  { id: 'message', label: 'Message', hrefTemplate: '/bulk/{id}/message', policyId: 'bulk.edit' },
-  {
-    id: 'recipients', label: 'Recipients', hrefTemplate: '/bulk/{id}/recipients/list', policyId: 'bulk.edit',
-    children: [
-      { id: 'recipients-list', label: 'List', hrefTemplate: '/bulk/{id}/recipients/list', policyId: 'bulk.edit' },
-      { id: 'recipients-add', label: 'Add', hrefTemplate: '/bulk/{id}/recipients/add', policyId: 'bulk.edit' },
-    ]
-  },
-  { id: 'deliver', label: 'Deliver', hrefTemplate: '/bulk/{id}/deliver', policyId: 'bulk.edit' },
-  { id: 'test', label: 'Test', hrefTemplate: '/bulk/{id}/test', policyId: 'bulk.edit' },
-  { id: 'logs', label: 'Logs', hrefTemplate: '/bulk/{id}/logs', policyId: 'bulk.edit' },
-];
-
 /**
  * Business calendar entity tab tree
  *
@@ -671,7 +654,6 @@ export const tabTreeRegistry: Partial<Record<TabEntityType, HierarchicalTab[]>> 
   worker_hours: workerHoursTabTree,
   user: userTabTree,
   ws_client: wsClientTabTree,
-  bulk_message: bulkMessageTabTree,
   ledger_payment_batch: ledgerPaymentBatchTabTree,
   facility: facilityTabTree,
   comm: commTabTree,
