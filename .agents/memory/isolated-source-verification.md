@@ -60,3 +60,18 @@ can accidentally start the default repository-wide suite.
 **How to apply:** Spread the base configuration and test options, then assign
 the narrow include list last. Check the reported files before treating a run
 as isolated.
+
+## Source-only TypeScript consumer analysis
+
+Load standard ES declarations even when intentionally excluding application
+dependencies, and compare generic members by their shared declarations as
+well as their instantiated symbols.
+
+**Why:** Without ES utility types, `ReturnType`-composed component contracts
+silently become opaque. Generic instantiations can have distinct member symbols
+despite sharing one declared contract. Either issue can manufacture false
+unused-method findings while parsing appears successful.
+
+**How to apply:** Keep cheap probes for singleton construction, ReturnType-based
+component contracts and generic dispatch alongside ordinary alias checks.
+Missing binding coverage is uncertainty, never evidence that removal is safe.

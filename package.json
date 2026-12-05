@@ -30,6 +30,7 @@
     "test:watch": "vitest",
     "lint": "tsx scripts/dev/lint.ts",
     "audit:routes": "tsx scripts/tools/audit-routes.ts",
+    "audit:storage": "node --max-old-space-size=4096 --import tsx scripts/tools/audit-storage.ts",
     "db:push": "tsx scripts/db-push.ts",
     "db:push:component": "tsx scripts/db-push-component.ts",
     "demo:snapshot": "tsx scripts/demo-snapshot.ts",

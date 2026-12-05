@@ -1,0 +1,2076 @@
+{
+  "note": "Supplemental repository-wide literal identifier searches. Includes definitions, types, comments and unrelated same-named methods; not additional caller claims. Full untruncated matching lines retained. See VERIFICATION.md for human interpretation.",
+  "sourceDigest": "9a431af45ffbd683877d0e882b86e176392a14b5e54fc9800d54df5b0015894f",
+  "candidates": [
+    {
+      "id": "components/dispatch.eba/server/storage/dispatch/worker-eba.ts:66:5:getAll",
+      "identity": "components/dispatch.eba/server/storage/dispatch/worker-eba.ts#createWorkerDispatchEbaStorage.getAll",
+      "name": "getAll"
+    },
+    {
+      "id": "components/dispatch.hfe/server/storage/dispatch/worker-hfe.ts:121:5:getAll",
+      "identity": "components/dispatch.hfe/server/storage/dispatch/worker-hfe.ts#createWorkerDispatchHfeStorage.getAll",
+      "name": "getAll"
+    },
+    {
+      "id": "server/storage/comm.ts:1024:5:deleteCommInapp",
+      "identity": "server/storage/comm.ts#createCommInappStorage.deleteCommInapp",
+      "name": "deleteCommInapp"
+    },
+    {
+      "id": "server/storage/comm.ts:384:5:getCommSms",
+      "identity": "server/storage/comm.ts#createCommSmsStorage.getCommSms",
+      "name": "getCommSms"
+    },
+    {
+      "id": "server/storage/comm.ts:390:5:getCommSmsByComm",
+      "identity": "server/storage/comm.ts#createCommSmsStorage.getCommSmsByComm",
+      "name": "getCommSmsByComm"
+    },
+    {
+      "id": "server/storage/comm.ts:413:5:updateCommSmsByTwilioSid",
+      "identity": "server/storage/comm.ts#createCommSmsStorage.updateCommSmsByTwilioSid",
+      "name": "updateCommSmsByTwilioSid"
+    },
+    {
+      "id": "server/storage/comm.ts:453:5:deleteCommSms",
+      "identity": "server/storage/comm.ts#createCommSmsStorage.deleteCommSms",
+      "name": "deleteCommSms"
+    },
+    {
+      "id": "server/storage/comm.ts:526:5:getSmsOptin",
+      "identity": "server/storage/comm.ts#createCommSmsOptinStorage.getSmsOptin",
+      "name": "getSmsOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:610:5:deleteSmsOptin",
+      "identity": "server/storage/comm.ts#createCommSmsOptinStorage.deleteSmsOptin",
+      "name": "deleteSmsOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:620:5:getCommEmail",
+      "identity": "server/storage/comm.ts#createCommEmailStorage.getCommEmail",
+      "name": "getCommEmail"
+    },
+    {
+      "id": "server/storage/comm.ts:626:5:getCommEmailByComm",
+      "identity": "server/storage/comm.ts#createCommEmailStorage.getCommEmailByComm",
+      "name": "getCommEmailByComm"
+    },
+    {
+      "id": "server/storage/comm.ts:632:5:getCommEmailBySendGridId",
+      "identity": "server/storage/comm.ts#createCommEmailStorage.getCommEmailBySendGridId",
+      "name": "getCommEmailBySendGridId"
+    },
+    {
+      "id": "server/storage/comm.ts:661:5:deleteCommEmail",
+      "identity": "server/storage/comm.ts#createCommEmailStorage.deleteCommEmail",
+      "name": "deleteCommEmail"
+    },
+    {
+      "id": "server/storage/comm.ts:695:5:getEmailOptinByPublicToken",
+      "identity": "server/storage/comm.ts#createCommEmailOptinStorage.getEmailOptinByPublicToken",
+      "name": "getEmailOptinByPublicToken"
+    },
+    {
+      "id": "server/storage/comm.ts:701:5:getEmailOptin",
+      "identity": "server/storage/comm.ts#createCommEmailOptinStorage.getEmailOptin",
+      "name": "getEmailOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:707:5:getAllEmailOptins",
+      "identity": "server/storage/comm.ts#createCommEmailOptinStorage.getAllEmailOptins",
+      "name": "getAllEmailOptins"
+    },
+    {
+      "id": "server/storage/comm.ts:722:5:updateEmailOptin",
+      "identity": "server/storage/comm.ts#createCommEmailOptinStorage.updateEmailOptin",
+      "name": "updateEmailOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:743:5:updateEmailOptinByPublicToken",
+      "identity": "server/storage/comm.ts#createCommEmailOptinStorage.updateEmailOptinByPublicToken",
+      "name": "updateEmailOptinByPublicToken"
+    },
+    {
+      "id": "server/storage/comm.ts:753:5:getOrCreatePublicToken",
+      "identity": "server/storage/comm.ts#createCommEmailOptinStorage.getOrCreatePublicToken",
+      "name": "getOrCreatePublicToken"
+    },
+    {
+      "id": "server/storage/comm.ts:777:5:deleteEmailOptin",
+      "identity": "server/storage/comm.ts#createCommEmailOptinStorage.deleteEmailOptin",
+      "name": "deleteEmailOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:858:5:deleteCommPostal",
+      "identity": "server/storage/comm.ts#createCommPostalStorage.deleteCommPostal",
+      "name": "deleteCommPostal"
+    },
+    {
+      "id": "server/storage/comm.ts:887:5:getPostalOptinByPublicToken",
+      "identity": "server/storage/comm.ts#createCommPostalOptinStorage.getPostalOptinByPublicToken",
+      "name": "getPostalOptinByPublicToken"
+    },
+    {
+      "id": "server/storage/comm.ts:893:5:getPostalOptin",
+      "identity": "server/storage/comm.ts#createCommPostalOptinStorage.getPostalOptin",
+      "name": "getPostalOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:910:5:updatePostalOptin",
+      "identity": "server/storage/comm.ts#createCommPostalOptinStorage.updatePostalOptin",
+      "name": "updatePostalOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:922:5:updatePostalOptinByPublicToken",
+      "identity": "server/storage/comm.ts#createCommPostalOptinStorage.updatePostalOptinByPublicToken",
+      "name": "updatePostalOptinByPublicToken"
+    },
+    {
+      "id": "server/storage/comm.ts:928:5:getOrCreatePublicToken",
+      "identity": "server/storage/comm.ts#createCommPostalOptinStorage.getOrCreatePublicToken",
+      "name": "getOrCreatePublicToken"
+    },
+    {
+      "id": "server/storage/comm.ts:944:5:deletePostalOptin",
+      "identity": "server/storage/comm.ts#createCommPostalOptinStorage.deletePostalOptin",
+      "name": "deletePostalOptin"
+    },
+    {
+      "id": "server/storage/comm.ts:974:5:getCommInappByComm",
+      "identity": "server/storage/comm.ts#createCommInappStorage.getCommInappByComm",
+      "name": "getCommInappByComm"
+    },
+    {
+      "id": "server/storage/dispatch/worker-status.ts:182:5:getAll",
+      "identity": "server/storage/dispatch/worker-status.ts#createWorkerDispatchStatusStorage.getAll",
+      "name": "getAll"
+    },
+    {
+      "id": "server/storage/sitespecific/btu/worker-import.ts:372:5:getEmployerByName",
+      "identity": "server/storage/sitespecific/btu/worker-import.ts#createBtuWorkerImportStorage.getEmployerByName",
+      "name": "getEmployerByName"
+    },
+    {
+      "id": "server/storage/unified-options.ts:830:5:getMetadata",
+      "identity": "server/storage/unified-options.ts#createUnifiedOptionsStorage.getMetadata",
+      "name": "getMetadata"
+    },
+    {
+      "id": "server/storage/unified-options.ts:875:5:getAllTypes",
+      "identity": "server/storage/unified-options.ts#createUnifiedOptionsStorage.getAllTypes",
+      "name": "getAllTypes"
+    }
+  ],
+  "matchesByName": {
+    "deleteCommEmail": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 188,
+        "text": "deleteCommEmail(id: string): Promise<boolean>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 661,
+        "text": "async deleteCommEmail(id: string): Promise<boolean> {"
+      }
+    ],
+    "deleteCommInapp": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 963,
+        "text": "deleteCommInapp(id: string): Promise<boolean>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 1024,
+        "text": "async deleteCommInapp(id: string): Promise<boolean> {"
+      }
+    ],
+    "deleteCommPostal": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 797,
+        "text": "deleteCommPostal(id: string): Promise<boolean>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 858,
+        "text": "async deleteCommPostal(id: string): Promise<boolean> {"
+      }
+    ],
+    "deleteCommSms": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 174,
+        "text": "deleteCommSms(id: string): Promise<boolean>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 453,
+        "text": "async deleteCommSms(id: string): Promise<boolean> {"
+      }
+    ],
+    "deleteEmailOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 679,
+        "text": "deleteEmailOptin(id: string): Promise<boolean>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 777,
+        "text": "async deleteEmailOptin(id: string): Promise<boolean> {"
+      }
+    ],
+    "deletePostalOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 876,
+        "text": "deletePostalOptin(id: string): Promise<boolean>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 944,
+        "text": "async deletePostalOptin(id: string): Promise<boolean> {"
+      }
+    ],
+    "deleteSmsOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 478,
+        "text": "deleteSmsOptin(id: string): Promise<boolean>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 610,
+        "text": "async deleteSmsOptin(id: string): Promise<boolean> {"
+      }
+    ],
+    "getAll": [
+      {
+        "file": "client/src/lib/login-destination.ts",
+        "line": 57,
+        "text": "const values = params.getAll('destination');"
+      },
+      {
+        "file": "components/bulk/scripts/oneoffs/verify-bulk-participant-tokens.ts",
+        "line": 161,
+        "text": "const [message] = await storage.bulkMessages.getAll();"
+      },
+      {
+        "file": "components/bulk/server/modules/bulk/messages.ts",
+        "line": 127,
+        "text": "const items = await storage.bulkMessages.getAll({ status, medium, name });"
+      },
+      {
+        "file": "components/bulk/server/plugins/system/cron/plugins/bulkDeliver.ts",
+        "line": 99,
+        "text": "const queuedMessages = await storage.bulkMessages.getAll({ status: \"queued\" });"
+      },
+      {
+        "file": "components/bulk/server/storage/bulk/messages.ts",
+        "line": 10,
+        "text": "getAll(filters?: { status?: string; medium?: string; name?: string }): Promise<BulkMessage[]>;"
+      },
+      {
+        "file": "components/bulk/server/storage/bulk/messages.ts",
+        "line": 36,
+        "text": "async getAll(filters?: { status?: string; medium?: string; name?: string }): Promise<BulkMessage[]> {"
+      },
+      {
+        "file": "components/dispatch.asi/scripts/oneoffs/smoke-dispatch-asi.ts",
+        "line": 17,
+        "text": "const all = await storage.dispatches.getAll();"
+      },
+      {
+        "file": "components/dispatch.dnc/server/storage/dispatch/worker-dnc.ts",
+        "line": 37,
+        "text": "getAll(): Promise<WorkerDispatchDnc[]>;"
+      },
+      {
+        "file": "components/dispatch.dnc/server/storage/dispatch/worker-dnc.ts",
+        "line": 97,
+        "text": "async getAll() {"
+      },
+      {
+        "file": "components/dispatch.eba/server/storage/dispatch/worker-eba.ts",
+        "line": 16,
+        "text": "getAll(): Promise<WorkerDispatchEba[]>;"
+      },
+      {
+        "file": "components/dispatch.eba/server/storage/dispatch/worker-eba.ts",
+        "line": 66,
+        "text": "async getAll() {"
+      },
+      {
+        "file": "components/dispatch.hfe/server/storage/dispatch/worker-hfe.ts",
+        "line": 37,
+        "text": "getAll(): Promise<WorkerDispatchHfe[]>;"
+      },
+      {
+        "file": "components/dispatch.hfe/server/storage/dispatch/worker-hfe.ts",
+        "line": 121,
+        "text": "async getAll() {"
+      },
+      {
+        "file": "components/edls/scripts/oneoffs/populate-edls-assignments.ts",
+        "line": 60,
+        "text": "const allSheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/edls/scripts/oneoffs/test-edls-demand.ts",
+        "line": 7,
+        "text": "const sheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/edls/scripts/oneoffs/test-edls-unassigned.ts",
+        "line": 7,
+        "text": "const sheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/edls/scripts/oneoffs/test-snapshot-capture.ts",
+        "line": 9,
+        "text": "const sheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/edls/scripts/oneoffs/verify-edls-sheet-notifier.ts",
+        "line": 31,
+        "text": "const sheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/edls/scripts/oneoffs/verify-edls-view-policy.ts",
+        "line": 64,
+        "text": "const sheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/edls/scripts/oneoffs/verify-notifier-token-roots.ts",
+        "line": 19,
+        "text": "const sheet = (await storage.edlsSheets.getAll())[0];"
+      },
+      {
+        "file": "components/edls/server/modules/edls/tasks.ts",
+        "line": 22,
+        "text": "const tasks = await getEdlsTaskOptions().getAll();"
+      },
+      {
+        "file": "components/edls/server/modules/edls/tasks.ts",
+        "line": 32,
+        "text": "const tasks = await getEdlsTaskOptions().getAll();"
+      },
+      {
+        "file": "components/edls/server/storage/edls/sheets.ts",
+        "line": 158,
+        "text": "getAll(): Promise<EdlsSheet[]>;"
+      },
+      {
+        "file": "components/edls/server/storage/edls/sheets.ts",
+        "line": 251,
+        "text": "async getAll(): Promise<EdlsSheet[]> {"
+      },
+      {
+        "file": "components/sitespecific.bao.s1migration/scripts/s1-migration/lib/resolvers.ts",
+        "line": 289,
+        "text": "const all = await storage.ledger.accounts.getAll();"
+      },
+      {
+        "file": "components/sitespecific.bao.s1migration/scripts/s1-migration/seed-bao-production-baseline.ts",
+        "line": 104,
+        "text": "const existingAccounts = await storage.ledger.accounts.getAll();"
+      },
+      {
+        "file": "components/sitespecific.bao.s1migration/scripts/s1-migration/seed-bao-production-baseline.ts",
+        "line": 202,
+        "text": "const finalAccounts = await storage.ledger.accounts.getAll();"
+      },
+      {
+        "file": "components/sitespecific.bao/scripts/legacy-oneoffs/seed-bao-rate-source-test-data.ts",
+        "line": 36,
+        "text": "const accounts = (await storage.ledger.accounts.getAll()).filter((a: any) => a.isActive !== false);"
+      },
+      {
+        "file": "components/sitespecific.bao/scripts/legacy-oneoffs/smoke-bao-hourly-active-rate.ts",
+        "line": 23,
+        "text": "const accounts = await storage.ledger.accounts.getAll();"
+      },
+      {
+        "file": "components/sitespecific.bao/scripts/oneoffs/seed-start-healthnet-workers.ts",
+        "line": 213,
+        "text": "const all = await storage.facilities.getAll();"
+      },
+      {
+        "file": "components/sitespecific.bao/server/modules/sitespecific/bao/cobra.ts",
+        "line": 245,
+        "text": ".getAll()"
+      },
+      {
+        "file": "components/sitespecific.bao/server/modules/trust/open-enrollment-windows.ts",
+        "line": 79,
+        "text": "const records = await windowsStorage.getAll();"
+      },
+      {
+        "file": "components/sitespecific.bao/server/plugins/wizards/plugins/bao-exemptions-data.ts",
+        "line": 30,
+        "text": "for (const { id, metadata } of eligibilityPluginRegistry.getAll()) {"
+      },
+      {
+        "file": "components/sitespecific.bao/server/services/sitespecific/bao/worker-coverage-dashboard.ts",
+        "line": 242,
+        "text": "storage.ledger.accounts.getAll(),"
+      },
+      {
+        "file": "components/sitespecific.bao/server/storage/trust/open-enrollment-windows.ts",
+        "line": 25,
+        "text": "getAll(): Promise<OpenEnrollmentWindow[]>;"
+      },
+      {
+        "file": "components/sitespecific.bao/server/storage/trust/open-enrollment-windows.ts",
+        "line": 49,
+        "text": "async getAll(): Promise<OpenEnrollmentWindow[]> {"
+      },
+      {
+        "file": "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts",
+        "line": 40,
+        "text": "eligibilityPluginRegistry: { getAll: () => [] },"
+      },
+      {
+        "file": "components/sitespecific.bao/tests/sitespecific/bao-cobra-help-routes.test.ts",
+        "line": 11,
+        "text": "const local = { getAll: vi.fn(async () => [localHelp]), findMatchingForPath: vi.fn(async () => [localHelp]),"
+      },
+      {
+        "file": "components/sitespecific.bao/tests/sitespecific/bao-worker-coverage-dashboard.test.ts",
+        "line": 41,
+        "text": "accounts: { getAll: async () => ["
+      },
+      {
+        "file": "components/sitespecific.bao/tests/sitespecific/bao-worker-coverage-dashboard.test.ts",
+        "line": 189,
+        "text": "accounts: { getAll: async () => ["
+      },
+      {
+        "file": "components/sitespecific.bao/tests/wizards/bao-exemptions.test.ts",
+        "line": 47,
+        "text": "getAll: () => [\"hours\", \"employment\"].map(id => ({ id, metadata: { id, name: id } })),"
+      },
+      {
+        "file": "components/sitespecific.bao/tests/wizards/enrollment-self-service.test.ts",
+        "line": 45,
+        "text": "vi.spyOn(storage.openEnrollmentWindows, \"getAll\").mockResolvedValue([windowRow] as any);"
+      },
+      {
+        "file": "components/sitespecific.bao/tests/wizards/enrollment-self-service.test.ts",
+        "line": 136,
+        "text": "for (const method of [\"getAll\", \"get\", \"getByPlanYear\", \"create\", \"update\", \"delete\"] as const) {"
+      },
+      {
+        "file": "components/sitespecific.freeman.authorization/server/startup.ts",
+        "line": 10,
+        "text": "for (const client of await storage.wsClients.getAll()) {"
+      },
+      {
+        "file": "components/sitespecific.freeman.edls_migrate/server/modules/sitespecific/freeman/edls-migrate/import.ts",
+        "line": 1002,
+        "text": "const matches = (await storage.freemanCrewleads.getAll())"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/modules/sitespecific/freeman/crewleads-transfer.ts",
+        "line": 29,
+        "text": "const records = (await crewleads.getAll()).map(({ name, siriusId }) => ({ name, siriusId }));"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/modules/sitespecific/freeman/crewleads-transfer.ts",
+        "line": 45,
+        "text": "const rows = await crewleads.getAll();"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/modules/sitespecific/freeman/crewleads.ts",
+        "line": 46,
+        "text": "const records = await crewleadsStorage.getAll();"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/modules/t631/sync-workers.ts",
+        "line": 64,
+        "text": "const allMs = (await getOptionsType(\"worker-ms\")!.getAll()) as Array<{"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/storage/edls/passport-export.ts",
+        "line": 179,
+        "text": "getAll(): Promise<{ id: string; siriusId: string }[]>;"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/storage/edls/passport-export.ts",
+        "line": 183,
+        "text": "const crewleads = await freemanCrewleads.getAll();"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/storage/sitespecific/freeman/crewleads.ts",
+        "line": 14,
+        "text": "getAll(): Promise<FreemanCrewlead[]>;"
+      },
+      {
+        "file": "components/sitespecific.freeman/server/storage/sitespecific/freeman/crewleads.ts",
+        "line": 40,
+        "text": "async getAll(): Promise<FreemanCrewlead[]> {"
+      },
+      {
+        "file": "components/sitespecific.freeman/tests/sitespecific/t631-ein-reconciliation.test.ts",
+        "line": 69,
+        "text": "getAll: async () => state.syncStatus ? [{ id: \"ms\", industryId: \"industry\", siriusId: \"APP\", name: \"Apprentice\" }] : [],"
+      },
+      {
+        "file": "components/sitespecific.freeman/tests/sitespecific/t631-overhead-replay.test.ts",
+        "line": 22,
+        "text": "vi.mock(\"../../../../server/modules/options-registry\", () => ({ getOptionsType: () => ({ getAll: async () => [] }) }));"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 50,
+        "text": "const records = await pensionStorage.benefitSchedules.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 165,
+        "text": "const records = await pensionStorage.accrualTiers.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 333,
+        "text": "const records = await pensionStorage.shareValues.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 447,
+        "text": "const records = await pensionStorage.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 560,
+        "text": "const records = await pensionStorage.employerPlans.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 628,
+        "text": "const accounts = await storage.ledger.accounts.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 683,
+        "text": "const accounts = await storage.ledger.accounts.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 761,
+        "text": "const allPlanYears = await pensionStorage.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 925,
+        "text": "const records = await pensionStorage.aiFactors.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 985,
+        "text": "const records = await pensionStorage.payoutFactors.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 1144,
+        "text": "const records = await pensionStorage.earlyRetirementFactors.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 1195,
+        "text": "const records = await pensionStorage.interestRates.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 1247,
+        "text": "pensionStorage.aiFactors.getAll(),"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 1248,
+        "text": "pensionStorage.payoutFactors.getAll(),"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 1249,
+        "text": "pensionStorage.earlyRetirementFactors.getAll(),"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/modules/sitespecific/gbhet/pension.ts",
+        "line": 1250,
+        "text": "pensionStorage.interestRates.getAll(),"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/plugins/ledger/charge/plugins/gbhetPensionSlaHourly.ts",
+        "line": 49,
+        "text": "const planYears = await storage.gbhetPension.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/services/sitespecific/gbhet/pension-payout-calculator.ts",
+        "line": 570,
+        "text": "const planYears = await storage.gbhetPension.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/services/sitespecific/gbhet/pension-payout-calculator.ts",
+        "line": 579,
+        "text": "const factors = await storage.gbhetPension.earlyRetirementFactors.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/services/sitespecific/gbhet/pension-payout-calculator.ts",
+        "line": 849,
+        "text": "const allAiFactors = await storage.gbhetPension.aiFactors.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/services/sitespecific/gbhet/pension-sla.ts",
+        "line": 280,
+        "text": "const allPlanYears = await storage.gbhetPension.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/services/sitespecific/gbhet/pension-sla.ts",
+        "line": 408,
+        "text": "const allPlanYears = await storage.gbhetPension.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/services/sitespecific/gbhet/pension-sla.ts",
+        "line": 701,
+        "text": "const allPlanYears = await storage.gbhetPension.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/services/sitespecific/gbhet/pension-sla.ts",
+        "line": 822,
+        "text": "const allPlanYears = await storage.gbhetPension.planYears.getAll();"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 63,
+        "text": "getAll(): Promise<GbhetPensionBenefitSchedule[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 74,
+        "text": "getAll(): Promise<GbhetPensionAccrualTier[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 85,
+        "text": "getAll(): Promise<GbhetPensionAnnualSummary[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 98,
+        "text": "getAll(): Promise<GbhetPensionShareValue[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 108,
+        "text": "getAll(): Promise<GbhetPensionPlanYear[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 118,
+        "text": "getAll(): Promise<(GbhetPensionEmployerPlan & { employerName: string })[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 127,
+        "text": "getAll(): Promise<GbhetPensionAiFactor[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 137,
+        "text": "getAll(): Promise<GbhetPensionPayoutFactor[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 150,
+        "text": "getAll(): Promise<GbhetPensionEarlyRetirementFactor[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 159,
+        "text": "getAll(): Promise<GbhetPensionInterestRate[]>;"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 198,
+        "text": "async getAll(): Promise<GbhetPensionBenefitSchedule[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 291,
+        "text": "async getAll(): Promise<GbhetPensionAccrualTier[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 388,
+        "text": "async getAll(): Promise<GbhetPensionAnnualSummary[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 518,
+        "text": "async getAll(): Promise<GbhetPensionShareValue[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 598,
+        "text": "async getAll(): Promise<GbhetPensionPlanYear[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 676,
+        "text": "async getAll(): Promise<(GbhetPensionEmployerPlan & { employerName: string })[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 756,
+        "text": "async getAll(): Promise<GbhetPensionAiFactor[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 810,
+        "text": "async getAll(): Promise<GbhetPensionPayoutFactor[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 900,
+        "text": "async getAll(): Promise<GbhetPensionEarlyRetirementFactor[]> {"
+      },
+      {
+        "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+        "line": 948,
+        "text": "async getAll(): Promise<GbhetPensionInterestRate[]> {"
+      },
+      {
+        "file": "components/system.sftp.client/server/modules/sftp-client-destinations.ts",
+        "line": 34,
+        "text": "const all = await storage.sftpClientDestinations.getAll();"
+      },
+      {
+        "file": "components/system.sftp.client/server/storage/sftp-client-destinations.ts",
+        "line": 16,
+        "text": "getAll(): Promise<SftpClientDestination[]>;"
+      },
+      {
+        "file": "components/system.sftp.client/server/storage/sftp-client-destinations.ts",
+        "line": 26,
+        "text": "async getAll(): Promise<SftpClientDestination[]> {"
+      },
+      {
+        "file": "components/trust.benefits/server/plugins/trust/eligibility/registry.ts",
+        "line": 59,
+        "text": "getAll(): RegisteredEligibilityPlugin[] {"
+      },
+      {
+        "file": "components/trust.benefits/server/plugins/trust/eligibility/registry.ts",
+        "line": 68,
+        "text": "return this.getAll().filter((p) => {"
+      },
+      {
+        "file": "components/trust.benefits/server/plugins/trust/eligibility/registry.ts",
+        "line": 99,
+        "text": "return eligibilityPluginRegistry.getAll();"
+      },
+      {
+        "file": "components/trust.providers/scripts/oneoffs/contact-position-smoke.ts",
+        "line": 8,
+        "text": "*     getAll) return it, update edits and clears it, and a position-only"
+      },
+      {
+        "file": "components/trust.providers/scripts/oneoffs/contact-position-smoke.ts",
+        "line": 69,
+        "text": "const all = await storage.employerContacts.getAll({ employerId: employer.id });"
+      },
+      {
+        "file": "components/trust.providers/scripts/oneoffs/contact-position-smoke.ts",
+        "line": 70,
+        "text": "check(\"EC getAll returns position\", all.find((l) => l.id === ec.id)?.position === \"Director of Human Resources\");"
+      },
+      {
+        "file": "components/trust.providers/server/modules/trust/provider/contact-routes.ts",
+        "line": 28,
+        "text": "const providerContacts = await storage.trustProviderContacts.getAll(filters);"
+      },
+      {
+        "file": "components/trust.providers/server/storage/trust/provider/contacts.ts",
+        "line": 18,
+        "text": "getAll(filters?: { providerId?: string; contactName?: string; contactTypeId?: string }): Promise<Array<TrustProviderContact & { contact: Contact; provider: TrustProvider; contactType?: { id: string; name: string; description: string | null } | null }>>;"
+      },
+      {
+        "file": "components/trust.providers/server/storage/trust/provider/contacts.ts",
+        "line": 90,
+        "text": "async getAll(filters?: { providerId?: string; contactName?: string; contactTypeId?: string }): Promise<Array<TrustProviderContact & { contact: Contact; provider: TrustProvider; contactType?: { id: string; name: string; description: string | null } | null }>> {"
+      },
+      {
+        "file": "components/worker.aat/scripts/oneoffs/verify-edls-removed-worker-notices.ts",
+        "line": 81,
+        "text": "const sheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/worker.aat/scripts/oneoffs/verify-notifier-comm-writeback.ts",
+        "line": 131,
+        "text": "const sheets = await storage.edlsSheets.getAll();"
+      },
+      {
+        "file": "components/worker.certifications/server/storage/workers/certifications.ts",
+        "line": 169,
+        "text": "getAll(): Promise<WorkerCertification[]>;"
+      },
+      {
+        "file": "components/worker.certifications/server/storage/workers/certifications.ts",
+        "line": 233,
+        "text": "async getAll(): Promise<WorkerCertification[]> {"
+      },
+      {
+        "file": "components/worker.skills/server/storage/workers/skills.ts",
+        "line": 25,
+        "text": "getAll(): Promise<WorkerSkill[]>;"
+      },
+      {
+        "file": "components/worker.skills/server/storage/workers/skills.ts",
+        "line": 76,
+        "text": "async getAll(): Promise<WorkerSkill[]> {"
+      },
+      {
+        "file": "scripts/migrate/baseline/sirius-dev-20260518.ts",
+        "line": 152,
+        "text": "const all = await storage.variables.getAll();"
+      },
+      {
+        "file": "scripts/oneoffs/populate-ledger-payments.ts",
+        "line": 262,
+        "text": "const allPayments = await storage.ledger.payments.getAll();"
+      },
+      {
+        "file": "scripts/oneoffs/smoke-ledger-entry-events.ts",
+        "line": 18,
+        "text": "const eas = await storage.ledger.ea.getAll();"
+      },
+      {
+        "file": "scripts/oneoffs/smoke-primary-unavailable.ts",
+        "line": 19,
+        "text": "const all = await storage.dispatches.getAll();"
+      },
+      {
+        "file": "server/auth/index.ts",
+        "line": 49,
+        "text": "getAll(): AuthProvider[] {"
+      },
+      {
+        "file": "server/auth/index.ts",
+        "line": 193,
+        "text": "const registeredProviders = providerRegistry.getAll();"
+      },
+      {
+        "file": "server/auth/index.ts",
+        "line": 287,
+        "text": "const providers = providerRegistry.getAll().map((p) => ({"
+      },
+      {
+        "file": "server/auth/types.ts",
+        "line": 133,
+        "text": "getAll(): AuthProvider[];"
+      },
+      {
+        "file": "server/modules/auth-settings.ts",
+        "line": 31,
+        "text": "const providers = providerRegistry.getAll().map((p) => ({"
+      },
+      {
+        "file": "server/modules/business-calendars.ts",
+        "line": 42,
+        "text": "res.json(await storage.businessCalendars.getAll());"
+      },
+      {
+        "file": "server/modules/employers/companies.ts",
+        "line": 20,
+        "text": "const companies = await storage.companies.getAll();"
+      },
+      {
+        "file": "server/modules/employers/contacts.ts",
+        "line": 132,
+        "text": "const contacts = await storage.employerContacts.getAll(filters);"
+      },
+      {
+        "file": "server/modules/employers/contacts.ts",
+        "line": 143,
+        "text": "const rows = await storage.employerContacts.getAll(filters);"
+      },
+      {
+        "file": "server/modules/events.ts",
+        "line": 88,
+        "text": "const events = await storage.events.getAll();"
+      },
+      {
+        "file": "server/modules/events.ts",
+        "line": 93,
+        "text": "const occurrences = await storage.eventOccurrences.getAll(event.id);"
+      },
+      {
+        "file": "server/modules/events.ts",
+        "line": 114,
+        "text": "const occurrences = await storage.eventOccurrences.getAll(id);"
+      },
+      {
+        "file": "server/modules/events.ts",
+        "line": 245,
+        "text": "const occurrences = await storage.eventOccurrences.getAll(id);"
+      },
+      {
+        "file": "server/modules/helps.ts",
+        "line": 35,
+        "text": "const dbEntries = (await storage.helps.getAll()).map((h) => ({ ...h, source: \"config\" as const }));"
+      },
+      {
+        "file": "server/modules/ledger/accounts.ts",
+        "line": 45,
+        "text": "const accounts = await storage.ledger.accounts.getAll();"
+      },
+      {
+        "file": "server/modules/ledger/ea.ts",
+        "line": 33,
+        "text": "let entries = await storage.ledger.ea.getAll();"
+      },
+      {
+        "file": "server/modules/ledger/payment-batches.ts",
+        "line": 28,
+        "text": "const batches = await storage.ledger.paymentBatches.getAll();"
+      },
+      {
+        "file": "server/modules/ledger/payments.ts",
+        "line": 569,
+        "text": "const payments = await storage.ledger.payments.getAll();"
+      },
+      {
+        "file": "server/modules/letter-templates.ts",
+        "line": 137,
+        "text": "const rows = await storage.letterTemplates.getAll({"
+      },
+      {
+        "file": "server/modules/options-registry.ts",
+        "line": 13,
+        "text": "getAll: () => Promise<any[]>;"
+      },
+      {
+        "file": "server/modules/options-registry.ts",
+        "line": 63,
+        "text": "getAll: () => storage.list(type),"
+      },
+      {
+        "file": "server/modules/options-routes.ts",
+        "line": 169,
+        "text": "const facilities = await storage.facilities.getAll();"
+      },
+      {
+        "file": "server/modules/options-routes.ts",
+        "line": 286,
+        "text": "const clients = await storage.wsClients.getAll();"
+      },
+      {
+        "file": "server/modules/options-routes.ts",
+        "line": 308,
+        "text": "const items = await config.getAll();"
+      },
+      {
+        "file": "server/modules/options-routes.ts",
+        "line": 443,
+        "text": "const affected = (await storage.workerBans.getAll()).filter("
+      },
+      {
+        "file": "server/modules/options-write-rules.ts",
+        "line": 289,
+        "text": "const allBans = await storage.workerBans.getAll();"
+      },
+      {
+        "file": "server/modules/sitespecific/btu/csg.ts",
+        "line": 49,
+        "text": "const records = await btuCsgStorage.getAll();"
+      },
+      {
+        "file": "server/modules/sitespecific/btu/csg.ts",
+        "line": 218,
+        "text": "const records = await employerMapStorage.getAll(filters);"
+      },
+      {
+        "file": "server/modules/sitespecific/btu/csg.ts",
+        "line": 281,
+        "text": "const allRecords = await employerMapStorage.getAll();"
+      },
+      {
+        "file": "server/modules/sitespecific/btu/school.ts",
+        "line": 34,
+        "text": "const records = await schoolTypesStorage.getAll();"
+      },
+      {
+        "file": "server/modules/sitespecific/btu/school.ts",
+        "line": 131,
+        "text": "const records = await regionsStorage.getAll();"
+      },
+      {
+        "file": "server/modules/sitespecific/btu/school.ts",
+        "line": 228,
+        "text": "const records = await schoolAttributesStorage.getAll();"
+      },
+      {
+        "file": "server/modules/sitespecific/btu/territories.ts",
+        "line": 37,
+        "text": "const records = await territoriesStorage.getAll();"
+      },
+      {
+        "file": "server/modules/system/variables.ts",
+        "line": 36,
+        "text": "const variables = await storage.variables.getAll();"
+      },
+      {
+        "file": "server/modules/webservices/admin.ts",
+        "line": 92,
+        "text": "const clients = await storage.wsClients.getAll();"
+      },
+      {
+        "file": "server/modules/webservices/admin.ts",
+        "line": 544,
+        "text": "storage.wsClients.getAll(),"
+      },
+      {
+        "file": "server/plugins/dashboard/index.ts",
+        "line": 165,
+        "text": "plugins: dashboardPluginRegistry.getAll().map((p) => p.id),"
+      },
+      {
+        "file": "server/plugins/dashboard/plugins/ws-usage-byclient.ts",
+        "line": 28,
+        "text": "ctx.storage.wsClients.getAll(),"
+      },
+      {
+        "file": "server/plugins/dashboard/registry.ts",
+        "line": 219,
+        "text": "getAll(): DashboardPlugin[] {"
+      },
+      {
+        "file": "server/plugins/dashboard/registry.ts",
+        "line": 495,
+        "text": "const all = await storage.variables.getAll();"
+      },
+      {
+        "file": "server/plugins/ledger/charge/registry.ts",
+        "line": 76,
+        "text": "getAll(): RegisteredChargePlugin[] {"
+      },
+      {
+        "file": "server/plugins/ledger/charge/registry.ts",
+        "line": 122,
+        "text": "return chargePluginRegistry.getAll();"
+      },
+      {
+        "file": "server/routes.ts",
+        "line": 717,
+        "text": "return config ? config.getAll() : [];"
+      },
+      {
+        "file": "server/routes.ts",
+        "line": 799,
+        "text": "return config ? config.getAll() : [];"
+      },
+      {
+        "file": "server/storage/business-calendars.ts",
+        "line": 26,
+        "text": "getAll(): Promise<BusinessCalendar[]>;"
+      },
+      {
+        "file": "server/storage/business-calendars.ts",
+        "line": 54,
+        "text": "async getAll(): Promise<BusinessCalendar[]> {"
+      },
+      {
+        "file": "server/storage/dispatch/dispatches.ts",
+        "line": 98,
+        "text": "getAll(): Promise<Dispatch[]>;"
+      },
+      {
+        "file": "server/storage/dispatch/dispatches.ts",
+        "line": 355,
+        "text": "async getAll(): Promise<Dispatch[]> {"
+      },
+      {
+        "file": "server/storage/dispatch/job-groups.ts",
+        "line": 29,
+        "text": "getAll(): Promise<DispatchJobGroup[]>;"
+      },
+      {
+        "file": "server/storage/dispatch/job-groups.ts",
+        "line": 86,
+        "text": "async getAll(): Promise<DispatchJobGroup[]> {"
+      },
+      {
+        "file": "server/storage/dispatch/worker-status.ts",
+        "line": 89,
+        "text": "getAll(): Promise<WorkerDispatchStatus[]>;"
+      },
+      {
+        "file": "server/storage/dispatch/worker-status.ts",
+        "line": 182,
+        "text": "async getAll(): Promise<WorkerDispatchStatus[]> {"
+      },
+      {
+        "file": "server/storage/employers/companies.ts",
+        "line": 8,
+        "text": "getAll(): Promise<Company[]>;"
+      },
+      {
+        "file": "server/storage/employers/companies.ts",
+        "line": 28,
+        "text": "async getAll(): Promise<Company[]> {"
+      },
+      {
+        "file": "server/storage/employers/contacts.ts",
+        "line": 17,
+        "text": "getAll(filters?: { employerId?: string; contactName?: string; contactTypeId?: string }): Promise<Array<EmployerContact & { contact: Contact; employer: Employer; contactType?: { id: string; name: string; description: string | null } | null }>>;"
+      },
+      {
+        "file": "server/storage/employers/contacts.ts",
+        "line": 124,
+        "text": "async getAll(filters?: { employerId?: string; contactName?: string; contactTypeId?: string }): Promise<Array<EmployerContact & { contact: Contact; employer: Employer; contactType?: { id: string; name: string; description: string | null; data: unknown } | null }>> {"
+      },
+      {
+        "file": "server/storage/events.ts",
+        "line": 24,
+        "text": "getAll(): Promise<Event[]>;"
+      },
+      {
+        "file": "server/storage/events.ts",
+        "line": 45,
+        "text": "getAll(eventId: string): Promise<EventOccurrence[]>;"
+      },
+      {
+        "file": "server/storage/events.ts",
+        "line": 81,
+        "text": "async getAll(): Promise<Event[]> {"
+      },
+      {
+        "file": "server/storage/events.ts",
+        "line": 120,
+        "text": "async getAll(eventId: string): Promise<EventOccurrence[]> {"
+      },
+      {
+        "file": "server/storage/facility/facilities.ts",
+        "line": 55,
+        "text": "getAll(): Promise<Facility[]>;"
+      },
+      {
+        "file": "server/storage/facility/facilities.ts",
+        "line": 161,
+        "text": "async getAll(): Promise<Facility[]> {"
+      },
+      {
+        "file": "server/storage/helps.ts",
+        "line": 6,
+        "text": "getAll(): Promise<Help[]>;"
+      },
+      {
+        "file": "server/storage/helps.ts",
+        "line": 21,
+        "text": "async getAll(): Promise<Help[]> {"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 39,
+        "text": "getAll(): Promise<SelectLedgerEa[]>;"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 69,
+        "text": "getAll(): Promise<LedgerPayment[]>;"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 123,
+        "text": "getAll(): Promise<Ledger[]>;"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 265,
+        "text": "getAll(): Promise<LedgerAccount[]>;"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 280,
+        "text": "getAll(): Promise<LedgerPaymentBatch[]>;"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 354,
+        "text": "async getAll(): Promise<LedgerAccount[]> {"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 497,
+        "text": "async getAll(): Promise<SelectLedgerEa[]> {"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 730,
+        "text": "async getAll(): Promise<LedgerPayment[]> {"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 1114,
+        "text": "async getAll(): Promise<Ledger[]> {"
+      },
+      {
+        "file": "server/storage/ledger.ts",
+        "line": 2674,
+        "text": "async getAll(): Promise<LedgerPaymentBatch[]> {"
+      },
+      {
+        "file": "server/storage/ledger/payment_methods.ts",
+        "line": 19,
+        "text": "getAll(): Promise<LedgerPaymentMethodWithCreatedDate[]>;"
+      },
+      {
+        "file": "server/storage/ledger/payment_methods.ts",
+        "line": 58,
+        "text": "async getAll(): Promise<LedgerPaymentMethodWithCreatedDate[]> {"
+      },
+      {
+        "file": "server/storage/letter-templates.ts",
+        "line": 11,
+        "text": "getAll(filters?: { medium?: string; contextId?: string }): Promise<LetterTemplate[]>;"
+      },
+      {
+        "file": "server/storage/letter-templates.ts",
+        "line": 23,
+        "text": "async getAll(filters = {}) {"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/csg.ts",
+        "line": 21,
+        "text": "getAll(): Promise<BtuCsgRecord[]>;"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/csg.ts",
+        "line": 37,
+        "text": "async getAll(): Promise<BtuCsgRecord[]> {"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/employer-map.ts",
+        "line": 28,
+        "text": "getAll(filters?: BtuEmployerMapFilters): Promise<BtuEmployerMap[]>;"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/employer-map.ts",
+        "line": 48,
+        "text": "async getAll(filters?: BtuEmployerMapFilters): Promise<BtuEmployerMap[]> {"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/regions.ts",
+        "line": 14,
+        "text": "getAll(): Promise<BtuRegion[]>;"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/regions.ts",
+        "line": 30,
+        "text": "async getAll(): Promise<BtuRegion[]> {"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/school-attributes.ts",
+        "line": 14,
+        "text": "getAll(): Promise<BtuSchoolAttributes[]>;"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/school-attributes.ts",
+        "line": 31,
+        "text": "async getAll(): Promise<BtuSchoolAttributes[]> {"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/school-types.ts",
+        "line": 14,
+        "text": "getAll(): Promise<BtuSchoolType[]>;"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/school-types.ts",
+        "line": 30,
+        "text": "async getAll(): Promise<BtuSchoolType[]> {"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/territories.ts",
+        "line": 16,
+        "text": "getAll(): Promise<BtuTerritory[]>;"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/territories.ts",
+        "line": 41,
+        "text": "async getAll(): Promise<BtuTerritory[]> {"
+      },
+      {
+        "file": "server/storage/system/plugin-configs.ts",
+        "line": 155,
+        "text": "getAll(): Promise<PluginConfig[]>;"
+      },
+      {
+        "file": "server/storage/system/plugin-configs.ts",
+        "line": 316,
+        "text": "async getAll(): Promise<PluginConfig[]> {"
+      },
+      {
+        "file": "server/storage/system/variables.ts",
+        "line": 28,
+        "text": "getAll(): Promise<Variable[]>;"
+      },
+      {
+        "file": "server/storage/system/variables.ts",
+        "line": 57,
+        "text": "async getAll(): Promise<Variable[]> {"
+      },
+      {
+        "file": "server/storage/users.ts",
+        "line": 550,
+        "text": "return permissionRegistry.getAll();"
+      },
+      {
+        "file": "server/storage/webservices.ts",
+        "line": 23,
+        "text": "getAll(): Promise<WsClient[]>;"
+      },
+      {
+        "file": "server/storage/webservices.ts",
+        "line": 94,
+        "text": "async getAll(): Promise<WsClient[]> {"
+      },
+      {
+        "file": "server/storage/worker-bans.ts",
+        "line": 31,
+        "text": "getAll(): Promise<WorkerBan[]>;"
+      },
+      {
+        "file": "server/storage/worker-bans.ts",
+        "line": 133,
+        "text": "async getAll(): Promise<WorkerBan[]> {"
+      },
+      {
+        "file": "shared/accessPolicies.ts",
+        "line": 165,
+        "text": "getAll(): AccessPolicy[] {"
+      },
+      {
+        "file": "shared/permissions.ts",
+        "line": 34,
+        "text": "getAll(): PermissionDefinition[] {"
+      },
+      {
+        "file": "shared/permissions.ts",
+        "line": 63,
+        "text": "return this.getAll().filter(p => p.module === module);"
+      },
+      {
+        "file": "tests/auth/auth-settings-route.test.ts",
+        "line": 27,
+        "text": "getAll: () => [{ type: \"saml\" }],"
+      },
+      {
+        "file": "tests/comm/letter-template-normalization.test.ts",
+        "line": 12,
+        "text": "getAll: async () => state.row ? [state.row] : [],"
+      },
+      {
+        "file": "tests/help/fixtures/help-routes.ts",
+        "line": 17,
+        "text": "getAll: vi.fn(async () => [localHelp]),"
+      },
+      {
+        "file": "tests/ledger/payment-help.test.ts",
+        "line": 149,
+        "text": "getAll: async () => [local],"
+      },
+      {
+        "file": "tests/storage/table-exists-cache.test.ts",
+        "line": 118,
+        "text": "await expect(regions.getAll()).rejects.toThrow('COMPONENT_TABLE_NOT_FOUND');"
+      },
+      {
+        "file": "tests/storage/table-exists-cache.test.ts",
+        "line": 119,
+        "text": "await expect(regions.getAll()).rejects.toThrow('COMPONENT_TABLE_NOT_FOUND');"
+      },
+      {
+        "file": "tests/storage/table-exists-cache.test.ts",
+        "line": 127,
+        "text": "await expect(regions.getAll()).rejects.toThrow('COMPONENT_TABLE_NOT_FOUND');"
+      },
+      {
+        "file": "tests/storage/table-exists-cache.test.ts",
+        "line": 131,
+        "text": "await expect(regions.getAll()).resolves.toEqual(regionRows);"
+      },
+      {
+        "file": "tests/storage/table-exists-cache.test.ts",
+        "line": 136,
+        "text": "await expect(regions.getAll()).resolves.toEqual(regionRows);"
+      },
+      {
+        "file": "tests/webclient/fixtures/twilio-native-esm.ts",
+        "line": 57,
+        "text": "assert.deepEqual(calls[3].url.searchParams.getAll(\"tag\"), [\"a\", \"b\"]);"
+      },
+      {
+        "file": "tests/workers/directory-browser-entry.tsx",
+        "line": 15,
+        "text": "window.directoryFixtureKeys = () => JSON.stringify(queryClient.getQueryCache().getAll().map(query => query.queryKey));"
+      },
+      {
+        "file": "tests/workers/directory-browser.mjs",
+        "line": 58,
+        "text": "if (url.searchParams.getAll(key).length > 1) body[key] = url.searchParams.getAll(key).join(\",\");"
+      }
+    ],
+    "getAllEmailOptins": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 673,
+        "text": "getAllEmailOptins(): Promise<CommEmailOptin[]>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 707,
+        "text": "async getAllEmailOptins(): Promise<CommEmailOptin[]> {"
+      }
+    ],
+    "getAllTypes": [
+      {
+        "file": "server/storage/unified-options.ts",
+        "line": 698,
+        "text": "getAllTypes(): OptionsTypeName[];"
+      },
+      {
+        "file": "server/storage/unified-options.ts",
+        "line": 875,
+        "text": "getAllTypes(): OptionsTypeName[] {"
+      }
+    ],
+    "getCommEmail": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 183,
+        "text": "getCommEmail(id: string): Promise<CommEmail | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 620,
+        "text": "async getCommEmail(id: string): Promise<CommEmail | undefined> {"
+      }
+    ],
+    "getCommEmailByComm": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 184,
+        "text": "getCommEmailByComm(commId: string): Promise<CommEmail | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 626,
+        "text": "async getCommEmailByComm(commId: string): Promise<CommEmail | undefined> {"
+      }
+    ],
+    "getCommEmailBySendGridId": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 185,
+        "text": "getCommEmailBySendGridId(sendgridMessageId: string): Promise<CommEmailWithComm | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 632,
+        "text": "async getCommEmailBySendGridId(sendgridMessageId: string): Promise<CommEmailWithComm | undefined> {"
+      }
+    ],
+    "getCommInappByComm": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 958,
+        "text": "getCommInappByComm(commId: string): Promise<CommInapp | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 974,
+        "text": "async getCommInappByComm(commId: string): Promise<CommInapp | undefined> {"
+      }
+    ],
+    "getCommSms": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 168,
+        "text": "getCommSms(id: string): Promise<CommSms | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 384,
+        "text": "async getCommSms(id: string): Promise<CommSms | undefined> {"
+      }
+    ],
+    "getCommSmsByComm": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 169,
+        "text": "getCommSmsByComm(commId: string): Promise<CommSms | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 390,
+        "text": "async getCommSmsByComm(commId: string): Promise<CommSms | undefined> {"
+      }
+    ],
+    "getEmailOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 672,
+        "text": "getEmailOptin(id: string): Promise<CommEmailOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 701,
+        "text": "async getEmailOptin(id: string): Promise<CommEmailOptin | undefined> {"
+      }
+    ],
+    "getEmailOptinByPublicToken": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 671,
+        "text": "getEmailOptinByPublicToken(token: string): Promise<CommEmailOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 695,
+        "text": "async getEmailOptinByPublicToken(token: string): Promise<CommEmailOptin | undefined> {"
+      }
+    ],
+    "getEmployerByName": [
+      {
+        "file": "server/storage/sitespecific/btu/worker-import.ts",
+        "line": 95,
+        "text": "getEmployerByName(name: string): Promise<{ id: string; name: string } | undefined>;"
+      },
+      {
+        "file": "server/storage/sitespecific/btu/worker-import.ts",
+        "line": 372,
+        "text": "async getEmployerByName(name: string): Promise<{ id: string; name: string } | undefined> {"
+      }
+    ],
+    "getMetadata": [
+      {
+        "file": "components/edls/server/snapshot-capture.ts",
+        "line": 14,
+        "text": "getMetadata: p => entityMetadataStorage.getSnapshotMetadata(p.sheetId),"
+      },
+      {
+        "file": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-production-bootstrap-seed-tests.ts",
+        "line": 153,
+        "text": ".filter((plugin) => cronPluginRegistry.getMetadata(plugin).singleton === true)"
+      },
+      {
+        "file": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-production-bootstrap-seed-tests.ts",
+        "line": 154,
+        "text": ".map((plugin) => cronPluginRegistry.getMetadata(plugin).id)"
+      },
+      {
+        "file": "components/sitespecific.bao.s1migration/scripts/s1-migration/lockout-bootstrap-crons.ts",
+        "line": 35,
+        "text": ".filter((plugin) => cronPluginRegistry.getMetadata(plugin).singleton === true)"
+      },
+      {
+        "file": "components/sitespecific.bao.s1migration/scripts/s1-migration/lockout-bootstrap-crons.ts",
+        "line": 36,
+        "text": ".map((plugin) => cronPluginRegistry.getMetadata(plugin).id)"
+      },
+      {
+        "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-run-persistence.test.ts",
+        "line": 9,
+        "text": "get: () => ({ id: \"legal\", steps: [] }), getStep: mocks.step, getMetadata: () => ({}),"
+      },
+      {
+        "file": "components/trust.benefits/scripts/oneoffs/smoke-report-only-one-violations.ts",
+        "line": 149,
+        "text": "const meta = wizardPluginRegistry.getMetadata(plugin!);"
+      },
+      {
+        "file": "components/trust.benefits/server/plugins/trust/eligibility/registry.ts",
+        "line": 47,
+        "text": "getMetadata: pluginToBaseMetadata,"
+      },
+      {
+        "file": "components/trust.providers.edi/server/plugins/trust/provider-edi/registry.ts",
+        "line": 192,
+        "text": "getMetadata: pluginToMetadata,"
+      },
+      {
+        "file": "server/modules/system/plugins-admin.ts",
+        "line": 67,
+        "text": "const meta = registration.registry.getMetadata(plugin);"
+      },
+      {
+        "file": "server/modules/system/plugins-config.ts",
+        "line": 131,
+        "text": "return enforcePluginGating(registration.registry.getMetadata(plugin), req);"
+      },
+      {
+        "file": "server/modules/system/plugins-config.ts",
+        "line": 279,
+        "text": "const meta = registration.registry.getMetadata(plugin);"
+      },
+      {
+        "file": "server/modules/system/plugins-manifest.ts",
+        "line": 51,
+        "text": "const notHidden = visible.filter((p) => !registration.registry.getMetadata(p).hidden);"
+      },
+      {
+        "file": "server/modules/webservices/index.ts",
+        "line": 173,
+        "text": "if (!(await isPluginComponentEnabledAsync(webServiceRegistry.getMetadata(plugin)))) {"
+      },
+      {
+        "file": "server/modules/webservices/openapi.ts",
+        "line": 119,
+        "text": "if (!(await isPluginComponentEnabledAsync(webServiceRegistry.getMetadata(plugin)))) continue;"
+      },
+      {
+        "file": "server/modules/wizards.ts",
+        "line": 76,
+        "text": "wizardPluginRegistry.getMetadata(plugin),"
+      },
+      {
+        "file": "server/modules/wizards.ts",
+        "line": 105,
+        "text": "wizardPluginRegistry.getMetadata(laPlugin),"
+      },
+      {
+        "file": "server/modules/wizards.ts",
+        "line": 153,
+        "text": "? await enforcePluginGating(wizardPluginRegistry.getMetadata(requestedPlugin), req as any)"
+      },
+      {
+        "file": "server/modules/wizards.ts",
+        "line": 298,
+        "text": "wizardPluginRegistry.getMetadata(frameworkPlugin),"
+      },
+      {
+        "file": "server/plugins/_core/catalogs.ts",
+        "line": 27,
+        "text": ".filter((plugin) => !registration.registry.getMetadata(plugin).hidden)"
+      },
+      {
+        "file": "server/plugins/_core/catalogs.ts",
+        "line": 29,
+        "text": "registration.registry.getMetadata(plugin),"
+      },
+      {
+        "file": "server/plugins/_core/kinds.ts",
+        "line": 132,
+        "text": "return !!registration.registry.getMetadata(plugin).singleton;"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 21,
+        "text": "* a `getMetadata` extractor and a `toManifestEntry` formatter."
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 29,
+        "text": "getMetadata: (plugin: TPlugin) => BasePluginMetadata;"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 37,
+        "text": "const meta = this.options.getMetadata(plugin);"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 70,
+        "text": "getMetadata(plugin: TPlugin): BasePluginMetadata {"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 71,
+        "text": "return this.options.getMetadata(plugin);"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 79,
+        "text": "return this.list().filter((p) => isPluginComponentEnabledSync(this.options.getMetadata(p)));"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 88,
+        "text": "if (await isPluginComponentEnabledAsync(this.options.getMetadata(p))) {"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 103,
+        "text": "const result = await isPluginVisibleToUser(this.options.getMetadata(p), req);"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 120,
+        "text": "return isPluginComponentEnabledSync(this.options.getMetadata(p));"
+      },
+      {
+        "file": "server/plugins/_core/registry.ts",
+        "line": 126,
+        "text": "return isPluginComponentEnabledAsync(this.options.getMetadata(p));"
+      },
+      {
+        "file": "server/plugins/_core/singleton-seeder.ts",
+        "line": 18,
+        "text": "!registration.registry.getMetadata(plugin).singleton) {"
+      },
+      {
+        "file": "server/plugins/_core/singleton-seeder.ts",
+        "line": 56,
+        "text": "const meta = registration.registry.getMetadata(plugin);"
+      },
+      {
+        "file": "server/plugins/client-injection/registry.ts",
+        "line": 17,
+        "text": "getMetadata: (p) => ({"
+      },
+      {
+        "file": "server/plugins/dashboard/registry.ts",
+        "line": 212,
+        "text": "getMetadata: pluginToMetadata,"
+      },
+      {
+        "file": "server/plugins/dispatch/eligibility/registry.ts",
+        "line": 101,
+        "text": "getMetadata: pluginToMetadata,"
+      },
+      {
+        "file": "server/plugins/event-notifier/registry.ts",
+        "line": 20,
+        "text": "getMetadata: (p) => ({"
+      },
+      {
+        "file": "server/plugins/ledger/charge/registry.ts",
+        "line": 62,
+        "text": "getMetadata: pluginToBaseMetadata,"
+      },
+      {
+        "file": "server/plugins/menu/registry.ts",
+        "line": 6,
+        "text": "getMetadata: (plugin) => plugin.metadata,"
+      },
+      {
+        "file": "server/plugins/quicksearch/registry.ts",
+        "line": 15,
+        "text": "getMetadata: (p) => p,"
+      },
+      {
+        "file": "server/plugins/system/cron/registry.ts",
+        "line": 15,
+        "text": "getMetadata: (p) => p.metadata,"
+      },
+      {
+        "file": "server/plugins/system/data-retention/registry.ts",
+        "line": 16,
+        "text": "getMetadata: (p) => p.metadata,"
+      },
+      {
+        "file": "server/plugins/system/denorm/registry.ts",
+        "line": 29,
+        "text": "getMetadata: (p) => p.metadata,"
+      },
+      {
+        "file": "server/plugins/system/flood/plugins/webclient-vendor-operation.ts",
+        "line": 29,
+        "text": "if (!vendor?.service || vendor.hidden || !isPluginComponentEnabledSync(wcVendorRegistry.getMetadata(vendor))) {"
+      },
+      {
+        "file": "server/plugins/system/flood/plugins/webclient-vendor-operation.ts",
+        "line": 77,
+        "text": "isPluginComponentEnabledSync(wcVendorRegistry.getMetadata(vendor)));"
+      },
+      {
+        "file": "server/plugins/system/flood/registry.ts",
+        "line": 6,
+        "text": "getMetadata: (plugin: FloodPlugin) => plugin,"
+      },
+      {
+        "file": "server/plugins/system/oneoff/registry.ts",
+        "line": 7,
+        "text": "getMetadata: (plugin) => plugin.metadata,"
+      },
+      {
+        "file": "server/plugins/system/status/registry.ts",
+        "line": 34,
+        "text": "getMetadata: pluginToMetadata,"
+      },
+      {
+        "file": "server/plugins/tokens/registry.ts",
+        "line": 6,
+        "text": "getMetadata: (plugin) => plugin.metadata,"
+      },
+      {
+        "file": "server/plugins/wc-vendors/registry.ts",
+        "line": 171,
+        "text": "getMetadata: (p) => ({"
+      },
+      {
+        "file": "server/plugins/web-service/registry.ts",
+        "line": 13,
+        "text": "getMetadata: (p) => ({"
+      },
+      {
+        "file": "server/plugins/wizards/dispatcher.ts",
+        "line": 64,
+        "text": "wizardPluginRegistry.getMetadata(plugin),"
+      },
+      {
+        "file": "server/plugins/wizards/registry.ts",
+        "line": 85,
+        "text": "getMetadata: pluginToMetadata,"
+      },
+      {
+        "file": "server/plugins/worker-bans/registry.ts",
+        "line": 88,
+        "text": "getMetadata: pluginToMetadata,"
+      },
+      {
+        "file": "server/plugins/worker-list/registry.ts",
+        "line": 16,
+        "text": "getMetadata: (plugin) => plugin.metadata,"
+      },
+      {
+        "file": "server/services/snapshots/capture.ts",
+        "line": 40,
+        "text": "getMetadata: (payload: EventPayloadMap[E]) => Promise<SnapshotRecordMetadata | null>;"
+      },
+      {
+        "file": "server/services/snapshots/capture.ts",
+        "line": 128,
+        "text": "const metadata = await adapter.getMetadata(payload);"
+      },
+      {
+        "file": "server/storage/unified-options.ts",
+        "line": 695,
+        "text": "getMetadata(type: OptionsTypeName): typeof optionsMetadata[OptionsTypeName] | undefined;"
+      },
+      {
+        "file": "server/storage/unified-options.ts",
+        "line": 830,
+        "text": "getMetadata(type: OptionsTypeName) {"
+      },
+      {
+        "file": "tests/catalog/plugin-catalogs.test.ts",
+        "line": 38,
+        "text": "getMetadata: (plugin: any) => plugin,"
+      },
+      {
+        "file": "tests/catalog/plugin-catalogs.test.ts",
+        "line": 67,
+        "text": "kind: \"empty\", getMetadata: (p: any) => p, toManifestEntry: (p) => p,"
+      },
+      {
+        "file": "tests/entity-metadata-route.test.ts",
+        "line": 6,
+        "text": "const { getMetadata, listMetadata } = vi.hoisted(() => ({"
+      },
+      {
+        "file": "tests/entity-metadata-route.test.ts",
+        "line": 7,
+        "text": "getMetadata: vi.fn(),"
+      },
+      {
+        "file": "tests/entity-metadata-route.test.ts",
+        "line": 14,
+        "text": "entityMetadataStorage: { get: getMetadata },"
+      },
+      {
+        "file": "tests/entity-metadata-route.test.ts",
+        "line": 68,
+        "text": "getMetadata.mockReset().mockResolvedValue(null);"
+      },
+      {
+        "file": "tests/entity-metadata-route.test.ts",
+        "line": 80,
+        "text": "expect(getMetadata).not.toHaveBeenCalled();"
+      },
+      {
+        "file": "tests/entity-metadata-route.test.ts",
+        "line": 93,
+        "text": "getMetadata.mockResolvedValue(metadata);"
+      },
+      {
+        "file": "tests/entity-metadata-route.test.ts",
+        "line": 99,
+        "text": "expect(getMetadata).toHaveBeenCalledWith(RECORD_ID);"
+      },
+      {
+        "file": "tests/snapshots/component-adapters.test.ts",
+        "line": 33,
+        "text": "exportEntity, getMetadata: async () => null,"
+      },
+      {
+        "file": "tests/webclient/wc-vendor-config-meta.test.ts",
+        "line": 34,
+        "text": "getMetadata: (plugin: { id: string }) => ({ id: plugin.id }),"
+      },
+      {
+        "file": "tests/webservices/maintenance.test.ts",
+        "line": 67,
+        "text": "getMetadata: () => ({ id: 'ping-v1' }),"
+      }
+    ],
+    "getOrCreatePublicToken": [
+      {
+        "file": "server/modules/phone-numbers.ts",
+        "line": 511,
+        "text": "const token = await smsOptinStorage.getOrCreatePublicToken(validationResult.e164Format || phoneNumber);"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 477,
+        "text": "getOrCreatePublicToken(phoneNumber: string): Promise<string>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 584,
+        "text": "async getOrCreatePublicToken(phoneNumber: string): Promise<string> {"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 678,
+        "text": "getOrCreatePublicToken(email: string): Promise<string>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 753,
+        "text": "async getOrCreatePublicToken(email: string): Promise<string> {"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 875,
+        "text": "getOrCreatePublicToken(canonicalAddress: string): Promise<string>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 928,
+        "text": "async getOrCreatePublicToken(canonicalAddress: string): Promise<string> {"
+      }
+    ],
+    "getPostalOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 869,
+        "text": "getPostalOptin(id: string): Promise<CommPostalOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 893,
+        "text": "async getPostalOptin(id: string): Promise<CommPostalOptin | undefined> {"
+      },
+      {
+        "file": "tests/comm/postal-sender-status.test.ts",
+        "line": 8,
+        "text": "getPostalOptin: vi.fn(),"
+      },
+      {
+        "file": "tests/comm/postal-sender-status.test.ts",
+        "line": 41,
+        "text": "getPostalOptinByCanonicalAddress: mocks.getPostalOptin,"
+      },
+      {
+        "file": "tests/comm/postal-sender-status.test.ts",
+        "line": 144,
+        "text": "mocks.getPostalOptin.mockResolvedValue({ optin: true, allowlist: true });"
+      },
+      {
+        "file": "tests/comm/postal-sender-status.test.ts",
+        "line": 198,
+        "text": "expect(mocks.getPostalOptin).not.toHaveBeenCalled();"
+      }
+    ],
+    "getPostalOptinByPublicToken": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 868,
+        "text": "getPostalOptinByPublicToken(token: string): Promise<CommPostalOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 887,
+        "text": "async getPostalOptinByPublicToken(token: string): Promise<CommPostalOptin | undefined> {"
+      }
+    ],
+    "getSmsOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 472,
+        "text": "getSmsOptin(id: string): Promise<CommSmsOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 526,
+        "text": "async getSmsOptin(id: string): Promise<CommSmsOptin | undefined> {"
+      }
+    ],
+    "updateCommSmsByTwilioSid": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 173,
+        "text": "updateCommSmsByTwilioSid(twilioSid: string, data: Partial<InsertCommSms>): Promise<CommSms | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 413,
+        "text": "async updateCommSmsByTwilioSid(twilioSid: string, data: Partial<InsertCommSms>): Promise<CommSms | undefined> {"
+      }
+    ],
+    "updateEmailOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 675,
+        "text": "updateEmailOptin(id: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 722,
+        "text": "async updateEmailOptin(id: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined> {"
+      }
+    ],
+    "updateEmailOptinByPublicToken": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 677,
+        "text": "updateEmailOptinByPublicToken(token: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 743,
+        "text": "async updateEmailOptinByPublicToken(token: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined> {"
+      }
+    ],
+    "updatePostalOptin": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 872,
+        "text": "updatePostalOptin(id: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 910,
+        "text": "async updatePostalOptin(id: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined> {"
+      }
+    ],
+    "updatePostalOptinByPublicToken": [
+      {
+        "file": "server/storage/comm.ts",
+        "line": 874,
+        "text": "updatePostalOptinByPublicToken(token: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined>;"
+      },
+      {
+        "file": "server/storage/comm.ts",
+        "line": 922,
+        "text": "async updatePostalOptinByPublicToken(token: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined> {"
+      }
+    ]
+  }
+}

@@ -78,7 +78,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 -   **`npm run lint` is the architecture-lint suite** — one entry point for
     every repo-wide architecture rule (`scripts/dev/lint.ts`). It runs all
-    registered rules and reports **every** violation in one pass rather than
+    default-selected rules and reports **every** violation in one pass rather than
     stopping at the first, each with its own fix instructions:
     `env-registry`, `storage-encapsulation`, `denorm-declarations`,
     `html-utils`, `constraint-names`, `component-table-order`,
@@ -95,6 +95,14 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     the app or contact services. `npm run lint -- route-consumers` writes nothing;
     `npm run audit:routes` explicitly retains a new dated report and inventory
     under `docs/audits/routes/`. Scanner failures still fail lint.
+
+    `storage-consumers` is an **explicit-only advisory**, not part of the default
+    rule selection: `npx tsx scripts/dev/lint.ts storage-consumers`. Its source
+    binding pass needs substantial memory and time, so do not add it to routine
+    lint or replace it with a full application typecheck. `npm run audit:storage`
+    uses the same engine to retain a new report and JSON inventory under
+    `docs/audits/storage/`; `npm run audit:storage -- --check` is read-only.
+    Candidates do not fail the advisory, but parse errors/nonconvergence do.
 
     `database-error-inspection` also scans production source in components and
     maintained scripts: obtain PostgreSQL diagnostics with

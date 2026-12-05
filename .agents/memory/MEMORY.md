@@ -165,7 +165,7 @@
 - [Vitest import-time mock lifecycle](vitest-import-time-mock-lifecycle.md) — Vitest 5 clears mock calls before tests; observe registration with a fresh import after cleanup.
 - [Incomplete dependency snapshots](incomplete-dependency-snapshots.md) — populated node_modules may lack executable links or type declarations; repair locked packages before changing app types.
 - [Plugin metadata projection](plugin-metadata-projection.md) — compound component requirements must survive both registry availability and serialized manifest adapters.
-- [Isolated source verification](isolated-source-verification.md) — temporary lint copies need their own initialized Git snapshot; inherited or unborn repositories invalidate the check.
+- [Isolated source verification](isolated-source-verification.md) — isolated lint needs a valid Git snapshot; source-only analysis also needs ES utility types and generic declaration identity.
 - [Component dependency declaration](component-dependency-declaration.md) — one top-level dependsOnComponents; hierarchy ≠ dependency; FK/raw SQL linted, Drizzle imports audit-only.
 - [Worker Comms Compliance purpose](worker-comms-compliance-purpose.md) — tagged-comm distribution tracking over multi-select worker populations, with new/existing bulk-message handoff.
 - [Email consent placement](email-consent-placement.md) — manage saved-address opt-in from contact/worker Email tabs as well as Email Comms, with existing staff permissions.

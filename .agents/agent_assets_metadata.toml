@@ -483,3 +483,17 @@ mtime_ms = 1796489477213
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/318d2863-f86d-4a9a-a664-8bdeb9d7417d/695c033f-376e-4372-b477-f3741d7c44a8"
 storage_version_token = "1796489493529452"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "THRfB0sAsFNAMVKUrCX9C"
+uri = "file://docs/audits/storage/2026-12-05T16-41-55-113Z-6f67b75aa4/REPORT.md"
+type = "text"
+title = "Storage consumer audit"
+description = "Complete 1,679-method audit with classifications, evidence, rerun commands and coverage limitations. The JSON inventory and source manifest are retained alongside it in Git."
+logical_id = "3011360a-e099-4d07-ad53-9638e410fbbc"
+content_hash = "sha256:dfc8a76d170f5d94016e82cce6c0acd3241a453a6de72f806da68f65330bfa85"
+size = 481367
+mtime_ms = 1796490065356
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/3011360a-e099-4d07-ad53-9638e410fbbc/618efadf-b7a1-4aae-b2bb-8b61b73f7dd6"
+storage_version_token = "1796490079990984"
+content_type = "text/markdown"

@@ -1,0 +1,30 @@
+{
+  "note": "Retained bundle bytes; excludes this manifest itself.",
+  "files": [
+    {
+      "file": "REPORT.md",
+      "bytes": 481367,
+      "sha256": "dfc8a76d170f5d94016e82cce6c0acd3241a453a6de72f806da68f65330bfa85"
+    },
+    {
+      "file": "candidate-name-probes.json",
+      "bytes": 74588,
+      "sha256": "3525a15afd4b9bfde5bc9b7e8d6f72aa480ffac9a6c8385e687515ea92f8cbbc"
+    },
+    {
+      "file": "cli-verification.txt",
+      "bytes": 1713,
+      "sha256": "8b876a8f874f3d80b92b558c2c2aa43f6ffeabc4b1240d2fa51ea27df38bd872"
+    },
+    {
+      "file": "inventory.json",
+      "bytes": 17321965,
+      "sha256": "f2d6d9410d4a03140b8c620b2a1dac12c8ea7ad468c6b3f4360f722079e7d5a3"
+    },
+    {
+      "file": "source-manifest.json",
+      "bytes": 700148,
+      "sha256": "428797f0d77b9e95e8abad4a53fdfad038b9ceb16433970a6454781350f0c885"
+    }
+  ]
+}

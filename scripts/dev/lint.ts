@@ -28,6 +28,8 @@ import { spawnSync } from "node:child_process";
 import { generateOptionalComponents } from "../optional-components";
 
 interface Rule {
+  /** Expensive advisory analyses are selectable, never part of routine lint. */
+  explicitOnly?: boolean;
   /** Stable id used to select the rule on the command line. */
   id: string;
   /** The rule script, run as its own process. */
@@ -44,6 +46,13 @@ const RULES: Rule[] = [
     script: "scripts/dev/check-route-consumers.ts",
     summary: "advisory source inventory of routes without identifiable consumers",
     advisory: true,
+  },
+  {
+    id: "storage-consumers",
+    script: "scripts/dev/check-storage-consumers.ts",
+    summary: "opt-in advisory: inventory source consumers without changing dated storage audits",
+    advisory: true,
+    explicitOnly: true,
   },
   {
     id: "working-files",
@@ -157,7 +166,7 @@ function usage(): void {
 }
 
 function selectRules(args: string[]): Rule[] {
-  if (args.length === 0) return RULES;
+  if (args.length === 0) return RULES.filter(rule => !rule.explicitOnly);
 
   const selected: Rule[] = [];
   for (const arg of args) {

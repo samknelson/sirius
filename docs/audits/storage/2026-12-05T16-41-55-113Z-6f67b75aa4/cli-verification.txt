@@ -1,0 +1,20 @@
+Generation: env -i PATH="$PATH" node --max-old-space-size=4096 --import tsx scripts/tools/audit-storage.ts
+Repeat: npx tsx scripts/dev/lint.ts storage-consumers
+
+[storage-audit] ADVISORY: 4308 files; 1679 implementations; {"production consumers":1421,"internal-storage-only":84,"unresolved dynamic":112,"no caller found":32,"tool/oneoff/migration-only":14,"test-only":15,"callback/reference consumers":1}
+[storage-audit] 84.215s; peak RSS 2687.5 MiB; 203 uncertain access sites; 28 opaque local imports; 2 unmapped definitions
+[storage-audit] Candidates are not safe removals. Full evidence: npm run audit:storage
+[storage-audit] source 9a431af45ffbd683877d0e882b86e176392a14b5e54fc9800d54df5b0015894f; analysis 572e578b6d82c88732bd9f90bd721684e7fae6155930d2c726c8ce50086da8ae
+[storage-audit] retained docs/audits/storage/2026-12-05T16-41-55-113Z-6f67b75aa4
+
+──────── storage-consumers — opt-in advisory: inventory source consumers without changing dated storage audits
+[storage-audit] ADVISORY: 4308 files; 1679 implementations; {"production consumers":1421,"internal-storage-only":84,"unresolved dynamic":112,"no caller found":32,"tool/oneoff/migration-only":14,"test-only":15,"callback/reference consumers":1}
+[storage-audit] 87.627s; peak RSS 2727 MiB; 203 uncertain access sites; 28 opaque local imports; 2 unmapped definitions
+[storage-audit] Candidates are not safe removals. Full evidence: npm run audit:storage
+[storage-audit] source 9a431af45ffbd683877d0e882b86e176392a14b5e54fc9800d54df5b0015894f; analysis 572e578b6d82c88732bd9f90bd721684e7fae6155930d2c726c8ce50086da8ae
+
+════════ architecture lint summary
+  PASS  storage-consumers
+
+[lint] OK — 1 rule(s) passed.
+
