@@ -112,6 +112,14 @@ try {
     async () => { throw new Error("No optional table probes allowed"); },
   ), [{ componentId: "delta", componentName: "delta", reason: "disabled", missingTables: [] }]);
   assert.deepEqual(checks, ["delta"]);
+  assert.throws(() => readDefinition("fixture.ts",
+    'export const component={id:"alpha",schemaManifest:{optionalReferences:["beta"]}};'), /top level/);
+  put("shared/components.ts", `export const componentRegistry = [
+    {id:"event",optionalReferences:["alpha"]}, {id:"core.empty"}, {id:"core.stub"}];`);
+  assert.ok(discoverComponentDirectories(root).some(c => c.id === "alpha"));
+  put("components/alpha/shared/component.ts", 'export const component={id:"alpha",dependsOnComponents:["beta"]};');
+  put("components/beta/shared/component.ts", 'export const component={id:"beta",dependsOnComponents:["alpha"]};');
+  assert.throws(() => discoverComponentDirectories(root), /dependency cycle/);
   console.log(JSON.stringify({
     passed: true,
     covered: ["complete alphabetical registry", "three relocation states", "core-registered placeholders",

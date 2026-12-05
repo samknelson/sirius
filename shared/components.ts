@@ -165,6 +165,7 @@ export const componentRegistry: ComponentDefinition[] = [
     description: "Track tagged communications for defined worker populations and identify distribution gaps.",
     enabledByDefault: false,
     category: "core",
+    optionalReferences: ["bargainingunits", "trust.benefits"],
   },
   {
     id: "ledger",

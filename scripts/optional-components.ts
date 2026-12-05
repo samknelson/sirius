@@ -151,6 +151,10 @@ function declaredDependencies(object: ts.ObjectLiteralExpression, where: string)
 }
 
 function declaredOptionalReferences(object: ts.ObjectLiteralExpression, where: string, id: string): string[] {
+  const schemaManifest = objectProperty(object, "schemaManifest");
+  if (schemaManifest && ts.isObjectLiteralExpression(schemaManifest) && objectProperty(schemaManifest, "optionalReferences")) {
+    throw new Error(`${where}: declare optionalReferences at the component's top level, not in schemaManifest`);
+  }
   const expression = objectProperty(object, "optionalReferences");
   if (expression && (!ts.isArrayLiteralExpression(expression) || !expression.elements.every(ts.isStringLiteral))) {
     throw new Error(`${where}: optionalReferences must be a literal array of component IDs`);

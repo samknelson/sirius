@@ -6,6 +6,7 @@ export const component: ComponentDefinition = {
   description: "Bulk messaging functionality",
   enabledByDefault: false,
   category: "core",
+  optionalReferences: ["ledger"],
   managesSchema: true,
   schemaManifest: {
     version: 1,

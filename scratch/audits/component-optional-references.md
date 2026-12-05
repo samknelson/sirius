@@ -19,6 +19,8 @@ Raw optional structural observations remain visible in audit evidence.
 | grievance | bargainingunits | Forms gate the unit picker, its query and detail display with `hasComponent`. |
 | sitespecific.t631 | contract.chat, dispatch, employer.company, facility, grievance | Each menu entry declares an explicit component gate (plus policy/permission as applicable). |
 | trust.elections | trust.benefits | First-time enrollment eligibility endpoint explicitly requires Benefits; ordinary Elections remains independent. |
+| bulk | ledger | Employer-compliance preparation route requires Ledger and Bulk; the compliance token plugin declares both requirements. |
+| worker.comms_compliance | bargainingunits, trust.benefits | Options are conditional, and saved population restrictions fail closed if their owning component is unavailable. |
 
 ## Not automatically declared
 
