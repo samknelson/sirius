@@ -48,3 +48,15 @@ synthetic local server does not provide.
 
 **How to apply:** Pass the fixture directory as PostgreSQL's socket directory
 and explicitly disable TLS only on its loopback-only synthetic connection.
+
+## Restricting an isolated Vitest run
+
+Replace the inherited `test.include` array explicitly when deriving a focused
+configuration. Do not merge it through Vite/Vitest `mergeConfig`.
+
+**Why:** Config merging concatenates include arrays; a task-only verification
+can accidentally start the default repository-wide suite.
+
+**How to apply:** Spread the base configuration and test options, then assign
+the narrow include list last. Check the reported files before treating a run
+as isolated.

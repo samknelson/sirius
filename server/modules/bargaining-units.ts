@@ -1,12 +1,57 @@
 import type { Express, Request, Response } from "express";
 import { IStorage } from "../storage";
-import { insertBargainingUnitSchema } from "@shared/schema";
+import { insertBargainingUnitSchema, type BargainingUnit, type InsertBargainingUnit } from "@shared/schema";
 import { z } from "zod";
+import { requireComponent } from "./components";
+import { tableExists } from "../storage/utils";
 
 type RequireAccess = (policy: any) => (req: Request, res: Response, next: () => void) => void;
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 
-const updateBargainingUnitSchema = insertBargainingUnitSchema.partial();
+// Rates have a separate, Ledger-gated API. General unit edits must not replace
+// retained rates through the extension-data field, including a null replacement.
+function hasAccountRates(data: unknown): boolean {
+  return data !== null && typeof data === "object" && Object.hasOwn(data, "accountRates");
+}
+
+const ordinaryUnitSchema = insertBargainingUnitSchema.refine(
+  value => !hasAccountRates(value.data),
+  { message: "Use the account-rate actions to change account rates", path: ["data", "accountRates"] },
+);
+const updateBargainingUnitSchema = insertBargainingUnitSchema.partial().refine(
+  value => !hasAccountRates(value.data),
+  { message: "Use the account-rate actions to change account rates", path: ["data", "accountRates"] },
+);
+
+function withoutAccountRates(unit: BargainingUnit): BargainingUnit;
+function withoutAccountRates(unit: BargainingUnit | undefined): BargainingUnit | undefined;
+function withoutAccountRates(unit: BargainingUnit | undefined): BargainingUnit | undefined {
+  if (!unit || !hasAccountRates(unit.data)) return unit;
+  const { accountRates: _rates, ...data } = unit.data as Record<string, unknown>;
+  return { ...unit, data };
+}
+
+function preserveAccountRates(unit: BargainingUnit, update: Partial<InsertBargainingUnit>): Partial<InsertBargainingUnit> {
+  const existingData = unit.data as Record<string, unknown> | null;
+  if (update.data === undefined || !existingData || !Object.hasOwn(existingData, "accountRates")) return update;
+  const data = update.data !== null && typeof update.data === "object" ? update.data : {};
+  return { ...update, data: { ...data, accountRates: existingData.accountRates } };
+}
+
+async function requireAccountRateSchema(_req: Request, res: Response, next: () => void): Promise<void> {
+  try {
+    if (!await tableExists("ledger_accounts")) {
+      res.status(503).json({
+        error: "component_schema_unavailable", componentId: "ledger", componentName: "Ledger",
+        message: "Account Dues Rates are unavailable because the Ledger account schema is missing. Ask an administrator to review Components.",
+      });
+      return;
+    }
+    next();
+  } catch {
+    res.status(503).json({ message: "Account Dues Rates are unavailable. Unable to check the Ledger account schema." });
+  }
+}
 
 export function registerBargainingUnitsRoutes(
   app: Express,
@@ -14,10 +59,12 @@ export function registerBargainingUnitsRoutes(
   requireAccess: RequireAccess,
   storage: IStorage
 ) {
+  const accountRateAccess = [requireAuth, requireAccess('admin'), requireComponent("ledger"), requireAccountRateSchema];
+
   app.get("/api/bargaining-units", requireAuth, async (req, res) => {
     try {
       const allBargainingUnits = await storage.bargainingUnits.getAllBargainingUnits();
-      res.json(allBargainingUnits);
+      res.json(allBargainingUnits.map(unit => withoutAccountRates(unit)));
     } catch (error: any) {
       console.error("Error fetching bargaining units:", error);
       res.status(500).json({ message: error.message || "Failed to fetch bargaining units" });
@@ -31,7 +78,7 @@ export function registerBargainingUnitsRoutes(
       if (!bargainingUnit) {
         return res.status(404).json({ message: "Bargaining unit not found" });
       }
-      res.json(bargainingUnit);
+      res.json(withoutAccountRates(bargainingUnit));
     } catch (error: any) {
       console.error("Error fetching bargaining unit:", error);
       res.status(500).json({ message: error.message || "Failed to fetch bargaining unit" });
@@ -40,7 +87,7 @@ export function registerBargainingUnitsRoutes(
 
   app.post("/api/bargaining-units", requireAuth, requireAccess('admin'), async (req, res) => {
     try {
-      const validated = insertBargainingUnitSchema.parse(req.body);
+      const validated = ordinaryUnitSchema.parse(req.body);
       
       const existingUnit = await storage.bargainingUnits.getBargainingUnitBySiriusId(validated.siriusId);
       if (existingUnit) {
@@ -48,7 +95,7 @@ export function registerBargainingUnitsRoutes(
       }
       
       const newBargainingUnit = await storage.bargainingUnits.createBargainingUnit(validated);
-      res.status(201).json(newBargainingUnit);
+      res.status(201).json(withoutAccountRates(newBargainingUnit));
     } catch (error: any) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
@@ -76,8 +123,8 @@ export function registerBargainingUnitsRoutes(
         }
       }
       
-      const updatedBargainingUnit = await storage.bargainingUnits.updateBargainingUnit(id, validated);
-      res.json(updatedBargainingUnit);
+      const updatedBargainingUnit = await storage.bargainingUnits.updateBargainingUnit(id, preserveAccountRates(existingUnit, validated));
+      res.json(withoutAccountRates(updatedBargainingUnit));
     } catch (error: any) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
@@ -105,8 +152,8 @@ export function registerBargainingUnitsRoutes(
         }
       }
       
-      const updatedBargainingUnit = await storage.bargainingUnits.updateBargainingUnit(id, validated);
-      res.json(updatedBargainingUnit);
+      const updatedBargainingUnit = await storage.bargainingUnits.updateBargainingUnit(id, preserveAccountRates(existingUnit, validated));
+      res.json(withoutAccountRates(updatedBargainingUnit));
     } catch (error: any) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
@@ -133,7 +180,7 @@ export function registerBargainingUnitsRoutes(
     }
   });
 
-  app.get("/api/bargaining-units/:id/rates", requireAuth, requireAccess('admin'), async (req, res) => {
+  app.get("/api/bargaining-units/:id/rates", ...accountRateAccess, async (req, res) => {
     try {
       const { id } = req.params;
       const rates = await storage.bargainingUnits.getAccountRates(id);
@@ -147,7 +194,7 @@ export function registerBargainingUnitsRoutes(
     }
   });
 
-  app.post("/api/bargaining-units/:id/rates/:accountId", requireAuth, requireAccess('admin'), async (req, res) => {
+  app.post("/api/bargaining-units/:id/rates/:accountId", ...accountRateAccess, async (req, res) => {
     try {
       const { id, accountId } = req.params;
       const { name, rate } = req.body;
@@ -182,7 +229,7 @@ export function registerBargainingUnitsRoutes(
     }
   });
 
-  app.put("/api/bargaining-units/:id/rates/:accountId/:rateIndex", requireAuth, requireAccess('admin'), async (req, res) => {
+  app.put("/api/bargaining-units/:id/rates/:accountId/:rateIndex", ...accountRateAccess, async (req, res) => {
     try {
       const { id, accountId } = req.params;
       const rateIndex = parseInt(req.params.rateIndex, 10);
@@ -220,7 +267,7 @@ export function registerBargainingUnitsRoutes(
     }
   });
 
-  app.delete("/api/bargaining-units/:id/rates/:accountId/:rateIndex", requireAuth, requireAccess('admin'), async (req, res) => {
+  app.delete("/api/bargaining-units/:id/rates/:accountId/:rateIndex", ...accountRateAccess, async (req, res) => {
     try {
       const { id, accountId } = req.params;
       const rateIndex = parseInt(req.params.rateIndex, 10);
@@ -245,7 +292,7 @@ export function registerBargainingUnitsRoutes(
     }
   });
 
-  app.delete("/api/bargaining-units/:id/rates/:accountId", requireAuth, requireAccess('admin'), async (req, res) => {
+  app.delete("/api/bargaining-units/:id/rates/:accountId", ...accountRateAccess, async (req, res) => {
     try {
       const { id, accountId } = req.params;
       

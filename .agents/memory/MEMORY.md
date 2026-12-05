@@ -190,3 +190,4 @@
 - [Drizzle SQL predicate grouping](drizzle-sql-predicate-grouping.md) — raw OR fragments need parentheses; and() groups the whole expression, not each fragment.
 - [Post-merge migration base](post-merge-migration-base.md) — on main, the post-merge collision check compares to origin/main; the BAO deployment branches lack main’s lineage.
 - [Spreadsheet distribution](spreadsheet-reader-distribution.md) — legacy npm xlsx lacks vendor fixes; verify official CE advisories and keep exact integrity exceptions.
+- [Bargaining-unit optional rates](bargaining-unit-optional-rates.md) — Ledger gates rate management, not ordinary unit management; retained settings survive unavailability.

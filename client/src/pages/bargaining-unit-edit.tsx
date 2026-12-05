@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Pencil, Check, X } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface NamedRate {
   name: string;
@@ -33,12 +34,14 @@ function AccountRatesSection({ bargainingUnitId }: { bargainingUnitId: string })
   const [editingName, setEditingName] = useState<string>("");
   const [editingRate, setEditingRate] = useState<string>("");
 
-  const { data: rates = {}, isLoading: isLoadingRates } = useQuery<AccountRatesMap>({
-    queryKey: [`/api/bargaining-units/${bargainingUnitId}/rates`],
+  const { data: rates = {}, isLoading: isLoadingRates, error: ratesError } = useQuery<AccountRatesMap>({
+    queryKey: ["/api/bargaining-units", bargainingUnitId, "rates"],
+    retry: false,
   });
 
-  const { data: accounts = [], isLoading: isLoadingAccounts } = useQuery<LedgerAccountBase[]>({
+  const { data: accounts = [], isLoading: isLoadingAccounts, error: accountsError } = useQuery<LedgerAccountBase[]>({
     queryKey: ["/api/ledger/accounts"],
+    retry: false,
   });
 
   const addRateMutation = useMutation({
@@ -128,6 +131,18 @@ function AccountRatesSection({ bargainingUnitId }: { bargainingUnitId: string })
     }
     updateRateMutation.mutate({ accountId, rateIndex, name, rate: rateValue });
   };
+
+  if (ratesError || accountsError) {
+    return (
+      <Card className="mt-6">
+        <CardHeader><CardTitle className="text-base">Account Dues Rates</CardTitle></CardHeader>
+        <CardContent role="alert">
+          {getApiErrorMessage(ratesError || accountsError, "Account Dues Rates could not be loaded.")}
+          <p className="text-sm text-muted-foreground mt-2">Saved rates have not been changed. Ask an administrator to review Ledger availability or reload to try again.</p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const accountsById = accounts.reduce((acc, a) => ({ ...acc, [a.id]: a }), {} as Record<string, LedgerAccountBase>);
 
@@ -500,8 +515,22 @@ function BargainingUnitEditContent() {
       </CardContent>
     </Card>
 
-    <AccountRatesSection bargainingUnitId={bargainingUnit.id} />
+    <AccountRatesOffer bargainingUnitId={bargainingUnit.id} />
     </>
+  );
+}
+
+function AccountRatesOffer({ bargainingUnitId }: { bargainingUnitId: string }) {
+  const { hasComponent } = useAuth();
+  if (hasComponent("ledger")) return <AccountRatesSection bargainingUnitId={bargainingUnitId} />;
+  return (
+    <Card className="mt-6">
+      <CardHeader><CardTitle className="text-base">Account Dues Rates</CardTitle></CardHeader>
+      <CardContent>
+        Ledger must be available to view or change account dues rates. Saved rates are preserved.
+        You can still save other bargaining-unit changes.
+      </CardContent>
+    </Card>
   );
 }
 

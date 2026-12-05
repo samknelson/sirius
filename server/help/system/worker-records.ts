@@ -95,6 +95,17 @@ export const workerRecordHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>Zero is a recorded rating, not missing information. No types configured differs from a worker with no ratings. If saving fails, review the error and current value before changing another row.</p>`,
   },
   {
+    id: "system:bargaining-unit-account-rates",
+    paths: ["/bargaining-units/%/edit"],
+    summary: "Edit bargaining-unit details independently of Ledger, and manage named account dues rates only when Ledger is available.",
+    details: `
+      <h3>Purpose</h3><p>Maintain unit details and, when available, the separate <strong>Account Dues Rates</strong> used by account-based workflows.</p>
+      <h3>Before you start</h3><p>Editing units and rates requires administrator access. Viewing, adding, editing, or removing account rates also requires Ledger and its account schema. Bargaining Units does not require Ledger for ordinary unit management.</p>
+      <h3>How to use this page</h3><ol><li>Edit unit details and select <strong>Save Changes</strong>. This does not change account dues rates.</li><li>When Account Dues Rates is available, select an active account, enter a rate name and a non-negative rate, then select <strong>Add</strong>. A blank new rate name uses Default.</li><li>Use a row's edit control to change its name or rate and save that row. Removing a rate deletes that entry; review it before confirming.</li></ol>
+      <h3>Results and status meanings</h3><p>Rate actions save separately from <strong>Save Changes</strong>. If Ledger is disabled, absent, or missing its account schema, account-rate actions are refused. Saved rates and account identities remain unchanged, and other unit edits remain available.</p>
+      <h3>Limitations and common problems</h3><p>A load error is not an empty rate list. Reload after the problem is resolved. An administrator must explicitly review component settings and any required schema repair in Components; this page never enables Ledger or repairs it automatically. Deleting the entire bargaining unit is a separate action, not a way to remove an individual rate.</p>`,
+  },
+  {
     id: "system:union-records",
     paths: ["/workers/%/union/bargaining-unit", "/workers/%/union/steward", "/bargaining-units", "/bargaining-units/%", "/stewards", "/config/bargaining-units", "/config/steward-settings", "/employers/%/union/stewards"],
     summary: "Review bargaining-unit and steward assignments with their employer scope and dates before changing shared union records or settings.",
