@@ -1,0 +1,3342 @@
+{
+  "mode": "post_and_flag",
+  "ranAt": "2026-12-05T00:07:22.156Z",
+  "seeded": {
+    "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+    "otherEmployerId": "9bfc3492-816e-4dcc-8b60-d3360f929168",
+    "workers": {
+      "A": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+      "A_REVERSED": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+      "B_DOC": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+      "B_NODOC": "674f8a52-6945-4193-b726-cf422d924b5a",
+      "C_ZEROS": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+      "D_SWAP": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+      "D_SUBSET": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+      "D_DIFFERENT": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+      "EXACT": "73cc43f5-507b-421c-b382-49f7fd25371c",
+      "OTHER_EMPLOYER": "3346620b-8828-443c-a34c-b51946dbe256"
+    },
+    "staffUserId": "7a84bd88-b3eb-4844-ba4f-3e2514286177",
+    "employerUserId": "7deb3170-6d98-4dc0-b3f0-d10c255d467c",
+    "accountId": "60d56ecb-cef8-4246-89ec-1a78e0c09ed6"
+  },
+  "steps": [
+    "Seeded employer 991b4e4b-85e3-4918-8c44-8217ccdb1502",
+    "Upload mode set to post_and_flag; waiting 32s for the settings cache",
+    "Employer created upload 3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+    "Validate: {\"valid\":12,\"invalid\":0}",
+    "Verify Workers ran; employer and staff views captured",
+    "Staff: B with a document -> 200",
+    "Staff: B without a document -> 200",
+    "Employer tried to attach the other employer's worker -> 500 \"Only the fund can change how this row is matched\"",
+    "Processed",
+    "Staff review row 0 (Scenario A) confirm-ssn keep_actual -> 200",
+    "Staff review row 1 (Scenario A reversed) confirm-ssn use_reported -> 200",
+    "Staff review row 4 (Scenario C: ITIN) confirm -> 200",
+    "Staff review row 5 (Scenario C: all zeros, name/DOB match) confirm -> 200",
+    "Staff review row 6 (Scenario C: invalid, no match) confirm -> 200",
+    "Staff review row 9 (Scenario D: different name and DOB) not-same-person -> 200",
+    "Staff review row 10 (Strong match at another employer) confirm -> 200",
+    "Upload mode restored to unset"
+  ],
+  "totals": {
+    "beforeUpload": {
+      "byMonth": [
+        {
+          "month": "prior month (Oct 2026)",
+          "total": "6480.00",
+          "n": "9"
+        }
+      ],
+      "total": "6480.00",
+      "uploadMonthEntries": []
+    },
+    "afterProcess": {
+      "byMonth": [
+        {
+          "month": "prior month (Oct 2026)",
+          "total": "6480.00",
+          "n": "9"
+        },
+        {
+          "month": "upload month (Nov 2026)",
+          "total": "7200.00",
+          "n": "12"
+        }
+      ],
+      "total": "13680.00",
+      "uploadMonthEntries": [
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Bernard Nodoc (***5552) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Bonnie Changed (***4441) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Dana Different (***1111) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Edna Exact (***4441) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Isabel Itin — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Maricruz Hernandez Murillo (***9991) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Michael Alvarez (***8881) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Mitchell McTester (***1112) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Nolan Nomatch — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Oscar Otherplace (***3331) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Rita Reversal (***2224) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Zelda Zeros (***7771) — 100 hrs @ $6/hr (November 2026)"
+        }
+      ]
+    },
+    "afterReview": {
+      "byMonth": [
+        {
+          "month": "prior month (Oct 2026)",
+          "total": "6480.00",
+          "n": "9"
+        },
+        {
+          "month": "upload month (Nov 2026)",
+          "total": "7200.00",
+          "n": "12"
+        }
+      ],
+      "total": "13680.00",
+      "uploadMonthEntries": [
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Bernard Nodoc (***5552) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Bonnie Changed (***4441) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Dana Different (***1111) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Edna Exact (***4441) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Isabel Itin — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Maricruz Hernandez Murillo (***9991) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Michael Alvarez (***8881) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Mitchell McTester (***1112) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Nolan Nomatch — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Oscar Otherplace (***3331) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Rita Reversal (***2224) — 100 hrs @ $6/hr (November 2026)"
+        },
+        {
+          "amount": "600.00",
+          "memo": "BAO Hourly: Zelda Zeros (***7771) — 100 hrs @ $6/hr (November 2026)"
+        }
+      ]
+    }
+  },
+  "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+  "validationResults": {
+    "errors": [],
+    "totalRows": 12,
+    "validRows": 12,
+    "completedAt": "2026-12-05T00:07:54.671Z",
+    "diagnostics": {
+      "lookupMs": 0,
+      "loadParseMapMs": 6,
+      "rowValidationMs": 3
+    },
+    "invalidRows": 0,
+    "ssnWarnings": [
+      {
+        "value": "912-70-1234",
+        "message": "SSN area number cannot start with 9",
+        "rowIndex": 4
+      },
+      {
+        "value": "000-00-0000",
+        "message": "SSN area number cannot be 000",
+        "rowIndex": 5
+      },
+      {
+        "value": "000-11-2222",
+        "message": "SSN area number cannot be 000",
+        "rowIndex": 6
+      }
+    ],
+    "errorSummary": {}
+  },
+  "employerVerify": {
+    "viewer": "employer",
+    "mode": "post_and_flag",
+    "processBlocker": null,
+    "fundContact": {
+      "phone": null,
+      "email": null
+    },
+    "scenarioLabels": {
+      "A": "Scenario A: apparent SSN keying error",
+      "B": "Scenario B: genuinely changed SSN",
+      "C": "Scenario C: invalid tax ID",
+      "D": "Scenario D: name variation"
+    },
+    "scan": {
+      "mode": "post_and_flag",
+      "checkedRows": 12,
+      "completedAt": "2026-12-05T00:07:55.817Z",
+      "workMonth": "Nov 2026"
+    },
+    "modeChanged": false,
+    "summary": {
+      "flaggedRows": 11,
+      "byScenario": {
+        "A": 2,
+        "new_worker": 3,
+        "C": 3,
+        "D": 3
+      },
+      "hours": 1100,
+      "dollars": "6600.00",
+      "workerDependentRows": 0,
+      "blockingRows": 0
+    },
+    "rows": [
+      {
+        "rowIndex": 0,
+        "rowReference": "Row 1",
+        "ssnMasked": "***-**-1113",
+        "firstName": "Mitchell",
+        "lastName": "McTester",
+        "dateOfBirth": "1980-01-15",
+        "scenario": "A",
+        "scenarioLabel": "Scenario A: apparent SSN keying error",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Which SSN is right?"
+        ],
+        "impact": {
+          "scenario": "Scenario A: apparent SSN keying error",
+          "workerRecord": [
+            "Posts to Mitchell McTester",
+            "Adds Reported SSN ending 1113 as an alternate ID"
+          ],
+          "hours": "100 hours for Nov 2026 go to Mitchell McTester",
+          "benefits": "Counts toward Mitchell McTester's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Which SSN is right?.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": "We matched this row to an existing worker. The fund may follow up.",
+        "target": {
+          "workerId": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+          "name": "Mitchell McTester",
+          "ssnLast4": "1112"
+        },
+        "workers": [
+          {
+            "workerId": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+            "name": "Mitchell McTester",
+            "ssnLast4": "1112"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 1,
+        "rowReference": "Row 2",
+        "ssnMasked": "***-**-2223",
+        "firstName": "Rita",
+        "lastName": "Reversal",
+        "dateOfBirth": "1982-03-03",
+        "scenario": "A",
+        "scenarioLabel": "Scenario A: apparent SSN keying error",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Which SSN is right?"
+        ],
+        "impact": {
+          "scenario": "Scenario A: apparent SSN keying error",
+          "workerRecord": [
+            "Posts to Rita Reversal",
+            "Adds Reported SSN ending 2223 as an alternate ID"
+          ],
+          "hours": "100 hours for Nov 2026 go to Rita Reversal",
+          "benefits": "Counts toward Rita Reversal's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Which SSN is right?.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": "We matched this row to an existing worker. The fund may follow up.",
+        "target": {
+          "workerId": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+          "name": "Rita Reversal",
+          "ssnLast4": "2224"
+        },
+        "workers": [
+          {
+            "workerId": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+            "name": "Rita Reversal",
+            "ssnLast4": "2224"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 2,
+        "rowReference": "Row 3",
+        "ssnMasked": "***-**-4441",
+        "firstName": "Bonnie",
+        "lastName": "Changed",
+        "dateOfBirth": "1979-05-05",
+        "scenario": "new_worker",
+        "scenarioLabel": "Possible existing worker",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": null,
+          "workerRecord": [
+            "Creates a new worker"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Possible duplicate of an existing worker.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [
+          {
+            "workerId": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+            "name": "Bonnie Changed",
+            "ssnLast4": "3331"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 3,
+        "rowReference": "Row 4",
+        "ssnMasked": "***-**-6662",
+        "firstName": "Bernard",
+        "lastName": "Nodoc",
+        "dateOfBirth": "1981-06-21",
+        "scenario": "new_worker",
+        "scenarioLabel": "Possible existing worker",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": null,
+          "workerRecord": [
+            "Creates a new worker"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Possible duplicate of an existing worker.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [
+          {
+            "workerId": "674f8a52-6945-4193-b726-cf422d924b5a",
+            "name": "Bernard Nodoc",
+            "ssnLast4": "5552"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 4,
+        "rowReference": "Row 5",
+        "ssnMasked": "***-**-1234",
+        "firstName": "Isabel",
+        "lastName": "Itin",
+        "dateOfBirth": "1992-12-12",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": null,
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Creates a new worker with no actual SSN",
+            "Adds Alternate tax ID ending 1234"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 5,
+        "rowReference": "Row 6",
+        "ssnMasked": "***-**-0000",
+        "firstName": "Zelda",
+        "lastName": "Zeros",
+        "dateOfBirth": "1990-07-07",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Posts to Zelda Zeros"
+          ],
+          "hours": "100 hours for Nov 2026 go to Zelda Zeros",
+          "benefits": "Counts toward Zelda Zeros's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": "We matched this row to an existing worker. The fund may follow up.",
+        "target": {
+          "workerId": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+          "name": "Zelda Zeros",
+          "ssnLast4": "7771"
+        },
+        "workers": [
+          {
+            "workerId": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+            "name": "Zelda Zeros",
+            "ssnLast4": "7771"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 6,
+        "rowReference": "Row 7",
+        "ssnMasked": "***-**-2222",
+        "firstName": "Nolan",
+        "lastName": "Nomatch",
+        "dateOfBirth": "1993-03-13",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": null,
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Creates a new worker with no actual SSN",
+            "Adds Alternate tax ID ending 2222"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 7,
+        "rowReference": "Row 8",
+        "ssnMasked": "***-**-8881",
+        "firstName": "Alvarez",
+        "lastName": "Michael",
+        "dateOfBirth": "1975-08-08",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": null,
+        "reasons": [],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Michael Alvarez",
+            "Saves \"Alvarez Michael\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Michael Alvarez",
+          "benefits": "Counts toward Michael Alvarez's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": "We matched this row to an existing worker. The fund may follow up.",
+        "target": {
+          "workerId": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+          "name": "Michael Alvarez",
+          "ssnLast4": "8881"
+        },
+        "workers": [
+          {
+            "workerId": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+            "name": "Michael Alvarez",
+            "ssnLast4": "8881"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 8,
+        "rowReference": "Row 9",
+        "ssnMasked": "***-**-9991",
+        "firstName": "Maricruz",
+        "lastName": "Murillo",
+        "dateOfBirth": "1985-09-09",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": null,
+        "reasons": [],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Maricruz Hernandez Murillo",
+            "Saves \"Maricruz Murillo\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Maricruz Hernandez Murillo",
+          "benefits": "Counts toward Maricruz Hernandez Murillo's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": "We matched this row to an existing worker. The fund may follow up.",
+        "target": {
+          "workerId": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+          "name": "Maricruz Hernandez Murillo",
+          "ssnLast4": "9991"
+        },
+        "workers": [
+          {
+            "workerId": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+            "name": "Maricruz Hernandez Murillo",
+            "ssnLast4": "9991"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 9,
+        "rowReference": "Row 10",
+        "ssnMasked": "***-**-1111",
+        "firstName": "Pat",
+        "lastName": "Other",
+        "dateOfBirth": "1995-06-06",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "SSN belongs to someone with a different name and birth date"
+        ],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Dana Different",
+            "Saves \"Pat Other\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Dana Different",
+          "benefits": "Counts toward Dana Different's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: SSN belongs to someone with a different name and birth date.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": "We matched this row to an existing worker. The fund may follow up.",
+        "target": {
+          "workerId": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+          "name": "Dana Different",
+          "ssnLast4": "1111"
+        },
+        "workers": [
+          {
+            "workerId": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+            "name": "Dana Different",
+            "ssnLast4": "1111"
+          }
+        ],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 10,
+        "rowReference": "Row 11",
+        "ssnMasked": "***-**-3331",
+        "firstName": "Oscar",
+        "lastName": "Otherplace",
+        "dateOfBirth": "1988-02-02",
+        "scenario": "new_worker",
+        "scenarioLabel": "Possible existing worker",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": null,
+          "workerRecord": [
+            "Creates a new worker"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Possible duplicate of an existing worker.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [],
+        "stopped": false,
+        "options": [],
+        "canUploadDocument": false,
+        "decision": null
+      }
+    ]
+  },
+  "staffVerifyInitial": {
+    "viewer": "staff",
+    "mode": "post_and_flag",
+    "processBlocker": null,
+    "fundContact": {
+      "phone": null,
+      "email": null
+    },
+    "scenarioLabels": {
+      "A": "Scenario A: apparent SSN keying error",
+      "B": "Scenario B: genuinely changed SSN",
+      "C": "Scenario C: invalid tax ID",
+      "D": "Scenario D: name variation"
+    },
+    "scan": {
+      "mode": "post_and_flag",
+      "checkedRows": 12,
+      "completedAt": "2026-12-05T00:07:55.817Z",
+      "workMonth": "Nov 2026"
+    },
+    "modeChanged": false,
+    "summary": {
+      "flaggedRows": 11,
+      "byScenario": {
+        "A": 2,
+        "new_worker": 3,
+        "C": 3,
+        "D": 3
+      },
+      "hours": 1100,
+      "dollars": "6600.00",
+      "workerDependentRows": 0,
+      "blockingRows": 0
+    },
+    "rows": [
+      {
+        "rowIndex": 0,
+        "rowReference": "Row 1",
+        "ssnMasked": "***-**-1113",
+        "firstName": "Mitchell",
+        "lastName": "McTester",
+        "dateOfBirth": "1980-01-15",
+        "scenario": "A",
+        "scenarioLabel": "Scenario A: apparent SSN keying error",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Which SSN is right?"
+        ],
+        "impact": {
+          "scenario": "Scenario A: apparent SSN keying error",
+          "workerRecord": [
+            "Posts to Mitchell McTester",
+            "Adds Reported SSN ending 1113 as an alternate ID"
+          ],
+          "hours": "100 hours for Nov 2026 go to Mitchell McTester",
+          "benefits": "Counts toward Mitchell McTester's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Which SSN is right?.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+          "name": "Mitchell McTester",
+          "siriusId": null,
+          "birthDate": "1980-01-15",
+          "ssnLast4": "1112"
+        },
+        "workers": [
+          {
+            "workerId": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+            "name": "Mitchell McTester",
+            "siriusId": null,
+            "birthDate": "1980-01-15",
+            "ssnLast4": "1112"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 1,
+        "rowReference": "Row 2",
+        "ssnMasked": "***-**-2223",
+        "firstName": "Rita",
+        "lastName": "Reversal",
+        "dateOfBirth": "1982-03-03",
+        "scenario": "A",
+        "scenarioLabel": "Scenario A: apparent SSN keying error",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Which SSN is right?"
+        ],
+        "impact": {
+          "scenario": "Scenario A: apparent SSN keying error",
+          "workerRecord": [
+            "Posts to Rita Reversal",
+            "Adds Reported SSN ending 2223 as an alternate ID"
+          ],
+          "hours": "100 hours for Nov 2026 go to Rita Reversal",
+          "benefits": "Counts toward Rita Reversal's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Which SSN is right?.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+          "name": "Rita Reversal",
+          "siriusId": null,
+          "birthDate": "1982-03-03",
+          "ssnLast4": "2224"
+        },
+        "workers": [
+          {
+            "workerId": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+            "name": "Rita Reversal",
+            "siriusId": null,
+            "birthDate": "1982-03-03",
+            "ssnLast4": "2224"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 2,
+        "rowReference": "Row 3",
+        "ssnMasked": "***-**-4441",
+        "firstName": "Bonnie",
+        "lastName": "Changed",
+        "dateOfBirth": "1979-05-05",
+        "scenario": "new_worker",
+        "scenarioLabel": "Possible existing worker",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": null,
+          "workerRecord": [
+            "Creates a new worker"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Possible duplicate of an existing worker.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [
+          {
+            "workerId": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+            "name": "Bonnie Changed",
+            "siriusId": null,
+            "birthDate": "1979-05-05",
+            "ssnLast4": "3331"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 3,
+        "rowReference": "Row 4",
+        "ssnMasked": "***-**-6662",
+        "firstName": "Bernard",
+        "lastName": "Nodoc",
+        "dateOfBirth": "1981-06-21",
+        "scenario": "new_worker",
+        "scenarioLabel": "Possible existing worker",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": null,
+          "workerRecord": [
+            "Creates a new worker"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Possible duplicate of an existing worker.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [
+          {
+            "workerId": "674f8a52-6945-4193-b726-cf422d924b5a",
+            "name": "Bernard Nodoc",
+            "siriusId": null,
+            "birthDate": "1981-06-21",
+            "ssnLast4": "5552"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 4,
+        "rowReference": "Row 5",
+        "ssnMasked": "***-**-1234",
+        "firstName": "Isabel",
+        "lastName": "Itin",
+        "dateOfBirth": "1992-12-12",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": null,
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Creates a new worker with no actual SSN",
+            "Adds Alternate tax ID ending 1234"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 5,
+        "rowReference": "Row 6",
+        "ssnMasked": "***-**-0000",
+        "firstName": "Zelda",
+        "lastName": "Zeros",
+        "dateOfBirth": "1990-07-07",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Posts to Zelda Zeros"
+          ],
+          "hours": "100 hours for Nov 2026 go to Zelda Zeros",
+          "benefits": "Counts toward Zelda Zeros's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+          "name": "Zelda Zeros",
+          "siriusId": null,
+          "birthDate": "1990-07-07",
+          "ssnLast4": "7771"
+        },
+        "workers": [
+          {
+            "workerId": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+            "name": "Zelda Zeros",
+            "siriusId": null,
+            "birthDate": "1990-07-07",
+            "ssnLast4": "7771"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 6,
+        "rowReference": "Row 7",
+        "ssnMasked": "***-**-2222",
+        "firstName": "Nolan",
+        "lastName": "Nomatch",
+        "dateOfBirth": "1993-03-13",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": null,
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Creates a new worker with no actual SSN",
+            "Adds Alternate tax ID ending 2222"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 7,
+        "rowReference": "Row 8",
+        "ssnMasked": "***-**-8881",
+        "firstName": "Alvarez",
+        "lastName": "Michael",
+        "dateOfBirth": "1975-08-08",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": null,
+        "reasons": [],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Michael Alvarez",
+            "Saves \"Alvarez Michael\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Michael Alvarez",
+          "benefits": "Counts toward Michael Alvarez's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+          "name": "Michael Alvarez",
+          "siriusId": null,
+          "birthDate": "1975-08-08",
+          "ssnLast4": "8881"
+        },
+        "workers": [
+          {
+            "workerId": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+            "name": "Michael Alvarez",
+            "siriusId": null,
+            "birthDate": "1975-08-08",
+            "ssnLast4": "8881"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 8,
+        "rowReference": "Row 9",
+        "ssnMasked": "***-**-9991",
+        "firstName": "Maricruz",
+        "lastName": "Murillo",
+        "dateOfBirth": "1985-09-09",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": null,
+        "reasons": [],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Maricruz Hernandez Murillo",
+            "Saves \"Maricruz Murillo\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Maricruz Hernandez Murillo",
+          "benefits": "Counts toward Maricruz Hernandez Murillo's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+          "name": "Maricruz Hernandez Murillo",
+          "siriusId": null,
+          "birthDate": "1985-09-09",
+          "ssnLast4": "9991"
+        },
+        "workers": [
+          {
+            "workerId": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+            "name": "Maricruz Hernandez Murillo",
+            "siriusId": null,
+            "birthDate": "1985-09-09",
+            "ssnLast4": "9991"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 9,
+        "rowReference": "Row 10",
+        "ssnMasked": "***-**-1111",
+        "firstName": "Pat",
+        "lastName": "Other",
+        "dateOfBirth": "1995-06-06",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "SSN belongs to someone with a different name and birth date"
+        ],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Dana Different",
+            "Saves \"Pat Other\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Dana Different",
+          "benefits": "Counts toward Dana Different's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: SSN belongs to someone with a different name and birth date.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+          "name": "Dana Different",
+          "siriusId": null,
+          "birthDate": "1970-01-01",
+          "ssnLast4": "1111"
+        },
+        "workers": [
+          {
+            "workerId": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+            "name": "Dana Different",
+            "siriusId": null,
+            "birthDate": "1970-01-01",
+            "ssnLast4": "1111"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 10,
+        "rowReference": "Row 11",
+        "ssnMasked": "***-**-3331",
+        "firstName": "Oscar",
+        "lastName": "Otherplace",
+        "dateOfBirth": "1988-02-02",
+        "scenario": "new_worker",
+        "scenarioLabel": "Possible existing worker",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": null,
+          "workerRecord": [
+            "Creates a new worker"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Possible duplicate of an existing worker.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [
+          {
+            "workerId": "3346620b-8828-443c-a34c-b51946dbe256",
+            "name": "Oscar Otherplace",
+            "siriusId": null,
+            "birthDate": "1988-02-02",
+            "ssnLast4": "2221"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      }
+    ]
+  },
+  "staffActions": [
+    {
+      "label": "B with a document",
+      "rowIndex": 2,
+      "status": 200,
+      "message": null
+    },
+    {
+      "label": "B without a document",
+      "rowIndex": 3,
+      "status": 200,
+      "message": null
+    }
+  ],
+  "employerActions": [
+    {
+      "label": "Other-employer match: name the other employer's worker by id",
+      "status": 500,
+      "message": "Only the fund can change how this row is matched"
+    }
+  ],
+  "staffVerifyBeforeProcess": {
+    "viewer": "staff",
+    "mode": "post_and_flag",
+    "processBlocker": null,
+    "fundContact": {
+      "phone": null,
+      "email": null
+    },
+    "scenarioLabels": {
+      "A": "Scenario A: apparent SSN keying error",
+      "B": "Scenario B: genuinely changed SSN",
+      "C": "Scenario C: invalid tax ID",
+      "D": "Scenario D: name variation"
+    },
+    "scan": {
+      "mode": "post_and_flag",
+      "checkedRows": 12,
+      "completedAt": "2026-12-05T00:07:55.817Z",
+      "workMonth": "Nov 2026"
+    },
+    "modeChanged": false,
+    "summary": {
+      "flaggedRows": 11,
+      "byScenario": {
+        "A": 2,
+        "B": 2,
+        "C": 3,
+        "D": 3,
+        "new_worker": 1
+      },
+      "hours": 1100,
+      "dollars": "6600.00",
+      "workerDependentRows": 0,
+      "blockingRows": 0
+    },
+    "rows": [
+      {
+        "rowIndex": 0,
+        "rowReference": "Row 1",
+        "ssnMasked": "***-**-1113",
+        "firstName": "Mitchell",
+        "lastName": "McTester",
+        "dateOfBirth": "1980-01-15",
+        "scenario": "A",
+        "scenarioLabel": "Scenario A: apparent SSN keying error",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Which SSN is right?"
+        ],
+        "impact": {
+          "scenario": "Scenario A: apparent SSN keying error",
+          "workerRecord": [
+            "Posts to Mitchell McTester",
+            "Adds Reported SSN ending 1113 as an alternate ID"
+          ],
+          "hours": "100 hours for Nov 2026 go to Mitchell McTester",
+          "benefits": "Counts toward Mitchell McTester's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Which SSN is right?.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+          "name": "Mitchell McTester",
+          "siriusId": null,
+          "birthDate": "1980-01-15",
+          "ssnLast4": "1112"
+        },
+        "workers": [
+          {
+            "workerId": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+            "name": "Mitchell McTester",
+            "siriusId": null,
+            "birthDate": "1980-01-15",
+            "ssnLast4": "1112"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 1,
+        "rowReference": "Row 2",
+        "ssnMasked": "***-**-2223",
+        "firstName": "Rita",
+        "lastName": "Reversal",
+        "dateOfBirth": "1982-03-03",
+        "scenario": "A",
+        "scenarioLabel": "Scenario A: apparent SSN keying error",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Which SSN is right?"
+        ],
+        "impact": {
+          "scenario": "Scenario A: apparent SSN keying error",
+          "workerRecord": [
+            "Posts to Rita Reversal",
+            "Adds Reported SSN ending 2223 as an alternate ID"
+          ],
+          "hours": "100 hours for Nov 2026 go to Rita Reversal",
+          "benefits": "Counts toward Rita Reversal's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Which SSN is right?.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+          "name": "Rita Reversal",
+          "siriusId": null,
+          "birthDate": "1982-03-03",
+          "ssnLast4": "2224"
+        },
+        "workers": [
+          {
+            "workerId": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+            "name": "Rita Reversal",
+            "siriusId": null,
+            "birthDate": "1982-03-03",
+            "ssnLast4": "2224"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 2,
+        "rowReference": "Row 3",
+        "ssnMasked": "***-**-4441",
+        "firstName": "Bonnie",
+        "lastName": "Changed",
+        "dateOfBirth": "1979-05-05",
+        "scenario": "B",
+        "scenarioLabel": "Scenario B: genuinely changed SSN",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": "Scenario B: genuinely changed SSN",
+          "workerRecord": [
+            "Posts to Bonnie Changed",
+            "Replaces the worker's SSN with the SSN ending 4441 (the old SSN is kept as Previous SSN)"
+          ],
+          "hours": "100 hours for Nov 2026 go to Bonnie Changed",
+          "benefits": "Counts toward Bonnie Changed's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+          "name": "Bonnie Changed",
+          "siriusId": null,
+          "birthDate": "1979-05-05",
+          "ssnLast4": "3331"
+        },
+        "workers": [
+          {
+            "workerId": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+            "name": "Bonnie Changed",
+            "siriusId": null,
+            "birthDate": "1979-05-05",
+            "ssnLast4": "3331"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed",
+          "clear"
+        ],
+        "canUploadDocument": true,
+        "decision": {
+          "kind": "ssn_changed",
+          "byStaff": true,
+          "decidedAt": "2026-12-05T00:07:56.883Z"
+        }
+      },
+      {
+        "rowIndex": 3,
+        "rowReference": "Row 4",
+        "ssnMasked": "***-**-6662",
+        "firstName": "Bernard",
+        "lastName": "Nodoc",
+        "dateOfBirth": "1981-06-21",
+        "scenario": "B",
+        "scenarioLabel": "Scenario B: genuinely changed SSN",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": "Scenario B: genuinely changed SSN",
+          "workerRecord": [
+            "Posts to Bernard Nodoc",
+            "Adds Reported SSN ending 6662 as an alternate ID"
+          ],
+          "hours": "100 hours for Nov 2026 go to Bernard Nodoc",
+          "benefits": "Counts toward Bernard Nodoc's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "674f8a52-6945-4193-b726-cf422d924b5a",
+          "name": "Bernard Nodoc",
+          "siriusId": null,
+          "birthDate": "1981-06-21",
+          "ssnLast4": "5552"
+        },
+        "workers": [
+          {
+            "workerId": "674f8a52-6945-4193-b726-cf422d924b5a",
+            "name": "Bernard Nodoc",
+            "siriusId": null,
+            "birthDate": "1981-06-21",
+            "ssnLast4": "5552"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed",
+          "clear"
+        ],
+        "canUploadDocument": true,
+        "decision": {
+          "kind": "ssn_changed",
+          "byStaff": true,
+          "decidedAt": "2026-12-05T00:07:56.971Z"
+        }
+      },
+      {
+        "rowIndex": 4,
+        "rowReference": "Row 5",
+        "ssnMasked": "***-**-1234",
+        "firstName": "Isabel",
+        "lastName": "Itin",
+        "dateOfBirth": "1992-12-12",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": null,
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Creates a new worker with no actual SSN",
+            "Adds Alternate tax ID ending 1234"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 5,
+        "rowReference": "Row 6",
+        "ssnMasked": "***-**-0000",
+        "firstName": "Zelda",
+        "lastName": "Zeros",
+        "dateOfBirth": "1990-07-07",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Posts to Zelda Zeros"
+          ],
+          "hours": "100 hours for Nov 2026 go to Zelda Zeros",
+          "benefits": "Counts toward Zelda Zeros's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+          "name": "Zelda Zeros",
+          "siriusId": null,
+          "birthDate": "1990-07-07",
+          "ssnLast4": "7771"
+        },
+        "workers": [
+          {
+            "workerId": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+            "name": "Zelda Zeros",
+            "siriusId": null,
+            "birthDate": "1990-07-07",
+            "ssnLast4": "7771"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 6,
+        "rowReference": "Row 7",
+        "ssnMasked": "***-**-2222",
+        "firstName": "Nolan",
+        "lastName": "Nomatch",
+        "dateOfBirth": "1993-03-13",
+        "scenario": "C",
+        "scenarioLabel": "Scenario C: invalid tax ID",
+        "flagged": true,
+        "level": null,
+        "reasons": [
+          "Worker has no valid SSN"
+        ],
+        "impact": {
+          "scenario": "Scenario C: invalid tax ID",
+          "workerRecord": [
+            "Creates a new worker with no actual SSN",
+            "Adds Alternate tax ID ending 2222"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Worker has no valid SSN.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      },
+      {
+        "rowIndex": 7,
+        "rowReference": "Row 8",
+        "ssnMasked": "***-**-8881",
+        "firstName": "Alvarez",
+        "lastName": "Michael",
+        "dateOfBirth": "1975-08-08",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": null,
+        "reasons": [],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Michael Alvarez",
+            "Saves \"Alvarez Michael\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Michael Alvarez",
+          "benefits": "Counts toward Michael Alvarez's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+          "name": "Michael Alvarez",
+          "siriusId": null,
+          "birthDate": "1975-08-08",
+          "ssnLast4": "8881"
+        },
+        "workers": [
+          {
+            "workerId": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+            "name": "Michael Alvarez",
+            "siriusId": null,
+            "birthDate": "1975-08-08",
+            "ssnLast4": "8881"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 8,
+        "rowReference": "Row 9",
+        "ssnMasked": "***-**-9991",
+        "firstName": "Maricruz",
+        "lastName": "Murillo",
+        "dateOfBirth": "1985-09-09",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": null,
+        "reasons": [],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Maricruz Hernandez Murillo",
+            "Saves \"Maricruz Murillo\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Maricruz Hernandez Murillo",
+          "benefits": "Counts toward Maricruz Hernandez Murillo's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "No follow-up review.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+          "name": "Maricruz Hernandez Murillo",
+          "siriusId": null,
+          "birthDate": "1985-09-09",
+          "ssnLast4": "9991"
+        },
+        "workers": [
+          {
+            "workerId": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+            "name": "Maricruz Hernandez Murillo",
+            "siriusId": null,
+            "birthDate": "1985-09-09",
+            "ssnLast4": "9991"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 9,
+        "rowReference": "Row 10",
+        "ssnMasked": "***-**-1111",
+        "firstName": "Pat",
+        "lastName": "Other",
+        "dateOfBirth": "1995-06-06",
+        "scenario": "D",
+        "scenarioLabel": "Scenario D: name variation",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "SSN belongs to someone with a different name and birth date"
+        ],
+        "impact": {
+          "scenario": "Scenario D: name variation",
+          "workerRecord": [
+            "Posts to Dana Different",
+            "Saves \"Pat Other\" as another name the worker is known by"
+          ],
+          "hours": "100 hours for Nov 2026 go to Dana Different",
+          "benefits": "Counts toward Dana Different's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: SSN belongs to someone with a different name and birth date.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": {
+          "workerId": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+          "name": "Dana Different",
+          "siriusId": null,
+          "birthDate": "1970-01-01",
+          "ssnLast4": "1111"
+        },
+        "workers": [
+          {
+            "workerId": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+            "name": "Dana Different",
+            "siriusId": null,
+            "birthDate": "1970-01-01",
+            "ssnLast4": "1111"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": true,
+        "decision": null
+      },
+      {
+        "rowIndex": 10,
+        "rowReference": "Row 11",
+        "ssnMasked": "***-**-3331",
+        "firstName": "Oscar",
+        "lastName": "Otherplace",
+        "dateOfBirth": "1988-02-02",
+        "scenario": "new_worker",
+        "scenarioLabel": "Possible existing worker",
+        "flagged": true,
+        "level": "strong",
+        "reasons": [
+          "Possible duplicate of an existing worker"
+        ],
+        "impact": {
+          "scenario": null,
+          "workerRecord": [
+            "Creates a new worker"
+          ],
+          "hours": "100 hours for Nov 2026 go to a new worker",
+          "benefits": "Counts toward the new worker's eligibility for Feb 2027",
+          "employerBalance": "$600.00 billed now. Same as if this row had matched exactly.",
+          "followUp": "Opens a Worker Identity Review item: Possible duplicate of an existing worker.",
+          "stop": null,
+          "hoursValue": 100,
+          "billedValue": "600.00",
+          "workerDependent": false
+        },
+        "employerNote": null,
+        "target": null,
+        "workers": [
+          {
+            "workerId": "3346620b-8828-443c-a34c-b51946dbe256",
+            "name": "Oscar Otherplace",
+            "siriusId": null,
+            "birthDate": "1988-02-02",
+            "ssnLast4": "2221"
+          }
+        ],
+        "stopped": false,
+        "options": [
+          "attach",
+          "create",
+          "ssn_changed"
+        ],
+        "canUploadDocument": false,
+        "decision": null
+      }
+    ]
+  },
+  "preview": {
+    "previewResults": {
+      "year": 2026,
+      "month": 11,
+      "totals": {
+        "workers": 12,
+        "fmlaHours": 0,
+        "totalHours": 1200,
+        "activeHours": 1200,
+        "billedAmount": "7200.00",
+        "reportedHours": 1200,
+        "withholdingTotal": null
+      },
+      "workers": [
+        {
+          "name": "Mitchell McTester",
+          "notes": [
+            "Scenario A: posted to the existing worker (flagged for fund review)"
+          ],
+          "rowIndex": 0,
+          "workerId": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-1113",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Rita Reversal",
+          "notes": [
+            "Scenario A: posted to the existing worker (flagged for fund review)"
+          ],
+          "rowIndex": 1,
+          "workerId": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-2223",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Bonnie Changed",
+          "notes": [
+            "Scenario B: posted to the existing worker"
+          ],
+          "rowIndex": 2,
+          "workerId": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-4441",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Bernard Nodoc",
+          "notes": [
+            "Scenario B: posted to the existing worker"
+          ],
+          "rowIndex": 3,
+          "workerId": "674f8a52-6945-4193-b726-cf422d924b5a",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-6662",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Isabel Itin",
+          "notes": [
+            "Scenario C: new worker created with no actual SSN (flagged for fund review)",
+            "New worker (will be created during processing)"
+          ],
+          "rowIndex": 4,
+          "workerId": null,
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-1234",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Zelda Zeros",
+          "notes": [
+            "Scenario C: posted to the existing worker (flagged for fund review)"
+          ],
+          "rowIndex": 5,
+          "workerId": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-0000",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Nolan Nomatch",
+          "notes": [
+            "Scenario C: new worker created with no actual SSN (flagged for fund review)",
+            "New worker (will be created during processing)"
+          ],
+          "rowIndex": 6,
+          "workerId": null,
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-2222",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Alvarez Michael",
+          "notes": [
+            "Scenario D: posted to the existing worker"
+          ],
+          "rowIndex": 7,
+          "workerId": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-8881",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Maricruz Murillo",
+          "notes": [
+            "Scenario D: posted to the existing worker"
+          ],
+          "rowIndex": 8,
+          "workerId": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-9991",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Pat Other",
+          "notes": [
+            "Scenario D: posted to the existing worker (flagged for fund review)"
+          ],
+          "rowIndex": 9,
+          "workerId": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-1111",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Oscar Otherplace",
+          "notes": [
+            "Possible duplicate: new worker (flagged for fund review)",
+            "New worker (will be created during processing)"
+          ],
+          "rowIndex": 10,
+          "workerId": null,
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-3331",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        },
+        {
+          "name": "Edna Exact",
+          "notes": [],
+          "rowIndex": 11,
+          "workerId": "73cc43f5-507b-421c-b382-49f7fd25371c",
+          "fmlaHours": 0,
+          "fmlaSplit": false,
+          "ssnMasked": "***-**-4441",
+          "threshold": null,
+          "statusCode": "ACTIVE",
+          "statusName": "Active",
+          "totalHours": 100,
+          "activeHours": 100,
+          "billedAmount": "600.00",
+          "reportedHours": 100,
+          "withholdingAmount": null
+        }
+      ],
+      "completedAt": "2026-12-05T00:07:57.153Z",
+      "withholdingMapped": false
+    },
+    "correctionExists": false
+  },
+  "workersAfterProcess": [
+    {
+      "id": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+      "given": "Michael",
+      "family": "Alvarez",
+      "dob": "1975-08-08",
+      "ssn": "199188881",
+      "ids": null,
+      "aliases": [
+        {
+          "kind": "alias",
+          "given": "Alvarez",
+          "family": "Michael"
+        }
+      ],
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+      "given": "Bonnie",
+      "family": "Changed",
+      "dob": "1979-05-05",
+      "ssn": "199144441",
+      "ids": [
+        {
+          "type": "system:ssn-previous",
+          "value": "199113331"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+      "given": "Dana",
+      "family": "Different",
+      "dob": "1970-01-01",
+      "ssn": "199211111",
+      "ids": null,
+      "aliases": [
+        {
+          "kind": "alias",
+          "given": "Pat",
+          "family": "Other"
+        }
+      ],
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "73cc43f5-507b-421c-b382-49f7fd25371c",
+      "given": "Edna",
+      "family": "Exact",
+      "dob": "1983-04-04",
+      "ssn": "199244441",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+      "given": "Maricruz",
+      "family": "Hernandez murillo",
+      "dob": "1985-09-09",
+      "ssn": "199199991",
+      "ids": null,
+      "aliases": [
+        {
+          "kind": "alias",
+          "given": "Maricruz",
+          "family": "Murillo"
+        }
+      ],
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "d40028c8-fd04-4fcc-b3d9-ae7af77052e8",
+      "given": "Isabel",
+      "family": "Itin",
+      "dob": "1992-12-12",
+      "ssn": null,
+      "ids": [
+        {
+          "type": "system:alternate-tax-id",
+          "value": "912701234"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+      "given": "Mitchell",
+      "family": "Mctester",
+      "dob": "1980-01-15",
+      "ssn": "199111112",
+      "ids": [
+        {
+          "type": "system:ssn-reported-unconfirmed",
+          "value": "199111113"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "674f8a52-6945-4193-b726-cf422d924b5a",
+      "given": "Bernard",
+      "family": "Nodoc",
+      "dob": "1981-06-21",
+      "ssn": "199155552",
+      "ids": [
+        {
+          "type": "system:ssn-reported-unconfirmed",
+          "value": "199166662"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "78bd3d01-ce5a-424a-9de3-eb78fbbf9ad7",
+      "given": "Nolan",
+      "family": "Nomatch",
+      "dob": "1993-03-13",
+      "ssn": null,
+      "ids": [
+        {
+          "type": "system:alternate-tax-id",
+          "value": "000112222"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "1b9bbc99-b391-4591-ad91-e712a2a02a55",
+      "given": "Oscar",
+      "family": "Otherplace",
+      "dob": "1988-02-02",
+      "ssn": "199233331",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "3346620b-8828-443c-a34c-b51946dbe256",
+      "given": "Oscar",
+      "family": "Otherplace",
+      "dob": "1988-02-02",
+      "ssn": "199222221",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "other",
+          "month": "2026-10",
+          "hours": 120
+        }
+      ]
+    },
+    {
+      "id": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+      "given": "Rita",
+      "family": "Reversal",
+      "dob": "1982-03-03",
+      "ssn": "199112224",
+      "ids": [
+        {
+          "type": "system:ssn-reported-unconfirmed",
+          "value": "199112223"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+      "given": "Zelda",
+      "family": "Zeros",
+      "dob": "1990-07-07",
+      "ssn": "199177771",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    }
+  ],
+  "reviewItemsAfterProcess": [
+    {
+      "case": "Scenario A",
+      "id": "3d17657e-fdf3-4214-836d-4093b6e188a6",
+      "scenario": "A",
+      "scenarioLabel": "Scenario A: apparent SSN keying error",
+      "reason": null,
+      "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+      "rowIndex": 0,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Mitchell McTester",
+        "given": "Mitchell",
+        "family": "McTester",
+        "ssnLast4": "1113",
+        "dateOfBirth": "1/15/80"
+      },
+      "worker": {
+        "id": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+        "name": "Mitchell McTester",
+        "siriusId": null,
+        "ssnLast4": "1112",
+        "birthDate": "1980-01-15"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T00:07:58.270Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/3071abd5-3f24-4246-a67b-9dc8f0eab27e"
+      },
+      "reportedSsns": [
+        {
+          "id": "84ec4c75-da31-404b-9e43-9ec78ca95ea3",
+          "last4": "1113",
+          "matchesUpload": true
+        }
+      ],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": true,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm-ssn keep_actual",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Scenario A reversed",
+      "id": "936dea01-92fa-4911-91b7-d2873373d376",
+      "scenario": "A",
+      "scenarioLabel": "Scenario A: apparent SSN keying error",
+      "reason": null,
+      "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+      "rowIndex": 1,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Rita Reversal",
+        "given": "Rita",
+        "family": "Reversal",
+        "ssnLast4": "2223",
+        "dateOfBirth": "3/3/82"
+      },
+      "worker": {
+        "id": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+        "name": "Rita Reversal",
+        "siriusId": null,
+        "ssnLast4": "2224",
+        "birthDate": "1982-03-03"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T00:07:58.356Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/3071abd5-3f24-4246-a67b-9dc8f0eab27e"
+      },
+      "reportedSsns": [
+        {
+          "id": "8898fdfd-a808-4a25-9b16-fc9ae79bb905",
+          "last4": "2223",
+          "matchesUpload": true
+        }
+      ],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": true,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm-ssn use_reported",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Scenario C: ITIN",
+      "id": "41db2c58-65d8-4752-a927-8dc13f9f089f",
+      "scenario": "C",
+      "scenarioLabel": "Scenario C: invalid tax ID",
+      "reason": null,
+      "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+      "rowIndex": 4,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Isabel Itin",
+        "given": "Isabel",
+        "family": "Itin",
+        "ssnLast4": "1234",
+        "dateOfBirth": "12/12/92"
+      },
+      "worker": {
+        "id": "d40028c8-fd04-4fcc-b3d9-ae7af77052e8",
+        "name": "Isabel Itin",
+        "siriusId": null,
+        "ssnLast4": null,
+        "birthDate": "1992-12-12"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T00:07:58.652Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/3071abd5-3f24-4246-a67b-9dc8f0eab27e"
+      },
+      "reportedSsns": [],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": false,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Scenario C: all zeros, name/DOB match",
+      "id": "19adb9df-1085-4a8c-84ca-97c068233ccc",
+      "scenario": "C",
+      "scenarioLabel": "Scenario C: invalid tax ID",
+      "reason": null,
+      "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+      "rowIndex": 5,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Zelda Zeros",
+        "given": "Zelda",
+        "family": "Zeros",
+        "ssnLast4": "0000",
+        "dateOfBirth": "7/7/90"
+      },
+      "worker": {
+        "id": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+        "name": "Zelda Zeros",
+        "siriusId": null,
+        "ssnLast4": "7771",
+        "birthDate": "1990-07-07"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T00:07:58.731Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/3071abd5-3f24-4246-a67b-9dc8f0eab27e"
+      },
+      "reportedSsns": [],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": false,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Scenario C: invalid, no match",
+      "id": "2c592c02-6059-4b16-8105-e4495d4da026",
+      "scenario": "C",
+      "scenarioLabel": "Scenario C: invalid tax ID",
+      "reason": null,
+      "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+      "rowIndex": 6,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Nolan Nomatch",
+        "given": "Nolan",
+        "family": "Nomatch",
+        "ssnLast4": "2222",
+        "dateOfBirth": "3/13/93"
+      },
+      "worker": {
+        "id": "78bd3d01-ce5a-424a-9de3-eb78fbbf9ad7",
+        "name": "Nolan Nomatch",
+        "siriusId": null,
+        "ssnLast4": null,
+        "birthDate": "1993-03-13"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T00:07:58.847Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/3071abd5-3f24-4246-a67b-9dc8f0eab27e"
+      },
+      "reportedSsns": [],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": false,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Scenario D: different name and DOB",
+      "id": "46e41dba-bd25-4a55-8518-678983656f83",
+      "scenario": "D",
+      "scenarioLabel": "Scenario D: name variation",
+      "reason": null,
+      "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+      "rowIndex": 9,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Pat Other",
+        "given": "Pat",
+        "family": "Other",
+        "ssnLast4": "1111",
+        "dateOfBirth": "6/6/95"
+      },
+      "worker": {
+        "id": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+        "name": "Dana Different",
+        "siriusId": null,
+        "ssnLast4": "1111",
+        "birthDate": "1970-01-01"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T00:07:59.113Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/3071abd5-3f24-4246-a67b-9dc8f0eab27e"
+      },
+      "reportedSsns": [],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": false,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "movePreview": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "rowIndex": 9,
+        "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+        "employerName": "DUP WALKTHROUGH EMPLOYER",
+        "year": 2026,
+        "month": 11,
+        "from": {
+          "id": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+          "name": "Dana Different",
+          "siriusId": null
+        },
+        "to": {
+          "id": null,
+          "name": "Pat Other",
+          "siriusId": null,
+          "created": true
+        },
+        "rows": [
+          {
+            "hoursId": "18441d96-7d81-459b-a5f2-3ea6b4199149",
+            "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+            "employerName": "DUP WALKTHROUGH EMPLOYER",
+            "year": 2026,
+            "month": 11,
+            "day": 1,
+            "hours": 100,
+            "employmentStatusId": "46487fff-698d-4031-b9da-1846a09ef986",
+            "employmentStatusName": "Active",
+            "fmlaTopUp": false
+          }
+        ],
+        "totalHours": 100,
+        "months": [
+          "2026-11"
+        ],
+        "charges": [
+          {
+            "ledgerId": "5a7eaab2-1bc8-4152-8fe2-864ee268959b",
+            "chargePlugin": "bao-hourly",
+            "amount": "600.00",
+            "accountName": "Health Fund - Employer Contributions",
+            "owner": "DUP WALKTHROUGH EMPLOYER",
+            "kind": "employer",
+            "message": "Employer charge of $600.00 on DUP WALKTHROUGH EMPLOYER's Health Fund - Employer Contributions. It stays exactly as posted."
+          }
+        ],
+        "withholding": null,
+        "blocks": [],
+        "warnings": [],
+        "notices": [
+          {
+            "code": "employer-charges",
+            "message": "1 employer charge ($600.00) for these hours stays exactly as posted. The employer balance does not change."
+          },
+          {
+            "code": "recalculate",
+            "message": "Employment summaries and benefit eligibility are recalculated for both workers from 11/2026 onward."
+          },
+          {
+            "code": "new-worker",
+            "message": "A new worker \"Pat Other\" is created without an SSN."
+          }
+        ],
+        "manual": [],
+        "balancesBefore": [
+          {
+            "eaId": "5a6f3ebe-23bb-45de-bb7c-2aea461a1fd4",
+            "accountName": "Health Fund - Employer Contributions",
+            "owner": "DUP WALKTHROUGH EMPLOYER",
+            "balance": "13680.00",
+            "entryCount": 21
+          }
+        ],
+        "balancesAfter": [
+          {
+            "eaId": "5a6f3ebe-23bb-45de-bb7c-2aea461a1fd4",
+            "accountName": "Health Fund - Employer Contributions",
+            "owner": "DUP WALKTHROUGH EMPLOYER",
+            "balance": "13680.00",
+            "entryCount": 21
+          }
+        ],
+        "balancesMatch": true,
+        "fingerprint": "4f5388eede36499f9bd7e63bf111a615827e8a5a2494398dedc916e3be22777c",
+        "canMove": true
+      },
+      "resolvedWith": {
+        "action": "not-same-person",
+        "status": 200,
+        "message": null
+      }
+    },
+    {
+      "case": "Strong match at another employer",
+      "id": "b184c166-dbd4-4de1-a1c1-a0549971af25",
+      "scenario": "new_worker",
+      "scenarioLabel": "Possible duplicate",
+      "reason": null,
+      "employerId": "991b4e4b-85e3-4918-8c44-8217ccdb1502",
+      "employerName": "DUP WALKTHROUGH EMPLOYER",
+      "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+      "rowIndex": 10,
+      "uploadMonth": "2026-11",
+      "uploaded": {
+        "name": "Oscar Otherplace",
+        "given": "Oscar",
+        "family": "Otherplace",
+        "ssnLast4": "3331",
+        "dateOfBirth": "2/2/88"
+      },
+      "worker": {
+        "id": "1b9bbc99-b391-4591-ad91-e712a2a02a55",
+        "name": "Oscar Otherplace",
+        "siriusId": null,
+        "ssnLast4": "3331",
+        "birthDate": "1988-02-02"
+      },
+      "employerWaiting": false,
+      "createdAt": "2026-12-05T00:07:59.261Z",
+      "daysOpen": 0,
+      "status": "open",
+      "resolvedAt": null,
+      "resolvedByEmail": null,
+      "note": null,
+      "decision": null,
+      "decisionLabel": null,
+      "heldRow": false,
+      "upload": {
+        "wizardId": "3071abd5-3f24-4246-a67b-9dc8f0eab27e",
+        "type": "bao_monthly_hours",
+        "status": "completed",
+        "href": "/wizards/3071abd5-3f24-4246-a67b-9dc8f0eab27e"
+      },
+      "reportedSsns": [],
+      "candidates": [],
+      "actions": {
+        "confirm": true,
+        "confirmSsn": false,
+        "moveHours": true,
+        "merge": false,
+        "recordMerge": true,
+        "notSamePerson": true,
+        "resolveUpload": false,
+        "resolveCreateNew": false
+      },
+      "canAct": true,
+      "resolvedWith": {
+        "action": "confirm",
+        "status": 200,
+        "message": null
+      }
+    }
+  ],
+  "workersAfterReview": [
+    {
+      "id": "fbf0cb8e-4b1b-4870-82bb-926d3901abaa",
+      "given": "Michael",
+      "family": "Alvarez",
+      "dob": "1975-08-08",
+      "ssn": "199188881",
+      "ids": null,
+      "aliases": [
+        {
+          "kind": "alias",
+          "given": "Alvarez",
+          "family": "Michael"
+        }
+      ],
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "0a1f54f8-477b-44d7-9cb8-427c9b95c65c",
+      "given": "Bonnie",
+      "family": "Changed",
+      "dob": "1979-05-05",
+      "ssn": "199144441",
+      "ids": [
+        {
+          "type": "system:ssn-previous",
+          "value": "199113331"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "ffc19b9e-304f-4e55-8ed4-88fb15bf7f1e",
+      "given": "Dana",
+      "family": "Different",
+      "dob": "1970-01-01",
+      "ssn": "199211111",
+      "ids": null,
+      "aliases": [
+        {
+          "kind": "alias",
+          "given": "Pat",
+          "family": "Other"
+        }
+      ],
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        }
+      ]
+    },
+    {
+      "id": "73cc43f5-507b-421c-b382-49f7fd25371c",
+      "given": "Edna",
+      "family": "Exact",
+      "dob": "1983-04-04",
+      "ssn": "199244441",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "6e654d0a-4109-4dfb-a17b-e6842ed66e15",
+      "given": "Maricruz",
+      "family": "Hernandez murillo",
+      "dob": "1985-09-09",
+      "ssn": "199199991",
+      "ids": null,
+      "aliases": [
+        {
+          "kind": "alias",
+          "given": "Maricruz",
+          "family": "Murillo"
+        }
+      ],
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "d40028c8-fd04-4fcc-b3d9-ae7af77052e8",
+      "given": "Isabel",
+      "family": "Itin",
+      "dob": "1992-12-12",
+      "ssn": null,
+      "ids": [
+        {
+          "type": "system:alternate-tax-id",
+          "value": "912701234"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "e89a50da-91e1-4555-96d5-bc23ca411a18",
+      "given": "Mitchell",
+      "family": "Mctester",
+      "dob": "1980-01-15",
+      "ssn": "199111112",
+      "ids": [
+        {
+          "type": "system:ssn-incorrectly-reported",
+          "value": "199111113"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "674f8a52-6945-4193-b726-cf422d924b5a",
+      "given": "Bernard",
+      "family": "Nodoc",
+      "dob": "1981-06-21",
+      "ssn": "199155552",
+      "ids": [
+        {
+          "type": "system:ssn-reported-unconfirmed",
+          "value": "199166662"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "78bd3d01-ce5a-424a-9de3-eb78fbbf9ad7",
+      "given": "Nolan",
+      "family": "Nomatch",
+      "dob": "1993-03-13",
+      "ssn": null,
+      "ids": [
+        {
+          "type": "system:alternate-tax-id",
+          "value": "000112222"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "378c8003-d24c-41b8-b6c0-3aec22a57627",
+      "given": "Pat",
+      "family": "Other",
+      "dob": null,
+      "ssn": null,
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "3346620b-8828-443c-a34c-b51946dbe256",
+      "given": "Oscar",
+      "family": "Otherplace",
+      "dob": "1988-02-02",
+      "ssn": "199222221",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "other",
+          "month": "2026-10",
+          "hours": 120
+        }
+      ]
+    },
+    {
+      "id": "1b9bbc99-b391-4591-ad91-e712a2a02a55",
+      "given": "Oscar",
+      "family": "Otherplace",
+      "dob": "1988-02-02",
+      "ssn": "199233331",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "c5762e3e-cb8d-408c-ab38-f7d43647cb3d",
+      "given": "Rita",
+      "family": "Reversal",
+      "dob": "1982-03-03",
+      "ssn": "199112223",
+      "ids": [
+        {
+          "type": "system:ssn-incorrectly-reported",
+          "value": "199112224"
+        }
+      ],
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    },
+    {
+      "id": "3d07d54e-963d-4f3d-bef1-4f533432f6de",
+      "given": "Zelda",
+      "family": "Zeros",
+      "dob": "1990-07-07",
+      "ssn": "199177771",
+      "ids": null,
+      "aliases": null,
+      "hours": [
+        {
+          "employer": "test",
+          "month": "2026-10",
+          "hours": 120
+        },
+        {
+          "employer": "test",
+          "month": "2026-11",
+          "hours": 100
+        }
+      ]
+    }
+  ],
+  "employerWorkerListProbe": {
+    "status": 403,
+    "json": {
+      "message": "No access to this worker",
+      "error": "ACCESS_DENIED",
+      "policy": "worker.view",
+      "entityId": "3346620b-8828-443c-a34c-b51946dbe256"
+    }
+  }
+}
