@@ -4,6 +4,7 @@ import { componentStartups } from "./generated/component-startups";
 // imports them. The route module invoking this hook loads later in boot.
 import "@shared/tab-visibility";
 import "./modules/employers/count-extensions";
+import "./services/steward-contacts";
 import "./modules/workers/export-extensions";
 import "./services/worker-comms-extensions";
 import "./auth/sign-in-events";
@@ -70,6 +71,7 @@ import "./plugins/ledger/charge";
 // BTU remains centrally composed; its charge registers unconditionally and
 // relies on the shared registry's component gates, not startup conditions.
 import "./plugins/sitespecific/btu/charge/btuDuesAllocation";
+import "./plugins/sitespecific/btu/charge/btuStewardAttendance";
 import "./plugins/wc-vendors";
 
 import { initializeFloodPluginSystem } from "./plugins/system/flood";

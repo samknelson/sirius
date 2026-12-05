@@ -1,14 +1,14 @@
 import { alterHooks } from "../../../shared/alter";
-import { organizingStewardsHook } from "../../../server/storage/sitespecific/btu/organizing";
+import { stewardContactsHook } from "../../../server/services/steward-contacts";
 import { participantWorkerFactsHook } from "../../../server/services/participant-worker-facts";
 import { storage } from "../../../server/storage/database";
-import { getOrganizingStewards } from "./storage/organizing-stewards";
+import { getStewardContacts } from "./storage/steward-contacts";
 export function registerStewardHostParticipation() {
-  alterHooks.register(organizingStewardsHook, {
-    id: "worker.steward.organizing", component: "worker.steward", priority: 10,
-    description: "Supply steward contacts for organizing reports",
+  alterHooks.register(stewardContactsHook, {
+    id: "worker.steward.contacts", component: "worker.steward", priority: 10,
+    description: "Supply steward contacts",
     metadata: {},
-    alter: () => getOrganizingStewards(),
+    alter: () => getStewardContacts(),
   });
   alterHooks.register(participantWorkerFactsHook, {
     id: "worker.steward.participant", component: "worker.steward", priority: 10,

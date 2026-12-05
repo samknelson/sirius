@@ -12,10 +12,5 @@ export const contributions: ComponentBrowserContributions = {
   navigation: [{ section: "workers", before: "/config/workers/tos", item: { path: "/config/steward-settings", label: "Steward", icon: Users, testId: "nav-config-steward-settings", permission: "admin", requiresComponent: "worker.steward" } }],
   pluginViews: { dashboard: {
     "my-steward:MySteward": lazy(() => import("./plugins/dashboard/my-steward/MySteward").then(m => ({ default: m.MySteward }))),
-  }, wizardSteps: {
-    "btu_building_rep_import:RunView": lazy(() => import("./plugins/wizards/btu_building_rep_import/RunView").then(m => ({ default: m.RunView }))),
-    "btu_building_rep_import:BuildingRepUpload": lazy(() => import("./plugins/wizards/btu_building_rep_import/BuildingRepUpload").then(m => ({ default: m.BuildingRepUpload }))),
-    "btu_building_rep_import:BuildingRepPreview": lazy(() => import("./plugins/wizards/btu_building_rep_import/BuildingRepPreview").then(m => ({ default: m.BuildingRepPreview }))),
-    "btu_building_rep_import:BuildingRepResults": lazy(() => import("./plugins/wizards/btu_building_rep_import/BuildingRepResults").then(m => ({ default: m.BuildingRepResults }))),
   } },
 };

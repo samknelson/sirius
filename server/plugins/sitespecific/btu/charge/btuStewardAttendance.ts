@@ -1,4 +1,4 @@
-import { ChargePlugin } from "../../../../../../../server/plugins/ledger/charge/base";
+import { ChargePlugin } from "../../../ledger/charge/base";
 import { 
   TriggerType, 
   PluginContext, 
@@ -7,12 +7,12 @@ import {
   LedgerTransaction,
   LedgerNotification,
   LedgerEntryVerification,
-} from "../../../../../../../server/plugins/ledger/charge/types";
-import { registerChargePlugin } from "../../../../../../../server/plugins/ledger/charge/registry";
-import type { ChargePluginMetadata } from "../../../../../../../server/plugins/ledger/charge/types";
+} from "../../../ledger/charge/types";
+import { registerChargePlugin } from "../../../ledger/charge/registry";
+import type { ChargePluginMetadata } from "../../../ledger/charge/types";
 import { z } from "zod";
-import { logger } from "../../../../../../../server/logger";
-import { storage } from "../../../../../../../server/storage/database";
+import { logger } from "../../../../logger";
+import { storage } from "../../../../storage/database";
 import type { Ledger, ChargePluginConfig } from "@shared/schema";
 
 const btuStewardAttendanceSettingsSchema = z.object({

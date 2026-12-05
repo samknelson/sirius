@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { alterHooks } from "@shared/alter";
+import { stewardContactsHook, type StewardContact } from "../../../services/steward-contacts";
 import type { ReadOnlyStorage } from "../../read-only";
 import type { VariableStorage } from "../../system/variables";
 import type { BargainingUnitStorage } from "../../bargaining-units";
@@ -52,15 +53,7 @@ export interface OrganizingSecondaryGroupWorker {
   statusDate: Date | string | null;
 }
 
-export interface OrganizingSteward {
-  employerId: string;
-  workerId: string;
-  bargainingUnitId: string | null;
-  bargainingUnitName: string | null;
-  displayName: string;
-  email: string | null;
-  phone: string | null;
-}
+export type OrganizingSteward = StewardContact;
 
 export interface OrganizingPrincipal {
   employerId: string;
@@ -96,12 +89,6 @@ export interface MissingCardcheckWorkerRow {
   invalidReason: string | null;
   employmentStatus: string | null;
 }
-
-export const organizingStewardsHook = alterHooks.declare<OrganizingSteward[], Record<string, never>>({
-  id: "cardcheck.organizing.stewards",
-  description: "Read optional steward contacts for organizing reports",
-  semantics: "Read-only on the caller's transaction. Default is no optional rows. Query failures propagate, never masquerade as an empty report.",
-});
 
 export interface BtuOrganizingQueries {
   getOrganizingStatusGroups(): Promise<StatusGroup[]>;
@@ -278,7 +265,7 @@ export function createBtuOrganizingQueries({
 
     async getOrganizingStewards(): Promise<OrganizingSteward[]> {
       return readOnly.query(async (client) => {
-        return alterHooks.run(organizingStewardsHook, [], {});
+        return alterHooks.run(stewardContactsHook, [], {});
       });
     },
 

@@ -24,6 +24,7 @@ import "./plugins/report-employer-users";
 import "./plugins/report-ledger-integrity";
 import "./plugins/report-btu-workers-invalid-cardcheck";
 import "./plugins/btu-worker-import";
+import "./plugins/btu-building-rep-import";
 import "./plugins/btu-dues-allocation";
 import "./plugins/btu-cardcheck-import";
 import "./plugins/btu-cardcheck-sig-import";

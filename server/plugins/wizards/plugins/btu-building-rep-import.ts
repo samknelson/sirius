@@ -1,6 +1,6 @@
-import { registerWizardPlugin } from "../../../../../../server/plugins/wizards/registry";
-import type { WizardPlugin, WizardStepContext } from "../../../../../../server/plugins/wizards/types";
-import { createBtuWorkerImportStorage } from "../../../../../../server/storage/sitespecific/btu/worker-import";
+import { registerWizardPlugin } from "../registry";
+import type { WizardPlugin, WizardStepContext } from "../types";
+import { createBtuWorkerImportStorage } from "../../../storage/sitespecific/btu/worker-import";
 
 /**
  * BTU building rep import, in a box. Upload → Preview → Process → Results.

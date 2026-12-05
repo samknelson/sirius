@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getClient } from "../../../../server/storage/transaction-context";
-import type { OrganizingSteward } from "../../../../server/storage/sitespecific/btu/organizing";
-export async function getOrganizingStewards(): Promise<OrganizingSteward[]> {
+import type { StewardContact } from "../../../../server/services/steward-contacts";
+export async function getStewardContacts(): Promise<StewardContact[]> {
   const result = await getClient().execute(sql`
     SELECT wsa.employer_id as "employerId", wsa.worker_id as "workerId",
       wsa.bargaining_unit_id as "bargainingUnitId", c.display_name as "displayName",
@@ -15,5 +15,5 @@ export async function getOrganizingStewards(): Promise<OrganizingSteward[]> {
     LEFT JOIN bargaining_units bu ON bu.id = wsa.bargaining_unit_id
     ORDER BY c.display_name
   `);
-  return result.rows as unknown as OrganizingSteward[];
+  return result.rows as unknown as StewardContact[];
 }
