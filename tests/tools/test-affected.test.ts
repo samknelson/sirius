@@ -37,7 +37,7 @@ describe("affected-test resource evidence", () => {
 // Silent false negatives in the selector aren't caught by typecheck or lint.
 // Synthetic sources exercise decisions without fixtures, servers, or databases.
 const sources: Record<string, string> = {
-  "tests/help/workflow-coverage.test.ts": 'readFileSync("docs/in-app-help-backfill-coverage.md"); readdirSync("components")',
+  "tests/help/workflow-coverage.test.ts": 'readFileSync("docs/audits/help-coverage/in-app-help-backfill-coverage.md"); readdirSync("components")',
   "tests/ledger/payment-attachment-ui.test.tsx": 'readFileSync("client/src/components/ledger/PaymentForm.tsx")',
   "tests/comm/letter-svg.test.ts": 'readFileSync(new URL("./fixtures/logo.svg", import.meta.url))',
   "components/a/tests/reader.test.ts": 'readFileSync(dynamicPath)',
@@ -63,7 +63,7 @@ describe("affected-test filesystem and discovery supplementation", () => {
   });
   it("selects prose readers and new component route contributions without imports", () => {
     for (const path of [
-      "docs/in-app-help-backfill-coverage.md",
+      "docs/audits/help-coverage/in-app-help-backfill-coverage.md",
       "components/new.member/client/src/contributions.tsx",
     ]) {
       const result = plan(changes([path]));

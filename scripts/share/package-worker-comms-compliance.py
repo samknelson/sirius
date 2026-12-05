@@ -48,12 +48,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default=DEFAULT_BASE)
     parser.add_argument("--source", default="HEAD")
+    parser.add_argument("--output-root", type=Path, default=ROOT / "scratch/sharing",
+                        help="Working output directory (default: scratch/sharing)")
     args = parser.parse_args()
     base = git("rev-parse", args.base).decode().strip()
     source = git("rev-parse", args.source).decode().strip()
     # A revision-specific directory keeps older handoffs intact.
     name = "worker-comms-compliance-" + source[:12]
-    out = ROOT / "generated-artifacts" / name
+    out = (ROOT / args.output_root / name).resolve()
+    # Keep retained working output in this workspace; normalize relative CLI paths
+    # before the final workspace-relative summary is rendered.
+    out.relative_to(ROOT)
     if out.exists():
         raise SystemExit(f"Already exists: {out}; keep it or remove it explicitly before regenerating")
     out.mkdir(parents=True)

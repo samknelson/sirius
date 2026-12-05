@@ -11,7 +11,7 @@ const SERVICE = "migration-1095";
  * Both tables are under storage logging, so every mutation already writes a
  * provenance row, and 1094 has just carried the old columns' dates across.
  * What is left is a duplicate answer to "when was this made" that can never
- * name a person — see `docs/provenance-columns.md`.
+ * name a person — see `docs/architecture/provenance-columns.md`.
  *
  * Idempotent.
  */

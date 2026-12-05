@@ -23,7 +23,7 @@ const SERVICE = "migration-1081";
  * `wizard_report_data` is deliberately not here. Its rows are bulk output of a
  * report run, not records anyone edits, and its `created_at` stays as the
  * operational column the retention purge reads — see
- * `docs/provenance-columns.md` and the note on `wizardLoggingConfig`.
+ * `docs/architecture/provenance-columns.md` and the note on `wizardLoggingConfig`.
  *
  * Idempotent: the shared routine only ever makes a stamp more truthful, so a
  * second run writes nothing.

@@ -2,7 +2,7 @@
 
 > Historical rollout record. The Template Assets area and standalone upload
 > endpoint have been retired. Do not apply the configuration below to current
-> releases. Use [Public Studio images](../../../docs/public-studio-images.md) for current
+> releases. Use [Public Studio images](../../../docs/operations/public-studio-images.md) for current
 > real-owner areas, retention rules, and operator prerequisites. Historical
 > public URLs and filesystem identities must still be preserved.
 

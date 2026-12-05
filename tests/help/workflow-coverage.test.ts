@@ -21,7 +21,7 @@ const authored = [
   ...importsPensionReportsHelp, ...administrationHelp,
   ...integrationsAppearanceHelp, ...additionalPluginKindHelp, ...reportTypeHelp,
 ];
-const coverage = readFileSync("docs/in-app-help-backfill-coverage.md", "utf8");
+const coverage = readFileSync("docs/audits/help-coverage/in-app-help-backfill-coverage.md", "utf8");
 const rows = coverage.split("\n").filter(line => /^\| F\d\d \|/.test(line)).map(line => {
   const cells = line.split("|").slice(1, -1).map(cell => cell.trim());
   return { family: cells[0], status: cells[1], positive: cells[2],
@@ -123,7 +123,7 @@ describe("audited authenticated workflow help", () => {
   });
 
   it("covers every scoped audit route with that family's named entries, not an unrelated broad match", () => {
-    const audit = readFileSync("docs/in-app-help-coverage-audit.md", "utf8");
+    const audit = readFileSync("docs/audits/help-coverage/in-app-help-coverage-audit.md", "utf8");
     let checked = 0;
     for (const line of audit.split("\n").filter(value => /^\| F\d\d /.test(value))) {
       const family = line.split(" ")[1];

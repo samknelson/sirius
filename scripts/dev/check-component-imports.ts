@@ -17,9 +17,9 @@
  * Discovery separately refuses a declared dependency whose source is missing.
  * `--audit` additionally prints every cross-component table link (including
  * Drizzle table imports and core references, which may be runtime-gated soft
- * links) for maintaining docs/component-dependencies.md; it never fails.
+ * links) for maintaining docs/architecture/component-dependencies.md; it never fails.
  *
- * See docs/optional-components.md and docs/component-dependencies.md.
+ * See docs/architecture/optional-components.md and docs/architecture/component-dependencies.md.
  */
 import { auditComponentTableLinks, checkComponentImports, checkComponentTableReferences } from "../optional-components";
 import { COMPONENT_IMPORTS_BASELINE } from "./component-imports-baseline";

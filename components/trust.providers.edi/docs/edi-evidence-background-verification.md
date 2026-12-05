@@ -1,5 +1,9 @@
 # Coverage evidence background verification
 
+**Audience:** EDI performance/acceptance reviewers. **Snapshot:** original dated
+observations below, retained 2026-12-05. Affected-deployment and resource/headroom
+limits remain open as stated. Cleanup runs no helpers, queries or transfers.
+
 ## Spill-backed historical families (2026-11-18)
 
 The later supplied scan `f1a586e2-2b6a-455e-acda-102c54c46f04`
@@ -231,7 +235,7 @@ The opt-in test uses a **new temporary PostgreSQL cluster**, not the application
 database. Command:
 
 ```
-EDI_COVERAGE_PG=1 npx vitest run tests/edi/coverage-ingestion-postgres.test.ts --execArgv=--max-old-space-size=384
+EDI_COVERAGE_PG=1 npx vitest run components/trust.providers.edi/tests/edi/coverage-ingestion-postgres.test.ts --execArgv=--max-old-space-size=384
 ```
 
 Actual ingestion: 120,000 applicable monthly rows (1,000 fictional people ×
@@ -376,7 +380,7 @@ The broader suites exposed eight failures reproduced unchanged in a clean
 baseline worktree:
 
 - Seven missing carrier layout fixtures in
-  `tests/edi/provider-edi-conformance.test.ts`.
+  `components/trust.providers.edi/tests/edi/provider-edi-conformance.test.ts`.
 - The existing `/config/phone-numbers` browser-host assertion in
   `tests/help/workflow-coverage.test.ts`.
 

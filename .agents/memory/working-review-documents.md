@@ -5,10 +5,12 @@ description: Owner chose one tracked scratch directory after repeated isolated-r
 
 **Rule:** The owner explicitly replaced the no-reports-in-Git policy on 2026-12-04: use the existing `scratch/` as the ONE home for temporary, non-public and development working material, retain working contents in Git so isolated tasks transfer the actual files, and ask explicitly before creating any new root directory for scratch/temporary work. This supersedes older advice to keep reports Git-ignored.
 
-**Existing docs stay:** The owner explicitly corrected the consolidation scope:
-"We shouldn't have moved /docs. Move it back. Then continue." Do not relocate
-the existing docs tree as part of working-file cleanup; new working reports
-still belong in scratch.
+**Documentation retention:** The owner explicitly rejected a wholesale move of
+`docs/` into scratch: "We shouldn't have moved /docs. Move it back. Then continue."
+The later documentation cleanup deliberately allows purpose-based organization
+inside docs and curated dated assessments in `docs/audits/`, distinct from
+unfinished/internal working reports in scratch. Retain audit evidence bundles;
+do not reclassify all audits as disposable working output.
 
 **Security-review exception:** The owner explicitly designated
 `docs/audits/security/` for the deep software security assessment, overriding the

@@ -18,7 +18,7 @@ const BOOKMARKS_TABLE = "bookmarks";
  *
  * The table itself no longer carries that date: adding and removing a
  * bookmark is a logged mutation, so `entity_metadata` holds when it happened
- * and who did it (`docs/provenance-columns.md`). Every read of a person's
+ * and who did it (`docs/architecture/provenance-columns.md`). Every read of a person's
  * bookmarks resolves it here, once, so the bookmarks page and the dashboard
  * widget both get the date and the newest-first order without either doing
  * its own join.

@@ -38,7 +38,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     grievance, SFTP, EDI, worker-login, employer-login, trust and Contract Chat.
     GBHET Legal excludes exactly the six documented Freeman/T631 directories.
     External workflows must separately update former root/component path selections.
-    See `docs/docker-build-variants.md`. The existing architecture-lint gate's
+    See `docs/operations/docker-build-variants.md`. The existing architecture-lint gate's
     `docker-build-variants` rule enforces copy/ignore consistency.
 
 -   **Automated gates — exactly three** (registered validations, run on
@@ -107,7 +107,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     single run, then `npm run test:slow -- --report <saved-path>` to summarize
     without executing tests again. Collection and tests/hooks diagnostics are
     separate from case durations and external wall time; missing timings are
-    unavailable, not zero fixture cost. See `docs/test-slow.md`.
+    unavailable, not zero fixture cost. See `docs/development/test-slow.md`.
 -   **Do not repeatedly run the full suite during a task.** Focused or
     affected tests are the normal iterative check. At most one full-suite run
     belongs at final validation, and only when the change is broad enough to
@@ -156,12 +156,12 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     shared/server/client/script boundaries; delete the directory to retire it.
     Run `npm run components:discover` after adding or removing one when
     invoking TypeScript directly; normal npm dev/check/build and schema
-    tooling discover automatically. See `docs/optional-components.md` for the
+    tooling discover automatically. See `docs/architecture/optional-components.md` for the
     manifest, dependency/import rules and retained-schema safety. Component
     operator tools live inside their component directory.
 
 -   **Component alter hooks**: `shared/alter/` holds the typed replacement-value
-    framework; `docs/alter-hooks.md` documents declaration, invocation,
+    framework; `docs/architecture/alter-hooks.md` documents declaration, invocation,
     component-owned registration, startup closure and catalog projection.
     The shared catalog framework exposes two ordinary admin-gated catalogs:
     **Alter Hooks** (`alter-hooks`) for declarations and **Alter Hook
@@ -187,7 +187,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 -   **Generated frontend output**: `dist/public/` is build output and must not
     be edited or used as a source location
 -   **ONE working directory: `scratch/`.** Put temporary, non-public and
-    development working material here: reports, audits, uploads, screenshots,
+    unfinished/internal working material here: reports, audits, uploads, screenshots,
     diagnostic notes, exports, evidence and ad-hoc scripts. Use topic subfolders;
     reviews can use `scratch/reviews/`. Do not recreate root `reports/`,
     `generated-artifacts/`, `exports/` or `screenshots/`. **Ask the owner
@@ -226,9 +226,16 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     nested ignore files: that marker protects scratch-root contexts, not a
     parent context. Keep scratch out of static serving and Vite file access.
     The existing architecture lint's `working-files` rule checks these boundaries.
--   **Maintained documentation and assets**: existing `docs/` stays in place;
-    new working reports go in scratch. Application assets belong in the source locations
-    above. These are maintained inputs, not disposable output.
+-   **Repository documentation** starts at `docs/README.md`: maintained shared
+    contracts/runbooks live by audience; deliberately curated dated audits and
+    indispensable evidence stay together in `docs/audits/` (including test-cost
+    and the owner's planned security assessment). Audits are retained, not current
+    clearance. Unfinished/internal working reports belong in tracked `scratch/`,
+    not an extra archive directory. Maintained component-specific guidance stays
+    with its removable owner; link it centrally rather than copying it. Each
+    maintained page names its audience and update trigger; each audit records its
+    snapshot, limits and open findings. Preserve machine-read inputs and update
+    their readers when moving them. Application assets keep their source locations.
 -   **Access Control Policies**: `server/modules/*/access.ts` (implied by entity-based policy architecture)
 -   **UI Theme**: `tailwind.config.ts` (implied by Tailwind CSS with "new-york" theme)
 -   **Plugin Framework**: shared base `server/plugins/_core/` (kind
@@ -344,12 +351,12 @@ landing on a deployment branch is what causes the recurring merge conflicts.
 
 - **Tax identifiers in worker uploads:** use the shared classifier/resolver on the
   original SSN-column text, never the lossy SSN parser first. See
-  `docs/alternate-tax-ids.md` for normalization, placeholder rules and the
+  `docs/operations/imports/alternate-tax-ids.md` for normalization, placeholder rules and the
   existing validation/IDs-editor correction workflow.
 
 -   **Migration and loader-operation gotchas live with the owning component.**
     Read its operational documentation before running or debugging its loaders.
-    General development workflow reminders live in `docs/GOTCHAS.md`.
+    General development workflow reminders live in `docs/development/GOTCHAS.md`.
 -   **Facility Contact Sync**: Renaming a facility must go through `storage.facilities.updateContactName` to keep the facility and its associated contact in sync.
 -   **Wizard Access Control**: While `/wizards/:id` only requires authentication, the API endpoints enforce granular authorization.
 -   **T631 Facility Sync**: The `sitespecific-t631-facility-fetch` cron job is disabled by default and gated by the `sitespecific.t631.client` component. It only syncs `name` and `sirius_id` and does not delete local-only rows or write arbitrary `data` jsonb.
@@ -482,7 +489,7 @@ missing, extra, or mistyped.
     per-deployment scripts that bring a database into sync at a known
     point in time. Baselines are registered as core migrations at version
     `>= 1000` and run exactly once like any other migration. They MUST be
-    idempotent on re-run. See `docs/baselining.md` for the full
+    idempotent on re-run. See `docs/operations/baselining.md` for the full
     procedure.
 
 **Forbidden:**
@@ -795,7 +802,7 @@ of those imports, the work belongs in a storage method.
 response. They must contain zero query logic.
 
 If you find yourself wanting to break this rule, the answer is always
-to add a new storage method instead. See `docs/architecture-decisions.md`
+to add a new storage method instead. See `docs/architecture/architecture-decisions.md`
 (the **Database Access Architecture** entry under System Design Choices)
 for the rationale (audit logging, access control, validation,
 separation of concerns).
@@ -1003,7 +1010,7 @@ plugin kind").
 # Where to read more
 
 -   **Architecture decisions** (YMD date convention, charge plugin
-    idempotency, reconciliation, etc.) — `docs/architecture-decisions.md`
+    idempotency, reconciliation, etc.) — `docs/architecture/architecture-decisions.md`
 -   **S1→S2 migration** (mapping spec, transformations, open questions,
     prod query pack) — `docs/s1-migration/`; operating procedure —
     `scripts/s1-migration/RUNBOOK.md` (§1: every migration command needs
@@ -1011,20 +1018,20 @@ plugin kind").
     write; this workspace pins the dev app the same way through a
     workspace-level `TZ` environment variable — do not remove it; the
     bao-* web services get theirs from Flight Control, §12 step 0);
-    operational traps — `docs/GOTCHAS.md`
+    operational traps — `docs/development/GOTCHAS.md`
 -   **System architecture & external dependencies** (full stack
     breakdown, system design choices, third-party libraries) —
-    `docs/architecture.md`
+    `docs/architecture/architecture.md`
 -   **Baselining a deployment** (procedure for a new Repl whose DB
-    predates the per-component migration framework) — `docs/baselining.md`
+    predates the per-component migration framework) — `docs/operations/baselining.md`
 -   **Bespoke provenance columns** (the inventory of per-table
     `created_at`/`created_by` columns being retired into
     `entity_metadata`, the rule for repointing their reads, and the
     keep list behind the `provenance-columns` lint rule) —
-    `docs/provenance-columns.md`
+    `docs/architecture/provenance-columns.md`
 -   **Aurora / plain-Postgres support** (automatic Neon-vs-pg driver
     selection, `DATABASE_DRIVER` override, `sslmode` handling, and the
-    `ALLOW_EMPTY_DB_BOOTSTRAP=1` empty-database bootstrap) — `docs/aurora.md`
+    `ALLOW_EMPTY_DB_BOOTSTRAP=1` empty-database bootstrap) — `docs/operations/aurora.md`
 -   **Plugin Framework contract** (how to add a plugin, the shared URL
     surface, and the procedure for a brand-new kind) —
     `server/plugins/_core/README.md`. Whether a new kind is warranted at

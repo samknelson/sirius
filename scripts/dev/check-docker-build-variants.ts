@@ -116,7 +116,7 @@ for (const variant of variants) {
       (variant.suffix ? ` followed by exactly the ${variant.rules}.` : " with no additional rules.") +
       ` Copy ${baselinePath} to ${path}` +
       (variant.suffix ? ` and append the documented suffix for ${variant.path}.` : ".") +
-      " See docs/docker-build-variants.md; Docker does not merge ignore files.",
+      " See docs/operations/docker-build-variants.md; Docker does not merge ignore files.",
     );
   }
 }

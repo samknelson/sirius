@@ -2,7 +2,7 @@
 
 **Tooling update:** This document preserves the original audit findings.
 The slow-report limitation described below has since been addressed; see
-[single-run usage](../../test-slow.md) for retained reports and timing boundaries.
+[single-run usage](../../development/test-slow.md) for retained reports and timing boundaries.
 That tooling now also supports opt-in dependency rankings via `--imports N`.
 The bounded Vitest 5.1.1 experiment and externalization/inclusive-time limits
 are documented there; the historical sample below was not re-executed.

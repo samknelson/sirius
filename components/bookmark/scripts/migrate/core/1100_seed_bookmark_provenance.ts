@@ -22,7 +22,7 @@ const SERVICE = "migration-1100";
  *
  * Idempotent, and safe to run after the admin backfill has already stamped
  * these records: the routine only ever makes a stamp more truthful. See
- * `docs/provenance-columns.md`.
+ * `docs/architecture/provenance-columns.md`.
  */
 async function up(): Promise<void> {
   // Imported here rather than at module load: the storage barrel builds the

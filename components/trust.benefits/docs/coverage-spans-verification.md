@@ -1,5 +1,10 @@
 # Maintained carrier coverage spans
 
+**Audience:** benefit/EDI developers and authorized cutover operators.
+**Update when:** span authority, freshness, backfill, comparison or recovery
+contracts change. Maintained procedure with dated local evidence; staging
+acceptance is not established by local measurements.
+
 ## Contract and cutover
 
 Staging reconciliation retains the maintained-span implementation rather than
@@ -128,7 +133,7 @@ observed retained-memory change, not Carelon staging throughput or file parity.
 
 ### Comparison API and known semantic differences
 
-`server/services/coverage-spans/compare.ts` exports
+`components/trust.benefits/server/services/coverage-spans/compare.ts` exports
 `compareCoverageSpanEvidence(ctx, anchorIds, benefitIds)`. Supply an authorized,
 read-only EDI context for a pinned snapshot and at most 500 anchors/20 benefits.
 The result includes start differences, ending differences, elapsed time and

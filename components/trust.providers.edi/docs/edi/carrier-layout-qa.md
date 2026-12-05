@@ -1,5 +1,9 @@
 # Carrier-layout QA downloads
 
+**Audience:** carrier integrators and QA operators. **Update when:** serializer
+layouts, QA labels, export authorization or delivery semantics change.
+Maintained reference; download checks do not prove carrier acceptance.
+
 The Provider Trust EDI wizard's Deliver step offers **Provider file** by
 default and **Carrier-layout CSV** for inspection. Both read saved generated
 rows through the authorized wizard export endpoint. Downloads do not run
@@ -23,16 +27,16 @@ of the download selector.
 
 ## Verification
 
-- `tests/edi/carrier-layout-csv.test.ts` traverses every registered provider,
+- `components/trust.providers.edi/tests/edi/carrier-layout-csv.test.ts` traverses every registered provider,
   comparing QA cells against actual native records, including empty runs,
   delimiters/quotes/newlines, non-ASCII values, overlong values, constants,
   padding, overpunch, and distinct file headers/trailers.
-- `tests/edi/deliver-export.test.ts` exercises the dispatcher over HTTP with
+- `components/trust.providers.edi/tests/edi/deliver-export.test.ts` exercises the dispatcher over HTTP with
   controlled authorization/storage/transport fixtures. It covers saved and
   delivered runs, filenames, MIME types, empty output, failures, permissions,
   unchanged Results exports, and native-only SFTP/re-delivery. No real provider
   transfer is made.
-- `tests/edi/deliver-ui.test.tsx` exercises the actual React Deliver component
+- `components/trust.providers.edi/tests/edi/deliver-ui.test.tsx` exercises the actual React Deliver component
   with controlled requests, including default/selected downloads, server
   filenames, failures, pending state, stale responses, and native-only submit.
 - Built-in help `system:provider-edi` remains scoped to
@@ -40,7 +44,7 @@ of the download selector.
   checked in `tests/help/workflow-coverage.test.ts`. Local help is not changed.
 
 The independent carrier conformance suite pins a layout for all ten registered
-serializers in `tests/edi/fixtures/legacy-layouts.ts`: fixed-width layouts for
+serializers in `components/trust.providers.edi/tests/edi/fixtures/legacy-layouts.ts`: fixed-width layouts for
 Kaiser, HealthNet, Delta, Express Scripts and VSP, and CSV column layouts for
 Carelon, Dentwell, Hinge, Local 11 and MLK. The QA fidelity tests cover the
 same ten serializers without weakening that independent specification check.

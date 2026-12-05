@@ -279,7 +279,7 @@ describe("permanent ledger identity across HTTP, storage and PostgreSQL", () => 
   it("runs the aggregate integrity procedure read-only without exposing participant or gateway IDs", async () => {
     const before = await snapshot();
     const output = execFileSync("psql", ["-X", "-h", root, "-U", "postgres", "-d", "postgres",
-      "--set=ON_ERROR_STOP=1", "--file=docs/ledger-identity-review.sql"], { encoding: "utf8" });
+      "--set=ON_ERROR_STOP=1", "--file=docs/audits/ledger-identity/ledger-identity-review.sql"], { encoding: "utf8" });
     expect(output).toContain("coordinate_mismatches");
     expect(output).toContain("observed_payment_reattributions");
     expect(output).toContain("ROLLBACK");

@@ -11,7 +11,7 @@ const SERVICE = "migration-1096";
  * The table carries two dates: `date`, the effective date of the policy
  * change (business data, staying), and `created_at`, when the entry was
  * recorded — a second, partial answer to the question `entity_metadata`
- * answers for every logged table (see `docs/provenance-columns.md`). The
+ * answers for every logged table (see `docs/architecture/provenance-columns.md`). The
  * entry order the history page shows is decided by that recorded-at date, so
  * it has to reach provenance before the column goes or the ordering loses the
  * only thing it sorted on.

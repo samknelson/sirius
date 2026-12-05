@@ -1,6 +1,6 @@
 /**
  * Local-only, synthetic queue benchmark. Never imports the application pool.
- * See docs/wmb-queue-performance.md for isolated-cluster reproduction.
+ * See components/trust.benefits.scan/docs/audits/performance/wmb-queue/wmb-queue-performance.md for isolated-cluster reproduction.
  */
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
@@ -13,7 +13,7 @@ const { values: options } = parseArgs({
   options: {
     "allow-scratch-write": { type: "boolean", default: false },
     rows: { type: "string", default: "500000" },
-    output: { type: "string", default: "docs/wmb-queue-performance-evidence.json" },
+    output: { type: "string", default: "components/trust.benefits.scan/docs/audits/performance/wmb-queue/wmb-queue-performance-evidence.json" },
   },
 });
 assert(options["allow-scratch-write"], "Explicit --allow-scratch-write benchmark opt-in required");

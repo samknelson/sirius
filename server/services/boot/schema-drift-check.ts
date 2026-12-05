@@ -400,7 +400,7 @@ export function buildDriftRemediation(
     lines.push("     No environment variable can repair these: nothing in the image knows");
     lines.push("     how to create them. A baseline script must ship in the NEXT image");
     lines.push("     (scripts/migrate/baseline/<name>-<YYYYMMDD>.ts, registered from");
-    lines.push("     scripts/migrate/index.ts) — see docs/baselining.md. If instead you are");
+    lines.push("     scripts/migrate/index.ts) — see docs/operations/baselining.md. If instead you are");
     lines.push("     a developer who just changed shared/schema*, the missing piece is your");
     lines.push("     own migration under scripts/migrate/core/ or components/<id>/.");
   }
@@ -409,7 +409,7 @@ export function buildDriftRemediation(
   lines.push("  To inspect this deployment without letting it write anything, redeploy with");
   lines.push("  BRINGUP_REPORT_ONLY=1: it prints the full bring-up report and stops before");
   lines.push("  any migration, bootstrap or variable write. The runbook for a target you");
-  lines.push("  cannot log into is in docs/aurora.md ('Diagnosing a deployment with no shell').");
+  lines.push("  cannot log into is in docs/operations/aurora.md ('Diagnosing a deployment with no shell').");
   return lines;
 }
 
@@ -451,7 +451,7 @@ function formatAggregate(r: AggregateDriftReport, remediation: string[]): string
   } else {
     lines.push("  (the migration registry was not available, so no correlation was made)");
     lines.push("  Add the missing migration under scripts/migrate/core/ or");
-    lines.push("  scripts/migrate/components/<id>/, or ship a baseline — see docs/baselining.md.");
+    lines.push("  scripts/migrate/components/<id>/, or ship a baseline — see docs/operations/baselining.md.");
   }
   return lines.join("\n");
 }

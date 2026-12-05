@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Opt-in layer over an ALREADY BUILT universal or site-specific runtime.
-# See docs/docker-pdf.md. This is deliberately not a standard recipe copy.
+# See docs/operations/docker-pdf.md. This is deliberately not a standard recipe copy.
 ARG BASE_IMAGE=sirius:universal
 FROM ${BASE_IMAGE}
 

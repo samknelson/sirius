@@ -12,7 +12,7 @@
  * `updated_at`, `created_by` or `date_created` column — a second, partial
  * answer to the same question, usually date-only, never with a person, and
  * never kept in step with the framework the rest of the app reads. Retiring
- * them is a task per area; `docs/provenance-columns.md` is the inventory and
+ * them is a task per area; `docs/architecture/provenance-columns.md` is the inventory and
  * the decision rule those tasks follow.
  *
  * This rule stops the pile growing while that work lands. A new
@@ -31,7 +31,7 @@
  * ADDING A COLUMN AND MEANING IT. If the column really is operational data —
  * a rate-limit window, a cache's freshness, when a message was sent, when an
  * event fired, a history row's effective date — add it to ALLOWLIST with the
- * reason, and add it to the KEEP table in `docs/provenance-columns.md` so the
+ * reason, and add it to the KEEP table in `docs/architecture/provenance-columns.md` so the
  * two say the same thing. If it is provenance, do not add it: the framework
  * already answers it, for free, for every table.
  *
@@ -41,7 +41,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { readComponentDeveloperChecks } from "../optional-components";
 
-const INVENTORY_DOC = "docs/provenance-columns.md";
+const INVENTORY_DOC = "docs/architecture/provenance-columns.md";
 
 /**
  * Column names that claim to say when a record was made or last changed.
@@ -104,7 +104,7 @@ const FRAMEWORK_TABLES = new Set(["entity_metadata"]);
  *    that retires it deletes its entries from this list in the same change
  *    that drops the columns.
  *
- * Every entry mirrors a row in `docs/provenance-columns.md`; the doc carries
+ * Every entry mirrors a row in `docs/architecture/provenance-columns.md`; the doc carries
  * the longer rationale.
  */
 const ALLOWLIST: Record<string, string> = {

@@ -81,7 +81,7 @@ export interface ComponentDefinition {
    *
    * The dotted-ID hierarchy (`dispatch.asi` under `dispatch`) is naming only
    * and implies NO dependency; declare the parent here if it is a real one.
-   * See docs/component-dependencies.md.
+   * See docs/architecture/component-dependencies.md.
    */
   dependsOnComponents?: string[];
 }
@@ -474,7 +474,7 @@ export function getComponentsByCategory(category: string): ComponentDefinition[]
 
 /**
  * The dotted-ID hierarchy is naming/grouping only and implies NO dependency;
- * dependencies are declared in `dependsOnComponents` (docs/component-dependencies.md).
+ * dependencies are declared in `dependsOnComponents` (docs/architecture/component-dependencies.md).
  *
  * Get the parent component ID from a component ID
  * For example: "worker.skills" -> "worker"

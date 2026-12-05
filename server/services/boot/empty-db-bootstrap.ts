@@ -246,7 +246,7 @@ export async function ensureEmptyDatabaseBootstrap(
         "and restart. Bootstrap will create every core table plus the tables of all",
         "default-enabled schema-managing components, stamp the migration bookkeeping to",
         "the current version, and the normal startup drift gate will verify the result.",
-        "See docs/aurora.md (\"Bootstrapping an empty database\") for details.",
+        "See docs/operations/aurora.md (\"Bootstrapping an empty database\") for details.",
         "",
         "If you did NOT expect an empty database, DATABASE_URL is probably pointing at",
         "the wrong place — fix it instead of setting the bootstrap flag.",

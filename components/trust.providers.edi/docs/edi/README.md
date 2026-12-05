@@ -1,8 +1,17 @@
 # Carrier EDI reference
 
+**Audience:** carrier integrators and acceptance reviewers. **Update when:**
+authoritative layouts, mappings, termination or QA/export contracts change.
+Maintained specifications; unresolved carrier confirmations stay open.
+All source/test paths below are repository-root relative.
+
+EDI is implemented under `components/trust.providers.edi`, disabled by default,
+and requires SFTP, Relationships, Benefits and Providers. This reference is not
+runtime configuration and proves no production enablement, transfer or cadence.
+
 Consolidated, in-repository reference for every carrier eligibility (EDI)
 file the trust-provider EDI plugin kind produces
-(`server/plugins/trust/provider-edi/`). One document per carrier, written
+(`components/trust.providers.edi/server/plugins/trust/provider-edi/`). One document per carrier, written
 against the carrier's own specification — not against the legacy S1
 generator or the current plugin source.
 
@@ -57,15 +66,15 @@ Every carrier document records, in this order:
 
 ## Where the enforcement lives
 
-- Layout pin: `tests/edi/fixtures/legacy-layouts.ts` — transcribed from the
+- Layout pin: `components/trust.providers.edi/tests/edi/fixtures/legacy-layouts.ts` — transcribed from the
   spec or the legacy generator, never derived from the plugin. Fixed-width
   files pin field names, order, widths and total record width
   (`LEGACY_LAYOUTS`); CSV files pin column names and order
   (`LEGACY_CSV_LAYOUTS`). Every registered plugin must appear in the map
   matching the format it produces.
 - Structural conformance for every registered plugin:
-  `tests/edi/provider-edi-conformance.test.ts`. Fixed-width: offsets,
+  `components/trust.providers.edi/tests/edi/provider-edi-conformance.test.ts`. Fixed-width: offsets,
   padding, truncation, constants, record width. CSV: column order, one cell
   per column when values hold delimiters, quotes or line breaks.
 - Carrier-specific golden records, header/trailer behavior, and code
-  mappings: `tests/edi/<carrier>-edi.test.ts`.
+  mappings: `components/trust.providers.edi/tests/edi/<carrier>-edi.test.ts`.

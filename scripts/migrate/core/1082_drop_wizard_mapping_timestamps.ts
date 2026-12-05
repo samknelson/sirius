@@ -18,7 +18,7 @@ const SERVICE = "migration-1082";
  * `entity_metadata.modified_date`.
  *
  * `wizard_report_data.created_at` is untouched on purpose: it is operational,
- * not provenance (see `docs/provenance-columns.md`).
+ * not provenance (see `docs/architecture/provenance-columns.md`).
  *
  * Idempotent: every drop is IF EXISTS.
  */

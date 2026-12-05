@@ -1,7 +1,11 @@
 # SMF — Delta Dental eligibility file
 
+**Audience:** Delta integrators/reviewers. **Update when:** the authoritative
+handbook, field mappings, serialization or carrier rulings change. Maintained
+specification; transcription date and open questions below retain their limits.
+
 Plugin: `sitespecific-smf-delta`
-(`server/plugins/trust/provider-edi/plugins/sitespecific-smf-delta.ts`)
+(`components/trust.providers.edi/server/plugins/trust/provider-edi/plugins/sitespecific-smf-delta.ts`)
 
 ## 1. Source specification
 
@@ -31,7 +35,7 @@ Lines are joined with CRLF by the generic EDI wizard delivery step.
 ## 3. Membership and family linkage
 
 Membership is the standard WMB rule (`wmbPrimaryKeys` in
-`server/plugins/trust/provider-edi/base.ts`): every worker holding a
+`components/trust.providers.edi/server/plugins/trust/provider-edi/base.ts`): every worker holding a
 monthly benefit record (`trust_wmb`) for the dental benefit (Sirius ID
 `D`, config-overridable) in the as-of month. Each subscriber unit carries
 its covered dependents — dependents appear **only** as dependent records
@@ -158,7 +162,7 @@ NID, contact NID, subscriber number, premium columns) appear anywhere.
    SMF divisions; the handbook only says divisions are Delta-assigned.
    Confirm the division set if the group structure ever changes.
 
-## 9. Synthetic example (mirrored by `tests/edi/delta-edi.test.ts`)
+## 9. Synthetic example (mirrored by `components/trust.providers.edi/tests/edi/delta-edi.test.ts`)
 
 Subscriber JANE Q DOE, SSN 001-23-4567, F, born 1980-01-15, covered since
 2025-08, 123 MAIN ST, SACRAMENTO CA 95814-0000, (916) 555-1234,

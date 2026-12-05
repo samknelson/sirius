@@ -34,7 +34,7 @@ export interface LegacyLayout {
  * Delta Dental "Enterprise Standard File Layout (SFL) Traders Handbook"
  * ver 1.1 — Individual Eligibility ("30") record, transcribed from the
  * handbook's one-based positions (record closes at byte 2,000). See
- * docs/edi/smf-delta-dental.md for the full field-by-field reference.
+ * components/trust.providers.edi/docs/edi/smf-delta-dental.md for the full field-by-field reference.
  */
 const SMF_DELTA: LegacyLayout = {
   totalWidth: 2000,

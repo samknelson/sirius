@@ -1,5 +1,16 @@
 # Worker Comms Compliance — merge-ready handoff
 
+**Maintained distribution template. Audience:** receiving developers/agents.
+**Update when:** package format, verifier, required integration seams or recipient
+instructions change. Read directly by `scripts/share/package-worker-comms-compliance.py`;
+keep alongside INTEGRATION.md. This is not in-app end-user help.
+
+The generator writes working packages under `scratch/sharing/` by default;
+`--output-root scratch/<topic>` selects another existing scratch topic.
+Both docs are copied verbatim even when `--source` selects a historical Git
+revision. A successful historical package check does not prove the current
+HEAD file list still covers extracted component contributions.
+
 This package transfers the existing component to a related, expanded codebase.
 It is **not** a standalone application or an npm package. Keep the receiving
 application's framework and extra features. Do not replace shared files wholesale.

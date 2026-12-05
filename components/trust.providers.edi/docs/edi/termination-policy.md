@@ -1,5 +1,9 @@
 # Membership carrier terminations
 
+**Audience:** carrier/wizard developers and operators. **Update when:** saved
+run policy, calendar windows or evidence/refusal semantics change. Maintained
+policy; generation support does not establish carrier acceptance or delivery.
+
 All nine membership plugins compose the same **wizard-only** policy. Local 11
 hours is excluded. New wizards persist `explicitSubscriberTerminations: true`,
 `explicitDependentTerminations: false`, and `terminationLookbackMonths: 1`.

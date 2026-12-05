@@ -386,7 +386,7 @@ export function createWizardStorage(): WizardStorage {
  * `wizard_report_data.created_at` therefore stays. It is not provenance: the
  * data-retention purge reads it to decide which output has outlived its
  * wizard's retention setting, and it is the order the rows are read back in.
- * See `docs/provenance-columns.md` (KEEP), same call as `ebs_status`.
+ * See `docs/architecture/provenance-columns.md` (KEEP), same call as `ebs_status`.
  */
 export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
   module: 'wizards',

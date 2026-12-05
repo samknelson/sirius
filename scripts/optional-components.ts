@@ -13,7 +13,7 @@ export interface OptionalComponentManifest {
    * Transitional: the component is still defined and registered by core
    * (`shared/components.ts`); the directory only holds files it wholly owns,
    * which core imports directly. Such a directory has no `definition` and may
-   * list only its `schema` modules. See docs/optional-components.md.
+   * list only its `schema` modules. See docs/architecture/optional-components.md.
    */
   coreRegistered?: boolean;
   /** Module exporting `component: ComponentDefinition` (exactly one). */
@@ -630,7 +630,7 @@ export function auditComponentTableLinks(root = resolve(import.meta.dirname, "..
  * - a core schema module with a foreign key into any component's table (core
  *   cannot depend on a component).
  * Drizzle `query` imports and core raw SQL are left to the audit
- * (docs/component-dependencies.md): many are runtime-gated soft links that a
+ * (docs/architecture/component-dependencies.md): many are runtime-gated soft links that a
  * static check cannot tell apart from hard ones.
  */
 export function checkComponentTableReferences(root = resolve(import.meta.dirname, "..")): string[] {

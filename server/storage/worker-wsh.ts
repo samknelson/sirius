@@ -32,7 +32,7 @@ export interface WorkerWshStorage {
    * `createdAt` is load-bearing here, not decoration: nothing stops a worker
    * holding two entries for one effective date, and the entry made LAST is the
    * current one. That is why the column survived the provenance retirement its
-   * `worker_msh` twin went through — see `docs/provenance-columns.md`.
+   * `worker_msh` twin went through — see `docs/architecture/provenance-columns.md`.
    */
   getCurrentWorkStatusId(workerId: string): Promise<string | null>;
   createWorkerWsh(data: { workerId: string; date: string; wsId: string; data?: any }): Promise<WorkerWsh>;

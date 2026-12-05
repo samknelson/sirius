@@ -11,7 +11,7 @@ import { getMetadataContextForTable } from "../entity-metadata-record-tables";
  * Roughly two dozen tables predate the provenance framework and carry their
  * own `created_at` / `updated_at` / `created_by` / `date_created` column — a
  * second, partial answer to "when was this made, and by whom". Retiring one
- * is a task per area (`docs/provenance-columns.md` lists them), and every one
+ * is a task per area (`docs/architecture/provenance-columns.md` lists them), and every one
  * of those tasks has the same first step: whatever the old column knows has to
  * reach provenance before anything is dropped, or the history it holds is
  * simply lost.
@@ -35,7 +35,7 @@ import { getMetadataContextForTable } from "../entity-metadata-record-tables";
  *    so a second run reports zero rows written rather than rewriting every row
  *    with the values it already holds.
  *  - **It wraps its own transaction.** The migration runner does NOT wrap
- *    `up()` (see `docs/architecture-decisions.md`), so the seed opens one and
+ *    `up()` (see `docs/architecture/architecture-decisions.md`), so the seed opens one and
  *    a partial failure rolls back whole.
  *  - **A table that is not there is skipped, not fatal.** A component-owned
  *    table does not exist while its component is off, and a core migration

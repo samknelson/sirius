@@ -1,5 +1,9 @@
 # Integration steps
 
+**Maintained distribution input. Audience:** receiving developers/agents.
+**Update when:** verifier commands, source/base reconciliation or safety
+prerequisites change. The packaging script reads this file verbatim.
+
 ## 1. Prepare without changing the application
 
 Extract the archive **outside the receiving repository**, for example at

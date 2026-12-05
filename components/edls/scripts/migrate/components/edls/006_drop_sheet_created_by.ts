@@ -7,7 +7,7 @@ const COMPONENT_ID = "edls";
 
 /**
  * Drop `edls_sheets.created_by`. Who made a sheet is provenance, and
- * provenance lives in `entity_metadata` (see `docs/provenance-columns.md`);
+ * provenance lives in `entity_metadata` (see `docs/architecture/provenance-columns.md`);
  * the column was a second, partial answer to the same question.
  *
  * What it knew is already in provenance by the time this runs: core migration

@@ -1,5 +1,5 @@
 #!/usr/bin/env npx tsx
-/** Advisory timing summary; --report never launches Vitest. See docs/test-slow.md. */
+/** Advisory timing summary; --report never launches Vitest. See docs/development/test-slow.md. */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -17,7 +17,7 @@ function main(): number {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--help") {
-      console.log("test:slow [--imports 1..1000] [--save-report path] [Vitest filters/options]\ntest:slow --report path\nSee docs/test-slow.md. Budgets and import rankings are advisory.");
+      console.log("test:slow [--imports 1..1000] [--save-report path] [Vitest filters/options]\ntest:slow --report path\nSee docs/development/test-slow.md. Budgets and import rankings are advisory.");
       return 0;
     }
     if (arg === "--imports" || arg.startsWith("--imports=")) {

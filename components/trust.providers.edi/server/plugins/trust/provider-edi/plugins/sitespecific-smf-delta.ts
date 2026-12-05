@@ -28,7 +28,7 @@ import { clientGroupIdsByWorker, medicalGroupCoverage, readModeIndicator } from 
  * (details + header + trailer).
  *
  * Field-by-field mapping, blank-field rationale, and open carrier
- * questions are documented in `docs/edi/smf-delta-dental.md`. The
+ * questions are documented in `components/trust.providers.edi/docs/edi/smf-delta-dental.md`. The
  * conformance/golden tests live in `tests/edi/delta-edi.test.ts` with the
  * handbook layout pinned in `tests/edi/fixtures/legacy-layouts.ts`.
  *
@@ -204,7 +204,7 @@ export function encodeDeltaTrailer(aggregates: EdiBatchAggregates): string {
  * 30 Child, 32 Disabled Child, 40 Other Adult (LDA). The QMSCO → 13
  * mapping is the established SMF/Delta arrangement carried over from the
  * legacy feed (the handbook labels 13 "Non-Covered Subscriber") — see the
- * open-questions section of docs/edi/smf-delta-dental.md.
+ * open-questions section of components/trust.providers.edi/docs/edi/smf-delta-dental.md.
  *
  * S1-taxonomy rulings (2026-08-05): RP (QMSCO variant) → 13 like QMSCO;
  * EX (Ex Spouse, retired "ES") is explicitly blank — never spouse-like.

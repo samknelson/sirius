@@ -2,7 +2,7 @@
 /**
  * Explain and run Vitest's affected selection, supplemented by bounded contracts
  * for filesystem readers and conservative fallbacks. No test modules are
- * executed while planning. See docs/testing-affected.md for the limits.
+ * executed while planning. See docs/development/testing-affected.md for the limits.
  */
 import { createVitest } from "vitest/node";
 import { relative, resolve } from "node:path";

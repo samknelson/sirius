@@ -1,6 +1,6 @@
 /**
  * Typed replacement-value hooks. No server imports; startup injects availability.
- * See docs/alter-hooks.md for lifecycle and callback obligations.
+ * See docs/architecture/alter-hooks.md for lifecycle and callback obligations.
  */
 export interface AlterDeclaration {
   id: string;

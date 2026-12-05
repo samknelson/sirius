@@ -262,7 +262,7 @@ if (driverKind === "neon") {
     console.warn(
       "[db] TLS certificate verification is OFF (sslmode is missing or set to " +
         "require/no-verify). For production, use sslmode=verify-full and provide " +
-        "the server CA via NODE_EXTRA_CA_CERTS — see docs/aurora.md.",
+        "the server CA via NODE_EXTRA_CA_CERTS — see docs/operations/aurora.md.",
     );
   }
 }

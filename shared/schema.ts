@@ -163,7 +163,7 @@ export const users = pgTable("users", {
    *
    * The account's own creation and last-changed stamps are NOT here — they
    * live in `entity_metadata`, which also names the person responsible. See
-   * docs/provenance-columns.md.
+   * docs/architecture/provenance-columns.md.
    */
   lastLogin: timestamp("last_login"),
   /**
@@ -645,7 +645,7 @@ export const workerWsh = pgTable("worker_wsh", {
    * is maintained best-effort and off the caller's transaction, and a lost
    * provenance row must never be able to flip a worker's current status.
    *
-   * See `docs/provenance-columns.md` (KEEP table). Its twin on `worker_msh`
+   * See `docs/architecture/provenance-columns.md` (KEEP table). Its twin on `worker_msh`
    * was retired in migration 1099.
    */
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),

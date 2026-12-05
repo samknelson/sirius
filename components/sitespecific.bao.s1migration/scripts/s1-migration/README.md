@@ -5,7 +5,7 @@ Approved S1 logs import through `load-log-notes.ts` into worker notes with
 BAO tags. The old call-log communication loader and call-reason seeds are
 retired; do not recreate them. Core migration 1220 refuses unexpected
 interaction records before removing the obsolete tables. See
-`docs/retired-call-comms.md` for verification and rollout boundaries.
+`docs/operations/retired-call-upgrade.md` for the upgrade refusal and runtime boundaries.
 Full spec lives in `docs/s1-migration/` (**local-only, gitignored** — contains
 S1 environment details; never force-add it).
 

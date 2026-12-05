@@ -1,5 +1,10 @@
 # Dependent Linked benefits: inspect and approve before repairing scans
 
+**Audience:** authorized scan operators. **Update when:** inspection/rescan,
+dependent population or repair authorization changes. Maintained runbook;
+read-only inspection never authorizes a rescan/write. Verification remains
+bounded by the original evidence below.
+
 ## Diagnosis
 
 Read-only investigation of the test case labeled **Worker 50 / Child 50**
@@ -98,9 +103,9 @@ this change does not rewrite old counters or old November snapshots.
 
 ## Regression verification (isolated fixtures)
 
-- `WMB_QUEUE_STORAGE_PG=1 npx vitest run tests/wmb/dependent-linked-outcomes.test.ts tests/wmb/benefits-scan-dependent.test.ts tests/wmb/scan-outcome-counts.test.ts`
+- `WMB_QUEUE_STORAGE_PG=1 npx vitest run components/trust.benefits.scan/tests/wmb/dependent-linked-outcomes.test.ts components/trust.benefits.scan/tests/wmb/benefits-scan-dependent.test.ts components/trust.benefits.scan/tests/wmb/scan-outcome-counts.test.ts`
   exercises real Election/Linked/Ageout and scanner logic, October→November and
   reversed order, real queue-summary/event persistence in a disposable PostgreSQL
   cluster, source isolation, and no-delete continuation counts.
-- `node tests/wmb/outcomes-browser.mjs` checks the actual results dialog with
+- `node components/trust.benefits.scan/tests/wmb/outcomes-browser.mjs` checks the actual results dialog with
   fixture data, without authentication, application DB access, or live scans.

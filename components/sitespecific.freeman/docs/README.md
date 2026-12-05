@@ -10,7 +10,7 @@ Freeman is three optional components, one directory each:
 
 `edls_migrate` depends on `edls` and `sitespecific.freeman` (it resolves crew
 leads through the base component). `authorization` has no dependencies.
-Contracts are documented in `docs/optional-components.md`.
+Contracts are documented in `docs/architecture/optional-components.md`.
 
 ## Installation and removal
 
