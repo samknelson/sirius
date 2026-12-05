@@ -8,6 +8,7 @@ import "./../../components/bulk/scripts/migrate/components/bulk/003_move_postal_
 import "./../../components/cardcheck/scripts/migrate/core/003_rename_source_nid_to_external_id";
 import "./../../components/cardcheck/scripts/migrate/core/1116_rename_btu_cardcheck_vendor";
 import "./../../components/cardcheck/scripts/migrate/core/1130_cardcheck_status_notifier";
+import "./../../components/contract/scripts/migrate/components/contract/001_create_contract_tables";
 import "./../../components/dispatch.bullpen/scripts/migrate/components/dispatch.bullpen/001_create_dispatch_job_event";
 import "./../../components/dispatch.department/scripts/migrate/components/dispatch.department/001_create_department_tables";
 import "./../../components/dispatch.fore/scripts/migrate/components/dispatch.fore/001_create_dispatch_job_fore";

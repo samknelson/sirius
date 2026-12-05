@@ -1,0 +1,12 @@
+{
+  "startupMs": 3699,
+  "checks": [
+    "API editing, ordering, parent-field refusal and missing-parent checks",
+    "Browser article create/edit and section create/edit",
+    "Browser assembled full text",
+    "Browser outline and sanitized Help dialog; API stable help IDs",
+    "Cascade and durable consolidated deletion history",
+    "Nonstaff refuses list, contract, article, section and consolidated logs"
+  ],
+  "browserErrors": []
+}

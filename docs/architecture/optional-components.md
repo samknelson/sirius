@@ -20,6 +20,12 @@ reports retain local dual gates; Benefits and Elections use validated optional
 storage rather than a feature-wide dependency. See the
 [extraction and restoration evidence](cardcheck-extraction.md).
 
+Contract is likewise discovered from `components/contract/`. Its complete
+schema/storage/routes/views/help and migration travel together. Contract Chat,
+grievance linking and BAO retain their declared consumer dependencies; Contract
+does not depend on them. See its
+[ownership and cumulative omission evidence](../../components/contract/docs/extraction-verification.md).
+
 ## Scoped dispatch extensions
 
 Dispatch children own their routes, tabs, settings, options fields, events,
@@ -96,6 +102,11 @@ maps for narrowly scoped standalone tools, not a blanket component exclusion.
 File keys are relative to the declaring component and must resolve to existing
 files inside it. Existing stale-exception and encapsulation checks still apply.
 Declarations are discovered without importing optional runtime code.
+
+Browser `navigationAliases` contribute singular-record prefixes belonging to
+contributed configuration list routes. The host collects aliases at lookup
+time to avoid circular navigation/contribution initialization; an alias cannot
+create navigation or grant access when its owning list is not offered.
 
 Browser dashboard and wizard implementations use the existing `pluginViews`
 browser contributions (`dashboard`, `wizardSteps`, `wizardLaunches`), with the same

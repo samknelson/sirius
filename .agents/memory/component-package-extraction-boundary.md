@@ -41,6 +41,17 @@ consumed before it exists, even when the production build and typecheck pass.
 **How to apply:** Keep declaration modules light and lazy-load route/layout
 implementations; verify a real browser entry point after changing discovery.
 
+Host projections over browser contributions must also wait until lookup time
+when the host is reachable through those contributions' import graph.
+
+**Why:** Lazy route implementations do not break every initialization cycle.
+An eager navigation projection can read the generated contribution list before
+it has initialized; types, builds and complete server startup all still pass.
+
+**How to apply:** Keep contribution declarations lightweight, defer circular
+host projections, and exercise a real browser entry before claiming removal or
+restoration works.
+
 Exporting a self-registering policy in a generated shared barrel does not
 initialize it. Its owner must import it from a live startup path.
 

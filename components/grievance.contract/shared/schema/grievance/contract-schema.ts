@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { grievances } from "../../../../grievance/shared/schema/grievance/schema";
-import { contractSections, contracts } from "../../../../../shared/schema/contract/schema";
+import { contractSections, contracts } from "../../../../contract/shared/schema/contract/schema";
 
 // A link between a grievance and a contract section. Owned by the
 // `grievance.contract` component; requires the `grievance` and `contract`

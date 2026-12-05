@@ -95,7 +95,6 @@ import { registerDispatchJobsRoutes } from "./modules/dispatch/jobs";
 import { registerDispatchJobEmployerContactsRoutes } from "./modules/dispatch/job-employer-contacts";
 import { registerDispatchJobGroupsRoutes } from "./modules/dispatch/job-groups";
 import { registerFacilityRoutes } from "./modules/facility/facilities";
-import { registerContractRoutes } from "./modules/contract/contract";
 import { registerDispatchesRoutes } from "./modules/dispatch/dispatches";
 import { registerWorkerDispatchStatusRoutes } from "./modules/dispatch/worker-status";
 import { registerWorkerBansRoutes } from "./modules/worker-bans";
@@ -1215,7 +1214,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Register dispatch job groups routes
   registerDispatchJobGroupsRoutes(app, requireAuth, requirePermission);
   registerFacilityRoutes(app, requireAuth, requirePermission);
-  registerContractRoutes(app, requireAuth, requirePermission);
 
   // Register dispatches routes
   registerDispatchesRoutes(app, requireAuth, requirePermission);

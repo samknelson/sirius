@@ -1,0 +1,13 @@
+{
+  "startupMs": 6001,
+  "ids": {
+    "contract": "4e58ddee-297a-47f8-8ae3-df9617521bf3",
+    "article": "9aa1b403-b4df-448b-81a9-13d2b21928bb",
+    "article2": "977cf834-4f4b-4e8f-8b82-b7b086d75820",
+    "section": "bd75fa4d-51a0-47ac-8850-6862868dad5d",
+    "section2": "6f996a89-4923-4b56-b7d4-4a9022c694f0",
+    "other": "20921e96-58e5-49f1-aa07-6d1513b061d1",
+    "foreign": "67854fd1-b614-4f6d-965f-3539d280b5ce"
+  },
+  "initial": true
+}

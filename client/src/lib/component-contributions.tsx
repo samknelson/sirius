@@ -62,6 +62,8 @@ export interface ComponentBrowserContributions {
   routes?: { path: string; page: ComponentType<any>; layout?: "bare" }[];
   configSections?: NavSection[];
   navigation?: { section: string; before?: string; item: NavItem }[];
+  /** Singular record URLs belonging to a contributed configuration list. */
+  navigationAliases?: { prefix: string; ownerPath: string }[];
   /**
    * Sections a component places in a named slot of another component's page,
    * so a parent page never imports its dependents. Rendered only while

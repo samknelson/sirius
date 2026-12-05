@@ -1,0 +1,20 @@
+{
+  "contract": [
+    "contract",
+    "contract.chat",
+    "contract.chat.foray",
+    "grievance.contract",
+    "sitespecific.bao",
+    "sitespecific.bao.s1migration"
+  ],
+  "cumulative": [
+    "bulk",
+    "cardcheck",
+    "contract",
+    "contract.chat",
+    "contract.chat.foray",
+    "grievance.contract",
+    "sitespecific.bao",
+    "sitespecific.bao.s1migration"
+  ]
+}

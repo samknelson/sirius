@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { storage } from "../../storage";
 import { z } from "zod";
-import { requireComponent } from "../components";
+import { alterHooks } from "@shared/alter";
+import { logHostResolutionHook } from "./log-extensions";
 
 const logsQuerySchema = z.object({
   page: z.string().regex(/^\d+$/).transform(Number).optional().default("1"),
@@ -93,11 +94,10 @@ export function registerLogRoutes(
       return requireAccess('employer.manage', () => employer.id)(req, res, next);
     }
 
-    const contract = await safeGet(() => storage.contracts.getById(hostEntityId));
-    if (contract) {
-      // Roll up contract + article + section activity under the one contract.
-      (req as any).logHostIds = await storage.contracts.listLogHostIds(contract.id);
-      return requireAccess('staff')(req, res, next);
+    const resolution = await alterHooks.run(logHostResolutionHook, null, { hostEntityId });
+    if (resolution) {
+      (req as any).logHostIds = resolution.hostEntityIds;
+      return requireAccess(resolution.policy, () => resolution.entityId)(req, res, next);
     }
 
     // Unknown entity type - fall back to staff and use the id as-is.

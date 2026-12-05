@@ -258,19 +258,6 @@ export const componentRegistry: ComponentDefinition[] = [
       tables: ["ledger_payment_batches", "ledger_payment_batch_assignments"]
     }
   },
-  {
-    id: "contract",
-    name: "Contract",
-    description: "Management of contract text (contracts, their articles, and the sections within each article)",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/contract/schema.ts",
-      tables: ["contracts", "contract_articles", "contract_sections"]
-    }
-  },
 
 
 

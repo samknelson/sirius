@@ -1185,20 +1185,6 @@ export * from "./generated/component-schema";
 
 
 
-export {
-  contracts,
-  insertContractSchema,
-  type Contract,
-  type InsertContract,
-  contractArticles,
-  insertContractArticleSchema,
-  type ContractArticle,
-  type InsertContractArticle,
-  contractSections,
-  insertContractSectionSchema,
-  type ContractSection,
-  type InsertContractSection,
-} from "./schema/contract/schema";
 
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users, {

@@ -45,6 +45,13 @@ dependents. Their reporting/selection authority remains available without
 Bulk Messaging. Ledger remains the report/token prerequisite, not a
 prerequisite for ordinary bulk authoring.
 
+Contract (`components/contract/`) has no mandatory optional-component
+prerequisite. Its real reverse dependents remain Contract Chat (and Foray),
+grievance linking, BAO and BAO's temporary S1 migration. The extraction's
+declaration-derived cumulative omission also removes Bulk Messaging and Card
+Check without removing the retained worker/employer/grievance hosts. See
+[Contract verification](../../components/contract/docs/extraction-verification.md).
+
 **Audience:** component developers and upgrade operators. **Update when:**
 dependency declaration, discovery, prerequisite reporting or enforcement changes.
 Declaration rules are maintained; inventories/verification reflect their stated

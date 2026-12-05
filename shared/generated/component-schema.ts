@@ -2,6 +2,7 @@
 export * from "./../../components/bookmark/shared/schema/bookmarks";
 export * from "./../../components/bulk/shared/schema/bulk/schema";
 export * from "./../../components/cardcheck/shared/schema/cardcheck/schema";
+export * from "./../../components/contract/shared/schema/contract/schema";
 export * from "./../../components/dispatch.asi/shared/schema/dispatch/asi-schema";
 export * from "./../../components/dispatch.bullpen/shared/schema/dispatch/bullpen-schema";
 export * from "./../../components/dispatch.department/shared/schema/dispatch/department-schema";

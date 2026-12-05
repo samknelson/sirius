@@ -96,7 +96,6 @@ export interface TabEntityTypes {
   ledger_payment_batch: true;
   facility: true;
   comm: true;
-  contract: true;
   business_calendar: true;
   /** A unified-options type; the entity id is the type slug (e.g. `department`). */
   options: true;
@@ -432,24 +431,6 @@ export const commTabTree: HierarchicalTab[] = [
 ];
 
 
-/**
- * Contract entity tab tree
- */
-export const contractTabTree: HierarchicalTab[] = [
-  { id: 'details', label: 'Details', hrefTemplate: '/contract/{id}', permission: 'staff', component: 'contract' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/contract/{id}/edit', permission: 'staff', component: 'contract' },
-  {
-    id: 'articles', label: 'Articles', hrefTemplate: '/contract/{id}/articles', permission: 'staff', component: 'contract',
-    children: [
-      { id: 'articles-overview', label: 'Overview', hrefTemplate: '/contract/{id}/articles', permission: 'staff', component: 'contract' },
-      { id: 'articles-outline', label: 'Outline', hrefTemplate: '/contract/{id}/articles/outline', permission: 'staff', component: 'contract' },
-      { id: 'articles-edit', label: 'Edit', hrefTemplate: '/contract/{id}/articles/edit', permission: 'staff', component: 'contract' },
-    ],
-  },
-  { id: 'outline', label: 'Outline', hrefTemplate: '/contract/{id}/outline', permission: 'staff', component: 'contract' },
-  { id: 'fulltext', label: 'Full text', hrefTemplate: '/contract/{id}/full-text', permission: 'staff', component: 'contract' },
-  { id: 'logs', label: 'Logs', hrefTemplate: '/contract/{id}/logs', permission: 'staff', component: 'contract' },
-];
 
 /**
  * Worker hours entry tab tree
@@ -656,7 +637,6 @@ export const tabTreeRegistry: Partial<Record<TabEntityType, HierarchicalTab[]>> 
   ledger_payment_batch: ledgerPaymentBatchTabTree,
   facility: facilityTabTree,
   comm: commTabTree,
-  contract: contractTabTree,
   business_calendar: businessCalendarTabTree,
   options: optionsTabTree,
   ws: wsTabTree,

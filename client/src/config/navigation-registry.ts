@@ -231,7 +231,6 @@ const baseConfigSections: NavSection[] = [
     items: [
       { path: "/config/policies", label: "Policies", icon: FileText, testId: "nav-config-policies", permission: "admin" },
       { path: "/config/default-policy", label: "Default Policy", icon: Settings, testId: "nav-config-default-policy", permission: "admin" },
-      { path: "/contracts", label: "Contracts", icon: FileText, testId: "nav-config-contracts", permission: "staff", requiresComponent: "contract" },
     ],
   },
   {
@@ -523,7 +522,11 @@ export function findActiveItemPath(path: string, sections: NavSection[] = getCon
     if (getAllNavItems(sections).some(item => item.path === listPath)) return listPath;
   }
 
-  const alias = configurationRouteAliases.find(({ prefix }) => path.startsWith(prefix));
+  // Resolve contributed aliases at use time: contributions may import views
+  // which themselves import this navigation registry.
+  const alias = [...configurationRouteAliases,
+    ...componentBrowserContributions.flatMap(c => c.navigationAliases ?? []),
+  ].find(({ prefix }) => path.startsWith(prefix));
   if (
     alias
     && getAllNavItems(sections).some(item => item.path === alias.ownerPath)
@@ -547,7 +550,6 @@ const configurationRouteAliases: ReadonlyArray<{
   { prefix: "/config/dispatch-job-type/", ownerPath: "/config/dispatch-job-types" },
   { prefix: "/config/sftp/client/", ownerPath: "/config/sftp/clients" },
   { prefix: "/grievance-timeline-template/", ownerPath: "/grievance-timeline-templates" },
-  { prefix: "/contract/", ownerPath: "/contracts" },
   { prefix: "/sitespecific/btu/csg/", ownerPath: "/sitespecific/btu/csgs" },
   // The sidebar's legacy admin URL redirects to the canonical cron route.
   { prefix: "/cron-jobs", ownerPath: "/admin/cron-jobs" },

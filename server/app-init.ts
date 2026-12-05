@@ -55,6 +55,7 @@ import { closeSnapshotCaptureRegistration } from "./services/snapshots/capture";
 // Declare endpoint-owned hooks before closure even when no installed component
 // imports their host. Route registration itself remains on the normal lazy path.
 import "./modules/access-policies";
+import "./modules/system/log-extensions";
 import "./modules/employers/count-extensions";
 import "./modules/workers/export-extensions";
 import "./plugins/wizards/employer-onboarding-extensions";

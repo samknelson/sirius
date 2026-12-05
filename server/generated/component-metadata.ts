@@ -3,34 +3,35 @@ import type { MetadataRecordContext } from "../storage/entity-metadata-record-ta
 import * as metadata0 from "./../../components/bookmark/server/metadata";
 import * as metadata1 from "./../../components/bulk/server/metadata";
 import * as metadata2 from "./../../components/cardcheck/server/metadata";
-import * as metadata3 from "./../../components/dispatch.fore/server/metadata";
-import * as metadata4 from "./../../components/edls/server/metadata";
-import * as metadata5 from "./../../components/grievance/server/metadata";
-import * as metadata6 from "./../../components/grievance.contract/server/metadata";
-import * as metadata7 from "./../../components/grievance.settlement/server/metadata";
-import * as metadata8 from "./../../components/sitespecific.bao/server/metadata";
-import * as metadata9 from "./../../components/sitespecific.freeman/server/metadata";
-import * as metadata10 from "./../../components/sitespecific.t631.interviews/server/metadata";
-import * as metadata11 from "./../../components/system.session_history/server/metadata";
-import * as metadata12 from "./../../components/system.sftp.client/server/metadata";
-import * as metadata13 from "./../../components/trust.benefits/server/metadata";
-import * as metadata14 from "./../../components/trust.benefits.eligibility.exemptions/server/metadata";
-import * as metadata15 from "./../../components/trust.benefits.scan/server/metadata";
-import * as metadata16 from "./../../components/trust.elections/server/metadata";
-import * as metadata17 from "./../../components/trust.providers/server/metadata";
-import * as metadata18 from "./../../components/worker.aat/server/metadata";
-import * as metadata19 from "./../../components/worker.certifications/server/metadata";
-import * as metadata20 from "./../../components/worker.ratings/server/metadata";
-import * as metadata21 from "./../../components/worker.relations/server/metadata";
-import * as metadata22 from "./../../components/worker.skills/server/metadata";
-import * as metadata23 from "./../../components/worker.steward/server/metadata";
-import * as metadata24 from "./../../components/worker.tos/server/metadata";
+import * as metadata3 from "./../../components/contract/server/metadata";
+import * as metadata4 from "./../../components/dispatch.fore/server/metadata";
+import * as metadata5 from "./../../components/edls/server/metadata";
+import * as metadata6 from "./../../components/grievance/server/metadata";
+import * as metadata7 from "./../../components/grievance.contract/server/metadata";
+import * as metadata8 from "./../../components/grievance.settlement/server/metadata";
+import * as metadata9 from "./../../components/sitespecific.bao/server/metadata";
+import * as metadata10 from "./../../components/sitespecific.freeman/server/metadata";
+import * as metadata11 from "./../../components/sitespecific.t631.interviews/server/metadata";
+import * as metadata12 from "./../../components/system.session_history/server/metadata";
+import * as metadata13 from "./../../components/system.sftp.client/server/metadata";
+import * as metadata14 from "./../../components/trust.benefits/server/metadata";
+import * as metadata15 from "./../../components/trust.benefits.eligibility.exemptions/server/metadata";
+import * as metadata16 from "./../../components/trust.benefits.scan/server/metadata";
+import * as metadata17 from "./../../components/trust.elections/server/metadata";
+import * as metadata18 from "./../../components/trust.providers/server/metadata";
+import * as metadata19 from "./../../components/worker.aat/server/metadata";
+import * as metadata20 from "./../../components/worker.certifications/server/metadata";
+import * as metadata21 from "./../../components/worker.ratings/server/metadata";
+import * as metadata22 from "./../../components/worker.relations/server/metadata";
+import * as metadata23 from "./../../components/worker.skills/server/metadata";
+import * as metadata24 from "./../../components/worker.steward/server/metadata";
+import * as metadata25 from "./../../components/worker.tos/server/metadata";
 export const componentMetadataContexts: Record<string, MetadataRecordContext> = {};
-for (const contexts of [metadata0.metadataContexts, metadata1.metadataContexts, metadata2.metadataContexts, metadata3.metadataContexts, metadata4.metadataContexts, metadata5.metadataContexts, metadata6.metadataContexts, metadata7.metadataContexts, metadata8.metadataContexts, metadata9.metadataContexts, metadata10.metadataContexts, metadata11.metadataContexts, metadata12.metadataContexts, metadata13.metadataContexts, metadata14.metadataContexts, metadata15.metadataContexts, metadata16.metadataContexts, metadata17.metadataContexts, metadata18.metadataContexts, metadata19.metadataContexts, metadata20.metadataContexts, metadata21.metadataContexts, metadata22.metadataContexts, metadata23.metadataContexts, metadata24.metadataContexts] as Record<string, MetadataRecordContext>[]) {
+for (const contexts of [metadata0.metadataContexts, metadata1.metadataContexts, metadata2.metadataContexts, metadata3.metadataContexts, metadata4.metadataContexts, metadata5.metadataContexts, metadata6.metadataContexts, metadata7.metadataContexts, metadata8.metadataContexts, metadata9.metadataContexts, metadata10.metadataContexts, metadata11.metadataContexts, metadata12.metadataContexts, metadata13.metadataContexts, metadata14.metadataContexts, metadata15.metadataContexts, metadata16.metadataContexts, metadata17.metadataContexts, metadata18.metadataContexts, metadata19.metadataContexts, metadata20.metadataContexts, metadata21.metadataContexts, metadata22.metadataContexts, metadata23.metadataContexts, metadata24.metadataContexts, metadata25.metadataContexts] as Record<string, MetadataRecordContext>[]) {
   for (const [id, declaration] of Object.entries(contexts)) {
     if (Object.hasOwn(componentMetadataContexts, id)) throw new Error(`Duplicate component metadata context: ${id}`);
     componentMetadataContexts[id] = declaration;
   }
 }
 /** Tables a component's metadata module excludes from record history; holds while the component is disabled. */
-export const componentExcludedMetadataTables: readonly string[] = [...((metadata0 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata1 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata2 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata3 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata4 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata5 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata6 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata7 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata8 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata9 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata10 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata11 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata12 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata13 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata14 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata15 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata16 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata17 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata18 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata19 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata20 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata21 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata22 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata23 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata24 as { excludedTables?: readonly string[] }).excludedTables ?? [])];
+export const componentExcludedMetadataTables: readonly string[] = [...((metadata0 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata1 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata2 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata3 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata4 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata5 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata6 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata7 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata8 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata9 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata10 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata11 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata12 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata13 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata14 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata15 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata16 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata17 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata18 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata19 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata20 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata21 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata22 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata23 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata24 as { excludedTables?: readonly string[] }).excludedTables ?? []), ...((metadata25 as { excludedTables?: readonly string[] }).excludedTables ?? [])];

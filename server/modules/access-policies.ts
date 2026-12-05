@@ -301,7 +301,6 @@ export function registerAccessPolicyRoutes(app: Express) {
         ledger_payment_batch: 'staff',
         dispatch_job_group: 'staff',
         comm: 'comm.view',
-        contract: 'staff',
         business_calendar: 'admin',
         options: 'admin',
         ws: 'admin',

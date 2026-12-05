@@ -137,7 +137,6 @@ import { type WcCacheStorage, createWcCacheStorage } from "./wc-cache";
 import { type WcStatsStorage, createWcStatsStorage } from "./wc-stats";
 import { type WsStatsStorage, createWsStatsStorage } from "./ws-stats";
 import { type CompanyStorage, createCompanyStorage, companyLoggingConfig, type EmployerCompanyStorage, createEmployerCompanyStorage, employerCompanyLoggingConfig } from "./employers/companies";
-import { type ContractStorage, createContractStorage, contractLoggingConfig } from "./contract";
 import { type ContactLinkStorage, createContactLinkStorage } from "./contact-links";
 import { type CommTagsStorage, createCommTagsStorage, commTagsLoggingConfig } from "./comm-tags";
 import { type CommStorage, createCommStorage, commLoggingConfig } from "./comm";
@@ -224,7 +223,6 @@ export interface IStorage extends ComponentStorage {
   btuPolitical: BtuPoliticalStorage;
   companies: CompanyStorage;
   employerCompanies: EmployerCompanyStorage;
-  contracts: ContractStorage;
   businessCalendars: BusinessCalendarStorage;
   helps: HelpStorage;
   tokenEntities: TokenEntitiesStorage;
@@ -305,7 +303,6 @@ export class DatabaseStorage implements IStorage {
   btuPolitical: BtuPoliticalStorage;
   companies: CompanyStorage;
   employerCompanies: EmployerCompanyStorage;
-  contracts: ContractStorage;
   businessCalendars: BusinessCalendarStorage;
   helps: HelpStorage;
   tokenEntities: TokenEntitiesStorage;
@@ -486,7 +483,6 @@ export class DatabaseStorage implements IStorage {
     this.btuPolitical = withStorageLogging(createBtuPoliticalStorage(), btuPoliticalLoggingConfig);
     this.companies = withStorageLogging(createCompanyStorage(), companyLoggingConfig);
     this.employerCompanies = withStorageLogging(createEmployerCompanyStorage(), employerCompanyLoggingConfig);
-    this.contracts = withStorageLogging(createContractStorage(), contractLoggingConfig);
     this.businessCalendars = createBusinessCalendarStorage();
     this.letterTemplates = withStorageLogging(
       createLetterTemplateStorage(),

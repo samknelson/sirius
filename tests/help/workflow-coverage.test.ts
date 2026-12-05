@@ -22,7 +22,8 @@ const authored = [
   ...integrationsAppearanceHelp, ...additionalPluginKindHelp, ...reportTypeHelp,
 ];
 const coverage = readFileSync("docs/audits/help-coverage/in-app-help-backfill-coverage.md", "utf8");
-const rows = coverage.split("\n").filter(line => /^\| F\d\d \|/.test(line)).map(line => {
+// Contract's complete F38 family travels with its discovered owner.
+const rows = coverage.split("\n").filter(line => /^\| F\d\d \|/.test(line) && !/^\| F38 \|/.test(line)).map(line => {
   const cells = line.split("|").slice(1, -1).map(cell => cell.trim());
   return { family: cells[0], status: cells[1], positive: cells[2],
     ids: cells[3].split(", ").map(id => `system:${id}`), negative: cells[4], browser: cells[7] };
@@ -113,12 +114,12 @@ describe("audited authenticated workflow help", () => {
   });
   it("accounts for the retained core inventory and separate shipped payment ownership", () => {
     // Original audit numbers remain stable when a family moves to its owner.
-    const outsideCore = new Set(["F01", "F02", "F03", "F04", "F05", "F06", "F07", "F10", "F16", "F20", "F32", "F33"]);
+    const outsideCore = new Set(["F01", "F02", "F03", "F04", "F05", "F06", "F07", "F10", "F16", "F20", "F32", "F33", "F38"]);
     const expected = Array.from({ length: 48 }, (_, i) => `F${String(i + 1).padStart(2, "0")}`)
       .filter(id => !outsideCore.has(id));
     expect(rows.map(row => row.family)).toEqual(expected);
-    expect(new Set(rows.map(row => row.family)).size).toBe(36);
-    expect(rows.filter(row => row.status.startsWith("Source complete"))).toHaveLength(34);
+    expect(new Set(rows.map(row => row.family)).size).toBe(35);
+    expect(rows.filter(row => row.status.startsWith("Source complete"))).toHaveLength(33);
     for (const id of ["F08", "F09"]) expect(byFamily.get(id)?.status).toMatch(/^Separate owner/);
     for (const row of rows) expect(row.browser).toBe("B0");
   });
@@ -134,7 +135,7 @@ describe("audited authenticated workflow help", () => {
     let checked = 0;
     for (const line of audit.split("\n").filter(value => /^\| F\d\d /.test(value))) {
       const family = line.split(" ")[1];
-      if (["F01", "F02", "F08", "F09", "F16", "F32", "F33", "F49", "F50"].includes(family)) continue;
+      if (["F01", "F02", "F08", "F09", "F16", "F32", "F33", "F38", "F49", "F50"].includes(family)) continue;
       const ids = byFamily.get(family)!.ids;
       const templates = [...line.split("|")[2].split(";")[0].matchAll(/`(\/[^`]+)`/g)].map(match => match[1]);
       for (const path of templates.flatMap(expandBraces).flatMap(concretePaths)) {

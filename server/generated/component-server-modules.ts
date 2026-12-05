@@ -15,6 +15,7 @@ import "./../../components/cardcheck/server/plugins/tokens/cardcheck";
 import "./../../components/cardcheck/shared/access-policies/cardcheck/edit";
 import "./../../components/cardcheck/shared/access-policies/cardcheck/view";
 import "./../../components/cardcheck/server/plugins/event-notifier/plugins/cardcheck-status-notifier";
+import "./../../components/contract/server/help";
 import "./../../components/contract.chat/server/plugins/wc-vendors/plugins/contract-chat-dummy";
 import "./../../components/contract.chat.foray/server/plugins/wc-vendors/plugins/contract-chat-foray";
 import "./../../components/dispatch.asi/server/plugins/system/denorm/plugins/dispatch/asi-sign-in";
