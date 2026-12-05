@@ -413,3 +413,31 @@ mtime_ms = 1796476865397
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/52abd8e9-9b05-4836-bb7e-03dd924bba6a/db925e0b-f4d4-4aa6-a018-686ddc2e4bb0"
 storage_version_token = "1796477004181251"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "FzlVVxyBZoA5UpF5Ka9ly"
+uri = "file://docs/audits/components/2026-12-05-119834f06ce8/REPORT.html"
+type = "html"
+title = "Component audit — required, optional and undeclared"
+description = "Alphabetical table of all 69 components, with required prerequisites, uses-if-available integrations, undeclared references and notes. Actual files are committed on main."
+logical_id = "edb751eb-3c06-488a-b33e-4cba3a767885"
+content_hash = "sha256:876451a3a7cca24d8608571f78a02a9257ddb6429230d6ffddd9fb9915513176"
+size = 16722
+mtime_ms = 1796483861236
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/edb751eb-3c06-488a-b33e-4cba3a767885/359a01d1-c062-4219-a5fd-0f7e020eedee"
+storage_version_token = "1796484061815233"
+content_type = "text/html"
+
+[[outputs]]
+id = "SMkXNVN0lEZmshve122kd"
+uri = "file://docs/audits/components/2026-12-05-119834f06ce8/REVIEW.md"
+type = "text"
+title = "Optional-reference review and remaining findings"
+description = "Explains all 12 optional declarations and every remaining undeclared pair, verification limits and report-retention proof."
+logical_id = "2ea8ac5a-e7f5-41c9-b9ac-341aebfb076b"
+content_hash = "sha256:66dd22009bcf926ad4b292f981f5fa8184bd9f99c78ddbcd0193955d1d2358c9"
+size = 11148
+mtime_ms = 1796483934132
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/2ea8ac5a-e7f5-41c9-b9ac-341aebfb076b/691e46ef-9bde-42d6-97f0-530b384d21d7"
+storage_version_token = "1796484062299207"
+content_type = "text/markdown"
