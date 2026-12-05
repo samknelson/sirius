@@ -1,1 +1,0 @@
-- [Removability scope](removability-scope.md) — the four-directory boundary and the pre-removal legacy upgrade prerequisite.

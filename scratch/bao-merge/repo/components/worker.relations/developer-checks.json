@@ -1,5 +1,0 @@
-{
-  "storageEncapsulationBaseline": {
-    "server/s1-migration/relations.ts": "BAO merge: S1 relationship migration oneoff step; oneoffs intentionally use direct database access (same owner-approved exception as the oneoff runner); leaves with the S1 migration"
-  }
-}

@@ -9,6 +9,15 @@
 
 # Existing clean registered worktree, not an ordinary retained report directory.
 /live-recovery-20261203/
+# Clean ancestor source copy removed by main's consolidation; not retained reports.
+/bao-merge/repo/
+
+# Disposable Trust verification source copies, browser output and private PG data.
+/trust-all-absent-current/
+/trust-election-absent-current/
+/trust-final-proof/
+/trust-provider-checks/
+/trust-providers-absent-current/
 
 # Exact preserved exceptions; see consolidation/migration.json. Not Git-backed.
 /bao-merge/backup-resolved.tgz
