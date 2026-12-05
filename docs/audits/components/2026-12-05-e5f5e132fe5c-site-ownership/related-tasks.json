@@ -1,0 +1,161 @@
+{
+  "capturedAt": "2026-12-05T16:36:20.933Z",
+  "note": "Queue state is not source presence. Separate task workspaces are not audited here.",
+  "tasks": [
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-11-25T22:04:36.209Z",
+      "dependsOn": [
+        "#2177"
+      ],
+      "displayState": "MERGED",
+      "followUpCategory": "tech_debt",
+      "proposedFromRef": "#2177",
+      "state": "MERGED",
+      "taskRef": "#2186",
+      "title": "Move member status scan queries into storage",
+      "updatedAt": "2026-11-26T11:30:18.920Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-04T11:59:37.100Z",
+      "dependsOn": [],
+      "displayState": "MERGED",
+      "state": "MERGED",
+      "taskRef": "#2317",
+      "title": "Move Organizing into BTU",
+      "updatedAt": "2026-12-04T12:27:06.182Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-04T12:40:01.004Z",
+      "dependsOn": [],
+      "displayState": "MERGED",
+      "state": "MERGED",
+      "taskRef": "#2326",
+      "title": "Move BTU charge plugin ownership",
+      "updatedAt": "2026-12-04T12:49:29.115Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T12:28:21.002Z",
+      "dependsOn": [],
+      "displayState": "MERGED",
+      "followUpCategory": "tech_debt",
+      "state": "MERGED",
+      "taskRef": "#2362",
+      "title": "Keep steward management independent of BTU",
+      "updatedAt": "2026-12-05T13:12:34.935Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T12:28:21.002Z",
+      "dependsOn": [],
+      "displayState": "MERGED",
+      "followUpCategory": "tech_debt",
+      "state": "MERGED",
+      "taskRef": "#2363",
+      "title": "Keep worker compliance reports independent of BTU",
+      "updatedAt": "2026-12-05T12:48:46.584Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T12:33:20.804Z",
+      "dependsOn": [
+        "#2363"
+      ],
+      "displayState": "PROPOSED",
+      "followUpCategory": "tech_debt",
+      "proposedFromRef": "#2363",
+      "state": "PROPOSED",
+      "taskRef": "#2365",
+      "title": "Keep worker directory searches independent of BTU",
+      "updatedAt": "2026-12-05T12:33:20.804Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T12:38:31.797Z",
+      "dependsOn": [
+        "#2362"
+      ],
+      "displayState": "PROPOSED",
+      "followUpCategory": "tech_debt",
+      "proposedFromRef": "#2362",
+      "state": "PROPOSED",
+      "taskRef": "#2367",
+      "title": "Handle multiline building-representative CSV fields correctly",
+      "updatedAt": "2026-12-05T12:38:31.797Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T13:15:32.424Z",
+      "dependsOn": [],
+      "displayState": "MERGED",
+      "state": "MERGED",
+      "taskRef": "#2369",
+      "title": "Extract Bulk Messaging Component",
+      "updatedAt": "2026-12-05T14:59:36.731Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T13:15:32.424Z",
+      "dependsOn": [
+        "#2369"
+      ],
+      "displayState": "IMPLEMENTED",
+      "state": "IMPLEMENTED",
+      "taskRef": "#2370",
+      "title": "Extract Card Check Component",
+      "updatedAt": "2026-12-05T16:26:55.229Z"
+    },
+    {
+      "artifactKinds": [],
+      "blockedBy": "PARENT",
+      "createdAt": "2026-12-05T13:15:32.424Z",
+      "dependsOn": [
+        "#2370"
+      ],
+      "displayState": "PENDING",
+      "state": "PENDING",
+      "taskRef": "#2371",
+      "title": "Extract Contract Management Component",
+      "updatedAt": "2026-12-05T13:16:50.905Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T15:47:59.994Z",
+      "dependsOn": [
+        "#2378"
+      ],
+      "displayState": "IMPLEMENTED",
+      "followUpCategory": "tech_debt",
+      "proposedFromRef": "#2378",
+      "state": "IMPLEMENTED",
+      "taskRef": "#2383",
+      "title": "Remove unused paths that could charge other saves twice",
+      "updatedAt": "2026-12-05T16:28:40.366Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T16:24:05.953Z",
+      "dependsOn": [],
+      "displayState": "IN_PROGRESS",
+      "state": "IN_PROGRESS",
+      "taskRef": "#2384",
+      "title": "Audit unconsumed routes with reusable lint scan",
+      "updatedAt": "2026-12-05T16:25:56.186Z"
+    },
+    {
+      "artifactKinds": [],
+      "createdAt": "2026-12-05T16:25:13.478Z",
+      "dependsOn": [],
+      "displayState": "IN_PROGRESS",
+      "state": "IN_PROGRESS",
+      "taskRef": "#2385",
+      "title": "Audit unused storage methods with rerunnable scan",
+      "updatedAt": "2026-12-05T16:25:56.750Z"
+    }
+  ],
+  "totalCount": 13,
+  "truncated": false
+}

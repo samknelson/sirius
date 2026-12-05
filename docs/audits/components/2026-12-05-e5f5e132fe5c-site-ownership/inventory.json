@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-05",
+  "sourceRevision": "e5f5e132fe5cbc4253f59193530d7cfea09120d0",
+  "status": "source assessment, not runtime verification",
+  "categories": {
+    "relocate": "Site-specific behavior exposed or assembled as retained/core responsibility",
+    "delegate_branch": "Shared host stays; only its component-specific branch or declaration moves",
+    "core_primitive": "Justified shared utility or domain storage primitive; exclusive usage is not relocation evidence",
+    "component_owned": "Already logically component-owned, whether centrally located or physically extracted",
+    "unresolved": "Consumer, ownership or registration evidence insufficient for a relocation decision"
+  },
+  "referencePolicy": {
+    "sourceSearches": "source-searches.json contains exact ripgrep argv, results and consumer scopes; structural-evidence.json is the unmodified existing component auditor output.",
+    "forwardSurfaces": "forward-surfaces.json is the complete literal-reference candidate set for the enumerated site files, not an assertion that every reference is an invocation.",
+    "resolvedCallers": "The caller chains below are manually resolved. Per-surface literal references and all-source reverse literal references are supplemental evidence; aliases and contracts are not silently resolved.",
+    "ownerLabels": "Raw search owner labels are path-based. The semantic currentLogicalOwner below takes precedence. Retained/core is not a claim of shared logical ownership.",
+    "externalConsumers": "Not established. URLs, plugin IDs, configuration data and public response shapes must be treated as compatibility contracts.",
+    "scope": "Production, test, tool, oneoff, migration and generated references are separate. Test mocks, declarations and logging hooks are not runtime entrypoints."
+  },
+  "candidates": [
+    {
+      "id": "R1",
+      "category": "relocate",
+      "priority": 1,
+      "surface": "storage.memberStatusScan",
+      "methods": ["getStatusDefinitions", "getIndustryId", "getWorker", "getCurrentStatus", "hasSignedCard", "getLatestPayment", "getHistoryOnDate", "getActiveWorkers", "getSignedCardWorkerIds", "getWorkerLedgerAccounts", "getLatestPayments", "getCurrentStatuses"],
+      "implementation": ["server/storage/member-status-scan.ts:7-136", "server/services/btu-member-status-scan.ts:27-270"],
+      "registration": ["server/storage/database.ts:103,161,244,325"],
+      "currentLogicalOwner": "sitespecific.btu",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/services/btu-member-status-scan.ts", "chain": "scanWorkerMemberStatus and scanAllWorkers -> all 12 projection methods"},
+        {"owner": "shared worker MSH host carrying BTU orchestration", "scope": "production", "location": "server/modules/worker-msh.ts:89-108", "chain": "two POST rescan handlers -> scanWorkerMemberStatus / scanAllWorkers -> projection namespace"},
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/plugins/system/cron/plugins/btuMemberStatusScan.ts:1-16", "chain": "cron registry -> btu-member-status-scan.execute -> scanAllWorkers"},
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/plugins/wizards/engine/types/btu_dues_allocation.ts:621", "chain": "btu_dues_allocation wizard processing -> scanWorkerMemberStatus"}
+      ],
+      "confidence": "high",
+      "rationale": "The cohesive scan projection chooses paid/pend/delinquent/non codes, an industry from those codes, a signed-card population and latest employed-hours population for the BTU rule. The service selects the stored btu-dues-allocation plugin and BU memberStatusDelinquentDays. This is positive business-rule evidence, not merely one consumer.",
+      "destination": "BTU-owned scan orchestration and storage factory; register through the existing component startup/storage and cron mechanisms when BTU is extracted.",
+      "boundariesRemainCore": ["workerMsh.createWorkerMsh/updateWorkerMsh and their logging/evidence-change notifications", "generic ledger, plugin config and bargaining-unit reads", "transaction-context and cron execution locks"],
+      "preserve": ["Do not move SQL into the service; keep owned projections in storage.", "Current code does not wrap the entire scan in one transaction; single scan updates an existing same-day history row while bulk scan creates and counts per-worker failures. Do not silently change either behavior.", "Current cron metadata has no required component and both rescan routes have no BTU gate. Decide availability explicitly without presenting an unapproved new refusal as a mechanical move.", "Preserve status/config identifiers, test/live modes and logged domain writes."],
+      "evidenceSearches": ["scan-entrypoints", "btu-registrars"]
+    },
+    {
+      "id": "R2",
+      "category": "relocate",
+      "priority": 1,
+      "surface": "POST /api/workers/rescan-all-member-status; POST /api/workers/:workerId/rescan-member-status",
+      "implementation": ["server/modules/worker-msh.ts:89-108"],
+      "registration": ["server/routes.ts:418", "server/plugins/system/cron/index.ts:193"],
+      "currentLogicalOwner": "BTU scan, currently exposed by the core MSH route module",
+      "resolvedCallers": [
+        {"owner": "core worker member-status UI", "scope": "production", "location": "client/src/pages/worker-member-status.tsx:157-176,263-272", "chain": "Rescan button -> single-worker POST -> BTU scan"},
+        {"owner": "unknown external/admin consumer", "scope": "uncertain", "location": "POST /api/workers/rescan-all-member-status", "chain": "No in-repository HTTP caller resolved for the all-worker URL; the cron calls the service directly."}
+      ],
+      "confidence": "high",
+      "rationale": "These actions invoke the BTU algorithm, unlike the ordinary MSH CRUD handlers in the same module. Moving the whole module would incorrectly transfer general membership history.",
+      "destination": "BTU scan route contribution retaining both URLs; BTU-owned UI action in the shared page's existing contribution model or a narrowly justified existing host hook.",
+      "boundariesRemainCore": ["GET/POST /api/workers/:workerId/msh", "PATCH/DELETE /api/worker-msh/:id", "logged WorkerMshStorage and generic worker membership UI"],
+      "preserve": ["Authentication, all-worker admin access and single-worker staff permission are distinct.", "Keep public paths and response keys; absence of a repository caller is not external-consumer clearance.", "Coordinate the shared page seam with the in-flight Card Check extraction; do not make generic MSH require BTU."],
+      "evidenceSearches": ["scan-entrypoints"]
+    },
+    {
+      "id": "D1",
+      "category": "delegate_branch",
+      "priority": 2,
+      "surface": "POST /api/workers/latest-dues — only the !duesAccountId fallback",
+      "implementation": ["server/routes.ts:621-668"],
+      "registration": ["server/routes.ts:622"],
+      "currentLogicalOwner": "shared worker-list/ledger response; BTU owns the legacy fallback",
+      "resolvedCallers": [
+        {"owner": "shared worker table", "scope": "production", "location": "client/src/components/workers/workers-table.tsx:499-512", "chain": "worker table latest-dues query -> configured worker-list account first -> fallback to first enabled btu-dues-allocation account -> shared ledger reads"}
+      ],
+      "confidence": "high",
+      "rationale": "The host already supports an explicitly configured account for any site. Only the fallback knows a BTU plugin ID and accountIds payload.",
+      "destination": "BTU-owned fallback contribution to account resolution using an existing alteration seam where available, otherwise one narrow alter hook beside the host computation.",
+      "boundariesRemainCore": ["getMembershipColumnSettings and explicit account precedence", "staff authentication, batch cap of 100 and response construction", "ledger.entries.getLatestByAccountAndEntities/getBalancesByEntityAndAccount", "pickFirstByAccountOrder/toChargeConfig as reusable charge-config helpers"],
+      "preserve": ["Do not move the whole endpoint or worker table to BTU.", "Keep first-by-account ordering, empty-map behavior, amount/date/balance keys and configured-account precedence.", "Today this fallback has no explicit BTU component check; availability on disabled/absent source needs an explicit compatibility decision, not an accidental semantic change."],
+      "evidenceSearches": ["dues-and-worker-branches"]
+    },
+    {
+      "id": "D2",
+      "category": "delegate_branch",
+      "priority": 2,
+      "surface": "workers.buildWorkerPopulationCondition — representativeCondition",
+      "implementation": ["server/storage/workers.ts:393-515", "shared/worker-directory-filters.ts:12,20"],
+      "registration": ["server/storage/workers/query-extensions.ts:32-36"],
+      "currentLogicalOwner": "shared worker query host; sitespecific.btu.political owns representative interpretation",
+      "resolvedCallers": [
+        {"owner": "shared workers", "scope": "production", "location": "server/storage/workers.ts", "chain": "list/count/export/contact-ID paths -> _searchWorkers or buildWorkerPopulationCondition -> political EXISTS"},
+        {"owner": "worker.comms_compliance", "scope": "production", "location": "server/storage/worker-comms-compliance.ts:19-48", "chain": "report and bulk handoff -> compliancePopulationCte -> buildWorkerPopulationCondition"},
+        {"owner": "sitespecific.btu.political", "scope": "production", "location": "server/storage/sitespecific/btu/political/comms-compliance.ts", "chain": "already-owned compliance hook supplies representativeId -> shared population builder"}
+      ],
+      "confidence": "high",
+      "rationale": "Core constructs SQL against sitespecific_btu_political_worker_reps and checks the exact component ID. The existing workers.query.predicates hook is the appropriate smallest seam.",
+      "destination": "BTU political predicate contribution through workers.query.predicates; normalization/type augmentation stays with its owner as appropriate while retaining wire keys.",
+      "boundariesRemainCore": ["shared filtering, parameterization, authorization, pagination, sort and result grain", "retained-definition refusal in worker-comms compliance", "generic normalizeWorkerIdList"],
+      "preserve": ["Single representativeId, representativeIds arrays and all sentinel semantics; list/count/contact-ID/export parity.", "Disabled/absent owners must not reference optional tables. Compliance currently refuses a saved representative restriction without a matching contribution; retain that refusal.", "Use correlated EXISTS, not joins multiplying worker rows."],
+      "alreadyTracked": "#2365 Keep worker directory searches independent of BTU",
+      "evidenceSearches": ["dues-and-worker-branches"]
+    },
+    {
+      "id": "D3",
+      "category": "delegate_branch",
+      "priority": 2,
+      "surface": "workers.buildWorkerPopulationCondition — fieldRepCondition",
+      "implementation": ["server/storage/workers.ts:506-515", "shared/worker-directory-filters.ts:13,20"],
+      "registration": ["server/storage/workers/query-extensions.ts:32-36"],
+      "currentLogicalOwner": "shared worker query host; sitespecific.btu owns territory/field-representative rules",
+      "resolvedCallers": [
+        {"owner": "shared worker directory and exports", "scope": "production", "location": "client/src/components/workers/contextual-worker-filters.tsx:251-260", "chain": "BTU field-rep picker -> fieldRepIds -> common list/export population -> btu_territory_workers/reps EXISTS"},
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/modules/sitespecific/btu/territories.ts:20-27", "chain": "field-reps options endpoint -> btuTerritories.getFieldRepOptions"}
+      ],
+      "confidence": "high",
+      "rationale": "Field representatives mean BTU territory membership, not generic political officials or core worker identity. Delegate only this predicate.",
+      "destination": "BTU worker-query contribution through the same existing predicate hook; coordinate with D2 rather than inventing a parallel registry.",
+      "boundariesRemainCore": ["shared worker search/export/query infrastructure", "generic contact and worker primitives"],
+      "preserve": ["fieldRepIds wire key, component-off behavior, contact-ID semantics and row/count/export parity", "No optional-table query when BTU is disabled or absent"],
+      "evidenceSearches": ["dues-and-worker-branches", "btu-registrars"]
+    },
+    {
+      "id": "D4",
+      "category": "delegate_branch",
+      "priority": 3,
+      "surface": "POST /api/access/tabs — entityPolicyMap.btu_csg; BTU metadata contexts and record-go requirement",
+      "implementation": ["server/modules/access-policies.ts:239,292,312-317", "server/storage/entity-metadata-record-tables.ts:75-77", "server/services/record-go.ts:41"],
+      "registration": ["server/routes.ts:275,313", "server/storage/entity-metadata-record-tables.ts"],
+      "currentLogicalOwner": "shared access/history hosts with BTU-owned entity declarations",
+      "resolvedCallers": [
+        {"owner": "shared tab renderer and BTU CSG layout", "scope": "production", "location": "client/src/components/layouts/BtuCsgLayout.tsx", "chain": "tab access request names btu_csg -> shared access host -> base policy mapping"},
+        {"owner": "generic record history and logging framework", "scope": "production", "location": "server/storage/entity-metadata-record-tables.ts", "chain": "logged BTU writes -> metadata context -> history/catalog/go handling"}
+      ],
+      "confidence": "medium",
+      "rationale": "These are entity-specific declarations, not reasons to move generic access or history. The explicit btu_csg mapping currently equals the host's authenticated fallback, so it alone is not evidence of a distinct access rule.",
+      "destination": "BTU-owned tab policy contribution through tabEntityPolicyHook if a declaration is needed; metadata contexts through existing component metadata manifest when physically extracted.",
+      "boundariesRemainCore": ["authentication and base-access enforcement", "history table eligibility and SQL allowlist assertions", "record-history storage, provenance and generic catalog/go handlers"],
+      "preserve": ["Never delete the shared retained-entity access refusal on source removal.", "Metadata declarations must remain discoverable for retained disabled tables; availability-filtered runtime hooks are not a substitute.", "Keep existing policy, context IDs and public CSG history link."],
+      "evidenceSearches": ["reverse-site-identities"]
+    },
+    {
+      "id": "A1",
+      "category": "component_owned",
+      "surface": "storage.btuCsg; storage.btuEmployerMap; storage.btuTerritories; storage.btuSchoolTypes; storage.btuRegions; storage.btuSchoolAttributes; storage.btuPolitical",
+      "implementation": ["server/storage/sitespecific/btu/", "server/modules/sitespecific/btu/{csg,territories,school,political}.ts"],
+      "registration": ["shared/components.ts:292-330", "server/storage/database.ts:124-137,481-486,505", "server/routes.ts:1352-1357"],
+      "currentLogicalOwner": "sitespecific.btu and independently sitespecific.btu.political",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/modules/sitespecific/btu/csg.ts", "chain": "CSG and employer-map HTTP handlers -> local csgStorage/employerMapStorage aliases -> BTU factories"},
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/modules/sitespecific/btu/territories.ts", "chain": "territory handlers -> territoriesStorage alias -> btuTerritories methods"},
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/modules/sitespecific/btu/school.ts", "chain": "school-types/regions/school-attributes handlers -> namespace aliases"},
+        {"owner": "sitespecific.btu.political", "scope": "production", "location": "server/modules/sitespecific/btu/political.ts", "chain": "official/report/worker-reps/lookup/bulk routes -> political methods and civic lookup orchestration"},
+        {"owner": "shared civic lookup with BTU cache contract", "scope": "production", "location": "server/services/google-civics.ts:94-158", "chain": "lookupRepresentatives -> injected cacheStorage.getDistrictCache/getOfficial"}
+      ],
+      "confidence": "high",
+      "rationale": "Implementation already lives in owner-specific modules. Actual remaining coupling is static host registration, type aggregation and assembly; this is not generic core logic masquerading as shared storage.",
+      "destination": "When extracting, move each logical owner to its own component directory, storage export and startup route contribution. Keep political separate from BTU.",
+      "boundariesRemainCore": ["withStorageLogging, request actor/provenance and transaction-context", "generic contacts/workers/employers, read-only wrapper and access machinery"],
+      "preserve": ["All literal route declarations and alias calls are retained in source-searches.json; do not treat wildcard families as permission to rename URLs.", "CSG and employer map are logged by central wrappers; political official writes are wrapped centrally and representative writes have their own logging behavior.", "Territories and school reference storage lack those same central logging wrappers; preserve observed behavior, do not claim extraction creates audit coverage.", "Current per-handler auth/component/staff/admin differences and tableExists refusals must survive."],
+      "evidenceSearches": ["forward-storage", "forward-contracts", "forward-http", "btu-registrars"]
+    },
+    {
+      "id": "A2",
+      "category": "component_owned",
+      "surface": "createBtuOrganizingQueries; GET /api/employers/organizing; GET /api/employers/:employerId/missing-cardchecks; GET/PUT /api/organizing/{status-groups,new-member-days,dues-bu-ids}",
+      "methods": ["getOrganizingStatusGroups", "getNewMemberDays", "getDuesBuIds", "getBargainingUnits", "getEmployer", "getOrganizingEmployerList", "getOrganizingSchoolTypes", "getOrganizingEmployerStats", "getOrganizingSecondaryGroupWorkers", "getOrganizingStewards", "getOrganizingPrincipals", "getOrganizingDistinctStats", "getOrganizingNewMembers", "getMissingCardchecksForEmployer"],
+      "implementation": ["server/storage/sitespecific/btu/organizing.ts:93-420", "server/modules/sitespecific/btu/organizing.ts"],
+      "registration": ["server/routes.ts:92,509"],
+      "currentLogicalOwner": "sitespecific.btu",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/modules/sitespecific/btu/organizing.ts:15-16", "chain": "createBtuOrganizingQueries(storage) -> destructured getters/local organizing object -> dedicated read-only report methods; injected readOnly/variables/bargainingUnits/employers contract"},
+        {"owner": "sitespecific.btu", "scope": "production", "location": "client/src/pages/sitespecific/btu/{employers-organizing,employer-missing-cardchecks}.tsx", "chain": "BTU report UI -> generic-looking organizing/missing-cardchecks URLs"},
+        {"owner": "worker.steward", "scope": "production", "location": "components/worker.steward/server/host-participation.ts", "chain": "optional steward contribution supplies report contacts without transferring report ownership"}
+      ],
+      "confidence": "high",
+      "rationale": "Already intentionally BTU-owned, including its dedicated queries despite generic URLs. Earlier Organizing/steward separation is present. Not a Card Check report to move back into Card Check.",
+      "destination": "BTU directory during physical extraction; no new generic enrichment framework.",
+      "boundariesRemainCore": ["readOnly.query and logged variable storage", "generic Card Check and worker/employer storage"],
+      "preserve": ["Report-local BTU plus Card Check prerequisites, staff reads/admin settings, stable organizing variables and public URLs", "Steward participation stays optional and owned by its provider; no required worker.steward dependency inferred solely from an import label"],
+      "evidenceSearches": ["btu-registrars", "forward-contracts"]
+    },
+    {
+      "id": "A3",
+      "category": "component_owned",
+      "surface": "createBtuWorkerImportStorage and its BPS mapping/employment operations",
+      "methods": ["ensureBpsEmployeeIdType", "findWorkerByBpsEmployeeId", "findEmployerMapping", "createWorkerWithContact", "updateWorkerContact", "upsertEmploymentRecord", "terminateEmployment", "terminateWorkersNotInList", "getEmploymentStatusByCode", "getEmployerByName", "createMissingEmployerMappings"],
+      "implementation": ["server/storage/sitespecific/btu/worker-import.ts:50-580"],
+      "registration": ["server/plugins/wizards/engine/types/btu_worker_import.ts:282,625"],
+      "currentLogicalOwner": "sitespecific.btu",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/plugins/wizards/engine/types/btu_worker_import.ts", "chain": "wizard -> local btuStorage -> ensureBpsEmployeeIdType/findWorkerByBpsEmployeeId/findEmployerMapping/createWorkerWithContact/updateWorkerContact/upsertEmploymentRecord/createMissingEmployerMappings/terminateWorkersNotInList"},
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/plugins/wizards/plugins/btu-building-rep-import.ts", "chain": "wizard implementation -> btuStorage.findWorkerByBpsEmployeeId"},
+        {"owner": "sitespecific.btu retained registrar (reachability unresolved)", "scope": "uncertain", "location": "server/modules/sitespecific/btu/building-rep-import.ts", "chain": "declared legacy upload/process handlers -> local btuStorage"}
+      ],
+      "confidence": "high",
+      "rationale": "The BPS identifiers, employer-map ranking and termination rules already have a dedicated BTU storage factory, not a global worker primitive.",
+      "destination": "Move with BTU, not into generic workers. Keep domain writes behind the appropriate existing logged storage calls.",
+      "boundariesRemainCore": ["worker/contact/worker-ID/worker-hours primitives and their auditing", "transaction-context and generic wizard infrastructure"],
+      "preserve": ["Factory-local this.* call behavior and current transaction boundaries", "Do not replace existing logged shared writes with raw SQL as part of relocation"],
+      "evidenceSearches": ["forward-contracts", "btu-registrars"]
+    },
+    {
+      "id": "A4",
+      "category": "component_owned",
+      "surface": "btu-dues-allocation and btu-steward-attendance charge plugins; btu-bu-summary and btu-dues-status dashboard content; BTU wizard plugins",
+      "implementation": ["server/plugins/sitespecific/btu/charge/", "server/plugins/dashboard/plugins/btu-bu-summary.ts", "server/plugins/dashboard/plugins/btu-dues-status.ts", "server/plugins/wizards/plugins/btu-*.ts", "server/plugins/wizards/engine/types/btu_*.ts"],
+      "registration": ["server/app-init.ts:74-75", "server/plugins/dashboard/index.ts:202-203", "server/plugins/wizards/index.ts:25-31"],
+      "currentLogicalOwner": "sitespecific.btu; generic charge/dashboard/wizard frameworks remain their host owners",
+      "resolvedCallers": [
+        {"owner": "generic dashboard dispatcher", "scope": "production", "location": "server/modules/dashboard.ts", "chain": "GET /api/dashboard-plugins/:pluginId/content and /content/:action -> registry plugin content -> BTU-specific result"},
+        {"owner": "generic wizard dispatcher", "scope": "production", "location": "server/plugins/wizards/dispatcher.ts", "chain": "wizard IDs -> framework dispatch -> BTU engine/storage"},
+        {"owner": "generic ledger charge executor", "scope": "production", "location": "server/plugins/ledger/charge/", "chain": "registered charge plugin -> BTU-owned rule -> shared logged ledger writes"}
+      ],
+      "confidence": "high",
+      "rationale": "Metadata and implementations identify BTU; charge code has already moved out of Ledger's built-in implementation. Direct central imports and plugin placement remain physical/registration work, not evidence that generic dispatcher routes belong to BTU.",
+      "destination": "Component server/plugin-view contributions, retaining existing plugin IDs. Dashboard report SQL stays owner-side under readOnly.query or owned storage.",
+      "alreadyTracked": "#2370 Card Check extraction includes BTU card-import integration relocation; those isolated changes are not in this snapshot.",
+      "boundariesRemainCore": ["dispatchers, authorization/component filtering, transaction collector and ledger writes", "generic wizard state, uploads and run scheduling"],
+      "preserve": ["Stored plugin IDs/charge keys/config envelopes, event registration order and execution ownership", "Do not duplicate relocated charge registration or run billing once in both a saved listener and an inline path", "Steward attendance has a real steward integration to adjudicate, not a reason to make generic Ledger depend on stewards"],
+      "evidenceSearches": ["btu-registrars", "reverse-site-identities", "forward-storage"]
+    },
+    {
+      "id": "A5",
+      "category": "component_owned",
+      "surface": "BTU cardcheck WC vendor and political civic lookup orchestration",
+      "implementation": ["server/plugins/wc-vendors/plugins/btu-cardcheck.ts", "server/services/btu-cardcheck-scrape.ts"],
+      "registration": ["server/plugins/wc-vendors/index.ts:23", "server/plugins/wc-vendors/types.ts:214-215", "server/modules/sitespecific/btu/political.ts"],
+      "currentLogicalOwner": "BTU scraping / BTU political orchestration; generic vendor transports remain shared",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/plugins/wizards/plugins/btu-cardcheck-scrape-import.ts", "chain": "wizard -> btu-cardcheck-scrape -> guarded WC operations"},
+        {"owner": "sitespecific.btu.political", "scope": "production", "location": "server/modules/sitespecific/btu/political.ts:150,254", "chain": "single/bulk lookup routes -> google-civics.lookupRepresentatives with injected btuPolitical storage; see D5"}
+      ],
+      "confidence": "high for BTU orchestration; generic vendor ownership needs separate semantics review",
+      "rationale": "Explicit BTU operation/config migration assembly remains central. A generic geocoding vendor's political caller or category label alone does not justify relocating the vendor.",
+      "destination": "Owner-side operation augmentation, vendor/startup declarations and compatibility upgrade when BTU is physically extracted.",
+      "alreadyTracked": "#2370 includes BTU Card Check scraping/import integration; re-inventory after its merge, do not duplicate that work.",
+      "boundariesRemainCore": ["WC request cache, destination guard, credential handling, maintenance refusal and generic transports"],
+      "preserve": ["sitespecific-btu-cardcheck ID, existing operation names, config upgrades and browser egress refusal", "Never execute vendors or read credentials to verify this source audit"],
+      "evidenceSearches": ["reverse-site-identities", "forward-contracts"]
+    },
+    {
+      "id": "A6",
+      "category": "component_owned",
+      "surface": "storage.freemanWorkerIdentities.resolveT631Identity/reconcileWorkerId; storage.freemanCrewleads; Freeman second-shift and export routes/plugins",
+      "implementation": ["components/sitespecific.freeman/server/storage/worker-identities.ts", "components/sitespecific.freeman/server/storage.ts", "components/sitespecific.freeman/server/modules/sitespecific/freeman/"],
+      "registration": ["components/sitespecific.freeman/component.json", "components/sitespecific.freeman/server/startup.ts", "server/generated/component-storage.ts", "server/services/worker-sync.ts"],
+      "currentLogicalOwner": "sitespecific.freeman",
+      "resolvedCallers": [
+        {"owner": "sitespecific.freeman", "scope": "production", "location": "components/sitespecific.freeman/server/modules/t631/sync-workers.ts", "chain": "registered sync strategy -> identity factory -> injected/default WorkerIdStorage reads and logged shared identity writes"},
+        {"owner": "sitespecific.t631.client", "scope": "production", "location": "components/sitespecific.t631.client/server/services/t631-worker-sync.ts:72", "chain": "remote worker sync -> generic syncWorkerEins dispatcher -> availability-checked Freeman strategy"},
+        {"owner": "sitespecific.freeman tests", "scope": "test", "location": "components/sitespecific.freeman/tests/", "chain": "injected identity-read contract does not transfer implementation ownership"}
+      ],
+      "confidence": "high",
+      "rationale": "The factory, reconciliation decisions, strategy registration and logged crewlead wrapper already reside in the removable component. Generated host aggregation and a generic availability-checked dispatcher are not core leakage.",
+      "destination": "No relocation recommendation.",
+      "boundariesRemainCore": ["WorkerIdStorage CRUD/read primitives, identity lock and transaction-context", "vendor-neutral worker-sync dispatcher with fail-closed unavailable-provider response"],
+      "preserve": ["identity advisory lock/worker row lock, dry-run and ambiguous-identity/EIN refusal semantics", "component orchestration may call shared logged worker-ID mutations inside its transaction"],
+      "evidenceSearches": ["owner-assemblies", "forward-contracts", "specialized-primitives"]
+    },
+    {
+      "id": "A7",
+      "category": "component_owned",
+      "surface": "BAO-owned namespaces including baoLedger; GBHET pension/shifts; T631 interview storage and route families",
+      "implementation": ["components/sitespecific.bao/server/storage.ts", "components/sitespecific.bao/server/storage/ledger-evidence.ts", "components/sitespecific.gbhet.pension/server/storage.ts", "components/sitespecific.gbhet.shifts/server/storage.ts", "components/sitespecific.t631.interviews/server/storage.ts"],
+      "registration": ["component.json and startup/storage exports in each owning directory", "server/generated/component-storage.ts"],
+      "currentLogicalOwner": "respective sitespecific.* directory",
+      "resolvedCallers": [
+        {"owner": "sitespecific.bao", "scope": "production", "location": "components/sitespecific.bao/server/", "chain": "owned eligibility/charge/report/case orchestration -> owned namespace -> shared ledger and worker primitives"},
+        {"owner": "sitespecific.gbhet.pension / sitespecific.gbhet.shifts", "scope": "production", "location": "components/sitespecific.gbhet.{pension,shifts}/server/", "chain": "owned pension/shift consumers -> discovered owned storage"},
+        {"owner": "sitespecific.t631.interviews", "scope": "production", "location": "components/sitespecific.t631.interviews/server/", "chain": "owned routes/denorm/notifier -> t631Interviews -> generic dispatch storage"}
+      ],
+      "confidence": "high for ownership; individual domain correctness not audited",
+      "rationale": "Already extracted. In particular COBRA case-charge evidence is in baoLedger, not core ledger. Source references to removed legacy core methods must not be mistaken for implementations.",
+      "destination": "No relocation; retain owner-side SQL and logged factories.",
+      "boundariesRemainCore": ["generic ledger/contact/worker/auth/file/wizard primitives and storage logging", "generated discovery bridge"],
+      "preserve": ["component schema/permission declarations and provider-directed dependencies", "owner callbacks may call shared audited mutations; do not inline those mutations in service code"],
+      "evidenceSearches": ["owner-assemblies", "forward-storage", "specialized-primitives"]
+    },
+    {
+      "id": "A8",
+      "category": "component_owned",
+      "surface": "GET /api/wizards/:id/cancellation-preview; POST /api/wizards/:id/cancel",
+      "implementation": ["components/sitespecific.gbhet.legal/server/startup.ts:6-42", "components/sitespecific.gbhet.legal/server/modules/wizard-cancellation.ts"],
+      "registration": ["components/sitespecific.gbhet.legal/component.json"],
+      "currentLogicalOwner": "sitespecific.gbhet.legal",
+      "resolvedCallers": [
+        {"owner": "sitespecific.gbhet.legal", "scope": "production", "location": "components/sitespecific.gbhet.legal/client/", "chain": "owned cancellation UI -> generic-looking wizard URLs -> owner-side cancellation service -> shared domain deletes"}
+      ],
+      "confidence": "high",
+      "rationale": "A generic URL spelling does not mean the route is core-owned. Both handlers are already component-registered and gated.",
+      "destination": "No relocation.",
+      "boundariesRemainCore": ["audited worker-hours, wizard, benefit and ledger storage as appropriate"],
+      "preserve": ["admin authorization, Legal component check, cancellation preview and transaction/audit actor semantics", "do not transfer the generic wizard dispatcher to Legal"],
+      "evidenceSearches": ["forward-http", "owner-assemblies"]
+    },
+    {
+      "id": "C1",
+      "category": "core_primitive",
+      "surface": "storage.workers.getWorkerIdsBySiriusId/getMemberStatusCodesByIndustry; storage.employers.getBySiriusId; storage.workerIds.getTypeIdBySiriusId; createUnifiedOptionsStorage().list/get",
+      "implementation": ["server/storage/workers.ts:1071,1544", "server/storage/employers/employers.ts", "server/storage/workers/ids.ts", "server/storage/unified-options.ts"],
+      "registration": ["server/storage/database.ts"],
+      "currentLogicalOwner": "shared record identity and options domains",
+      "resolvedCallers": [
+        {"owner": "sitespecific.freeman / sitespecific.t631.client / sitespecific.gbhet.legal / BTU imports", "scope": "production", "location": "source-searches.json:forward-storage and specialized-primitives", "chain": "site orchestration supplies the identity/value -> generic lookup"},
+        {"owner": "shared imports and other components", "scope": "production", "location": "source-searches.json:specialized-primitives", "chain": "non-site consumers also use generic identity APIs; reuse does not require more than one current caller"},
+        {"owner": "edls", "scope": "production", "location": "components/edls/server/modules/edls/tos.ts:65", "chain": "TOS read -> workers.getMemberStatusCodesByIndustry(industryId,workerIds); parameterized membership projection, not a Freeman/T631 rule"}
+      ],
+      "confidence": "high",
+      "rationale": "These accept identity values, not site rules. The worker method returns every match for ambiguity handling; it must not be moved merely because its current named caller is site-specific.",
+      "destination": "Keep shared.",
+      "boundariesRemainCore": ["identity reads, alternate-tax-ID exclusions and uniqueness enforcement"],
+      "preserve": ["caller owns which site's ID type/value to request and how to interpret ambiguous/absent matches"],
+      "evidenceSearches": ["specialized-primitives", "forward-contracts"]
+    },
+    {
+      "id": "C2",
+      "category": "core_primitive",
+      "surface": "storage.workerIds.getWorkerIdsByTypeAndDigits/getWorkerIdsByTypeAndLeadingNonNumericPrefix/getWorkerIdsByTypeAndValueWithOptionalPrefix/getByTypeAndValues/withLockedIdentityReads",
+      "implementation": ["server/storage/workers/ids.ts:30-85,175-228"],
+      "registration": ["server/storage/database.ts:349-352"],
+      "currentLogicalOwner": "shared worker-ID domain",
+      "resolvedCallers": [
+        {"owner": "sitespecific.t631.client", "scope": "production", "location": "components/sitespecific.t631.client/server/modules/sitespecific/t631/arrive.ts:28-35", "chain": "arrival resolver tries exact and I-prefixed values then generic leading-prefix read"},
+        {"owner": "sitespecific.t631.client", "scope": "production", "location": "components/sitespecific.t631.client/server/modules/sitespecific/t631/client/sync-tos.ts:116", "chain": "TOS sync -> optional-prefix lookup"},
+        {"owner": "worker.ratings", "scope": "production", "location": "components/worker.ratings/server/plugins/wizards/engine/types/worker_ratings_import.ts:265", "chain": "ratings import -> same optional-prefix lookup"},
+        {"owner": "sitespecific.freeman", "scope": "production", "location": "components/sitespecific.freeman/server/storage/worker-identities.ts", "chain": "Freeman T631 identity normalization -> generic exact-set read"}
+      ],
+      "confidence": "high",
+      "rationale": "Parameter-driven string matching/locking primitives have no T631 constants. The arrival fallback order and T631 candidate generation correctly remain owner-side.",
+      "destination": "Keep primitives shared; do not move Freeman orchestration back into core.",
+      "boundariesRemainCore": ["parameterized SQL, alternate-tax identity restrictions, identity locks and audited create/delete"],
+      "preserve": ["exact matching semantics and all-match ambiguity evidence; do not replace with pick-first lookup"],
+      "evidenceSearches": ["specialized-primitives", "forward-contracts"]
+    },
+    {
+      "id": "C3",
+      "category": "core_primitive",
+      "surface": "storage.ledger.entries.findByAccountEntityDatePlugin/hasNonzeroBalanceHistory/getOutstandingStatementMonths/getLatestByAccountAndEntities and generic reference/config/balance reads",
+      "implementation": ["server/storage/ledger.ts:120-193,314,1131-1271,2192"],
+      "registration": ["server/storage/database.ts:353-370"],
+      "currentLogicalOwner": "ledger",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu", "scope": "production", "location": "server/plugins/sitespecific/btu/charge/btuDuesAllocation.ts:99", "chain": "BTU duplicate rule supplies plugin/account/date/entity -> generic matching read"},
+        {"owner": "sitespecific.bao", "scope": "production", "location": "components/sitespecific.bao/server/plugins/trust/eligibility/plugins/sitespecific-bao-ee-contributions.ts:72", "chain": "BAO eligibility chooses excluded month and cutoff -> generic outstanding statement-month projection"},
+        {"owner": "sitespecific.bao", "scope": "production", "location": "components/sitespecific.bao/server/storage.ts:43-44", "chain": "injected BalanceHistory contract -> ledger.hasNonzeroBalanceHistory; BAO interprets evidence"},
+        {"owner": "shared worker table", "scope": "production", "location": "server/routes.ts:648-652", "chain": "latest-dues response -> generic latest/balance reads"}
+      ],
+      "confidence": "high except statement-list presentation cap is a documented review boundary",
+      "rationale": "Account/entity/plugin/reference arguments and sums over ledger rows are ledger semantics. getOutstandingStatementMonths has a 12-row sample cap but reports the full count; it does not choose a BAO threshold or plugin. BAO COBRA-specific charge attribution already lives in baoLedger.",
+      "destination": "Keep primitives in Ledger; any future BAO-specific eligibility changes belong in BAO, not in this projection.",
+      "boundariesRemainCore": ["ledger storage, transaction collector, decimal math, locking and audit/provenance"],
+      "preserve": ["No production site consumer alone justifies relocation.", "Do not confuse stale getCobraStatementMonthEvidence references in tools/tests with a present core implementation.", "Do not infer financial correctness or concurrency safety from ownership approval."],
+      "evidenceSearches": ["specialized-primitives", "forward-storage"]
+    },
+    {
+      "id": "C4",
+      "category": "core_primitive",
+      "surface": "shared worker/contact/worker-ID/worker-hours/MSH/WSH, ledger, employer, file/note, plugin-config, auth/user and wizard mutations used by site orchestration",
+      "implementation": ["server/storage/database.ts", "server/storage/middleware/logging.ts", "server/storage/workers.ts", "server/storage/contacts.ts", "server/storage/worker-hours.ts", "server/storage/worker-msh.ts", "server/storage/worker-wsh.ts", "server/storage/ledger.ts"],
+      "registration": ["server/storage/database.ts:329-487", "component storage factories where the domain is extracted"],
+      "currentLogicalOwner": "respective shared domain; not the site making a call",
+      "resolvedCallers": [
+        {"owner": "all site-specific runtime integrations and maintained tools", "scope": "mixed; per-reference scope retained", "location": "forward-surfaces.json and surface-review.json", "chain": "site rule/orchestration -> existing domain mutation -> logging/metadata/events in storage"}
+      ],
+      "confidence": "high for ownership; exhaustive dynamic call resolution not claimed",
+      "rationale": "A domain write remains in the domain storage layer, including when one site is its only current caller. Moving wrappers into the caller or replacing them with SQL would lose or duplicate validation, audit/provenance, events or transaction behavior.",
+      "destination": "Keep logged domain mutations and generic CRUD shared; move only site rules.",
+      "boundariesRemainCore": ["storage wrappers, effective request actor, before/after snapshots, metadata eligibility/timing and after-commit events", "transaction-scoped getClient and domain invariants"],
+      "preserve": ["Do not add logging simply to make relocation appear complete; preserve actual wrapper/inner-call behavior.", "Worker getData/setData are feature-agnostic storage accessors, not permission for admin forms to overwrite extension data.", "Oneoffs are separately scoped evidence, not instructions to remove their intentionally permitted direct SQL."],
+      "evidenceSearches": ["forward-storage", "forward-contracts"]
+    },
+    {
+      "id": "C5",
+      "category": "core_primitive",
+      "surface": "createUnifiedOptionsStorage; storage.readOnly.query; transaction-context; storage.advisoryLock; storage.wizards/wizardEmployerMonthly/wizardEmploymentStatusMappings; worker-sync dispatcher; optionalComponentStorage",
+      "implementation": ["server/storage/unified-options.ts", "server/storage/read-only.ts", "server/storage/transaction-context.ts", "server/storage/advisory-lock.ts", "server/storage/wizards.ts", "server/storage/wizard_employer_monthly.ts", "server/storage/wizard-employment-status-mappings.ts", "server/services/worker-sync.ts", "server/services/component/optional-storage.ts"],
+      "registration": ["server/storage/database.ts", "server/generated/component-storage.ts"],
+      "currentLogicalOwner": "shared storage/integration infrastructure",
+      "resolvedCallers": [
+        {"owner": "BTU/Freeman/BAO/GBHET/T631", "scope": "production/tool/test, individually labeled in evidence", "location": "source-searches.json:forward-contracts", "chain": "direct factory, injected readOnly/Storage/WorkerIdStorage contract or generic strategy dispatcher"}
+      ],
+      "confidence": "high for infrastructure ownership",
+      "rationale": "Generic contracts and discovery hosts do not become site-owned because a site uses them. Optional storage uses Reflect.get after component/availability/contract checks; it is not a bypass for required dependencies. The source search found no site-directory optionalComponentStorage invocation; relevant host use remains a reverse-review limit.",
+      "destination": "Keep generic infrastructure; use existing seams rather than per-site setter registries.",
+      "boundariesRemainCore": ["availability checks, caller-owned transactions, maintenance semantics and generic discovery"],
+      "preserve": ["an injected contract is a real dependency, not an additional owned implementation", "generated bridges are excluded from runtime leakage counts"],
+      "evidenceSearches": ["forward-contracts", "owner-assemblies"]
+    },
+    {
+      "id": "A9",
+      "category": "component_owned",
+      "surface": "BTU browser/menu/tab/permission/schema declarations and startup participation",
+      "implementation": ["client/src/App.tsx", "client/src/config/navigation-registry.ts", "shared/tabRegistry.ts", "shared/components.ts", "shared/schema/sitespecific/btu/", "server/plugins/menu/plugins/default.ts", "server/app-init.ts:68,277"],
+      "registration": ["central registries and generated discovery hosts"],
+      "currentLogicalOwner": "BTU / BTU political declarations inside shared registries",
+      "resolvedCallers": [
+        {"owner": "shared navigation/tab/access/schema hosts", "scope": "production", "location": "source-searches.json:reverse-site-identities", "chain": "central declarations -> BTU client routes, component switches, schema and permission consumers"}
+      ],
+      "confidence": "high for declaration ownership; not an independent full UI audit",
+      "rationale": "These are the physical extraction closure of the BTU route/storage families, not evidence to transfer the shared registry implementations or introduce another framework.",
+      "destination": "Existing component definition/schema/contributions/client/metadata/startup declarations on later extraction.",
+      "boundariesRemainCore": ["generic router, tab renderer, menu computation, schema/discovery and permission/access evaluator"],
+      "preserve": ["site-specific UI/help moves with its owner; no UI/help behavior changes in this audit", "BTU political remains its own component and disabled retained metadata must stay declarative"],
+      "evidenceSearches": ["reverse-site-identities", "btu-registrars"]
+    },
+    {
+      "id": "D5",
+      "category": "delegate_branch",
+      "priority": 3,
+      "surface": "google-civics.lookupRepresentatives — optional districtCacheStorage contract and cache-hit adaptation",
+      "implementation": ["server/services/google-civics.ts:2,79-81,94-158"],
+      "registration": ["server/modules/sitespecific/btu/political.ts:150,254"],
+      "currentLogicalOwner": "reusable civic pipeline; BTU political owns its persisted district-cache adapter",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu.political", "scope": "production", "location": "server/modules/sitespecific/btu/political.ts:150,254", "chain": "single/bulk lookup -> lookupRepresentatives(address,{districtCacheStorage:storage.btuPolitical}) -> cacheStorage.getDistrictCache/getOfficial"},
+        {"owner": "maintenance regression check", "scope": "test", "location": "tests/maintenance/external-services.test.ts:106,228", "chain": "calls lookupRepresentatives without a cache contract"}
+      ],
+      "confidence": "high for concrete type coupling; medium for final adapter seam",
+      "rationale": "A generic-looking service imports the entire BTU storage type and adapts persisted BTU officials. The address-to-coordinate/vendor operations themselves are reusable, and geocoding is also used by the communication address validator.",
+      "destination": "Keep the generic pipeline; narrow its existing injected cache option to the actual generic read contract, with BTU's adapter/record projection owned by political. Prefer this existing injection over a new registry.",
+      "boundariesRemainCore": ["WC requests, cached answer identity, destination/maintenance enforcement", "generic geocoding and CivicApiError/vendor data types"],
+      "preserve": ["district-cache failure falls back to Open States; no new vendor call to verify the audit", "cache-hit output keys, missing-official handling and request cache identity", "An injected cache contract is a transitive storage consumer even though storage.btuPolitical is not spelled inside the service"],
+      "evidenceSearches": ["reverse-site-identities", "helper-callers"]
+    },
+    {
+      "id": "C6",
+      "category": "core_primitive",
+      "surface": "browser-request-protection.isUpload — exact POST shapes for BAO attachments and disability-credit intake",
+      "implementation": ["server/middleware/browser-request-protection.ts:40-50"],
+      "registration": ["early inbound browser-request protection, before body parsing/session restoration"],
+      "currentLogicalOwner": "shared inbound security boundary; BAO supplies the endpoint semantics",
+      "resolvedCallers": [
+        {"owner": "shared request protection", "scope": "production", "location": "server/middleware/browser-request-protection.ts", "chain": "incoming request -> exact upload classification -> trusted-origin/body refusal"}
+      ],
+      "confidence": "high for retaining central enforcement",
+      "rationale": "Site URL mentions here provide security coverage, not BAO domain decisions. Moving/removing the guard merely to eliminate site strings could weaken retained request handling when source is absent.",
+      "destination": "Keep enforcement core. A future declarative path contribution needs a separate early-startup and retained-source safety design before replacing the exact coverage.",
+      "boundariesRemainCore": ["pre-parser origin checks/body refusal; exact method/path matching"],
+      "preserve": ["No auth-header bypass, no permissive catch-all upload classification and no late registration after parsers"],
+      "evidenceSearches": ["reverse-site-identities", "helper-callers"]
+    },
+    {
+      "id": "U1",
+      "category": "unresolved",
+      "surface": "registerBtuSigImportRoutes; registerBtuScraperImportRoutes; registerBtuBuildingRepImportRoutes and their declared HTTP routes",
+      "implementation": ["server/modules/sitespecific/btu/sig-import.ts", "server/modules/sitespecific/btu/scraper-import.ts", "server/modules/sitespecific/btu/building-rep-import.ts"],
+      "registration": ["No invocation of these registrar symbols found in tracked maintained source"],
+      "currentLogicalOwner": "sitespecific.btu if reachable",
+      "resolvedCallers": [
+        {"owner": "sitespecific.btu framework wizard", "scope": "production", "location": "server/plugins/wizards/plugins/btu-building-rep-import.ts and btu-cardcheck-{sig,scrape}-import.ts", "chain": "Framework wizard implementations exist separately; do not treat their registration as calling the legacy route registrar."}
+      ],
+      "confidence": "high for missing literal registrar callers; unresolved for external/dynamic reachability",
+      "rationale": "Declared handlers and implementation consumers are not proof that an HTTP route is registered. No removal recommendation follows.",
+      "destination": "Hand registration/consumer evidence to the existing route audit, not another scanner or deletion task.",
+      "boundariesRemainCore": ["generic wizard and logged mutation infrastructure"],
+      "preserve": ["Keep possible public compatibility and dynamic registration uncertainty explicit.", "Do not duplicate the wizard-framework spike or existing CSV parser follow-up."],
+      "alreadyTracked": "#2384 route-consumer audit; #195 wizard spike; #2367 CSV parser follow-up",
+      "evidenceSearches": ["btu-registrars", "forward-http"]
+    },
+    {
+      "id": "U2",
+      "category": "unresolved",
+      "surface": "storage.ledger.entries.getCobraStatementMonthEvidence and other stale/mock/aggregate-only property chains",
+      "implementation": ["No such core method in server/storage/ledger.ts; actual method in components/sitespecific.bao/server/storage/ledger-evidence.ts"],
+      "registration": ["BAO storage export, not core ledger"],
+      "currentLogicalOwner": "BAO for actual COBRA evidence; stale consumer path unresolved",
+      "resolvedCallers": [
+        {"owner": "sitespecific.bao", "scope": "oneoff", "location": "components/sitespecific.bao/scripts/legacy-oneoffs/seed-bao-cobra-grant-checks.ts:533", "chain": "legacy tool references old ledger.entries API"},
+        {"owner": "sitespecific.bao", "scope": "test", "location": "components/sitespecific.bao/tests/ledger/cobra-statement-eligibility.test.ts:176-177", "chain": "legacy test references old entries API; other cases use baoLedger"}
+      ],
+      "confidence": "high for absent core implementation",
+      "rationale": "A lexical reference or mock is not proof of a present API. This task neither fixes obsolete callers nor declares every historical tool runnable.",
+      "destination": "Resolve stale tool/test compatibility separately if those consumers are maintained; do not relocate an already absent core API.",
+      "boundariesRemainCore": ["generic ledger"],
+      "preserve": ["Scope and current reachability must be checked before executing any legacy tool"],
+      "evidenceSearches": ["specialized-primitives", "forward-storage"]
+    },
+    {
+      "id": "U3",
+      "category": "unresolved",
+      "surface": "exclusive-site utility candidates, aliases/contracts, computed calls and non-site-named site code not reached by the bounded search",
+      "implementation": ["forward-surfaces.json", "source-searches.json:forward-contracts", "structural-evidence.json:unresolvedImports"],
+      "registration": ["Framework dispatch and generated aggregation may conceal transitive consumers"],
+      "currentLogicalOwner": "not inferred where evidence is insufficient",
+      "resolvedCallers": [],
+      "confidence": "bounded source evidence only",
+      "rationale": "The existing structural auditor explicitly does not resolve all storage aliases/destructuring or reflection. Literal tabulation supplements, not replaces, that limit. Ambiguous method references remain unresolved in surface-review.json.",
+      "destination": "No move without a resolved implementation and semantic ownership reason.",
+      "boundariesRemainCore": ["reusable utilities and audited domain mutations unless stronger evidence emerges"],
+      "preserve": ["No historical authorship claims, external-consumer proof or total-program completeness claim.", "Owner excludes sitespecific.bao.s1migration and sitespecific.freeman.edls_migrate from dependency cleanup; retain raw references without recommending cleanup."],
+      "evidenceSearches": ["forward-contracts", "reverse-site-identities"]
+    }
+  ]
+}

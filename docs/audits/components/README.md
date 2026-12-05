@@ -25,6 +25,13 @@ Core code ownership is explicitly approximate; see each report's method.
 Optional declarations are not guard or source-removal proofs. Their observed
 structural references remain in the notes and machine-readable evidence.
 
+## Site-specific ownership assessments
+
+- [2026-12-05 — e5f5e132fe5c: retained routes and storage](2026-12-05-e5f5e132fe5c-site-ownership/REPORT.md)
+
+These semantic assessments complement the structural snapshots below; they do
+not change the generator's latest-run pointer or certify runtime removal.
+
 ## Latest report
 
 <!-- latest -->

@@ -469,3 +469,17 @@ mtime_ms = 1796488975762
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/f525fc94-5411-4f93-b41b-7d4be71074fe/ed812fe4-71bd-4bfd-bc0f-ccf11a8d1d66"
 storage_version_token = "1796489100319165"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "DKSZkIAMsIAH_joreWOsj"
+uri = "file://docs/audits/components/2026-12-05-e5f5e132fe5c-site-ownership/REPORT.md"
+type = "text"
+title = "Site-specific routes and storage ownership audit"
+description = "Dated source assessment with prioritized findings, justified exclusions and links to retained JSON evidence."
+logical_id = "318d2863-f86d-4a9a-a664-8bdeb9d7417d"
+content_hash = "sha256:2cda4b5ef9b01259c7f0b4db0dc369b4626452510feadd9570b8746b08512f94"
+size = 22779
+mtime_ms = 1796489477213
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/318d2863-f86d-4a9a-a664-8bdeb9d7417d/695c033f-376e-4372-b477-f3741d7c44a8"
+storage_version_token = "1796489493529452"
+content_type = "text/markdown"
