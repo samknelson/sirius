@@ -198,9 +198,9 @@ describe("stop_and_resolve", () => {
     expect(view.rows[0].options).toEqual(["fix_file", "contact_fund"]);
     expect(view.fundContact).toEqual({ phone: "555-0100", email: "fund@example.org" });
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id })))
-      .rejects.toThrow("Choose one of the workers you report");
+      .rejects.toMatchObject({ status: 403, message: "Choose one of the workers you report" });
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
-      .rejects.toThrow("Only the fund can create");
+      .rejects.toMatchObject({ status: 403, message: expect.stringContaining("Only the fund can create") });
   });
 
   it("lets the employer pick a worker they report, which unblocks without closing the fund's item", async () => {
@@ -326,6 +326,6 @@ describe("saving decisions", () => {
     ctxFor(storage, data);
     storage.wizards.store.data = { ...data, verifyNewWorkers: { ...(data as any).verifyNewWorkers, completedAt: "later" } };
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }, { keepStore: true })))
-      .rejects.toThrow(/ran again/);
+      .rejects.toMatchObject({ status: 400, message: expect.stringMatching(/ran again/) });
   });
 });

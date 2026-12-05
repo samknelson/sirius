@@ -40,6 +40,7 @@ import { getEntityFileContext } from "../../../services/entity-files/registry";
 import { uploadEntityAttachment } from "../../../services/entity-files/upload";
 import { logger } from "../../../logger";
 import { runInTransaction } from "../../../storage/transaction-context";
+import { forbidden, refused } from "../step-refusal";
 
 /**
  * BAO monthly hours "Verify Workers" step, v2 (duplicate workers v2,
@@ -277,10 +278,10 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       const freshData = (fresh?.data as any) || {};
       const freshScan = readScan(freshData);
       if (!fresh || !freshScan || freshScan.completedAt !== scannedAt) {
-        throw new Error("Verify Workers ran again since this page loaded. Reload and decide again.");
+        throw refused("Verify Workers ran again since this page loaded. Reload and decide again.");
       }
       const row = freshScan.rows.find((r) => r.rowIndex === rowIndex);
-      if (!row) throw new Error("This row is not in the Verify Workers results");
+      if (!row) throw refused("This row is not in the Verify Workers results");
       const decisions: Record<string, StoredDecision> = { ...readDecisions(freshData) };
       if (!(await apply(decisions, row, decisionFor(row, decisions) ?? null))) return;
       // Decisions change what Preview shows, and the impact figures.
@@ -288,7 +289,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       freshScan.impactKey = decisionsImpactKey(decisions);
       const updated = await ctx.storage.wizards.mergeData(ctx.wizardId,
         { verifyNewWorkers: freshScan, newWorkerDecisions: decisions, previewResults: null });
-      if (!updated) throw new Error("The upload can no longer be changed (it is processing or was processed).");
+      if (!updated) throw refused("The upload can no longer be changed (it is processing or was processed).");
     });
   }
 
@@ -600,9 +601,9 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
     submit: async (ctx: WizardStepContext) => {
       const data = (ctx.wizard.data as any) || {};
       const scan = readScan(data);
-      if (!scan) throw new Error("Run Verify Workers before choosing what happens to a row");
-      if (scan.mode === null) throw new Error("The duplicate-worker upload mode is not set: rows post as before and need no decision");
-      if (scan.mode !== (await currentVerifyMode())) throw new Error("The duplicate-worker upload setting changed. Run Verify Workers again.");
+      if (!scan) throw refused("Run Verify Workers before choosing what happens to a row");
+      if (scan.mode === null) throw refused("The duplicate-worker upload mode is not set: rows post as before and need no decision");
+      if (scan.mode !== (await currentVerifyMode())) throw refused("The duplicate-worker upload setting changed. Run Verify Workers again.");
       const staff = await isStaff(ctx);
       const userId = await actorId(ctx);
       const body = (ctx.req as any).body ?? {};
@@ -610,18 +611,18 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         ? { rowIndex: Number(body.rowIndex), action: "ssn_changed", workerId: typeof body.workerId === "string" ? body.workerId : null }
         : ctx.input as { rowIndex?: number; action?: string; workerId?: string | null };
       const row = scan.rows.find((r) => r.rowIndex === Number(input.rowIndex));
-      if (!row) throw new Error("This row is not in the Verify Workers results");
+      if (!row) throw refused("This row is not in the Verify Workers results");
       const key = String(row.rowIndex);
       const existing = decisionFor(row, readDecisions(data));
-      if (existing?.kind === "review_resolved") throw new Error("The fund already resolved this row");
+      if (existing?.kind === "review_resolved") throw refused("The fund already resolved this row");
       const stopped = scan.mode === "stop_and_resolve" && row.stops && !existing;
 
       if (input.action === "clear") {
         if (!existing) return { data: {} };
         await saveRowDecision(ctx, scan.completedAt, row.rowIndex, async (decisions, freshRow, current) => {
           if (!current) return false;
-          if (current.kind === "review_resolved") throw new Error("The fund already resolved this row");
-          if (!staff && current.byStaff) throw new Error("The fund decided this row");
+          if (current.kind === "review_resolved") throw refused("The fund already resolved this row");
+          if (!staff && current.byStaff) throw forbidden("The fund decided this row");
           delete decisions[key];
           if (freshRow.reviewItemId && scan.mode === "stop_and_resolve") {
             await ctx.storage.workerIdentityReview.setEmployerWaiting(freshRow.reviewItemId, true);
@@ -632,12 +633,12 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       }
 
       // Employers only act on stopped rows, and only with the section 3 options.
-      if (!staff && !stopped) throw new Error("Only the fund can change how this row is matched");
+      if (!staff && !stopped) throw forbidden("Only the fund can change how this row is matched");
 
       const { mappedRows } = await engine.loadMappedRows(ctx.wizardId);
       const p = parseRows(engine, mappedRows)[row.rowIndex];
       if (!p || rowKeyOf(p.padded, p.firstName, p.lastName, p.dateOfBirth) !== row.rowKey) {
-        throw new Error("The file changed since Verify Workers ran. Run it again.");
+        throw refused("The file changed since Verify Workers ran. Run it again.");
       }
       const ssnValid = !!p.padded && validateSSN(p.padded).valid;
       let result: VerifyRowDecision;
@@ -645,10 +646,10 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
 
       if (input.action === "attach") {
         const workerId = typeof input.workerId === "string" ? input.workerId : "";
-        if (!staff && !row.reportedWorkerIds.includes(workerId)) throw new Error("Choose one of the workers you report");
-        if (staff && !(await ctx.storage.workers.getWorker(workerId))) throw new Error("That worker does not exist");
+        if (!staff && !row.reportedWorkerIds.includes(workerId)) throw forbidden("Choose one of the workers you report");
+        if (staff && !(await ctx.storage.workers.getWorker(workerId))) throw refused("That worker does not exist");
         if (row.ssnWorkerId && row.ssnWorkerId !== workerId && ssnValid && staff === false) {
-          throw new Error("This SSN belongs to another worker. Fix the file or contact the fund.");
+          throw forbidden("This SSN belongs to another worker. Fix the file or contact the fund.");
         }
         const holderMatches = row.ssnWorkerId === workerId;
         result = {
@@ -657,7 +658,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             : ssnValid ? { kind: "reported_unconfirmed" } : { kind: "alt_tax_id" },
         };
       } else if (input.action === "create") {
-        if (!staff) throw new Error("Only the fund can create a new worker for a stopped row");
+        if (!staff) throw forbidden("Only the fund can create a new worker for a stopped row");
         result = {
           action: "create", workerId: null, recordAlias: false, replaceSsn: false,
           createWithoutSsn: !ssnValid || !!row.ssnWorkerId,
@@ -665,12 +666,12 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         };
       } else if (input.action === "ssn_changed") {
         const workerId = typeof input.workerId === "string" && input.workerId ? input.workerId : row.provisional.workerId;
-        if (!workerId) throw new Error("Choose the worker whose SSN changed");
+        if (!workerId) throw refused("Choose the worker whose SSN changed");
         if (!staff) {
           if (row.scenario !== "A" || workerId !== row.provisional.workerId || !row.reportedWorkerIds.includes(workerId)) {
-            throw new Error("An SSN document can only be uploaded for a worker you report on a Scenario A row");
+            throw forbidden("An SSN document can only be uploaded for a worker you report on a Scenario A row");
           }
-          if (!ctx.file) throw new Error("Upload the SSN card or SSA letter");
+          if (!ctx.file) throw refused("Upload the SSN card or SSA letter");
         }
         let documentFileId: string | null = null;
         if (ctx.file) {
@@ -685,18 +686,18 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         if (!candidates.some((c) => c.workerId === workerId)) {
           const ident = await ctx.storage.workerIdentityReview.loadWorkerIdentities([workerId]);
           const w = ident.get(workerId);
-          if (!w) throw new Error("That worker does not exist");
+          if (!w) throw refused("That worker does not exist");
           candidates.push({ workerId, score: scoreWorkerMatch(p.identity, normalizeIdentity({ given: w.given,
             middle: w.middle, family: w.family, ssn: w.ssn, birthDate: w.birthDate })) });
         }
         const settings = await getWorkerMatchSettings();
         const r = classifyUploadRowScenario({ row: p.identity, candidates, settings: classifierSettings(settings),
           override: { kind: "ssn_changed", workerId, hasDocument: !!documentFileId } });
-        if (r.refused) throw new Error(r.refused);
+        if (r.refused) throw refused(r.refused);
         scenario = "B";
         result = storedDecision(r.decision, documentFileId);
       } else {
-        throw new Error(`Unknown action "${String(input.action)}"`);
+        throw refused(`Unknown action "${String(input.action)}"`);
       }
 
       // Staff decide: the review item is resolved. An employer's choice keeps
@@ -704,8 +705,8 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       await saveRowDecision(ctx, scan.completedAt, row.rowIndex, async (decisions, freshRow, current) => {
         // Re-checked on the current upload: another person may have decided
         // this row since the page loaded.
-        if (current?.kind === "review_resolved") throw new Error("The fund already resolved this row");
-        if (!staff && current) throw new Error("This row was already decided. Reload to see the decision.");
+        if (current?.kind === "review_resolved") throw refused("The fund already resolved this row");
+        if (!staff && current) throw refused("This row was already decided. Reload to see the decision.");
         // Staff decide: the review item is resolved. An employer's choice keeps
         // the item open for the fund, but the employer is no longer waiting.
         if (freshRow.reviewItemId) {

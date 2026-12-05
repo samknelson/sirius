@@ -10,6 +10,7 @@ import { buildContentDisposition } from "../../utils/content-disposition";
 import { enforceWizardEntityAccess, enforceWizardRecordAccess } from "./entity-access";
 import { isEnrollmentWizard } from "./enrollment/identity";
 import { WorkerTrustElectionValidationError } from "../../storage/trust/elections";
+import { WizardStepRefusal } from "./step-refusal";
 import type {
   WizardPlugin,
   WizardStepHandler,
@@ -261,6 +262,9 @@ export function registerWizardDispatcherRoutes(
         if (error instanceof WorkerTrustElectionValidationError) {
           return res.status(400).json({ message: error.message });
         }
+        if (error instanceof WizardStepRefusal) {
+          return res.status(error.status).json({ message: error.message });
+        }
         logger.error("Wizard dispatch submit failed", {
           service: SERVICE,
           error: error instanceof Error ? error.message : String(error),
@@ -321,6 +325,9 @@ export function registerWizardDispatcherRoutes(
         if (!updated) return res.status(409).json({ message: "The wizard changed. Reload before uploading again." });
         res.json(updated);
       } catch (error) {
+        if (error instanceof WizardStepRefusal) {
+          return res.status(error.status).json({ message: error.message });
+        }
         logger.error("Wizard dispatch upload failed", {
           service: SERVICE,
           error: error instanceof Error ? error.message : String(error),

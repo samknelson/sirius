@@ -138,7 +138,7 @@ The walkthrough recorded these. Findings 1 and 2 have since been fixed and the w
 2. **Fixed: in Stop and resolve, staff resolving a stopped Scenario A row closed the item for good.** Resolving a stopped row decides only which worker gets the hours. The SSN question now opens again at Process, so the rerun could confirm Rita Reversal's reported SSN in Stop and resolve too.
 3. **Scenario B rows start as "Possible existing worker", not as A or D.** The new SSN is more than a keying error away. Until someone chooses "SSN changed", the provisional decision is "Creates a new worker". In Post and flag, an upload processed without that choice would create a duplicate worker that staff then merge.
 4. **"Not the same person" in Post and flag behaves differently from "create new" in Stop and resolve.** In Post and flag it creates "Pat Other" without the row's birth date, and "Pat Other" stays as an alias on Dana Different. Stop and resolve's "create new" keeps the birth date and adds no alias.
-5. **Refused employer actions return HTTP 500 rather than a 4xx.** The message text is correct.
+5. **Refused employer actions returned HTTP 500 rather than a 4xx.** The message text was correct. Fixed since the walkthrough: these refusals now return 403 (not allowed for this user) or 400 (does not fit the upload as it is now) with the same message.
 6. Names are saved in the existing contact-name casing ("Mctester", "Hernandez murillo"). This is existing behavior, not part of v2.
 
 ## Section 9: not decided yet
