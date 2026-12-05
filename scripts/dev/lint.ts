@@ -27,8 +27,6 @@
 import { spawnSync } from "node:child_process";
 import { generateOptionalComponents } from "../optional-components";
 
-generateOptionalComponents();
-
 interface Rule {
   /** Stable id used to select the rule on the command line. */
   id: string;
@@ -36,9 +34,17 @@ interface Rule {
   script: string;
   /** One line, shown in the summary and by --list. */
   summary: string;
+  /** Findings are informational; a scanner crash still fails this rule. */
+  advisory?: boolean;
 }
 
 const RULES: Rule[] = [
+  {
+    id: "route-consumers",
+    script: "scripts/dev/check-route-consumers.ts",
+    summary: "advisory source inventory of routes without identifiable consumers",
+    advisory: true,
+  },
   {
     id: "working-files",
     script: "scripts/dev/check-working-files.ts",
@@ -175,6 +181,9 @@ function main(): void {
   }
 
   const rules = selectRules(args);
+  // The source-only advisory must not regenerate application modules. Existing
+  // architecture rules retain their prerequisite discovery when selected.
+  if (rules.some(rule => !rule.advisory)) generateOptionalComponents();
   const failed: Rule[] = [];
 
   for (const rule of rules) {
@@ -197,11 +206,11 @@ function main(): void {
   console.log("\n════════ architecture lint summary");
   for (const rule of rules) {
     const ok = !failed.includes(rule);
-    console.log(`  ${ok ? "PASS" : "FAIL"}  ${rule.id}`);
+    console.log(`  ${ok ? rule.advisory ? "ADVISORY" : "PASS" : "FAIL"}  ${rule.id}`);
   }
 
   if (failed.length === 0) {
-    console.log(`\n[lint] OK — ${rules.length} rule(s) passed.\n`);
+    console.log(`\n[lint] OK — ${rules.filter(r => !r.advisory).length} blocking rule(s) passed; ${rules.filter(r => r.advisory).length} advisory scan(s) completed without errors.\n`);
     process.exit(0);
   }
 

@@ -455,3 +455,17 @@ mtime_ms = 1796485462515
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/a5e3b71c-b176-4cfe-9d1a-0f9914277cb5/252bb185-55a8-4cbb-b100-b03f676c588c"
 storage_version_token = "1796485576835308"
 content_type = "text/html"
+
+[[outputs]]
+id = "1NFTR9rgsuTqNLqasxG6D"
+uri = "file://docs/audits/routes/2026-12-05-adea8c717aab/REPORT.md"
+type = "text"
+title = "Route consumer audit"
+description = "Retained source-only report covering 1,646 route declarations, complete candidate tables, registration evidence and external-use limitations."
+logical_id = "f525fc94-5411-4f93-b41b-7d4be71074fe"
+content_hash = "sha256:13f97cffb70ecb5223c0f1b37443ba8708dbb8dc5d55f1200fc2523968216583"
+size = 131674
+mtime_ms = 1796488975762
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/f525fc94-5411-4f93-b41b-7d4be71074fe/ed812fe4-71bd-4bfd-bc0f-ccf11a8d1d66"
+storage_version_token = "1796489100319165"
+content_type = "text/markdown"

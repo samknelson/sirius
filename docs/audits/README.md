@@ -13,6 +13,7 @@ means only the date this cleanup preserved it, not a new assessment.
 
 | Bundle / entry | Snapshot and limits / still-open acceptance | Consumers and maintenance |
 | --- | --- | --- |
+| [Route consumers](routes/README.md) | Rerunnable source-only snapshots; absent in-repository consumers are not deletion clearance | `npm run audit:routes` retains a new report and inventory; architecture lint is advisory and read-only |
 | [Component relocation and dependencies](components/README.md) | Rerunnable source snapshots; physical relocation and observed references, not removal/startup certification | Run `npx tsx scripts/tools/audit-components.ts`; preserve each dated table, JSON evidence and manifest in Git |
 | [Deep software security review](security/README.md) | 2026-12-05 pinned-source assessment; incomplete SAST and deployment limits explicitly recorded; findings are not remediation | Permanent Git-retained reports and sanitized evidence; committed-byte checks run during integration |
 | [Test cost](test-cost/REPORT.md) | Original source/environment dates in benchmark-environment.json; mixed cache and bounded synthetic sample, not a current full-suite baseline | Keep all 19 files together. Inventory JSON annotates affected-test resources; four helpers are opt-in reproduction tools, not product tests. Historical paths/hashes remain evidence |

@@ -78,7 +78,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 -   **`npm run lint` is the architecture-lint suite** — one entry point for
     every repo-wide architecture rule (`scripts/dev/lint.ts`). It runs all
-    fifteen rules and reports **every** violation in one pass rather than
+    registered rules and reports **every** violation in one pass rather than
     stopping at the first, each with its own fix instructions:
     `env-registry`, `storage-encapsulation`, `denorm-declarations`,
     `html-utils`, `constraint-names`, `component-table-order`,
@@ -89,6 +89,12 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     with `npx tsx scripts/dev/lint.ts <rule-id>`, list them with `--list`.
     A new repo-wide rule is added to the `RULES` table in that file — never
     as its own workflow.
+
+    `route-consumers` is advisory: missing in-repository consumers are not proof
+    that a route is unused or safe to delete. Its source-only scan does not boot
+    the app or contact services. `npm run lint -- route-consumers` writes nothing;
+    `npm run audit:routes` explicitly retains a new dated report and inventory
+    under `docs/audits/routes/`. Scanner failures still fail lint.
 
     `database-error-inspection` also scans production source in components and
     maintained scripts: obtain PostgreSQL diagnostics with
