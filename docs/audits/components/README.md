@@ -25,7 +25,7 @@ Core code ownership is explicitly approximate; see each report's method.
 ## Latest report
 
 <!-- latest -->
-[2026-12-05 — bb0bef9eb2df](2026-12-05-bb0bef9eb2df/REPORT.md) · [HTML](2026-12-05-bb0bef9eb2df/REPORT.html)
+[2026-12-05 — a8353def60c2](2026-12-05-a8353def60c2/REPORT.md) · [HTML](2026-12-05-a8353def60c2/REPORT.html)
 <!-- /latest -->
 
 ## Verify the generator
@@ -48,3 +48,5 @@ current method and source snapshot; the historical files are not overwritten.
 - [2026-12-05 — 8a40d6258264](2026-12-05-8a40d6258264/REPORT.md) · [HTML](2026-12-05-8a40d6258264/REPORT.html)
 
 - [2026-12-05 — bb0bef9eb2df](2026-12-05-bb0bef9eb2df/REPORT.md) · [HTML](2026-12-05-bb0bef9eb2df/REPORT.html)
+
+- [2026-12-05 — a8353def60c2](2026-12-05-a8353def60c2/REPORT.md) · [HTML](2026-12-05-a8353def60c2/REPORT.html)
