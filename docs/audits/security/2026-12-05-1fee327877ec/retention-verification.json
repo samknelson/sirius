@@ -1,13 +1,13 @@
 {
   "status": "verified",
   "reviewedApplicationRevision": "1fee327877ec22238945f018540f6d4ac02eb7b6",
-  "verifiedArchiveCommit": "9dd4f61755a53f403835588dee9a4f3d3698a555",
+  "verifiedArchiveCommit": "df093719412f49b15d641eb5f5df35ff8f97edae",
   "verifiedBranch": "main",
   "workspace": "/home/runner/workspace",
   "report": {
     "path": "docs/audits/security/2026-12-05-1fee327877ec/REPORT.md",
-    "bytes": 21996,
-    "sha256": "a6a178fc2027501326f9dba88a473b86b0de40ce2c360bfc551ee79fdc539557",
+    "bytes": 22126,
+    "sha256": "0e82ebb9516d011a3a14f61c11f18d18e6cb8c989093c4aa1c82d14893886080",
     "fullCommittedReadBack": true
   },
   "freshExtraction": {
