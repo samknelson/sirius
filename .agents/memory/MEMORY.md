@@ -191,3 +191,4 @@
 - [Recovery source isolation](recovery-source-isolation.md) — automatic checkpoints may contain partial work; preserve the full tree and verify released source before preparing a recovery.
 - [Drizzle SQL predicate grouping](drizzle-sql-predicate-grouping.md) — raw OR fragments need parentheses; and() groups the whole expression, not each fragment.
 - [Post-merge migration base](post-merge-migration-base.md) — on main, the post-merge collision check compares to origin/main; the BAO deployment branches lack main’s lineage.
+- [Spreadsheet distribution](spreadsheet-reader-distribution.md) — legacy npm xlsx lacks vendor fixes; verify official CE advisories and keep exact integrity exceptions.

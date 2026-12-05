@@ -83,14 +83,14 @@ beforeEach(() => {
 });
 
 describe("bulk exemption wrong-worker and irreversible-write safeguards", () => {
-  it("preserves CSV and formatted Excel leading zeros and rejects impossible dates", () => {
-    expect(parseExemptionFile(f.bytes, "text/csv")[1][0]).toBe("00123");
+  it("preserves CSV and formatted Excel leading zeros and rejects impossible dates", async () => {
+    expect((await parseExemptionFile(f.bytes, "text/csv"))[1][0]).toBe("00123");
     const book = XLSX.utils.book_new();
     const sheet = XLSX.utils.aoa_to_sheet([["worker"], [123]]);
     sheet.A2.z = "00000";
     XLSX.utils.book_append_sheet(book, sheet, "Fictional");
     const bytes = XLSX.write(book, { type: "buffer", bookType: "xlsx" });
-    expect(parseExemptionFile(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")[1][0]).toBe("00123");
+    expect((await parseExemptionFile(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))[1][0]).toBe("00123");
     expect(baoExemptionsConfigSchema.safeParse({ ...config, startYmd: "2026-02-30" }).success).toBe(false);
     expect(baoExemptionsConfigSchema.safeParse({ ...config, endYmd: config.startYmd }).success).toBe(false);
     expect(baoExemptionsConfigSchema.parse({ ...config, endYmd: "" }).endYmd).toBeNull();

@@ -1,5 +1,5 @@
 import { claimTaxWorker, findTaxIdentityConflicts, resolveTaxIdentity } from "../../../../../../../server/storage/workers/tax-identity";
-import { restoreSpreadsheetIdentityText } from "../../../../../../../server/plugins/wizards/engine/spreadsheet-tax-text";
+import { readSpreadsheetRows } from "../../../../../../../server/services/files/spreadsheet-reader";
 import { FeedWizard, FeedField, FeedConfig, FeedData, normalizeColumnMapping } from '../../../../../../../server/plugins/wizards/engine/feed.js';
 import { defaultBlankHours } from '../../../../../../../server/plugins/wizards/engine/blank-hours';
 import { WizardStatus, WizardStep, LaunchArgument } from '../../../../../../../server/plugins/wizards/engine/base.js';
@@ -7,8 +7,6 @@ import { storage } from '../../../../../../../server/storage/index.js';
 import { createUnifiedOptionsStorage } from '../../../../../../../server/storage/unified-options.js';
 import { fileSystemService } from '../../../../../../../server/services/files/index.js';
 import { getCurrentEffectiveRate } from '../../../../../../../server/utils/rateHistory.js';
-import { parse as parseCSV } from 'csv-parse/sync';
-import * as XLSX from 'xlsx';
 import { logger } from '../../../../../../../server/logger.js';
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
@@ -558,30 +556,16 @@ export class GbheLocal26HourlyWizard extends FeedWizard {
     if (!file) throw new Error('File not found');
     const buffer = await fileSystemService.download(file.fileSystemId, file.storagePath);
 
-    let rawRows: any[][] = [];
-    if (file.mimeType === 'text/csv') {
-      rawRows = parseCSV(buffer, { columns: false, skip_empty_lines: true, relax_column_count: true });
-    } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' }) as any[][];
-      const format = this.getFormat(wizard);
-      const taxColumns: number[] = [];
-      if (format.usesColumnMapping) {
-        const mapping = normalizeColumnMapping(data.columnMapping ?? {});
-        for (const [column, field] of Object.entries(mapping)) if (field === "ssn" || field === "personNumber") taxColumns.push(Number(column.replace("col_", "")));
-      } else {
-        const header = rawRows.find(row => norm(row?.[0]) === "work location name");
-        header?.forEach((value, index) => {
-          if (["national identifier", "ssn", "person number"].includes(norm(value))) taxColumns.push(index);
-        });
-      }
-      rawRows = restoreSpreadsheetIdentityText(firstSheet, rawRows, taxColumns);
-    } else {
-      throw new Error('Unsupported file type');
-    }
-
     const format = this.getFormat(wizard);
+    const taxColumns = Object.entries(normalizeColumnMapping(data.columnMapping ?? {}))
+      .filter(([, field]) => field === "ssn" || field === "personNumber")
+      .map(([column]) => Number(column.replace("col_", "")));
+    const rawRows = await readSpreadsheetRows(buffer, file.mimeType, {
+      fill: true,
+      ...(format.usesColumnMapping ? { identityColumns: taxColumns } : {
+        identityHeader: { firstColumn: "work location name", names: ["national identifier", "ssn", "person number"] },
+      }),
+    });
     return format.parse(rawRows, {
       columnMapping: data.columnMapping,
       hasHeaders: data.hasHeaders,

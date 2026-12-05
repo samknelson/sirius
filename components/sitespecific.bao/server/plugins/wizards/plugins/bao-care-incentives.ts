@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { parse as parseCsv } from "csv-parse/sync";
-import * as XLSX from "xlsx";
+import { readSpreadsheetRows } from "../../../../../../server/services/files/spreadsheet-reader";
 import { sql } from "drizzle-orm";
 import { TriggerType, type CareIncentiveSavedContext } from "../../../../../../server/plugins/ledger/charge/types";
 import type { ChargePluginConfig } from "@shared/schema";
@@ -69,14 +68,8 @@ const ymd = (value: unknown): string | null => {
   return null;
 };
 
-function readRows(buffer: Buffer, mimeType: string): string[][] {
-  let rows: unknown[][];
-  if (mimeType === "text/csv") rows = parseCsv(buffer, { bom: true, relax_column_count: true, skip_empty_lines: true });
-  else if (mimeType.includes("spreadsheet") || mimeType.includes("excel")) {
-    const workbook = XLSX.read(buffer, { type: "buffer" });
-    if (!workbook.SheetNames.length) throw new Error("The workbook has no worksheets");
-    rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, raw: false, defval: "", blankrows: false });
-  } else throw new Error("Upload a CSV or Excel file");
+async function readRows(buffer: Buffer, mimeType: string): Promise<string[][]> {
+  const rows = await readSpreadsheetRows(buffer, mimeType, { text: true, bom: true });
   if (rows.length > DATA_LIMIT + 1) throw new Error(`Upload no more than ${DATA_LIMIT} data rows`);
   return rows.map(row => row.map(cell => String(cell ?? "").trim()));
 }
@@ -142,7 +135,7 @@ async function mappedRecords(wizard: Wizard): Promise<Array<{ row: number; ident
   }
   const file = await storage.files.getById(d.uploadedFileId);
   if (!file) throw new Error("Uploaded report is unavailable.");
-  const rows = readRows(await downloadWizardAttachment(file.id, wizard.id), file.mimeType ?? "");
+  const rows = await readRows(await downloadWizardAttachment(file.id, wizard.id), file.mimeType ?? "");
   const offset = d.hasHeaders === false ? 0 : 1;
   const workerIndex = Number(workerColumn.slice(4));
   const dateIndex = Number(dateColumn.slice(4));
@@ -248,7 +241,7 @@ const upload: WizardStepHandler = {
   submit: async ctx => {
     assertEditable(ctx.wizard);
     if (!ctx.file || ctx.file.size > 50 * 1024 * 1024) throw new Error("Upload a CSV or Excel report up to 50 MB.");
-    const rows = readRows(ctx.file.buffer, ctx.file.mimetype);
+    const rows = await readRows(ctx.file.buffer, ctx.file.mimetype);
     if (!rows.length || rows.length < 2) throw new Error("The report has no data rows.");
     const { dbUser } = await getEffectiveUser((ctx.req as any).session, (ctx.req as any).user);
     if (!dbUser) throw new Error("User not found.");

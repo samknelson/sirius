@@ -77,9 +77,13 @@ export function FeedUpload({
     if (selected.type && !ALLOWED.includes(selected.type)) {
       toast({
         title: "Invalid file type",
-        description: "Only CSV and XLSX files are supported.",
+        description: "Only CSV, XLS and XLSX files are supported.",
         variant: "destructive",
       });
+      return;
+    }
+    if (selected.size > 16 * 1024 * 1024) {
+      toast({ title: "File too large", description: "Split spreadsheets into files of at most 16 MiB.", variant: "destructive" });
       return;
     }
     uploadMutation.mutate(selected);
@@ -90,7 +94,7 @@ export function FeedUpload({
       <CardHeader>
         <CardTitle>{step.name}</CardTitle>
         <CardDescription>
-          Upload a CSV or XLSX file containing the data to be processed
+          Upload a CSV, XLS or XLSX file containing the data to be processed
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -121,7 +125,7 @@ export function FeedUpload({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Accepted formats: CSV, XLS, XLSX (max {data?.uploadMaxMb ?? 50}MB)
+          Accepted formats: CSV, XLS, XLSX (max {Math.min(data?.uploadMaxMb ?? 16, 16)} MiB)
         </p>
 
         {currentFileName && (

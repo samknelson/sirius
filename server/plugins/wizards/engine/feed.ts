@@ -1,12 +1,10 @@
 import { BaseWizard, WizardStep, WizardStatus, createStandardStatuses } from './base.js';
 import { storage } from '../../../storage/index.js';
 import type { InsertFile, File } from '@shared/schema';
-import { parse as parseCSV } from 'csv-parse/sync';
 import { stringify as stringifyCSV } from 'csv-stringify/sync';
-import * as XLSX from 'xlsx';
+import { readSpreadsheetRows } from "../../../services/files/spreadsheet-reader";
 import { resolveTaxIdentity, claimTaxWorker, findTaxIdentityConflicts } from "../../../storage/workers/tax-identity";
 import { classifyTaxIdentity } from "@shared/utils/worker-tax-identity";
-import { mappedSpreadsheetRows } from "./spreadsheet-tax-text";
 import {
   createWizardAttachment, downloadWizardAttachment, listWizardAttachments,
   removeWizardAttachment, getWizardAttachment,
@@ -273,13 +271,7 @@ export abstract class FeedWizard extends BaseWizard {
     const file = data.uploadedFileId && await getWizardAttachment(data.uploadedFileId, wizard.id);
     if (!file) throw new Error("No uploaded file found");
     const buffer = await downloadWizardAttachment(file.id, wizard.id);
-    let rows: any[][];
-    if (file.mimeType === "text/csv") {
-      rows = parseCSV(buffer, { columns: false, skip_empty_lines: true, relax_column_count: true });
-    } else if (file.mimeType?.includes("spreadsheet") || file.mimeType?.includes("excel")) {
-      const workbook = XLSX.read(buffer, { type: "buffer" });
-      rows = mappedSpreadsheetRows(workbook.Sheets[workbook.SheetNames[0]], mapping);
-    } else throw new Error("Unsupported file type");
+    let rows = await readSpreadsheetRows(buffer, file.mimeType, { mapping });
     rows = filterEmptyColumns(rows);
     return (data.hasHeaders !== false ? rows.slice(1) : rows).map(row =>
       Object.fromEntries(Object.entries(mapping).filter(([, field]) => field && field !== "_unmapped")
@@ -682,19 +674,7 @@ export abstract class FeedWizard extends BaseWizard {
       const buffer = await downloadWizardAttachment(file.id, wizardId);
       const tParse = Date.now();
 
-      if (file.mimeType === 'text/csv') {
-        rawRows = parseCSV(buffer, {
-          columns: false,
-          skip_empty_lines: true,
-          relax_column_count: true
-        });
-      } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
-        const workbook = XLSX.read(buffer, { type: 'buffer' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        rawRows = mappedSpreadsheetRows(firstSheet, columnMapping);
-      } else {
-        throw new Error('Unsupported file type');
-      }
+      rawRows = await readSpreadsheetRows(buffer, file.mimeType, { mapping: columnMapping });
 
       rawRows = filterEmptyColumns(rawRows!);
       setCachedParsedRows(cacheKey, rawRows);
@@ -1248,7 +1228,7 @@ export abstract class FeedWizard extends BaseWizard {
     ];
     
     if (fileData.mimeType && !allowedMimeTypes.includes(fileData.mimeType)) {
-      throw new Error('Invalid file type. Only CSV and XLSX files are supported.');
+      throw new Error('Invalid file type. Only CSV, XLS and XLSX files are supported.');
     }
 
     // New framework uploads have already atomically created the files +

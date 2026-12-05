@@ -2,8 +2,7 @@ import { FeedWizard, FeedField, FeedConfig, FeedData, ValidationError, ProcessRe
 import { WizardStatus, WizardStep, createStandardStatuses, LaunchArgument } from '../base.js';
 import { storage } from '../../../../storage/index.js';
 import { createBtuWorkerImportStorage } from '../../../../storage/sitespecific/btu/worker-import.js';
-import { parse as parseCSV } from 'csv-parse/sync';
-import * as XLSX from 'xlsx';
+import { readSpreadsheetRows } from "../../../../services/files/spreadsheet-reader";
 import { downloadWizardAttachment } from '../../attachments.js';
 import { cardchecks } from '@shared/schema/cardcheck/schema';
 import { eq } from 'drizzle-orm';
@@ -311,20 +310,7 @@ export class BtuCardcheckImportWizard extends FeedWizard {
 
     const buffer = await downloadWizardAttachment(file.id, wizardId);
 
-    let rawRows: any[] = [];
-    if (file.mimeType === 'text/csv') {
-      rawRows = parseCSV(buffer, {
-        columns: false,
-        skip_empty_lines: true,
-        relax_column_count: true,
-      });
-    } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-    } else {
-      throw new Error('Unsupported file type');
-    }
+    let rawRows = await readSpreadsheetRows(buffer, file.mimeType, { mapping: columnMapping });
 
     rawRows = filterEmptyColumns(rawRows);
     const dataRows = hasHeaders ? rawRows.slice(1) : rawRows;

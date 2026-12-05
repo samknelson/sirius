@@ -37,6 +37,8 @@ interface Violation {
 
 interface LockfileEntry {
   resolved?: unknown;
+  version?: string;
+  integrity?: string;
 }
 
 interface Lockfile {
@@ -58,6 +60,11 @@ export function findViolations(lock: Lockfile): Violation[] {
       const resolved = entry?.resolved;
       if (typeof resolved !== "string") continue;
       if (!/^https?:\/\//i.test(resolved)) continue;
+      // Reviewed official CE distribution: npm's legacy xlsx is unpatched.
+      // Exact package, version, URL and lock integrity; not a CDN host allowlist.
+      if (pkg === "node_modules/xlsx" && entry.version === "0.20.3" &&
+          resolved === "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz" &&
+          entry.integrity === "sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==") continue;
 
       let host: string;
       try {

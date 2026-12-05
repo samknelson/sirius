@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { parse } from "csv-parse/sync";
-import * as XLSX from "xlsx";
+import { readSpreadsheetRows } from "../../../../../../server/services/files/spreadsheet-reader";
 import { baoExemptionsConfigSchema } from "../../../../shared/bao-exemptions";
 import type { Wizard } from "@shared/schema";
 import { storage } from "../../../../../../server/storage";
@@ -18,17 +17,8 @@ export interface PopulationRow {
   reason: string;
 }
 
-export function parseExemptionFile(buffer: Buffer, mime: string): string[][] {
-  let rows: unknown[][];
-  if (mime === "text/csv") {
-    rows = parse(buffer, { relax_column_count: true, skip_empty_lines: true, bom: true });
-  } else if (mime.includes("spreadsheet") || mime.includes("excel")) {
-    const workbook = XLSX.read(buffer, { type: "buffer" });
-    if (!workbook.SheetNames.length) throw new Error("The workbook has no worksheets");
-    rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {
-      header: 1, raw: false, defval: "", blankrows: false,
-    });
-  } else throw new Error("Only CSV, XLS and XLSX files are supported");
+export async function parseExemptionFile(buffer: Buffer, mime: string): Promise<string[][]> {
+  const rows = await readSpreadsheetRows(buffer, mime, { text: true, bom: true });
   if (rows.length > 20001) throw new Error("Upload at most 20,000 data rows at a time");
   // Keep original column positions, including entirely blank columns.
   return rows.map(row => row.map(cell => String(cell ?? "").trim()));
@@ -84,7 +74,7 @@ export async function resolvePopulation(wizard: Wizard) {
   if (typeof mapping !== "string" || !/^col_\d+$/.test(mapping)) throw new Error("Map the worker identifier column first");
   const file = await storage.files.getById(data.uploadedFileId);
   if (!file) throw new Error("Uploaded file is unavailable");
-  const rawRows = parseExemptionFile(await downloadWizardAttachment(file.id, wizard.id), file.mimeType ?? "");
+  const rawRows = await parseExemptionFile(await downloadWizardAttachment(file.id, wizard.id), file.mimeType ?? "");
   const offset = data.hasHeaders === false ? 0 : 1;
   const seen = new Map<string, number>();
   const cache = new Map<string, string[]>();

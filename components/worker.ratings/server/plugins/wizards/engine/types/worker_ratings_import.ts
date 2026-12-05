@@ -21,8 +21,7 @@ import {
 import { storage } from '../../../../../../../server/storage/index.js';
 import { createUnifiedOptionsStorage } from '../../../../../../../server/storage/unified-options.js';
 import { downloadWizardAttachment } from '../../../../../../../server/plugins/wizards/attachments.js';
-import { parse as parseCSV } from 'csv-parse/sync';
-import * as XLSX from 'xlsx';
+import { readSpreadsheetRows } from '../../../../../../../server/services/files/spreadsheet-reader';
 
 /**
  * Worker ratings import (long format: one row per worker + rating type +
@@ -413,27 +412,7 @@ export class WorkerRatingsImportWizard extends FeedWizard {
 
     const buffer = await downloadWizardAttachment(file.id, wizardId);
 
-    let rawRows: any[] = [];
-    if (file.mimeType === 'text/csv') {
-      rawRows = parseCSV(buffer, {
-        columns: false,
-        skip_empty_lines: true,
-        relax_column_count: true,
-      });
-    } else if (
-      file.mimeType?.includes('spreadsheet') ||
-      file.mimeType?.includes('excel')
-    ) {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      rawRows = XLSX.utils.sheet_to_json(firstSheet, {
-        header: 1,
-        defval: '',
-        blankrows: false,
-      });
-    } else {
-      throw new Error('Unsupported file type');
-    }
+    let rawRows = await readSpreadsheetRows(buffer, file.mimeType, { preview: true, mapping: columnMapping });
 
     rawRows = filterEmptyColumns(rawRows);
     const dataRows = hasHeaders ? rawRows.slice(1) : rawRows;

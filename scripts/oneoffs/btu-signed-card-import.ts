@@ -20,7 +20,7 @@
  * Example: npx tsx scripts/oneoffs/btu-signed-card-import.ts <excel-file-path>
  */
 
-import xlsx from 'xlsx';
+import { readSpreadsheetRows, SPREADSHEET_MAX_BYTES } from '../../server/services/files/spreadsheet-reader';
 import { db } from '../../server/db';
 import { cardchecks } from '../../shared/schema/cardcheck/schema';
 import { workers, workerIds } from '../../shared/schema';
@@ -67,9 +67,12 @@ async function main() {
   console.log(`\n=== BTU Signed Card Check Import ===\n`);
   console.log(`Reading file: ${filePath}`);
   
-  const workbook = xlsx.readFile(filePath);
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const data: ExcelRow[] = xlsx.utils.sheet_to_json(sheet);
+  if (fs.statSync(filePath).size > SPREADSHEET_MAX_BYTES) throw new Error("Spreadsheet exceeds 16 MiB.");
+  const [headers = [], ...rows] = await readSpreadsheetRows(fs.readFileSync(filePath),
+    filePath.toLowerCase().endsWith(".csv") ? "text/csv" :
+    filePath.toLowerCase().endsWith(".xls") ? "application/vnd.ms-excel" :
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", { preview: true });
+  const data = rows.map(row => Object.fromEntries(headers.map((header, i) => [String(header), row[i]]))) as ExcelRow[];
   
   console.log(`Found ${data.length} records in Excel file\n`);
   

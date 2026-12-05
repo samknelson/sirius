@@ -1,5 +1,4 @@
-import { parse as parseCSV } from "csv-parse/sync";
-import * as XLSX from "xlsx";
+import { readSpreadsheetRows } from "../../../services/files/spreadsheet-reader";
 import type { FeedWizard, FeedField } from "../engine/feed";
 import { getEffectiveUser } from "../../../modules/masquerade";
 import { createWizardAttachment } from "../attachments";
@@ -65,28 +64,8 @@ function filterEmptyColumns(rows: any[][]): any[][] {
   return rows.map((row) => keep.map((c) => row[c] ?? ""));
 }
 
-function parseFileToRows(buffer: Buffer, mimeType: string): any[][] {
-  let rows: any[][] = [];
-  if (mimeType === "text/csv") {
-    rows = parseCSV(buffer, {
-      relax_column_count: true,
-      skip_empty_lines: true,
-    });
-  } else if (
-    mimeType ===
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
-    mimeType === "application/vnd.ms-excel"
-  ) {
-    const workbook = XLSX.read(buffer, { type: "buffer" });
-    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-    rows = XLSX.utils.sheet_to_json(firstSheet, {
-      header: 1,
-      defval: "",
-      blankrows: false,
-    }) as any[][];
-  } else {
-    throw new Error("Unsupported file type");
-  }
+async function parseFileToRows(buffer: Buffer, mimeType: string): Promise<any[][]> {
+  const rows = await readSpreadsheetRows(buffer, mimeType, { preview: true });
   return filterEmptyColumns(rows);
 }
 
@@ -141,7 +120,7 @@ export function buildUploadStep(
       if (!file) throw new Error("No file uploaded");
       if (file.mimetype && !ALLOWED_MIME_TYPES.includes(file.mimetype)) {
         throw new Error(
-          "Invalid file type. Only CSV and XLSX files are supported.",
+          "Invalid file type. Only CSV, XLS and XLSX files are supported.",
         );
       }
 
@@ -150,7 +129,7 @@ export function buildUploadStep(
       const { dbUser } = await getEffectiveUser(session, user);
       if (!dbUser) throw new Error("User not found");
 
-      const rows = parseFileToRows(file.buffer, file.mimetype);
+      const rows = await parseFileToRows(file.buffer, file.mimetype);
       const existingData = (ctx.wizard.data as any) || {};
       const isInitialUpload = !existingData.uploadedFileId;
       const inheritedMapping =

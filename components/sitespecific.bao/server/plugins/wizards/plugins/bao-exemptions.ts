@@ -62,7 +62,7 @@ const upload: WizardStepHandler = {
   submit: async ctx => {
     assertEditable(ctx.wizard);
     if (!ctx.file || ctx.file.size > 20 * 1024 * 1024) throw new Error("Upload a CSV or Excel file up to 20 MB");
-    const rows = parseExemptionFile(ctx.file.buffer, ctx.file.mimetype);
+    const rows = await parseExemptionFile(ctx.file.buffer, ctx.file.mimetype);
     if (!rows.length || !rows.some(row => row.some(Boolean))) throw new Error("The file is empty");
     const { dbUser } = await getEffectiveUser((ctx.req as any).session, (ctx.req as any).user);
     if (!dbUser) throw new Error("User not found");
