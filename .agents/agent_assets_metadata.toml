@@ -371,3 +371,17 @@ mtime_ms = 1796471254462
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/cac64af0-e191-4b75-99b3-0f8e5659d7f9/46d17c3b-7435-427c-829b-e5240b641ac4"
 storage_version_token = "1796471320939098"
 content_type = "text/html"
+
+[[outputs]]
+id = "KCPJoU50ArlfxSfcK_xJa"
+uri = "file://docs/audits/components/2026-12-05-a8353def60c2/REPORT.html"
+type = "html"
+title = "Component relocation and dependency audit"
+description = "All 69 components in alphabetical order: relocation status, declared dependencies, observed undeclared references and notes. The full report and file/line evidence are committed in docs/audits/components."
+logical_id = "aa2aae64-4c61-43a8-88e3-6d174fa77621"
+content_hash = "sha256:e2de3d6dcf65c091bbebc69b4fb30b0cdfba36f2bfede0bc9dc72d557e58c3ea"
+size = 15876
+mtime_ms = 1796473407423
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/aa2aae64-4c61-43a8-88e3-6d174fa77621/9fd448b2-0654-48fa-a989-a3262b3812d0"
+storage_version_token = "1796473700534684"
+content_type = "text/html"
