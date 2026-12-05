@@ -48,3 +48,16 @@ inside the absence component does not justify reversing this product boundary.
 absence behavior scheduler-independent. EDLS-specific absence views, scheduling
 enrichment and supervisor integration belong with EDLS. Do not resolve a cycle
 by retaining the forbidden dependency or moving a scheduling tool into TOS.
+
+Events and Ledger must not require one another as whole components. Event
+participation charging is an optional integration, available only when both
+participating features are available.
+
+**Why:** The owner explicitly distinguished optional event charging from a
+prerequisite for ordinary event participation or ordinary Ledger use.
+
+**How to apply:** Gate the integration's offers and execution through the existing
+component/plugin mechanisms. Keep the base components independently usable and
+eventually source-removable; an enabled-state check alone does not make a static
+cross-owner import safe. Classify such references as optional integrations with
+any remaining structural coupling, not automatic missing hard declarations.

@@ -385,3 +385,31 @@ mtime_ms = 1796473407423
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/aa2aae64-4c61-43a8-88e3-6d174fa77621/9fd448b2-0654-48fa-a989-a3262b3812d0"
 storage_version_token = "1796473700534684"
 content_type = "text/html"
+
+[[outputs]]
+id = "Lm1HxViaPMbif78NxKdCn"
+uri = "file://docs/audits/components/2026-12-05-99eb90b0b915/REPORT.html"
+type = "html"
+title = "Combined component audit — full table"
+description = "All 69 components alphabetically, after both BTU cleanups merged: relocation status, declared and undeclared references, and notes. Actual files are committed in main and verified through fresh Git extraction."
+logical_id = "12d02515-876b-487f-8e62-9b99c43dd093"
+content_hash = "sha256:75215e1772840e212ae0d0250f95097f48fe8c9985ff22af1a70d0b64d588ded"
+size = 15185
+mtime_ms = 1796476656105
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/12d02515-876b-487f-8e62-9b99c43dd093/e4cd22cd-e56d-4ec4-ae23-2b99a71cdd92"
+storage_version_token = "1796477003715837"
+content_type = "text/html"
+
+[[outputs]]
+id = "FkCFMjkU-9MVGeCe6m6wA"
+uri = "file://docs/audits/components/2026-12-05-99eb90b0b915/REVIEW.md"
+type = "text"
+title = "Reviewed findings and cleanup comparison"
+description = "Answers to the four dependency questions, before/after counts, guarded and legacy references, remaining risks, and retention evidence."
+logical_id = "52abd8e9-9b05-4836-bb7e-03dd924bba6a"
+content_hash = "sha256:f463366ead79c4fb253431d2a0ee2a5910277b59314cbbdc29760e1840cba4b7"
+size = 11618
+mtime_ms = 1796476865397
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/52abd8e9-9b05-4836-bb7e-03dd924bba6a/db925e0b-f4d4-4aa6-a018-686ddc2e4bb0"
+storage_version_token = "1796477004181251"
+content_type = "text/markdown"
