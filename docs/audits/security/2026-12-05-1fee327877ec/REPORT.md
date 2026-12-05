@@ -19,7 +19,19 @@ inspection, real-user data, paid calls or application remediation.
 
 ## Findings
 
-Not yet assessed. An empty initial section does not mean no vulnerabilities.
+Manual review identified an unfiltered CSV path that returns full SSNs to staff
+and an anonymous pre-authentication global-body parsing boundary. Small synthetic
+handler probes are being prepared; final severity and evidence are pending.
+
+## Scanner checkpoint
+
+- Dependency scanner: 187 advisory/version records; npm-lockfile reconciliation
+  and runtime-versus-dev triage in progress. Raw count is not exploit count.
+- Static scanner: incomplete, zero returned results. This is NOT a clean scan.
+- Privacy scanner: 51 leads, predominantly operator scripts and synthetic
+  fixtures; four runtime IP-logging leads. Source triage is in progress.
+- An initial combined scanner result exceeded session memory; the repeated
+  results are saved directly as ordinary files, not left in session memory.
 
 ## Retention
 

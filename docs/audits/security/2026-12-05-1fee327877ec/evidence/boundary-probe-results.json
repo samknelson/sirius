@@ -1,0 +1,44 @@
+{
+  "sourceRevision": "1fee327877ec22238945f018540f6d4ac02eb7b6",
+  "safety": "Synthetic invalid tax identifier; no DB, credentials, vendor calls or real identities. Tiny local requests only.",
+  "node": "v24.22.3",
+  "workerExport": {
+    "status": 200,
+    "staffOnlyRequestIncludedFullSyntheticSsn": true,
+    "formulaCellNotNeutralized": true,
+    "registeredPermissionGates": [
+      "staff",
+      "staff",
+      "workers.ssn"
+    ],
+    "note": "The synthetic tax number is intentionally invalid. No real record was read."
+  },
+  "anonymousParser": {
+    "method": "GET",
+    "originHeader": false,
+    "parsedBeforeAuth": true,
+    "finalStatus": 401,
+    "configuredCeiling": "50mb",
+    "note": "Only 21 bytes were sent. No capacity/load test; risk magnitude follows source limits and ordering."
+  },
+  "fileInline": {
+    "approvedSvgRemainsSandboxed": true,
+    "staleContentApprovalFallsBackToAttachment": true
+  },
+  "vendorTransport": {
+    "loopbackMetadataMappedAddressesRejected": true,
+    "plainHttpRejected": true,
+    "networkCalls": 0
+  },
+  "saml": {
+    "defaultCorrelation": "never",
+    "defaultAcceptedUnissuedRequestId": true,
+    "strictModeRejectedUnissuedRequestId": true,
+    "note": "SDK correlation configuration probe only; no signed assertion or end-to-end replay was generated."
+  },
+  "archiveExpansion": {
+    "compressedBytes": 97,
+    "expandedBytes": 65536,
+    "note": "Small compression illustration only; no archive bomb or application parser exploit was executed."
+  }
+}

@@ -1,0 +1,872 @@
+{
+  "findings": [
+    {
+      "hash": "v1:89bc8749311943688c707139a034567775539bc1324a6414f96e0117b191596a",
+      "severity": "CRITICAL",
+      "location": {
+        "end": {
+          "col": 53,
+          "line": 341
+        },
+        "path": "components/sitespecific.bao/scripts/legacy-oneoffs/seed-bao-dc-reconciliation.ts",
+        "start": {
+          "col": 5,
+          "line": 341
+        }
+      },
+      "message": "Social Security Number sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:23be62d8978615813f68ee67c0da6a9cf1d2043b628cf372ccda507237f3bcb3",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 5,
+          "line": 140
+        },
+        "path": "server/logger.ts",
+        "start": {
+          "col": 3,
+          "line": 122
+        }
+      },
+      "message": "IP Address sent to Logs",
+      "classification": "runtime-IP-audit-logging; explicitly-accepted-purpose-requires-retention-controls"
+    },
+    {
+      "hash": "v1:343f27557f703fb343e21b6f337e5ec2a3b1c379ea1162c91b1066bbccebef5a",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 11,
+          "line": 199
+        },
+        "path": "server/middleware/webservice-auth.ts",
+        "start": {
+          "col": 9,
+          "line": 188
+        }
+      },
+      "message": "IP Address sent to Logs",
+      "classification": "runtime-IP-audit-logging; explicitly-accepted-purpose-requires-retention-controls"
+    },
+    {
+      "hash": "v1:c82e0662e81dda6542da35e5d8375e9c5051e6fab45f0376362b6d283fbbd5d9",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 9,
+          "line": 241
+        },
+        "path": "server/middleware/webservice-auth.ts",
+        "start": {
+          "col": 7,
+          "line": 230
+        }
+      },
+      "message": "IP Address sent to Logs",
+      "classification": "runtime-IP-audit-logging; explicitly-accepted-purpose-requires-retention-controls"
+    },
+    {
+      "hash": "v1:d905f08a58e3b8e27c937e47055c254d0e05973cee7536f2608c2eedbbf09ee4",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 11,
+          "line": 118
+        },
+        "path": "server/modules/webservices/index.ts",
+        "start": {
+          "col": 9,
+          "line": 104
+        }
+      },
+      "message": "IP Address sent to Logs",
+      "classification": "runtime-IP-audit-logging; explicitly-accepted-purpose-requires-retention-controls"
+    },
+    {
+      "hash": "v1:26939176559f29754e0330f73b376f6050b0cfef538d72d77eb1cbd514032159",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 98,
+          "line": 275
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-sync-employers-smoke.ts",
+        "start": {
+          "col": 5,
+          "line": 275
+        }
+      },
+      "message": "Phone Number sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:3f528b3b7c42f3a11cf5ab9063fcb2d1b29b27d664441b993bb91b211272d94d",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 122,
+          "line": 406
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-sync-people-smoke.ts",
+        "start": {
+          "col": 5,
+          "line": 406
+        }
+      },
+      "message": "Phone Number sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:c77ffdb4e254d4c769b398ea9003bd44a7fcf0c5d83a314a9be52d228f14099e",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 116,
+          "line": 597
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/s1-migration/load-options.ts",
+        "start": {
+          "col": 11,
+          "line": 597
+        }
+      },
+      "message": "Gender sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:ef70f8d308acca6ef34a74ff6225238d699085517828f6cf558dbdd5ff3692e8",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 251,
+          "line": 365
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-sync-people-smoke.ts",
+        "start": {
+          "col": 5,
+          "line": 365
+        }
+      },
+      "message": "Phone Number sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:0a8647e3ef684ec0b76664e78911cf763c0101eff325dcd4f98cacdd1c16c259",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 56,
+          "line": 145
+        },
+        "path": "scripts/oneoffs/update-worker-contacts.ts",
+        "start": {
+          "col": 3,
+          "line": 145
+        }
+      },
+      "message": "Phone Number sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:6f697a7490e27feed79b06f183e6b574faabdd07cd89abeb7ade02cff5dfa1aa",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 101,
+          "line": 211
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/s1-migration/dev/smoke-sync-foundation.ts",
+        "start": {
+          "col": 5,
+          "line": 211
+        }
+      },
+      "message": "Gender sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:8b3ac48c1b44cc84ae974beae12402a4ac4dc7572d90a383c8bb1140013d6547",
+      "severity": "MEDIUM",
+      "location": {
+        "end": {
+          "col": 84,
+          "line": 50
+        },
+        "path": "components/sitespecific.t631.client/scripts/legacy-oneoffs/t631-phone-sync-livetest.ts",
+        "start": {
+          "col": 9,
+          "line": 50
+        }
+      },
+      "message": "Phone Number sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:078e5c418e062b4d30ff49b46344f605183c3677bec5f76f24472c5507075332",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 141,
+          "line": 222
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t3-shared-email-smoke.ts",
+        "start": {
+          "col": 3,
+          "line": 222
+        }
+      },
+      "message": "Email sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:0a29848023be1e0a62021653510c5680204a97c8eb6d7c58199e0f2330d5df45",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 129,
+          "line": 202
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t3-shared-email-smoke.ts",
+        "start": {
+          "col": 3,
+          "line": 202
+        }
+      },
+      "message": "Email sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:2388e51607d704a5e7bc93bf3de8e6b591209e5b879f838c1a6250d48ff5aaab",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 4,
+          "line": 358
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t27-users-smoke.ts",
+        "start": {
+          "col": 3,
+          "line": 352
+        }
+      },
+      "message": "Email sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:2870c039c98250a7d71de10f3c8cec593e998ade2a8818145aa931149cd67f10",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 70,
+          "line": 186
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t3-shared-email-smoke.ts",
+        "start": {
+          "col": 3,
+          "line": 186
+        }
+      },
+      "message": "Email sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:3d312f00dc612f8aad4672047ae824ca024af803268ae68940244b8f1cd5b5ab",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 110,
+          "line": 361
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-sync-people-smoke.ts",
+        "start": {
+          "col": 5,
+          "line": 361
+        }
+      },
+      "message": "Date of Birth sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:413416b82cb1c195c10ac31b117954732b1837f3be40cbb69414ec2c85abdf1f",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 108,
+          "line": 404
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-sync-people-smoke.ts",
+        "start": {
+          "col": 5,
+          "line": 404
+        }
+      },
+      "message": "Date of Birth sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:44649c36bbe5a609422bca69648b07e6a47e19534612b27bd02faa08f52bd695",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 114,
+          "line": 360
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t27-users-smoke.ts",
+        "start": {
+          "col": 3,
+          "line": 360
+        }
+      },
+      "message": "Email sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:6af14e2a286060b88dd59d36f868069a746c9c0a088931e262e77d1856fed83f",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 74,
+          "line": 284
+        },
+        "path": "scripts/oneoffs/populate-martian-workers.ts",
+        "start": {
+          "col": 7,
+          "line": 284
+        }
+      },
+      "message": "First Name and Last Name sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:a224c03e9345b6cf6d9b18452da9bc21eea8902ee56f5a25129bc060c3b62115",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 111,
+          "line": 184
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t3-shared-email-smoke.ts",
+        "start": {
+          "col": 3,
+          "line": 184
+        }
+      },
+      "message": "Email sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:d8ce0dc3979d63f5bbb3bf8b7d05da65580b3e021c1f4025ad58974c61283591",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 74,
+          "line": 187
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t3-shared-email-smoke.ts",
+        "start": {
+          "col": 3,
+          "line": 187
+        }
+      },
+      "message": "Email sent to Standard Error",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:17d753a73846b14ab006ac7d68cbdd16ddf04310b3cf266193777cb81159895f",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 109,
+          "line": 117
+        },
+        "path": "scripts/oneoffs/worker-payment-fixture.ts",
+        "start": {
+          "col": 3,
+          "line": 117
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:19af02b634ec563349a74efe694308e848dc053606e365a9d74da97fe50a2457",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 105
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 101
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:21a000615f061232765c83dfa9d521b104574c0df9c46b9fbbaf56630e41bc26",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 99
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 93
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:359f736d28131aa807cb5c86dfc7216af91e61f45869e9d743ec1be9ecb9acdf",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 56,
+          "line": 276
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/s1-migration/bootstrap-target.ts",
+        "start": {
+          "col": 9,
+          "line": 276
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:3d99af2496eff6ec04d8269828cec24f196611e6925078ae3fa7c2b89bed36df",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 144
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 138
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:5e5ac49e34227480974e12e53ed62aeed7cefad86ef5ea643db48c4ba5606744",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 121
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 117
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:609ec3df77ed7c5a3837e7bdd7559a9e927a9ca965a33eaa74bf64adaa0690d6",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 84,
+          "line": 58
+        },
+        "path": "components/edls/scripts/oneoffs/verify-edls-view-policy.ts",
+        "start": {
+          "col": 3,
+          "line": 58
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:6addab4dc792b38a7f6621b059c02b9b51c796c4f899fd210b57b60c9cd37101",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 70,
+          "line": 54
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 54
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:6cdab4563ff825c931ec80739dc7ec8eceb5f414d93ae92123d70a6104da893e",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 82,
+          "line": 144
+        },
+        "path": "scripts/oneoffs/populate-martian-workers.ts",
+        "start": {
+          "col": 7,
+          "line": 144
+        }
+      },
+      "message": "First Name and Last Name sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:6d0b2c5cb49db156634a2d5658fb8596da76d5c449ea3cff0e84ce753f5771a9",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 91,
+          "line": 195
+        },
+        "path": "scripts/oneoffs/populate-martian-workers.ts",
+        "start": {
+          "col": 9,
+          "line": 195
+        }
+      },
+      "message": "Address sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:6f23fa107ca08214aa44474cb96d0b050cc9f7083dba8997166bd086930c7d33",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 69
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 64
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:7cb3f8c9c87b7bc0fa001ac1b8e865c0f81ded316ac795de3f51d24dc08dc42d",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 157
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 151
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:7efedfe3e50329d75dbfd937cc6cebec76f752a677ff2329b936a34292fadf62",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 167
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 163
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:83cdf0c5564fd7203b8ad63e242a2b910a3577ffbff0d0feba2b3c504c82ee76",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 78,
+          "line": 56
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 56
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:85272abe00934d9c07aa3a27a85947642dba05b2f92536b19f1a46f5315c08ef",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 132
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 128
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:917ff96e3c9681c2ebcc3195787db287bd28706ec35765ed8bd5a5e926bceba4",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 54,
+          "line": 288
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/s1-migration/bootstrap-target.ts",
+        "start": {
+          "col": 11,
+          "line": 288
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:98707f88abc7c171280bae7f697c7f1c33f4be6885aab9847b84f92ea1bdc031",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 127
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 122
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:a0af09bbb0c94cd0ff95b86a88d37aba5c508a85c7a00ea1c1fce408850a97c0",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 106,
+          "line": 63
+        },
+        "path": "components/sitespecific.t631.interviews/scripts/legacy-oneoffs/verify-t631-offer-endpoint.ts",
+        "start": {
+          "col": 3,
+          "line": 63
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:af8eff6c0d4152e559382dc37caee5db99ff176f67e7960ddf243cb42653ce6c",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 88,
+          "line": 86
+        },
+        "path": "scripts/oneoffs/populate-martian-employers.ts",
+        "start": {
+          "col": 9,
+          "line": 86
+        }
+      },
+      "message": "First Name and Last Name sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:b5d12e7b2a860a6f9380335b44e7f4d0a681613efcdfc71c7b16f88713421c4f",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 78,
+          "line": 52
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 52
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:be9585d9420189a7efbbee43f4d7df5a793bcaaa99348b01433076d6c8ada189",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 79,
+          "line": 286
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/s1-migration/bootstrap-target.ts",
+        "start": {
+          "col": 11,
+          "line": 286
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:d28249b14309a2440a15e3af591aa9e6d23beecc025e6d4f11f8019c00faf81b",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 160,
+          "line": 1082
+        },
+        "path": "components/sitespecific.bao.s1migration/scripts/s1-migration/dev/smoke-money-sync.ts",
+        "start": {
+          "col": 5,
+          "line": 1082
+        }
+      },
+      "message": "Employment History sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:d8a4847c489b9f2443d1644f7cb37ecb97d6e1c85f2a6385da665a7a4c8e3fc6",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 6,
+          "line": 91
+        },
+        "path": "components/trust.benefits/scripts/oneoffs/smoke-test-ageout.ts",
+        "start": {
+          "col": 5,
+          "line": 85
+        }
+      },
+      "message": "Date of Birth sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:dfe5ce6a65e3cab688018d01669aa7169a0df558ad5c14e68f250eee2eb96b4b",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 61,
+          "line": 116
+        },
+        "path": "scripts/oneoffs/verify-entity-relation-tokens.ts",
+        "start": {
+          "col": 5,
+          "line": 116
+        }
+      },
+      "message": "Employment History sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:e4d6c5d7b6ae3d18133f67c55601eff97c326a45dee9bd76cdf943d353dccd2c",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 74,
+          "line": 57
+        },
+        "path": "components/edls/scripts/oneoffs/verify-edls-view-policy.ts",
+        "start": {
+          "col": 3,
+          "line": 57
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:ecccda893b70f21a7e26cf9cf2c52cd5c71c06ee8a44b835eab1559ca9afff97",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 50,
+          "line": 121
+        },
+        "path": "components/worker.steward/scripts/import-stewards.ts",
+        "start": {
+          "col": 3,
+          "line": 121
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:f921887a479fce4262f0dd8926c59ed8c467e864d4cba284b39695b0b9fe8887",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 62,
+          "line": 124
+        },
+        "path": "components/worker.steward/scripts/import-stewards.ts",
+        "start": {
+          "col": 3,
+          "line": 124
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:fc02dbe489a501871ffe934248ad52e3254de7707bfdd24f83d092e596a28558",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 62,
+          "line": 60
+        },
+        "path": "scripts/oneoffs/verify-file-browser-routes.ts",
+        "start": {
+          "col": 3,
+          "line": 60
+        }
+      },
+      "message": "Email sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    },
+    {
+      "hash": "v1:fe360b94f22fdccda4a75a676756b790d2524879d817ecd95343617d4431f723",
+      "severity": "LOW",
+      "location": {
+        "end": {
+          "col": 108,
+          "line": 209
+        },
+        "path": "scripts/oneoffs/populate-martian-workers.ts",
+        "start": {
+          "col": 11,
+          "line": 209
+        }
+      },
+      "message": "Address sent to Standard Output",
+      "classification": "operator-script-or-synthetic-fixture; not-a-runtime-endpoint"
+    }
+  ],
+  "limitations": "Script rows are not universally harmless: some operator tools process real data. Only the critical synthetic seed and runtime IP logging were manually traced in depth; remaining script rows are retained leads."
+}

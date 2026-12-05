@@ -1,0 +1,1169 @@
+{
+  "sourceRevision": "1fee327877ec22238945f018540f6d4ac02eb7b6",
+  "trackedFiles": 5266,
+  "rootCounts": {
+    ".agents": 384,
+    ".canvas": 1,
+    ".gitignore": 1,
+    ".node-version": 1,
+    ".replit": 1,
+    ".replitignore": 1,
+    "artifacts": 1,
+    "client": 693,
+    "components.json": 1,
+    "components": 2272,
+    "design_guidelines.md": 1,
+    "docker": 13,
+    "docs": 79,
+    "drizzle.config.ts": 1,
+    "generated-icon.png": 1,
+    "package-lock.json": 1,
+    "package.json": 1,
+    "pnpm-lock.yaml": 1,
+    "postcss.config.js": 1,
+    "replit.md": 1,
+    "scratch": 185,
+    "scripts": 291,
+    "server": 813,
+    "shared": 152,
+    "tailwind.config.ts": 1,
+    "tests": 360,
+    "threat_model.md": 1,
+    "tsconfig.client.json": 1,
+    "tsconfig.json": 1,
+    "tsconfig.scripts.json": 1,
+    "tsconfig.server.json": 1,
+    "vite.config.ts": 1,
+    "vitest.config.ts": 1,
+    "vitest.wizard-isolated.config.ts": 1
+  },
+  "productionSourceFiles": 2971,
+  "components": [
+    {
+      "path": "components/bookmark/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/bookmarks.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "server": [
+          "server/plugins/dashboard/plugins/bookmarks.ts",
+          "server/plugins/system/flood/plugins/bookmark.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/1100_seed_bookmark_provenance.ts",
+          "scripts/migrate/core/1101_drop_bookmarks_created_at.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/bookmark/001_create_bookmarks.ts"
+        ],
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/contract.chat.foray/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/wc-vendors/plugins/contract-chat-foray.ts"
+        ],
+        "maintenanceGuards": {
+          "server/plugins/wc-vendors/plugins/contract-chat-foray.ts": {
+            "handlerContainers": [
+              "operations"
+            ],
+            "handlerProperty": "run",
+            "vendorIdentifiers": [
+              "fetch"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "components/contract.chat/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "client": "client/src/contributions.tsx",
+        "startup": "server/startup.ts",
+        "shared": [
+          "shared/types.ts"
+        ],
+        "server": [
+          "server/plugins/wc-vendors/plugins/contract-chat-dummy.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/debug/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/dispatch.asi/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/dispatch/asi-schema.ts"
+        ],
+        "shared": [
+          "shared/access-policies/worker/dispatch/asi.ts"
+        ],
+        "server": [
+          "server/plugins/system/denorm/plugins/dispatch/asi-sign-in.ts"
+        ],
+        "startup": "server/startup.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/dispatch.ban/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/dispatch/eligibility/plugins/ban.ts",
+          "server/plugins/dispatch/eligibility/plugins/ban-facility.ts",
+          "server/plugins/dispatch/eligibility/plugins/ban-jobtype.ts",
+          "server/plugins/system/denorm/plugins/dispatch/ban.ts",
+          "server/plugins/system/denorm/plugins/dispatch/banFacility.ts",
+          "server/plugins/system/denorm/plugins/dispatch/banJobType.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/dispatch.bullpen/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/dispatch/bullpen-schema.ts"
+        ],
+        "server": [
+          "server/options.ts",
+          "server/plugins/system/denorm/plugins/dispatch/jobEvent.ts"
+        ],
+        "storage": "server/storage.ts",
+        "client": "client/src/contributions.tsx",
+        "migrations": [
+          "scripts/migrate/components/dispatch.bullpen/001_create_dispatch_job_event.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/dispatch.department/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/dispatch/department-schema.ts"
+        ],
+        "server": [
+          "server/options.ts",
+          "server/plugins/dispatch/eligibility/plugins/department.ts",
+          "server/plugins/system/denorm/plugins/dispatch/department.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "migrations": [
+          "scripts/migrate/components/dispatch.department/001_create_department_tables.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/dispatch.dnc/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/dispatch/dnc-schema.ts"
+        ],
+        "shared": [
+          "shared/access-policies/worker/dispatch/dnc/view.ts",
+          "shared/access-policies/worker/dispatch/dnc/edit.ts"
+        ],
+        "server": [
+          "server/plugins/dispatch/eligibility/plugins/dnc.ts",
+          "server/plugins/system/denorm/plugins/dispatch/dnc.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/dispatch.eba/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/dispatch/eba-schema.ts"
+        ],
+        "server": [
+          "server/plugins/dispatch/eligibility/plugins/eba.ts",
+          "server/plugins/system/denorm/plugins/dispatch/eba.ts",
+          "server/plugins/system/data-retention/plugins/expiredEba.ts",
+          "server/plugins/worker-bans/plugins/eba.ts"
+        ],
+        "startup": "server/startup.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/dispatch.fore/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/dispatch/fore-schema.ts"
+        ],
+        "server": [
+          "server/tokens.ts",
+          "server/plugins/event-notifier/plugins/dispatch-fore-notifier.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "migrations": [
+          "scripts/migrate/components/dispatch.fore/001_create_dispatch_job_fore.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/dispatch.hfe/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/dispatch/hfe-schema.ts"
+        ],
+        "server": [
+          "server/plugins/dispatch/eligibility/plugins/hfe.ts",
+          "server/plugins/system/denorm/plugins/dispatch/hfe.ts",
+          "server/plugins/system/data-retention/plugins/expiredHfe.ts"
+        ],
+        "startup": "server/startup.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/dispatch.singleshift/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/dispatch/eligibility/plugins/singleshift.ts",
+          "server/plugins/system/denorm/plugins/dispatch/singleshift.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/edls/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "schema": [
+          "shared/schema/edls/schema.ts"
+        ],
+        "shared": [
+          "shared/schema/edls/schema.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "server": [
+          "server/events.ts",
+          "server/options.ts",
+          "server/plugins/dashboard/plugins/edls-summary.ts",
+          "server/plugins/event-notifier/plugins/edls-sheet-status-notifier.ts",
+          "server/plugins/menu/plugins/edls.ts",
+          "server/plugins/quicksearch/plugins/edls-sheet.ts",
+          "server/plugins/system/data-retention/plugins/edlsSheetSnapshots.ts",
+          "server/plugins/system/flood/plugins/edls-schedule-answer.ts",
+          "server/plugins/tokens/plugins/edls.ts",
+          "server/plugins/tokens/plugins/edls-worker.ts",
+          "server/plugins/wizards/plugins/report-edls-scheduled-too-soon.ts",
+          "server/plugins/wizards/plugins/report-edls-soop.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/005_add_edls_sheet_job_group.ts",
+          "scripts/migrate/core/1007_add_edls_sheet_facility_fk.ts",
+          "scripts/migrate/core/1046_add_edls_sheet_job_group_fk.ts",
+          "scripts/migrate/core/1091_seed_edls_sheet_provenance.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/edls/001_add_show_status.ts",
+          "scripts/migrate/components/edls/002_add_sheet_notes_and_change_tracking.ts",
+          "scripts/migrate/components/edls/003_add_assignment_comm_id.ts",
+          "scripts/migrate/components/edls/004_add_assignment_accepted.ts",
+          "scripts/migrate/components/edls/005_add_sheet_notifications_enabled.ts",
+          "scripts/migrate/components/edls/006_drop_sheet_created_by.ts",
+          "scripts/migrate/components/edls/007_index_assignments_by_worker_date.ts",
+          "scripts/migrate/components/edls/008_retain_assignments_on_crew_delete.ts",
+          "scripts/migrate/components/edls/009_index_daily_assignment_scope.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/employer.login/component.json",
+      "manifest": {
+        "definition": "shared/component.ts"
+      }
+    },
+    {
+      "path": "components/grievance.contract/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/grievance/contract-schema.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/grievance.contract/001_create_grievance_contract_sections.ts",
+          "scripts/migrate/components/grievance.contract/002_create_grievance_contracts.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/grievance.settlement/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/grievance/settlement-schema.ts"
+        ],
+        "server": [
+          "server/events.ts",
+          "server/options.ts",
+          "server/template-token-migrations.ts",
+          "server/plugins/tokens/plugins/grievance-settlement.ts",
+          "server/plugins/event-notifier/plugins/grievance-settlement-notifier.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/grievance.settlement/001_create_grievance_settlement.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/grievance/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/grievance/schema.ts"
+        ],
+        "server": [
+          "server/events.ts",
+          "server/options.ts",
+          "server/template-token-migrations.ts",
+          "server/plugins/tokens/plugins/grievance.ts",
+          "server/plugins/event-notifier/plugins/grievance-assignment-notifier.ts",
+          "server/plugins/event-notifier/plugins/grievance-status-notifier.ts",
+          "server/plugins/event-notifier/plugins/grievance-deadline-notifier.ts",
+          "server/plugins/quicksearch/plugins/grievance.ts",
+          "server/plugins/system/denorm/plugins/grievanceName.ts",
+          "server/plugins/system/denorm/plugins/grievanceTimeline.ts",
+          "server/plugins/system/denorm/plugins/grievanceDeadlineReminder.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/grievance/001_create_options_grievance_status.ts",
+          "scripts/migrate/components/grievance/002_create_options_grievance_category.ts",
+          "scripts/migrate/components/grievance/003_create_grievances.ts",
+          "scripts/migrate/components/grievance/004_add_cardinality_to_grievances.ts",
+          "scripts/migrate/components/grievance/005_add_primary_to_grievance_workers.ts",
+          "scripts/migrate/components/grievance/006_add_class_description_to_grievances.ts",
+          "scripts/migrate/components/grievance/007_add_sirius_id_and_open_to_options_grievance_status.ts",
+          "scripts/migrate/components/grievance/008_add_sequence_to_options_grievance_status.ts",
+          "scripts/migrate/components/grievance/009_create_options_grievance_steps.ts",
+          "scripts/migrate/components/grievance/010_create_grievance_steps.ts",
+          "scripts/migrate/components/grievance/011_create_grievance_timeline_templates.ts",
+          "scripts/migrate/components/grievance/012_add_sequence_to_grievance_timeline_template_steps.ts",
+          "scripts/migrate/components/grievance/013_add_timeline_template_id_to_grievances.ts",
+          "scripts/migrate/components/grievance/014_create_options_grievance_complaints.ts",
+          "scripts/migrate/components/grievance/015_create_options_grievance_remedies.ts",
+          "scripts/migrate/components/grievance/016_create_grievance_complaints.ts",
+          "scripts/migrate/components/grievance/017_create_grievance_remedies.ts",
+          "scripts/migrate/components/grievance/018_drop_complaint_remedy_from_grievances.ts",
+          "scripts/migrate/components/grievance/019_create_options_grievance_roles.ts",
+          "scripts/migrate/components/grievance/020_create_grievance_users.ts",
+          "scripts/migrate/components/grievance/021_add_sirius_id_to_grievances.ts",
+          "scripts/migrate/components/grievance/022_create_grievance_name_denorm.ts",
+          "scripts/migrate/components/grievance/023_grievance_sirius_id_unique_constraint.ts",
+          "scripts/migrate/components/grievance/024_add_bargaining_unit_id_to_grievances.ts",
+          "scripts/migrate/components/grievance/025_make_grievance_sirius_id_not_null.ts",
+          "scripts/migrate/components/grievance/026_add_employer_contact_id_to_grievances.ts",
+          "scripts/migrate/components/grievance/027_create_grievance_status_history_drop_status_id.ts",
+          "scripts/migrate/components/grievance/028_replace_grievance_steps_with_denorm.ts",
+          "scripts/migrate/components/grievance/031_drop_retired_grievance_denial_reasons.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/internationalization.weglot/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/client-injection/plugins/weglot-sdk.ts",
+          "server/plugins/client-injection/plugins/weglot-init.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/internationalization/component.json",
+      "manifest": {
+        "definition": "shared/component.ts"
+      }
+    },
+    {
+      "path": "components/sitespecific.bao.s1migration/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "server": [
+          "server/plugins/system/oneoff/plugins/s1-migration/index.ts"
+        ],
+        "client": "client/src/contributions.tsx",
+        "startup": "server/startup.ts"
+      }
+    },
+    {
+      "path": "components/sitespecific.bao/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "shared": [
+          "shared/access-policies/worker/cobra.ts",
+          "shared/access-policies/worker/dp.ts",
+          "shared/access-policies/worker/dc.ts"
+        ],
+        "contributions": "shared/contributions.ts",
+        "server": [
+          "server/environment.ts",
+          "server/options.ts",
+          "server/events.ts",
+          "server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser.ts",
+          "server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet.ts",
+          "server/plugins/wizards/plugins/bao-monthly-hours.ts",
+          "server/plugins/wizards/plugins/bao-exemptions.ts",
+          "server/plugins/wizards/plugins/bao-care-incentives.ts",
+          "server/plugins/wizards/plugins/bao-cobra-enrollment.ts",
+          "server/plugins/wizards/plugins/open-enrollment-enrollment.ts",
+          "server/plugins/wizards/plugins/report-bao-dc-net-grants.ts",
+          "server/plugins/wizards/plugins/report-bao-dc-upload-review.ts",
+          "server/plugins/dashboard/plugins/bao-dc-summary.ts",
+          "server/plugins/dashboard/plugins/bao-dp-summary.ts",
+          "server/plugins/dashboard/plugins/bao-worker-coverage.ts",
+          "server/plugins/event-notifier/plugins/bao-case-status-notifier.ts",
+          "server/plugins/event-notifier/plugins/bao-case-member-notice.ts",
+          "server/plugins/event-notifier/plugins/bao-dc-return-to-draft.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-cobra.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-dp.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-ee-contribution.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-echp.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-premium.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-hourly.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-er-report-to-ee-allocation.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-care-incentive.ts",
+          "server/plugins/system/cron/plugins/baoCobraBilling.ts",
+          "server/plugins/system/cron/plugins/baoDpBilling.ts",
+          "server/plugins/system/cron/plugins/baoCobraStatusScan.ts",
+          "server/plugins/system/cron/plugins/baoMemberStatusScan.ts",
+          "server/plugins/system/cron/plugins/baoCobraCaseReconcile.ts",
+          "server/plugins/system/cron/plugins/baoDcReleaseQueued.ts",
+          "server/plugins/system/cron/plugins/baoCaseDeadlineLapse.ts",
+          "server/plugins/tokens/plugins/sitespecific-bao-case.ts",
+          "server/plugins/tokens/plugins/sitespecific-bao-appeal.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-start-delta.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-start-healthnet.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-start-kaiser.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-buildup.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-cobra.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-dp.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-threshold.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-ee-contributions.ts"
+        ],
+        "schema": [
+          "shared/schema/sitespecific/bao/schema.ts",
+          "shared/schema/sitespecific/bao/cobra.ts",
+          "shared/schema/sitespecific/bao/cobra-lifecycle.ts",
+          "shared/schema/sitespecific/bao/cobra-triggers.ts"
+        ],
+        "client": "client/src/contributions.tsx",
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "coreMigrations": [
+          "scripts/migrate/core/1228_bridge_bao_lineage.ts",
+          "scripts/migrate/core/1230_note_delete_policy.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.bao/001_create_immediate_eligibility.ts",
+          "scripts/migrate/components/sitespecific.bao/002_create_employer_rates.ts",
+          "scripts/migrate/components/sitespecific.bao/003_create_rate_sources.ts",
+          "scripts/migrate/components/sitespecific.bao/004_create_distance_cache.ts",
+          "scripts/migrate/components/sitespecific.bao/005_create_cobra.ts",
+          "scripts/migrate/components/sitespecific.bao/006_create_dp_rates.ts",
+          "scripts/migrate/components/sitespecific.bao/007_create_premium_tables.ts",
+          "scripts/migrate/components/sitespecific.bao/008_create_withholding_allocations.ts",
+          "scripts/migrate/components/sitespecific.bao/009_create_notes_tags.ts",
+          "scripts/migrate/components/sitespecific.bao/010_create_case_management.ts",
+          "scripts/migrate/components/sitespecific.bao/011_create_disability_credit.ts",
+          "scripts/migrate/components/sitespecific.bao/012_dc_case_workflow.ts",
+          "scripts/migrate/components/sitespecific.bao/013_dc_grant_events.ts",
+          "scripts/migrate/components/sitespecific.bao/014_dc_extensions_and_notes_retirement.ts",
+          "scripts/migrate/components/sitespecific.bao/015_case_types_and_workflow_rules.ts",
+          "scripts/migrate/components/sitespecific.bao/016_benefit_appeal_tables.ts",
+          "scripts/migrate/components/sitespecific.bao/017_create_case_comms.ts",
+          "scripts/migrate/components/sitespecific.bao/018_create_case_documents.ts",
+          "scripts/migrate/components/sitespecific.bao/019_case_status_lapse.ts",
+          "scripts/migrate/components/sitespecific.bao/1146_case_comm_notice_deadline.ts",
+          "scripts/migrate/components/sitespecific.bao/1147_create_ee_contribution_rates.ts",
+          "scripts/migrate/components/sitespecific.bao/1148_open_enrollment_windows.ts",
+          "scripts/migrate/components/sitespecific.bao/1149_note_delete_policy.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/sitespecific.freeman.authorization/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "server": [
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-authorization.ts"
+        ],
+        "startup": "server/startup.ts",
+        "maintenanceGuards": {
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-authorization.ts": {
+            "handlerContainers": [
+              "operations"
+            ],
+            "handlerProperty": "run",
+            "vendorIdentifiers": [
+              "fetch"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "components/sitespecific.freeman.edls_migrate/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "server": [
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-edls-migrate.ts"
+        ],
+        "schema": [
+          "shared/schema/sitespecific/freeman/edls-migrate-schema.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.freeman.edls_migrate/001_create_staging.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "maintenanceGuards": {
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-edls-migrate.ts": {
+            "handlerContainers": [
+              "operations",
+              "remoteOperations"
+            ],
+            "handlerProperty": "run",
+            "vendorIdentifiers": [
+              "fetch"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "components/sitespecific.freeman/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "coreMigrations": [
+          "scripts/migrate/core/1024_drop_freeman_crewleads.ts"
+        ],
+        "shared": [
+          "shared/freemanCrewleadsTransfer.ts"
+        ],
+        "server": [
+          "server/plugins/web-service/edls-sheet-export.ts"
+        ],
+        "schema": [
+          "shared/schema/sitespecific/freeman/schema.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.freeman/001_create_crewleads.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts"
+      }
+    },
+    {
+      "path": "components/sitespecific.gbhet.legal/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/events.ts",
+          "server/dashboard.ts",
+          "server/plugins/wizards/plugins/gbhet-legal-workers.ts",
+          "server/plugins/wizards/plugins/report-gbhet-legal-compliance.ts",
+          "server/plugins/event-notifier/plugins/gbhet-legal-upload-completion.ts",
+          "server/plugins/ledger/charge/plugins/gbhetLegalBenefit.ts",
+          "server/plugins/ledger/charge/plugins/gbhetLegalHourly.ts",
+          "server/plugins/trust/eligibility/plugins/gbhetLegal.ts",
+          "server/plugins/tokens/plugins/legal-upload.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/1133_complete_processed_gbhet_legal_wizards.ts"
+        ],
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx",
+        "developerChecks": "developer-checks.json"
+      }
+    },
+    {
+      "path": "components/sitespecific.gbhet.pension/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/sitespecific/gbhet-pension/schema.ts"
+        ],
+        "server": [
+          "server/plugins/system/cron/plugins/gbhetPensionSharesReconcile.ts",
+          "server/plugins/system/cron/plugins/gbhetPensionSlaReconcile.ts",
+          "server/plugins/ledger/charge/plugins/gbhetPensionSlaHourly.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts"
+      }
+    },
+    {
+      "path": "components/sitespecific.gbhet.shifts/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/sitespecific/gbhet-shifts/schema.ts",
+          "shared/schema/work-location-mappings.ts"
+        ],
+        "server": [
+          "server/plugins/wizards/plugins/gbhe-local26-hourly.ts",
+          "server/plugins/ledger/charge/plugins/gbheLocal26DuesAllocation.ts",
+          "server/plugins/ledger/charge/plugins/gbheHourlyCharge.ts"
+        ],
+        "storage": "server/storage.ts",
+        "client": "client/src/contributions.tsx",
+        "coreMigrations": [
+          "scripts/migrate/core/1131_create_wizard_work_location_mappings.ts"
+        ],
+        "developerChecks": "developer-checks.json"
+      }
+    },
+    {
+      "path": "components/sitespecific.gbhet/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/storage/legacy-charge-upgrade.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/sitespecific.hta/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx",
+        "server": [
+          "server/plugins/wizards/plugins/sitespecific-hta-union-import.ts",
+          "server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts",
+          "server/plugins/dispatch/eligibility/plugins/hta-home-employer.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/sitespecific.t631.client/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/wc-vendors/plugins/sitespecific-t631.ts",
+          "server/plugins/system/status/plugins/sitespecific-t631-client.ts",
+          "server/plugins/system/flood/plugins/t631-arrival.ts",
+          "server/plugins/system/cron/plugins/t631DispatchJobGroupFetch.ts",
+          "server/plugins/system/cron/plugins/t631FacilityFetch.ts",
+          "server/plugins/system/cron/plugins/t631TosFetch.ts",
+          "server/plugins/system/cron/plugins/t631WorkerFetch.ts"
+        ],
+        "startup": "server/startup.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "earlyDocument": [
+          "client/early-document.js"
+        ],
+        "initializers": [
+          "client/src/initialize.ts"
+        ],
+        "documentPolicies": [
+          {
+            "path": "/sitespecific/t631/arrive",
+            "referrerPolicy": "no-referrer",
+            "cacheControl": "private, no-store"
+          }
+        ],
+        "maintenanceGuards": {
+          "server/plugins/wc-vendors/plugins/sitespecific-t631.ts": {
+            "handlerContainers": [
+              "operations",
+              "t631RemoteOperations"
+            ],
+            "handlerProperty": "run",
+            "vendorIdentifiers": [
+              "fetch"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "components/sitespecific.t631.interviews/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/sitespecific/t631/interviews-schema.ts"
+        ],
+        "shared": [
+          "shared/access-policies/sitespecific/t631/job-interviews.ts"
+        ],
+        "server": [
+          "server/events.ts",
+          "server/plugins/tokens/plugins/sitespecific-t631-interview.ts",
+          "server/plugins/dispatch/eligibility/plugins/sitespecific-t631-interview.ts",
+          "server/plugins/event-notifier/plugins/sitespecific-t631-interview.ts",
+          "server/plugins/system/denorm/plugins/dispatch/sitespecific-t631-interview.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.t631.interviews/001_create_job_interviews.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/sitespecific.t631/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/menu/plugins/t631.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/system.session_history/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/system/session-history-schema.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/system.session_history/001_create_session_history.ts",
+          "scripts/migrate/components/system.session_history/002_add_device_id.ts",
+          "scripts/migrate/components/system.session_history/003_require_user_id.ts"
+        ],
+        "server": [
+          "server/plugins/event-notifier/plugins/new-ip-sign-in.ts",
+          "server/plugins/system/data-retention/plugins/sessionHistory.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    },
+    {
+      "path": "components/system.sftp.client/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/system/sftp-client-schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "maintenanceGuards": {
+          "server/services/file-transfer-client.ts": {
+            "standaloneExemptions": {
+              "withSftpClient": "Intentional SFTP infrastructure, not a wc-vendor operation.",
+              "withFtpClient": "Intentional FTP infrastructure, not a wc-vendor operation.",
+              "testConnect": "Explicit file-transfer connection test.",
+              "testList": "Explicit file-transfer listing operation.",
+              "testCd": "Explicit file-transfer directory operation.",
+              "testUpload": "Explicit file-transfer upload operation.",
+              "streamDownload": "Explicit file-transfer download operation.",
+              "testConnectTransport": "Callback used only by the explicit SFTP connection test.",
+              "testListTransport": "Callback used only by the explicit SFTP listing test.",
+              "testCdTransport": "Callback used only by the explicit SFTP directory test.",
+              "testUploadTransport": "Callback used only by the explicit SFTP upload test."
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "components/trust.benefits.eligibility.exemptions/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "shared": [
+          "shared/trust-exemption-source.ts",
+          "shared/trust-exemption-grant.ts"
+        ],
+        "schema": [
+          "shared/schema/trust/eligibility-exemptions-schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "migrations": [
+          "scripts/migrate/components/trust.benefits.eligibility.exemptions/001_create_exemptions.ts",
+          "scripts/migrate/components/trust.benefits.eligibility.exemptions/002_require_benefit_and_plugins.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/trust.benefits.scan/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/trust/scan-schema.ts"
+        ],
+        "shared": [
+          "shared/wmb-scan-outcomes.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "server": [
+          "server/plugins/system/denorm/plugins/trustWmbTerminate.ts",
+          "server/plugins/dashboard/plugins/wmb-scan-status.ts",
+          "server/plugins/event-notifier/plugins/trust-wmb-scan.ts",
+          "server/plugins/system/cron/plugins/processWmbBatch.ts",
+          "server/plugins/system/cron/plugins/scheduledBenefitScan.ts",
+          "server/plugins/system/flood/plugins/wmb-immediate-scan.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/1149_wmb_scan_scope.ts",
+          "scripts/migrate/core/1198_index_wmb_worker_queue.ts",
+          "scripts/migrate/core/1205_index_wmb_dependent_results.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/trust.benefits/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "shared": [
+          "shared/comms-compliance.ts",
+          "shared/worker-benefit-role-filters.ts",
+          "shared/coverage-span.ts",
+          "shared/employer-counts.ts",
+          "shared/coverage-source-classification.ts",
+          "shared/monthly-coverage-decision.ts"
+        ],
+        "server": [
+          "server/options.ts",
+          "server/plugins/trust/eligibility/index.ts",
+          "server/plugins/system/denorm/plugins/trustWmbStart.ts",
+          "server/plugins/system/denorm/plugins/trustWmbRestart.ts",
+          "server/plugins/system/denorm/plugins/workerBenefitRoleHistory.ts",
+          "server/plugins/system/denorm/plugins/workerBenefitCoverageSpans.ts",
+          "server/plugins/dashboard/plugins/benefit-summary.ts",
+          "server/plugins/wizards/plugins/benefit-election-enrollment.ts",
+          "server/plugins/wizards/plugins/life-event-enrollment.ts",
+          "server/plugins/wizards/plugins/report-elections-only-one-violations.ts"
+        ],
+        "schema": [
+          "shared/schema/trust/benefits-schema.ts",
+          "shared/schema/trust/benefit-eligibility-schema.ts",
+          "shared/schema/trust/coverage-readiness-schema.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/1008_add_trust_benefit_sirius_id.ts",
+          "scripts/migrate/core/1009_add_benefit_type_sirius_id.ts",
+          "scripts/migrate/core/1137_add_trust_wmb_source_relation.ts",
+          "scripts/migrate/core/1146_add_trust_benefit_color.ts",
+          "scripts/migrate/core/1147_add_trust_benefit_color.ts",
+          "scripts/migrate/core/1148_add_trust_benefit_show_on_worker_list.ts",
+          "scripts/migrate/core/1152_add_trust_benefit_provider.ts",
+          "scripts/migrate/core/1190_add_worker_benefit_role_history_wmb_indexes.ts",
+          "scripts/migrate/core/1207_normalize_trust_benefit_colors.ts",
+          "scripts/migrate/core/1224_edi_readiness_index.ts",
+          "scripts/migrate/core/1227_coverage_readiness_work.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/trust.benefits/001_backfill_trust_eligibility_configs.ts",
+          "scripts/migrate/components/trust.benefits/002_create_trust_wmb_events.ts",
+          "scripts/migrate/components/trust.benefits/003_create_worker_benefit_role_history_denorm.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/trust.elections/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/trust/elections-schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "server": [
+          "server/plugins/event-notifier/plugins/trust-election-enrollment-notifier.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/1010_add_worker_trust_elections_employer_id.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/trust.elections/001_add_enrollment_type.ts",
+          "scripts/migrate/components/trust.elections/002_create_open_enrollment_windows.ts",
+          "scripts/migrate/components/trust.elections/003_policy_id_nullable.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/trust.providers.edi/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/trust/provider-edi-schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "server": [
+          "server/plugins/wizards/plugins/trust-provider-edi.ts",
+          "server/plugins/dashboard/plugins/edi-summary.ts",
+          "server/plugins/wizards/plugins/report-trust-coverage-conflicts.ts"
+        ],
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "developerChecks": "developer-checks.json",
+        "migrations": [
+          "scripts/migrate/components/trust.providers.edi/001_drop_legacy_table.ts",
+          "scripts/migrate/components/trust.providers.edi/002_create_subsidiary_table.ts",
+          "scripts/migrate/components/trust.providers.edi/003_add_sftp_client_fk.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/trust.providers.login/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "shared": [
+          "shared/access-policies/trust/provider/manage.ts"
+        ],
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "startup": "server/startup.ts"
+      }
+    },
+    {
+      "path": "components/trust.providers/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/trust/providers-schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "shared": [
+          "shared/access-policies/trust/provider/mine.ts",
+          "shared/access-policies/trust/provider/ledger.ts"
+        ],
+        "server": [
+          "server/plugins/tokens/plugins/trust-provider.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/1074_rename_trust_provider_file_context.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/worker.aat/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/aat/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "migrations": [
+          "scripts/migrate/components/worker.aat/001_create_worker_aat.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/worker.badges/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/badges/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "migrations": [
+          "scripts/migrate/components/worker.badges/001_create_worker_badges.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/worker.certifications/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/certifications/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts"
+      }
+    },
+    {
+      "path": "components/worker.login/component.json",
+      "manifest": {
+        "definition": "shared/component.ts"
+      }
+    },
+    {
+      "path": "components/worker.ratings/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/ratings/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "migrations": [
+          "scripts/migrate/components/worker.ratings/001_add_sirius_id_to_options_worker_ratings.ts"
+        ]
+      }
+    },
+    {
+      "path": "components/worker.relations/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/relations/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "developerChecks": "developer-checks.json"
+      }
+    },
+    {
+      "path": "components/worker.skills/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/skills/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts"
+      }
+    },
+    {
+      "path": "components/worker.steward/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/steward/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts"
+      }
+    },
+    {
+      "path": "components/worker.tos/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/worker/tos/schema.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "metadata": "server/metadata.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts"
+      }
+    }
+  ],
+  "roles": [
+    "api-user",
+    "api-ws (service-client API)",
+    "static"
+  ],
+  "interpretation": "Installed/discoverable source is not evidence of deployed enablement. Manifests are code declarations, not runtime configuration."
+}
