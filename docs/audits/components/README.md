@@ -25,7 +25,7 @@ Core code ownership is explicitly approximate; see each report's method.
 ## Latest report
 
 <!-- latest -->
-[2026-12-05 — 2da6c93ef169 (run 2)](2026-12-05-2da6c93ef169-2/REPORT.md) · [HTML](2026-12-05-2da6c93ef169-2/REPORT.html)
+[2026-12-05 — 99eb90b0b915](2026-12-05-99eb90b0b915/REPORT.md) · [HTML](2026-12-05-99eb90b0b915/REPORT.html)
 <!-- /latest -->
 
 The compliance and steward cleanup runs below were captured independently.
@@ -69,3 +69,5 @@ current method and source snapshot; the historical files are not overwritten.
 - [2026-12-05 — 2da6c93ef169 (initial steward run)](2026-12-05-2da6c93ef169-steward-initial/REPORT.md) · [HTML](2026-12-05-2da6c93ef169-steward-initial/REPORT.html)
 
 - [2026-12-05 — 2da6c93ef169 (run 2)](2026-12-05-2da6c93ef169-2/REPORT.md) · [HTML](2026-12-05-2da6c93ef169-2/REPORT.html)
+
+- [2026-12-05 — 99eb90b0b915](2026-12-05-99eb90b0b915/REPORT.md) · [HTML](2026-12-05-99eb90b0b915/REPORT.html)
