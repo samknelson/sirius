@@ -6,7 +6,7 @@ export const component: ComponentDefinition = {
   enabledByDefault: false,
   category: "site-specific",
   managesSchema: true,
-  dependsOnComponents: ["dispatch"],
+  dependsOnComponents: ["dispatch", "dispatch.facility"],
   schemaManifest: {
     version: 1,
     schemaPath: "./components/sitespecific.t631.interviews/shared/schema/sitespecific/t631/interviews-schema.ts",

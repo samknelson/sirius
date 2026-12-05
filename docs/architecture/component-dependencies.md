@@ -99,33 +99,50 @@ a parent page, a route guarded by `requireComponent(parent)`) is a soft link.
 table-level inventory below (foreign keys, raw SQL, Drizzle table imports) from
 current source.
 
-## Audit (2026-11-26)
+## Declared dependencies (updated 2026-12-05)
 
 ### Hard — declared
 
 | Component | Depends on | Evidence |
 | --- | --- | --- |
 | `dispatch.facility` (core) | `dispatch`, `facility` | FKs from `dispatch_job_facility` |
-| `edls` | `dispatch.job_group`, `facility` | FKs from `edls_sheets`, migrations, queries |
+| `edls` | `dispatch.job_group`, `facility`, `event` | FKs from `edls_sheets`, migrations, queries; owner-approved Events prerequisite |
 | `dispatch.bullpen`, `dispatch.department`, `dispatch.fore` | `dispatch` | FKs into `dispatch_jobs`, migrations, queries |
 | `dispatch.asi`, `dispatch.dnc`, `dispatch.eba`, `dispatch.hfe`, `dispatch.ban`, `dispatch.singleshift` | `dispatch` | owner-confirmed functional dependencies; these features require dispatch even without an FK |
-| `trust.benefits` | `trust.providers` | benefit definitions have a real provider FK; provider tables are no longer core |
+| `trust.benefits` | `trust.providers`, `trust.elections`, `worker.relations` | provider FK and owner-approved elections/relationship prerequisites |
 | `trust.providers.login` | `trust.providers` | provider contact/account authority requires provider records, not a dotted-name parent |
-| `trust.benefits.scan` | `trust.benefits`, `trust.elections` | benefit eligibility scanning; scan policy resolution and queue discovery unconditionally consume elections |
+| `trust.benefits.scan` | `trust.benefits`, `trust.elections`, `worker.relations` | benefit eligibility scanning, election policy resolution, queue discovery and covered relationships |
 | `trust.benefits.eligibility.exemptions` | `trust.benefits` | owner-confirmed functional dependency: benefit eligibility plugin exemptions |
-| `sitespecific.bao` | `ledger`, `trust.benefits`, `trust.providers`, `trust.providers.edi`, `worker.relations`, `facility`, `trust.elections`, `trust.benefits.scan`, `trust.benefits.eligibility.exemptions` | functional prerequisites include service-area validation, enrollment, coverage, billing, premium provider FKs, automatic benefit rescans and scan history; no disabled retained-data exception |
-| `sitespecific.t631.interviews` | `dispatch` | FK into `dispatch_jobs`, queries, raw SQL |
+| `sitespecific.bao` | `ledger`, `trust.benefits`, `trust.providers`, `trust.providers.edi`, `worker.relations`, `facility`, `trust.elections`, `trust.benefits.scan`, `trust.benefits.eligibility.exemptions`, `contract`, `dispatch`, `event` | existing functional prerequisites plus owner-approved Contracts, Dispatch and Events; no disabled retained-data exception |
+| `sitespecific.btu` | `bargainingunits`, `cardcheck` | owner-approved prerequisites |
+| `sitespecific.gbhet.legal` | `sitespecific.gbhet`, `ledger`, `trust.benefits`, `dispatch` | existing prerequisites plus owner-approved Dispatch |
+| `sitespecific.gbhet.shifts` | `sitespecific.gbhet`, `ledger`, `bargainingunits`, `dispatch` | existing prerequisites plus owner-approved Bargaining Units and Dispatch |
+| `sitespecific.t631.interviews` | `dispatch`, `dispatch.facility` | dispatch job queries and owner-approved Dispatch Facilities prerequisite |
 | `grievance.contract` | `grievance`, `contract` | FKs into `grievances`, `contract_sections`; client calls `/api/grievances` |
 | `grievance.settlement` | `grievance` | FK into `grievances`; client calls `/api/grievances` |
 | `trust.providers.edi` | `system.sftp.client`, `worker.relations`, `trust.benefits`, `trust.providers` | SFTP subsidiary FK; benefit-driven membership and covered relationships; dashboard reads Trust Providers unconditionally |
 | `worker.certifications` | `worker.skills` | imports and schema link |
-| `worker.tos`, `worker.aat`, `worker.ratings` | `edls` | imports EDLS hooks/storage; `worker.tos` client calls `/api/edls/supervisor-context` |
+| `worker.tos`, `worker.aat` | `edls` | imports EDLS hooks/storage; `worker.tos` client calls `/api/edls/supervisor-context` |
+| `worker.ratings` | `edls`, `dispatch` | EDLS integration and owner-approved Dispatch prerequisite |
+| `worker.steward` | `bargainingunits` | owner-approved Bargaining Units prerequisite |
+| `trust.elections` | `worker.relations` | owner-approved relationship tracking prerequisite |
 | `sitespecific.freeman` | `edls` | queries and raw SQL on EDLS tables |
 | `sitespecific.freeman.edls_migrate` | `edls`, `sitespecific.freeman` | imports EDLS storage |
-| `sitespecific.t631.client` | `edls`, `worker.tos`, `worker.aat` | imports |
+| `sitespecific.t631.client` | `edls`, `worker.tos`, `worker.aat`, `dispatch`, `dispatch.job_group`, `facility` | imports and owner-approved direct scheduling prerequisites |
 | `contract.chat` | `contract` | contract-scoped chat |
 | `contract.chat.foray` | `contract.chat` | provider for contract chat |
 | `internationalization.weglot` | `internationalization` | provider for translation |
+
+The owner permanently excludes `sitespecific.bao.s1migration` and
+`sitespecific.freeman.edls_migrate` from dependency cleanup and review. Their
+existing declarations and raw audit evidence remain intact; the exclusion is
+not a bypass of discovery, lint or dependency enforcement.
+
+These declarations do not change saved component settings. The existing
+`/config/components` built-in help remains accurate: it instructs administrators
+to inspect the dynamic prerequisite list, enable prerequisites separately,
+and disable dependents before prerequisites. No help copy changes are needed
+because those actions, labels and readiness meanings are unchanged.
 
 Covered transitively (no new declaration): `sitespecific.freeman` and
 `sitespecific.freeman.edls_migrate` import the `dispatch_job_group` and

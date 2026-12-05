@@ -30,6 +30,15 @@ Core code ownership is explicitly approximate; see each report's method.
 
 ## Verify the generator
 
+### Permanent dependency-review exclusions
+
+The owner explicitly does not want dependency cleanup for
+`sitespecific.bao.s1migration` or `sitespecific.freeman.edls_migrate`.
+Their rows and actual declarations remain visible, and raw references remain
+in the evidence, but future reports label their outgoing dependency review
+as ignored. This does not exempt either component from discovery, lint or
+the application's existing dependency enforcement.
+
 ```sh
 node --import tsx docs/audits/components/verify-generator.mjs
 ```

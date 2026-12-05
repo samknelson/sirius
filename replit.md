@@ -218,6 +218,10 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     overwrite an earlier one. Commit the actual tables, JSON evidence and manifests;
     an asset attachment alone is not retention. This is maintained audit history,
     not disposable scratch or generated build output.
+    The owner permanently excludes `sitespecific.bao.s1migration` and
+    `sitespecific.freeman.edls_migrate` from dependency cleanup/review; keep their
+    source/declarations unchanged for cleanup, retain raw audit evidence, and do
+    not exempt them from normal discovery or application dependency checks.
 -   **Technical/privacy exceptions are explicit.** Never commit credentials,
     session cookies, signed links or private-record dumps. Keep dependencies,
     repository internals and disposable compiler/build caches out of Git; use

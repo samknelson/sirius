@@ -4,7 +4,7 @@ export const component: ComponentDefinition = {
   id: "trust.benefits.scan",
   name: "Trust Benefit Scan",
   description: "Automated scanning for worker benefit eligibility",
-  dependsOnComponents: ["trust.benefits", "trust.elections"],
+  dependsOnComponents: ["trust.benefits", "trust.elections", "worker.relations"],
   enabledByDefault: false,
   category: "trust.benefits",
   managesSchema: true,

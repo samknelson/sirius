@@ -49,9 +49,14 @@ try {
   put("components/core.empty/component.json", '{"coreRegistered":true}');
   put("components/core.stub/component.json", '{"coreRegistered":true,"schema":["shared/stub.ts"]}');
   put("components/core.stub/shared/stub.ts", "export type Stub = string;");
+  for (const id of ["sitespecific.bao.s1migration", "sitespecific.freeman.edls_migrate"]) {
+    put(`components/${id}/component.json`, '{"definition":"shared/component.ts","server":["server/feature.ts"]}');
+    put(`components/${id}/shared/component.ts`, `export const component={id:${JSON.stringify(id)}};`);
+    put(`components/${id}/server/feature.ts`, 'import {gammaFunction} from "../../gamma/server/feature";');
+  }
   const audit = componentAudit(root, files);
   const row = id => audit.rows.find(r => r.id === id);
-  assert.equal(audit.rows.length, 9);
+  assert.equal(audit.rows.length, 11);
   assert.deepEqual(audit.rows.map(r => r.id), [...audit.rows.map(r => r.id)].sort());
   assert.deepEqual(row("alpha").declared, ["delta"]);
   assert.deepEqual(row("alpha").undeclared, ["beta", "event", "gamma"]);
@@ -70,11 +75,17 @@ try {
   assert.ok(audit.edges.some(e => e.to === "epsilon" && e.scope === "test"));
   assert.ok(audit.edges.some(e => e.to === "epsilon" && e.scope === "migration"));
   assert.equal(audit.unresolvedImports.length, 0);
+  for (const id of ["sitespecific.bao.s1migration", "sitespecific.freeman.edls_migrate"]) {
+    assert.equal(row(id).dependencyReviewIgnored, true);
+    assert.deepEqual(row(id).undeclared, []);
+    assert.ok(audit.edges.some(e => e.from === id && e.to === "gamma" && !e.declared));
+  }
   console.log(JSON.stringify({
-    passed: true, assertions: 21,
+    passed: true, assertions: 27,
     covered: ["complete alphabetical registry", "three relocation states", "core-registered placeholders",
       "declared vs undeclared", "aliases/direct/type/barrel/namespace imports", "storage access",
-      "ID-only caveat", "generated/test/migration exclusion", "no neutral-barrel, this.events or debug log-level false positive"],
+      "ID-only caveat", "generated/test/migration exclusion", "owner-approved migration review exclusions retain rows and evidence",
+      "no neutral-barrel, this.events or debug log-level false positive"],
     safety: "Tiny temporary source files only; no application, database, vendor calls or installed-state changes.",
   }, null, 2));
 } finally { rmSync(root, { recursive: true, force: true }); }

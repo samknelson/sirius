@@ -6,7 +6,7 @@ export const component: ComponentDefinition = {
   description: "Management of trust benefits and eligibility",
   enabledByDefault: false,
   category: "core",
-  dependsOnComponents: ["trust.providers"],
+  dependsOnComponents: ["trust.providers", "trust.elections", "worker.relations"],
   managesSchema: true,
   schemaManifest: {
     version: 2,

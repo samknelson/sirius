@@ -2,6 +2,7 @@ import type { ComponentDefinition } from "../../../shared/components";
 
 export const component: ComponentDefinition = {
   id: "trust.elections",
+  dependsOnComponents: ["worker.relations"],
   name: "Trust Elections",
   description: "Worker elections (stub)",
   enabledByDefault: false,

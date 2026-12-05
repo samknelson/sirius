@@ -284,6 +284,7 @@ export const componentRegistry: ComponentDefinition[] = [
     name: "BTU Customization",
     description: "Custom functionality for BTU",
     enabledByDefault: false,
+    dependsOnComponents: ["bargainingunits", "cardcheck"],
     category: "site-specific",
     managesSchema: true,
     schemaManifest: {

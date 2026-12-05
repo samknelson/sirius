@@ -5,5 +5,5 @@ export const component: ComponentDefinition = {
   description: "Client connection to the Teamsters 631 site",
   enabledByDefault: false,
   category: "site-specific",
-  dependsOnComponents: ["edls", "worker.tos", "worker.aat"],
+  dependsOnComponents: ["edls", "worker.tos", "worker.aat", "dispatch", "dispatch.job_group", "facility"],
 };

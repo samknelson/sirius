@@ -4,6 +4,6 @@ export const component: ComponentDefinition = {
     name: "GBHET Legal Benefit",
     description: "Custom legal benefit functionality for GBHET",
     enabledByDefault: false,
-    dependsOnComponents: ["sitespecific.gbhet","ledger","trust.benefits"],
+    dependsOnComponents: ["sitespecific.gbhet", "ledger", "trust.benefits", "dispatch"],
     category: "sitespecific.gbhet"
   };

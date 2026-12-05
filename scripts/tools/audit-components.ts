@@ -19,6 +19,9 @@ const sorted = (items: Iterable<string>) => [...new Set(items)].sort(compare);
 const hash = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 const slash = (s: string) => s.split(sep).join("/");
 const ownTools = new Set(["scripts/tools/audit-components.ts", "scripts/tools/component-audit-ownership.ts"]);
+// Owner explicitly excludes these retired migration tools from dependency review.
+// Keep their rows, declarations and raw evidence; never weaken discovery/lint.
+const dependencyReviewIgnored = new Set(["sitespecific.bao.s1migration", "sitespecific.freeman.edls_migrate"]);
 const git = (root: string, args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }).trim();
 
 export function componentAudit(root: string, files: string[]) {
@@ -208,7 +211,8 @@ export function componentAudit(root: string, files: string[]) {
     const owned = scanned.filter(f => f.startsWith(`components/${id}/`) && scope(f) === "runtime" && !f.endsWith("component.json"));
     const inbound = edges.filter(e => e.to === id && e.coreFile && active(e));
     const outgoing = edges.filter(e => e.from === id && active(e));
-    const undeclared = sorted(outgoing.filter(e => !e.declared).map(e => e.to));
+    const ignored = dependencyReviewIgnored.has(id);
+    const undeclared = ignored ? [] : sorted(outgoing.filter(e => !e.declared).map(e => e.to));
     const mentionOnly = undeclared.filter(to => outgoing.filter(e => e.to === to).every(e => e.kind === "id-mention"));
     const toolsOnly = undeclared.filter(to => outgoing.filter(e => e.to === to).every(e => e.scope === "tool"));
     const status = !directory || (directory.coreRegistered && !owned.length) ? "Not moved"
@@ -219,8 +223,9 @@ export function componentAudit(root: string, files: string[]) {
       ...(inbound.length ? [`Core references: ${inbound.filter(e => e.scope === "runtime").length} runtime, ${inbound.filter(e => e.scope === "tool").length} tools`] : []),
       ...(mentionOnly.length ? [`ID mentions only: ${mentionOnly.join(", ")}`] : []),
       ...(toolsOnly.length ? [`Tools only: ${toolsOnly.join(", ")}`] : []),
+      ...(ignored ? ["Dependency review permanently excluded by owner; raw references retained in evidence"] : []),
     ];
-    return { id, status, declared: sorted(definitions.get(id)!), undeclared, mentionOnly, toolsOnly, notes,
+    return { id, status, declared: sorted(definitions.get(id)!), undeclared, mentionOnly, toolsOnly, dependencyReviewIgnored: ignored, notes,
       directory: directory?.directory ?? null, coreRegistered: directory?.coreRegistered ?? false,
       runtimeFilesInDirectory: owned.length, coreReferenceCount: inbound.length };
   });
@@ -251,7 +256,7 @@ export async function main() {
   const rules = `## Reading the table\n\n- **Fully moved out of core:** a component directory with runtime source, no core registration and no observed non-generated core runtime/tool references.\n- **Moved but still referenced in core:** directory source exists, but core registration or core code references remain. A reference may be a legitimate guard/compatibility link, not a removal blocker.\n- **Not moved:** no directory, or only a transitional manifest without runtime implementation.\n- **Declared:** direct top-level \`dependsOnComponents\` only. Parents/transitive dependencies are not treated as direct declarations.\n- **Undeclared dependencies / references:** observed imports (including types/barrels), storage/table use, or exact component-ID literals absent from that direct list. **?** means only ID mentions were found: a review candidate, not proof of functional dependency. Other links also require checking runtime guards before changing declarations.\n- Runtime and tool code determine the table. Generated bridges, tests and historical migrations are retained in evidence but do not determine status/dependency cells. Comments/docs/scratch are not scanned. The audit generator excludes itself. Logging-level \`debug\` literals in logger/logs modules are classified separately, not mistaken for the debug component.\n- Unmoved core ownership uses declared schema paths and an explicit longest-prefix map. Shared core files with no defensible owner stay unattributed; the evidence retains their inbound references instead of inventing component dependencies.\n- Dynamic/computed imports/IDs, storage aliases/destructuring and non-literal SQL may escape detection. See JSON evidence for unresolved imports and namespace ambiguities. A blank cell is “none detected,” not a proof of independence.\n\n`;
   const headers = ["Component", "Status", "Declared dependencies", "Undeclared dependencies / references", "Notes"];
   const cells = audit.rows.map(r => [r.id, r.status, r.declared.join(", ") || "—",
-    r.undeclared.map(id => id + (r.mentionOnly.includes(id) ? " ?" : "")).join(", ") || "—", r.notes.join("; ")]);
+    r.dependencyReviewIgnored ? "Ignored by owner" : r.undeclared.map(id => id + (r.mentionOnly.includes(id) ? " ?" : "")).join(", ") || "—", r.notes.join("; ")]);
   const markdown = intro + rules + `## Components\n\n| ${headers.join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n` +
     cells.map(row => `| ${row.map(v => v.replaceAll("|", "\\|").replaceAll("\n", " ")).join(" | ")} |`).join("\n") +
     `\n\n## Coverage limits\n\nUnresolved code imports: ${audit.unresolvedImports.length} (${audit.unresolvedImports.filter(i => i.file.startsWith("components/") && !i.file.includes("/scripts/") && !i.file.includes("/tests/")).length} in component runtime source). Asset imports classified separately: ${audit.assetImports.length}. Ambiguous storage namespaces omitted: ${audit.namespaceConflicts.length}. All locations are retained in evidence; unresolved paths are not silently treated as independent.\n` +
