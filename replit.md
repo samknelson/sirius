@@ -373,6 +373,30 @@ landing on a deployment branch is what causes the recurring merge conflicts.
 
 ## Gotchas
 
+### Preserve apparently unused code before deletion
+
+When retiring code because it appears unused, **comment it out rather than
+delete it**. First review actual callers, contracts, aliases and dynamic/external
+entry points; an audit's no-caller result alone is not proof. Leave uncertain or
+actively used candidates unchanged.
+
+Preserve each confirmed candidate's full implementation in place as line
+comments, headed by this standard comment:
+
+```ts
+// apparently-unused-YYYYMMDD: Appears unused after caller review; preserved for restoration or later removal.
+```
+
+Use the date it is commented out (for the 2026-12-05 cleanup:
+`apparently-unused-20261205`). Use the same marker on matching contract
+declarations and any supporting code/imports commented out solely for that
+candidate. Preserve existing comments and enough context for restoration; prefer
+line comments so nested block comments cannot accidentally reactivate code.
+Do not introduce stubs or alter active callers just to retire a candidate.
+Permanent purging is a separate explicitly approved cleanup, never an automatic
+consequence of age or a search for this marker. Apply this practice consistently
+to future apparently-unused-code cleanups.
+
 - **Tax identifiers in worker uploads:** use the shared classifier/resolver on the
   original SSN-column text, never the lossy SSN parser first. See
   `docs/operations/imports/alternate-tax-ids.md` for normalization, placeholder rules and the
