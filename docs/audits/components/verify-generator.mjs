@@ -20,7 +20,7 @@ try {
   } }));
   put("shared/components.ts", `export const componentRegistry = [{id:"event"}, {id:"core.empty"}, {id:"core.stub"}];`);
   put("shared/schema.ts", "export {};");
-  for (const id of ["alpha", "beta", "gamma", "delta", "epsilon"]) {
+  for (const id of ["alpha", "beta", "gamma", "delta", "epsilon", "debug"]) {
     put(`components/${id}/component.json`, JSON.stringify({
       definition: "shared/component.ts", storage: "server/storage.ts", server: ["server/feature.ts"],
     }));
@@ -45,12 +45,13 @@ try {
   put("shared/compat.ts", 'export {gammaFunction} from "../components/gamma/server/feature"; export const neutral=1;');
   put("server/bridge.ts", 'export {alphaFunction} from "../components/alpha/server/feature";');
   put("server/generated/example.ts", 'import {betaFunction} from "../../components/beta/server/feature";');
+  put("server/logger.ts", 'const level = "debug";');
   put("components/core.empty/component.json", '{"coreRegistered":true}');
   put("components/core.stub/component.json", '{"coreRegistered":true,"schema":["shared/stub.ts"]}');
   put("components/core.stub/shared/stub.ts", "export type Stub = string;");
   const audit = componentAudit(root, files);
   const row = id => audit.rows.find(r => r.id === id);
-  assert.equal(audit.rows.length, 8);
+  assert.equal(audit.rows.length, 9);
   assert.deepEqual(audit.rows.map(r => r.id), [...audit.rows.map(r => r.id)].sort());
   assert.deepEqual(row("alpha").declared, ["delta"]);
   assert.deepEqual(row("alpha").undeclared, ["beta", "event", "gamma"]);
@@ -61,6 +62,8 @@ try {
   assert.equal(row("event").status, "Not moved");
   assert.equal(row("core.empty").status, "Not moved");
   assert.equal(row("core.stub").status, "Moved but still referenced in core");
+  assert.equal(row("debug").status, "Fully moved out of core");
+  assert.equal(audit.excludedLiterals.length, 1);
   for (const kind of ["import", "type-import", "import-via-barrel", "namespace-import-via-barrel", "storage"]) {
     assert.ok(audit.edges.some(e => e.from === "alpha" && e.kind === kind), kind);
   }
@@ -68,10 +71,10 @@ try {
   assert.ok(audit.edges.some(e => e.to === "epsilon" && e.scope === "migration"));
   assert.equal(audit.unresolvedImports.length, 0);
   console.log(JSON.stringify({
-    passed: true, assertions: 19,
+    passed: true, assertions: 21,
     covered: ["complete alphabetical registry", "three relocation states", "core-registered placeholders",
       "declared vs undeclared", "aliases/direct/type/barrel/namespace imports", "storage access",
-      "ID-only caveat", "generated/test/migration exclusion", "no neutral-barrel or this.events false positive"],
+      "ID-only caveat", "generated/test/migration exclusion", "no neutral-barrel, this.events or debug log-level false positive"],
     safety: "Tiny temporary source files only; no application, database, vendor calls or installed-state changes.",
   }, null, 2));
 } finally { rmSync(root, { recursive: true, force: true }); }

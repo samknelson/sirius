@@ -56,6 +56,7 @@ export function componentAudit(root: string, files: string[]) {
     (!f.endsWith(".json") || /^components\/[^/]+\/component\.json$/.test(f))));
   const edges: Edge[] = [], unresolvedImports: { file: string; line: number; specifier: string }[] = [];
   const assetImports: { file: string; line: number; specifier: string }[] = [];
+  const excludedLiterals: { file: string; line: number; value: string; reason: string }[] = [];
   const seen = new Set<string>();
   function add(from: string | null, to: string | undefined, kind: string, file: string, line: number, symbol: string) {
     if (!to || !definitions.has(to) || from === to || ownTools.has(file)) return;
@@ -189,7 +190,9 @@ export function componentAudit(root: string, files: string[]) {
       if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && definitions.has(node.text) &&
           !((ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent)) && node.parent.moduleSpecifier === node) &&
           !(ts.isCallExpression(node.parent) && (node.parent.expression.kind === ts.SyntaxKind.ImportKeyword || node.parent.expression.getText(s) === "require"))) {
-        add(from, node.text, "id-mention", file, line(node), node.text);
+        if (node.text === "debug" && /\/(?:logger|logs)\.[cm]?[jt]sx?$/.test(file)) {
+          excludedLiterals.push({ file, line: line(node), value: node.text, reason: "Logging-level vocabulary, not the debug component" });
+        } else add(from, node.text, "id-mention", file, line(node), node.text);
       }
       ts.forEachChild(node, visit);
     };
@@ -222,7 +225,7 @@ export function componentAudit(root: string, files: string[]) {
       runtimeFilesInDirectory: owned.length, coreReferenceCount: inbound.length };
   });
   edges.sort((a, b) => compare(a.from ?? "", b.from ?? "") || compare(a.to, b.to) || compare(a.file, b.file) || a.line - b.line || compare(a.kind, b.kind));
-  return { rows, edges, unresolvedImports, assetImports, namespaceConflicts: sorted(namespaceConflicts),
+  return { rows, edges, unresolvedImports, assetImports, excludedLiterals, namespaceConflicts: sorted(namespaceConflicts),
     coreOwnershipPrefixes: prefixes, storageNamespaces: Object.fromEntries(namespaces),
     sources: scanned.map(path => ({ path, sha256: hash(readFileSync(resolve(root, path))) })) };
 }
@@ -245,7 +248,7 @@ export async function main() {
   const metadata = { date, revision, workingTreeChanges: git(root, ["diff", "--name-only", "HEAD"]).split("\n").filter(Boolean),
     filesScanned: audit.sources.length, components: audit.rows.length };
   const intro = `# Component relocation and dependency audit\n\nDate: ${date}. Reviewed revision: \`${revision}\`.\n\n${audit.rows.length} components; ${audit.sources.length} source files scanned. Source-only structural audit, not enabled-state or removal/startup verification.\n\nWorking-tree changes at scan time: ${metadata.workingTreeChanges.length ? metadata.workingTreeChanges.join(", ") : "none"}.\n\n`;
-  const rules = `## Reading the table\n\n- **Fully moved out of core:** a component directory with runtime source, no core registration and no observed non-generated core runtime/tool references.\n- **Moved but still referenced in core:** directory source exists, but core registration or core code references remain. A reference may be a legitimate guard/compatibility link, not a removal blocker.\n- **Not moved:** no directory, or only a transitional manifest without runtime implementation.\n- **Declared:** direct top-level \`dependsOnComponents\` only. Parents/transitive dependencies are not treated as direct declarations.\n- **Undeclared dependencies / references:** observed imports (including types/barrels), storage/table use, or exact component-ID literals absent from that direct list. **?** means only ID mentions were found: a review candidate, not proof of functional dependency. Other links also require checking runtime guards before changing declarations.\n- Runtime and tool code determine the table. Generated bridges, tests and historical migrations are retained in evidence but do not determine status/dependency cells. Comments/docs/scratch are not scanned. The audit generator excludes itself.\n- Unmoved core ownership uses declared schema paths and an explicit longest-prefix map. Shared core files with no defensible owner stay unattributed; the evidence retains their inbound references instead of inventing component dependencies.\n- Dynamic/computed imports/IDs, storage aliases/destructuring and non-literal SQL may escape detection. See JSON evidence for unresolved imports and namespace ambiguities. A blank cell is “none detected,” not a proof of independence.\n\n`;
+  const rules = `## Reading the table\n\n- **Fully moved out of core:** a component directory with runtime source, no core registration and no observed non-generated core runtime/tool references.\n- **Moved but still referenced in core:** directory source exists, but core registration or core code references remain. A reference may be a legitimate guard/compatibility link, not a removal blocker.\n- **Not moved:** no directory, or only a transitional manifest without runtime implementation.\n- **Declared:** direct top-level \`dependsOnComponents\` only. Parents/transitive dependencies are not treated as direct declarations.\n- **Undeclared dependencies / references:** observed imports (including types/barrels), storage/table use, or exact component-ID literals absent from that direct list. **?** means only ID mentions were found: a review candidate, not proof of functional dependency. Other links also require checking runtime guards before changing declarations.\n- Runtime and tool code determine the table. Generated bridges, tests and historical migrations are retained in evidence but do not determine status/dependency cells. Comments/docs/scratch are not scanned. The audit generator excludes itself. Logging-level \`debug\` literals in logger/logs modules are classified separately, not mistaken for the debug component.\n- Unmoved core ownership uses declared schema paths and an explicit longest-prefix map. Shared core files with no defensible owner stay unattributed; the evidence retains their inbound references instead of inventing component dependencies.\n- Dynamic/computed imports/IDs, storage aliases/destructuring and non-literal SQL may escape detection. See JSON evidence for unresolved imports and namespace ambiguities. A blank cell is “none detected,” not a proof of independence.\n\n`;
   const headers = ["Component", "Status", "Declared dependencies", "Undeclared dependencies / references", "Notes"];
   const cells = audit.rows.map(r => [r.id, r.status, r.declared.join(", ") || "—",
     r.undeclared.map(id => id + (r.mentionOnly.includes(id) ? " ?" : "")).join(", ") || "—", r.notes.join("; ")]);

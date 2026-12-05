@@ -25,7 +25,7 @@ Core code ownership is explicitly approximate; see each report's method.
 ## Latest report
 
 <!-- latest -->
-The latest saved run is listed below.
+[2026-12-05 — bb0bef9eb2df](2026-12-05-bb0bef9eb2df/REPORT.md) · [HTML](2026-12-05-bb0bef9eb2df/REPORT.html)
 <!-- /latest -->
 
 ## Verify the generator
@@ -40,8 +40,11 @@ It is not an automatic application test suite.
 
 ## Saved runs
 
-Runs are listed oldest first. The initial run used a narrower core ownership
-map and included asset imports among unresolved imports; use the latest report
-for the current method and source snapshot.
+Runs are listed oldest first. Earlier runs preserve the generator behavior at
+their revisions, including a narrower core ownership map, asset-import warnings
+and lexical false positives refined subsequently. Use the latest report for the
+current method and source snapshot; the historical files are not overwritten.
 
 - [2026-12-05 — 8a40d6258264](2026-12-05-8a40d6258264/REPORT.md) · [HTML](2026-12-05-8a40d6258264/REPORT.html)
+
+- [2026-12-05 — bb0bef9eb2df](2026-12-05-bb0bef9eb2df/REPORT.md) · [HTML](2026-12-05-bb0bef9eb2df/REPORT.html)
