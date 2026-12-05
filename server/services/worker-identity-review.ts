@@ -2,7 +2,7 @@ import { storage } from "../storage";
 import { runInTransaction } from "../storage/transaction-context";
 import type { WorkerIdentityReviewView, WorkerMatchIdentity, IdentityReviewCandidate } from "../storage/workers/identity-review";
 import { reviewItemCandidates } from "../storage/workers/identity-review";
-import { compareMatchScores } from "./worker-match";
+import { compareMatchScores, normalizeName } from "./worker-match";
 import { previewUploadHoursMove, runUploadHoursMove } from "./worker-merge/move-upload-hours";
 import { leavesSsnQuestion, readDecisions, readScan, WHICH_SSN_REVIEW_REASON, type StoredDecision } from "../plugins/wizards/engine/types/bao-verify-workers";
 import { systemWorkerIdTypeById } from "@shared/worker-identity";
@@ -318,6 +318,37 @@ export async function previewIdentityReviewMove(id: string, to: MoveTarget): Pro
 }
 
 /**
+ * The row's birth date read with the BAO upload's own date rules (the review
+ * payload is the raw uploaded row: two-digit years and Excel serials occur).
+ */
+async function uploadedBirthDate(payload: unknown): Promise<string | null> {
+  const raw = payload && typeof payload === "object" ? (payload as Record<string, unknown>).dateOfBirth : null;
+  if (raw === null || raw === undefined || raw === "") return null;
+  const { baoMonthlyHours } = await import("../plugins/wizards/engine/types/bao_monthly_hours");
+  return baoMonthlyHours.normalizeUploadedDate(raw);
+}
+
+/**
+ * Remove the alias the upload saved on the original worker from this row
+ * (same name, reported by the row's employer). Staff decided the row is a
+ * different person, so the name is not one the worker is known by.
+ */
+async function removeRowAlias(item: WorkerIdentityReviewView, workerId: string): Promise<void> {
+  const up = uploadedOf(item.payload);
+  const rowName = normalizeName({ given: up.given, family: up.family });
+  if (rowName.tokens.length === 0) return;
+  const names = await storage.contactNames.listByWorker(workerId);
+  for (const n of names) {
+    if (n.kind !== "alias" || (n.employerId ?? null) !== (item.employerId ?? null)) continue;
+    const alias = normalizeName({ given: n.given, middle: n.middle, family: n.family });
+    if (alias.given === rowName.given && alias.family === rowName.family
+      && alias.tokens.join(" ") === rowName.tokens.join(" ")) {
+      await storage.contactNames.delete(n.id);
+    }
+  }
+}
+
+/**
  * Move the row's hours (balance-preview fingerprint required). For "Not the
  * same person" the destination is a new worker and the pair is recorded as
  * different people.
@@ -334,10 +365,22 @@ export async function runIdentityReviewMove(id: string, userId: string | null, i
     const item = await lockOpen(id);
     const from = requirePostedWorker(item);
     if ("workerId" in input.to && input.to.workerId === from) throw new IdentityReviewError("Choose a different worker.", 400);
+    // "Not the same person" must end in the same worker records as Stop and
+    // resolve's "create new": the new worker carries the row's birth date,
+    // and the row's name is not left as an alias on the original worker.
+    const birthDate = input.notSamePerson ? await uploadedBirthDate(item.payload) : null;
     const result = await runUploadHoursMove(moveRequest(item, from, input.to), {
       actorUserId: userId, note, expectedFingerprint: input.fingerprint,
+      ...(birthDate ? {
+        createWorker: async (name) => {
+          const created = await storage.workers.createWorkerWithNameParts(name);
+          await storage.workers.updateWorkerContactBirthDate(created.id, birthDate);
+          return created;
+        },
+      } : {}),
     });
     if (input.notSamePerson) {
+      await removeRowAlias(item, from);
       await storage.workerIdentityReview.recordNotDuplicate(from, result.toWorkerId, userId, note);
     }
     await resolveOrFail(id, {

@@ -71,3 +71,18 @@ describe("BAO monthly-hours birth dates", () => {
     expect(shared.parse("11/24/1990")).toBe("1990-11-24");
   });
 });
+describe("BAO uploaded date normalization for raw rows (Identity Review)", () => {
+  it.each([
+    ["1990-11-24", "1990-11-24"],
+    ["11/24/1990", "1990-11-24"],
+    ["11/24/90", "1990-11-24"],
+    [" 11/24/90 ", "1990-11-24"],
+    [33202, "1990-11-24"],
+    ["33202", "1990-11-24"],
+    ["", null],
+    ["not a date", null],
+    ["2/30/90", null],
+  ])("reads %j as %j", (input, expected) => {
+    expect(baoMonthlyHours.normalizeUploadedDate(input)).toBe(expected);
+  });
+});

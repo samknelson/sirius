@@ -170,6 +170,19 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   }
 
   /**
+   * A raw uploaded date as BAO processing reads it (two-digit years, Excel
+   * serials, ISO, slash dates), or null when blank or not a date. For callers
+   * outside the wizard that hold a raw row, e.g. Identity Review.
+   */
+  normalizeUploadedDate(value: unknown): string | null {
+    try {
+      return this.parseDate(typeof value === 'string' ? value.trim() : value);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * BAO employer files commonly use slash-delimited two-digit birth years.
    * Keep this expansion local to this wizard, then delegate to the shared
    * parser so canonical formatting and existing formats remain unchanged.
