@@ -10,7 +10,6 @@ import "./services/worker-comms-extensions";
 import "./modules/employer-compliance";
 import "./auth/sign-in-events";
 import "./auth/saml-observation";
-import "./plugins/system/cron/log-cleanup-defaults";
 import "./services/request-effective-date";
 import "./help/system";
 import "./services/entity-notes/extensions";

@@ -248,6 +248,7 @@ const TimeZoneConfigPage = lazy(() => import("@/pages/config/timezone"));
 const SystemStatusPage = lazy(() => import("@/pages/config/system-status"));
 const DefaultPolicyPage = lazy(() => import("@/pages/config/default-policy"));
 const LogsPage = lazy(() => import("@/pages/config/logs"));
+const LogRetentionPage = lazy(() => import("@/pages/config/log-retention"));
 const ProcessesPage = lazy(() => import("@/pages/config/processes"));
 const ComponentsConfigPage = lazy(() => import("@/pages/config/components"));
 const LedgerSettingsPage = lazy(() => import("@/pages/config/ledger/settings"));
@@ -2442,6 +2443,16 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <LogsPage />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/logs/retention">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <LogRetentionPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>

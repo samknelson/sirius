@@ -68,3 +68,14 @@ timeouts cannot fix that state.
 **How to apply:** Match the current response contract with complete fictional
 identity data, and collect the rendered loading/error state before retrying.
 Never relax application authentication validation to make a fixture pass.
+
+Wait for a modal to be fully dismissed before clicking navigation in browser
+verification: both the dialog must disappear and the body's pointer-events
+lock must be released.
+
+**Why:** an immediate click after Escape can be consumed by the closing modal,
+leaving the old route visible with no console error. That can look like a
+broken route or missing data even when the link works normally.
+
+**How to apply:** wait on the actual dialog and body lock rather than adding
+arbitrary sleeps or changing the application's routing.

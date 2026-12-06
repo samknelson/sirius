@@ -9,7 +9,7 @@ export const additionalPluginKindHelp: SystemHelpEntry[] = [
       <h3>Purpose</h3><p>Configure the retention plugins run by the shared data-retention sweep.</p>
       <h3>Before you start</h3><p>Administrator access is required. Check the selected plugin's record domain and expiration rules; this is not a backup or archive service.</p>
       <h3>How to use this page</h3><ol><li>Select the intended plugin and review its existing settings.</li><li>Before enabling or changing retention, review the records that later sweeps can delete and applicable retention requirements.</li><li>Save only the authorized settings and inspect later sweep history.</li></ol>
-      <h3>Limitations and common problems</h3><p>Saving does not mean the sweep ran. Deletion of retained reports, logs, or snapshots does not reverse the underlying business action. Do not shorten retention just to hide failed-run evidence.</p>`,
+      <h3>Limitations and common problems</h3><p>Saving does not mean the sweep ran. Configure exact System Log retention on <a href="/config/logs/retention">System Logs → Retention</a>, not in the Log entries plugin settings. Unconfigured combinations are kept always. Delete Old Cron Logs manages cron execution history separately. Test mode does not delete records. Deletion of retained reports, logs, or snapshots does not reverse the underlying business action. Do not shorten retention just to hide failed-run evidence.</p>`,
   },
   {
     id: "system:denorm-plugin-configuration",

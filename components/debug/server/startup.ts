@@ -1,6 +1,5 @@
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
 import { alterHooks } from "@shared/alter";
-import { logCleanupDefaultsHook } from "../../../server/plugins/system/cron/log-cleanup-defaults";
 import { requestEffectiveDateHook } from "../../../server/services/request-effective-date";
 import { getEffectiveUser } from "../../../server/modules/masquerade";
 import { storage } from "../../../server/storage";
@@ -13,11 +12,6 @@ export function register(): void {
   registerSamlCapture();
   registerWebServiceCapture();
   registerWebServiceCaptureHelp();
-  alterHooks.registerSync(logCleanupDefaultsHook, {
-    id: "debug.log-cleanup.default", component: "debug", priority: 10, metadata: {},
-    description: "Suggest disabled seven-day SAML capture cleanup",
-    alter: policies => [...policies, { module: "saml_debug", operation: null, retentionDays: 7, enabled: false }],
-  });
   alterHooks.register(requestEffectiveDateHook, {
     id: "debug.request.effective-date", component: "debug", priority: 10, metadata: {},
     description: "Allow effective administrators to evaluate at a supplied date",

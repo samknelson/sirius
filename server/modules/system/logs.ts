@@ -18,6 +18,14 @@ export function registerLogRoutes(
   requirePermission: any,
   requireAccess: any
 ) {
+  app.get("/api/logs/retention-counts", requireAccess("admin"), async (_req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      res.json(await storage.logs.getModuleOperationStats());
+    } catch {
+      res.status(500).json({ message: "Failed to fetch log retention counts" });
+    }
+  });
   // GET /api/logs - Get all logs with pagination and filtering (requires admin policy)
   app.get("/api/logs", requireAccess('admin'), async (req, res) => {
     try {

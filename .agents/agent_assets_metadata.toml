@@ -511,3 +511,17 @@ mtime_ms = 1796492695549
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/13b642be-6f12-43d7-b64a-f6ca3a390085/73f9afcd-10f9-49f2-80be-3caef1981677"
 storage_version_token = "1796492714839178"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "ylhicR4OSlIdtNHMLXuuc"
+uri = "file://scratch/verification/log-retention/README.md"
+type = "text"
+title = "System Log retention verification"
+description = "Verification results, safety checks, query measurements and browser evidence locations."
+logical_id = "4fb52562-732c-4e98-a049-0e8f7b9f0caa"
+content_hash = "sha256:4285ffaf3b5bca75831fb3142c7f7c62684c79bd64f9fd826d7e79ce7f6d30e2"
+size = 3759
+mtime_ms = 1796597241274
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/4fb52562-732c-4e98-a049-0e8f7b9f0caa/115ae3cb-9c47-45fb-9aba-fc2068ef4443"
+storage_version_token = "1796597301757260"
+content_type = "text/markdown"

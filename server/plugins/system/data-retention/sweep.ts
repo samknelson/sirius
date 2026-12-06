@@ -80,11 +80,18 @@ export async function runDataRetention(
         ...(config.data ?? {}),
       });
       totalDeleted += result.count;
+      if (result.error) {
+        totalErrored++;
+        logger.error(`Data-retention plugin ${pluginId} stopped after partial work`, {
+          service: "data-retention-sweep", pluginId, mode, count: result.count, error: result.error,
+        });
+      }
       perPlugin.push({
         pluginId,
         count: result.count,
         message: result.message,
         metadata: result.metadata,
+        ...(result.error ? { error: result.error } : {}),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

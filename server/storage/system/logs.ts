@@ -1,8 +1,12 @@
 import { createNoopValidator } from '../utils/validation';
 import { getClient } from '../transaction-context';
-import { winstonLogs, type WinstonLog } from "@shared/schema";
-import { desc, eq, and, sql, or, like, inArray, getTableColumns, lte, type SQL } from "drizzle-orm";
+import { winstonLogs, variables, type WinstonLog } from "@shared/schema";
+import { desc, eq, and, sql, or, like, inArray, getTableColumns, type SQL } from "drizzle-orm";
 import { eventBus, EventType } from "../../services/event-bus";
+import {
+  LOG_RETENTION_VARIABLE, LOG_RETENTION_BATCH_SIZE, logRetentionPolicySchema,
+  type LogRetentionPolicy,
+} from "@shared/log-retention";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -38,12 +42,6 @@ export interface ModuleOperationStats {
   count: number;
 }
 
-export interface PurgeResult {
-  module: string | null;
-  operation: string | null;
-  deleted: number;
-}
-
 export interface HostEntityLogsParams {
   hostEntityIds: string[];
   entityIds?: string[];
@@ -76,8 +74,8 @@ export interface LogsStorage {
   getLogsByHostEntityIds(params: HostEntityLogsParams): Promise<WinstonLog[]>;
   create(data: LogInsertData, options?: { publishEvent?: boolean }): Promise<WinstonLog>;
   getModuleOperationStats(): Promise<ModuleOperationStats[]>;
-  purgeByModuleOperation(module: string | null, operation: string | null, olderThanDays: number): Promise<PurgeResult>;
-  countByModuleOperationOlderThan(module: string | null, operation: string | null, olderThanDays: number): Promise<number>;
+  getRetentionCandidates(policy: LogRetentionPolicy, now: Date): Promise<number[]>;
+  deleteExpiredEntry(id: number, policy: LogRetentionPolicy, now: Date): Promise<boolean>;
 }
 
 // now() writes a session-local wall clock into the naive timestamp column.
@@ -90,6 +88,25 @@ const logColumns = {
   timestamp: logTimestampInstant.mapWith((value: string | null) =>
     value === null ? null : new Date(value)),
 };
+
+/** The timestamp is a session-local wall clock. Move the cutoff, not the indexed column.
+ * Days mean elapsed 24-hour periods, including across DST changes.
+ * One predicate serves selection, dry runs and the final deletion eligibility check.
+ */
+function retentionPredicate(policy: LogRetentionPolicy, now: Date): SQL {
+  const parsed = logRetentionPolicySchema.parse(policy);
+  if (!Number.isFinite(now.getTime())) throw new Error("Invalid retention reference time");
+  const conditions = parsed.rules.flatMap(rule => {
+    if (rule.retentionDays === null) return [];
+    const cutoff = new Date(now.getTime() - rule.retentionDays * 86_400_000).toISOString();
+    return [and(
+      rule.module === null ? sql`${winstonLogs.module} IS NULL` : eq(winstonLogs.module, rule.module),
+      rule.operation === null ? sql`${winstonLogs.operation} IS NULL` : eq(winstonLogs.operation, rule.operation),
+      sql`${winstonLogs.timestamp} < (${cutoff}::timestamptz AT TIME ZONE current_setting('TimeZone'))`,
+    )!];
+  });
+  return conditions.length ? or(...conditions)! : sql`false`;
+}
 
 export function createLogsStorage(): LogsStorage {
   return {
@@ -277,67 +294,35 @@ export function createLogsStorage(): LogsStorage {
       }));
     },
 
-    async countByModuleOperationOlderThan(
-      module: string | null,
-      operation: string | null,
-      olderThanDays: number
-    ): Promise<number> {
-      const client = getClient();
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
-
-      const conditions: SQL[] = [];
-      if (module === null) {
-        conditions.push(sql`${winstonLogs.module} IS NULL`);
-      } else {
-        conditions.push(eq(winstonLogs.module, module));
+    async getRetentionCandidates(policy, now) {
+      const parsed = logRetentionPolicySchema.parse(policy);
+      const ids: number[] = [];
+      // Query exact pairs separately so the composite index can stop after the
+      // remaining limit, rather than sorting every expired row across an OR.
+      for (const rule of parsed.rules) {
+        if (rule.retentionDays === null) continue;
+        const rows = await getClient().select({ id: winstonLogs.id }).from(winstonLogs)
+          .where(retentionPredicate({ rules: [rule] }, now))
+          .orderBy(winstonLogs.timestamp, winstonLogs.id).limit(LOG_RETENTION_BATCH_SIZE + 1 - ids.length);
+        ids.push(...rows.map(row => row.id));
+        if (ids.length > LOG_RETENTION_BATCH_SIZE) break;
       }
-      if (operation === null) {
-        conditions.push(sql`${winstonLogs.operation} IS NULL`);
-      } else {
-        conditions.push(eq(winstonLogs.operation, operation));
-      }
-      conditions.push(lte(winstonLogs.timestamp, cutoffDate));
-
-      const [{ count }] = await client
-        .select({ count: sql<number>`count(*)::int` })
-        .from(winstonLogs)
-        .where(and(...conditions));
-
-      return count;
+      return ids;
     },
 
-    async purgeByModuleOperation(
-      module: string | null,
-      operation: string | null,
-      olderThanDays: number
-    ): Promise<PurgeResult> {
-      const client = getClient();
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
-
-      const conditions: SQL[] = [];
-      if (module === null) {
-        conditions.push(sql`${winstonLogs.module} IS NULL`);
-      } else {
-        conditions.push(eq(winstonLogs.module, module));
-      }
-      if (operation === null) {
-        conditions.push(sql`${winstonLogs.operation} IS NULL`);
-      } else {
-        conditions.push(eq(winstonLogs.operation, operation));
-      }
-      conditions.push(lte(winstonLogs.timestamp, cutoffDate));
-
-      const result = await client
-        .delete(winstonLogs)
-        .where(and(...conditions));
-
-      return {
-        module,
-        operation,
-        deleted: result.rowCount ?? 0,
-      };
+    async deleteExpiredEntry(id, policy, now) {
+      // A policy edit after selection invalidates the batch. Never delete using
+      // a rule the administrator has since removed or changed to Keep always.
+      // This method intentionally has no storage-audit wrapper/event emission:
+      // logging every log deletion would create a self-replenishing log stream.
+      const result = await getClient().delete(winstonLogs).where(and(
+        eq(winstonLogs.id, id),
+        retentionPredicate(policy, now),
+        sql`EXISTS (SELECT 1 FROM ${variables}
+          WHERE ${variables.name} = ${LOG_RETENTION_VARIABLE}
+          AND ${variables.value} = ${JSON.stringify(policy)}::jsonb)`,
+      ));
+      return (result.rowCount ?? 0) === 1;
     },
   };
 }

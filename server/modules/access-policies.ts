@@ -307,6 +307,7 @@ export function registerAccessPolicyRoutes(app: Express) {
         wc: 'admin',
         denorm: 'admin',
         record_metadata: 'admin',
+        system_logs: 'admin',
       };
       const basePolicy = await alterHooks.run(
         tabEntityPolicyHook,

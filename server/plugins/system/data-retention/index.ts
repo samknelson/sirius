@@ -89,4 +89,5 @@ export function initializeDataRetentionPluginSystem(): void {
 // Plugin registrations (side-effect imports — each file self-registers).
 import "./plugins/expiredFloodEvents";
 import "./plugins/oldCronLogs";
+import "./plugins/logEntries";
 import "./plugins/expiredReports";

@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({ enabled: true, dispatch: true, admin: true, si
 vi.mock("../../../server/storage", () => ({ storage: {
   users: { userHasPermission: state.permission },
 } }));
-vi.mock("../../../server/logger", () => ({ storageLogger: { info: vi.fn() }, logger: { error: vi.fn() } }));
+vi.mock("../../../server/logger", () => ({ storageLogger: { info: vi.fn() }, logger: { error: vi.fn(), info: vi.fn() } }));
 vi.mock("../../../server/modules/masquerade", () => ({ getEffectiveUser: state.effective }));
 vi.mock("../../../server/services/access-policy-evaluator", () => ({
   requireAccess: () => (_req: any, res: any, next: any) => {
@@ -24,7 +24,6 @@ vi.mock("../../../server/modules/components", () => ({
 import { register, registerRoutes } from "../server/startup";
 import { alterHooks } from "@shared/alter";
 import { resolveAsOf } from "../../../server/services/request-effective-date";
-import { logCleanupDefaults } from "../../../server/plugins/system/cron/log-cleanup-defaults";
 import { observeSaml } from "../../../server/auth/saml-observation";
 
 let server: Server;
@@ -62,11 +61,6 @@ describe("component registration", () => {
       const now = new Date();
       expect(result).toMatchObject({ asOf: { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() }, asOfApplied: false });
     }
-  });
-  it("offers only an opt-in cleanup suggestion while enabled", () => {
-    expect(logCleanupDefaults().policies).toEqual([{ module: "saml_debug", operation: null, retentionDays: 7, enabled: false }]);
-    state.enabled = false;
-    expect(logCleanupDefaults().policies).toEqual([]);
   });
   it.each(["success", "access_denied", "saml_error"] as const)("observes %s without affecting authentication", outcome => {
     expect(() => observeSaml({ body: { SAMLResponse: "fixture" } } as any, outcome)).not.toThrow();

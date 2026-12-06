@@ -1099,6 +1099,7 @@ export const winstonLogs = pgTable("winston_logs", {
   index("idx_winston_logs_host_entity_id").on(table.hostEntityId),
   index("idx_winston_logs_module").on(table.module),
   index("idx_winston_logs_operation").on(table.operation),
+  index("idx_winston_logs_retention").on(table.module, table.operation, table.timestamp, table.id),
   index("idx_winston_logs_user_id").on(table.userId),
 ]);
 

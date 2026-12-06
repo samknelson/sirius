@@ -121,6 +121,7 @@ export interface TabEntityTypes {
    * is the constant {@link USER_ROLES_ADMIN_ENTITY_ID}.
    */
   user_roles: true;
+  system_logs: true;
 }
 
 /**
@@ -612,6 +613,11 @@ export const userRolesTabTree: HierarchicalTab[] = [
   { id: 'employer-users', label: 'Employer Users', hrefTemplate: '/admin/users/roles/employers', permission: 'admin' },
 ];
 
+export const systemLogsTabTree: HierarchicalTab[] = [
+  { id: 'logs', label: 'Logs', hrefTemplate: '/config/logs', policyId: 'admin' },
+  { id: 'retention', label: 'Retention', hrefTemplate: '/config/logs/retention', policyId: 'admin' },
+];
+
 /**
  * Entity tab trees by type
  */
@@ -644,6 +650,7 @@ export const tabTreeRegistry: Partial<Record<TabEntityType, HierarchicalTab[]>> 
   denorm: denormTabTree,
   record_metadata: recordMetadataTabTree,
   user_roles: userRolesTabTree,
+  system_logs: systemLogsTabTree,
 };
 
 /**

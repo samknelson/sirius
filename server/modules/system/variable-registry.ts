@@ -31,6 +31,7 @@ import {
   onlinePaymentAuthorizationTextsSchema,
 } from "@shared/ledger/online-payments";
 import { emailMessageDefaultsSchema, postalMessageDefaultsSchema } from "@shared/message-defaults";
+import { LOG_RETENTION_VARIABLE, logRetentionPolicySchema } from "@shared/log-retention";
 
 /**
  * Unified per-variable registry.
@@ -82,6 +83,7 @@ const terminologyValueSchema = terminologySchema.transform((terms) => {
 });
 
 const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
+  [LOG_RETENTION_VARIABLE]: { readTier: "admin", writeTier: "admin", schema: logRetentionPolicySchema },
   "message_defaults:email": { readTier: "admin", writeTier: "admin", schema: emailMessageDefaultsSchema },
   "message_defaults:postal": { readTier: "admin", writeTier: "admin", schema: postalMessageDefaultsSchema },
   // Role assignments for externally scoped users (admin read/write).

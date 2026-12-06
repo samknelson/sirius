@@ -117,13 +117,24 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:system-status-logs",
-    paths: ["/config/system-status", "/config/logs", "/admin/debug/event-bus"],
+    paths: ["/config/system-status", "/admin/debug/event-bus"],
     summary: "Inspect system status, retained logs, or debug events without treating a missing entry as proof that background work never ran.",
     details: `
       <h3>Purpose</h3><p>Use read-only status and log views to identify the failing subsystem and available evidence.</p>
       <h3>Before you start</h3><p>Administrator access is required; Event Bus also requires Debug. Logs can contain sensitive operational information and must not be copied into global help.</p>
       <h3>How to use this page</h3><ol><li>Check the selected time range and filters.</li><li>Read the actual failure or blocker and identify its source workflow.</li><li>Before any clear, purge, or debug action, review whether evidence or business behavior will change.</li></ol>
       <h3>Limitations and common problems</h3><p>Not every console event is retained in the administrative log viewer. A missing log does not prove no work occurred. A ready server does not prove every scheduled job, vendor, or queue is healthy.</p>`,
+  },
+  {
+    id: "system:system-log-retention",
+    paths: ["/config/logs", "/config/logs/retention"],
+    summary: "Browse System Logs and choose how long each exact module and operation combination is retained, with Keep always as the default.",
+    details: `
+      <h3>Purpose</h3><p>Use <strong>Logs</strong> to browse, filter, search and open entry details. Use <strong>Retention</strong> to review counts and saved retention policies.</p>
+      <h3>Before you start</h3><p>Administrator access is required. Shortening retention permits irreversible deletion of System Logs on a future live sweep. Review your evidence requirements before saving.</p>
+      <h3>How to use this page</h3><ol><li>Open <strong>Retention</strong> and review module/type, operation/action and entry counts, including saved combinations with zero entries.</li><li>Choose <strong>Keep always</strong> or <strong>Keep for days</strong> and enter a positive whole number from 1 to 3650.</li><li>Select <strong>Save retention</strong> and check the save result. Use <strong>Refresh counts</strong> to update counts without losing unsaved edits.</li></ol>
+      <h3>Results and status meanings</h3><p>New or unconfigured combinations use <strong>Keep always</strong>. <strong>Unspecified</strong> matches only missing values, not every value; empty strings are separate categories. Rules match the exact pair, with no wildcards. A day is an elapsed 24-hour period.</p><p>Saving a policy does not delete entries. The enabled <strong>Log entries</strong> data-retention plugin reads the saved policy at execution time. The shared <strong>Data Retention Sweep</strong> normally runs daily at 3 AM system time, unless rescheduled or disabled. Each run handles up to 500 entries; remaining expired entries wait for later sweeps. In <strong>test</strong> mode the sweep reports what the batch would delete and never deletes entries; live mode reports actual deletions.</p>
+      <h3>Limitations and common problems</h3><p>If counts fail, retry with <strong>Refresh counts</strong>. Invalid saved settings refuse cleanup rather than choosing another policy; correct the variable in Options. Missing timestamps are never expired. This policy covers only System Logs, not console or external logs. Cron execution history and <strong>Delete Old Cron Logs</strong> remain separate and unchanged. Not every event is retained, so a missing entry does not prove that work never ran.</p>`,
   },
   {
     id: "system:environment-timezone",

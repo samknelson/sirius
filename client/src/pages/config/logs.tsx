@@ -30,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "@/lib/date-format";
 import { recordGoHref } from "@shared/utils/record-go";
+import { SystemLogsLayout } from "@/components/layouts/SystemLogsLayout";
 
 interface LogEntry {
   id: number;
@@ -130,6 +131,7 @@ export default function LogsPage() {
 
   return (
     <div className="container mx-auto py-8">
+      <SystemLogsLayout activeTab="logs">
       <Card>
         <CardHeader>
           <CardTitle data-testid="title-page">System Logs</CardTitle>
@@ -396,6 +398,7 @@ export default function LogsPage() {
           )}
         </DialogContent>
       </Dialog>
+      </SystemLogsLayout>
     </div>
   );
 }
