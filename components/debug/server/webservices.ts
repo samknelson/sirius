@@ -5,6 +5,7 @@ import { storageLogger } from "../../../server/logger";
 import type { WebServiceContext } from "../../../server/middleware/webservice-auth";
 import { getEnabledConfigsForKind } from "../../../server/plugins/_core/plugin-config-cache";
 import { registerOneoffPlugin } from "../../../server/plugins/system/oneoff/registry";
+import { runOutsideTransaction } from "../../../server/storage/transaction-context";
 
 export const WEB_SERVICE_CAPTURE_PLUGIN_ID = "oneoff-log-full-webservice-requests";
 
@@ -110,7 +111,7 @@ export function captureWebServiceExchange(req: Request, res: Response): void {
     try {
       const context = res.locals.wsContext as WebServiceContext | undefined;
       const body = Buffer.concat(chunks);
-      storageLogger.info(`Web-service debug capture [${res.statusCode}]`, {
+      runOutsideTransaction(() => storageLogger.info(`Web-service debug capture [${res.statusCode}]`, {
         publishEvent: false,
         module: "webservice_debug",
         operation: context?.operation ?? "request",
@@ -128,7 +129,7 @@ export function captureWebServiceExchange(req: Request, res: Response): void {
           completed,
           captureFailed,
         },
-      });
+      }));
     } catch {
       // Never turn a diagnostic failure into an API failure or log raw errors.
     } finally {
