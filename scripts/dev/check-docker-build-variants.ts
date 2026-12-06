@@ -60,6 +60,7 @@ if (!lstatSync("docker", { throwIfNoEntry: false })?.isDirectory()) {
 const sourceFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
 const allowed = new Set([
   ...variants.flatMap(v => [v.path, `${v.path}.dockerignore`]),
+  "Dockerfile", ".dockerignore",
   "docker/Dockerfile.pdf", "docker/Dockerfile.pdf.dockerignore",
   "scratch/.dockerignore",
 ]);
@@ -67,7 +68,7 @@ for (const path of sourceFiles) {
   const name = path.split("/").at(-1)!;
   if (/^(?:Dockerfile(?:[.-].*)?|Docker\..+|(?:.*\.)?dockerignore)$/i.test(name) &&
       lstatSync(path, { throwIfNoEntry: false }) && !allowed.has(path)) {
-    errors.push(`${path} is misplaced or undeclared. Deployment recipes and ignores belong in docker/ and must be declared in this checker.`);
+    errors.push(`${path} is misplaced or undeclared. Deployment recipes and ignores belong in docker/, apart from the root Universal fallback, and must be declared in this checker.`);
   }
 }
 function ordinaryFile(path: string): Buffer | undefined {
@@ -80,6 +81,16 @@ function ordinaryFile(path: string): Buffer | undefined {
 
 const recipe = ordinaryFile(authoritative);
 const baseline = ordinaryFile(baselinePath);
+// The root pair is a supported default for callers that do not select -f.
+for (const [path, source, expected] of [
+  ["Dockerfile", authoritative, recipe],
+  [".dockerignore", baselinePath, baseline],
+] as const) {
+  const copy = ordinaryFile(path);
+  if (expected && copy && !expected.equals(copy)) {
+    errors.push(`${path} must be byte-identical to ${source}. Restore the default fallback with: cp ${source} ${path}`);
+  }
+}
 // Independently pin the complete baseline: comparing companions alone would let
 // an omission copied to every variant pass. Review shared rule changes explicitly.
 const baselineRules = [
@@ -139,4 +150,4 @@ if (errors.length) {
   console.error("[docker-build-variants] FAILED:\n" + errors.map(e => `  - ${e}`).join("\n"));
   process.exit(1);
 }
-console.log("[docker-build-variants] OK — centralized recipes match; application baselines and approved exclusions are complete; PDF allowlist is intact.");
+console.log("[docker-build-variants] OK — centralized recipes and root Universal fallback match; application baselines and approved exclusions are complete; PDF allowlist is intact.");

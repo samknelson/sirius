@@ -4,8 +4,12 @@
 exclusions or ignore semantics change. Maintained build contract; no deployment
 is enabled by these instructions.
 
-All maintained Docker recipes and companion ignore files live in repository-root
-`docker/`. These are repository deployment infrastructure, not component-owned
+Standard Docker recipes and companion ignore files live in repository-root
+`docker/`. The root `Dockerfile` and `.dockerignore` must also always exist as
+ordinary, byte-identical copies of `docker/Dockerfile.universal` and
+`docker/Dockerfile.universal.dockerignore`, respectively. They support default
+builds that do not select a recipe in `docker/`.
+These are repository deployment infrastructure, not component-owned
 source: their declarations and instructions remain available when optional
 components are removed. The only intentional exception is `scratch/.dockerignore`,
 containing `*` to protect scratch when it is itself used as a context root.
@@ -27,9 +31,8 @@ docker build -f docker/Dockerfile.t631 -t sirius:t631 .
 docker build -f docker/Docker.gbhet-legal -t sirius:gbhet-legal .
 ```
 
-Bare `docker build .` is no longer supported: there is no root Dockerfile or
-root ignore baseline. Replace it with explicit
-`docker build -f docker/Dockerfile.universal -t sirius:universal .`.
+Prefer the explicit recipes above for maintained builds. Bare `docker build .`
+remains supported: it uses the root fallback pair and builds Universal.
 
 Add `--build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_live_xxx` if needed. This is a
 publishable client key, not a secret. Never pass database or vendor credentials
@@ -44,7 +47,8 @@ pruning, non-root runtime user and role-aware health check.
 
 Docker selects the adjacent `<Dockerfile name>.dockerignore` when `-f` selects
 a named recipe. Dockerfile-specific ignores **replace**, rather than extend,
-any root `.dockerignore`; Docker does not merge ignore files. Every application
+the root `.dockerignore`; Docker does not merge ignore files. Default builds
+use the root `.dockerignore`. Every application
 companion therefore contains the entire canonical baseline from
 `docker/Dockerfile.universal.dockerignore`, including secret files, local state,
 tooling and build output.
@@ -134,17 +138,19 @@ arguments, cache and push settings. A shell-based build uses the corresponding
 `-f` argument above. These instructions do not create or edit deployment-branch
 workflow files on main, push images, or deploy services.
 
-External workflows using the former root `Dockerfile` (or relying on its default
-selection) must separately select `docker/Dockerfile.universal`. Workflows using
+External workflows using the root `Dockerfile` (or relying on its default
+selection) remain supported and build Universal. Prefer explicit selections in
+`docker/` for maintained workflows. Workflows using
 the former component-local GBHET Legal path must separately select
-`docker/Docker.gbhet-legal`. There are no forwarding files, symlinks or compatibility
-stubs. This relocation does not change those external workflows.
+`docker/Docker.gbhet-legal`. The root fallback files are complete copies, not
+forwarding files, symlinks or compatibility stubs.
 
 ## Maintaining the copies
 
 Edit the universal recipe, then copy it without changing individual variants:
 
 ```sh
+cp docker/Dockerfile.universal Dockerfile
 for variant in freeman bao t631; do
   cp docker/Dockerfile.universal "docker/Dockerfile.$variant"
 done
@@ -155,6 +161,7 @@ Edit `docker/Dockerfile.universal.dockerignore` for shared exclusions, then refr
 the other application companions (never replace the independent PDF allowlist):
 
 ```sh
+cp docker/Dockerfile.universal.dockerignore .dockerignore
 for variant in freeman bao t631; do
   cp docker/Dockerfile.universal.dockerignore "docker/Dockerfile.$variant.dockerignore"
 done

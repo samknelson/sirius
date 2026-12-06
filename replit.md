@@ -23,15 +23,18 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 -   **Docker variants:** `docker/Dockerfile.universal` is authoritative;
     Freeman, BAO, T631 and GBHET Legal recipes are identical ordinary-file copies.
-    All maintained Docker recipes and companion ignores belong in root `docker/`,
-    independent of optional component source. The intentional non-recipe exception
+    Standard Docker recipes and companion ignores belong in root `docker/`,
+    independent of optional component source. Root `Dockerfile` and `.dockerignore`
+    must always exist as ordinary, byte-identical copies of
+    `docker/Dockerfile.universal` and `docker/Dockerfile.universal.dockerignore`,
+    respectively, for default/fallback builds. The intentional non-recipe exception
     is `scratch/.dockerignore` containing `*`; every effective companion also
     excludes `/scratch/` because nested markers are not inherited.
     The complete application baseline is `docker/Dockerfile.universal.dockerignore`;
     each application variant adds only its approved exclusions. The PDF derived
     image keeps its independent fixture-only allowlist and opt-in browser.
-    There is no root Dockerfile or ignore: replace bare `docker build .` with
-    `docker build -f docker/Dockerfile.universal -t sirius:universal .`.
+    Prefer explicit `docker build -f docker/Dockerfile.<variant> ... .`;
+    bare `docker build .` remains supported and builds Universal.
     GBHET Legal uses `docker build -f docker/Docker.gbhet-legal -t sirius:gbhet-legal .`.
     Universal retains HTA; all other variants exclude it. Freeman and T631
     exclude `components/sitespecific.gbhet*`; Freeman also excludes BAO,
