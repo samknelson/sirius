@@ -1,0 +1,2 @@
+- [UAT service check](uat-service-check.md) — owner-specified Entra → dev.api Freeman token exchange → UAT export; use the credential-free runbook.
+- [Freeman passport response envelope](freeman-passport-response-envelope.md) — legacy migration responses have two success layers and a cursor-date quirk.

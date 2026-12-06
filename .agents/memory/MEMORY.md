@@ -1,6 +1,7 @@
 - [Working review documents](working-review-documents.md) — tracked scratch by default; docs stay; security review explicitly goes in docs/audits/security and must survive task closure.
 - [File inline trust](file-inline-trust.md) — approval is not application authority; retain isolation even for approved documents and check native PDF rendering visually.
 - [Component-owned guidance](component-owned-guidance.md) — feature-specific decisions move with their removable owner; read its local memory before editing.
+- [Freeman UAT checks](../../components/sitespecific.freeman/.agents/memory/uat-service-check.md) — owner-local guidance and the verified credential-free runbook.
 - [BTU Organizing ownership](btu-organizing-ownership.md) — intentionally BTU-only, not optional Card Check enrichment; the Card Check prerequisite belongs to this report alone.
 - [Contract Chat direction](contract-chat-direction.md) — thin vendor-neutral wrapper for contract-specific chat; Foray is the first provider, not the only intended one.
 - [Build tool peer resolution](build-tool-peer-resolution.md) — coordinated peer upgrades, stale lockfile conflicts, and clean-install verification during package security-block recovery.

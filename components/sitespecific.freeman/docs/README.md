@@ -44,6 +44,9 @@ IP restrictions and client activity still apply.
 
 ## Operations and verification
 
+- [Check the UAT assignment export](uat-service-check.md): obtain fresh Entra
+  and Freeman tokens using saved secrets, then validate a small live export
+  without printing credentials or worker details.
 - The existing auto-approve tool is in `scripts/tools/`.
 - `scripts/dev/workflow.toml` preserves the former development branch workflow
   definition; it is not installed in a host that omits this component.
