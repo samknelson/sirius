@@ -1,5 +1,31 @@
 # Debug
 
+## Web-service request/response capture
+
+Capture is **off by default**, even when Debug is enabled. Enable the singleton
+Oneoff plugin configuration **Oneoff Log Full Webservice Requests** to capture
+requests reaching `/api/ws` in private
+System Logs entries under module `webservice_debug`, including authentication
+and dispatch failures. Entries contain parsed request bodies and query values,
+headers, full response text, HTTP status, timing and completion state. There is
+no payload truncation; credential fields and echoes of request credentials are
+masked. Response text is captured before HTTP compression, not as wire bytes.
+An interrupted response is marked incomplete and contains only captured bytes.
+
+Enable Debug on the process serving web-service traffic, briefly enable the
+oneoff configuration, reproduce the problem, inspect the log details, then disable
+the configuration. Other Debug tools can stay enabled. The configuration's
+Enabled switch is the capture switch; **Check capture status** is informational,
+not a background start/stop action. Normal cross-process configuration refresh
+applies; an already captured exchange may finish after disabling.
+Captures can contain worker
+personal data, and large/streaming responses increase memory and log storage.
+System Logs requires admin access. These entries are not linked to entity/client
+history and do not publish shared LOG events. Existing captures remain after
+Debug is disabled; normal explicit log-retention policies can remove them.
+Requests refused by the service-role gate, body parser or upstream proxy before
+the web-service dispatcher are outside this capture.
+
 This normal manifest-discovered component retains ID `debug`, the `debug`
 record-viewer permission, its default-off flag and existing diagnostic URLs.
 It has no schema and source removal never deletes flags, role assignments,

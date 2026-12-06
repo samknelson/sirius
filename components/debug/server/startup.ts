@@ -5,10 +5,14 @@ import { requestEffectiveDateHook } from "../../../server/services/request-effec
 import { getEffectiveUser } from "../../../server/modules/masquerade";
 import { storage } from "../../../server/storage";
 import { registerSamlCapture } from "./saml";
+import { registerWebServiceCapture } from "./webservices";
+import { registerWebServiceCaptureHelp } from "./webservices-help";
 import { registerEventBusIntrospectRoutes } from "./modules/event-bus-introspect";
 
 export function register(): void {
   registerSamlCapture();
+  registerWebServiceCapture();
+  registerWebServiceCaptureHelp();
   alterHooks.registerSync(logCleanupDefaultsHook, {
     id: "debug.log-cleanup.default", component: "debug", priority: 10, metadata: {},
     description: "Suggest disabled seven-day SAML capture cleanup",

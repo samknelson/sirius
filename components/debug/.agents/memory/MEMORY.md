@@ -1,1 +1,2 @@
 - [Private SAML capture](private-saml-capture.md) — full assertions belong only in admin capture, never entity history or shared events.
+- [Web-service capture opt-in](webservice-capture.md) — Debug alone must not enable full request/response logging across existing sites.
