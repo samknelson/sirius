@@ -154,6 +154,7 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
   const [eventFilter, setEventFilter] = useState(applied.jobGroupId ?? "all");
   const [showStatusFilter, setShowStatusFilter] = useState(applied.showStatusId ?? "all");
   const [departmentFilter, setDepartmentFilter] = useState(applied.departmentId ?? "all");
+  const [supervisorFilter, setSupervisorFilter] = useState(applied.supervisorId ?? "all");
   const [jobNumberFilter, setJobNumberFilter] = useState(applied.title ?? "");
   const [validationError, setValidationError] = useState<string>();
   const page = applied.page;
@@ -203,6 +204,13 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
   const { data: departmentOptions = [] } = useQuery<DepartmentOption[]>({
     queryKey: ["/api/options/department"],
   });
+
+  const { data: supervisorContext, isPending: supervisorsPending, isError: supervisorsError } = useQuery<{
+    options: NonNullable<EdlsSheetWithRelations["supervisorUser"]>[];
+  }>({
+    queryKey: ["/api/edls/supervisor-context"],
+  });
+  const supervisorOptions = supervisorContext?.options ?? [];
   
   const dateFilterOptions = useMemo(() => getDateFilterOptions(), []);
   
@@ -260,6 +268,7 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
     jobGroupId: eventFilter !== "all" ? eventFilter : undefined,
     showStatusId: showStatusFilter !== "all" ? showStatusFilter : undefined,
     departmentId: departmentFilter !== "all" ? departmentFilter : undefined,
+    supervisorId: supervisorFilter !== "all" ? supervisorFilter : undefined,
     title: jobNumberFilter.trim() || undefined,
     page: 0,
   };
@@ -267,7 +276,7 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
   const queryString = buildSheetsQueryString(page, {
     dateFrom: applied.dateFrom, dateTo: applied.dateTo, status: applied.status,
     jobGroupId: applied.jobGroupId, showStatusId: applied.showStatusId,
-    departmentId: applied.departmentId, title: applied.title,
+    departmentId: applied.departmentId, supervisorId: applied.supervisorId, title: applied.title,
   });
   
   const { data: sheetsData, isLoading, isFetching, isPlaceholderData, isError, refetch } = useQuery<PaginatedEdlsSheets>({
@@ -331,7 +340,7 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
   const canGoNext = pagination.totalPages > 0 && page + 1 < pagination.totalPages && !isFetching && !isError && !urlError;
   const anyFilterActive =
     applied.dateFilter !== "all" || !!applied.status || !!applied.jobGroupId ||
-    !!applied.showStatusId || !!applied.departmentId || !!applied.title;
+    !!applied.showStatusId || !!applied.departmentId || !!applied.supervisorId || !!applied.title;
 
   return (
     <div className="container mx-auto py-8">
@@ -501,6 +510,33 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="sheet-supervisor-filter" className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
+                <UserCheck className="h-4 w-4" />
+                Supervisor
+              </label>
+              <Select value={supervisorFilter} onValueChange={setSupervisorFilter}>
+                <SelectTrigger id="sheet-supervisor-filter" className="w-[220px]" data-testid="select-supervisor-filter">
+                  <SelectValue placeholder="All Supervisors" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Supervisors</SelectItem>
+                  {supervisorFilter !== "all" && !supervisorOptions.some(option => option.id === supervisorFilter) && (
+                    <SelectItem value={supervisorFilter}>
+                      {supervisorsPending ? "Loading supervisor…" : "Unavailable supervisor"}
+                    </SelectItem>
+                  )}
+                  {supervisorOptions.map(option => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {formatUserName(option)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {supervisorsPending && <span className="text-sm text-muted-foreground">Loading supervisors…</span>}
+              {supervisorsError && <span role="alert" className="text-sm text-destructive">Failed to load supervisors.</span>}
             </div>
 
             {/*

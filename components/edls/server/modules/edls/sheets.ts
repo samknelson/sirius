@@ -69,12 +69,18 @@ export function registerEdlsSheetsRoutes(
         facilityId,
         showStatusId,
         departmentId,
+        supervisorId,
         title,
         changedSince
       } = req.query;
 
       const page = parseInt(pageParam as string) || 0;
       const limit = Math.min(parseInt(limitParam as string) || 100, 100);
+
+      if (supervisorId !== undefined && typeof supervisorId !== "string") {
+        res.status(400).json({ message: "supervisorId must be a single user ID" });
+        return;
+      }
 
       const dates = sheetDateFiltersSchema.safeParse(req.query);
       if (!dates.success) {
@@ -108,6 +114,7 @@ export function registerEdlsSheetsRoutes(
           facilityId: facilityId as string | undefined,
           showStatusId: showStatusId as string | undefined,
           departmentId: departmentId as string | undefined,
+          supervisorId: typeof supervisorId === "string" ? supervisorId.trim() || undefined : undefined,
           // A blank or whitespace-only title narrows nothing; treat it as absent
           // rather than matching every sheet against '%%'.
           title: typeof title === 'string' && title.trim() !== '' ? title.trim() : undefined,

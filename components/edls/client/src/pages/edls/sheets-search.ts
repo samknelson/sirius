@@ -11,12 +11,13 @@ export interface SheetSearch {
   jobGroupId?: string;
   showStatusId?: string;
   departmentId?: string;
+  supervisorId?: string;
   title?: string;
   page: number;
 }
 
 const dateModes = ["all", "today", "tomorrow", "day2", "day3", "day4", "day5", "day6", "other", "range"];
-const searchKeys = ["dateFilter", "dateFrom", "dateTo", "status", "jobGroupId", "showStatusId", "departmentId", "title", "page"];
+const searchKeys = ["dateFilter", "dateFrom", "dateTo", "status", "jobGroupId", "showStatusId", "departmentId", "supervisorId", "title", "page"];
 
 export function validateSheetSearch(value: SheetSearch): string | undefined {
   if ([value.dateFrom, value.dateTo].some(date => date !== undefined && !calendarDateSchema.safeParse(date).success)) {
@@ -44,7 +45,7 @@ export function readSheetSearch(search: string, today = getTodayYmd()): { value:
   };
   const rawPage = params.get("page") ?? "0";
   if (/^\d+$/.test(rawPage) && Number.isSafeInteger(Number(rawPage))) value.page = Number(rawPage);
-  for (const key of ["status", "jobGroupId", "showStatusId", "departmentId", "title"] as const) {
+  for (const key of ["status", "jobGroupId", "showStatusId", "departmentId", "supervisorId", "title"] as const) {
     const text = params.get(key)?.trim();
     if (text && text !== "all") value[key] = text;
   }

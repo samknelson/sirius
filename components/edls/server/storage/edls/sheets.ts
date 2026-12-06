@@ -142,6 +142,7 @@ export interface EdlsSheetsFilterOptions {
   facilityId?: string;
   showStatusId?: string;
   departmentId?: string;
+  supervisorId?: string;
   /**
    * Case-insensitive "contains" match on the sheet title (the job number).
    * A blank string is not a filter — the caller is expected to drop it.
@@ -285,6 +286,9 @@ export function createEdlsSheetsStorage(): EdlsSheetsStorage {
       }
       if (filters?.departmentId) {
         conditions.push(eq(edlsSheets.departmentId, filters.departmentId));
+      }
+      if (filters?.supervisorId) {
+        conditions.push(eq(edlsSheets.supervisor, filters.supervisorId));
       }
       if (filters?.title) {
         // `ilike` needs the wildcards escaped, or a title containing % or _
