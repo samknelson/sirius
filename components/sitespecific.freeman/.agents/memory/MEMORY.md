@@ -1,2 +1,3 @@
 - [UAT service check](uat-service-check.md) — owner-specified Entra → dev.api Freeman token exchange → UAT export; use the credential-free runbook.
+- [Production time zone](production-time-zone.md) — owner confirmed Freeman production uses Pacific local time; do not assume UTC.
 - [Freeman passport response envelope](freeman-passport-response-envelope.md) — legacy migration responses have two success layers and a cursor-date quirk.
