@@ -7,7 +7,7 @@ export function registerWebServiceCaptureHelp(): void {
     description: "Explain private web-service captures in System Logs",
     alter: entries => [...entries, {
       id: "system:debug-webservice-capture" as const,
-      paths: ["/config/logs", "/config/components", "/admin/oneoff", "/admin/plugin-configs/oneoff", "/admin/plugin-configs/oneoff/%"],
+      paths: ["/config/components", "/admin/oneoff", "/admin/plugin-configs/oneoff", "/admin/plugin-configs/oneoff/%"],
       summary: "Enable the Debug oneoff capture configuration briefly to record complete web-service exchanges in System Logs.",
       details: `
         <h3>Purpose</h3><p>Use private web-service captures to diagnose the actual request and response format without changing the caller.</p>

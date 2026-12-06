@@ -127,7 +127,7 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:system-log-retention",
-    paths: ["/config/logs", "/config/logs/retention"],
+    paths: ["/config/logs/retention"],
     summary: "Browse System Logs and choose how long each exact module and operation combination is retained, with Keep always as the default.",
     details: `
       <h3>Purpose</h3><p>Use <strong>Logs</strong> to browse, filter, search and open entry details. Use <strong>Retention</strong> to review counts and saved retention policies.</p>

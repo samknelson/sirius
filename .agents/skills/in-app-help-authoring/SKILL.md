@@ -1,21 +1,20 @@
 ---
 name: in-app-help-authoring
-description: Author and verify in-app help in the existing /config/helps framework. Load during planning and implementation of user-facing feature or screen changes, and whenever creating or updating help content.
+description: Author and verify explicitly requested in-app help in the existing /config/helps framework. Automatic help authoring for feature changes is paused.
 ---
 
 # In-App Help Authoring
 
 ## When to use
 
-Load this skill during planning and implementation when adding or changing a
-feature, screen, action, label, permission, prerequisite, or status meaning
-that a user encounters, or when editing help itself. Include affected help
-and its verification in the task's acceptance criteria. Ship the help update
-with the behavior; do not leave it for a later documentation task.
+Automatic help authoring is paused by the owner. Do not generate help merely
+because a feature, screen, action, label, permission, prerequisite, or status
+meaning changed. Do not add mandatory help work to ordinary task plans.
 
-If existing help remains accurate and sufficient, document why no update is
-needed in the completion notes. A visual-only change can qualify; a new
-workflow normally cannot. Do not backfill unrelated screens as part of a task.
+Use this skill only when the user explicitly requests creating, editing, or
+removing help content. Verify the requested content change, keep its scope
+narrow, and do not backfill unrelated screens. Existing help and the help
+framework remain enabled; this pause does not authorize deleting other entries.
 
 ## Read the behavior before writing
 
