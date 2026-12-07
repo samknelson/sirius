@@ -52,7 +52,7 @@ vi.mock("../../server/plugins/ledger/charge", () => ({
 describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment mutation safety (disposable PostgreSQL)", () => {
   let root: string;
   let started = false;
-  let hours: typeof import("../../server/storage/worker-hours").WorkerHoursStorage;
+  let hours: import("../../server/storage/worker-hours").WorkerHoursStorage;
   let service: typeof import("../../server/services/bao-stale-employment-termination").terminateStaleBaoEmployment;
   const asOf = new Date(2025, 1, 1);
   const query = async (sql: string, values: unknown[] = []) => (await state.pool.query(sql, values)).rows;

@@ -55,9 +55,11 @@ beforeAll(async () => {
   }, parseFilters);
   registerWorkerExportRoute(app, pass, permission, {
     workers: { getWorkersForExportBatch: batch },
-    workerIds: { getShowOnListsIdTypes: async () => [], getWorkerIdsForListByWorkerIds: async () => [] },
+    workerIds: { getExportIdTypes: async () => [], getWorkerIdsForExport: async () => [] },
     employers: { getByIds: async () => [] },
     cardchecks: { getLatestSignedDatesByWorkerIds: async () => [] },
+    emailOptins: { getEmailOptinsByEmails: async () => new Map() },
+    smsOptins: { getSmsOptinsByPhoneNumbers: async () => new Map() },
     getMemberStatusOptions: async () => [],
   });
   server = http.createServer(app);

@@ -183,7 +183,7 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequenti
     expect((await next.json()).currentStep).toBe("review");
     const ctx = () => ({ wizardId: wizard.id, wizard: current, storage, input: {}, req: {} as any, reportProgress: async () => {} });
     const review = await step("review").getData!(ctx());
-    expect(review.rows.map((r: any) => r.status)).toEqual(["applicable", "duplicate_file", "no_match", "applicable"]);
+    expect((review.rows as Array<{ status: string }>).map(r => r.status)).toEqual(["applicable", "duplicate_file", "no_match", "applicable"]);
     expect((await post(wizard.id, "review/submit", { input: { snapshot: review.snapshot, confirm: true } })).status).toBe(200);
 
     // Fail one note after its credit insert, and the other result after its

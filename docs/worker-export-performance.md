@@ -1,5 +1,64 @@
 # Worker CSV export: reproducible completion check
 
+## Selectable sets compatibility adaptation
+
+The four worker-export handoffs were compared as source, not installed as a
+replacement application. Their buffered CSV service was **not** adopted.
+The existing 250-row keyset stream, timeouts, backpressure, disconnect checks,
+prompt headers, and connection-per-batch behavior remain in place.
+
+`GET /api/workers/export-sets` and GET/POST `/api/workers/export` are
+authenticated staff routes, registered before worker-ID catch-alls. POST
+retains its additional `workers.ssn` permission and body-only SSN filter.
+Both list paths and exports now use the same actual directory parser.
+
+Explicit repeated `groups` select `identity`, `contact`, `employment`,
+`membership`, `benefits`, and `sensitive`; Identity is required. No groups
+means nonsensitive legacy defaults, with Benefits enabled only by
+`includeBenefits=true` (string or boolean) and the enabled component.
+Explicit invalid/unavailable groups fail before CSV headers.
+
+Unlike the source handoff, the destination has system historical/reported SSN
+and tax-ID types. These are **sensitive**, never ordinary Identity columns.
+Current SSNs are projected as NULL and system ID values are excluded from
+storage enrichment unless explicitly selected. An SSN-filtered export
+suppresses every sensitive identifier even when selected. No permission
+redesign was made. Metadata contains type labels, not worker values.
+
+Configured identifiers use type-keyed cells with ordered columns, preserving
+duplicate headings and multiple values. Contact selection remains unchanged:
+primary/oldest phone (not newly active-only), active primary/oldest postal.
+The destination's `verified` status exports as Deliverable; Vacant and
+Returned Mail remain distinct rather than being collapsed to Unknown.
+Consent uses existing normalized lookup conventions in bounded batches.
+
+## Adaptation verification (2026-12-07)
+
+- Focused route/contract checks cover privacy defaults, system-ID bypass,
+  keyed headings, consent, optional columns, group validation, permissions,
+  secure filtering, interrupted streams, slow readers and cancellation.
+- The rollback-only development fixture traversed 10,000 synthetic workers
+  in three sort/filter combinations and compared **every list page**, not
+  one oversized page. The older one-page comparison could exclude trailing
+  synthetic records when unrelated existing workers filled that page.
+- Local HTTP EOF checks returned 10,150 unfiltered rows (10,000 synthetic),
+  first byte 17 ms / completion 626 ms; filtered EOF returned 10,000 rows,
+  first byte 4 ms / completion 1,691 ms. These measurements used synthetic
+  contacts without representative employment distributions.
+- The directory rollback fixture exercised the real parser and storage for
+  employment, multibenefit, benefit-role/history, disabled components, ID
+  order/multiple values, and NULL SSN projection/suppression.
+- The one-time synthetic browser fixture rendered the actual Workers page
+  and sanitized built-in Help dialog, and checked applied versus draft
+  filters, sensitive reset, secure POST, retryable metadata/download errors,
+  completion, and mobile dialog layout.
+- Vite and server esbuild compilation ran directly, **without** `npm run
+  build`, `db:push`, or schema changes.
+
+Browser fixtures intercept fictional session/API responses only. They do not
+prove a real signed-in deployment session, its configured help listing, or
+production-proxy behavior. No production performance claim is made.
+
 Run against a **development** PostgreSQL schema with the worker tables and optional benefits component installed:
 
 ```sh

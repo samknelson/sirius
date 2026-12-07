@@ -414,6 +414,7 @@ export default function Workers() {
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
     } catch {
       toast({ title: "Failed to export workers", variant: "destructive" });
+      throw new Error("The CSV could not be downloaded. Please retry.");
     }
   }, [appliedSsn, toast]);
 

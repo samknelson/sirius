@@ -667,6 +667,7 @@ export function createCommEmailStorage(): CommEmailStorage {
 }
 
 export interface CommEmailOptinStorage {
+  getEmailOptinsByEmails(emails: string[]): Promise<Map<string, CommEmailOptin>>;
   getEmailOptinByEmail(email: string): Promise<CommEmailOptin | undefined>;
   getEmailOptinByPublicToken(token: string): Promise<CommEmailOptin | undefined>;
   getEmailOptin(id: string): Promise<CommEmailOptin | undefined>;
@@ -685,6 +686,16 @@ function normalizeEmail(email: string): string {
 
 export function createCommEmailOptinStorage(): CommEmailOptinStorage {
   return {
+    async getEmailOptinsByEmails(emails) {
+      if (!emails.length) return new Map();
+      const rows = await getClient().select().from(commEmailOptin)
+        .where(inArray(commEmailOptin.email, [...new Set(emails.map(normalizeEmail))]));
+      const normalized = new Map(rows.map(row => [row.email, row]));
+      return new Map(emails.flatMap(email => {
+        const row = normalized.get(normalizeEmail(email));
+        return row ? [[email, row] as const] : [];
+      }));
+    },
     async getEmailOptinByEmail(email: string): Promise<CommEmailOptin | undefined> {
       const client = getClient();
       const normalized = normalizeEmail(email);

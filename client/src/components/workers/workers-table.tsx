@@ -1,4 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
+import { WorkerExportDialog } from "./worker-export-dialog";
+import { readWorkerExportResponse } from "@/lib/secure-worker-export";
+import type { WorkerExportGroup } from "@shared/worker-export";
 import { ArrowUpDown, User, Eye, Search, Home, Building2, MapPin, CheckCircle2, XCircle, Scale, Stethoscope, Smile, Eye as EyeIcon, Star, Download, GraduationCap, Heart, Laptop, ShoppingBag, Mail, Phone, FileText, Briefcase, Users, Landmark, type LucideIcon } from "lucide-react";
 import { renderIcon } from "@/components/ui/icon-picker";
 import { Button } from "@/components/ui/button";
@@ -85,7 +88,7 @@ interface WorkersTableProps {
   onContactChange?: (query: string) => void;
   ssnQuery?: string;
   onSsnChange?: (query: string) => void;
-  onSecureExport?: (filters: Record<string, unknown>) => void;
+  onSecureExport?: (filters: Record<string, unknown>) => Promise<void>;
   onApplySearch?: () => void;
   appliedNameId?: string;
   appliedContact?: string;
@@ -902,7 +905,7 @@ export function WorkersTable({
   };
 
   // CSV Export function - calls server endpoint to get all matching workers
-  const handleExportCSV = () => {
+  const handleExportCSV = async (groups: WorkerExportGroup[]) => {
     // Build URL with the last-APPLIED search/filter parameters so the export
     // always matches what the list is showing (apply-button model).
     const exportNameId = externalAppliedNameId ?? nameIdQuery;
@@ -913,6 +916,7 @@ export function WorkersTable({
     const exportBenefitRoleFilters: WorkerBenefitRoleFilters =
       normalizeWorkerBenefitRoleFilters(exportFilters, showBenefitRoleFilters);
     const requestFilters: Record<string, unknown> = {
+      groups,
       nameIdSearch: exportNameId,
       contactSearch: exportContact,
       sortBy,
@@ -962,7 +966,7 @@ export function WorkersTable({
       ...exportBenefitRoleFilters,
     };
     if (onSecureExport) {
-      onSecureExport(requestFilters);
+      await onSecureExport(requestFilters);
       return;
     }
     
@@ -974,7 +978,15 @@ export function WorkersTable({
       else params.set(key, String(value));
     }
     const exportUrl = `/api/workers/export?${params.toString()}`;
-    window.location.href = exportUrl;
+    const blob = await readWorkerExportResponse(await fetch(exportUrl, { credentials: "include" }));
+    const blobUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = blobUrl;
+    anchor.download = `workers_export_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
   };
 
   if (isLoading) {
@@ -1032,16 +1044,7 @@ export function WorkersTable({
               <span className="text-sm font-medium text-primary" data-testid="text-total-workers">
                 {filteredWorkers.length} of {workers.length}
               </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportCSV}
-                data-testid="button-export-csv"
-                className="gap-2"
-              >
-                <Download size={16} />
-                Export CSV
-              </Button>
+              {hasPermission("staff") && <WorkerExportDialog download={handleExportCSV} suppressSensitive={!!onSecureExport} />}
             </div>
           </div>
           

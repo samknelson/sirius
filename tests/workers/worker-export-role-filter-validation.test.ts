@@ -29,11 +29,13 @@ describe("worker export role-filter validation", () => {
       {
         workers: { getWorkersForExportBatch: getBatch as any },
         workerIds: {
-          getShowOnListsIdTypes,
-          getWorkerIdsForListByWorkerIds: vi.fn(),
+          getExportIdTypes: getShowOnListsIdTypes,
+          getWorkerIdsForExport: vi.fn(),
         },
         employers: { getByIds: vi.fn() },
         cardchecks: { getLatestSignedDatesByWorkerIds: vi.fn() },
+        emailOptins: { getEmailOptinsByEmails: vi.fn() },
+        smsOptins: { getSmsOptinsByPhoneNumbers: vi.fn() },
         getMemberStatusOptions,
       },
     );

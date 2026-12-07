@@ -11,6 +11,7 @@ import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import puppeteer from "puppeteer-core";
 import { getSystemHelp } from "../../server/help/system/index.ts";
+import { getWorkerExportSets } from "../../shared/worker-export.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const origin = "http://127.0.0.1:5193";
@@ -42,7 +43,7 @@ const vite = await createServer({
 let browser;
 try {
   await vite.listen();
-  browser = await puppeteer.launch({ executablePath: "/repl/tools/bin/chromium", headless: true,
+  browser = await puppeteer.launch({ executablePath: "/repl/tools/bin/chromium", headless: true, pipe: true,
     args: ["--no-sandbox", "--disable-dev-shm-usage"], timeout: 60000 });
   const page = await browser.newPage();
   await page.setViewport({ width: 1365, height: 1000 });
@@ -91,6 +92,8 @@ try {
       ]); break;
       case "/api/workers/list-settings": response = { displayMode: "member-status", accountConfigured: false, cardcheckDefinitionIds: [] }; break;
       case "/api/workers/latest-dues": response = {}; break;
+      case "/api/workers/export-sets":
+        response = getWorkerExportSets(optional ? components : [], [{ id: "badge", name: "Badge" }]); break;
       case "/api/workers/export":
         return request.respond({ status: 200, contentType: "text/csv",
           headers: { "Content-Disposition": 'attachment; filename="fixture-workers.csv"' }, body: "First Name\nMorgan\n" });
@@ -184,11 +187,16 @@ try {
   await page.click('input[aria-label="Currently employed, including leave"]');
   assert.ok(await page.$eval('[data-testid="applied-worker-filter-chips"]', el => el.textContent.includes("Specific employment statuses")), "Applied mode chip must not follow the draft");
   await page.click('[data-testid="button-export-csv"]');
+  await page.waitForSelector('[data-testid="button-confirm-export"]:not([disabled])');
+  await page.click('[data-testid="button-confirm-export"]');
+  await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.textContent.includes("Download complete"));
   await page.waitForNetworkIdle({ idleTime: 200 });
   const exported = requests.findLast(request => request.path === "/api/workers/export");
   assert.equal(exported.body.employmentMode, "custom");
   assert.equal(exported.body.employmentStatusIds, "term");
   assert.equal(exported.body.employerIds, "A,B");
+  await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find(button => button.textContent === "Close")?.click());
+  await page.waitForSelector('[role="dialog"]', { hidden: true });
   await page.click('[data-testid="checkbox-select-worker-fixture-worker-1"]');
   await page.click('[data-testid="workers-bulk-action-select-all-matching"]');
   await page.waitForNetworkIdle({ idleTime: 200 });
@@ -249,6 +257,12 @@ try {
   assert.equal(await page.$('[data-testid="contextual-worker-filters"]'), null, "Legacy consumers retain their original filter controls");
   assert.ok(await page.$eval("body", el => el.innerText.includes("L-456")), "Legacy consumers retain their batch-loaded ID values");
   assert.deepEqual(requests.filter(request => request.path === "/api/worker-ids/for-list").at(-1).body.workerIds, ["legacy-visible-worker"]);
+  await page.type('[data-testid="input-search-name-id"]', "Legacy");
+  await page.click('[data-testid="button-export-csv"]');
+  await page.waitForSelector('[data-testid="button-confirm-export"]:not([disabled])');
+  await page.click('[data-testid="button-confirm-export"]');
+  await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.textContent.includes("Download complete"));
+  assert.equal(requests.findLast(request => request.path === "/api/workers/export").body.nameIdSearch, "Legacy");
   assert.deepEqual(errors, []);
   console.log("Worker directory Chromium fixture passed: accordion draft persistence, metadata groups, search-independent bulk actions, employer defaults and cleanup, applied/export/select-all parity, page ID batching, optional modules, help and mobile rendering");
 } catch (error) {

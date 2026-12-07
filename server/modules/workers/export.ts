@@ -9,7 +9,6 @@ import type {
 import type {
   WorkerStorage,
   WorkerWithDetails,
-  WorkersExportParams,
   WorkerExportCursor,
   WorkerExportBatch,
 } from "../../storage/workers";
@@ -19,21 +18,26 @@ import {
   isComponentEnabledSync,
 } from "../../services/component-cache";
 import {
-  normalizeWorkerBenefitRoleFilters,
   WorkerBenefitRoleFilterError,
 } from "@shared/worker-benefit-role-filters";
 import { parseWorkerSsnFilter, WorkerSsnFilterError } from "./ssn-filter";
-import { normalizeWorkerDirectoryFilters, WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
+import { WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
+import { getWorkerExportSets, resolveWorkerExportGroups, WorkerExportGroupError, type WorkerExportGroup } from "@shared/worker-export";
+import { isSystemWorkerIdType } from "@shared/worker-identity";
+import type { CommEmailOptinStorage, CommSmsOptinStorage } from "../../storage/comm";
+import { parseWorkersWithDetailsFilters } from "./directory-filters";
 
 export interface WorkerExportDependencies {
   workers: Pick<WorkerStorage, "getWorkersForExportBatch">;
   workerIds: Pick<
     WorkerIdStorage,
-    "getShowOnListsIdTypes" | "getWorkerIdsForListByWorkerIds"
+    "getExportIdTypes" | "getWorkerIdsForExport"
   >;
   employers: Pick<EmployerStorage, "getByIds">;
   getMemberStatusOptions: () => Promise<Array<{ id: string; name: string }>>;
   cardchecks: Pick<CardcheckStorage, "getLatestSignedDatesByWorkerIds">;
+  emailOptins: Pick<CommEmailOptinStorage, "getEmailOptinsByEmails">;
+  smsOptins: Pick<CommSmsOptinStorage, "getSmsOptinsByPhoneNumbers">;
 }
 
 const EXPORT_BATCH_SIZE = 250;
@@ -83,8 +87,12 @@ function workerToCsvRow(
   includeBenefits: boolean,
   includeSsn: boolean,
   cardcheckDates: Map<string, string | null> | null,
+  emailOptins: Map<string, { optin: boolean }>,
+  smsOptins: Map<string, { optin: boolean }>,
 ): Record<string, string> {
   const row: Record<string, string> = {
+    "Display Name": worker.contact_name || "",
+    "Sirius ID": String(worker.sirius_id ?? ""),
     "First Name": worker.given || "",
     "Middle Name": worker.middle || "",
     "Last Name": worker.family || "",
@@ -92,7 +100,7 @@ function workerToCsvRow(
   if (includeSsn) row.SSN = formatSSN(worker.ssn);
 
   for (const idType of showOnListsTypes) {
-    row[idType.name] = workerIdMap.get(worker.id)?.get(idType.id) || "";
+    row[`identifier:${idType.id}`] = workerIdMap.get(worker.id)?.get(idType.id) || "";
   }
 
   row["Job Title"] = worker.denorm_job_title || "";
@@ -123,6 +131,16 @@ function workerToCsvRow(
   row.Country = worker.address_country || "";
   row.Email = worker.contact_email || "";
   row["Phone Number"] = worker.phone_number || "";
+  const consent = (value: string | null, records: Map<string, { optin: boolean }>) =>
+    !value?.trim() ? "" : !records.has(value) ? "Not Opted In" : records.get(value)!.optin ? "Opted In" : "Opted Out";
+  row["Email Opt-Out Status"] = consent(worker.contact_email, emailOptins);
+  row["Text Opt-Out Status"] = consent(worker.phone_number, smsOptins);
+  // Destination statuses are richer than the source's deliverable/undeliverable.
+  const addressStatuses: Record<string, string> = {
+    verified: "Deliverable", undeliverable: "Undeliverable", vacant: "Vacant", returned_mail: "Returned Mail",
+  };
+  row["Address Deliverability"] = !worker.address_id ? "" :
+    addressStatuses[worker.address_deliverability ?? ""] ?? "Unknown";
 
   if (includeBenefits) {
     row["Current Benefits"] = (worker.benefits || [])
@@ -134,35 +152,8 @@ function workerToCsvRow(
   return row;
 }
 
-function buildColumns(
-  showOnListsTypes: ShowOnListsIdType[],
-  includeBenefits: boolean,
-  includeSsn: boolean,
-  includeCardchecks: boolean,
-): string[] {
-  return [
-    "First Name",
-    "Middle Name",
-    "Last Name",
-    ...(includeSsn ? ["SSN"] : []),
-    ...showOnListsTypes.map((type) => type.name),
-    "Job Title",
-    "Bargaining Unit",
-    "Member Status",
-    ...(includeCardchecks ? ["Card Check Signature Date"] : []),
-    "Work Status",
-    "Employer(s)",
-    "Street",
-    "Address Line 2",
-    "City",
-    "State",
-    "Postal Code",
-    "Country",
-    "Email",
-    "Phone Number",
-    ...(includeBenefits ? ["Current Benefits"] : []),
-  ];
-}
+const exportComponents = () => ["trust.benefits", "bargainingunits", "cardcheck"]
+  .filter(id => isCacheInitialized() && isComponentEnabledSync(id));
 
 export function registerWorkerExportRoute(
   app: Express,
@@ -170,6 +161,15 @@ export function registerWorkerExportRoute(
   requirePermission: (permissionKey: string) => RequestHandler,
   dependencies: WorkerExportDependencies,
 ): void {
+  app.get("/api/workers/export-sets", requireAuth, requirePermission("staff"), async (_req, res) => {
+    try {
+      const types = await withExportTimeout(dependencies.workerIds.getExportIdTypes(true), "export metadata");
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json(getWorkerExportSets(exportComponents(), types));
+    } catch {
+      res.status(500).json({ message: "Could not load export sets. Please retry." });
+    }
+  });
   const handler: RequestHandler = async (req, res) => {
       let streamingStarted = false;
       let clientDisconnected = false;
@@ -230,108 +230,39 @@ export function registerWorkerExportRoute(
           return res.status(400).json({ message: "SSN filters require a secure request body" });
         }
         const query = req.method === "POST" ? req.body ?? {} : req.query;
-        const directoryFilters = normalizeWorkerDirectoryFilters(query);
+        const filters = parseWorkersWithDetailsFilters(query);
         const ssnFilter = req.method === "POST" ? parseWorkerSsnFilter(query.ssn) : undefined;
-        const nameIdSearch =
-          typeof query.nameIdSearch === "string"
-            ? query.nameIdSearch
-            : undefined;
-        const contactSearch =
-          typeof query.contactSearch === "string"
-            ? query.contactSearch
-            : undefined;
-        const sortOrder =
-          query.sortOrder === "desc" ? "desc" : "asc";
-        const validSortByValues = ["lastName", "firstName", "employer"] as const;
-        const sortByParam =
-          typeof query.sortBy === "string" ? query.sortBy : "";
-        const sortBy = (validSortByValues as readonly string[]).includes(
-          sortByParam,
-        )
-          ? (sortByParam as (typeof validSortByValues)[number])
-          : "lastName";
-
-        const employerId =
-          typeof query.employerId === "string" &&
-          query.employerId !== "all"
-            ? query.employerId
-            : undefined;
-        const employerTypeId =
-          typeof query.employerTypeId === "string" &&
-          query.employerTypeId !== "all"
-            ? query.employerTypeId
-            : undefined;
-        const bargainingUnitId =
-          typeof query.bargainingUnitId === "string" &&
-          query.bargainingUnitId !== "all"
-            ? query.bargainingUnitId
-            : undefined;
-        const benefitId =
-          typeof query.benefitId === "string" &&
-          query.benefitId !== "all"
-            ? query.benefitId
-            : undefined;
-        const hasMultipleEmployers = query.hasMultipleEmployers === "true" || query.hasMultipleEmployers === true;
-        const validContactStatuses = [
-          "all",
-          "has_email",
-          "missing_email",
-          "has_phone",
-          "missing_phone",
-          "has_address",
-          "missing_address",
-          "complete",
-          "incomplete",
-        ];
-        const contactStatusParam =
-          typeof query.contactStatus === "string"
-            ? query.contactStatus
-            : "";
-        const contactStatus = validContactStatuses.includes(contactStatusParam)
-          ? (contactStatusParam as WorkersExportParams["contactStatus"])
-          : "all";
-        const jobTitle =
-          typeof query.jobTitle === "string" &&
-          query.jobTitle.trim()
-            ? query.jobTitle.trim()
-            : undefined;
-        const memberStatusId =
-          typeof query.memberStatusId === "string" &&
-          query.memberStatusId !== "all"
-            ? query.memberStatusId
-            : undefined;
-        const representativeId =
-          typeof query.representativeId === "string" &&
-          query.representativeId !== "all"
-            ? query.representativeId
-            : undefined;
-        const includeBenefits = query.includeBenefits === "true" || query.includeBenefits === true;
-        // Validate before reading export metadata or sending CSV headers. An
-        // invalid filter is a client error, not a failed or partial export.
-        const roleFilters = normalizeWorkerBenefitRoleFilters(
-          query,
-          isCacheInitialized() && isComponentEnabledSync("trust.benefits"),
-        );
+        // Resolve selection before any value lookup. SSN searches suppress ALL
+        // sensitive identifiers, even when explicitly selected.
+        const components = exportComponents();
+        const groups: WorkerExportGroup[] = resolveWorkerExportGroups(query.groups, getWorkerExportSets(components, []), query.includeBenefits);
+        const includeSensitive = groups.includes("sensitive") && !ssnFilter;
+        const includeBenefits = groups.includes("benefits");
 
         // These labels define the CSV shape and are read once. Per-worker
         // enrichment is intentionally done below for only the current batch.
-        const [showOnListsTypes, memberStatusOptions] = await withExportTimeout(
+        const [exportIdTypes, memberStatusOptions] = await withExportTimeout(
           Promise.all([
-            dependencies.workerIds.getShowOnListsIdTypes(),
-            dependencies.getMemberStatusOptions(),
+            dependencies.workerIds.getExportIdTypes(includeSensitive),
+            groups.includes("membership") ? dependencies.getMemberStatusOptions() : Promise.resolve([]),
           ]),
           "export metadata",
         );
         const memberStatusNameMap = new Map<string, string>(
           memberStatusOptions.map((option) => [option.id, option.name]),
         );
-        const includeCardchecks = isCacheInitialized() && isComponentEnabledSync("cardcheck");
-        const columns = buildColumns(showOnListsTypes, includeBenefits, !ssnFilter, includeCardchecks);
+        const showOnListsTypes = exportIdTypes.filter(type => includeSensitive || !isSystemWorkerIdType(type.id));
+        const includeCardchecks = groups.includes("membership") && components.includes("cardcheck");
+        const columns = getWorkerExportSets(components, showOnListsTypes)
+          .filter(set => groups.includes(set.id) && (set.id !== "sensitive" || includeSensitive))
+          .flatMap(set => set.columns);
+        if (clientDisconnected || res.destroyed) return;
 
         const filename = `workers_export_${new Date()
           .toISOString()
           .split("T")[0]}.csv`;
         res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Cache-Control", "private, no-store");
         res.setHeader(
           "Content-Disposition",
           buildContentDisposition("attachment", filename),
@@ -354,22 +285,10 @@ export function registerWorkerExportRoute(
             dependencies.workers.getWorkersForExportBatch(
             {
               ssnFilter,
-              nameIdSearch,
-              contactSearch,
-              sortBy,
-              sortOrder,
-              employerId,
-              employerTypeId,
-              bargainingUnitId,
-              hasMultipleEmployers,
-              benefitId,
-              contactStatus,
-              jobTitle,
-              memberStatusId,
-              representativeId,
+              ...filters,
               includeBenefits,
-              ...directoryFilters,
-              ...roleFilters,
+              exportGroups: groups,
+              includeSensitive,
             },
             cursor,
             EXPORT_BATCH_SIZE,
@@ -396,16 +315,23 @@ export function registerWorkerExportRoute(
             ) as Set<string>,
           ];
           const enrichmentStartedAt = Date.now();
-          const [workerIdRecords, employerRecords, signedDates] = await withExportTimeout(
+          const [workerIdRecords, employerRecords, signedDates, emailOptins, smsOptins] = await withExportTimeout(
             Promise.all([
-              dependencies.workerIds.getWorkerIdsForListByWorkerIds(
+              dependencies.workerIds.getWorkerIdsForExport(
                 workerIdsList,
                 showOnListsTypes,
+                includeSensitive,
               ),
-              dependencies.employers.getByIds(employerIds),
+              groups.includes("employment") ? dependencies.employers.getByIds(employerIds) : Promise.resolve([]),
               includeCardchecks
                 ? dependencies.cardchecks.getLatestSignedDatesByWorkerIds(workerIdsList)
                 : Promise.resolve([]),
+              groups.includes("contact") ? dependencies.emailOptins.getEmailOptinsByEmails(
+                workers.flatMap(worker => worker.contact_email ? [worker.contact_email] : []),
+              ) : Promise.resolve(new Map<string, { optin: boolean }>()),
+              groups.includes("contact") ? dependencies.smsOptins.getSmsOptinsByPhoneNumbers(
+                workers.flatMap(worker => worker.phone_number ? [worker.phone_number] : []),
+              ) : Promise.resolve(new Map<string, { optin: boolean }>()),
             ]),
             "batch enrichment",
           );
@@ -418,7 +344,10 @@ export function registerWorkerExportRoute(
             }
             workerIdMap
               .get(workerIdRecord.workerId)!
-              .set(workerIdRecord.typeId, workerIdRecord.value);
+              .set(workerIdRecord.typeId, [
+                workerIdMap.get(workerIdRecord.workerId)!.get(workerIdRecord.typeId),
+                workerIdRecord.value,
+              ].filter(Boolean).join("; "));
           }
           const employerNameMap = new Map(
             employerRecords.map((employer) => [employer.id, employer.name]),
@@ -434,8 +363,10 @@ export function registerWorkerExportRoute(
               employerNameMap,
               memberStatusNameMap,
               includeBenefits,
-              !ssnFilter,
+              includeSensitive,
               cardcheckDates,
+              emailOptins,
+              smsOptins,
             ),
           );
 
@@ -483,7 +414,7 @@ export function registerWorkerExportRoute(
           }
         }
       } catch (error) {
-        if (error instanceof WorkerBenefitRoleFilterError || error instanceof WorkerSsnFilterError || error instanceof WorkerDirectoryFilterError) {
+        if (!streamingStarted && (error instanceof WorkerExportGroupError || error instanceof WorkerBenefitRoleFilterError || error instanceof WorkerSsnFilterError || error instanceof WorkerDirectoryFilterError)) {
           return res.status(400).json({ message: error.message });
         }
         // SQL errors may carry prepared-statement parameters, including a

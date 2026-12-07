@@ -15,7 +15,11 @@ export async function fetchSecureWorkerExport(
     credentials: "include",
     body: JSON.stringify({ ...filters, ssn }),
   });
+  return readWorkerExportResponse(response);
+}
 
+/** Shared by ordinary GET and body-only SSN exports. */
+export async function readWorkerExportResponse(response: Response): Promise<Blob> {
   if (!response.ok) {
     throw new Error(`Worker export failed (${response.status})`);
   }

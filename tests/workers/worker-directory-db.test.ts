@@ -6,6 +6,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { normalizeWorkerDirectoryFilters } from "@shared/worker-directory-filters";
+import { parseWorkersWithDetailsFilters } from "../../server/modules/workers/directory-filters";
+import { SYSTEM_WORKER_ID_TYPES } from "../../shared/worker-identity";
 
 const { flags } = vi.hoisted(() => ({ flags: new Set(["bargainingunits", "cardcheck"]) }));
 vi.mock("../../server/services/component-cache", () => ({
@@ -65,14 +67,14 @@ describe.skipIf(!enabled)("directory PostgreSQL population parity", () => {
         await db.execute(sql`INSERT INTO worker_msh_denorm(denorm_id,worker_id,ms_id)
           VALUES (${id("denorm")},${id(labels[0])},${id("ms")})`);
 
-        const parity = async (filters: WorkersPaginationParams, expected: string[]) => {
-          const params = { nameIdSearch: prefix, ...filters };
+        const parity = async (input: WorkersPaginationParams, expected: string[]) => {
+          const params = parseWorkersWithDetailsFilters({ ...input, nameIdSearch: prefix });
           const page = await store.getWorkersWithDetailsPaginated({ ...params, page: 1, pageSize: 100 });
           const ids = await store.getAllMatchingContactIds(params);
           const exported: string[] = [];
           let cursor: WorkerExportCursor | null = null;
           do {
-            const batch = await store.getWorkersForExportBatch(params, cursor, 1);
+            const batch = await store.getWorkersForExportBatch({ ...params, exportGroups: ["identity"], includeBenefits: false }, cursor, 1);
             exported.push(...batch.rows.map(row => row.id));
             cursor = batch.nextCursor;
           } while (cursor);
@@ -138,6 +140,16 @@ describe.skipIf(!enabled)("directory PostgreSQL population parity", () => {
         flags.add("trust.benefits");
         await parity({ benefitIds: [id("benefit"), id("benefit2")] }, [labels[1], labels[2]]);
         await parity({ benefitIds: [id("benefit")], employerIds: [id("B")], employmentMode: "current" }, [labels[1]]);
+        await db.execute(sql`CREATE TEMP TABLE worker_benefit_role_history_denorm (
+          worker_id varchar, subscriber boolean, dependent boolean, subscriber_month integer,
+          subscriber_year integer, dependent_month integer, dependent_year integer
+        ) ON COMMIT DROP`);
+        await db.execute(sql`INSERT INTO worker_benefit_role_history_denorm VALUES
+          (${id(labels[1])},true,false,3,2024,NULL,NULL),
+          (${id(labels[2])},false,true,NULL,NULL,9,2023)`);
+        await parity({ isSubscriber: "yes", subscriberSinceFrom: "2024-01", subscriberSinceThrough: "2024-12" }, [labels[1]]);
+        await parity({ isDependent: "yes", dependentSinceThrough: "2023-12" }, [labels[2]]);
+        await parity({ benefitIds: [id("benefit"), id("benefit2")], isSubscriber: "no" }, [labels[2]]);
         flags.delete("trust.benefits");
 
         const types = [
@@ -159,6 +171,32 @@ describe.skipIf(!enabled)("directory PostgreSQL population parity", () => {
         expect(values).toHaveLength(2);
         expect(values.every(value => value.workerId === id(labels[0]) && value.typeId !== id("type2"))).toBe(true);
         expect(await idsStore.getWorkerIdsForListByWorkerIds([id(labels[1])])).toEqual([]);
+        const exportTypes = (await idsStore.getExportIdTypes()).filter(type => type.id.startsWith(prefix));
+        expect(exportTypes.map(type => type.name)).toEqual(["Fixture hidden", "Fixture first", "Fixture second"]);
+        await db.execute(sql`INSERT INTO worker_ids(worker_id,type_id,value)
+          VALUES (${id(labels[0])},${id("type2")},'second hidden value')`);
+        for (const type of SYSTEM_WORKER_ID_TYPES) {
+          await db.execute(sql`INSERT INTO worker_ids(worker_id,type_id,value)
+            VALUES (${id(labels[0])},${type.id},'999887777')`);
+        }
+        const allTypes = await idsStore.getExportIdTypes(true);
+        const safeValues = await idsStore.getWorkerIdsForExport([id(labels[0])], allTypes);
+        expect(safeValues).toHaveLength(4);
+        expect(safeValues.some(value => value.value === "999887777")).toBe(false);
+        expect((await idsStore.getWorkerIdsForExport([id(labels[0])], allTypes, true))).toHaveLength(8);
+        expect(await idsStore.getWorkerIdsForExport([], allTypes, true)).toEqual([]);
+        expect(await idsStore.getWorkerIdsForExport([id(labels[0])], [], true)).toEqual([]);
+        await db.execute(sql`UPDATE workers SET ssn = '123456789' WHERE id = ${id(labels[0])}`);
+        const secureParams = parseWorkersWithDetailsFilters({ nameIdSearch: prefix });
+        const safeBatch = await store.getWorkersForExportBatch({ ...secureParams, exportGroups: ["identity"] }, null, 10);
+        expect(safeBatch.rows.find(row => row.id === id(labels[0]))!.ssn).toBeNull();
+        expect(safeBatch.rows.every(row => row.contact_email === null && row.address_id === null)).toBe(true);
+        const sensitiveBatch = await store.getWorkersForExportBatch({ ...secureParams, includeSensitive: true }, null, 10);
+        expect(sensitiveBatch.rows.find(row => row.id === id(labels[0]))!.ssn).toBe("123456789");
+        const searchBatch = await store.getWorkersForExportBatch({ ...secureParams, includeSensitive: true,
+          ssnFilter: { mode: "last4", digits: "6789" } }, null, 10);
+        expect(searchBatch.rows).toHaveLength(1);
+        expect(searchBatch.rows[0].ssn).toBeNull();
         throw rollback;
       });
     } catch (error) {

@@ -4,6 +4,7 @@ import { stripWorkerData } from "./workers/row-projection";
 import { workers, contacts, employers, workerHours, workerMshDenorm, workerWshDenorm, workerEmploymentDenorm, denorm, trustWmb, workerRelations, type Worker } from "@shared/schema";
 import type { WorkerBenefitRoleFilters } from "@shared/worker-benefit-role-filters";
 import type { WorkerDirectoryFilters } from "@shared/worker-directory-filters";
+import type { WorkerExportGroup } from "@shared/worker-export";
 import { eq, sql, and, or, ne, isNull, inArray, type SQL } from "drizzle-orm";
 import type { ContactsStorage } from "./contacts";
 import { type StorageLoggingConfig } from "./middleware/logging";
@@ -168,6 +169,7 @@ export interface WorkerWithDetails {
   address_friendly_name: string | null;
   address_street: string | null;
   address_street2?: string | null;
+  address_deliverability?: string | null;
   address_city: string | null;
   address_state: string | null;
   address_postal_code: string | null;
@@ -188,6 +190,8 @@ export interface PaginatedWorkersResult {
 }
 
 export interface WorkersExportParams extends WorkerBenefitRoleFilters, WorkerDirectoryFilters {
+  exportGroups?: WorkerExportGroup[];
+  includeSensitive?: boolean;
   ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
   nameIdSearch?: string;
   contactSearch?: string;
@@ -383,6 +387,8 @@ export interface WorkerStorage {
 }
 
 export interface InternalSearchParams extends WorkerDirectoryFilters {
+  exportGroups?: WorkerExportGroup[];
+  includeSensitive?: boolean;
   ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
   isSubscriber?: WorkerBenefitRoleFilters["isSubscriber"];
   isDependent?: WorkerBenefitRoleFilters["isDependent"];
@@ -750,6 +756,10 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
 
   const isPaginated = params.page !== undefined && params.pageSize !== undefined;
   const isExportBatch = params.exportLimit !== undefined;
+  const selectedOutput = (group: WorkerExportGroup) => !isExportBatch || !params.exportGroups || params.exportGroups.includes(group);
+  const contactOutput = selectedOutput("contact");
+  const employmentOutput = selectedOutput("employment");
+  const membershipOutput = selectedOutput("membership");
   let total: number | undefined;
 
   if (isPaginated) {
@@ -810,11 +820,11 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       sql`selected.${keyAlias(i)} ${orderDirection} ${exportNullsLast[i] ? sql`NULLS LAST` : sql`NULLS FIRST`}`), sql`, `)}`
     : orderByClause;
 
-  const bargainingUnitColumns = bargainingUnitsEnabled
+  const bargainingUnitColumns = bargainingUnitsEnabled && membershipOutput
     ? sql`bu.sirius_id as bargaining_unit_code, bu.name as bargaining_unit_name,`
     : sql`NULL::integer as bargaining_unit_code, NULL::text as bargaining_unit_name,`;
 
-  const bargainingUnitJoin = bargainingUnitsEnabled
+  const bargainingUnitJoin = bargainingUnitsEnabled && membershipOutput
     ? sql`LEFT JOIN bargaining_units bu ON w.bargaining_unit_id = bu.id`
     : sql``;
 
@@ -887,15 +897,15 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       w.id,
       w.sirius_id,
       w.contact_id,
-      w.ssn,
+      ${isExportBatch && (!params.includeSensitive || params.ssnFilter) ? sql`NULL::text` : sql`w.ssn`} AS ssn,
       wwd.ws_id AS denorm_ws_id,
-      (SELECT wed.job_title FROM worker_employment_denorm wed WHERE wed.worker_id = w.id AND wed.home = true LIMIT 1) AS denorm_job_title,
-      (SELECT wed.employer_id FROM worker_employment_denorm wed WHERE wed.worker_id = w.id AND wed.home = true LIMIT 1) AS denorm_home_employer_id,
-      (SELECT array_agg(wed.employer_id) FROM worker_employment_denorm wed WHERE wed.worker_id = w.id) AS denorm_employer_ids,
-      (SELECT array_agg(wmd.ms_id) FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id) AS denorm_ms_ids,
+      ${employmentOutput ? sql`(SELECT wed.job_title FROM worker_employment_denorm wed WHERE wed.worker_id = w.id AND wed.home = true LIMIT 1)` : sql`NULL::text`} AS denorm_job_title,
+      ${employmentOutput ? sql`(SELECT wed.employer_id FROM worker_employment_denorm wed WHERE wed.worker_id = w.id AND wed.home = true LIMIT 1)` : sql`NULL::varchar`} AS denorm_home_employer_id,
+      ${employmentOutput ? sql`(SELECT array_agg(wed.employer_id) FROM worker_employment_denorm wed WHERE wed.worker_id = w.id)` : sql`NULL::varchar[]`} AS denorm_employer_ids,
+      ${membershipOutput ? sql`(SELECT array_agg(wmd.ms_id) FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id)` : sql`NULL::varchar[]`} AS denorm_ms_ids,
       w.bargaining_unit_id,
       c.display_name as contact_name,
-      c.email as contact_email,
+      ${contactOutput ? sql`c.email` : sql`NULL::text`} as contact_email,
       c.given,
       c.middle,
       c.family,
@@ -905,6 +915,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       a.friendly_name as address_friendly_name,
       a.street as address_street,
       a.street2 as address_street2,
+      a.deliverability_status as address_deliverability,
       a.city as address_city,
       a.state as address_state,
       a.postal_code as address_postal_code,
@@ -928,16 +939,16 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
     LEFT JOIN LATERAL (
       SELECT cp.phone_number, cp.is_primary
       FROM contact_phone cp
-      WHERE cp.contact_id = c.id
+      WHERE ${contactOutput} AND cp.contact_id = c.id
       ORDER BY cp.is_primary DESC NULLS LAST,
         ${provenanceCreatedDate("contact_phone", sql`cp.id`)} ASC NULLS LAST,
         cp.id ASC
       LIMIT 1
     ) p ON true
     LEFT JOIN LATERAL (
-      SELECT cpo.id, cpo.friendly_name, cpo.street, cpo.street2, cpo.city, cpo.state, cpo.postal_code, cpo.country, cpo.is_primary
+      SELECT cpo.id, cpo.friendly_name, cpo.street, cpo.street2, cpo.city, cpo.state, cpo.postal_code, cpo.country, cpo.is_primary, cpo.deliverability_status
       FROM contact_postal cpo
-      WHERE cpo.contact_id = c.id AND cpo.is_active = true
+      WHERE ${contactOutput} AND cpo.contact_id = c.id AND cpo.is_active = true
       ORDER BY cpo.is_primary DESC NULLS LAST,
         ${provenanceCreatedDate("contact_postal", sql`cpo.id`)} ASC NULLS LAST,
         cpo.id ASC

@@ -22,6 +22,8 @@ import { createWorkerStorage, type WorkerExportCursor, type WorkersExportParams 
 import { getClient, runInTransaction, runWithTransaction } from "../../server/storage/transaction-context";
 import { pool } from "../../server/storage/db";
 import { registerWorkerExportRoute } from "../../server/modules/workers/export";
+import { parseWorkersWithDetailsFilters } from "../../server/modules/workers/directory-filters";
+import { createWorkerIdStorage } from "../../server/storage/workers/ids";
 
 const enabled = process.env.RUN_WORKER_EXPORT_DB_SCALE === "1";
 const ROLLBACK = Symbol("rollback fixture");
@@ -120,11 +122,12 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
           earlyBatchMs: oldTimings[0], lateBatchMs: oldTimings.at(-1),
           completionMs: Math.round(performance.now() - oldStart),
         })}\n`, { flag: "a" });
-        for (const params of [
+        for (const input of [
           { sortBy: "lastName", sortOrder: "asc" },
           { sortBy: "firstName", sortOrder: "desc", contactSearch: "@example.invalid" },
           { sortBy: "employer", sortOrder: "desc", includeBenefits: true, nameIdSearch: "Scale" },
         ] satisfies WorkersExportParams[]) {
+          const params = { ...parseWorkersWithDetailsFilters(input), includeBenefits: input.includeBenefits };
           let cursor: WorkerExportCursor | null = null;
           const seen = new Set<string>();
           const orderedIds: string[] = [];
@@ -140,6 +143,7 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
               expect(seen.has(row.id)).toBe(false);
               seen.add(row.id);
               orderedIds.push(row.id);
+              expect(row.ssn).toBeNull();
             }
             const csv = stringify(batch.rows.map(row => [row.id, row.family ?? "", row.given ?? ""]));
             bytes += Buffer.byteLength(csv);
@@ -147,10 +151,13 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
             cursor = batch.nextCursor;
           } while (cursor);
           expect(seen.size).toBe(size);
-          const list = await storage.getWorkersWithDetailsPaginated({
-            ...params, page: 1, pageSize: size + 100,
-          });
-          expect(orderedIds).toEqual(list.data.filter(row => row.id.startsWith(prefix)).map(row => row.id));
+          const listedIds: string[] = [];
+          for (let page = 1; ; page++) {
+            const list = await storage.getWorkersWithDetailsPaginated({ ...params, page, pageSize: 500 });
+            listedIds.push(...list.data.filter(row => row.id.startsWith(prefix)).map(row => row.id));
+            if (page >= list.totalPages) break;
+          }
+          expect(orderedIds).toEqual(listedIds);
           const report = {
             datasetSize: size, sortBy: params.sortBy, filter: params.contactSearch ? "contact" : params.nameIdSearch ? "name" : "none",
             totalRows: seen.size, bytes,
@@ -167,12 +174,11 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
             getWorkersForExportBatch: (params, cursor, limit) =>
               runWithTransaction(tx, () => storage.getWorkersForExportBatch(params, cursor, limit)),
           },
-          workerIds: {
-            getShowOnListsIdTypes: async () => [],
-            getWorkerIdsForListByWorkerIds: async () => [],
-          },
+          workerIds: createWorkerIdStorage(),
           employers: { getByIds: async () => [] },
           cardchecks: { getLatestSignedDatesByWorkerIds: async () => [] },
+          emailOptins: { getEmailOptinsByEmails: async () => new Map() },
+          smsOptins: { getSmsOptinsByPhoneNumbers: async () => new Map() },
           getMemberStatusOptions: async () => [],
         });
         const server = http.createServer(app);

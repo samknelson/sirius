@@ -3,6 +3,7 @@ import { getClient } from '../transaction-context';
 import { workerIds, optionsWorkerIdType, type WorkerId, type InsertWorkerId } from "@shared/schema";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../middleware/logging";
+import { SYSTEM_WORKER_ID_TYPES } from "@shared/worker-identity";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -32,6 +33,8 @@ export interface WorkerIdStorage {
   updateWorkerId(id: string, workerId: Partial<InsertWorkerId>): Promise<WorkerId | undefined>;
   deleteWorkerId(id: string): Promise<boolean>;
   getShowOnListsIdTypes(): Promise<ShowOnListsIdType[]>;
+  getExportIdTypes(includeSensitive?: boolean): Promise<ShowOnListsIdType[]>;
+  getWorkerIdsForExport(workerIdsList: string[], types: ShowOnListsIdType[], includeSensitive?: boolean): Promise<WorkerIdForList[]>;
   getWorkerIdsForListByWorkerIds(workerIdsList: string[], showOnListsTypes?: ShowOnListsIdType[]): Promise<WorkerIdForList[]>;
   getWorkerIdsByTypeForWorkerIds(typeId: string, workerIdsList: string[]): Promise<{ workerId: string; value: string }[]>;
   getWorkerIdByTypeAndValue(typeId: string, value: string): Promise<WorkerId | undefined>;
@@ -58,6 +61,23 @@ export interface WorkerIdStorage {
 
 export function createWorkerIdStorage(): WorkerIdStorage {
   return {
+    async getExportIdTypes(includeSensitive = false) {
+      return getClient().select({ id: optionsWorkerIdType.id, name: optionsWorkerIdType.name })
+        .from(optionsWorkerIdType)
+        .where(includeSensitive ? undefined : sql`${optionsWorkerIdType.id} NOT IN (${sql.join(SYSTEM_WORKER_ID_TYPES.map(type => sql`${type.id}`), sql`, `)})`)
+        .orderBy(optionsWorkerIdType.sequence, optionsWorkerIdType.name, optionsWorkerIdType.id);
+    },
+
+    async getWorkerIdsForExport(workerIdsList, types, includeSensitive = false) {
+      const sensitive = new Set(SYSTEM_WORKER_ID_TYPES.map(type => type.id));
+      const typeIds = types.filter(type => includeSensitive || !sensitive.has(type.id)).map(type => type.id);
+      if (!workerIdsList.length || !typeIds.length) return [];
+      return getClient().select({ workerId: workerIds.workerId, typeId: workerIds.typeId, value: workerIds.value })
+        .from(workerIds)
+        .where(and(inArray(workerIds.workerId, workerIdsList), inArray(workerIds.typeId, typeIds)))
+        .orderBy(workerIds.workerId, workerIds.typeId, workerIds.value, workerIds.id);
+    },
+
     async getWorkerIdsByWorkerId(workerId: string): Promise<WorkerId[]> {
       const client = getClient();
       return client.select().from(workerIds).where(eq(workerIds.workerId, workerId));

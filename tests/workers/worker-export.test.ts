@@ -6,11 +6,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { registerWorkerExportRoute } from "../../server/modules/workers/export";
 import { parseWorkerSsnFilter } from "../../server/modules/workers/ssn-filter";
 import type { WorkerExportCursor, WorkerWithDetails } from "../../server/storage/workers";
+import { getWorkerExportSets, resolveWorkerExportGroups } from "../../shared/worker-export";
+import { SYSTEM_WORKER_ID_TYPES } from "../../shared/worker-identity";
 
 const cardcheckFeature = vi.hoisted(() => ({ enabled: false }));
 vi.mock("../../server/services/component-cache", () => ({
   isCacheInitialized: () => true,
-  isComponentEnabledSync: (id: string) => id === "cardcheck" && cardcheckFeature.enabled,
+  isComponentEnabledSync: (id: string) => id === "trust.benefits" || (id === "cardcheck" && cardcheckFeature.enabled),
 }));
 
 const batchCalls: Array<{
@@ -25,6 +27,12 @@ let getBatch: ReturnType<typeof vi.fn>;
 let getStatusOptions: ReturnType<typeof vi.fn>;
 let baseUrl = "";
 let server: http.Server;
+let idTypes = [{ id: "employee-id", name: "Employee ID" }];
+let idValues: Array<{ workerId: string; typeId: string; value: string }> | undefined;
+const sensitiveReads: boolean[] = [];
+let authenticated = true;
+let staff = true;
+let ssnPermission = true;
 
 function makeWorker(index: number, extra: Record<string, unknown> = {}) {
   return {
@@ -80,13 +88,16 @@ beforeAll(async () => {
     };
   });
 
-  registerWorkerExportRoute(app, passThrough, () => passThrough, {
+  registerWorkerExportRoute(app,
+    (req, res, next) => authenticated ? next() : void res.sendStatus(401),
+    permission => (req, res, next) => (permission === "staff" ? staff : ssnPermission) ? next() : void res.sendStatus(403), {
     workers: { getWorkersForExportBatch: getBatch as any },
     workerIds: {
-      getShowOnListsIdTypes: vi.fn(async () => [{ id: "employee-id", name: "Employee ID" }]),
-      getWorkerIdsForListByWorkerIds: vi.fn(async (ids: string[]) => {
+      getExportIdTypes: vi.fn(async () => idTypes),
+      getWorkerIdsForExport: vi.fn(async (ids: string[], _types, sensitive = false) => {
+        sensitiveReads.push(sensitive);
         workerIdCalls.push(ids);
-        return ids.map((workerId) => ({
+        return idValues ?? ids.map((workerId) => ({
           workerId,
           typeId: "employee-id",
           value: `E-${workerId}`,
@@ -112,6 +123,12 @@ beforeAll(async () => {
       getLatestSignedDatesByWorkerIds: async (ids: string[]) =>
         ids.includes("worker-1") ? [{ workerId: "worker-1", signedDate: "2026-06-15" }] : [],
     },
+    emailOptins: { getEmailOptinsByEmails: async () => new Map([
+      ["in@example.invalid", { optin: true } as any], ["out@example.invalid", { optin: false } as any],
+    ]) },
+    smsOptins: { getSmsOptinsByPhoneNumbers: async () => new Map([
+      ["+12025550101", { optin: true } as any], ["+12025550102", { optin: false } as any],
+    ]) },
     getMemberStatusOptions: getStatusOptions = vi.fn(async () => [
       { id: "member-status-1", name: "Good Standing" },
     ]),
@@ -129,6 +146,12 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  authenticated = true;
+  staff = true;
+  ssnPermission = true;
+  idTypes = [{ id: "employee-id", name: "Employee ID" }];
+  idValues = undefined;
+  sensitiveReads.length = 0;
   cardcheckFeature.enabled = false;
   rows = [];
   batchCalls.length = 0;
@@ -151,6 +174,114 @@ beforeEach(() => {
 });
 
 describe("GET /api/workers/export", () => {
+  it("requires authentication and staff for metadata and downloads, retaining the extra SSN-search permission", async () => {
+    for (const path of ["/api/workers/export-sets", "/api/workers/export"]) {
+      authenticated = false;
+      expect((await fetch(baseUrl + path)).status).toBe(401);
+      authenticated = true;
+      staff = false;
+      expect((await fetch(baseUrl + path)).status).toBe(403);
+      staff = true;
+    }
+    ssnPermission = false;
+    const search = await fetch(`${baseUrl}/api/workers/export`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ssn: "6789" }),
+    });
+    expect(search.status).toBe(403);
+    // Sensitive export choice remains staff-owned, not a new permission.
+    const download = await fetch(`${baseUrl}/api/workers/export?groups=sensitive`);
+    expect(download.status).toBe(200);
+    await download.text();
+  });
+  it("validates ordered groups and legacy defaults without implicit sensitive consent", () => {
+    const available = getWorkerExportSets([], SYSTEM_WORKER_ID_TYPES);
+    expect(available.find(set => set.id === "identity")!.columns.every(col => !col.key.startsWith("identifier:"))).toBe(true);
+    expect(available.find(set => set.id === "sensitive")!.defaultChecked).toBe(false);
+    expect(resolveWorkerExportGroups(undefined, available)).toEqual(["identity", "contact", "employment", "membership"]);
+    expect(resolveWorkerExportGroups(["membership", "contact", "membership"], available)).toEqual(["identity", "contact", "membership"]);
+    for (const invalid of [[], {}, true, ["benefits"], ["unknown"], ["contact", 1]]) {
+      expect(() => resolveWorkerExportGroups(invalid, available)).toThrow();
+    }
+    expect(resolveWorkerExportGroups(undefined, getWorkerExportSets(["trust.benefits"], []), true)).toContain("benefits");
+  });
+
+  it("keeps identically named ID columns and fixed headings independent, preserving multiple values", async () => {
+    idTypes = [{ id: "a", name: "SSN" }, { id: "b", name: "First Name" }, { id: "c", name: "First Name" }];
+    idValues = [
+      { workerId: "worker-1", typeId: "a", value: "non-sensitive-id" },
+      { workerId: "worker-1", typeId: "b", value: "B1" },
+      { workerId: "worker-1", typeId: "b", value: "B2" },
+      { workerId: "worker-1", typeId: "c", value: "C" },
+    ];
+    rows = [makeWorker(1)];
+    const response = await fetch(`${baseUrl}/api/workers/export?groups=identity`);
+    const parsed: string[][] = parse(await response.text());
+    expect(parsed[0].slice(-3)).toEqual(["SSN", "First Name", "First Name"]);
+    expect(parsed[1].slice(-3)).toEqual(["non-sensitive-id", "B1; B2", "C"]);
+    expect(parsed[1][1]).toBe('Ada, "A"');
+    expect(employerIdCalls).toEqual([]);
+    expect(getStatusOptions).not.toHaveBeenCalled();
+  });
+
+  it("requires sensitive opt-in for every system SSN/tax ID and suppresses all on SSN searches", async () => {
+    // Deliberately return sensitive metadata even when the storage was asked
+    // not to; the shared contract must not let it bypass Identity.
+    idTypes = SYSTEM_WORKER_ID_TYPES.map(type => ({ id: type.id, name: type.name }));
+    idValues = SYSTEM_WORKER_ID_TYPES.map(type => ({ workerId: "worker-1", typeId: type.id, value: "999887777" }));
+    rows = [makeWorker(1)];
+    for (const suffix of ["", "?groups=identity", "?groups=contact"]) {
+      const response = await fetch(`${baseUrl}/api/workers/export${suffix}`);
+      const text = await response.text();
+      expect(text).not.toContain("123-45-6789");
+      expect(text).not.toContain("999887777");
+      expect(batchCalls.at(-1)!.params.includeSensitive).toBe(false);
+    }
+    const explicit = await fetch(`${baseUrl}/api/workers/export?groups=sensitive`);
+    const csv = await explicit.text();
+    expect(csv).toContain("123-45-6789");
+    expect(csv).toContain("999887777");
+    expect(batchCalls.at(-1)!.params.includeSensitive).toBe(true);
+    const secure = await fetch(`${baseUrl}/api/workers/export`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ssn: "6789", groups: ["sensitive"] }),
+    });
+    const suppressed = await secure.text();
+    expect(suppressed).not.toContain("SSN");
+    expect(suppressed).not.toContain("Tax ID");
+    expect(suppressed).not.toContain("999887777");
+    expect(sensitiveReads).toEqual([false, false, false, true, false]);
+  });
+
+  it("rejects unavailable groups before CSV headers and omits disabled unit and card output", async () => {
+    const response = await fetch(`${baseUrl}/api/workers/export?groups=wrong`);
+    expect(response.status).toBe(400);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(getBatch).not.toHaveBeenCalled();
+    const metadata = await (await fetch(`${baseUrl}/api/workers/export-sets`)).json();
+    const membership = metadata.find((set: any) => set.id === "membership");
+    expect(membership.columns).toEqual([{ key: "Member Status", header: "Member Status" }]);
+  });
+
+  it("renders missing contact and unknown address/consent truthfully", async () => {
+    rows = [makeWorker(1, { address_id: "address", address_deliverability: null }),
+      makeWorker(2, { contact_email: null, phone_number: null, address_street: null }),
+      makeWorker(3, { contact_email: "in@example.invalid", phone_number: "+12025550101", address_id: "a", address_deliverability: "verified" }),
+      makeWorker(4, { contact_email: "out@example.invalid", phone_number: "+12025550102", address_id: "b", address_deliverability: "returned_mail" })];
+    const response = await fetch(`${baseUrl}/api/workers/export?groups=contact`);
+    const records = parse(await response.text(), { columns: true }) as Array<Record<string, string>>;
+    expect(records[0]["Address Deliverability"]).toBe("Unknown");
+    expect(records[0]["Email Opt-Out Status"]).toBe("Not Opted In");
+    expect(records[0]["Text Opt-Out Status"]).toBe("Not Opted In");
+    expect(records[1]["Address Deliverability"]).toBe("");
+    expect(records[1]["Email Opt-Out Status"]).toBe("");
+    expect(records[1]["Text Opt-Out Status"]).toBe("");
+    expect(records[2]["Email Opt-Out Status"]).toBe("Opted In");
+    expect(records[2]["Text Opt-Out Status"]).toBe("Opted In");
+    expect(records[2]["Address Deliverability"]).toBe("Deliverable");
+    expect(records[3]["Email Opt-Out Status"]).toBe("Opted Out");
+    expect(records[3]["Text Opt-Out Status"]).toBe("Opted Out");
+    expect(records[3]["Address Deliverability"]).toBe("Returned Mail");
+  });
   it("forwards all normalized directory fields through GET and secure POST without changing streaming", async () => {
     const filters = {
       employerIds: ["A", "B"], employmentMode: "custom", employmentStatusIds: ["leave"],

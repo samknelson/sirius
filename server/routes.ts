@@ -3,11 +3,11 @@ import { createServer, type Server } from "http";
 import { stringify } from "csv-stringify/sync";
 import multer from "multer";
 import { sql } from "drizzle-orm";
-import { storage } from "./storage";
+import { storage, createCommEmailOptinStorage, createCommSmsOptinStorage } from "./storage";
 import { pickFirstByAccountOrder, toChargeConfig } from "./plugins/ledger/charge/charge-config-resolution";
 import { insertWorkerSchema, insertWorkerDispatchHfeSchema, type WorkerId, type ContactPostal, type PhoneNumber } from "@shared/schema";
 import { z } from "zod";
-import { normalizeWorkerDirectoryFilters, WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
+import { WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
 import { registerUserRoutes } from "./modules/users";
 import { resolveLinkedWorkerId } from "./auth/worker-link";
 import { registerVariableRoutes } from "./modules/system/variables";
@@ -46,6 +46,7 @@ import { getOptionsType } from "./modules/options-registry";
 import { registerWorkerIdsRoutes } from "./modules/workers/ids";
 import { registerWorkerMonthlyCoverageHistoryRoute } from "./modules/workers/monthly-coverage-history";
 import { registerWorkerExportRoute } from "./modules/workers/export";
+import { parseWorkersWithDetailsFilters } from "./modules/workers/directory-filters";
 import { registerWorkerCommsComplianceRoutes } from "./modules/worker-comms-compliance";
 import { registerAddressValidationRoutes } from "./modules/address-validation";
 import {
@@ -181,7 +182,6 @@ import { addressValidationService } from "./services/comm/validators/address";
 import { isAuthenticated } from "./auth";
 import { sendIfMaintenanceRefusal } from "./services/maintenance-flag";
 import {
-  normalizeWorkerBenefitRoleFilters,
   WorkerBenefitRoleFilterError,
 } from "@shared/worker-benefit-role-filters";
 import {
@@ -621,53 +621,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Shared parser for the workers-with-details listing filters. Both the paginated
   // listing and the "all matching IDs" endpoint route through this single helper
   // so the two query interpretations cannot drift.
-  const parseWorkersWithDetailsFilters = (query: Record<string, unknown>) => {
-    const directoryFilters = normalizeWorkerDirectoryFilters(query);
-    const nameIdSearch = typeof query.nameIdSearch === 'string' ? query.nameIdSearch : undefined;
-    const contactSearch = typeof query.contactSearch === 'string' ? query.contactSearch : undefined;
-    const sortOrderParam = query.sortOrder as string;
-    const sortOrder: 'asc' | 'desc' = sortOrderParam === 'desc' ? 'desc' : 'asc';
-    const sortByParam = query.sortBy as string;
-    const validSortByValues = ['lastName', 'firstName', 'employer'] as const;
-    const sortBy = (validSortByValues as readonly string[]).includes(sortByParam)
-      ? (sortByParam as 'lastName' | 'firstName' | 'employer')
-      : 'lastName';
-
-    const employerId = typeof query.employerId === 'string' && query.employerId !== 'all' ? query.employerId : undefined;
-    const employerTypeId = typeof query.employerTypeId === 'string' && query.employerTypeId !== 'all' ? query.employerTypeId : undefined;
-    const bargainingUnitId = typeof query.bargainingUnitId === 'string' && query.bargainingUnitId !== 'all' ? query.bargainingUnitId : undefined;
-    const benefitId = typeof query.benefitId === 'string' && query.benefitId !== 'all' ? query.benefitId : undefined;
-    const contactStatusParam = query.contactStatus as string;
-    const validContactStatuses = ['all', 'has_email', 'missing_email', 'has_phone', 'missing_phone', 'has_address', 'missing_address', 'complete', 'incomplete'];
-    const contactStatus = validContactStatuses.includes(contactStatusParam) ? (contactStatusParam as any) : 'all';
-     const hasMultipleEmployers = query.hasMultipleEmployers === 'true' || query.hasMultipleEmployers === true;
-    const jobTitle = typeof query.jobTitle === 'string' && query.jobTitle.trim() ? query.jobTitle.trim() : undefined;
-    const memberStatusId = typeof query.memberStatusId === 'string' && query.memberStatusId !== 'all' ? query.memberStatusId : undefined;
-    const representativeId = typeof query.representativeId === 'string' && query.representativeId !== 'all' ? query.representativeId : undefined;
-    const roleFilters = normalizeWorkerBenefitRoleFilters(
-      query,
-      isCacheInitialized() && isComponentEnabledSync("trust.benefits"),
-    );
-
-    return {
-      nameIdSearch,
-      contactSearch,
-      sortOrder,
-      sortBy,
-      employerId,
-      employerTypeId,
-      bargainingUnitId,
-      benefitId,
-      contactStatus,
-      hasMultipleEmployers,
-      jobTitle,
-      memberStatusId,
-      representativeId,
-      ...directoryFilters,
-      ...roleFilters,
-    };
-  };
-
   // GET /api/workers/with-details/paginated - Get paginated workers with contact data
   app.get("/api/workers/with-details/paginated", requireAccess("worker.list"), async (req, res) => {
     try {
@@ -847,6 +800,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     workerIds: storage.workerIds,
     employers: storage.employers,
     cardchecks: storage.cardchecks,
+    emailOptins: createCommEmailOptinStorage(),
+    smsOptins: createCommSmsOptinStorage(),
     getMemberStatusOptions: async () => {
       const config = getOptionsType("worker-ms");
       return config ? config.getAll() : [];
