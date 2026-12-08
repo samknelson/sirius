@@ -106,6 +106,14 @@ export interface RequestContext {
    * provenance stamp and drops the audit entry.
    */
   frameworkWrite?: boolean;
+  /**
+   * Per-request memoization cache for user permission key lookups, keyed by
+   * `userId`. Stores the in-flight `Promise<Set<string>>` so concurrent checks
+   * for the same user within one HTTP request coalesce into a single DB query.
+   * Automatically discarded when the request completes; invalidated on
+   * in-request role or role-permission mutations. Never shared across requests.
+   */
+  userPermissionsCache?: Map<string, Promise<Set<string>>>;
 }
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();
@@ -118,15 +126,43 @@ export function getRequestContext(): RequestContext | undefined {
 }
 
 /**
+ * Run `fn` in a nested request context with a fresh per-request user
+ * permissions cache. Automatically discarded when `fn` completes.
+ */
+export function withRequestUserPermissions<T>(fn: () => T): T {
+  const current = requestContext.getStore();
+  const next: RequestContext = { ...(current ?? {}), userPermissionsCache: new Map() };
+  return requestContext.run(next, fn);
+}
+
+/**
+ * Invalidate memoized user permission lookups in the current request context.
+ * Pass `userId` to drop a single user's entry (role assignment/removal on one
+ * user), or omit it to clear all entries (role deletion or role-permission
+ * changes that can affect any user).
+ */
+export function invalidateRequestUserPermissions(userId?: string): void {
+  const cache = requestContext.getStore()?.userPermissionsCache;
+  if (!cache) return;
+  if (userId !== undefined) {
+    cache.delete(userId);
+  } else {
+    cache.clear();
+  }
+}
+
+/**
  * Session loading and auth-provider routes run before effective-user context
  * capture. Give those paths the same client-IP source without resolving an
  * actor early or mutating/creating an express-session payload.
  */
 export function captureRequestIpContext(req: Request, _res: Response, next: NextFunction): void {
+  const existing = getRequestContext();
   requestContext.run({
-    ...getRequestContext(),
+    ...existing,
     ipAddress: getClientIp(req),
     userAgent: suppliedSessionUserAgent(req.headers['user-agent']),
+    userPermissionsCache: existing?.userPermissionsCache ?? new Map(),
   }, next);
 }
 
@@ -288,10 +324,12 @@ export function withFrameworkWrite<T>(fn: () => Promise<T>): Promise<T> {
  * Should be registered early in the middleware chain, after authentication
  */
 export async function captureRequestContext(req: Request, res: Response, next: NextFunction) {
+  const existing = getRequestContext();
   const context: RequestContext = {
     ipAddress: getClientIp(req),
     userAgent: suppliedSessionUserAgent(req.headers['user-agent']),
-    deviceId: getRequestContext()?.deviceId,
+    deviceId: existing?.deviceId,
+    userPermissionsCache: existing?.userPermissionsCache ?? new Map(),
   };
 
   // Client opt-in (e.g. bulk-update flows): suppress notifications that this
