@@ -94,6 +94,7 @@ describe("cache-independent authenticated status route", () => {
   ])("does not exempt neighboring GET %s", async path => {
     expect((await fetch(origin + path)).status).toBe(503);
     expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect(mocks.refresh).toHaveBeenCalledWith({ force: false });
     expect(mocks.read).not.toHaveBeenCalled();
   });
 });

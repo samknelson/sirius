@@ -31,7 +31,7 @@ type PermissionMiddleware = (permissionKey: string) => (req: Request, res: Respo
  * Uses in-memory cache for performance
  */
 export async function getEnabledComponentIds(): Promise<string[]> {
-  await loadComponentCache();
+  await loadComponentCache({ force: false });
   return getEnabledComponentIdsSync();
 }
 
@@ -40,7 +40,7 @@ export async function getEnabledComponentIds(): Promise<string[]> {
  * Uses in-memory cache for performance
  */
 export async function isComponentEnabled(componentId: string): Promise<boolean> {
-  await loadComponentCache();
+  await loadComponentCache({ force: false });
   return isComponentEnabledSync(componentId);
 }
 

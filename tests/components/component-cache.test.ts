@@ -142,4 +142,97 @@ describe("committed component state", () => {
     await expect(oldRead).rejects.toThrow("Old query failed");
     expect(c.isCacheInitialized()).toBe(true);
   });
+
+  it("reuses initialized state within the TTL window and refreshes once expired", async () => {
+    vi.useFakeTimers();
+    try {
+      const c = await cache();
+      await c.loadComponentCache({ force: false });
+      expect(mocks.read).toHaveBeenCalledTimes(1);
+
+      const changed = vi.fn();
+      c.onComponentCacheChange(changed);
+      mocks.read.mockResolvedValue({ value: { facility: false }, version: "2" });
+
+      await vi.advanceTimersByTimeAsync(c.COMPONENT_CACHE_TTL_MS - 1);
+      await c.loadComponentCache({ force: false });
+      await c.loadComponentCache({ force: false });
+      expect(mocks.read).toHaveBeenCalledTimes(1);
+      expect(changed).not.toHaveBeenCalled();
+
+      // Once TTL elapses, the next non-forced read refreshes and detects same-value version commits.
+      await vi.advanceTimersByTimeAsync(1);
+      await c.loadComponentCache({ force: false });
+      expect(mocks.read).toHaveBeenCalledTimes(2);
+      expect(changed).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("coalesces concurrent non-forced reads into one storage query", async () => {
+    const c = await cache();
+    let finish!: (result: unknown) => void;
+    mocks.read.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+
+    const r1 = c.loadComponentCache({ force: false });
+    const r2 = c.loadComponentCache({ force: false });
+    const r3 = c.loadComponentCache({ force: false });
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+
+    finish({ value: { facility: true }, version: "2" });
+    const [s1, s2, s3] = await Promise.all([r1, r2, r3]);
+    expect(s1).toEqual({ facility: true });
+    expect(s2).toBe(s1);
+    expect(s3).toBe(s1);
+  });
+
+  it("lets forced refreshes bypass TTL and earlier in-flight reads while invalidation clears TTL", async () => {
+    const c = await cache();
+    await c.loadComponentCache({ force: false });
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+
+    // Forced refresh (default) bypasses TTL immediately.
+    mocks.read.mockResolvedValueOnce({ value: { facility: true }, version: "2" });
+    await c.loadComponentCache();
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+    expect(c.isComponentEnabledSync("facility")).toBe(true);
+
+    // Invalidation forces the next non-forced caller to read storage.
+    c.invalidateComponentCache();
+    mocks.read.mockResolvedValueOnce({ value: { facility: false }, version: "3" });
+    await c.loadComponentCache({ force: false });
+    expect(mocks.read).toHaveBeenCalledTimes(3);
+    expect(c.isComponentEnabledSync("facility")).toBe(false);
+  });
+
+  it("fails closed on non-forced refresh errors and retries on the next caller", async () => {
+    vi.useFakeTimers();
+    try {
+      const c = await cache();
+      await c.loadComponentCache({ force: false });
+      expect(mocks.read).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(c.COMPONENT_CACHE_TTL_MS);
+      let fail!: (error: Error) => void;
+      mocks.read.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+
+      const r1 = c.loadComponentCache({ force: false });
+      const r2 = c.loadComponentCache({ force: false });
+      expect(mocks.read).toHaveBeenCalledTimes(2);
+      fail(new Error("Database unavailable"));
+
+      await expect(r1).rejects.toThrow("Database unavailable");
+      await expect(r2).rejects.toThrow("Database unavailable");
+      expect(c.isCacheInitialized()).toBe(false);
+
+      // Next non-forced caller immediately retries rather than staying broken.
+      mocks.read.mockResolvedValueOnce({ value: { facility: true }, version: "2" });
+      await c.loadComponentCache({ force: false });
+      expect(mocks.read).toHaveBeenCalledTimes(3);
+      expect(c.isComponentEnabledSync("facility")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

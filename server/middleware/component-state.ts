@@ -11,7 +11,7 @@ export const refreshComponentStateForApi: RequestHandler = async (req, res, next
     return;
   }
   try {
-    await loadComponentCache();
+    await loadComponentCache({ force: false });
     next();
   } catch {
     res.status(503).json({ message: "Current component settings are unavailable. Please retry." });
