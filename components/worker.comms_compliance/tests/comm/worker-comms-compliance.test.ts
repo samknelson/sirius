@@ -1,22 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
-import { alterHooks } from "../../shared/alter";
+import { alterHooks } from "../../../../shared/alter";
 
 const { execute, componentEnabled } = vi.hoisted(() => ({
   execute: vi.fn(),
   componentEnabled: vi.fn((_name?: string) => true),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => ({ execute }), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
-vi.mock("../../server/services/component/cache", () => ({ isComponentEnabledSync: componentEnabled }));
-vi.mock("../../server/services/event-bus", () => ({ eventBus: {}, EventType: {}, registerComponentEvent: (name: string) => name }));
-vi.mock("../../server/storage/system/entity-metadata-order", () => ({ provenanceCreatedDate: vi.fn() }));
-vi.mock("../../server/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+vi.mock("../../../../server/storage/transaction-context", () => ({ getClient: () => ({ execute }), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: componentEnabled }));
+vi.mock("../../../../server/services/event-bus", () => ({ eventBus: {}, EventType: {}, registerComponentEvent: (name: string) => name }));
+vi.mock("../../../../server/storage/system/entity-metadata-order", () => ({ provenanceCreatedDate: vi.fn() }));
+vi.mock("../../../../server/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-import { workerCommsDefinitionSchema, type WorkerCommsDefinition } from "../../shared/worker-comms-compliance";
+import { workerCommsDefinitionSchema, type WorkerCommsDefinition } from "../../../../shared/worker-comms-compliance";
 import { compliancePopulationCte, createWorkerCommsComplianceStorage, qualifyingCommPredicate } from "../../server/storage/worker-comms-compliance";
-import { registerBtuPoliticalCommsCompliance } from "../../server/storage/sitespecific/btu/political/comms-compliance";
-registerBtuPoliticalCommsCompliance();
+import { workerCommsOptionsHook, workerCommsPopulationHook } from "../../../../server/services/worker-comms-extensions";
+alterHooks.register(workerCommsOptionsHook, {
+  id: "test.political-options", component: "test.political", priority: 10, metadata: {},
+  description: "Test representative options contributor",
+  alter: async current => ({ ...current, politicalEnabled: true, representatives: [{ id: "rep", name: "Representative" }] }),
+});
+alterHooks.registerSync(workerCommsPopulationHook, {
+  id: "test.political-population", component: "test.political", priority: 10, metadata: {},
+  description: "Test representative population contributor",
+  alter: plan => plan.population.representativeId
+    ? { ...plan, filterExtensions: { ...plan.filterExtensions, representativeId: plan.population.representativeId } }
+    : plan,
+});
 alterHooks.close({
   isKnown: () => true,
   isEnabled: id => componentEnabled(id),
@@ -82,43 +93,19 @@ describe("worker communications compliance", () => {
     expect(() => compliancePopulationCte({ ...value, population: { ...value.population, ...population } })).toThrow("requires");
   });
 
-  it("offers representative choices only while BTU political is enabled, without caching component state", async () => {
-    execute.mockImplementation(async (query: SQL) => ({
-      rows: compile(query).sql.includes("sitespecific_btu_political_officials")
-        ? [{ id: "rep", name: "Representative" }] : [],
-    }));
+  it("offers representative choices only while their contributor component is enabled, without caching component state", async () => {
+    execute.mockResolvedValue({ rows: [] });
     const store = createWorkerCommsComplianceStorage();
     expect(await store.options()).toMatchObject({
       politicalEnabled: true, representatives: [{ id: "rep", name: "Representative" }],
     });
-    expect(execute.mock.calls.map(([query]) => compile(query).sql)).toContain(
-      "SELECT id,name FROM sitespecific_btu_political_officials ORDER BY name,id",
-    );
-    componentEnabled.mockImplementation(name => name !== "sitespecific.btu.political");
+    componentEnabled.mockImplementation(name => name !== "test.political");
     execute.mockClear();
     expect(await store.options()).toMatchObject({ politicalEnabled: false, representatives: [] });
-    expect(execute.mock.calls.every(([query]) => !compile(query).sql.includes("sitespecific_btu"))).toBe(true);
-  });
-
-  it("applies the representative restriction equally to report counts, rows and bulk contacts", async () => {
-    const value = definition();
-    value.population.representativeId = "rep";
-    execute.mockResolvedValueOnce({ rows: [{ population: 1, with: 0, without: 1, total: 1, rows: [] }] })
-      .mockResolvedValueOnce({ rows: [{ contactId: "contact" }] });
-    const store = createWorkerCommsComplianceStorage();
-    await store.report(value, "without", 1, 50);
-    expect(await store.contacts(value, "without")).toEqual(["contact"]);
-    const population = compile(compliancePopulationCte(value));
-    expect(population.sql).toContain("sitespecific_btu_political_worker_reps");
-    expect(population.params).toContain("rep");
-    for (const [query] of execute.mock.calls) {
-      expect(compile(query).sql.startsWith(population.sql)).toBe(true);
-      expect(compile(query).params).toContain("rep");
-    }
   });
 
   it("keeps saved representative filters readable but refuses execution without their owner", async () => {
-    componentEnabled.mockImplementation(name => name !== "sitespecific.btu.political");
+    componentEnabled.mockImplementation(name => name !== "test.political");
     const value = definition();
     value.population.representativeId = "rep";
     const { id: _id, ...saved } = value;
@@ -127,7 +114,6 @@ describe("worker communications compliance", () => {
     await expect(store.report(value, "all", 1, 50)).rejects.toMatchObject({ status: 409 });
     await expect(store.contacts(value, "all")).rejects.toMatchObject({ status: 409 });
     expect(execute).not.toHaveBeenCalled();
-    expect(compile(compliancePopulationCte(definition())).sql).not.toContain("sitespecific_btu");
   });
 
   it("retains a latent extension period without turning it into a restriction", () => {

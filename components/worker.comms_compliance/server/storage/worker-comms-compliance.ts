@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
-import { getClient } from "./transaction-context";
-import { buildWorkerPopulationCondition } from "./workers";
-import { isComponentEnabledSync } from "../services/component/cache";
+import { getClient } from "../../../../server/storage/transaction-context";
+import { buildWorkerPopulationCondition } from "../../../../server/storage/workers";
+import { isComponentEnabledSync } from "../../../../server/services/component/cache";
 import type { ComplianceView, WorkerCommsCounts, WorkerCommsDefinition, WorkerCommsOptions, WorkerCommsReport } from "@shared/worker-comms-compliance";
-import { alterHooks } from "../../shared/alter";
-import { currentReferenceMonth, prepareWorkerCommsPopulation, workerCommsOptionsHook, WorkerCommsError } from "../services/worker-comms-extensions";
+import { alterHooks } from "../../../../shared/alter";
+import { currentReferenceMonth, prepareWorkerCommsPopulation, workerCommsOptionsHook, WorkerCommsError } from "../../../../server/services/worker-comms-extensions";
 
 export function qualifyingCommPredicate(definition: WorkerCommsDefinition) {
   // All restrictions refer to ONE communication, not separate per-condition EXISTS.

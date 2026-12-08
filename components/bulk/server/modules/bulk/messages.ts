@@ -33,7 +33,8 @@ import { tokenContextRootNames } from "../../../../../server/plugins/tokens/cont
 import { BULK_MESSAGE_TOKEN_CONTEXT } from "../../../shared/token-contexts";
 import { sanitizeAuthoredFields } from "../../../../../server/delivery/sanitize-authored-fields";
 import { downloadMailCsv, MailCsvError } from "./mail-csv";
-import { assertWorkerCommsSelection, WorkerCommsError } from "../../../../../server/services/worker-comms-compliance";
+import { alterHooks } from "@shared/alter";
+import { reportSelectionValidationHook } from "../../../../../server/services/worker-comms-extensions";
 
 /**
  * How many of a message's sends the studio previews against.
@@ -189,7 +190,17 @@ export function registerBulkMessageRoutes(
       if ("reportSelection" in body) {
         const { getEffectiveUser } = await import("../../../../../server/modules/masquerade");
         const { dbUser } = await getEffectiveUser(req.session ?? {}, req.user);
-        await assertWorkerCommsSelection(storage, dbUser, body.reportSelection, uniqueIds);
+        const validation = await alterHooks.run(
+          reportSelectionValidationHook,
+          { handled: false },
+          { storage, user: dbUser, selection: body.reportSelection, contactIds: uniqueIds },
+        );
+        if (!validation.handled) {
+          return res.status(403).json({ message: "Report-based selection is not available" });
+        }
+        if (validation.error) {
+          return res.status(validation.error.status).json({ message: validation.error.message });
+        }
       }
       const existingIds = await storage.contacts.getExistingIds(uniqueIds);
       const validContactIds = new Set(existingIds);
@@ -271,7 +282,6 @@ export function registerBulkMessageRoutes(
       });
     } catch (error: unknown) {
       if (error instanceof BulkEnqueueError) return res.status(error.status).json({ message: error.message });
-      if (error instanceof WorkerCommsError) return res.status(error.status).json({ message: error.message });
       const message = error instanceof Error ? error.message : "Failed to enqueue bulk message recipients";
       return res.status(500).json({ message });
     }

@@ -24,7 +24,7 @@
     "test:browser:message-defaults": "node --import tsx --import ./tests/comm/fixtures/postal-runtime-register.mjs tests/message-defaults/browser.mts",
     "test:browser:config-navigation": "node tests/config-navigation/browser.mjs",
     "test:browser:top-navigation": "node tests/top-navigation/browser.mjs",
-    "test:browser:worker-comms-compliance": "node --import tsx tests/comm/compliance-browser.mjs",
+    "test:browser:worker-comms-compliance": "node --import tsx components/worker.comms_compliance/tests/comm/compliance-browser.mjs",
     "test:affected": "tsx scripts/tools/test-affected.ts",
     "test:slow": "tsx scripts/tools/test-slow.ts",
     "test:watch": "vitest",

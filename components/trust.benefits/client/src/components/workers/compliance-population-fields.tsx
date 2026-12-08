@@ -1,6 +1,6 @@
 import type { WorkerCommsDefinition, WorkerCommsOptions } from "@shared/worker-comms-compliance";
 import { benefitPeriodDraft, type BenefitPeriodDraft } from "../../../../shared/comms-compliance";
-import { MultiChoice } from "@/components/workers/comms-definition-editor";
+import { MultiChoice } from "@/components/ui/multi-choice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 

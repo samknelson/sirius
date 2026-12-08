@@ -5,7 +5,7 @@ import { Route, Switch, useLocation } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
-import Report from "@/pages/worker-comms-compliance";
+import Report from "../../client/src/pages/worker-comms-compliance";
 import { HelpDisplay } from "@/components/HelpDisplay";
 import { Toaster } from "@/components/ui/toaster";
 import "@/index.css";

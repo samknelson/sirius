@@ -6,7 +6,6 @@ import { oneoffHelp } from "./oneoff";
 import { richEditorFormattingHelp } from "./editor-formatting";
 import { adminUserPermissionsHelp } from "./admin-user-permissions";
 import { emailMessageDefaultsHelp, postalMessageDefaultsHelp, composeMessageDefaultsHelp } from "./message-defaults";
-import { workerCommsComplianceHelp } from "./worker-comms-compliance";
 import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp, adminTestPaymentHelp, adminAssistedWorkerPaymentHelp } from "./online-checkout";
 import { workerPaymentMethodsHelp } from "./worker-payment-methods";
 import { financeUploadHelp } from "./finance-uploads";
@@ -57,7 +56,6 @@ const entries: SystemHelpEntry[] = [
   adminTestPaymentHelp,
   adminAssistedWorkerPaymentHelp,
   workerPaymentMethodsHelp,
-  workerCommsComplianceHelp,
   adminUserPermissionsHelp,
   emailMessageDefaultsHelp,
   postalMessageDefaultsHelp,

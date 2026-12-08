@@ -195,7 +195,6 @@ export async function initializeDashboardPluginSystem(): Promise<void> {
 
 // Plugin registrations (side-effect imports — each file self-registers).
 import "./plugins/welcome-messages";
-import "./plugins/worker-comms-compliance";
 import "./plugins/reports";
 import "./plugins/employer-monthly-uploads";
 import "./plugins/active-sessions";
@@ -205,4 +204,3 @@ import "./plugins/system-status";
 import "./plugins/wc-usage";
 import "./plugins/ws-usage-byplugin";
 import "./plugins/ws-usage-byclient";
-import "./plugins/worker-comms-compliance";

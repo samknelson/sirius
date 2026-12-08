@@ -1,13 +1,23 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { alterHooks } from "../../../../shared/alter";
-import { findSystemHelpsForPath, getSystemHelp } from "../../../../server/help/system";
+import { findSystemHelpsForPath, getSystemHelp, systemHelpEntriesHook } from "../../../../server/help/system";
 import { sanitizeHtml } from "../../../../shared/utils/html";
 import { registerBenefitHelp } from "../../server/help";
 import { dependentAgeHelp, electionGuidedEnrollmentHelp } from "../../server/help/system/benefits-workflows";
 let enabled = true;
 beforeAll(() => {
+  alterHooks.registerSync(systemHelpEntriesHook, {
+    id: "test.worker-comms-stub", component: "test.host", priority: 0, metadata: {},
+    description: "Provide a host help stub so benefit host-guidance is testable without worker.comms_compliance",
+    alter: entries => [...entries, {
+      id: "system:worker-comms-compliance" as const,
+      paths: ["/workers/comms-compliance"],
+      summary: "Worker comms compliance stub",
+      details: "<p>Base<!-- population-prerequisites --><!-- population-instructions --><!-- population-calendar --></p>",
+    }],
+  });
   registerBenefitHelp();
-  alterHooks.close({ isKnown: () => true, isEnabled: () => enabled, isEnabledSync: () => enabled });
+  alterHooks.close({ isKnown: () => true, isEnabled: id => id === "test.host" || enabled, isEnabledSync: id => id === "test.host" || enabled });
 });
 const idsFor = (path: string) => findSystemHelpsForPath(path).map(entry => entry.id);
 describe("benefit workflow guidance", () => {

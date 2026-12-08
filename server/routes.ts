@@ -79,7 +79,6 @@ import { registerBargainingUnitsRoutes } from "./modules/bargaining-units";
 import { registerBusinessCalendarRoutes } from "./modules/business-calendars";
 import { registerHelpRoutes } from "./modules/helps";
 import { registerEmployerComplianceRoutes } from "./modules/employer-compliance";
-import { registerWorkerCommsComplianceRoutes } from "./modules/worker-comms-compliance";
 import { registerEmployerRoutes, registerEmployerLookupRoutes, registerEmployerCountsRoute } from "./modules/employers/employers";
 import { registerEmployerPolicyHistoryRoutes } from "./modules/employers/policy-history";
 import { registerEventNotifierMetaRoutes } from "./modules/event-notifier-meta";
@@ -472,7 +471,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Register employer compliance dashboard routes
   registerEmployerComplianceRoutes(app, requireAuth);
-  registerWorkerCommsComplianceRoutes(app, requireAuth);
 
   // Register worker steward assignments routes
 

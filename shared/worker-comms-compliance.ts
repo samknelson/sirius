@@ -2,7 +2,6 @@ import { z } from "zod";
 import { COMM_STATUSES } from "./commStatus";
 import { isCalendarYmd } from "./utils/date";
 
-export const WORKER_COMMS_COMPONENT = "worker.comms_compliance";
 export interface WorkerCommsPopulationExtensions {}
 export interface WorkerCommsReportExtensions {}
 export interface WorkerCommsOptionsExtensions {}

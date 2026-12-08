@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { workerCommsDefinitionSchema, type WorkerCommsDefinition, type WorkerCommsOptions } from "../../shared/worker-comms-compliance";
+import { workerCommsDefinitionSchema, type WorkerCommsDefinition, type WorkerCommsOptions } from "../../../../shared/worker-comms-compliance";
 
 const state = vi.hoisted(() => ({
   search: "definitionId=def&view=without",

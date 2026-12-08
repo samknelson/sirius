@@ -3,7 +3,6 @@ import { type VariableStorage, createVariableStorage, variableLoggingConfig } fr
 import { type SnapshotsStorage, createSnapshotsStorage, snapshotsLoggingConfig } from "./system/snapshots";
 import { type UserStorage, createUserStorage, userLoggingConfig } from "./users";
 import { type WorkerStorage, createWorkerStorage, workerLoggingConfig } from "./workers";
-import { createWorkerCommsComplianceStorage, type WorkerCommsComplianceStorage } from "./worker-comms-compliance";
 import { type EmployerStorage, createEmployerStorage, employerLoggingConfig } from "./employers/employers";
 import { type ContactsStorage, createContactsStorage, type AddressStorage, type PhoneNumberStorage, contactLoggingConfig, addressLoggingConfig, phoneNumberLoggingConfig } from "./contacts";
 import { type WorkerIdStorage, createWorkerIdStorage, workerIdLoggingConfig } from "./workers/ids";
@@ -157,7 +156,6 @@ import { type LetterTemplateStorage, createLetterTemplateStorage, letterTemplate
 export interface IStorage extends ComponentStorage {
   memberStatusScan: MemberStatusScanStorage;
   processes: ProcessesStorage;
-  workerCommsCompliance: WorkerCommsComplianceStorage;
   variables: VariableStorage;
   users: UserStorage;
   workers: WorkerStorage;
@@ -237,7 +235,6 @@ export interface DatabaseStorage extends ComponentStorage {}
 export class DatabaseStorage implements IStorage {
   memberStatusScan: MemberStatusScanStorage;
   processes: ProcessesStorage;
-  workerCommsCompliance: WorkerCommsComplianceStorage;
   variables: VariableStorage;
   users: UserStorage;
   workers: WorkerStorage;
@@ -316,7 +313,6 @@ export class DatabaseStorage implements IStorage {
     this.memberStatusScan = createMemberStatusScanStorage();
     Object.assign(this, createComponentStorage());
     this.processes = createProcessesStorage();
-    this.workerCommsCompliance = createWorkerCommsComplianceStorage();
     this.variables = withStorageLogging(
       createVariableStorage(),
       variableLoggingConfig,

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { alterHooks } from "../../shared/alter";
-import type { IStorage } from "../../server/storage";
-import type { User } from "../../shared/schema";
-import { workerCommsDefinitionSchema } from "../../shared/worker-comms-compliance";
+import { alterHooks } from "../../../../shared/alter";
+import type { IStorage } from "../../../../server/storage";
+import type { User } from "../../../../shared/schema";
+import { workerCommsDefinitionSchema } from "../../../../shared/worker-comms-compliance";
 const { checkAccess, enabled } = vi.hoisted(() => ({
   checkAccess: vi.fn(), enabled: vi.fn(),
 }));
-vi.mock("../../server/services/access-policy-evaluator", () => ({ checkAccess }));
-vi.mock("../../server/modules/components", () => ({ isComponentEnabled: enabled }));
+vi.mock("../../../../server/services/access-policy-evaluator", () => ({ checkAccess }));
+vi.mock("../../../../server/modules/components", () => ({ isComponentEnabled: enabled }));
 import { assertWorkerCommsSelection, saveWorkerCommsDefinition, getWorkerCommsDefinition, deleteWorkerCommsDefinition } from "../../server/services/worker-comms-compliance";
 alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 

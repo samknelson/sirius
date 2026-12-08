@@ -5,7 +5,6 @@
  * Directory-owned source and declared schema paths take precedence.
  */
 export const CORE_COMPONENT_PATHS: readonly [string, string][] = [
-  ["client/src/pages/worker-comms-compliance", "worker.comms_compliance"],
   ["client/src/pages/sitespecific/btu/political", "sitespecific.btu.political"],
   ["client/src/pages/sitespecific/btu", "sitespecific.btu"],
   ["client/src/pages/dispatch/job-group", "dispatch.job_group"],
@@ -27,7 +26,6 @@ export const CORE_COMPONENT_PATHS: readonly [string, string][] = [
   ["client/src/pages/bargaining-", "bargainingunits"],
   ["client/src/pages/config/bargaining-", "bargainingunits"],
   ["client/src/pages/worker-bargaining", "bargainingunits"],
-  ["server/storage/worker-comms-compliance", "worker.comms_compliance"],
   ["server/services/benefits-scan", "trust.benefits.scan"],
   ["server/storage/wmb-scan-queue", "trust.benefits.scan"],
   ["server/services/wmb-scan", "trust.benefits.scan"],
@@ -64,7 +62,6 @@ export const CORE_COMPONENT_PATHS: readonly [string, string][] = [
 /** Core storage namespaces; relocated components' createStorage exports augment this. */
 export const CORE_STORAGE_OWNERS: Readonly<Record<string, string>> = {
   ledger: "ledger",
-  workerCommsCompliance: "worker.comms_compliance",
   facilities: "facility", facilityContacts: "facility",
   dispatchJobs: "dispatch", dispatches: "dispatch",
   dispatchJobGroups: "dispatch.job_group", dispatchJobFacility: "dispatch.facility",

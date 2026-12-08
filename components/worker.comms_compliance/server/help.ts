@@ -1,4 +1,4 @@
-import type { SystemHelpEntry } from "./index";
+import type { SystemHelpEntry } from "../../../server/help/system";
 
 export const workerCommsComplianceHelp: SystemHelpEntry = {
   id: "system:worker-comms-compliance",

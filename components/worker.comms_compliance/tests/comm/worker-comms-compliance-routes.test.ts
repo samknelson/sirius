@@ -15,26 +15,26 @@ const { flags, service, store } = vi.hoisted(() => ({
     options: vi.fn().mockResolvedValue({ tags: [] }),
   } },
 }));
-vi.mock("../../server/storage", () => ({ storage: store }));
-vi.mock("../../server/services/access-policy-evaluator", () => ({
+vi.mock("../../../../server/storage", () => ({ storage: store }));
+vi.mock("../../../../server/services/access-policy-evaluator", () => ({
   requireAccess: (policy: string) => (_req: unknown, res: any, next: () => void) => {
     const granted = policy === "staff" ? flags.staff : policy === "admin" ? flags.admin : flags.bulk;
     if (granted) next(); else res.status(403).json({ message: "denied" });
   },
   checkAccess: async (policy: string) => ({ granted: policy === "admin" ? flags.admin : flags.bulk }),
 }));
-vi.mock("../../server/modules/components", () => ({
+vi.mock("../../../../server/modules/components", () => ({
   requireComponent: () => (_req: unknown, res: any, next: () => void) => {
     if (flags.component) next(); else res.status(403).json({ message: "disabled" });
   },
   isComponentEnabled: async () => flags.component,
 }));
-vi.mock("../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "effective" } }) }));
+vi.mock("../../../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "effective" } }) }));
 vi.mock("../../server/services/worker-comms-compliance", () => ({
   ...service,
   WorkerCommsError: class extends Error {},
 }));
-vi.mock("../../server/logger", () => ({ logger: { error: vi.fn() } }));
+vi.mock("../../../../server/logger", () => ({ logger: { error: vi.fn() } }));
 import { registerWorkerCommsComplianceRoutes } from "../../server/modules/worker-comms-compliance";
 
 type Handler = (req: any, res: any, next: () => void) => unknown;

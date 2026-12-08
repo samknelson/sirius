@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { workerCommsDefinitionSchema, complianceViewSchema, WORKER_COMMS_COMPONENT, type WorkerCommsDefinition } from "@shared/worker-comms-compliance";
-import type { IStorage } from "../storage";
+import { workerCommsDefinitionSchema, complianceViewSchema, type WorkerCommsDefinition } from "@shared/worker-comms-compliance";
+import { WORKER_COMMS_COMPONENT } from "../../shared/component";
+import type { IStorage } from "../../../../server/storage";
 import type { User } from "@shared/schema";
 import { z } from "zod";
-import { isComponentEnabled } from "../modules/components";
-import { checkAccess } from "./access-policy-evaluator";
-import { prepareWorkerCommsPopulation, WorkerCommsError } from "./worker-comms-extensions";
-export { WorkerCommsError } from "./worker-comms-extensions";
+import { isComponentEnabled } from "../../../../server/modules/components";
+import { checkAccess } from "../../../../server/services/access-policy-evaluator";
+import { prepareWorkerCommsPopulation, WorkerCommsError } from "../../../../server/services/worker-comms-extensions";
+export { WorkerCommsError } from "../../../../server/services/worker-comms-extensions";
 
 const PREFIX = "worker_comms_compliance_definition:";
 export async function listWorkerCommsDefinitions(storage: IStorage): Promise<WorkerCommsDefinition[]> {

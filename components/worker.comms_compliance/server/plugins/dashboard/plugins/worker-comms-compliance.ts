@@ -1,9 +1,9 @@
-import { registerDashboardPlugin } from "../registry";
-import type { DashboardPlugin } from "../types";
-import { WORKER_COMMS_COMPONENT } from "@shared/worker-comms-compliance";
+import { registerDashboardPlugin } from "../../../../../../server/plugins/dashboard/registry";
+import type { DashboardPlugin } from "../../../../../../server/plugins/dashboard/types";
+import { WORKER_COMMS_COMPONENT } from "../../../../shared/component";
 import { listWorkerCommsDefinitions, validateWorkerCommsReferences } from "../../../services/worker-comms-compliance";
-import { currentReferenceMonth, prepareWorkerCommsPopulation } from "../../../services/worker-comms-extensions";
-import { logger } from "../../../logger";
+import { currentReferenceMonth, prepareWorkerCommsPopulation } from "../../../../../../server/services/worker-comms-extensions";
+import { logger } from "../../../../../../server/logger";
 
 export const workerCommsCompliancePlugin: DashboardPlugin = {
   id: "worker-comms-compliance",

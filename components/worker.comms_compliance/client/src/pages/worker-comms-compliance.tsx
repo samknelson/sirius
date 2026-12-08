@@ -20,7 +20,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { ContactListMessageActionProps } from "@/lib/contact-list-message-slot";
-import { CommsDefinitionEditor } from "@/components/workers/comms-definition-editor";
+import { CommsDefinitionEditor } from "../components/workers/comms-definition-editor";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";

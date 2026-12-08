@@ -9,7 +9,6 @@ vi.mock("../../../../server/storage/system/entity-metadata-order", () => ({ prov
 vi.mock("../../../../server/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 import { workerCommsDefinitionSchema } from "../../../../shared/worker-comms-compliance";
 import { buildWorkerPopulationCondition } from "../../../../server/storage/workers";
-import { compliancePopulationCte } from "../../../../server/storage/worker-comms-compliance";
 import { alterHooks } from "../../../../shared/alter";
 import { prepareWorkerCommsPopulation } from "../../../../server/services/worker-comms-extensions";
 import { registerWorkerBenefitQueries } from "../../server/storage/worker-query";
@@ -52,7 +51,8 @@ describe("benefit restrictions in communication reports", () => {
   ] as const)("uses one historical EXISTS and never interprets unrelated opaque filters: %j", (period, bounds) => {
     const value = definition();
     const population = { ...value.population, benefitIds: ["legal", "other"], benefitPeriod: benefitPeriodSchema.parse(period), isSubscriber: "yes" };
-    const query = compile(compliancePopulationCte({ ...value, population }, "2026-10"));
+    const plan = prepareWorkerCommsPopulation(population, "2026-10");
+    const query = compile(buildWorkerPopulationCondition({ ...value.population, ...plan.filterExtensions }, plan.window));
     expect(query.sql.match(/FROM trust_wmb/g)).toHaveLength(1);
     expect(query.sql).not.toContain("wmb.month =");
     expect(query.sql).not.toContain("worker_benefit_role_history");
@@ -62,20 +62,17 @@ describe("benefit restrictions in communication reports", () => {
     expect(query.params.slice(offset, offset + bounds.length)).toEqual(bounds);
   });
   it("uses OR within choices and AND across dimensions without interpolating IDs", () => {
-    const query = compile(buildWorkerPopulationCondition({ memberStatusIds: ["a", "b", "none"], benefitIds: ["benefit-1", "benefit-2"], employerId: "employer' OR true --" }));
-    expect(query.sql).toMatch(/AND \(\s*NOT EXISTS[\s\S]*OR EXISTS[\s\S]*wmd.ms_id IN/);
+    const query = compile(buildWorkerPopulationCondition({ benefitIds: ["benefit-1", "benefit-2"], employerId: "employer' OR true --" }));
     expect(query.sql).toMatch(/AND EXISTS[\s\S]*wmb.benefit_id IN/);
-    expect(query.params).toEqual(expect.arrayContaining(["a", "b", "benefit-1", "benefit-2", "employer' OR true --"]));
+    expect(query.params).toEqual(expect.arrayContaining(["benefit-1", "benefit-2", "employer' OR true --"]));
     expect(query.sql).not.toContain("employer' OR true");
     expect(query.sql).toContain("wmb.month =");
     expect(query.sql).toContain("wmb.year =");
   });
   it("preserves singleton filters and omits empty multi-select restrictions", () => {
-    expect(compile(buildWorkerPopulationCondition({ memberStatusId: "a", benefitId: "benefit-1" })).params).toEqual(expect.arrayContaining(["a", "benefit-1"]));
-    const empty = compile(buildWorkerPopulationCondition({ memberStatusIds: [], benefitIds: [] }));
-    expect(empty.sql).not.toContain("worker_msh_denorm");
+    expect(compile(buildWorkerPopulationCondition({ benefitId: "benefit-1", employerId: "emp-1" })).params).toEqual(expect.arrayContaining(["benefit-1", "emp-1"]));
+    const empty = compile(buildWorkerPopulationCondition({ benefitIds: [] }));
     expect(empty.sql).not.toContain("trust_wmb");
-    expect(compile(buildWorkerPopulationCondition({ memberStatusId: "none" })).sql).toContain("NOT EXISTS");
     const plan = prepareWorkerCommsPopulation({ ...definition().population, benefitIds: ["missing"] }, "2026-10", {
       tags: [], memberStatuses: [], employers: [], employerTypes: [], bargainingUnits: [], representatives: [],
       benefits: [], benefitsEnabled: true, bargainingUnitsEnabled: false, politicalEnabled: false,

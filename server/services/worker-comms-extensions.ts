@@ -2,11 +2,30 @@ import { alterHooks } from "../../shared/alter";
 import type {
   WorkerCommsDefinition, WorkerCommsOptions, WorkerCommsOptionsExtensions, WorkerCommsReportExtensions,
 } from "@shared/worker-comms-compliance";
+import type { User } from "@shared/schema";
+import type { IStorage } from "../storage";
 import type { WorkerQueryContext } from "../storage/workers/query-extensions";
 
 export class WorkerCommsError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
+export interface ReportSelectionValidationResult {
+  handled: boolean;
+  error?: { message: string; status: number };
+}
+export const reportSelectionValidationHook = alterHooks.declare<
+  ReportSelectionValidationResult,
+  {
+    readonly storage: IStorage;
+    readonly user: User | null | undefined;
+    readonly selection: unknown;
+    readonly contactIds: readonly string[];
+  }
+>({
+  id: "contact-list.report-selection.validate",
+  description: "Validate report-backed contact selections before bulk enrollment",
+  semantics: "The owning report component validates user access, selection shape, and current membership. If no enabled owner handles the selection, enrollment refuses it.",
+});
 export interface WorkerCommsReference {
   label: string;
   selected: readonly string[];

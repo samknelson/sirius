@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { findSystemHelpsForPath, getSystemHelp } from "../../server/help/system";
-import { workerCommsComplianceHelp } from "../../server/help/system/worker-comms-compliance";
+import { findSystemHelpsForPath, getSystemHelp, systemHelpEntriesHook } from "../../../../server/help/system";
+import { workerCommsComplianceHelp } from "../../server/help";
 import { sanitizeHtml } from "@shared/utils/html";
-import { alterHooks } from "../../shared/alter";
+import { alterHooks } from "../../../../shared/alter";
 
-alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+let enabled = true;
+alterHooks.registerSync(systemHelpEntriesHook, {
+  id: "test.worker-comms-compliance-help",
+  component: "worker.comms_compliance",
+  priority: 0,
+  metadata: {},
+  description: "Exercise Worker Comms Compliance built-in help",
+  alter: entries => [...entries, workerCommsComplianceHelp],
+});
+alterHooks.close({ isKnown: () => true, isEnabled: () => enabled, isEnabledSync: () => enabled });
 
 describe("worker communication report help", () => {
   it("appears only on the exact report page, not other worker/help/API screens", () => {
@@ -24,5 +33,13 @@ describe("worker communication report help", () => {
       "not proof of physical receipt"]) expect(help.details).toContain(text);
     expect(help.details).not.toContain("Bulk handoff");
     expect(help.summary).not.toMatch(/[<>]/);
+  });
+  it("withdraws help when the component is disabled", () => {
+    enabled = false;
+    try {
+      expect(getSystemHelp(workerCommsComplianceHelp.id)).toBeUndefined();
+    } finally {
+      enabled = true;
+    }
   });
 });

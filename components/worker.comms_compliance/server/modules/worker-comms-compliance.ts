@@ -1,11 +1,12 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { storage } from "../storage";
-import { requireAccess, checkAccess } from "../services/access-policy-evaluator";
-import { requireComponent, isComponentEnabled } from "./components";
-import { getEffectiveUser } from "./masquerade";
-import { logger } from "../logger";
-import { complianceViewSchema, WORKER_COMMS_COMPONENT } from "@shared/worker-comms-compliance";
+import { storage } from "../../../../server/storage";
+import { requireAccess, checkAccess } from "../../../../server/services/access-policy-evaluator";
+import { requireComponent, isComponentEnabled } from "../../../../server/modules/components";
+import { getEffectiveUser } from "../../../../server/modules/masquerade";
+import { logger } from "../../../../server/logger";
+import { complianceViewSchema } from "@shared/worker-comms-compliance";
+import { WORKER_COMMS_COMPONENT } from "../../shared/component";
 import { listWorkerCommsDefinitions, getWorkerCommsDefinition, saveWorkerCommsDefinition,
   deleteWorkerCommsDefinition, validateWorkerCommsReferences, WorkerCommsError } from "../services/worker-comms-compliance";
 

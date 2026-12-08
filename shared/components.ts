@@ -160,14 +160,6 @@ export const componentRegistry: ComponentDefinition[] = [
     category: "core",
   },
   {
-    id: "worker.comms_compliance",
-    name: "Worker Comms Compliance",
-    description: "Track tagged communications for defined worker populations and identify distribution gaps.",
-    enabledByDefault: false,
-    category: "core",
-    optionalReferences: ["bargainingunits", "trust.benefits"],
-  },
-  {
     id: "ledger",
     name: "Ledger",
     description: "Functionality for tracking charges and payments",
