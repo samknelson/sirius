@@ -18,7 +18,7 @@ import { recordRun } from "./lib/staging";
 import { ensureIdMap } from "./lib/idmap";
 import { assertMigrationTimeZone, MigrationTimeZoneError } from "./lib/timezone-contract";
 import { withNotificationsSuppressed } from "../../server/middleware/request-context";
-import { buildLoaderResult, emitLoaderResult, loaderExitCode } from "./lib/sync";
+import { buildLoaderResult, emitLoaderResult, formatLoaderAbortMessage, loaderExitCode } from "./lib/sync";
 import { replayWorkerMerges, WORKER_MERGES_LOADER as LOADER, WORKER_MERGE_REJECTS } from "./lib/worker-merge-replay";
 
 // Fleet preflight reads this literal without importing executable loaders.
@@ -51,8 +51,7 @@ async function main() {
 }
 main().catch((error: unknown) => {
   if (error instanceof MigrationTimeZoneError) console.error(error.message);
-  else console.error(`Worker merge replay aborted during ${phase}; no successful result was issued. ` +
-    "Check the runbook prerequisites. Database messages are withheld to protect source data.");
+  else console.error(formatLoaderAbortMessage("Worker merge replay", phase, error));
   process.exitCode = 1;
 }).finally(async () => {
   const { drainStorageSideEffects } = await import("../../server/storage/drain-storage-side-effects");

@@ -40,6 +40,7 @@ import { deleteMapping, getMappings, markSourceDeleted, type MappingInfo } from 
 import type { RejectLog } from "./loader-utils";
 import { getTimeZoneEvidence, type TimeZoneEvidence } from "./timezone-contract";
 import { projectVerificationDiagnostics, type VerificationDiagnostics } from "./report-diagnostics";
+export { extractLoaderErrorCode, formatLoaderAbortMessage } from "./loader-abort";
 
 // ---------------------------------------------------------------------------
 // Canonical hashing

@@ -27,6 +27,57 @@ import { emptySummary, type SyncFinding, type SyncSummary } from "./sync";
 
 export const COBRA_CASES_LOADER = "s1-cobra-cases";
 export const COBRA_CASE_CONFLICT = "cobra_case_conflict";
+export const COBRA_MASS_DELETE_MIN = 25;
+export const COBRA_MASS_DELETE_RATIO = 0.1;
+
+export type CobraSyncPhase =
+  | "status options"
+  | "read elections"
+  | "read cases"
+  | "apply plan"
+  | "verify";
+
+export type CobraDeleteGuardResult =
+  | { ok: true; limit: number }
+  | { ok: false; code: string; reason: "empty_elections" | "mass_delete"; limit: number };
+
+/** Maximum planned deletes allowed without `--allow-mass-delete`. */
+export function cobraMassDeleteLimit(migratedCount: number): number {
+  return Math.max(COBRA_MASS_DELETE_MIN, Math.floor(migratedCount * COBRA_MASS_DELETE_RATIO));
+}
+
+/**
+ * Guard against accidental mass deletion of migrated COBRA cases:
+ * - Zero S1 COBRA elections with existing migrated cases ALWAYS refuses
+ *   (even in dry run or with `--allow-mass-delete`).
+ * - Planned deletes above `max(10% of migrated cases, 25)` refuse unless
+ *   `--allow-mass-delete` is supplied.
+ */
+export function checkCobraDeleteGuard(opts: {
+  electionsCount: number;
+  migratedCount: number;
+  plannedDeletes: number;
+  allowMassDelete?: boolean;
+}): CobraDeleteGuardResult {
+  const limit = cobraMassDeleteLimit(opts.migratedCount);
+  if (opts.electionsCount === 0 && opts.migratedCount > 0) {
+    return {
+      ok: false,
+      reason: "empty_elections",
+      limit,
+      code: `cobra_empty_elections_refused:migrated=${opts.migratedCount},planned=0`,
+    };
+  }
+  if (opts.plannedDeletes > limit && !opts.allowMassDelete) {
+    return {
+      ok: false,
+      reason: "mass_delete",
+      limit,
+      code: `cobra_mass_delete_refused:planned=${opts.plannedDeletes},migrated=${opts.migratedCount},limit=${limit}`,
+    };
+  }
+  return { ok: true, limit };
+}
 
 export interface S1CobraElection {
   id: string;
@@ -178,9 +229,13 @@ export function planCobraCases(
     claimed.push({ worker: e.workerId, start: e.startYmd, end: e.endYmd, open: !closed, owner: e.id });
     actions.push({ kind: "create", electionId: e.id, fields: want, closed });
   }
-  for (const [electionId, c] of migratedByElection) {
-    if (electionIds.has(electionId)) continue;
-    actions.push({ kind: "delete", caseId: c.id, unlinkElectionId: electionId });
+  // Empty-input guard: never plan deletes when zero S1 COBRA elections exist
+  // alongside existing migrated cases.
+  if (elections.length > 0) {
+    for (const [electionId, c] of migratedByElection) {
+      if (electionIds.has(electionId)) continue;
+      actions.push({ kind: "delete", caseId: c.id, unlinkElectionId: electionId });
+    }
   }
   return actions;
 }
@@ -240,7 +295,12 @@ export function localTodayYmd(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-export async function syncCobraCases(opts: { dryRun: boolean; todayYmd?: string }): Promise<{
+export async function syncCobraCases(opts: {
+  dryRun: boolean;
+  todayYmd?: string;
+  allowMassDelete?: boolean;
+  onPhase?: (phase: CobraSyncPhase) => void;
+}): Promise<{
   summary: SyncSummary;
   findings: SyncFinding[];
   verifyFailures: number;
@@ -248,9 +308,23 @@ export async function syncCobraCases(opts: { dryRun: boolean; todayYmd?: string 
 }> {
   if (!(await storage.baoCobraCases.tableExists())) throw new Error("cobra_cases_table_missing");
   const todayYmd = opts.todayYmd ?? localTodayYmd();
+  opts.onPhase?.("status options");
   const statuses = await resolveStatuses();
+  opts.onPhase?.("read elections");
   const elections = await readElections();
-  const actions = planCobraCases(elections, await readCases(), todayYmd);
+  opts.onPhase?.("read cases");
+  const cases = await readCases();
+  opts.onPhase?.("apply plan");
+  const actions = planCobraCases(elections, cases, todayYmd);
+  const migratedCases = cases.filter((c) => c.source === "migrated").length;
+  const plannedDeletes = actions.filter((a) => a.kind === "delete").length;
+  const deleteGuard = checkCobraDeleteGuard({
+    electionsCount: elections.length,
+    migratedCount: migratedCases,
+    plannedDeletes,
+    allowMassDelete: opts.allowMassDelete,
+  });
+  if (!deleteGuard.ok) throw new Error(deleteGuard.code);
   const summary = emptySummary();
   const findings: SyncFinding[] = [];
   const conflictReasons: Record<string, number> = {};
@@ -328,6 +402,7 @@ export async function syncCobraCases(opts: { dryRun: boolean; todayYmd?: string 
   }
 
   // Verify: every non-conflicting S1 COBRA election links to its migrated case.
+  opts.onPhase?.("verify");
   if (!opts.dryRun) {
     const conflicted = new Set(findings.map((f) => f.s2Id));
     const after = await readCases();
@@ -346,7 +421,9 @@ export async function syncCobraCases(opts: { dryRun: boolean; todayYmd?: string 
   return {
     summary, findings, verifyFailures,
     detail: {
-      elections: elections.length, conflictReasons, linked,
+      elections: elections.length, migratedCases, plannedDeletes,
+      massDeleteLimit: deleteGuard.limit, allowMassDelete: Boolean(opts.allowMassDelete),
+      conflictReasons, linked,
       verification: opts.dryRun ? "plan-only" : "election-case-correspondence",
     },
   };

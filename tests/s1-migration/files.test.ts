@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCandidates, mergeResolver, feedSourceKind, D7_CATEGORIES, type SourceNode, type Owner } from "../../scripts/s1-migration/lib/file-candidates";
+import { buildCandidates, mergeResolver, parseWorkerMergeLog, feedSourceKind, D7_CATEGORIES, type SourceNode, type Owner } from "../../scripts/s1-migration/lib/file-candidates";
 import { archiveKey, LocalArchive } from "../../scripts/s1-migration/lib/file-archive";
 
 const owner = (nid: number): Owner => nid === 1 ? { kind: "worker", id: "worker-a" }
@@ -88,6 +88,87 @@ describe("file migration precedence", () => {
       "merge_unresolved", "merge_unresolved", "merge_unresolved", "merge_unresolved", "merge_unresolved", undefined,
     ]);
     expect(resolver(99)).toBe(99); // Unknown from-nid cannot taint an arbitrary worker.
+  });
+
+  it("parses both legacy and snapshot merge logs identically without leaking snapshot PII", () => {
+    const mkMerge = (nid: number, handlers: number[], payload: unknown): SourceNode => ({
+      nid, bundle: "sirius_log", title: null, fields: {
+        field_sirius_category: "sirius_worker", field_sirius_type: "merge",
+        field_sirius_log_handler: handlers, field_sirius_json: JSON.stringify(payload),
+      },
+    });
+    const pii = "CANARY_SNAPSHOT_SSN_999001111_ALICE";
+    const legacy = mkMerge(301, [1], { nid: 7, title: pii });
+    const snapMergeAndWorker = mkMerge(302, [1], {
+      snapshot: {
+        merge: { removed_worker_nid: 8, kept_worker_nid: 1 },
+        worker: { nid: "8", title: pii },
+        contact: { display_name: pii, ssn: "999-00-1111" },
+      },
+    });
+    const snapWorkerOnly = mkMerge(303, [8], {
+      snapshot: {
+        worker: { nid: 9, title: pii },
+        contact: { email: "canary@example.test" },
+      },
+    });
+    const topLevelSnap = mkMerge(304, [1], {
+      merge: { removed_worker_nid: "10", kept_worker_nid: "1" },
+      worker: { nid: 10, title: pii },
+    });
+
+    expect(parseWorkerMergeLog(legacy)).toEqual({ ok: true, keptNid: 1, removedNid: 7, format: "legacy" });
+    expect(parseWorkerMergeLog(snapMergeAndWorker)).toEqual({ ok: true, keptNid: 1, removedNid: 8, format: "snapshot" });
+    expect(parseWorkerMergeLog(snapWorkerOnly)).toEqual({ ok: true, keptNid: 8, removedNid: 9, format: "snapshot" });
+    expect(parseWorkerMergeLog(topLevelSnap)).toEqual({ ok: true, keptNid: 1, removedNid: 10, format: "snapshot" });
+
+    const resolver = mergeResolver([legacy, snapMergeAndWorker, snapWorkerOnly, topLevelSnap]);
+    expect(resolver.invalidLogs).toBe(0);
+    expect(resolver(7)).toBe(1);
+    expect(resolver(8)).toBe(1);
+    expect(resolver(9)).toBe(1); // chain 9 -> 8 -> 1
+    expect(resolver(10)).toBe(1);
+
+    const cands = buildCandidates([log("comment", [9], 401)], owner, resolver);
+    expect(cands[0].ownerId).toBe("worker-a");
+    expect(JSON.stringify(cands)).not.toContain(pii);
+  });
+
+  it("rejects inconsistent or malformed snapshot merge logs as merge_log_invalid", () => {
+    const mkMerge = (nid: number, handlers: number[], payload: unknown): SourceNode => ({
+      nid, bundle: "sirius_log", title: null, fields: {
+        field_sirius_category: "sirius_worker", field_sirius_type: "merge",
+        field_sirius_log_handler: handlers, field_sirius_json: JSON.stringify(payload),
+      },
+    });
+    const mismatchedRemoved = mkMerge(310, [1], {
+      snapshot: { merge: { removed_worker_nid: 20, kept_worker_nid: 1 }, worker: { nid: 21 } },
+    });
+    const mismatchedKept = mkMerge(311, [1], {
+      snapshot: { merge: { removed_worker_nid: 22, kept_worker_nid: 2 }, worker: { nid: 22 } },
+    });
+    const badInt = mkMerge(312, [1], {
+      snapshot: { merge: { removed_worker_nid: -5, kept_worker_nid: 1 } },
+    });
+    const boolNid = mkMerge(313, [1], { nid: true });
+    const selfMerge = mkMerge(314, [23], {
+      snapshot: { merge: { removed_worker_nid: 23, kept_worker_nid: 23 } },
+    });
+    const snapVsLegacyMismatch = mkMerge(315, [1], {
+      nid: 24, snapshot: { merge: { removed_worker_nid: 25, kept_worker_nid: 1 } },
+    });
+
+    expect(parseWorkerMergeLog(mismatchedRemoved)).toEqual({ ok: false, reason: "merge_log_invalid" });
+    expect(parseWorkerMergeLog(mismatchedKept)).toEqual({ ok: false, reason: "merge_log_invalid", removedNid: 22 });
+    expect(parseWorkerMergeLog(badInt)).toEqual({ ok: false, reason: "merge_log_invalid" });
+    expect(parseWorkerMergeLog(boolNid)).toEqual({ ok: false, reason: "merge_log_invalid" });
+    expect(parseWorkerMergeLog(selfMerge)).toEqual({ ok: false, reason: "merge_log_invalid", removedNid: 23 });
+    expect(parseWorkerMergeLog(snapVsLegacyMismatch)).toEqual({ ok: false, reason: "merge_log_invalid" });
+
+    const resolver = mergeResolver([mismatchedRemoved, mismatchedKept, badInt, boolNid, selfMerge, snapVsLegacyMismatch]);
+    expect(resolver.invalidLogs).toBe(6);
+    expect(resolver(22)).toBeUndefined(); // known removedNid tainted on kept_worker_nid mismatch
+    expect(resolver(23)).toBeUndefined(); // self-merge tainted
   });
 });
 // Feeds 500 (original) and 501 (its correction, same parent) have wizards;

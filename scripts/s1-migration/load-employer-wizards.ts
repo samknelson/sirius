@@ -18,8 +18,8 @@ import { recordRun } from "./lib/staging";
 import { assertMigrationTimeZone, MigrationTimeZoneError } from "./lib/timezone-contract";
 import { RejectLog } from "./lib/loader-utils";
 import {
-  buildLoaderResult, emitLoaderResult, emptySummary, loaderExitCode, parseAllowedFindings, parseForceReconcile,
-  type SyncFinding,
+  buildLoaderResult, emitLoaderResult, emptySummary, formatLoaderAbortMessage, loaderExitCode,
+  parseAllowedFindings, parseForceReconcile, type SyncFinding,
 } from "./lib/sync";
 import {
   EMPLOYER_WIZARD_LOADER as LOADER,
@@ -121,8 +121,7 @@ async function main() {
 }
 main().catch((error: unknown) => {
   if (error instanceof MigrationTimeZoneError) console.error(error.message);
-  else console.error(`Employer upload history aborted during ${phase}; no successful result was issued. ` +
-    "Check the runbook prerequisites. Database messages are withheld to protect source data.");
+  else console.error(formatLoaderAbortMessage("Employer upload history", phase, error));
   process.exitCode = 1;
 }).finally(async () => {
   const { drainStorageSideEffects } = await import("../../server/storage/drain-storage-side-effects");

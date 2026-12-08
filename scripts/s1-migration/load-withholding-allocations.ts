@@ -30,7 +30,7 @@ import { pool } from "../../server/storage/db";
 import { recordRun } from "./lib/staging";
 import { assertMigrationTimeZone, MigrationTimeZoneError } from "./lib/timezone-contract";
 import { withNotificationsSuppressed, withChargePluginsSuppressed } from "../../server/middleware/request-context";
-import { buildLoaderResult, emitLoaderResult, loaderExitCode, parseForceReconcile } from "./lib/sync";
+import { buildLoaderResult, emitLoaderResult, formatLoaderAbortMessage, loaderExitCode, parseForceReconcile } from "./lib/sync";
 import { syncWithholdingAllocations, WITHHOLDING_LOADER as LOADER, WITHHOLDING_REJECTS } from "./lib/withholding-allocations";
 
 // Fleet preflight reads this literal without importing executable loaders.
@@ -63,8 +63,7 @@ async function main() {
 }
 main().catch((error: unknown) => {
   if (error instanceof MigrationTimeZoneError) console.error(error.message);
-  else console.error(`Withheld amounts aborted during ${phase}; no successful result was issued. ` +
-    "Check the runbook prerequisites. Database messages are withheld to protect source data.");
+  else console.error(formatLoaderAbortMessage("Withheld amounts", phase, error));
   process.exitCode = 1;
 }).finally(async () => {
   const { drainStorageSideEffects } = await import("../../server/storage/drain-storage-side-effects");

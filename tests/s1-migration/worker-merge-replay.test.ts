@@ -57,10 +57,16 @@ describe("S2 follows S1 worker merges", () => {
     state.db = drizzle(pool);
     state.als = new AsyncLocalStorage();
     await pool.query(`
-      CREATE TABLE contacts (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), given text, family text,
+      CREATE TABLE contacts (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), given text, middle text, family text,
         display_name text, email text, birth_date date);
+      CREATE TABLE contact_names (id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        contact_id varchar NOT NULL REFERENCES contacts ON DELETE CASCADE,
+        given text, middle text, family text);
       CREATE TABLE workers (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), sirius_id varchar UNIQUE,
         contact_id varchar NOT NULL REFERENCES contacts ON DELETE CASCADE, ssn text UNIQUE, data jsonb);
+      CREATE TABLE worker_ids (id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE,
+        type_id varchar NOT NULL, value text NOT NULL);
       CREATE TABLE employers (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), name text);
       CREATE TABLE worker_hours (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), year int, month int, day int,
         worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE, employer_id varchar NOT NULL,
@@ -317,5 +323,49 @@ describe("S2 follows S1 worker merges", () => {
     expect(note.body).toMatch(/Merged by CLI, ticket 7/);
     expect(note.data.workerMerge.s1LogNid).toBeNull();
     expect(await sweep()).toEqual([]);
+  });
+
+  it("replays snapshot-format merge logs without leaking snapshot PII and rejects inconsistent snapshot logs", async () => {
+    const kept = await worker(10);
+    const removed = await worker(20);
+    await hours(kept, 1);
+    await hours(removed, 2);
+    const piiCanary = "CANARY_SNAPSHOT_PII_NAME_999112222";
+    await q(`INSERT INTO s1_staging.records (bundle, nid, created, title, fields) VALUES ('sirius_log', 950, 1700000000, 'Merge', $1)`, [
+      JSON.stringify({
+        field_sirius_category: v("sirius_worker"), field_sirius_type: v("merge"),
+        field_sirius_log_handler: [{ target_id: 10 }],
+        field_sirius_summary: v("Snapshot merge in S1"),
+        field_sirius_json: v(JSON.stringify({
+          snapshot: {
+            merge: { removed_worker_nid: 20, kept_worker_nid: 10 },
+            worker: { nid: 20, title: piiCanary },
+            contact: { display_name: piiCanary, ssn: "999-11-2222" },
+          },
+        })),
+      }),
+    ]);
+    // Inconsistent snapshot log (kept_worker_nid disagrees with handler) must reject as merge_log_invalid.
+    await q(`INSERT INTO s1_staging.records (bundle, nid, created, title, fields) VALUES ('sirius_log', 951, 1700000001, 'Bad', $1)`, [
+      JSON.stringify({
+        field_sirius_category: v("sirius_worker"), field_sirius_type: v("merge"),
+        field_sirius_log_handler: [{ target_id: 10 }],
+        field_sirius_json: v(JSON.stringify({
+          snapshot: {
+            merge: { removed_worker_nid: 30, kept_worker_nid: 99 },
+            worker: { nid: 30, title: piiCanary },
+          },
+        })),
+      }),
+    ]);
+    await deletedInS1(20);
+
+    const run = await live();
+    expect(run.rejects.counts).toEqual({ merge_log_invalid: 1 });
+    expect((run.detail.counts as any).merged).toBe(1);
+    expect(await q(`SELECT id FROM workers WHERE id = $1`, [removed])).toEqual([]);
+    expect(await q(`SELECT s2_id FROM s1_staging.id_map WHERE entity = 'worker' AND s1_id = 20`)).toEqual([{ s2_id: kept }]);
+    const notes = await q(`SELECT body, data FROM entity_notes`);
+    expect(JSON.stringify({ notes, detail: run.detail, rejects: run.rejects.samples })).not.toContain(piiCanary);
   });
 });

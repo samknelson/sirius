@@ -1,4 +1,6 @@
 /** Pure B3 precedence. No payload from this module may be printed. */
+import { parseWorkerMergeLog } from "./merge-log";
+export { parseWorkerMergeLog, type MergeLogFormat, type ParsedWorkerMergeLog } from "./merge-log";
 export const D7_CATEGORIES = [
   "comment", "call from member", "office visit", "call to member",
   "issue reported for member", "letter", "helpline call from member",
@@ -67,18 +69,16 @@ export function mergeResolver(logs: SourceNode[]) {
   let invalidLogs = 0;
   for (const n of logs) {
     if (categoryOf(n) !== "sirius_worker" || typeOf(n) !== "merge") continue;
-    let json: Record<string, any>;
-    try { json = sourceJson(n); } catch { invalidLogs++; continue; }
-    const from = Number(json.nid);
-    const handlers = references(n.fields.field_sirius_log_handler);
-    const fromKnown = Number.isSafeInteger(from) && from > 0;
-    if (!fromKnown || handlers.length !== 1) {
+    const parsed = parseWorkerMergeLog(n);
+    if (!parsed.ok) {
       invalidLogs++;
-      if (fromKnown) invalid.add(from);
+      if (parsed.removedNid !== undefined) invalid.add(parsed.removedNid);
       continue;
     }
-    if (edges.has(from) && edges.get(from) !== handlers[0]) invalid.add(from);
-    edges.set(from, handlers[0]);
+    if (edges.has(parsed.removedNid) && edges.get(parsed.removedNid) !== parsed.keptNid) {
+      invalid.add(parsed.removedNid);
+    }
+    edges.set(parsed.removedNid, parsed.keptNid);
   }
   const resolve = (nid: number): number | undefined => {
     const seen = new Set<number>();

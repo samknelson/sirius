@@ -10,7 +10,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import { db } from "../../../server/storage/db";
 import { RejectLog, LOADER_PAGE_SIZE } from "./loader-utils";
-import { categoryOf, references, sourceJson, text, typeOf, type SourceNode } from "./file-candidates";
+import { text, type SourceNode } from "./file-candidates";
+import { parseWorkerMergeLog } from "./merge-log";
 
 export const MANUAL_WORKER_MERGES_CSV = new URL("../data/manual-worker-merges.csv", import.meta.url);
 const MANUAL_HEADER = ["kept_s1_nid", "removed_s1_nid", "merged_on", "note"];
@@ -44,17 +45,12 @@ interface RawLog { nid: string | number; created: string | number | null; uid: s
 /** Parse one staged merge log. Throws `merge_log_invalid` when unusable. */
 export function parseMergeLog(row: { nid: number; created: number | null; uid: number | null; title: string | null; fields: Record<string, unknown> }): MergeItem {
   const node: SourceNode = { nid: row.nid, bundle: "sirius_log", title: row.title, fields: row.fields };
-  if (categoryOf(node) !== "sirius_worker" || typeOf(node) !== "merge") throw new Error("merge_log_invalid");
-  const json = sourceJson(node); // throws on unparseable JSON
-  const removedNid = Number(json.nid);
-  const handlers = references(row.fields.field_sirius_log_handler);
-  if (!Number.isSafeInteger(removedNid) || removedNid <= 0 || handlers.length !== 1 || handlers[0] === removedNid) {
-    throw new Error("merge_log_invalid");
-  }
+  const parsed = parseWorkerMergeLog(node);
+  if (!parsed.ok) throw new Error(parsed.reason);
   const note = ["field_sirius_summary", "field_sirius_message", "field_sirius_notes"]
     .map((k) => text(row.fields[k])).find(Boolean) || (row.title ?? "").trim() || `Merged in S1 (log ${row.nid}).`;
   return {
-    key: String(row.nid), source: "log", logNid: row.nid, keptNid: handlers[0], removedNid,
+    key: String(row.nid), source: "log", logNid: row.nid, keptNid: parsed.keptNid, removedNid: parsed.removedNid,
     at: row.created ?? 0, s1Uid: row.uid, note,
   };
 }

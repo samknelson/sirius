@@ -99,9 +99,16 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequenti
     await db.execute(sql`INSERT INTO s1_staging.id_map (entity, s1_id, s2_id, loader) VALUES
       ('employer', ${EMPLOYER_NID}, ${employerId}, 'fixture'),
       ('worker', ${W1}, ${worker1}, 'fixture'), ('worker', ${W2}, ${worker2}, 'fixture')`);
-    // S1 merged worker 503 into 502; 503 has no mapping of its own.
+    // S1 merged worker 503 into 502; 503 has no mapping of its own (snapshot format with PII canary).
     await stage("sirius_log", 9199, { field_sirius_log_category: v("sirius_worker"), field_sirius_log_type: v("merge"),
-      field_sirius_log_handler: [{ target_id: W2 }], field_sirius_json: v(JSON.stringify({ nid: W2_MERGED_AWAY })) });
+      field_sirius_log_handler: [{ target_id: W2 }],
+      field_sirius_json: v(JSON.stringify({
+        snapshot: {
+          merge: { removed_worker_nid: W2_MERGED_AWAY, kept_worker_nid: W2 },
+          worker: { nid: W2_MERGED_AWAY, title: "Synthetic Snapshot PII" },
+          contact: { display_name: "Synthetic Contact PII" },
+        },
+      })) });
     for (const [key, month] of [["a", 1], ["b", 2], ["c", 3], ["d", 4], ["e", 5]] as const) {
       await stage("sirius_feed", FEED[key], { field_sirius_type: v("sirius_smf_feed_ehrs"), field_sirius_feed_status: v("complete") });
       await s1EmployerWizards.reconcile(source(FEED[key], month), 2, false);
