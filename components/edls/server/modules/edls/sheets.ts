@@ -1,6 +1,7 @@
 import { getDatabaseError } from "@shared/utils/database-error";
-import type { Express } from "express";
+import type { Express, Response } from "express";
 import { EdlsWorkerQueryUnavailableError } from "../../storage/edls/worker-query-plan";
+import type { EdlsSheetsFilterOptions } from "../../storage/edls/sheets";
 import { storage } from "../../../../../server/storage";
 import { insertEdlsSheetsSchema, insertEdlsCrewsSchema, edlsSheetStatusEnum, updateAssignmentExtraSchema, type InsertEdlsCrew } from "@shared/schema";
 import { requireAccess } from "../../../../../server/services/access-policy-evaluator";
@@ -13,6 +14,7 @@ import { calendarDateSchema } from "@shared/calendar-date";
 import { EDLS_SHEET_NOTES_CONTEXT, getSheetUnlockReasonConfig } from "../../notes";
 import { getEntityNoteContext } from "../../../../../server/services/entity-notes/registry";
 import { cleanUpNotesForDeletedRecord } from "../../../../../server/services/entity-notes/delete-cleanup";
+import { sheetCsvHeader, sheetCsvLine, sheetCsvRow } from "./sheets-csv";
 
 const crewInputSchema = insertEdlsCrewsSchema.omit({ sheetId: true });
 
@@ -51,6 +53,101 @@ const updateSheetWithCrewsSchema = ordinarySheetSchema.partial().extend({
   crews: z.array(crewInputSchema.extend({ id: z.string().optional() })).optional(),
 });
 
+type ParsedSheetFiltersResult =
+  | { ok: true; filters: EdlsSheetsFilterOptions }
+  | { ok: false; status: number; body: Record<string, unknown> };
+
+function parseSheetListFilters(query: Record<string, unknown>): ParsedSheetFiltersResult {
+  const {
+    employerId,
+    status,
+    jobGroupId,
+    facilityId,
+    showStatusId,
+    departmentId,
+    supervisorId,
+    title,
+    changedSince,
+  } = query;
+
+  if (supervisorId !== undefined && typeof supervisorId !== "string") {
+    return { ok: false, status: 400, body: { message: "supervisorId must be a single user ID" } };
+  }
+
+  const dates = sheetDateFiltersSchema.safeParse(query);
+  if (!dates.success) {
+    return {
+      ok: false,
+      status: 400,
+      body: {
+        message: "dateFrom and dateTo must be valid calendar dates (YYYY-MM-DD)",
+        details: dates.error.errors,
+      },
+    };
+  }
+
+  // "Changed on or after" — an ISO timestamp. Reject an unparseable value
+  // rather than silently listing everything.
+  let changedSinceDate: Date | undefined;
+  if (typeof changedSince === "string" && changedSince !== "") {
+    changedSinceDate = new Date(changedSince);
+    if (Number.isNaN(changedSinceDate.getTime())) {
+      return { ok: false, status: 400, body: { message: "changedSince must be a valid ISO timestamp" } };
+    }
+  }
+
+  return {
+    ok: true,
+    filters: {
+      employerId: employerId as string | undefined,
+      dateFrom: dates.data.dateFrom,
+      dateTo: dates.data.dateTo,
+      status: status as string | undefined,
+      jobGroupId: jobGroupId as string | undefined,
+      facilityId: facilityId as string | undefined,
+      showStatusId: showStatusId as string | undefined,
+      departmentId: departmentId as string | undefined,
+      supervisorId: typeof supervisorId === "string" ? supervisorId.trim() || undefined : undefined,
+      // A blank or whitespace-only title narrows nothing; treat it as absent
+      // rather than matching every sheet against '%%'.
+      title: typeof title === "string" && title.trim() !== "" ? title.trim() : undefined,
+      changedSince: changedSinceDate,
+    },
+  };
+}
+
+function buildSheetsExportFilename(filters: EdlsSheetsFilterOptions): string {
+  if (filters.dateFrom && filters.dateFrom === filters.dateTo) {
+    return `edls-sheets-${filters.dateFrom}.csv`;
+  }
+  if (filters.dateFrom && filters.dateTo) {
+    return `edls-sheets-${filters.dateFrom}-to-${filters.dateTo}.csv`;
+  }
+  if (filters.dateFrom) {
+    return `edls-sheets-from-${filters.dateFrom}.csv`;
+  }
+  if (filters.dateTo) {
+    return `edls-sheets-to-${filters.dateTo}.csv`;
+  }
+  return "edls-sheets.csv";
+}
+
+async function writeChunk(res: Response, chunk: string): Promise<void> {
+  if (res.destroyed) throw new Error("Download disconnected");
+  if (res.write(chunk)) return;
+  await new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      res.off("drain", drain);
+      res.off("close", close);
+      res.off("error", error);
+    };
+    const drain = () => { cleanup(); resolve(); };
+    const close = () => { cleanup(); reject(new Error("Download disconnected")); };
+    const error = (err: Error) => { cleanup(); reject(err); };
+    res.once("drain", drain).once("close", close).once("error", error);
+  });
+}
+
 export function registerEdlsSheetsRoutes(
   app: Express,
   requireAuth: any,
@@ -60,71 +157,47 @@ export function registerEdlsSheetsRoutes(
 
   app.get("/api/edls/sheets", requireAuth, edlsComponent, requireAccess('edls.any'), async (req, res) => {
     try {
-      const {
-        employerId,
-        page: pageParam,
-        limit: limitParam,
-        status,
-        jobGroupId,
-        facilityId,
-        showStatusId,
-        departmentId,
-        supervisorId,
-        title,
-        changedSince
-      } = req.query;
+      const page = parseInt(req.query.page as string) || 0;
+      const limit = Math.min(parseInt(req.query.limit as string) || 100, 100);
 
-      const page = parseInt(pageParam as string) || 0;
-      const limit = Math.min(parseInt(limitParam as string) || 100, 100);
-
-      if (supervisorId !== undefined && typeof supervisorId !== "string") {
-        res.status(400).json({ message: "supervisorId must be a single user ID" });
+      const parsed = parseSheetListFilters(req.query as Record<string, unknown>);
+      if (!parsed.ok) {
+        res.status(parsed.status).json(parsed.body);
         return;
       }
 
-      const dates = sheetDateFiltersSchema.safeParse(req.query);
-      if (!dates.success) {
-        res.status(400).json({
-          message: "dateFrom and dateTo must be valid calendar dates (YYYY-MM-DD)",
-          details: dates.error.errors,
-        });
-        return;
-      }
-      
-      // "Changed on or after" — an ISO timestamp. Reject an unparseable value
-      // rather than silently listing everything.
-      let changedSinceDate: Date | undefined;
-      if (typeof changedSince === 'string' && changedSince !== '') {
-        changedSinceDate = new Date(changedSince);
-        if (Number.isNaN(changedSinceDate.getTime())) {
-          res.status(400).json({ message: "changedSince must be a valid ISO timestamp" });
-          return;
-        }
-      }
-
-      const result = await storage.edlsSheets.getPaginated(
-        page,
-        limit,
-        {
-          employerId: employerId as string | undefined,
-          dateFrom: dates.data.dateFrom,
-          dateTo: dates.data.dateTo,
-          status: status as string | undefined,
-          jobGroupId: jobGroupId as string | undefined,
-          facilityId: facilityId as string | undefined,
-          showStatusId: showStatusId as string | undefined,
-          departmentId: departmentId as string | undefined,
-          supervisorId: typeof supervisorId === "string" ? supervisorId.trim() || undefined : undefined,
-          // A blank or whitespace-only title narrows nothing; treat it as absent
-          // rather than matching every sheet against '%%'.
-          title: typeof title === 'string' && title.trim() !== '' ? title.trim() : undefined,
-          changedSince: changedSinceDate,
-        }
-      );
+      const result = await storage.edlsSheets.getPaginated(page, limit, parsed.filters);
       res.json(result);
     } catch (error) {
       console.error("Failed to fetch EDLS sheets:", error);
       res.status(500).json({ message: "Failed to fetch sheets" });
+    }
+  });
+
+  app.get("/api/edls/sheets/export", requireAuth, edlsComponent, requireAccess('edls.any'), async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    res.vary("Cookie");
+    try {
+      const parsed = parseSheetListFilters(req.query as Record<string, unknown>);
+      if (!parsed.ok) {
+        res.status(parsed.status).json(parsed.body);
+        return;
+      }
+
+      res.type("text/csv");
+      res.attachment(buildSheetsExportFilename(parsed.filters));
+      await writeChunk(res, sheetCsvLine(sheetCsvHeader));
+      await storage.edlsSheets.exportMatching(parsed.filters, async rows => {
+        await writeChunk(res, rows.map(sheetCsvRow).join(""));
+      });
+      res.end();
+    } catch (error) {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      console.error("Failed to export EDLS sheets:", error);
+      res.status(500).json({ message: "Failed to export sheets" });
     }
   });
 

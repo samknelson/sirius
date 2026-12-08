@@ -19,7 +19,7 @@ import {
   type InsertEdlsCrew,
   type InsertEdlsAssignment,
 } from "@shared/schema";
-import { eq, ne, desc, sql, and, gte, lte, ilike, type SQL } from "drizzle-orm";
+import { eq, ne, desc, sql, and, or, gt, gte, lt, lte, ilike, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import { getClient, runInSavepoint, runInTransaction, onAfterCommit } from "../../../../../server/storage/transaction-context";
@@ -61,6 +61,8 @@ export interface EdlsSheetWithRelations extends EdlsSheet {
 export interface PaginatedEdlsSheets {
   data: EdlsSheetWithRelations[];
   total: number;
+  totalWorkerCount: number;
+  totalAssignedCount: number;
   page: number;
   limit: number;
 }
@@ -158,6 +160,10 @@ export interface EdlsSheetsFilterOptions {
 export interface EdlsSheetsStorage {
   getAll(): Promise<EdlsSheet[]>;
   getPaginated(page: number, limit: number, filters?: EdlsSheetsFilterOptions): Promise<PaginatedEdlsSheets>;
+  exportMatching(
+    filters: EdlsSheetsFilterOptions | undefined,
+    write: (rows: EdlsSheetWithRelations[]) => Promise<void>,
+  ): Promise<void>;
   get(id: string): Promise<EdlsSheet | undefined>;
   getWithRelations(id: string): Promise<EdlsSheetWithRelations | undefined>;
   getByEmployer(employerId: string): Promise<EdlsSheet[]>;
@@ -247,6 +253,144 @@ async function emitSheetSaved(sheet: EdlsSheet, previousStatus: string | null): 
   });
 }
 
+const SHEETS_EXPORT_BATCH_SIZE = 500;
+
+function buildSheetsFilterCondition(filters?: EdlsSheetsFilterOptions): SQL | undefined {
+  const conditions: SQL[] = [];
+  if (filters?.employerId) {
+    conditions.push(eq(edlsSheets.employerId, filters.employerId));
+  }
+  if (filters?.dateFrom) {
+    conditions.push(gte(edlsSheets.ymd, filters.dateFrom));
+  }
+  if (filters?.dateTo) {
+    conditions.push(lte(edlsSheets.ymd, filters.dateTo));
+  }
+  if (filters?.status) {
+    conditions.push(eq(edlsSheets.status, filters.status));
+  } else {
+    conditions.push(ne(edlsSheets.status, 'trash'));
+  }
+  if (filters?.jobGroupId) {
+    conditions.push(eq(edlsSheets.jobGroupId, filters.jobGroupId));
+  }
+  if (filters?.facilityId) {
+    conditions.push(eq(edlsSheets.facilityId, filters.facilityId));
+  }
+  if (filters?.showStatusId) {
+    conditions.push(eq(edlsSheets.showStatusId, filters.showStatusId));
+  }
+  if (filters?.departmentId) {
+    conditions.push(eq(edlsSheets.departmentId, filters.departmentId));
+  }
+  if (filters?.supervisorId) {
+    conditions.push(eq(edlsSheets.supervisor, filters.supervisorId));
+  }
+  if (filters?.title) {
+    // `ilike` needs the wildcards escaped, or a title containing % or _
+    // would match far more than the caller typed.
+    const pattern = `%${filters.title.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+    conditions.push(ilike(edlsSheets.title, pattern));
+  }
+  if (filters?.changedSince) {
+    conditions.push(gte(edlsSheets.changed, filters.changedSince));
+  }
+
+  return conditions.length > 0 ? and(...conditions) : undefined;
+}
+
+function buildSheetsRelationQuery(client: ReturnType<typeof getClient>, withJobGroups: boolean) {
+  const supervisorUsers = alias(users, 'supervisor_user');
+  const assigneeUsers = alias(users, 'assignee_user');
+  const assignedCountSubquery = sql<number>`(
+    SELECT COUNT(*)::int
+    FROM ${edlsAssignments}
+    INNER JOIN ${edlsCrews} ON ${edlsAssignments.crewId} = ${edlsCrews.id}
+    WHERE ${edlsCrews.sheetId} = ${edlsSheets.id}
+  )`.as('assigned_count');
+
+  const baseQuery = client
+    .select({
+      sheet: edlsSheets,
+      employer: {
+        id: employers.id,
+        name: employers.name,
+      },
+      department: {
+        id: optionsDepartment.id,
+        name: optionsDepartment.name,
+      },
+      supervisorUser: {
+        id: supervisorUsers.id,
+        firstName: supervisorUsers.firstName,
+        lastName: supervisorUsers.lastName,
+        email: supervisorUsers.email,
+      },
+      assigneeUser: {
+        id: assigneeUsers.id,
+        firstName: assigneeUsers.firstName,
+        lastName: assigneeUsers.lastName,
+        email: assigneeUsers.email,
+      },
+      assignedCount: assignedCountSubquery,
+      jobGroup: withJobGroups
+        ? {
+            id: dispatchJobGroups.id,
+            name: dispatchJobGroups.name,
+          }
+        : {
+            id: sql<string | null>`NULL::varchar`,
+            name: sql<string | null>`NULL::text`,
+          },
+      facility: {
+        id: facilities.id,
+        name: facilities.name,
+      },
+      showStatus: {
+        id: optionsEdlsShowStatus.id,
+        name: optionsEdlsShowStatus.name,
+      },
+    })
+    .from(edlsSheets)
+    .leftJoin(employers, eq(edlsSheets.employerId, employers.id))
+    .leftJoin(optionsDepartment, eq(edlsSheets.departmentId, optionsDepartment.id))
+    .leftJoin(supervisorUsers, eq(edlsSheets.supervisor, supervisorUsers.id))
+    .leftJoin(assigneeUsers, eq(edlsSheets.assignee, assigneeUsers.id))
+    .leftJoin(facilities, eq(edlsSheets.facilityId, facilities.id))
+    .leftJoin(optionsEdlsShowStatus, eq(edlsSheets.showStatusId, optionsEdlsShowStatus.id))
+    .$dynamic();
+
+  return withJobGroups
+    ? baseQuery.leftJoin(dispatchJobGroups, eq(edlsSheets.jobGroupId, dispatchJobGroups.id))
+    : baseQuery;
+}
+
+function mapSheetRelationRow(row: {
+  sheet: EdlsSheet;
+  employer: { id: string; name: string } | null;
+  department: { id: string; name: string } | null;
+  supervisorUser: { id: string; firstName: string | null; lastName: string | null; email: string } | null;
+  assigneeUser: { id: string; firstName: string | null; lastName: string | null; email: string } | null;
+  jobGroup: { id: string | null; name: string | null } | null;
+  facility: { id: string; name: string } | null;
+  showStatus: { id: string; name: string } | null;
+  assignedCount: number | null;
+}): EdlsSheetWithRelations {
+  return {
+    ...row.sheet,
+    employer: row.employer?.id ? row.employer : undefined,
+    department: row.department?.id ? row.department : undefined,
+    supervisorUser: row.supervisorUser?.id ? row.supervisorUser : undefined,
+    assigneeUser: row.assigneeUser?.id ? row.assigneeUser : undefined,
+    jobGroup: row.jobGroup?.id && row.jobGroup.name != null
+      ? { id: row.jobGroup.id, name: row.jobGroup.name }
+      : undefined,
+    facility: row.facility?.id ? row.facility : undefined,
+    showStatus: row.showStatus?.id ? row.showStatus : undefined,
+    assignedCount: row.assignedCount ?? 0,
+  };
+}
+
 export function createEdlsSheetsStorage(): EdlsSheetsStorage {
   return {
     async getAll(): Promise<EdlsSheet[]> {
@@ -257,143 +401,98 @@ export function createEdlsSheetsStorage(): EdlsSheetsStorage {
     async getPaginated(page: number, limit: number, filters?: EdlsSheetsFilterOptions): Promise<PaginatedEdlsSheets> {
       const client = getClient();
       const withJobGroups = jobGroupsEnabled();
-      const supervisorUsers = alias(users, 'supervisor_user');
-      const assigneeUsers = alias(users, 'assignee_user');
-      
-      const conditions: SQL[] = [];
-      if (filters?.employerId) {
-        conditions.push(eq(edlsSheets.employerId, filters.employerId));
-      }
-      if (filters?.dateFrom) {
-        conditions.push(gte(edlsSheets.ymd, filters.dateFrom));
-      }
-      if (filters?.dateTo) {
-        conditions.push(lte(edlsSheets.ymd, filters.dateTo));
-      }
-      if (filters?.status) {
-        conditions.push(eq(edlsSheets.status, filters.status));
-      } else {
-        conditions.push(ne(edlsSheets.status, 'trash'));
-      }
-      if (filters?.jobGroupId) {
-        conditions.push(eq(edlsSheets.jobGroupId, filters.jobGroupId));
-      }
-      if (filters?.facilityId) {
-        conditions.push(eq(edlsSheets.facilityId, filters.facilityId));
-      }
-      if (filters?.showStatusId) {
-        conditions.push(eq(edlsSheets.showStatusId, filters.showStatusId));
-      }
-      if (filters?.departmentId) {
-        conditions.push(eq(edlsSheets.departmentId, filters.departmentId));
-      }
-      if (filters?.supervisorId) {
-        conditions.push(eq(edlsSheets.supervisor, filters.supervisorId));
-      }
-      if (filters?.title) {
-        // `ilike` needs the wildcards escaped, or a title containing % or _
-        // would match far more than the caller typed.
-        const pattern = `%${filters.title.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
-        conditions.push(ilike(edlsSheets.title, pattern));
-      }
-      if (filters?.changedSince) {
-        conditions.push(gte(edlsSheets.changed, filters.changedSince));
-      }
-      
-      const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
-      
-      const countQuery = client
-        .select({ count: sql<number>`count(*)::int` })
-        .from(edlsSheets);
-      
-      const [countResult] = whereCondition 
-        ? await countQuery.where(whereCondition)
-        : await countQuery;
-      
-      const total = countResult?.count || 0;
-      
-      const assignedCountSubquery = sql<number>`(
-        SELECT COUNT(*)::int
-        FROM ${edlsAssignments}
-        INNER JOIN ${edlsCrews} ON ${edlsAssignments.crewId} = ${edlsCrews.id}
-        WHERE ${edlsCrews.sheetId} = ${edlsSheets.id}
-      )`.as('assigned_count');
-      
-      const baseQuery = client
+      const whereCondition = buildSheetsFilterCondition(filters);
+
+      const totalsQuery = client
         .select({
-          sheet: edlsSheets,
-          employer: {
-            id: employers.id,
-            name: employers.name,
-          },
-          department: {
-            id: optionsDepartment.id,
-            name: optionsDepartment.name,
-          },
-          supervisorUser: {
-            id: supervisorUsers.id,
-            firstName: supervisorUsers.firstName,
-            lastName: supervisorUsers.lastName,
-            email: supervisorUsers.email,
-          },
-          assigneeUser: {
-            id: assigneeUsers.id,
-            firstName: assigneeUsers.firstName,
-            lastName: assigneeUsers.lastName,
-            email: assigneeUsers.email,
-          },
-          assignedCount: assignedCountSubquery,
-          jobGroup: withJobGroups
-            ? {
-                id: dispatchJobGroups.id,
-                name: dispatchJobGroups.name,
-              }
-            : {
-                id: sql<string | null>`NULL::varchar`,
-                name: sql<string | null>`NULL::text`,
-              },
-          facility: {
-            id: facilities.id,
-            name: facilities.name,
-          },
-          showStatus: {
-            id: optionsEdlsShowStatus.id,
-            name: optionsEdlsShowStatus.name,
-          },
+          count: sql<number>`count(*)::int`,
+          totalWorkerCount: sql<number>`COALESCE(SUM(${edlsSheets.workerCount}), 0)::int`,
         })
-        .from(edlsSheets)
-        .leftJoin(employers, eq(edlsSheets.employerId, employers.id))
-        .leftJoin(optionsDepartment, eq(edlsSheets.departmentId, optionsDepartment.id))
-        .leftJoin(supervisorUsers, eq(edlsSheets.supervisor, supervisorUsers.id))
-        .leftJoin(assigneeUsers, eq(edlsSheets.assignee, assigneeUsers.id))
-        .leftJoin(facilities, eq(edlsSheets.facilityId, facilities.id))
-        .leftJoin(optionsEdlsShowStatus, eq(edlsSheets.showStatusId, optionsEdlsShowStatus.id))
-        .$dynamic();
-      
-      const joinedQuery = withJobGroups
-        ? baseQuery.leftJoin(dispatchJobGroups, eq(edlsSheets.jobGroupId, dispatchJobGroups.id))
-        : baseQuery;
+        .from(edlsSheets);
+
+      const [totalsResult] = whereCondition
+        ? await totalsQuery.where(whereCondition)
+        : await totalsQuery;
+
+      const total = totalsResult?.count ?? 0;
+      const totalWorkerCount = totalsResult?.totalWorkerCount ?? 0;
+
+      if (total === 0) {
+        return { data: [], total: 0, totalWorkerCount: 0, totalAssignedCount: 0, page, limit };
+      }
+
+      const assignedTotalsQuery = client
+        .select({
+          totalAssignedCount: sql<number>`count(*)::int`,
+        })
+        .from(edlsAssignments)
+        .innerJoin(edlsCrews, eq(edlsAssignments.crewId, edlsCrews.id))
+        .innerJoin(edlsSheets, eq(edlsCrews.sheetId, edlsSheets.id));
+
+      const [assignedTotalsResult] = whereCondition
+        ? await assignedTotalsQuery.where(whereCondition)
+        : await assignedTotalsQuery;
+
+      const totalAssignedCount = assignedTotalsResult?.totalAssignedCount ?? 0;
+
+      const joinedQuery = buildSheetsRelationQuery(client, withJobGroups);
       const pageOrder = getEdlsSheetsPageOrder();
-      
+
       const rows = whereCondition
         ? await joinedQuery.where(whereCondition).orderBy(...pageOrder).limit(limit).offset(page * limit)
         : await joinedQuery.orderBy(...pageOrder).limit(limit).offset(page * limit);
-      
-      const data: EdlsSheetWithRelations[] = rows.map(row => ({
-        ...row.sheet,
-        employer: row.employer?.id ? row.employer : undefined,
-        department: row.department?.id ? row.department : undefined,
-        supervisorUser: row.supervisorUser?.id ? row.supervisorUser : undefined,
-        assigneeUser: row.assigneeUser?.id ? row.assigneeUser : undefined,
-        jobGroup: row.jobGroup?.id && row.jobGroup.name != null
-          ? { id: row.jobGroup.id, name: row.jobGroup.name }
-          : undefined,
-        facility: row.facility?.id ? row.facility : undefined,
-        showStatus: row.showStatus?.id ? row.showStatus : undefined,
-        assignedCount: row.assignedCount ?? 0,
-      }));
-      
-      return { data, total, page, limit };
+
+      const data: EdlsSheetWithRelations[] = rows.map(mapSheetRelationRow);
+
+      return { data, total, totalWorkerCount, totalAssignedCount, page, limit };
+    },
+
+    async exportMatching(
+      filters: EdlsSheetsFilterOptions | undefined,
+      write: (rows: EdlsSheetWithRelations[]) => Promise<void>,
+    ): Promise<void> {
+      const withJobGroups = jobGroupsEnabled();
+      const whereCondition = buildSheetsFilterCondition(filters);
+      const pageOrder = getEdlsSheetsPageOrder();
+
+      await runInTransaction(async () => {
+        const client = getClient();
+        // REPEATABLE READ keeps one consistent snapshot across keyset batches
+        // so edits during a slow download cannot duplicate or skip sheets.
+        await client.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`);
+
+        let cursor: { ymd: string; title: string; id: string } | undefined;
+        for (;;) {
+          const cursorCondition = cursor
+            ? or(
+                lt(edlsSheets.ymd, cursor.ymd),
+                and(eq(edlsSheets.ymd, cursor.ymd), gt(edlsSheets.title, cursor.title)),
+                and(
+                  eq(edlsSheets.ymd, cursor.ymd),
+                  eq(edlsSheets.title, cursor.title),
+                  lt(edlsSheets.id, cursor.id),
+                ),
+              )
+            : undefined;
+          const batchWhere = whereCondition && cursorCondition
+            ? and(whereCondition, cursorCondition)
+            : (whereCondition ?? cursorCondition);
+
+          const joinedQuery = buildSheetsRelationQuery(client, withJobGroups);
+          const rows = batchWhere
+            ? await joinedQuery.where(batchWhere).orderBy(...pageOrder).limit(SHEETS_EXPORT_BATCH_SIZE)
+            : await joinedQuery.orderBy(...pageOrder).limit(SHEETS_EXPORT_BATCH_SIZE);
+
+          if (rows.length === 0) break;
+
+          const mapped = rows.map(mapSheetRelationRow);
+          await write(mapped);
+
+          if (rows.length < SHEETS_EXPORT_BATCH_SIZE) break;
+          const last = mapped[mapped.length - 1];
+          cursor = { ymd: last.ymd, title: last.title, id: last.id };
+        }
+      });
     },
 
     async get(id: string): Promise<EdlsSheet | undefined> {

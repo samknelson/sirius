@@ -42,6 +42,18 @@ export function buildSheetsQueryString(
   return params.toString();
 }
 
+export function buildSheetsExportQueryString(
+  filters: Record<string, string | undefined>,
+): string {
+  const params = new URLSearchParams();
+
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params.set(name, value);
+  }
+
+  return params.toString();
+}
+
 export function getPreviousSheetsPage(page: number): number {
   return Math.max(0, page - 1);
 }

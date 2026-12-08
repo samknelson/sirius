@@ -18,6 +18,13 @@ interface ChangelogEntry {
 // the TOP of this array.
 const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: "12/8/2026",
+    version: "1.0.3",
+    changes: [
+      "Updated the EDLS sheets list to sort newest dates first, display worker totals at the bottom, and export matching sheets to CSV.",
+    ],
+  },
+  {
     date: "12/1/2026",
     version: "1.0.2",
     changes: [

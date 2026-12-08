@@ -11,10 +11,12 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
@@ -32,7 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
-import { Plus, FileSpreadsheet, Calendar, Users, CalendarDays, Eye, Pencil, Settings, UserCheck, Layers, Building2 } from "lucide-react";
+import { Plus, FileSpreadsheet, Calendar, Users, CalendarDays, Eye, Pencil, Settings, UserCheck, Layers, Building2, Download } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, getApiErrorMessage } from "@/lib/queryClient";
@@ -41,6 +43,7 @@ import type { EdlsSheet } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { readSheetSearch, writeSheetSearch, validateSheetSearch, sheetCalendarDate, type DateFilterType, type SheetSearch } from "./sheets-search";
 import {
+  buildSheetsExportQueryString,
   buildSheetsQueryString,
   EDLS_SHEETS_PAGE_SIZE,
   getNextSheetsPage,
@@ -102,6 +105,8 @@ function formatUserName(user: { firstName: string | null; lastName: string | nul
 interface PaginatedEdlsSheets {
   data: EdlsSheetWithRelations[];
   total: number;
+  totalWorkerCount: number;
+  totalAssignedCount: number;
   page: number;
   limit: number;
 }
@@ -157,6 +162,8 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
   const [supervisorFilter, setSupervisorFilter] = useState(applied.supervisorId ?? "all");
   const [jobNumberFilter, setJobNumberFilter] = useState(applied.title ?? "");
   const [validationError, setValidationError] = useState<string>();
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const page = applied.page;
   const setPage = (next: number, replace = false) => navigate(`${location}?${writeSheetSearch({ ...applied, page: next }, search)}`, { replace });
 
@@ -273,11 +280,18 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
     page: 0,
   };
   const unapplied = writeSheetSearch({ ...draft, page }, "") !== writeSheetSearch(applied, "");
-  const queryString = buildSheetsQueryString(page, {
-    dateFrom: applied.dateFrom, dateTo: applied.dateTo, status: applied.status,
-    jobGroupId: applied.jobGroupId, showStatusId: applied.showStatusId,
-    departmentId: applied.departmentId, supervisorId: applied.supervisorId, title: applied.title,
-  });
+  const appliedFilters = {
+    dateFrom: applied.dateFrom,
+    dateTo: applied.dateTo,
+    status: applied.status,
+    jobGroupId: applied.jobGroupId,
+    showStatusId: applied.showStatusId,
+    departmentId: applied.departmentId,
+    supervisorId: applied.supervisorId,
+    title: applied.title,
+  };
+  const queryString = buildSheetsQueryString(page, appliedFilters);
+  const exportQueryString = buildSheetsExportQueryString(appliedFilters);
   
   const { data: sheetsData, isLoading, isFetching, isPlaceholderData, isError, refetch } = useQuery<PaginatedEdlsSheets>({
     queryKey: ["/api/edls/sheets", queryString],
@@ -333,8 +347,47 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
     createMutation.mutate(data);
   };
 
+  const handleExportCsv = async () => {
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const exportUrl = exportQueryString
+        ? `/api/edls/sheets/export?${exportQueryString}`
+        : "/api/edls/sheets/export";
+      const response = await fetch(exportUrl, { credentials: "include" });
+      if (!response.ok) {
+        let detail = "";
+        try {
+          detail = (await response.json()).message || "";
+        } catch {
+          // response may not be JSON
+        }
+        throw new Error(detail || `Export failed (${response.status})`);
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get("content-disposition") || "";
+      const filename = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i)?.[1] ?? "edls-sheets.csv";
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = decodeURIComponent(filename.replace(/"/g, ""));
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Unable to export CSV. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const sheets = sheetsData?.data || [];
   const total = sheetsData?.total ?? 0;
+  const pageAssignedCount = sheets.reduce((sum, sheet) => sum + (sheet.assignedCount ?? 0), 0);
+  const pageWorkerCount = sheets.reduce((sum, sheet) => sum + sheet.workerCount, 0);
+  const totalAssignedCount = sheetsData?.totalAssignedCount ?? pageAssignedCount;
+  const totalWorkerCount = sheetsData?.totalWorkerCount ?? pageWorkerCount;
   const pagination = getSheetsPaginationSummary(page, EDLS_SHEETS_PAGE_SIZE, total, sheets.length);
   const canGoPrevious = page > 0 && !isFetching && !isError && !urlError;
   const canGoNext = pagination.totalPages > 0 && page + 1 < pagination.totalPages && !isFetching && !isError && !urlError;
@@ -355,28 +408,39 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
               Manage employer day labor scheduling sheets
             </CardDescription>
           </div>
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-create-sheet">
-                <Plus className="h-4 w-4 mr-2" />
-                New Sheet
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Create New Sheet</DialogTitle>
-                <DialogDescription>
-                  Add a new day labor scheduling sheet for an employer.
-                </DialogDescription>
-              </DialogHeader>
-              <EdlsSheetForm
-                onSubmit={handleCreateSheet}
-                onCancel={() => setIsCreateDialogOpen(false)}
-                isSubmitting={createMutation.isPending}
-                submitLabel="Create Sheet"
-              />
-            </DialogContent>
-          </Dialog>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={handleExportCsv}
+              disabled={isExporting || !!urlError}
+              data-testid="button-export-sheets-csv"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              {isExporting ? "Exporting CSV…" : "Export CSV"}
+            </Button>
+            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-create-sheet">
+                  <Plus className="h-4 w-4 mr-2" />
+                  New Sheet
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Create New Sheet</DialogTitle>
+                  <DialogDescription>
+                    Add a new day labor scheduling sheet for an employer.
+                  </DialogDescription>
+                </DialogHeader>
+                <EdlsSheetForm
+                  onSubmit={handleCreateSheet}
+                  onCancel={() => setIsCreateDialogOpen(false)}
+                  isSubmitting={createMutation.isPending}
+                  submitLabel="Create Sheet"
+                />
+              </DialogContent>
+            </Dialog>
+          </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={submitSearch} className="mb-4" aria-label="Sheet search">
@@ -722,6 +786,12 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
           {missingEvent && (!eventsPending || !eventOptionsDate) && !eventsError && <p className="mt-2 text-sm text-muted-foreground">The selected event is unavailable for these dates. Clear it with All Events or choose another; it will not be removed automatically.</p>}
           {(validationError || urlError) && <p className="mt-2 text-sm text-destructive" role="alert">{validationError || urlError}</p>}
           </form>
+
+          {exportError && (
+            <Alert variant="destructive" className="mb-3" data-testid="alert-sheets-export-error">
+              <AlertDescription>{exportError}</AlertDescription>
+            </Alert>
+          )}
           
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <p aria-live="polite" className="text-sm text-muted-foreground" data-testid="text-sheets-result-count">
@@ -866,6 +936,40 @@ function SheetsSearchResults({ applied, urlError, search }: { applied: SheetSear
                   </TableRow>
                 ))}
               </TableBody>
+              <TableFooter>
+                {pagination.totalPages > 1 && (
+                  <TableRow data-testid="row-sheets-page-subtotal">
+                    <TableCell colSpan={7} className="text-right text-muted-foreground">
+                      Page subtotal ({sheets.length.toLocaleString()} {sheets.length === 1 ? "sheet" : "sheets"})
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <span className="min-w-0 max-w-full" data-testid="text-sheets-page-subtotal-workers">
+                          {pageAssignedCount.toLocaleString()}/{pageWorkerCount.toLocaleString()}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell />
+                  </TableRow>
+                )}
+                <TableRow data-testid="row-sheets-grand-total">
+                  <TableCell colSpan={7} className="text-right font-semibold">
+                    {pagination.totalPages > 1
+                      ? `All matching sheets (${total.toLocaleString()} sheets)`
+                      : `Total (${total.toLocaleString()} ${total === 1 ? "sheet" : "sheets"})`}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      <span className="min-w-0 max-w-full font-semibold" data-testid="text-sheets-total-workers">
+                        {totalAssignedCount.toLocaleString()}/{totalWorkerCount.toLocaleString()}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
             </Table>
           )}
         </CardContent>
