@@ -263,6 +263,27 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     maintained page names its audience and update trigger; each audit records its
     snapshot, limits and open findings. Preserve machine-read inputs and update
     their readers when moving them. Application assets keep their source locations.
+    Maintained design guidelines live at `docs/development/design_guidelines.md`,
+    and the maintained threat model lives at `docs/security/threat_model.md`
+    (an intentional owner-approved location for this project, overriding the
+    generic threat-modeling skill's root `threat_model.md` convention — do not
+    recreate a root stub).
+-   **Retained root configuration files** stay in the repository root because
+    their tools auto-discover them by convention and deployment branches,
+    Docker builds and CI workflows consume them at those paths:
+    -   **Package & runtime:** `package.json`, `package-lock.json` (npm is the
+        sole declared package manager), `.node-version`.
+    -   **Build, CSS & UI tooling:** `vite.config.ts` (also imported directly by
+        `server/vite.ts`), `postcss.config.js`, `tailwind.config.ts`,
+        `components.json` (shadcn/ui CLI).
+    -   **TypeScript & test runners:** `tsconfig.json` (editor/Vite/Vitest root),
+        `tsconfig.server.json`, `tsconfig.client.json`, `tsconfig.scripts.json`,
+        `vitest.config.ts`, `vitest.wizard-isolated.config.ts`.
+    -   **Database schema tooling:** `drizzle.config.ts` (`drizzle-kit` /
+        `scripts/db-push.ts`).
+    -   **Platform, VCS & Docker defaults:** `.replit`, `.replitignore`,
+        `.gitignore`, `Dockerfile` and `.dockerignore` (root Universal fallback
+        copies), `replit.md`.
 -   **Access Control Policies**: `server/modules/*/access.ts` (implied by entity-based policy architecture)
 -   **UI Theme**: `tailwind.config.ts` (implied by Tailwind CSS with "new-york" theme)
 -   **Plugin Framework**: shared base `server/plugins/_core/` (kind

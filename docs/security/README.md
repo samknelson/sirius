@@ -4,6 +4,8 @@
 maintained descriptions of enforced boundaries, not assessments or compliance
 certification. Update the page with the associated policy/enforcement/config change.
 
+- [Threat model](threat_model.md) (owner-approved project location, overriding
+  the generic root `threat_model.md` convention).
 - [Browser request provenance](browser-request-protection.md).
 - [Local filesystem restrictions](local-filesystem-security.md).
 - [Inline file trust/isolation](file-inline-trust.md).

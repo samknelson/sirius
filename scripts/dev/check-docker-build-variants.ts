@@ -96,9 +96,9 @@ for (const [path, source, expected] of [
 const baselineRules = [
   "node_modules", "dist", "server/public", ".git", ".gitignore", ".github",
   ".replit", "replit.nix", ".config", ".upm", ".cache", ".canvas", ".agents",
-  ".local", ".data", "generated-icon.png", ".env", ".env.*", "attached_assets",
+  ".local", ".data", ".env", ".env.*", "attached_assets",
   "/scratch/", "/generated-artifacts/", "/exports/", "/screenshots/", "docs",
-  "design_guidelines.md", "*.md", "Dockerfile", ".dockerignore", "/docker/",
+  "*.md", "Dockerfile", ".dockerignore", "/docker/",
   ".DS_Store", "*.tar.gz", "*.log", ".drizzle-runtime.json", ".drizzle-runtime-schema.ts",
 ];
 const activeRules = (contents: string) => contents.split("\n").map(line => line.trim()).filter(line => line && !line.startsWith("#"));
