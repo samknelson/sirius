@@ -231,6 +231,7 @@ export default function LoginPage() {
   const { siteName } = useSiteSettings();
   const loginTitleQuery = useVariableValue('login_page_title');
   const loginIntroQuery = useVariableValue('login_page_intro');
+  const loginSuffixQuery = useVariableValue('login_page_suffix');
   const loginTitle =
     typeof loginTitleQuery.data === 'string' && loginTitleQuery.data.trim()
       ? loginTitleQuery.data
@@ -238,6 +239,10 @@ export default function LoginPage() {
   const loginIntroHtml =
     typeof loginIntroQuery.data === 'string' && loginIntroQuery.data.trim()
       ? sanitizeHtml(loginIntroQuery.data, 'styled-text')
+      : null;
+  const loginSuffixHtml =
+    typeof loginSuffixQuery.data === 'string' && loginSuffixQuery.data.trim()
+      ? sanitizeHtml(loginSuffixQuery.data, 'styled-text').trim() || null
       : null;
 
   // Render the Clerk widget only when the server actually configures the
@@ -534,10 +539,18 @@ export default function LoginPage() {
           )}
 
           <div className="mt-4 p-4 bg-muted rounded-lg">
-            <p className="text-sm text-muted-foreground text-center">
-              Staff and employer accounts must be pre-authorized by an administrator.
-              {clerkActive && ' Workers can register using the link above.'}
-            </p>
+            {loginSuffixHtml ? (
+              <div
+                className="text-sm text-muted-foreground text-center prose prose-sm max-w-none dark:prose-invert"
+                dangerouslySetInnerHTML={{ __html: loginSuffixHtml }}
+                data-testid="text-login-suffix"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground text-center" data-testid="text-login-suffix">
+                Staff and employer accounts must be pre-authorized by an administrator.
+                {clerkActive && ' Workers can register using the link above.'}
+              </p>
+            )}
           </div>
         </CardContent>
       </Card>

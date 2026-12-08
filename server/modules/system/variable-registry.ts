@@ -157,6 +157,12 @@ const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
       .string()
       .transform((html) => (html ? sanitizeHtml(html, "rich-document") : html)),
   },
+  login_page_suffix: {
+    readTier: "public",
+    schema: z
+      .string()
+      .transform((html) => (html ? sanitizeHtml(html, "rich-document") : html)),
+  },
   [TERMINOLOGY_VARIABLE_NAME]: {
     readTier: "public",
     schema: terminologyValueSchema,

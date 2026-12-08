@@ -30,26 +30,57 @@ export default function SiteInformation() {
   const [isEditingFooter, setIsEditingFooter] = useState(false);
   const [loginTitle, setLoginTitle] = useState("");
   const [loginIntro, setLoginIntro] = useState("");
+  const [loginSuffix, setLoginSuffix] = useState("");
   const [isEditingLoginTitle, setIsEditingLoginTitle] = useState(false);
   const [isEditingLoginIntro, setIsEditingLoginIntro] = useState(false);
+  const [isEditingLoginSuffix, setIsEditingLoginSuffix] = useState(false);
 
   const settings = useSiteSettings();
   const loginTitleQuery = useVariableValue("login_page_title");
   const loginIntroQuery = useVariableValue("login_page_intro");
+  const loginSuffixQuery = useVariableValue("login_page_suffix");
   const savedLoginTitle = typeof loginTitleQuery.data === "string" ? loginTitleQuery.data : "";
   const savedLoginIntro = typeof loginIntroQuery.data === "string" ? loginIntroQuery.data : "";
-  const isLoading = settings.isLoading || loginTitleQuery.isLoading || loginIntroQuery.isLoading;
+  const savedLoginSuffix = typeof loginSuffixQuery.data === "string" ? loginSuffixQuery.data : "";
+  const isLoading =
+    settings.isLoading ||
+    loginTitleQuery.isLoading ||
+    loginIntroQuery.isLoading ||
+    loginSuffixQuery.isLoading;
 
   // Update local state when settings are loaded
   useEffect(() => {
-    if (!isLoading && !isEditingName && !isEditingTitle && !isEditingFooter && !isEditingLoginTitle && !isEditingLoginIntro) {
+    if (
+      !isLoading &&
+      !isEditingName &&
+      !isEditingTitle &&
+      !isEditingFooter &&
+      !isEditingLoginTitle &&
+      !isEditingLoginIntro &&
+      !isEditingLoginSuffix
+    ) {
       setSiteName(settings.siteName);
       setSiteTitle(settings.siteTitle || "");
       setFooter(settings.footer || "");
       setLoginTitle(savedLoginTitle);
       setLoginIntro(savedLoginIntro);
+      setLoginSuffix(savedLoginSuffix);
     }
-  }, [isLoading, settings.siteName, settings.siteTitle, settings.footer, savedLoginTitle, savedLoginIntro, isEditingName, isEditingTitle, isEditingFooter, isEditingLoginTitle, isEditingLoginIntro]);
+  }, [
+    isLoading,
+    settings.siteName,
+    settings.siteTitle,
+    settings.footer,
+    savedLoginTitle,
+    savedLoginIntro,
+    savedLoginSuffix,
+    isEditingName,
+    isEditingTitle,
+    isEditingFooter,
+    isEditingLoginTitle,
+    isEditingLoginIntro,
+    isEditingLoginSuffix,
+  ]);
 
   const onSaved = () => {
     setIsEditingName(false);
@@ -57,6 +88,7 @@ export default function SiteInformation() {
     setIsEditingFooter(false);
     setIsEditingLoginTitle(false);
     setIsEditingLoginIntro(false);
+    setIsEditingLoginSuffix(false);
     toast({
       title: "Settings saved",
       description: "Site settings have been updated successfully.",
@@ -112,6 +144,7 @@ export default function SiteInformation() {
   const saveFooterMutation = useSetVariable("site_footer", { onSuccess: onSaved, onError: onSaveError });
   const saveLoginTitleMutation = useSetVariable("login_page_title", { onSuccess: onSaved, onError: onSaveError });
   const saveLoginIntroMutation = useSetVariable("login_page_intro", { onSuccess: onSaved, onError: onSaveError });
+  const saveLoginSuffixMutation = useSetVariable("login_page_suffix", { onSuccess: onSaved, onError: onSaveError });
 
   const updateMutation = {
     isPending:
@@ -119,7 +152,8 @@ export default function SiteInformation() {
       saveTitleMutation.isPending ||
       saveFooterMutation.isPending ||
       saveLoginTitleMutation.isPending ||
-      saveLoginIntroMutation.isPending,
+      saveLoginIntroMutation.isPending ||
+      saveLoginSuffixMutation.isPending,
   };
 
   const handleSaveName = () => {
@@ -173,6 +207,10 @@ export default function SiteInformation() {
     saveLoginIntroMutation.mutate(loginIntro);
   };
 
+  const handleSaveLoginSuffix = () => {
+    saveLoginSuffixMutation.mutate(loginSuffix);
+  };
+
   const handleCancelLoginTitle = () => {
     setLoginTitle(savedLoginTitle);
     setIsEditingLoginTitle(false);
@@ -181,6 +219,11 @@ export default function SiteInformation() {
   const handleCancelLoginIntro = () => {
     setLoginIntro(savedLoginIntro);
     setIsEditingLoginIntro(false);
+  };
+
+  const handleCancelLoginSuffix = () => {
+    setLoginSuffix(savedLoginSuffix);
+    setIsEditingLoginSuffix(false);
   };
 
   if (isLoading) {
@@ -452,6 +495,68 @@ export default function SiteInformation() {
                 <Button
                   onClick={() => setIsEditingLoginIntro(true)}
                   data-testid="button-edit-login-intro"
+                >
+                  Edit
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label>Login Page Suffix (HTML)</Label>
+            {isEditingLoginSuffix ? (
+              <div className="space-y-2">
+                <SimpleHtmlEditor
+                  value={loginSuffix}
+                  onChange={setLoginSuffix}
+                  placeholder="Enter login page suffix (supports HTML formatting)"
+                  data-testid="editor-login-suffix"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Leave empty to use the default: "Staff and employer accounts must be pre-authorized by an administrator."
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleSaveLoginSuffix}
+                    disabled={updateMutation.isPending}
+                    data-testid="button-save-login-suffix"
+                  >
+                    {updateMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Save className="mr-2 h-4 w-4" />
+                        Save
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleCancelLoginSuffix}
+                    disabled={updateMutation.isPending}
+                    data-testid="button-cancel-login-suffix"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div
+                  className="px-3 py-2 bg-muted rounded-md min-h-[60px] prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{
+                    __html: savedLoginSuffix
+                      ? sanitizeHtml(savedLoginSuffix, "styled-text")
+                      : '<em class="text-muted-foreground">Not set — defaults to "Staff and employer accounts must be pre-authorized by an administrator."</em>',
+                  }}
+                  data-testid="text-login-suffix"
+                />
+                <Button
+                  onClick={() => setIsEditingLoginSuffix(true)}
+                  data-testid="button-edit-login-suffix"
                 >
                   Edit
                 </Button>
