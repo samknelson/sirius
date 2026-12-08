@@ -114,6 +114,34 @@ import { captureHttpPrivacy, isHttpBodyPrivate } from "./services/http-response-
 import { redactSensitiveData } from "./utils/response-redaction";
 export { redactSensitiveData } from "./utils/response-redaction";
 
+const MAX_RESPONSE_PREVIEW_BYTES = 64 * 1024;
+
+function getApiLogLevel(statusCode: number): "error" | "warn" | "http" {
+  if (statusCode >= 500) return "error";
+  if (statusCode >= 400) return "warn";
+  return "http";
+}
+
+function parseContentLength(
+  header: number | string | string[] | undefined,
+): number | undefined {
+  if (typeof header === "number") {
+    return Number.isFinite(header) && header >= 0 ? header : undefined;
+  }
+  if (typeof header === "string") {
+    const parsed = Number.parseInt(header, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function formatOmittedResponsePreview(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `[omitted: ${(bytes / (1024 * 1024)).toFixed(1)} MB response]`;
+  }
+  return `[omitted: ${Math.round(bytes / 1024)} KB response]`;
+}
+
 /**
  * Install the base Express middleware shared by every entry point:
  * JSON/urlencoded body parsing and the API request-logging middleware
@@ -139,40 +167,73 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
   app.use(createGlobalBodyParser(getMountedSamlCallbackPath));
 
   app.use((req, res, next) => {
-    const start = Date.now();
     const path = req.path;
+    if (!path.startsWith("/api")) {
+      next();
+      return;
+    }
+
+    const start = Date.now();
+    // Manual WC runs intentionally return the complete WcResult to the
+    // administrator.  Do not copy that result into the generic HTTP log:
+    // provider responses can contain arbitrary payloads, and a request's
+    // arguments may contain identifiers or other sensitive input.  Keep
+    // the normal request metadata below (method, path, status, timing and
+    // IP) so the endpoint remains observable without persisting its body.
+    const isWcManualRun =
+      /^\/api\/admin\/wc-overview\/[^/]+\/[^/]+\/run$/.test(path);
+    // Oneoff preflight responses carry a single-use confirmation credential.
+    // Neither that credential nor plugin-produced run data belongs in logs.
+    const previewExcludedByPath = isWcManualRun || path.startsWith("/api/oneoff/");
+
     let capturedJsonResponse: Record<string, any> | undefined = undefined;
+    let omittedResponseBytes: number | undefined = undefined;
 
     const originalResJson = res.json;
     res.json = function (bodyJson, ...args) {
-      if (!isHttpBodyPrivate(res)) capturedJsonResponse = bodyJson;
-      return originalResJson.apply(res, [bodyJson, ...args]);
+      const level = getApiLogLevel(res.statusCode);
+      const shouldCapture =
+        !previewExcludedByPath &&
+        !isHttpBodyPrivate(res) &&
+        logger.isLevelEnabled(level);
+      if (shouldCapture) {
+        capturedJsonResponse = bodyJson;
+      }
+      const result = originalResJson.apply(res, [bodyJson, ...args]);
+      if (shouldCapture) {
+        const contentLength = parseContentLength(res.getHeader("content-length"));
+        if (contentLength !== undefined && contentLength > MAX_RESPONSE_PREVIEW_BYTES) {
+          omittedResponseBytes = contentLength;
+          capturedJsonResponse = undefined;
+        }
+      }
+      return result;
     };
 
     res.on("finish", () => {
-      const duration = Date.now() - start;
-      if (path.startsWith("/api")) {
-        const logMessage = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-        const meta: Record<string, any> = {
-          source: "express",
-          method: req.method,
-          path,
-          statusCode: res.statusCode,
-          duration,
-          ip: req.ip,
-        };
+      const level = getApiLogLevel(res.statusCode);
+      if (!logger.isLevelEnabled(level)) {
+        capturedJsonResponse = undefined;
+        return;
+      }
 
-        // Manual WC runs intentionally return the complete WcResult to the
-        // administrator.  Do not copy that result into the generic HTTP log:
-        // provider responses can contain arbitrary payloads, and a request's
-        // arguments may contain identifiers or other sensitive input.  Keep
-        // the normal request metadata above (method, path, status, timing and
-        // IP) so the endpoint remains observable without persisting its body.
-        const isWcManualRun =
-          /^\/api\/admin\/wc-overview\/[^/]+\/[^/]+\/run$/.test(path);
-        // Oneoff preflight responses carry a single-use confirmation credential.
-        // Neither that credential nor plugin-produced run data belongs in logs.
-        if (capturedJsonResponse && !isHttpBodyPrivate(res) && !isWcManualRun && !path.startsWith("/api/oneoff/")) {
+      const duration = Date.now() - start;
+      const logMessage = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
+      const meta: Record<string, any> = {
+        source: "express",
+        method: req.method,
+        path,
+        statusCode: res.statusCode,
+        duration,
+        ip: req.ip,
+      };
+
+      if (!previewExcludedByPath && !isHttpBodyPrivate(res)) {
+        const contentLength =
+          omittedResponseBytes ?? parseContentLength(res.getHeader("content-length"));
+        if (contentLength !== undefined && contentLength > MAX_RESPONSE_PREVIEW_BYTES) {
+          meta.responsePreview = formatOmittedResponsePreview(contentLength);
+        } else if (capturedJsonResponse) {
           // Redact sensitive data and create a preview string.
           // Important: Only store the string, never the object, to prevent PII leaks.
           try {
@@ -186,18 +247,13 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
             meta.responsePreview = "[Response serialization failed]";
           }
         }
-
-        // PII triage (accepted): request meta may include the client IP.
-        // IPs are retained in request logs for abuse investigation and
-        // security auditing; response bodies are redacted above.
-        if (res.statusCode >= 500) {
-          logger.error(logMessage, meta);
-        } else if (res.statusCode >= 400) {
-          logger.warn(logMessage, meta);
-        } else {
-          logger.http(logMessage, meta);
-        }
       }
+      capturedJsonResponse = undefined;
+
+      // PII triage (accepted): request meta may include the client IP.
+      // IPs are retained in request logs for abuse investigation and
+      // security auditing; response bodies are redacted above.
+      logger[level](logMessage, meta);
     });
 
     next();
