@@ -40,6 +40,7 @@ vi.mock("../../server/services/access-policy-evaluator", () => ({
 }));
 
 const { registerAuthSettingsRoutes } = await import("../../server/modules/auth-settings");
+const { invalidateSessionIdleTimeoutCache } = await import("../../server/auth/session-idle-timeout");
 
 let server: http.Server;
 let baseUrl = "";
@@ -60,6 +61,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  invalidateSessionIdleTimeoutCache();
   mocks.variables.clear();
   mocks.getByName.mockReset().mockImplementation(async (name: string) => mocks.variables.get(name));
   mocks.create.mockReset().mockImplementation(async (input: { name: string; value: unknown }) => {
@@ -121,6 +123,13 @@ describe("auth settings routes", () => {
     expect(response.status).toBe(200);
     expect(mocks.variables.get("auth_settings")?.value).toEqual(body.settings);
     expect(mocks.variables.get("session_idle_timeout")?.value).toEqual(body.sessionIdleTimeout);
+
+    // Subsequent GET sees the newly saved idle timeout immediately (cache invalidated).
+    const afterPut = await fetch(`${baseUrl}/api/admin/auth-settings`, {
+      headers: { "x-test-admin": "yes" },
+    });
+    expect(afterPut.status).toBe(200);
+    expect((await afterPut.json()).sessionIdleTimeout).toEqual(body.sessionIdleTimeout);
   });
 
   it("rejects malformed idle settings without writing either row", async () => {

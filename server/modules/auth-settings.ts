@@ -9,6 +9,7 @@ import {
 } from "../auth/auth-settings";
 import {
   getSessionIdleTimeoutSettings,
+  invalidateSessionIdleTimeoutCache,
   SESSION_IDLE_TIMEOUT_VARIABLE,
   sessionIdleTimeoutSchema,
 } from "../auth/session-idle-timeout";
@@ -79,6 +80,7 @@ export function registerAuthSettingsRoutes(app: Express) {
             name: SESSION_IDLE_TIMEOUT_VARIABLE,
             value: sessionIdleTimeout,
           });
+      invalidateSessionIdleTimeoutCache();
 
       res.json({
         settings: saved?.value ?? settings,

@@ -371,7 +371,7 @@ describe("rolling cookie end-to-end", () => {
   it("re-sends the cookie with a later expiry on activity and expires idle sessions", async () => {
     fakeSessionRows.clear();
     const ttl = 60_000;
-    const store = new StorageSessionStore({ ttlMs: ttl });
+    const store = new StorageSessionStore({ ttlMs: ttl, touchThrottleMs: 500 });
     const app = express();
     app.use(
       session(
@@ -407,8 +407,8 @@ describe("rolling cookie end-to-end", () => {
       const sid = Array.from(fakeSessionRows.keys())[0];
       const storeExpire1 = fakeSessionRows.get(sid)!.expire.getTime();
 
-      // Active request a bit later: rolling cookie re-sent with later expiry
-      // AND the persisted row's expiry advances (store touch).
+      // Active request after the throttle window: rolling cookie re-sent with
+      // later expiry AND the persisted row's expiry advances (store touch).
       await new Promise((r) => setTimeout(r, 1100));
       const active = await fetch(`${base}/whoami`, { headers: { cookie } });
       expect(active.status).toBe(200);
@@ -419,6 +419,15 @@ describe("rolling cookie end-to-end", () => {
       expect(fakeSessionRows.get(sid)!.expire.getTime()).toBeGreaterThan(
         storeExpire1,
       );
+
+      // Burst of parallel GETs within the throttle window skips redundant
+      // store writes while still serving authenticated responses.
+      const storeExpire2 = fakeSessionRows.get(sid)!.expire.getTime();
+      const burst = await Promise.all(
+        Array.from({ length: 6 }, () => fetch(`${base}/whoami`, { headers: { cookie } })),
+      );
+      for (const res of burst) expect(res.status).toBe(200);
+      expect(fakeSessionRows.get(sid)!.expire.getTime()).toBe(storeExpire2);
 
       // Idle expiry: once the persisted row lapses, the session is gone.
       fakeSessionRows.get(sid)!.expire = new Date(Date.now() - 1);

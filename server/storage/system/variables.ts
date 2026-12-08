@@ -5,6 +5,10 @@ import { variables, type Variable, type InsertVariable } from "@shared/schema";
 import { eq, like, sql } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../middleware/logging";
 import { withMaskComponentChange } from "./mask-component";
+import {
+  invalidateSessionIdleTimeoutCache,
+  SESSION_IDLE_TIMEOUT_VARIABLE,
+} from "../../auth/session-idle-timeout";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -22,6 +26,12 @@ function escapeLikePrefix(prefix: string): string {
 
 function committed(): void {
   onAfterCommit(notifyLocalConfigurationCommit);
+}
+
+function invalidateIdleTimeoutIfMatching(name: string | undefined): void {
+  if (name === SESSION_IDLE_TIMEOUT_VARIABLE) {
+    onAfterCommit(invalidateSessionIdleTimeoutCache);
+  }
 }
 
 export interface VariableStorage {
@@ -52,6 +62,7 @@ export function createVariableStorage(): VariableStorage {
     async setByName(name: string, value: unknown): Promise<Variable> {
       const [row] = await getClient().insert(variables).values({ name, value })
         .onConflictDoUpdate({ target: variables.name, set: { value } }).returning();
+      invalidateIdleTimeoutIfMatching(name);
       return row;
     },
     async getAll(): Promise<Variable[]> {
@@ -93,6 +104,7 @@ export function createVariableStorage(): VariableStorage {
         .values(insertVariable)
         .returning();
       committed();
+      invalidateIdleTimeoutIfMatching(variable.name);
       return variable;
     },
 
@@ -105,7 +117,12 @@ export function createVariableStorage(): VariableStorage {
         .where(eq(variables.id, id))
         .returning();
       
-      if (variable) committed();
+      if (variable) {
+        committed();
+        if (variable.name === SESSION_IDLE_TIMEOUT_VARIABLE || variableUpdate.name !== undefined) {
+          onAfterCommit(invalidateSessionIdleTimeoutCache);
+        }
+      }
       return variable || undefined;
     },
 
@@ -121,13 +138,19 @@ export function createVariableStorage(): VariableStorage {
         }).returning();
       if (!variable) throw new Error(`Variable "${name}" must contain a JSON object`);
       committed();
+      invalidateIdleTimeoutIfMatching(name);
       return variable;
     },
 
     async delete(id: string): Promise<boolean> {
       const client = getClient();
       const result = await client.delete(variables).where(eq(variables.id, id)).returning();
-      if (result.length) committed();
+      if (result.length) {
+        committed();
+        if (result.some((v) => v.name === SESSION_IDLE_TIMEOUT_VARIABLE)) {
+          onAfterCommit(invalidateSessionIdleTimeoutCache);
+        }
+      }
       return result.length > 0;
     },
 
@@ -137,7 +160,12 @@ export function createVariableStorage(): VariableStorage {
         .delete(variables)
         .where(like(variables.name, `${escapeLikePrefix(prefix)}%`))
         .returning();
-      if (result.length) committed();
+      if (result.length) {
+        committed();
+        if (result.some((v) => v.name === SESSION_IDLE_TIMEOUT_VARIABLE)) {
+          onAfterCommit(invalidateSessionIdleTimeoutCache);
+        }
+      }
       return result.length;
     }
   };
