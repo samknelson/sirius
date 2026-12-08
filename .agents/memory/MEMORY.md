@@ -187,7 +187,7 @@
 - [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
 - [S1 category routing](s1-category-routing.md) — separate S2 accounts per S1 category, imported COBRA/DP history counting, and native DP skipping S1-billed months.
-- Editor/layout — [ContentEditable selection](contenteditable-object-selection.md), [linked images](linked-image-contenteditable-move.md), [width probes](nav-measurement-scrollwidth.md), [flex auto margins](flex-toolbar-width-measurement.md).
+- Editor/layout — [ContentEditable selection](contenteditable-object-selection.md), [linked images](linked-image-contenteditable-move.md), [width probes](nav-measurement-scrollwidth.md), [flex auto margins](flex-toolbar-width-measurement.md), [dialog menus](editor-menus-inside-dialogs.md).
 - [Duplicate-worker matching](worker-match-index.md) — index refresh in source tx; nightly pairs are history; system SSN id types must keep upstream ids; side tables need merge rules.
 - Worker merges — [catalog](worker-merge-catalog.md) (every FK rule; ledger never moves), [S1 follow](s1-merge-follow.md), [upload-row hours move](upload-hours-move.md) (refuse ambiguous attribution).
 - [BAO stale employment](bao-stale-employment-authority.md) — twelve full intervening work months, then historical day-one termination; authoritative history, not a display lookback.

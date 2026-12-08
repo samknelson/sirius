@@ -26,3 +26,5 @@ Native DP billing skips any month where the subscriber's DP account carries a po
 **Why:** the user chose "skip months S1 billed" over a fixed cutover month so the rule keeps working while the S1 sync still runs.
 
 **How to apply:** if native billing runs before S1's charge for a month is imported, both exist — that is a staff-review duplicate, not something billing should silently undo.
+## S1 COBRA election identification
+S1's `field_sirius_trust_election_type` holds coverage tiers (Single, Single +1, Family, Waived), never `cobra`. Real S1 COBRA elections carry the mapped `COBRA` policy (`policies.sirius_id = 'COBRA'`), which `load-elections` translates to `enrollment_type = 'cobra'` so `load-cobra-cases` and S2 COBRA payment/eligibility rules see them.

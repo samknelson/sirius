@@ -112,7 +112,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 /** Loader logic version — BUMP whenever resolution logic (type map, date
  * conventions, data stash shape) changes so mapped rows re-reconcile on
  * their next run. */
-const LOGIC_VERSION = 2;
+const LOGIC_VERSION = 3;
 const FORCE_RECONCILE = parseForceReconcile();
 const ALLOWED_FINDINGS = parseAllowedFindings();
 const ALLOWED_REJECTS: string[] = (() => {
@@ -500,6 +500,21 @@ async function main() {
   const termNameByTid = new Map<number, string>(termRows.map((r) => [Number(r.tid), r.name]));
   report.electionTypeTerms = termRows.length;
 
+  // ---- COBRA policy nids (S1 marks COBRA elections by policy, not election_type) ----
+  // S1's field_sirius_trust_election_type holds coverage tiers (Single/Family/Waived),
+  // not S2 enrollment event types. Real S1 COBRA elections carry the COBRA policy
+  // (mapped to policies.sirius_id = 'COBRA' by load-policies).
+  const cobraPolicyRows = (
+    (await db.execute(sql`
+      SELECT pm.s1_id AS nid
+        FROM s1_staging.id_map pm
+        JOIN policies p ON p.id = pm.s2_id
+       WHERE pm.entity = 'policy' AND p.sirius_id = 'COBRA'
+    `)) as unknown as { rows: Array<{ nid: string | number }> }
+  ).rows;
+  const cobraPolicyNids = new Set<number>(cobraPolicyRows.map((r) => Number(r.nid)));
+  report.cobraPolicyNids = [...cobraPolicyNids];
+
   // ---- crash-repair provenance (single bounded query; ids only) ----
   // An election created before its putMapping landed is re-found by its
   // stashed s1Nid and re-adopted into id_map, not duplicated.
@@ -519,6 +534,7 @@ async function main() {
   let typed = 0;
   let untyped = 0;
   let typedButIrrelevant = 0; // S1 type tid present but maps to a coverage-tier term (single/family/waived), not an S2 enrollment event type — silently null
+  let cobraFromPolicy = 0;
   let endDatedFromChanged = 0;
   const perType: Record<string, number> = {};
   let created = 0;
@@ -671,11 +687,10 @@ async function main() {
     }
     if (relFail) continue;
 
+    const policyNid = targetNidOf(f, "field_sirius_trust_policy");
     const typeTid = tidOf(f, "field_sirius_trust_election_type");
     let enrollmentType: EnrollmentType | null = null;
-    if (typeTid == null) {
-      untyped++;
-    } else {
+    if (typeTid != null) {
       const override = TYPE_OVERRIDES.get(typeTid);
       if (override) {
         enrollmentType = override;
@@ -694,14 +709,19 @@ async function main() {
           enrollmentType = code;
         }
       }
-      if (enrollmentType != null) {
-        typed++;
-        perType[enrollmentType] = (perType[enrollmentType] ?? 0) + 1;
-      }
+    }
+    if (enrollmentType == null && policyNid != null && cobraPolicyNids.has(policyNid)) {
+      enrollmentType = "cobra";
+      cobraFromPolicy++;
+    }
+    if (enrollmentType != null) {
+      typed++;
+      perType[enrollmentType] = (perType[enrollmentType] ?? 0) + 1;
+    } else if (typeTid == null) {
+      untyped++;
     }
     if (rowEndDatedFromChanged) endDatedFromChanged++;
 
-    const policyNid = targetNidOf(f, "field_sirius_trust_policy");
     const data: Record<string, unknown> = { source: "s1-migration", s1Nid: nid };
     if (policyNid != null) data.s1PolicyNid = policyNid;
     if (active != null) data.s1Active = active;
@@ -933,6 +953,7 @@ async function main() {
   report.typedElections = typed;
   report.untypedElections = untyped;
   report.typedButIrrelevant = typedButIrrelevant;
+  report.cobraFromPolicy = cobraFromPolicy;
   report.perEnrollmentType = perType;
   report.endDatedFromChanged = endDatedFromChanged;
   report.created = created;
