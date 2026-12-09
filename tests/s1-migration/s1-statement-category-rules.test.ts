@@ -82,31 +82,56 @@ const PLUGINS: PluginAccountResolution = {
   cobra: { accountId: "cobra", ambiguous: false },
   domestic_partnership: { accountId: "dp", ambiguous: false },
   ee_hours_purchase: { accountId: "echp", ambiguous: false },
+  ee_contribution: { accountId: "ee", ambiguous: false },
 };
 const SETTING = JSON.stringify({ cobra: "S-COBRA", domestic_partnership: "dp", ee_hours_purchase: "echp", ee_contribution: "ee" });
-const validate = (over: { setting?: string; plugins?: Partial<PluginAccountResolution>; accounts?: CategoryAccountRow[] } = {}) =>
+const validate = (over: { setting?: string | null; plugins?: Partial<PluginAccountResolution>; accounts?: CategoryAccountRow[] } = {}) =>
   validateCategoryRouting({
-    setting: parseCategoryAccountSetting(over.setting ?? SETTING),
+    setting: over.setting === null ? null : parseCategoryAccountSetting(over.setting ?? SETTING),
     accounts: over.accounts ?? ACCOUNTS,
     plugins: { ...PLUGINS, ...over.plugins },
     s1AccountMap: new Map([[301, "ee"], [302, "other"]]),
   });
 
 describe("category account preflight (spec 11)", () => {
-  it("accepts a consistent mapping (id or sirius_id) and derives the S1 account", () => {
+  it("derives all four category accounts from S2 charge plugins when S1_CATEGORY_ACCOUNTS is unset", () => {
+    expect(parseCategoryAccountSetting(undefined)).toBeNull();
+    expect(parseCategoryAccountSetting("   ")).toBeNull();
+    expect(validate({ setting: null })).toEqual({
+      s1AccountNid: 301, eeAccountId: "ee",
+      targets: { cobra: "cobra", domestic_partnership: "dp", ee_hours_purchase: "echp", ee_contribution: "ee" },
+    });
+  });
+  it("fails closed when deriving from plugins if any plugin is missing/ambiguous or its account is missing/inactive/non-USD", () => {
+    expect(() => validate({ setting: null, plugins: { cobra: { accountId: null, ambiguous: false } } }))
+      .toThrow(/cobra:.*cannot derive/);
+    expect(() => validate({ setting: null, plugins: { ee_contribution: { accountId: null, ambiguous: false } } }))
+      .toThrow(/ee_contribution:.*cannot derive/);
+    expect(() => validate({ setting: null, plugins: { ee_hours_purchase: { accountId: null, ambiguous: true } } }))
+      .toThrow(/ambiguous/);
+    expect(() => validate({ setting: null, accounts: ACCOUNTS.map(a => a.id === "dp" ? { ...a, isActive: false } : a) }))
+      .toThrow(/inactive/);
+    expect(() => validate({ setting: null, accounts: ACCOUNTS.map(a => a.id === "echp" ? { ...a, currencyCode: "HRS" } : a) }))
+      .toThrow(/not USD/);
+    expect(() => validate({ setting: null, accounts: ACCOUNTS.filter(a => a.id !== "ee") }))
+      .toThrow(/does not exist/);
+  });
+  it("accepts a consistent optional override (id or sirius_id) and derives the S1 account", () => {
     expect(validate()).toEqual({
       s1AccountNid: 301, eeAccountId: "ee",
       targets: { cobra: "cobra", domestic_partnership: "dp", ee_hours_purchase: "echp", ee_contribution: "ee" },
     });
   });
-  it("stops when unset or a category is unmapped", () => {
-    expect(() => parseCategoryAccountSetting(undefined)).toThrow(/not set/);
+  it("stops when an explicit override is incomplete or malformed", () => {
+    expect(() => parseCategoryAccountSetting("{not json")).toThrow(/not valid JSON/);
     expect(() => validate({ setting: JSON.stringify({ cobra: "cobra", domestic_partnership: "dp", ee_contribution: "ee" }) }))
       .toThrow(/no S2 account mapped for category ee_hours_purchase/);
   });
-  it("stops when a mapping disagrees with the plugin account", () => {
+  it("stops when an explicit override disagrees with any plugin account", () => {
     expect(() => validate({ plugins: { domestic_partnership: { accountId: "elsewhere", ambiguous: false } } }))
       .toThrow(/domestic_partnership: mapped account dp disagrees/);
+    expect(() => validate({ plugins: { ee_contribution: { accountId: "elsewhere", ambiguous: false } } }))
+      .toThrow(/ee_contribution: mapped account ee disagrees/);
   });
   it("stops when the plugin resolution is ambiguous or missing", () => {
     expect(() => validate({ plugins: { ee_hours_purchase: { accountId: null, ambiguous: true } } })).toThrow(/ambiguous/);

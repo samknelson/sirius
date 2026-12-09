@@ -1598,9 +1598,18 @@ rewritten (`detail.skippedEqual`). `--dry-run` reports
 `statementMonthMoves` (worker / employer / other EAs) and
 `categoryAccountMoves` per category before anything is written.
 
-*Category accounts setting* — migration env var `S1_CATEGORY_ACCOUNTS`
-(registered, in-app overridable), JSON mapping every category to an S2
-ledger account **id or sirius_id** (never a name):
+*Category accounts resolution* — by default (no env var required), preflight
+derives all four target S2 accounts directly from S2's enabled charge plugins:
+`cobra` (`resolveCobraAccountId`), `domestic_partnership` (`resolveDpAccountId`),
+`ee_hours_purchase` (enabled `sitespecific-bao-echp` config), and
+`ee_contribution` (enabled global `sitespecific-bao-ee-contribution` config),
+and derives `s1AccountNid` as the one staged S1 account that maps to the
+`ee_contribution` account.
+
+An optional migration env var `S1_CATEGORY_ACCOUNTS` (registered, in-app
+overridable) is supported for dev/synthetic rehearsals or when `s1AccountNid`
+must be specified explicitly — JSON mapping every category to an S2 ledger
+account **id or sirius_id** (never a name):
 
 ```
 {"cobra":"<id|sirius_id>","domestic_partnership":"…","ee_hours_purchase":"…",
@@ -1608,14 +1617,11 @@ ledger account **id or sirius_id** (never a name):
 ```
 
 Preflight runs on EVERY T19/T18/parity run (dry runs included) before any
-write and stops with a clear error when: the setting is unset/invalid, a
-mapped account is missing, inactive or not USD, a mapping disagrees with what
-S2 itself bills that category to (`resolveCobraAccountId`,
-`resolveDpAccountId`, the enabled `sitespecific-bao-echp` config account), a
-plugin resolves to no account or to more than one, or the S1 category account
-cannot be identified (derived as the one staged S1 account that maps to the
-ee_contribution account unless `s1AccountNid` is set). There is no fallback to
-Employee Contributions for categorized rows.
+write and stops with a clear error when: a charge plugin resolves to no account
+or to more than one, any target account is missing, inactive or not USD, an
+explicit `S1_CATEGORY_ACCOUNTS` override is malformed or disagrees with any
+charge plugin, or the S1 category account cannot be uniquely identified. There
+is no fallback to Employee Contributions for categorized rows.
 
 *Drift guard*: a category move is auto-approved (and counted) only when the
 payer is unchanged, the S1 account is the category account, and the new S2
@@ -1628,7 +1634,7 @@ category's account by the same rule (payment category wins for allocations).
 A same-payer row still on another category account counts
 `<stream>_category_move_pending` (a mismatch the next loader run fixes, never
 a repair rebind); any other account is `fund_mismatch` and blocks. Standalone
-repair runs the same `S1_CATEGORY_ACCOUNTS` preflight and stops if it fails.
+repair runs the same category-account preflight and stops if it fails.
 
 *Balance parity* attributes S1 category-account rows/payments to their
 category's S2 account, reports `perCategory` (AR and payments, cents-exact),

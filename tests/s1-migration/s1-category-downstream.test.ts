@@ -74,6 +74,7 @@ const routing = validateCategoryRouting({
     cobra: { accountId: COBRA, ambiguous: false },
     domestic_partnership: { accountId: "dp", ambiguous: false },
     ee_hours_purchase: { accountId: "echp", ambiguous: false },
+    ee_contribution: { accountId: EE, ambiguous: false },
   },
   s1AccountMap: new Map([[301, EE]]),
 });

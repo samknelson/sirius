@@ -22,7 +22,7 @@ registerEnvironmentVariables([
   { name: "S1_FLEET_SMOKE", description: "Permit the S1 fleet smoke mutation utility to run.", secret: false, category: "core" },
   { name: "SOURCE_CONFIG_DATABASE_URL", description: "Source database URL for copying fund configuration.", secret: true, category: "core" },
   { name: "S1_LOADER_LOG_SAMPLE", description: "S1 loader storage-operation log sampling interval.", secret: false, category: "core" },
-  { name: "S1_CATEGORY_ACCOUNTS", description: "JSON map of S1 payment category to S2 ledger account id or sirius_id (cobra, domestic_partnership, ee_hours_purchase, ee_contribution; optional s1AccountNid). Required by T18/T19 and balance parity.", secret: false, category: "core" },
+  { name: "S1_CATEGORY_ACCOUNTS", description: "Optional JSON override mapping S1 payment categories (cobra, domestic_partnership, ee_hours_purchase, ee_contribution; optional s1AccountNid) to S2 ledger account ids or sirius_ids. When unset, T18/T19 and balance parity derive all four accounts from S2's enabled COBRA, DP, ECHP, and EE Contributions charge plugins.", secret: false, category: "core" },
   { name: "S1_LOADER_PAGE_SIZE", description: "S1 loader page size.", secret: false, category: "core" },
   { name: "GEN_SEED", description: "Deterministic seed for the synthetic S1 data generator.", secret: false, category: "core" },
   { name: "GEN_WORKERS", description: "Worker count for the synthetic S1 data generator.", secret: false, category: "core" },

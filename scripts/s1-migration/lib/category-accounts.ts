@@ -6,21 +6,29 @@
  * account; `ee_contribution`, every uncategorized row and every unknown
  * category value stay on Employee Contributions (R4).
  *
- * Setting: migration env var `S1_CATEGORY_ACCOUNTS` (in-app overridable like
- * every registered variable), a JSON object keyed by category machine name,
- * each value an S2 ledger account id OR sirius_id (never a name):
+ * By default, the four target S2 accounts are derived directly from S2's own
+ * enabled charge plugins (COBRA, DP, ECHP, EE Contributions), and
+ * `s1AccountNid` is derived as the ONE staged S1 account that maps to the
+ * `ee_contribution` account.
+ *
+ * Optional override: migration env var `S1_CATEGORY_ACCOUNTS` (in-app
+ * overridable like every registered variable), for dev/synthetic rehearsals
+ * or when `s1AccountNid` must be specified explicitly — a JSON object keyed
+ * by category machine name, each value an S2 ledger account id OR sirius_id
+ * (never a name):
  *
  *   {"cobra":"<id|sirius_id>","domestic_partnership":"…",
  *    "ee_hours_purchase":"…","ee_contribution":"…","s1AccountNid":123}
  *
- * `s1AccountNid` (optional) names the S1 category account; when omitted it is
- * derived as the ONE staged S1 account that maps to the ee_contribution
- * account. Preflight runs before any write on every run, dry runs included.
+ * Preflight runs before any write on every run, dry runs included, and fails
+ * closed if any required S2 account is missing, inactive, non-USD, ambiguous,
+ * or disagrees with its charge plugin.
  */
 import { getEnvironmentVariable } from "./script-env";
 import { KNOWN_CATEGORIES, isKnownCategory, type KnownCategory } from "./s1-payment-fields";
 
 export const CATEGORY_ACCOUNTS_VAR = "S1_CATEGORY_ACCOUNTS";
+export const EE_CONTRIBUTION_CHARGE_PLUGIN_ID = "sitespecific-bao-ee-contribution";
 
 export interface CategoryRouting {
   /** S1 sirius_ledger_account nid that carries categories. */
@@ -38,26 +46,35 @@ export interface CategoryAccountRow {
   currencyCode: string;
 }
 
+export interface CategoryAccountSetting {
+  refs: Record<KnownCategory, string>;
+  s1AccountNid: number | null;
+}
+
 /** What S2's own code bills each category to. `ambiguous` = more than one. */
 export interface PluginAccountResolution {
   cobra: { accountId: string | null; ambiguous: boolean };
   domestic_partnership: { accountId: string | null; ambiguous: boolean };
   ee_hours_purchase: { accountId: string | null; ambiguous: boolean };
+  ee_contribution: { accountId: string | null; ambiguous: boolean };
 }
 
-const PLUGIN_LABEL: Record<keyof PluginAccountResolution, string> = {
+const PLUGIN_LABEL: Record<KnownCategory, string> = {
   cobra: "COBRA charge plugin (resolveCobraAccountId)",
   domestic_partnership: "DP charge plugin (resolveDpAccountId)",
   ee_hours_purchase: "enabled sitespecific-bao-echp config(s)",
+  ee_contribution: `enabled global ${EE_CONTRIBUTION_CHARGE_PLUGIN_ID} config(s)`,
 };
 
-/** Parse the raw setting; throws with an operator-readable message. */
-export function parseCategoryAccountSetting(raw: string | undefined | null): {
-  refs: Record<KnownCategory, string>;
-  s1AccountNid: number | null;
-} {
+/**
+ * Parse the optional `S1_CATEGORY_ACCOUNTS` override.
+ * Returns `null` when unset/blank (so preflight derives accounts from S2's
+ * configured charge plugins); throws with an operator-readable message when
+ * set to invalid or incomplete JSON.
+ */
+export function parseCategoryAccountSetting(raw: string | undefined | null): CategoryAccountSetting | null {
   if (raw == null || raw.trim() === "") {
-    throw new Error(`Category account preflight: ${CATEGORY_ACCOUNTS_VAR} is not set — map every S1 category (${KNOWN_CATEGORIES.join(", ")}) to an S2 account id or sirius_id before running (RUNBOOK §10.1)`);
+    return null;
   }
   let parsed: unknown;
   try {
@@ -88,13 +105,15 @@ export function parseCategoryAccountSetting(raw: string | undefined | null): {
 }
 
 /**
- * Pure validation. Throws on: an unresolvable/ambiguous reference, an
- * inactive or non-USD account, a mapping that disagrees with (or has no)
- * plugin account, an ambiguous plugin resolution, or an S1 category account
- * that cannot be identified / does not map to Employee Contributions today.
+ * Pure validation. When `setting` is omitted/null, derives every category's
+ * target account directly from `plugins`. Throws on: an unresolvable/ambiguous
+ * reference, an inactive or non-USD account, a mapping that disagrees with
+ * (or has no) plugin account, an ambiguous plugin resolution, or an S1
+ * category account that cannot be identified / does not map to Employee
+ * Contributions today.
  */
 export function validateCategoryRouting(params: {
-  setting: ReturnType<typeof parseCategoryAccountSetting>;
+  setting?: CategoryAccountSetting | null;
   accounts: CategoryAccountRow[];
   plugins: PluginAccountResolution;
   /** ensureLedgerAccounts map: S1 account nid → S2 account id. */
@@ -102,29 +121,53 @@ export function validateCategoryRouting(params: {
 }): CategoryRouting {
   const errors: string[] = [];
   const targets = {} as Record<KnownCategory, string>;
-  for (const category of KNOWN_CATEGORIES) {
-    const ref = params.setting.refs[category];
-    const hits = params.accounts.filter((a) => a.id === ref || (a.siriusId != null && a.siriusId === ref));
-    if (hits.length === 0) { errors.push(`${category}: account "${ref}" does not exist`); continue; }
-    if (hits.length > 1) { errors.push(`${category}: reference "${ref}" matches more than one account`); continue; }
-    const account = hits[0];
-    if (!account.isActive) errors.push(`${category}: account ${account.id} is inactive`);
-    if (account.currencyCode !== "USD") errors.push(`${category}: account ${account.id} is ${account.currencyCode}, not USD`);
-    targets[category] = account.id;
-  }
-  for (const category of Object.keys(PLUGIN_LABEL) as Array<keyof PluginAccountResolution>) {
-    const plugin = params.plugins[category];
-    const mapped = targets[category];
-    if (plugin.ambiguous) {
-      errors.push(`${category}: ${PLUGIN_LABEL[category]} resolves to more than one account (ambiguous)`);
-    } else if (!plugin.accountId) {
-      errors.push(`${category}: ${PLUGIN_LABEL[category]} has no account — cannot confirm the mapping`);
-    } else if (mapped && plugin.accountId !== mapped) {
-      errors.push(`${category}: mapped account ${mapped} disagrees with ${PLUGIN_LABEL[category]} account ${plugin.accountId}`);
+
+  if (params.setting) {
+    for (const category of KNOWN_CATEGORIES) {
+      const ref = params.setting.refs[category];
+      const hits = params.accounts.filter((a) => a.id === ref || (a.siriusId != null && a.siriusId === ref));
+      if (hits.length === 0) { errors.push(`${category}: account "${ref}" does not exist`); continue; }
+      if (hits.length > 1) { errors.push(`${category}: reference "${ref}" matches more than one account`); continue; }
+      const account = hits[0];
+      if (!account.isActive) errors.push(`${category}: account ${account.id} is inactive`);
+      if (account.currencyCode !== "USD") errors.push(`${category}: account ${account.id} is ${account.currencyCode}, not USD`);
+      targets[category] = account.id;
+    }
+    for (const category of KNOWN_CATEGORIES) {
+      const plugin = params.plugins[category];
+      const mapped = targets[category];
+      if (plugin.ambiguous) {
+        errors.push(`${category}: ${PLUGIN_LABEL[category]} resolves to more than one account (ambiguous)`);
+      } else if (!plugin.accountId) {
+        errors.push(`${category}: ${PLUGIN_LABEL[category]} has no account — cannot confirm the mapping`);
+      } else if (mapped && plugin.accountId !== mapped) {
+        errors.push(`${category}: mapped account ${mapped} disagrees with ${PLUGIN_LABEL[category]} account ${plugin.accountId}`);
+      }
+    }
+  } else {
+    for (const category of KNOWN_CATEGORIES) {
+      const plugin = params.plugins[category];
+      if (plugin.ambiguous) {
+        errors.push(`${category}: ${PLUGIN_LABEL[category]} resolves to more than one account (ambiguous)`);
+        continue;
+      }
+      if (!plugin.accountId) {
+        errors.push(`${category}: ${PLUGIN_LABEL[category]} has no account — cannot derive the mapping`);
+        continue;
+      }
+      const account = params.accounts.find((a) => a.id === plugin.accountId);
+      if (!account) {
+        errors.push(`${category}: account "${plugin.accountId}" does not exist`);
+        continue;
+      }
+      if (!account.isActive) errors.push(`${category}: account ${account.id} is inactive`);
+      if (account.currencyCode !== "USD") errors.push(`${category}: account ${account.id} is ${account.currencyCode}, not USD`);
+      targets[category] = account.id;
     }
   }
+
   const eeAccountId = targets.ee_contribution;
-  let s1AccountNid = params.setting.s1AccountNid;
+  let s1AccountNid = params.setting?.s1AccountNid ?? null;
   if (eeAccountId) {
     if (s1AccountNid == null) {
       const candidates = [...params.s1AccountMap].filter(([, id]) => id === eeAccountId).map(([nid]) => nid);
@@ -217,5 +260,7 @@ async function resolvePluginAccounts(): Promise<PluginAccountResolution> {
   const dp = { accountId: await resolveDpAccountId(), ambiguous: dpAccounts.length > 1 };
   const echpAccounts = await distinctAccounts("sitespecific-bao-echp", false);
   const echp = { accountId: echpAccounts.length === 1 ? echpAccounts[0] : null, ambiguous: echpAccounts.length > 1 };
-  return { cobra, domestic_partnership: dp, ee_hours_purchase: echp };
+  const eeAccounts = await distinctAccounts(EE_CONTRIBUTION_CHARGE_PLUGIN_ID, true);
+  const eeContribution = { accountId: eeAccounts.length === 1 ? eeAccounts[0] : null, ambiguous: eeAccounts.length > 1 };
+  return { cobra, domestic_partnership: dp, ee_hours_purchase: echp, ee_contribution: eeContribution };
 }

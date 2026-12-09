@@ -4,7 +4,7 @@ description: How S1 categorized payments/ledger rows map to S2 accounts in T18/T
 ---
 S1 keeps COBRA, DP, EE hours purchase and EE contributions on ONE account; S2 splits them so each benefit's own rules see their history. Rules:
 - A ledger row that references a payment follows the PAYMENT's category for its account (stamp-first value is still recorded in data); a disagreeing stamp is a `category_conflict` finding, not a reject.
-- The category→account mapping (`S1_CATEGORY_ACCOUNTS`) must agree with the account S2's own COBRA/DP/ECHP plugins bill to; any missing/ambiguous/disagreeing mapping stops every run, dry runs included. Never fall back to Employee Contributions for a categorized row.
+- Category→account targets derive by default from S2's enabled COBRA/DP/ECHP/EE Contributions charge plugins (`S1_CATEGORY_ACCOUNTS` is an optional override for rehearsals/explicit `s1AccountNid` and must still agree with all four plugins); any missing/ambiguous/inactive/non-USD/disagreeing account stops every run, dry runs included. Never fall back to Employee Contributions for a categorized row.
 - Statement month is a calendar label: substring, never a Date (no TZ shift). Month wins over the defer flag. ledger.date / payment dates never move (R1).
 
 **Why:** with everything on Employee Contributions, October payments looked unpaid and COBRA/DP/ECHP history counted against members under the EE Contributions rule while staying invisible to its own rules (operator rulings R1–R4, Dec 2026).
