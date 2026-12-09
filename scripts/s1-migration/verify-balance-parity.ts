@@ -68,9 +68,9 @@ import { getEnvironmentVariable } from "./lib/script-env";
 import { db, pool as pgPool } from "../../server/storage/db";
 import { sql } from "drizzle-orm";
 import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, ensureRawLedgerTable, stagedFieldValues } from "./lib/staging";
-import { ensureLedgerAccounts } from "./lib/resolvers";
+import { ensureLedgerAccounts, laStatementYmd } from "./lib/resolvers";
 import {
-  STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, readPaymentStatementFields,
+  STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, PAYMENT_CREATED_FIELD, readPaymentStatementFields,
 } from "./lib/s1-payment-fields";
 import { preflightCategoryAccounts } from "./lib/category-accounts";
 import { CategoryParity, routeCategoryAr, routeCategoryPayment } from "./lib/category-parity";
@@ -161,7 +161,7 @@ async function main() {
 
     const refNids = [...new Set(cleared.filter((r) => r.account === routing.s1AccountNid && r.reference != null).map((r) => r.reference!))];
     const paymentFields = new Map(
-      [...(await stagedFieldValues(PAYMENT_BUNDLE, refNids, [STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD]))]
+      [...(await stagedFieldValues(PAYMENT_BUNDLE, refNids, [STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, PAYMENT_CREATED_FIELD]))]
         .map(([nid, f]) => [nid, readPaymentStatementFields(f)] as const),
     );
 
@@ -201,7 +201,9 @@ async function main() {
       let bucket: string | null = null;
       if (r.account === routing.s1AccountNid) {
         const route = routeCategoryAr(routing, {
-          json: r.json, paymentFields: r.reference != null ? paymentFields.get(r.reference) : undefined,
+          json: r.json,
+          paymentFields: r.reference != null ? paymentFields.get(r.reference) : undefined,
+          fallbackMonth: r.ts != null ? laStatementYmd(r.ts).slice(0, 7) : null,
         });
         accountId = route.accountId;
         bucket = route.bucket;

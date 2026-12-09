@@ -108,7 +108,7 @@ const coordinate = (eaId: string) => {
   return { entityType, entityId, accountId: "fund" };
 };
 const makeMapping = (id: string) => ({ s2Id: id, consumedFingerprint: "same-source",
-  logicVersion: stream === "payment" ? 3 : 4, stub: false });
+  logicVersion: stream === "payment" ? 4 : 5, stub: false });
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();

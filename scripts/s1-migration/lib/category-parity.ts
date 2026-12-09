@@ -13,7 +13,7 @@
 import { centsToStr, emptyStream, addS1, addS2, streamReport, type StreamAgg } from "./parity";
 import {
   readLedgerJsonCategory, accountCategoryForEntry, readPaymentStatementFields,
-  type S1PaymentStatementFields,
+  routingCategoryForPayment, type S1PaymentStatementFields,
 } from "./s1-payment-fields";
 import { targetAccountForCategory, type CategoryRouting } from "./category-accounts";
 
@@ -21,26 +21,29 @@ export type ParityStream = "ar" | "pay";
 
 interface Agg { ar: StreamAgg; pay: StreamAgg }
 
-/** Route an A/R row on the S1 category account (payment category wins). */
+/** Route an A/R row on the S1 category account (payment category + DP cutoff win). */
 export function routeCategoryAr(
   routing: CategoryRouting,
-  row: { json: string | null; paymentFields: S1PaymentStatementFields | undefined },
+  row: { json: string | null; paymentFields: S1PaymentStatementFields | undefined; fallbackMonth?: string | null },
 ): { accountId: string; bucket: string } {
   const { category } = accountCategoryForEntry({
     stamp: readLedgerJsonCategory(row.json).category,
     referencesPayment: !!row.paymentFields,
     paymentCategory: row.paymentFields?.category ?? null,
+    paymentEffectiveMonth: row.paymentFields?.effectiveMonth ?? row.fallbackMonth ?? null,
   });
   const route = targetAccountForCategory(routing, category);
   return { accountId: route.accountId, bucket: route.bucket };
 }
 
-/** Route a payment on the S1 category account by its own category field. */
+/** Route a payment on the S1 category account by its own category + DP cutoff. */
 export function routeCategoryPayment(
   routing: CategoryRouting,
   fields: Record<string, unknown>,
 ): { accountId: string; bucket: string } {
-  const route = targetAccountForCategory(routing, readPaymentStatementFields(fields).category);
+  const stmt = readPaymentStatementFields(fields);
+  const { category } = routingCategoryForPayment(stmt.category, stmt.effectiveMonth);
+  const route = targetAccountForCategory(routing, category);
   return { accountId: route.accountId, bucket: route.bucket };
 }
 

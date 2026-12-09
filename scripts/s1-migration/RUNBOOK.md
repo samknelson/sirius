@@ -1590,13 +1590,29 @@ module, `lib/s1-payment-fields.ts`, shared by T19, T18 and balance parity:
   `ledger.date`. Both verify this.
 
 T19 writes `details.s1StatementMonth` / `s1StatementDefer` / `s1Category`
-(LOGIC_VERSION 3). T18 writes `data.s1StatementMonthSource`
+(LOGIC_VERSION 4). T18 writes `data.s1StatementMonthSource`
 (`payment`|`ts`), `s1StatementDefer`, `s1Category` and folds the referenced
-payment's month/defer/category into its fingerprint (LOGIC_VERSION 4); a
-re-evaluated mapped row whose desired content already matches is NOT
-rewritten (`detail.skippedEqual`). `--dry-run` reports
+payment's month/defer/category/created-month into its fingerprint
+(LOGIC_VERSION 5); a re-evaluated mapped row whose desired content already
+matches is NOT rewritten (`detail.skippedEqual`). `--dry-run` reports
 `statementMonthMoves` (worker / employer / other EAs) and
 `categoryAccountMoves` per category before anything is written.
+
+*DP payment routing cutoff (operator ruling, Dec 2026)* — S1 began stamping
+`ledger_json.category = 'domestic_partnership'` on DP charges in `2026-11`,
+while pre-2026-11 DP payments already carried `field_sirius_payment_category =
+'domestic_partnership'`. To prevent un-offset historical DP credits on the DP
+account (and matching un-offset debits on Employee Contributions), T19, T18,
+`verify-balance-parity`, and financial-link inventory keep pre-2026-11
+`domestic_partnership` payments (and their referencing AR allocations) on
+Employee Contributions based on the payment's effective month
+(`field_sirius_statement_month` when valid, else the `America/Los_Angeles`
+month of `field_sirius_datetime_created`). Raw `s1Category:
+"domestic_partnership"` is still preserved in `details`/`data`, and the
+cutoff-held counts appear in `detail.dpPaymentsHeldOnEeByCutoff` (T19) and
+`detail.categories.dpHeldOnEeByCutoff` (T18). Existing pre-2026-11 DP rows
+previously moved to the DP account move back to Employee Contributions as
+auto-approved category moves on the next T19/T18 run.
 
 *Category accounts resolution* — by default (no env var required), preflight
 derives all four target S2 accounts directly from S2's enabled charge plugins:

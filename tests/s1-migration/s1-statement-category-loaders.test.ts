@@ -148,7 +148,7 @@ beforeEach(() => {
     const row = entries.find(row => row.id === id)!; Object.assign(row, patch); return row;
   });
   const mapping = (id: string, fingerprint: string) => ({
-    s2Id: id, consumedFingerprint: fingerprint, logicVersion: stream === "payment" ? 3 : 4, stub: false,
+    s2Id: id, consumedFingerprint: fingerprint, logicVersion: stream === "payment" ? 4 : 5, stub: false,
   });
   io.put.mockImplementation(async (kind, nid, id, fingerprint) => { maps[kind as "payment"].set(nid, mapping(id, fingerprint)); return id; });
   io.putMany.mockImplementation(async (kind, rows) => {
@@ -329,15 +329,60 @@ describe("T18 account routing (spec 8, 9, 10)", () => {
   });
 
   it("recategorizing in S1 moves the row as an approved category move and keeps totals", async () => {
-    paymentFields = { [CATEGORY]: [{ value: "cobra" }] };
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }], [MONTH]: [{ value: "2026-11-01 00:00:00" }] };
     await load("ar");
     const total = entries.reduce((s, e) => s + Number(e.amount), 0);
-    paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }] };
+    paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }], [MONTH]: [{ value: "2026-11-01 00:00:00" }] };
     const moved = await load("ar"); // no --approve-financial-links
     expect(moved.verify.status).toBe("pass");
     expect(accountOf(allocation())).toBe("dp");
     expect(moved.detail.categoryAccountMoves).toEqual({ domestic_partnership: 1 });
     expect(entries.reduce((s, e) => s + Number(e.amount), 0)).toBe(total);
+  });
+
+  it("keeps pre-2026-11 DP payments and allocations on EE and moves previously routed DP rows back cleanly", async () => {
+    // 1) Pre-2026-11 DP payment (created 2026-01-01, no statement month) stays on EE in T19 and T18,
+    //    while preserving s1Category = "domestic_partnership" in details/data.
+    paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }] };
+    const payRes = await load("payment");
+    expect(payRes.verify.status).toBe("pass");
+    expect(accountOf(payments[0])).toBe("ee");
+    expect(payments[0].details.s1Category).toBe("domestic_partnership");
+    expect(payRes.detail.dpPaymentsHeldOnEeByCutoff).toBe(1);
+
+    const arRes = await load("ar");
+    expect(arRes.verify.status).toBe("pass");
+    expect(accountOf(allocation())).toBe("ee");
+    expect(allocation().data.s1Category).toBe("domestic_partnership");
+    expect(arRes.detail.categories.dpHeldOnEeByCutoff).toBe(1);
+
+    // 2) Simulate a pre-cutoff DP payment and AR allocation previously loaded onto the DP account
+    //    at the old logic versions (3 / 4): next run moves both back to EE as auto-approved category moves.
+    payments[0].ledgerEaId = "worker:w1:dp";
+    maps.payment.get(1001)!.logicVersion = 3;
+    const payMovedBack = await load("payment");
+    expect(payMovedBack.verify.status).toBe("pass");
+    expect(accountOf(payments[0])).toBe("ee");
+    expect(payMovedBack.detail.categoryAccountMoves).toEqual({ ee_contribution: 1 });
+
+    allocation().eaId = "worker:w1:dp";
+    maps["ledger-ar"].get(1)!.logicVersion = 4;
+    const arMovedBack = await load("ar");
+    expect(arMovedBack.verify.status).toBe("pass");
+    expect(accountOf(allocation())).toBe("ee");
+    expect(arMovedBack.detail.categoryAccountMoves).toEqual({ ee_contribution: 1 });
+
+    // 3) Setting statement month to 2026-11 moves both onto the DP account.
+    paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }], [MONTH]: [{ value: "2026-11-01 00:00:00" }] };
+    const payNov = await load("payment");
+    expect(payNov.verify.status).toBe("pass");
+    expect(accountOf(payments[0])).toBe("dp");
+    expect(payNov.detail.dpPaymentsHeldOnEeByCutoff).toBe(0);
+
+    const arNov = await load("ar");
+    expect(arNov.verify.status).toBe("pass");
+    expect(accountOf(allocation())).toBe("dp");
+    expect(arNov.detail.categories.dpHeldOnEeByCutoff).toBe(0);
   });
 
   it("a stamp that disagrees with its payment follows the payment and counts a conflict", async () => {

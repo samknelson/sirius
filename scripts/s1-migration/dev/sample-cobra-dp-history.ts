@@ -13,7 +13,7 @@
  *
  * Output carries S1 nids and aggregates only — never names. Writes nothing.
  *
- * Usage: npx tsx scripts/s1-migration/dev/sample-cobra-dp-history.ts [--sample 10]
+ * Usage: npx tsx scripts/s1-migration/dev/sample-cobra-dp-history.ts [--sample 10] [--dp-nids 11432635,2922101,...]
  */
 import { sql } from "drizzle-orm";
 import { db, pool } from "../../../server/storage/db";
@@ -26,6 +26,10 @@ import { attributeCobraMonth, cobraMonthSharedWithOtherCase } from "../../../sha
 
 const sampleArg = process.argv.indexOf("--sample");
 const SAMPLE = sampleArg > 0 ? Math.max(1, Number(process.argv[sampleArg + 1]) || 10) : 10;
+const dpNidsArg = process.argv.indexOf("--dp-nids");
+const DP_NIDS = dpNidsArg > 0 && process.argv[dpNidsArg + 1]
+  ? process.argv[dpNidsArg + 1].split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0)
+  : [];
 
 type Rows<T> = { rows: T[] };
 const q = async <T>(query: ReturnType<typeof sql>) => ((await db.execute(query)) as unknown as Rows<T>).rows;
@@ -114,12 +118,18 @@ async function dp() {
      WHERE ea.entity_type = 'worker' AND ea.account_id = ${accountId}
        AND l.charge_plugin = 's1-import' AND l.statement_ymd IS NOT NULL`);
   console.log("Workers / worker-months with imported rows on the DP account:", pop[0]);
-  const workers = await q<{ worker_id: string }>(sql`
-    SELECT DISTINCT ea.entity_id AS worker_id, md5(ea.entity_id) AS k
-      FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
-     WHERE ea.entity_type = 'worker' AND ea.account_id = ${accountId}
-       AND l.charge_plugin = 's1-import' AND l.reference_type IS DISTINCT FROM 'payment'
-     ORDER BY k LIMIT ${SAMPLE * 2}`);
+  const workers = DP_NIDS.length > 0
+    ? await q<{ worker_id: string }>(sql`
+        SELECT DISTINCT s2_id AS worker_id
+          FROM s1_staging.id_map
+         WHERE entity = 'worker' AND s1_id IN (${sql.join(DP_NIDS.map((n) => sql`${n}`), sql`, `)})
+         ORDER BY s2_id`)
+    : await q<{ worker_id: string }>(sql`
+        SELECT DISTINCT ea.entity_id AS worker_id, md5(ea.entity_id) AS k
+          FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
+         WHERE ea.entity_type = 'worker' AND ea.account_id = ${accountId}
+           AND l.charge_plugin = 's1-import' AND l.reference_type IS DISTINCT FROM 'payment'
+         ORDER BY k LIMIT ${SAMPLE * 2}`);
   let attributed = 0; let unattributed = 0;
   for (const { worker_id } of workers) {
     const state = await computeDpPaymentState(worker_id);

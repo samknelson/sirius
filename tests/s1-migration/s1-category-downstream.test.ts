@@ -61,6 +61,9 @@ vi.mock("../../server/storage/transaction-context", () => {
 import { evaluateEligibilityRules } from "../../server/plugins/trust/eligibility/executor";
 import { registerTrustEligibilityKind } from "../../server/plugins/trust/eligibility";
 import { validateCategoryRouting, parseCategoryAccountSetting, targetAccountForCategory } from "../../scripts/s1-migration/lib/category-accounts";
+import { routeCategoryAr } from "../../scripts/s1-migration/lib/category-parity";
+import { readPaymentStatementFields } from "../../scripts/s1-migration/lib/s1-payment-fields";
+import { calculateDpPaymentState } from "../../server/modules/sitespecific/bao/dp-payment-state";
 import { createLedgerStorage } from "../../server/storage/ledger";
 
 registerTrustEligibilityKind();
@@ -144,5 +147,64 @@ describe("invoice placement by S1 statement month (spec 14)", () => {
     h.queue = script();
     const november = await invoices.getDetails("ea1", 11, 2026);
     expect(november?.sections.paymentsApplied.entries).toEqual([]);
+  });
+});
+
+describe("DP payment state with 2026-11 DP payment routing cutoff", () => {
+  it("prevents pre-2026-11 DP payments from creating phantom negative credits on the DP account", () => {
+    // Historical pre-2026-11 DP charges had no category stamp (stayed on EE),
+    // while their matching DP payments carried domestic_partnership.
+    const s1Rows: Array<{
+      ym: string;
+      cents: number;
+      json: string | null;
+      paymentFields?: Record<string, unknown>;
+    }> = [
+      { ym: "2026-08", cents: 20000, json: null },
+      { ym: "2026-08", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_datetime_created: [{ value: "2026-08-15 18:00:00" }] } },
+      { ym: "2026-09", cents: 20000, json: null },
+      { ym: "2026-09", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_datetime_created: [{ value: "2026-09-15 18:00:00" }] } },
+      { ym: "2026-10", cents: 20000, json: null },
+      { ym: "2026-10", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-10-01 00:00:00" }], field_sirius_datetime_created: [{ value: "2026-10-15 18:00:00" }] } },
+      // 2026-11+ DP charges carry the category stamp; 2026-11 is paid, 2026-12 is unpaid.
+      { ym: "2026-11", cents: 20000, json: '{"category":"domestic_partnership"}' },
+      { ym: "2026-11", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-11-01 00:00:00" }], field_sirius_datetime_created: [{ value: "2026-11-10 18:00:00" }] } },
+      { ym: "2026-12", cents: 20000, json: '{"category":"domestic_partnership"}' },
+    ];
+
+    const routed = s1Rows.map((r) => ({
+      ...r,
+      account: routeCategoryAr(routing, {
+        json: r.json,
+        paymentFields: r.paymentFields ? readPaymentStatementFields(r.paymentFields) : undefined,
+        fallbackMonth: r.ym,
+      }).accountId,
+    }));
+
+    const eeBalanceCents = routed.filter((r) => r.account === EE).reduce((s, r) => s + r.cents, 0);
+    const dpBalanceCents = routed.filter((r) => r.account === "dp").reduce((s, r) => s + r.cents, 0);
+    expect(eeBalanceCents).toBe(0);
+    expect(dpBalanceCents).toBe(20000);
+
+    const importedDpCharges = routed
+      .filter((r) => r.account === "dp" && !r.paymentFields)
+      .map((r) => ({ ym: r.ym, cents: r.cents }));
+
+    const state = calculateDpPaymentState({
+      accountId: "dp",
+      configId: "cfg-dp",
+      balance: dpBalanceCents / 100,
+      elections: [],
+      entriesByElection: new Map(),
+      importedMonths: importedDpCharges,
+      dpRelations: [],
+      workerId: "w1",
+    });
+
+    expect(state.balance).toBe("200.00");
+    expect(state.months.map((m) => ({ month: m.month, status: m.status, paid: m.paidAmount }))).toEqual([
+      { month: "2026-11", status: "paid", paid: "200.00" },
+      { month: "2026-12", status: "unpaid", paid: "0.00" },
+    ]);
   });
 });

@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { watchedFieldsDiffer, watchedFieldsFor } from "../../scripts/s1-migration/lib/incremental-node";
 import {
   parseStatementMonth, statementYmdOfMonth, readPaymentStatementFields,
-  readLedgerJsonCategory, resolveEntryCategory,
+  readLedgerJsonCategory, resolveEntryCategory, routingCategoryForPayment,
+  DP_PAYMENT_ROUTING_CUTOFF_MONTH,
 } from "../../scripts/s1-migration/lib/s1-payment-fields";
 import {
   parseCategoryAccountSetting, validateCategoryRouting, type PluginAccountResolution, type CategoryAccountRow,
@@ -17,6 +18,7 @@ import { CategoryParity, routeCategoryAr, routeCategoryPayment } from "../../scr
 const MONTH = "field_sirius_statement_month";
 const DEFER = "field_sirius_statement_defer";
 const CATEGORY = "field_sirius_payment_category";
+const CREATED = "field_sirius_datetime_created";
 
 describe("watched-field staging (spec 1)", () => {
   const fields = watchedFieldsFor("sirius_payment");
@@ -187,5 +189,73 @@ describe("per-category balance parity (spec 12)", () => {
   });
   it("fails the total when category-account rows sit outside the four accounts", () => {
     expect(fill().evaluate(0, 700).categoryAccountTotal.ok).toBe(false);
+  });
+});
+
+describe("DP payment 2026-11 routing cutoff", () => {
+  const routing = validate();
+
+  it("keeps pre-2026-11 DP payments and their AR allocations on Employee Contributions", () => {
+    expect(DP_PAYMENT_ROUTING_CUTOFF_MONTH).toBe("2026-11");
+    // By explicit statement month (< 2026-11) even when created in November
+    const octStmtInNov = {
+      [CATEGORY]: [{ value: "domestic_partnership" }],
+      [MONTH]: [{ value: "2026-10-01 00:00:00" }],
+      [CREATED]: [{ value: "2026-11-03 18:00:00" }],
+    };
+    expect(routeCategoryPayment(routing, octStmtInNov)).toEqual({ accountId: "ee", bucket: "ee_contribution" });
+    expect(routeCategoryAr(routing, {
+      json: null,
+      paymentFields: readPaymentStatementFields(octStmtInNov),
+    })).toEqual({ accountId: "ee", bucket: "ee_contribution" });
+
+    // Without statement month: falls back to America/Los_Angeles month of datetime_created.
+    // 2026-11-01 03:00:00 UTC is still 2026-10-31 20:00 PDT in Los Angeles → pre-cutoff!
+    const octLaBoundary = {
+      [CATEGORY]: [{ value: "domestic_partnership" }],
+      [CREATED]: [{ value: "2026-11-01 03:00:00" }],
+    };
+    const pfBoundary = readPaymentStatementFields(octLaBoundary);
+    expect(pfBoundary.effectiveMonth).toBe("2026-10");
+    expect(routeCategoryPayment(routing, octLaBoundary)).toEqual({ accountId: "ee", bucket: "ee_contribution" });
+    expect(routeCategoryAr(routing, { json: null, paymentFields: pfBoundary })).toEqual({ accountId: "ee", bucket: "ee_contribution" });
+  });
+
+  it("routes 2026-11+ DP payments and AR allocations to the DP account", () => {
+    // October payment made for November statement month → DP account
+    const novStmtInOct = {
+      [CATEGORY]: [{ value: "domestic_partnership" }],
+      [MONTH]: [{ value: "2026-11-01 00:00:00" }],
+      [CREATED]: [{ value: "2026-10-28 18:00:00" }],
+    };
+    expect(routeCategoryPayment(routing, novStmtInOct)).toEqual({ accountId: "dp", bucket: "domestic_partnership" });
+    expect(routeCategoryAr(routing, {
+      json: null,
+      paymentFields: readPaymentStatementFields(novStmtInOct),
+    })).toEqual({ accountId: "dp", bucket: "domestic_partnership" });
+
+    // Without statement month, created in 2026-11 LA → DP account
+    const novCreated = {
+      [CATEGORY]: [{ value: "domestic_partnership" }],
+      [CREATED]: [{ value: "2026-11-15 18:00:00" }],
+    };
+    expect(routeCategoryPayment(routing, novCreated)).toEqual({ accountId: "dp", bucket: "domestic_partnership" });
+    expect(routeCategoryAr(routing, {
+      json: null,
+      paymentFields: readPaymentStatementFields(novCreated),
+    })).toEqual({ accountId: "dp", bucket: "domestic_partnership" });
+  });
+
+  it("does not affect non-payment DP charges or pre-2026-11 COBRA/ECHP payments", () => {
+    expect(routeCategoryAr(routing, {
+      json: '{"category":"domestic_partnership"}',
+      paymentFields: undefined,
+      fallbackMonth: "2026-10",
+    })).toEqual({ accountId: "dp", bucket: "domestic_partnership" });
+
+    expect(routingCategoryForPayment("cobra", "2025-06")).toEqual({ category: "cobra", heldOnEeByCutoff: false });
+    expect(routingCategoryForPayment("ee_hours_purchase", "2025-06")).toEqual({ category: "ee_hours_purchase", heldOnEeByCutoff: false });
+    expect(routingCategoryForPayment("domestic_partnership", "2026-10")).toEqual({ category: "ee_contribution", heldOnEeByCutoff: true });
+    expect(routingCategoryForPayment("domestic_partnership", "2026-11")).toEqual({ category: "domestic_partnership", heldOnEeByCutoff: false });
   });
 });
