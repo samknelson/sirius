@@ -1,10 +1,10 @@
 import { runInTransaction } from "./transaction-context";
-import { type VariableStorage, createVariableStorage, variableLoggingConfig } from "./system/variables";
+import { type VariableStorage, createVariableStorage, variableLoggingConfig, variableReadCacheConfig } from "./system/variables";
 import { type SnapshotsStorage, createSnapshotsStorage, snapshotsLoggingConfig } from "./system/snapshots";
 import { type UserStorage, createUserStorage, userLoggingConfig, userReadCacheConfig } from "./users";
-import { type WorkerStorage, createWorkerStorage, workerLoggingConfig } from "./workers";
-import { type EmployerStorage, createEmployerStorage, employerLoggingConfig } from "./employers/employers";
-import { type ContactsStorage, createContactsStorage, type AddressStorage, type PhoneNumberStorage, contactLoggingConfig, addressLoggingConfig, phoneNumberLoggingConfig } from "./contacts";
+import { type WorkerStorage, createWorkerStorage, workerLoggingConfig, workerReadCacheConfig } from "./workers";
+import { type EmployerStorage, createEmployerStorage, employerLoggingConfig, employerReadCacheConfig } from "./employers/employers";
+import { type ContactsStorage, createContactsStorage, type AddressStorage, type PhoneNumberStorage, contactLoggingConfig, contactReadCacheConfig, addressLoggingConfig, phoneNumberLoggingConfig } from "./contacts";
 import { type WorkerIdStorage, createWorkerIdStorage, workerIdLoggingConfig } from "./workers/ids";
 import {
   type LedgerStorage,
@@ -38,6 +38,7 @@ import {
   type WizardStorage,
   createWizardStorage,
   wizardLoggingConfig,
+  wizardReadCacheConfig,
 } from "./wizards";
 import {
   type WizardFeedMappingStorage,
@@ -66,6 +67,7 @@ import {
   type PluginConfigStorage,
   createPluginConfigStorage,
   pluginConfigLoggingConfig,
+  pluginConfigReadCacheConfig,
   withAuditedPluginConfigBulkOperations,
 } from "./system/plugin-configs";
 import {
@@ -113,7 +115,7 @@ import { type SessionStorage, createSessionStorage, sessionLoggingConfig } from 
 import { type ProcessesStorage, createProcessesStorage } from "./system/processes";
 import { type FloodStorage, createFloodStorage } from "./system/flood";
 import { type EventStorage, createEventStorage, eventLoggingConfig, type EventOccurrenceStorage, createEventOccurrenceStorage, eventOccurrenceLoggingConfig, type EventParticipantStorage, createEventParticipantStorage, eventParticipantLoggingConfig } from "./events";
-import { type DispatchJobStorage, createDispatchJobStorage, dispatchJobLoggingConfig } from "./dispatch/jobs";
+import { type DispatchJobStorage, createDispatchJobStorage, dispatchJobLoggingConfig, dispatchJobReadCacheConfig } from "./dispatch/jobs";
 import { type DispatchJobGroupStorage, createDispatchJobGroupStorage, dispatchJobGroupLoggingConfig } from "./dispatch/job-groups";
 import { type FacilityStorage, createFacilityStorage, facilityLoggingConfig } from "./facility/facilities";
 import { type DispatchStorage, createDispatchStorage, dispatchLoggingConfig } from "./dispatch/dispatches";
@@ -315,11 +317,14 @@ export class DatabaseStorage implements IStorage {
     Object.assign(this, createComponentStorage());
     this.processes = createProcessesStorage();
     this.variables = withStorageLogging(
-      createVariableStorage(),
+      withStorageReadCache(createVariableStorage(), variableReadCacheConfig),
       variableLoggingConfig,
     );
     // Create contacts storage with logging for sub-storages
-    const contactsBase = createContactsStorage(addressLoggingConfig, phoneNumberLoggingConfig);
+    const contactsBase = withStorageReadCache(
+      createContactsStorage(addressLoggingConfig, phoneNumberLoggingConfig),
+      contactReadCacheConfig,
+    );
     // Apply logging to contact methods and preserve sub-storages
     const contactsWithLogging = withStorageLogging(contactsBase, contactLoggingConfig);
     this.contacts = {
@@ -332,10 +337,13 @@ export class DatabaseStorage implements IStorage {
       userLoggingConfig,
     );
     this.workers = withStorageLogging(
-      createWorkerStorage(this.contacts),
+      withStorageReadCache(createWorkerStorage(this.contacts), workerReadCacheConfig),
       workerLoggingConfig,
     );
-    this.employers = withStorageLogging(createEmployerStorage(), employerLoggingConfig);
+    this.employers = withStorageLogging(
+      withStorageReadCache(createEmployerStorage(), employerReadCacheConfig),
+      employerLoggingConfig,
+    );
     
     this.workerIds = withStorageLogging(
       createWorkerIdStorage(),
@@ -364,7 +372,7 @@ export class DatabaseStorage implements IStorage {
       employerContactLoggingConfig,
     );
     this.wizards = withStorageLogging(
-      createWizardStorage(),
+      withStorageReadCache(createWizardStorage(), wizardReadCacheConfig),
       wizardLoggingConfig,
     );
     this.wizardFeedMappings = withStorageLogging(
@@ -384,7 +392,7 @@ export class DatabaseStorage implements IStorage {
     this.jobRuns = createJobRunStorage();
     this.pluginConfigs = withAuditedPluginConfigBulkOperations(
       withStorageLogging(
-        createPluginConfigStorage(),
+        withStorageReadCache(createPluginConfigStorage(), pluginConfigReadCacheConfig),
         pluginConfigLoggingConfig,
       ),
     );
@@ -451,7 +459,10 @@ export class DatabaseStorage implements IStorage {
     this.events = withStorageLogging(createEventStorage(), eventLoggingConfig);
     this.eventOccurrences = withStorageLogging(createEventOccurrenceStorage(), eventOccurrenceLoggingConfig);
     this.eventParticipants = withStorageLogging(createEventParticipantStorage(), eventParticipantLoggingConfig);
-    this.dispatchJobs = withStorageLogging(createDispatchJobStorage(), dispatchJobLoggingConfig);
+    this.dispatchJobs = withStorageLogging(
+      withStorageReadCache(createDispatchJobStorage(), dispatchJobReadCacheConfig),
+      dispatchJobLoggingConfig,
+    );
     this.dispatchJobGroups = withStorageLogging(createDispatchJobGroupStorage(), dispatchJobGroupLoggingConfig);
     this.dispatches = withStorageLogging(createDispatchStorage(), dispatchLoggingConfig);
     this.dispatchJobFacility = withStorageLogging(createDispatchJobFacilityStorage(), dispatchJobFacilityLoggingConfig);

@@ -17,6 +17,12 @@ import {
 } from "@shared/schema";
 import { eq, and, ne, desc, sql, or, ilike, inArray, isNull } from "drizzle-orm";
 import { withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "./middleware/read-cache";
 import { provenanceModifiedDate } from "./system/entity-metadata-order";
 import { entityMetadataStorage } from "./system/entity-metadata";
 import { runOutsideTransaction } from "./transaction-context";
@@ -1531,6 +1537,45 @@ export const phoneNumberLoggingConfig: StorageLoggingConfig<PhoneNumberStorage> 
       }
     }
   }
+};
+
+export const contactReadCacheConfig: StorageReadCacheConfig<ContactsStorage> = {
+  module: "contacts",
+  methods: {
+    getContact: cachedRead(),
+    getContactByEmail: cachedRead(args =>
+      JSON.stringify([normalizeContactEmail(args[0])?.toLowerCase() ?? ""]),
+    ),
+
+    searchWithPrimaryContactInfo: uncachedRead(),
+    getExistingIds: uncachedRead(),
+
+    createContact: invalidatingWrite([{ read: "getContactByEmail" }]),
+    updateName: invalidatingWrite([
+      { read: "getContact", key: args => args[0] },
+      { read: "getContactByEmail" },
+    ]),
+    updateNameComponents: invalidatingWrite([
+      { read: "getContact", key: args => args[0] },
+      { read: "getContactByEmail" },
+    ]),
+    updateEmail: invalidatingWrite([
+      { read: "getContact", key: args => args[0] },
+      { read: "getContactByEmail" },
+    ]),
+    updateBirthDate: invalidatingWrite([
+      { read: "getContact", key: args => args[0] },
+      { read: "getContactByEmail" },
+    ]),
+    updateGender: invalidatingWrite([
+      { read: "getContact", key: args => args[0] },
+      { read: "getContactByEmail" },
+    ]),
+    deleteContact: invalidatingWrite([
+      { read: "getContact", key: args => args[0] },
+      { read: "getContactByEmail" },
+    ]),
+  },
 };
 
 export const contactLoggingConfig: StorageLoggingConfig<ContactStorage> = {

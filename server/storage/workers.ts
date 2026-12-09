@@ -8,6 +8,12 @@ import type { WorkerDirectoryFilters, WorkerDirectoryRecordExtensions } from "@s
 import { eq, sql, and, or, ne, isNull, inArray } from "drizzle-orm";
 import type { ContactsStorage } from "./contacts";
 import { type StorageLoggingConfig } from "./middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "./middleware/read-cache";
 
 import { type ValidationError, createAsyncStorageValidator } from "./utils/validation";
 import { parseSSN, validateSSN } from "@shared/utils/ssn";
@@ -1567,6 +1573,82 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
  * are not logged at the worker level to avoid redundant entries - they are logged via the 
  * contact storage module.
  */
+/**
+ * Request-scoped read cache for worker storage.
+ *
+ * Only single-table `workers` lookups are cached here. `getWorker` is
+ * intentionally left uncached because it also reads `worker_msh_denorm`,
+ * `worker_wsh_denorm` and `worker_employment_denorm`, which are written by
+ * separate denorm storage modules; similarly, directory/search/export queries
+ * read ambient component flags and joined tables.
+ */
+export const workerReadCacheConfig: StorageReadCacheConfig<WorkerStorage> = {
+  module: "workers",
+  methods: {
+    getWorkerContactId: cachedRead(),
+    getWorkerByContactId: cachedRead(),
+    getWorkerBySSN: cachedRead(),
+    getWorkerIdsBySiriusId: cachedRead(),
+
+    getAllWorkers: uncachedRead(),
+    findIdsMissingDenorm: uncachedRead(),
+    findDenormWidowIds: uncachedRead(),
+    searchWorkers: uncachedRead(),
+    getWorkersWithDetails: uncachedRead(),
+    getWorkersWithDetailsPaginated: uncachedRead(),
+    getWorkersForExportBatch: uncachedRead(),
+    getAllMatchingContactIds: uncachedRead(),
+    getWorkersEmployersSummary: uncachedRead(),
+    getContactExportDataByIds: uncachedRead(),
+    getWorker: uncachedRead(),
+    getData: uncachedRead(),
+    getWorkerDisplayName: uncachedRead(),
+    getWorkerDisplayNames: uncachedRead(),
+    getWorkersBySSNs: uncachedRead(),
+    findPotentialSsnMatches: uncachedRead(),
+    getWorkerByContactEmail: uncachedRead(),
+    getWorkersByContactEmail: uncachedRead(),
+    getWorkerIdsByExactName: uncachedRead(),
+    getSmsContactsByWorkerIds: uncachedRead(),
+    getWorkersByHomeEmployerId: uncachedRead(),
+    getMemberStatusCodesByIndustry: uncachedRead(),
+
+    createWorker: invalidatingWrite([
+      { read: "getWorkerByContactId" },
+      { read: "getWorkerBySSN" },
+      { read: "getWorkerIdsBySiriusId" },
+    ]),
+    createWorkerWithNameParts: invalidatingWrite([
+      { read: "getWorkerByContactId" },
+      { read: "getWorkerBySSN" },
+      { read: "getWorkerIdsBySiriusId" },
+    ]),
+    setData: invalidatingWrite([
+      { read: "getWorkerByContactId" },
+      { read: "getWorkerBySSN" },
+    ]),
+    updateWorkerSSN: invalidatingWrite([
+      { read: "getWorkerBySSN" },
+      { read: "getWorkerByContactId" },
+    ]),
+    updateWorkerBargainingUnit: invalidatingWrite([
+      { read: "getWorkerByContactId" },
+      { read: "getWorkerBySSN" },
+    ]),
+    deleteWorker: invalidatingWrite([
+      { read: "getWorkerContactId", key: args => args[0] },
+      { read: "getWorkerByContactId" },
+      { read: "getWorkerBySSN" },
+      { read: "getWorkerIdsBySiriusId" },
+    ]),
+    updateWorkerContactName: invalidatingWrite(),
+    updateWorkerContactNameComponents: invalidatingWrite(),
+    updateWorkerContactEmail: invalidatingWrite(),
+    updateWorkerContactBirthDate: invalidatingWrite(),
+    updateWorkerContactGender: invalidatingWrite(),
+  },
+};
+
 export const workerLoggingConfig: StorageLoggingConfig<WorkerStorage> = {
   module: 'workers',
   table: 'workers',

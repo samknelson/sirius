@@ -4,6 +4,12 @@ import { getClient, onAfterCommit, runInTransaction } from '../transaction-conte
 import { employers, type Employer, type InsertEmployer } from "@shared/schema";
 import { eq, sql, inArray, or, ilike, asc } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../middleware/read-cache";
 import { eventBus, EventType } from "../../services/event-bus";
 import { storageLogger as logger } from "../../logger";
 import { alterHooks } from "@shared/alter";
@@ -220,6 +226,46 @@ export function createEmployerStorage(): EmployerStorage {
     }
   };
 }
+
+export const employerReadCacheConfig: StorageReadCacheConfig<EmployerStorage> = {
+  module: "employers",
+  methods: {
+    getEmployer: cachedRead(),
+    getBySiriusId: cachedRead(),
+    getAllEmployers: cachedRead(),
+    listActive: cachedRead(),
+
+    // Search/batch reads rarely repeat verbatim, and getEmployerWorkers joins
+    // workers/worker_hours/contacts written by other modules.
+    searchByName: uncachedRead(),
+    getByIds: uncachedRead(),
+    getEmployerWorkers: uncachedRead(),
+
+    createEmployer: invalidatingWrite([
+      { read: "getAllEmployers" },
+      { read: "listActive" },
+      { read: "getBySiriusId" },
+    ]),
+    updateEmployer: invalidatingWrite([
+      { read: "getEmployer", key: args => args[0] },
+      { read: "getBySiriusId" },
+      { read: "getAllEmployers" },
+      { read: "listActive" },
+    ]),
+    updateEmployerPolicy: invalidatingWrite([
+      { read: "getEmployer", key: args => args[0] },
+      { read: "getBySiriusId" },
+      { read: "getAllEmployers" },
+      { read: "listActive" },
+    ]),
+    deleteEmployer: invalidatingWrite([
+      { read: "getEmployer", key: args => args[0] },
+      { read: "getBySiriusId" },
+      { read: "getAllEmployers" },
+      { read: "listActive" },
+    ]),
+  },
+};
 
 export const employerLoggingConfig = defineLoggingConfig<EmployerStorage>({
   module: 'employers',

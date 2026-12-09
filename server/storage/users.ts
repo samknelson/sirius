@@ -903,6 +903,7 @@ export const userReadCacheConfig: StorageReadCacheConfig<UserStorage> = {
     getUser: cachedRead(),
     getUserRoles: cachedRead(),
     getUserPermissionKeys: cachedRead(),
+    getAllRoles: cachedRead(),
 
     // Reads that pass through untouched: they neither cache nor invalidate.
     getUserByEmail: uncachedRead(),
@@ -915,7 +916,6 @@ export const userReadCacheConfig: StorageReadCacheConfig<UserStorage> = {
     countUsers: uncachedRead(),
     countUsersLoggedInSince: uncachedRead(),
     getUserData: uncachedRead(),
-    getAllRoles: uncachedRead(),
     getRole: uncachedRead(),
     getRoleByName: uncachedRead(),
     getAllPermissions: uncachedRead(),
@@ -956,11 +956,13 @@ export const userReadCacheConfig: StorageReadCacheConfig<UserStorage> = {
 
     // Writes to a role or its permissions: whose reads they affect depends on
     // who holds the role, so they drop that read for every user.
-    updateRole: invalidatingWrite([{ read: 'getUserRoles' }]),
-    updateRoleSequence: invalidatingWrite([{ read: 'getUserRoles' }]),
+    createRole: invalidatingWrite([{ read: 'getAllRoles' }]),
+    updateRole: invalidatingWrite([{ read: 'getUserRoles' }, { read: 'getAllRoles' }]),
+    updateRoleSequence: invalidatingWrite([{ read: 'getUserRoles' }, { read: 'getAllRoles' }]),
     deleteRole: invalidatingWrite([
       { read: 'getUserRoles' },
       { read: 'getUserPermissionKeys' },
+      { read: 'getAllRoles' },
     ]),
     assignPermissionToRole: invalidatingWrite([{ read: 'getUserPermissionKeys' }]),
     assignPermissionsToRoleBulk: invalidatingWrite([{ read: 'getUserPermissionKeys' }]),

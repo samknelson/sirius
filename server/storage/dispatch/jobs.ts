@@ -10,6 +10,12 @@ import {
 } from "@shared/schema";
 import { eq, desc, and, gte, lte, sql, SQL, inArray } from "drizzle-orm";
 import { defineLoggingConfig } from "../middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../middleware/read-cache";
 import { eventBus, EventType } from "../../services/event-bus";
 
 /**
@@ -87,6 +93,30 @@ async function getJobTypeName(jobTypeId: string | null | undefined): Promise<str
     .where(eq(optionsDispatchJobType.id, jobTypeId));
   return jobType?.name || '';
 }
+
+export const dispatchJobReadCacheConfig: StorageReadCacheConfig<DispatchJobStorage> = {
+  module: "dispatchJobs",
+  methods: {
+    get: cachedRead(),
+    getByEmployer: cachedRead(),
+
+    // Joined/paginated views also read employers, options and dispatches.
+    getPaginated: uncachedRead(),
+    getWithRelations: uncachedRead(),
+
+    create: invalidatingWrite([
+      { read: "getByEmployer", key: args => args[0]?.employerId },
+    ]),
+    update: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getByEmployer" },
+    ]),
+    delete: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getByEmployer" },
+    ]),
+  },
+};
 
 export const dispatchJobLoggingConfig = defineLoggingConfig<DispatchJobStorage>({
   module: 'dispatchJobs',

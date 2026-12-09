@@ -4,6 +4,12 @@ import { notifyLocalConfigurationCommit } from "../../services/configuration-cac
 import { variables, type Variable, type InsertVariable } from "@shared/schema";
 import { eq, like, sql } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../middleware/read-cache";
 import { withMaskComponentChange } from "./mask-component";
 import {
   invalidateSessionIdleTimeoutCache,
@@ -180,6 +186,48 @@ export function createVariableStorage(): VariableStorage {
   }
   return implementation;
 }
+
+export const variableReadCacheConfig: StorageReadCacheConfig<VariableStorage> = {
+  module: "variables",
+  methods: {
+    get: cachedRead(),
+    getByName: cachedRead(),
+    getByNamePrefix: cachedRead(),
+    getAll: cachedRead(),
+    // Version-polling read (`xmin::text`) used by component-cache / coherency;
+    // never serve a cached version stamp.
+    getJsonState: uncachedRead(),
+
+    create: invalidatingWrite([
+      { read: "getAll" },
+      { read: "getByNamePrefix" },
+      { read: "getByName", key: args => args[0]?.name },
+    ]),
+    setByName: invalidatingWrite([
+      { read: "getAll" },
+      { read: "getByNamePrefix" },
+      { read: "get" },
+      { read: "getByName", key: args => args[0] },
+    ]),
+    setComponentEnabled: invalidatingWrite([
+      { read: "getAll" },
+      { read: "getByNamePrefix" },
+      { read: "get" },
+      { read: "getByName", key: () => "components" },
+    ]),
+    upsertJsonBooleanKey: invalidatingWrite([
+      { read: "getAll" },
+      { read: "getByNamePrefix" },
+      { read: "get" },
+      { read: "getByName", key: args => args[0] },
+    ]),
+    // update/delete only know the row id (not the variable name), and
+    // deleteByNamePrefix can remove any matching set, so drop all variable reads.
+    update: invalidatingWrite(),
+    delete: invalidatingWrite(),
+    deleteByNamePrefix: invalidatingWrite(),
+  },
+};
 
 export const variableLoggingConfig = defineLoggingConfig<VariableStorage>({
   module: 'variables',

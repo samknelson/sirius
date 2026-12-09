@@ -3,6 +3,12 @@ import { getClient } from './transaction-context';
 import { wizards, wizardReportData, wizardEmployerMonthly, type Wizard, type InsertWizard, type WizardReportData, type InsertWizardReportData } from "@shared/schema";
 import { eq, and, desc, or, ne, sql, getTableColumns } from "drizzle-orm";
 import { type StorageLoggingConfig } from "./middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "./middleware/read-cache";
 import { db } from './db';
 
 // NOTE: Do NOT statically import from ../plugins/wizards here. The wizard
@@ -388,6 +394,34 @@ export function createWizardStorage(): WizardStorage {
  * wizard's retention setting, and it is the order the rows are read back in.
  * See `docs/architecture/provenance-columns.md` (KEEP), same call as `ebs_status`.
  */
+export const wizardReadCacheConfig: StorageReadCacheConfig<WizardStorage> = {
+  module: "wizards",
+  methods: {
+    // Normalize the optional `progressOnly` default so `getById(id)` and
+    // `getById(id, false)` share one entry while `getById(id, true)` stays distinct.
+    getById: cachedRead(args => JSON.stringify([args[0], Boolean(args[1])])),
+
+    list: uncachedRead(),
+    listAll: uncachedRead(),
+    findMonthlyWizardsForPeriod: uncachedRead(),
+    findCompletedMonthlyWizardForPeriod: uncachedRead(),
+    getReportData: uncachedRead(),
+    getLatestReportData: uncachedRead(),
+
+    create: invalidatingWrite([{ read: "getById" }]),
+    createMonthlyWizard: invalidatingWrite([{ read: "getById" }]),
+    update: invalidatingWrite([{ read: "getById" }]),
+    mergeData: invalidatingWrite([{ read: "getById" }]),
+    writeStepProgress: invalidatingWrite([{ read: "getById" }]),
+    delete: invalidatingWrite([{ read: "getById" }]),
+    withLocked: invalidatingWrite([{ read: "getById" }]),
+    withOwnedRun: invalidatingWrite([{ read: "getById" }]),
+    saveReportData: invalidatingWrite(),
+    deleteReportData: invalidatingWrite(),
+    deleteReportDataById: invalidatingWrite(),
+  },
+};
+
 export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
   module: 'wizards',
   table: 'wizards',

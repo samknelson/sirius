@@ -5,6 +5,12 @@ import type { ComponentPluginConfigSubsidiaryRows, ComponentSubsidiarySearchPara
 import { getClient, isInTransaction, onAfterCommit, runInTransaction } from '../transaction-context';
 import { defineLoggingConfig } from "../middleware/logging";
 import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../middleware/read-cache";
+import {
   pluginConfigs,
   type PluginConfig,
   type InsertPluginConfig,
@@ -241,6 +247,42 @@ function describeConfig(row: PluginConfig | null | undefined): string {
  * half (its primary key is the config id), not a record of its own. A kind
  * with no subsidiary namespace writes nothing at all, and is not logged.
  */
+function canonicalPluginConfigSearchKey(args: any[]): string {
+  const [type, params] = args;
+  if (!params || typeof params !== "object") {
+    return JSON.stringify([type, {}]);
+  }
+  const normalized: Record<string, unknown> = {};
+  for (const key of Object.keys(params).sort()) {
+    const value = (params as Record<string, unknown>)[key];
+    if (value !== undefined) normalized[key] = value;
+  }
+  return JSON.stringify([type, normalized]);
+}
+
+export const pluginConfigReadCacheConfig: StorageReadCacheConfig<PluginConfigStorage> = {
+  module: "pluginConfigs",
+  methods: {
+    get: cachedRead(),
+    getWithSubsidiary: cachedRead(),
+    getByKind: cachedRead(),
+    getByKindAndPlugin: cachedRead(),
+    findBySiriusId: cachedRead(),
+    getAll: cachedRead(),
+    search: cachedRead(canonicalPluginConfigSearchKey),
+
+    // Transaction-scoped advisory lock; never cached and never mutates rows.
+    acquireWriteLock: uncachedRead(),
+
+    create: invalidatingWrite(),
+    update: invalidatingWrite(),
+    delete: invalidatingWrite(),
+    upsertSubsidiary: invalidatingWrite(),
+    bulkCreateWithSubsidiary: invalidatingWrite(),
+    bulkUpdate: invalidatingWrite(),
+  },
+};
+
 export const pluginConfigLoggingConfig = defineLoggingConfig<PluginConfigStorage>({
   module: "pluginConfigs",
   table: "plugin_configs",
