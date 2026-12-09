@@ -308,7 +308,14 @@ export async function closeNoValidSsnItemsForWorker(workerId: string): Promise<n
         note = 'Closed automatically: the worker now has a valid SSN.',
         provisional = coalesce(nullif(provisional, 'null'::jsonb), '{}'::jsonb) || '{"decision":"auto_valid_ssn"}'::jsonb
     WHERE worker_id = ${workerId} AND status = 'open'
-      AND (scenario = 'C' OR provisional->>'reviewReason' = 'Worker has no valid SSN')`);
+      AND (
+        provisional->>'reviewReason' = 'Worker has no valid SSN'
+        OR provisional->>'reason' = 'Worker has no valid SSN'
+        OR (
+          scenario = 'C'
+          AND coalesce(provisional->>'reviewReason', provisional->>'reason', '') = ''
+        )
+      )`);
   return Number(result.rowCount ?? 0);
 }
 

@@ -54,6 +54,10 @@ export interface ScenarioCandidate {
   workerId: string;
   /** scoreWorkerMatch(row, worker) — the worker normalized with aliases and system ids. */
   score: WorkerMatchScore;
+  /** True when the candidate worker already has a valid actual SSN on file. */
+  hasValidSsn?: boolean;
+  /** True when the uploading employer has previously reported this worker. */
+  reportedByEmployer?: boolean;
 }
 
 export interface ScenarioOverride {
@@ -103,6 +107,8 @@ export interface ScenarioResult {
   stopReason: string | null;
   /** Override refused (scenario B onto an SSN that belongs to another worker). */
   refused: string | null;
+  /** Worker already holding the SSN when a Scenario B override is refused. */
+  refusedOwnerWorkerId?: string | null;
   /** Staff reasons from the match library for the chosen candidate. */
   reasons: string[];
 }
@@ -113,8 +119,11 @@ const A_NAMES = new Set(["exact", "swapped", "subset"]);
 
 export const SCENARIO_REVIEW_REASONS = {
   whichSsn: "Which SSN is right?",
+  possibleChangedSsn: "New SSN reported for this worker: SSN changed or a different person?",
   noValidSsn: "Worker has no valid SSN",
+  invalidSsnOnValidWorker: "Employer reported an invalid SSN for this worker",
   differentPerson: "SSN belongs to someone with a different name and birth date",
+  crossEmployerNameVariation: "SSN matches a worker this employer hasn't reported before, under a different name",
   possibleDuplicate: "Possible duplicate of an existing worker",
 } as const;
 
@@ -148,7 +157,7 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
   const levelStops = (level: "strong" | "medium" | null) =>
     stopMode && !!level && settings.stopLevels.includes(level);
 
-  const finish = (r: Omit<ScenarioResult, "stops" | "stopReason" | "refused"> & { forceStop?: string | null; stopMessage?: string }): ScenarioResult => {
+  const finish = (r: Omit<ScenarioResult, "stops" | "stopReason" | "refused" | "refusedOwnerWorkerId"> & { forceStop?: string | null; stopMessage?: string }): ScenarioResult => {
     const { forceStop, stopMessage, ...rest } = r;
     const stops = stopMode && (!!forceStop || (r.openReview && levelStops(r.level)));
     return {
@@ -156,6 +165,7 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       stops,
       stopReason: stops ? (forceStop || stopMessage || SCENARIO_STOP_MESSAGES.possibleDuplicate) : null,
       refused: null,
+      refusedOwnerWorkerId: null,
     };
   };
 
@@ -177,6 +187,7 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
         refused: owner
           ? "This SSN belongs to another worker. That is a possible duplicate pair for the merge wizard, not an SSN change."
           : "A changed SSN must be a valid SSN.",
+        refusedOwnerWorkerId: owner?.workerId ?? null,
         reasons: target?.score.reasons.staff ?? [],
       };
     }
@@ -192,8 +203,8 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       scenario: "B",
       decision: decision({ action: "attach", workerId,
         recordSystemId: { kind: "reported_unconfirmed", value: row.ssn } }),
-      openReview: true, reviewReason: SCENARIO_REVIEW_REASONS.whichSsn, level: "strong",
-      stopMessage: SCENARIO_STOP_MESSAGES.keyingError,
+      openReview: true, reviewReason: SCENARIO_REVIEW_REASONS.possibleChangedSsn, level: "strong",
+      stopMessage: SCENARIO_STOP_MESSAGES.possibleDuplicate,
       reasons: target?.score.reasons.staff ?? [],
     });
   }
@@ -212,14 +223,20 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       });
     }
     // Name and DOB only (the row has no usable SSN to compare).
+    // Matched Scenario C rows attach and flag for review without stopping
+    // the upload in stop_and_resolve.
     const nameDob = best(candidates.filter((c) => c.score.level === "strong" && c.score.ssnSource === "actual"));
     if (nameDob) {
       return finish({
         scenario: "C",
         decision: decision({ action: "attach", workerId: nameDob.workerId, recordSystemId: recordAlt,
           recordAlias: nameDob.score.name !== "exact" }),
-        openReview: true, reviewReason: SCENARIO_REVIEW_REASONS.noValidSsn, level: "strong",
-        stopMessage: SCENARIO_STOP_MESSAGES.invalidSsn, reasons: nameDob.score.reasons.staff,
+        openReview: true,
+        reviewReason: nameDob.hasValidSsn
+          ? SCENARIO_REVIEW_REASONS.invalidSsnOnValidWorker
+          : SCENARIO_REVIEW_REASONS.noValidSsn,
+        level: null,
+        reasons: nameDob.score.reasons.staff,
       });
     }
     return finish({
@@ -242,11 +259,16 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       });
     }
     const differentPerson = s.name === "none" && s.dob === "different";
+    const crossEmployer = !differentPerson && actualHolder.reportedByEmployer === false;
     return finish({
       scenario: "D",
       decision: decision({ action: "attach", workerId: actualHolder.workerId, recordAlias: true }),
-      openReview: differentPerson,
-      reviewReason: differentPerson ? SCENARIO_REVIEW_REASONS.differentPerson : null,
+      openReview: differentPerson || crossEmployer,
+      reviewReason: differentPerson
+        ? SCENARIO_REVIEW_REASONS.differentPerson
+        : crossEmployer
+          ? SCENARIO_REVIEW_REASONS.crossEmployerNameVariation
+          : null,
       level: differentPerson ? "strong" : null,
       forceStop: differentPerson ? SCENARIO_STOP_MESSAGES.differentPerson : null,
       reasons: s.reasons.staff,
@@ -282,6 +304,25 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       openReview: true, reviewReason: SCENARIO_REVIEW_REASONS.whichSsn,
       level: keying.score.level === "medium" ? "medium" : "strong",
       stopMessage: SCENARIO_STOP_MESSAGES.keyingError, reasons: keying.score.reasons.staff,
+    });
+  }
+
+  // --- Scenario B (provisional): strong name+DOB match, different SSN -----
+  const strongDiffSsn = best(candidates.filter((c) =>
+    c.score.level === "strong" && c.score.ssnSource === "actual" && c.score.ssn === "different"));
+  if (strongDiffSsn) {
+    return finish({
+      scenario: "B",
+      decision: decision({
+        action: "attach",
+        workerId: strongDiffSsn.workerId,
+        recordSystemId: { kind: "reported_unconfirmed", value: row.ssn },
+      }),
+      openReview: true,
+      reviewReason: SCENARIO_REVIEW_REASONS.possibleChangedSsn,
+      level: "strong",
+      stopMessage: SCENARIO_STOP_MESSAGES.possibleDuplicate,
+      reasons: strongDiffSsn.score.reasons.staff,
     });
   }
 

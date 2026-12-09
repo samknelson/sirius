@@ -115,6 +115,14 @@ export interface StoredDecision {
 }
 
 export const WHICH_SSN_REVIEW_REASON = "Which SSN is right?";
+export const POSSIBLE_CHANGED_SSN_REVIEW_REASON = "New SSN reported for this worker: SSN changed or a different person?";
+
+/** Review title for a row that leaves an unconfirmed reported SSN for staff. */
+export function ssnQuestionReviewReason(scenario: VerifyScenario, existingReason?: string | null): string {
+  if (scenario === "B") return POSSIBLE_CHANGED_SSN_REVIEW_REASON;
+  if (scenario === "A" && existingReason) return existingReason;
+  return WHICH_SSN_REVIEW_REASON;
+}
 
 /**
  * A decision that posts to an existing worker and saves the row's SSN as

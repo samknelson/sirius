@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import { FeedConfig, FeedData, createMonthlyDateRange, getCurrentMonth, FeedField, ValidationError, type ValidationResults } from '../feed.js';
+import { FeedConfig, FeedData, createMonthlyDateRange, getCurrentMonth, FeedField, ValidationError, type SsnWarning, type ValidationResults } from '../feed.js';
 import { WizardStep } from '../base.js';
 import { GbhetLegalWorkersWizard } from './gbhet_legal_workers.js';
 import { storage } from '../../../../storage/index.js';
@@ -15,8 +15,10 @@ import { isStatusBilled } from '../../../ledger/charge/plugins/sitespecific-bao-
 import { withChargeConfigCache } from '../../../../middleware/request-context.js';
 import { withChargeBatchCollector } from '../../../ledger/charge/charge-batch.js';
 import type { ManagedProcessRun } from '../../process-run';
-import { planRow, readScan } from './bao-verify-workers';
+import { currentVerifyMode, planRow, readScan, type VerifyMode } from './bao-verify-workers';
 import { applyVerifySideEffects } from './bao-verify-effects';
+import { WORKER_MATCH_CONFIG } from '../../../../services/worker-match/config';
+import { getTodayYmd } from '@shared/utils/date';
 import {
   monthlyUploadWithholdingEnabled,
   uploadLaunchArguments,
@@ -46,9 +48,21 @@ function normalizeStatus(value: string): string {
   return String(value).toLowerCase().replace(/\s+/g, '');
 }
 
+export const DOB_PLACEHOLDER_OR_FUTURE_MESSAGE =
+  'Date of birth looks like a placeholder or is in the future. Please check your file.';
+
+export function isPlaceholderOrFutureBirthDate(ymd: string, todayYmd: string = getTodayYmd()): boolean {
+  return WORKER_MATCH_CONFIG.placeholderBirthDates.includes(ymd) || ymd > todayYmd;
+}
+
 // Fund configuration is constant during one validation pass. Never share it
 // across runs: re-validation must see a changed setting.
-const validationSettings = new AsyncLocalStorage<{ retiredMode?: Awaited<ReturnType<typeof getDcRetiredDisabilityRowMode>> }>();
+const validationSettings = new AsyncLocalStorage<{
+  retiredMode?: Awaited<ReturnType<typeof getDcRetiredDisabilityRowMode>>;
+  uploadMode?: VerifyMode;
+  dobWarnings: SsnWarning[];
+  todayYmd: string;
+}>();
 
 /** Day-of-month used for the (earlier) Active row when an FMLA month is split. */
 export const FMLA_SPLIT_ACTIVE_DAY = 1;
@@ -166,7 +180,15 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   isMonthly = true;
 
   async validateFeedData(wizardId: string, batchSize = 100, onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void, runId?: string): Promise<ValidationResults> {
-    return validationSettings.run({}, () => super.validateFeedData(wizardId, batchSize, onProgress, runId));
+    return validationSettings.run({ dobWarnings: [], todayYmd: getTodayYmd() }, () => super.validateFeedData(wizardId, batchSize, onProgress, runId));
+  }
+
+  protected finalizeValidationResults(results: ValidationResults): void {
+    super.finalizeValidationResults(results);
+    const settings = validationSettings.getStore();
+    if (settings && settings.dobWarnings.length > 0) {
+      results.dobWarnings = settings.dobWarnings;
+    }
   }
 
   /**
@@ -373,6 +395,33 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
         }
       } catch {
         // Unresolvable status is reported by the parent's own validation.
+      }
+    }
+
+    // Placeholder (e.g. 1900-01-01) or future dates of birth: warning in
+    // post_and_flag (or unset mode), blocking error in stop_and_resolve.
+    if (row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
+      && !errors.some((e) => e.field === 'dateOfBirth')) {
+      const parsedDob = this.normalizeUploadedDate(row.dateOfBirth);
+      const settings = validationSettings.getStore();
+      if (parsedDob && isPlaceholderOrFutureBirthDate(parsedDob, settings?.todayYmd)) {
+        const uploadMode = settings
+          ? (settings.uploadMode !== undefined ? settings.uploadMode : (settings.uploadMode = await currentVerifyMode()))
+          : await currentVerifyMode();
+        if (uploadMode === 'stop_and_resolve') {
+          errors.push({
+            rowIndex,
+            field: 'dateOfBirth',
+            message: DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
+            value: row.dateOfBirth,
+          });
+        } else if (settings) {
+          settings.dobWarnings.push({
+            rowIndex,
+            value: row.dateOfBirth,
+            message: DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
+          });
+        }
       }
     }
 

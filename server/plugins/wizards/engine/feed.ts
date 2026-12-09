@@ -175,6 +175,7 @@ export interface ValidationResults {
   errorSummary: Record<string, number>;
   unmappedStatuses?: string[];
   ssnWarnings?: SsnWarning[];
+  dobWarnings?: SsnWarning[];
   completedAt?: Date;
   diagnostics?: { loadParseMapMs: number; lookupMs: number; rowValidationMs: number };
 }

@@ -4,8 +4,11 @@ import type { WorkerIdentityReviewView, WorkerMatchIdentity, IdentityReviewCandi
 import { reviewItemCandidates } from "../storage/workers/identity-review";
 import { compareMatchScores, normalizeName } from "./worker-match";
 import { previewUploadHoursMove, runUploadHoursMove } from "./worker-merge/move-upload-hours";
-import { leavesSsnQuestion, readDecisions, readScan, WHICH_SSN_REVIEW_REASON, type StoredDecision } from "../plugins/wizards/engine/types/bao-verify-workers";
-import { systemWorkerIdTypeById } from "@shared/worker-identity";
+import { leavesSsnQuestion, readDecisions, readScan, ssnQuestionReviewReason, type StoredDecision } from "../plugins/wizards/engine/types/bao-verify-workers";
+import { SSN_DOCUMENT_FILE_TYPE, systemWorkerIdTypeById } from "@shared/worker-identity";
+import { validateSSN } from "@shared/utils/ssn";
+import { getEntityFileContext } from "./entity-files/registry";
+import { uploadEntityAttachment } from "./entity-files/upload";
 import type { UploadHoursMovePreview, UploadHoursMoveResult } from "@shared/worker-merge";
 import {
   IDENTITY_REVIEW_DECISION_LABELS,
@@ -273,19 +276,73 @@ export async function confirmIdentityReviewItem(id: string, userId: string | nul
   });
 }
 
-/** Confirm correct SSN through the shared SSN service (scenario A, B without a document). */
+/** Confirm correct SSN through the shared SSN service (scenario A, B with or without a document). */
 export async function confirmIdentityReviewSsn(id: string, userId: string | null, input: {
-  reportedIdRowId: string; choice: "keep_actual" | "use_reported"; note?: string | null;
+  reportedIdRowId: string;
+  choice: "keep_actual" | "use_reported";
+  note?: string | null;
+  file?: { originalname: string; mimetype: string; size: number; buffer: Buffer };
 }): Promise<void> {
+  let documentFileId: string | null = null;
+  let documentedNewSsn: string | null = null;
+
+  if (input.choice === "use_reported" && input.file) {
+    // Validate item, reported SSN row, and ownership BEFORE storing the file
+    // so a refused attempt never leaves a stray attachment on the worker.
+    const preItem = await loadView(id);
+    if (preItem.status !== "open") {
+      throw new IdentityReviewError("This item was already closed by someone else. Reload to see what was decided.");
+    }
+    const preWorkerId = requirePostedWorker(preItem);
+    if (preItem.scenario !== "A" && preItem.scenario !== "B") {
+      throw new IdentityReviewError("Confirm correct SSN applies to scenario A and B items only.", 400);
+    }
+    const sysIds = await storage.workerSsnIdentity.listSystemIds(preWorkerId);
+    const reported = sysIds.find((r) => r.id === input.reportedIdRowId && systemWorkerIdTypeById(r.typeId)?.kind === "reported_unconfirmed");
+    if (!reported) {
+      throw new IdentityReviewError("This is not a Reported SSN (unconfirmed) of this worker.", 400);
+    }
+    if (!validateSSN(reported.value).valid) {
+      throw new IdentityReviewError("A changed SSN must be a valid SSN.", 400);
+    }
+    const otherHolder = await storage.workers.getWorkerBySSN(reported.value);
+    if (otherHolder && otherHolder.id !== preWorkerId) {
+      throw new IdentityReviewError("This SSN belongs to another worker. Merge the workers instead of replacing the SSN.", 409);
+    }
+    const context = getEntityFileContext("worker");
+    if (!context) throw new IdentityReviewError("Worker files are not available.", 500);
+    if (!userId) throw new IdentityReviewError("Not authenticated.", 401);
+    const saved = await uploadEntityAttachment({
+      context,
+      entityId: preWorkerId,
+      file: input.file,
+      uploadedBy: userId,
+      typeId: SSN_DOCUMENT_FILE_TYPE.id,
+      name: "SSN document (identity review)",
+    });
+    documentFileId = (saved as { id: string }).id;
+    documentedNewSsn = reported.value;
+  }
+
   await runInTransaction(async () => {
     const item = await lockOpen(id);
     const workerId = requirePostedWorker(item);
     if (item.scenario !== "A" && item.scenario !== "B") {
       throw new IdentityReviewError("Confirm correct SSN applies to scenario A and B items only.", 400);
     }
-    await storage.workerSsnIdentity.confirmCorrectSsn({
-      workerId, reportedIdRowId: input.reportedIdRowId, choice: input.choice, note: cleanNote(input.note),
-    });
+    if (input.choice === "use_reported" && documentFileId && documentedNewSsn) {
+      await storage.workerSsnIdentity.replaceSsn({
+        workerId,
+        newSsn: documentedNewSsn,
+        documentFileId,
+        employerId: item.employerId ?? null,
+        note: cleanNote(input.note),
+      });
+    } else {
+      await storage.workerSsnIdentity.confirmCorrectSsn({
+        workerId, reportedIdRowId: input.reportedIdRowId, choice: input.choice, note: cleanNote(input.note),
+      });
+    }
     await resolveOrFail(id, {
       status: input.choice === "keep_actual" ? "confirmed" : "changed",
       resolvedBy: userId, note: cleanNote(input.note),
@@ -456,14 +513,15 @@ export async function resolveIdentityReviewUpload(id: string, userId: string | n
             recordSystemId: p.recordSystemId ?? { kind: "reported_unconfirmed" as const } }
         : { ...p, action: "attach" as const, workerId, recordAlias: true, replaceSsn: false, createWithoutSsn: false };
     const decisions: Record<string, StoredDecision> = { ...readDecisions(data) };
+    const nextScenario = input.decision === "ssn_changed" ? "B" : row.scenario;
     decisions[String(row.rowIndex)] = {
       kind: input.decision === "create_new" ? "create" : input.decision === "ssn_changed" ? "ssn_changed" : "attach",
       result,
-      scenario: input.decision === "ssn_changed" ? "B" : row.scenario,
+      scenario: nextScenario,
       // Resolving the stopped row decides the worker only: a reported SSN
-      // saved unconfirmed still opens "Which SSN is right?" at Process.
+      // saved unconfirmed still opens an SSN review item at Process.
       openReview: leavesSsnQuestion(result),
-      reviewReason: leavesSsnQuestion(result) ? WHICH_SSN_REVIEW_REASON : row.reviewReason,
+      reviewReason: leavesSsnQuestion(result) ? ssnQuestionReviewReason(nextScenario, row.reviewReason) : row.reviewReason,
       rowKey: row.rowKey,
       decidedBy: userId,
       byStaff: true,

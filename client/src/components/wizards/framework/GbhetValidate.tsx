@@ -52,6 +52,7 @@ interface ValidationResults {
   errorSummary: Record<string, number>;
   unmappedStatuses?: string[];
   ssnWarnings?: SsnWarning[];
+  dobWarnings?: SsnWarning[];
   completedAt?: string;
 }
 
@@ -231,6 +232,10 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
   const hasSsnWarnings = !!(
     results?.ssnWarnings && results.ssnWarnings.length > 0
   );
+  const hasDobWarnings = !!(
+    results?.dobWarnings && results.dobWarnings.length > 0
+  );
+  const hasWarnings = hasSsnWarnings || hasDobWarnings;
 
   if (isLoading) {
     return (
@@ -534,6 +539,50 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
                 </Card>
               )}
 
+              {hasDobWarnings && (
+                <Card className="border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800" data-testid="card-dob-warnings">
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-amber-600" />
+                      Date of Birth Warnings
+                    </CardTitle>
+                    <CardDescription>
+                      The following rows have a date of birth that looks like a
+                      placeholder or is in the future. These are warnings only —
+                      the file can still be processed.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ScrollArea className="h-[240px]">
+                      <div className="space-y-1">
+                        {results.dobWarnings!.map((warning, idx) => (
+                          <div
+                            key={idx}
+                            className="text-sm text-muted-foreground border-l-2 border-amber-300 pl-3 py-1"
+                            data-testid={`dob-warning-${idx}`}
+                          >
+                            <span className="font-mono">
+                              Row {warning.rowIndex + 1}
+                            </span>
+                            <span className="ml-2">{warning.message}</span>
+                            {warning.value !== undefined &&
+                              warning.value !== null && (
+                                <span className="ml-2">
+                                  (value:{" "}
+                                  <span className="font-mono">
+                                    {JSON.stringify(warning.value)}
+                                  </span>
+                                  )
+                                </span>
+                              )}
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </CardContent>
+                </Card>
+              )}
+
               {results.invalidRows > 0 && (
                 <Card>
                   <CardHeader>
@@ -608,11 +657,11 @@ export function GbhetValidate({ wizardId, step }: WizardStepComponentProps) {
                 <Alert>
                   <CheckCircle2 className="h-4 w-4" />
                   <AlertTitle>
-                    {hasSsnWarnings ? "Ready to Proceed" : "All Data Valid"}
+                    {hasWarnings ? "Ready to Proceed" : "All Data Valid"}
                   </AlertTitle>
                   <AlertDescription>
-                    {hasSsnWarnings
-                      ? `All ${results.totalRows.toLocaleString()} rows passed validation (with SSN format warnings noted above). You can proceed to the next step.`
+                    {hasWarnings
+                      ? `All ${results.totalRows.toLocaleString()} rows passed validation (with warnings noted above). You can proceed to the next step.`
                       : `All ${results.totalRows.toLocaleString()} rows passed validation. You can proceed to the next step.`}
                   </AlertDescription>
                 </Alert>

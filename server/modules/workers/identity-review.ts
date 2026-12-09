@@ -1,4 +1,5 @@
 import type { Express, NextFunction, Request, Response } from "express";
+import multer from "multer";
 import { z } from "zod";
 import { storage } from "../../storage";
 import { requireAccess } from "../../services/access-policy-evaluator";
@@ -47,6 +48,11 @@ const resolveUploadBody = z.object({
   decision: z.enum(["use_existing", "ssn_changed", "create_new"]),
   workerId: z.string().min(1).optional().nullable(),
   note,
+});
+
+const ssnDocUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
 
 const SSN_ERROR_STATUS: Record<string, number> = {
@@ -119,10 +125,18 @@ export function registerWorkerIdentityReviewRoutes(
     res.json({ success: true });
   }));
 
-  app.post(`${prefix}/items/:id/confirm-ssn`, ...view, handle("Could not confirm the SSN. Nothing was changed.", async (req, res) => {
+  app.post(`${prefix}/items/:id/confirm-ssn`, ...view, ssnDocUpload.single("file"), handle("Could not confirm the SSN. Nothing was changed.", async (req, res) => {
     const body = confirmSsnBody.parse(req.body ?? {});
     const user = await viewer(req);
-    await confirmIdentityReviewSsn(req.params.id, user?.id ?? null, body);
+    const file = req.file
+      ? {
+          originalname: req.file.originalname,
+          mimetype: req.file.mimetype,
+          size: req.file.size,
+          buffer: req.file.buffer,
+        }
+      : undefined;
+    await confirmIdentityReviewSsn(req.params.id, user?.id ?? null, { ...body, file });
     res.json({ success: true });
   }));
 

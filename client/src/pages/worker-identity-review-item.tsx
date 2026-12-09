@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -51,6 +52,7 @@ export default function WorkerIdentityReviewItemPage() {
   const [ssnRow, setSsnRow] = useState<string>("");
   const [ssnChoice, setSsnChoice] = useState<"keep_actual" | "use_reported">("keep_actual");
   const [ssnNote, setSsnNote] = useState("");
+  const [ssnFile, setSsnFile] = useState<File | null>(null);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: [REVIEW_ITEMS_KEY] });
@@ -78,15 +80,35 @@ export default function WorkerIdentityReviewItemPage() {
     onSuccess: (_r, p) => done(p.kind === "confirm" ? "Confirmed" : p.kind === "merged" ? "Merge recorded" : "Row resolved for the employer"),
     onError: fail("Nothing was changed"),
   });
-  const confirmSsn = useMutation({
-    mutationFn: () => apiRequest("POST", `${REVIEW_ITEMS_KEY}/${encodeURIComponent(id)}/confirm-ssn`,
-      { reportedIdRowId: ssnRow, choice: ssnChoice, note: ssnNote || undefined }),
-    onSuccess: () => { setSsnNote(""); done("SSN confirmed"); },
-    onError: fail("SSN not confirmed"),
-  });
-
   const d = detail.data;
   const open = d?.status === "open";
+  const effectiveSsnRow = ssnRow || d?.reportedSsns[0]?.id || "";
+
+  const confirmSsn = useMutation({
+    mutationFn: async () => {
+      const url = `${REVIEW_ITEMS_KEY}/${encodeURIComponent(id)}/confirm-ssn`;
+      if (ssnChoice === "use_reported" && ssnFile) {
+        const form = new FormData();
+        form.append("reportedIdRowId", effectiveSsnRow);
+        form.append("choice", ssnChoice);
+        if (ssnNote.trim()) form.append("note", ssnNote.trim());
+        form.append("file", ssnFile);
+        const res = await fetch(url, { method: "POST", credentials: "include", body: form });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.message || "Could not confirm the SSN.");
+        }
+        return res.json();
+      }
+      return apiRequest("POST", url, {
+        reportedIdRowId: effectiveSsnRow,
+        choice: ssnChoice,
+        note: ssnNote || undefined,
+      });
+    },
+    onSuccess: () => { setSsnNote(""); setSsnFile(null); done("SSN confirmed"); },
+    onError: fail("SSN not confirmed"),
+  });
 
   return (
     <>
@@ -164,12 +186,16 @@ export default function WorkerIdentityReviewItemPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Confirm correct SSN</CardTitle>
-                  <CardDescription>Pick which SSN is right. The other is kept on the worker as an incorrectly reported SSN.</CardDescription>
+                  <CardDescription>
+                    {d.scenario === "B"
+                      ? "Choose whether the worker's SSN changed (optionally attaching an SSN document) or the SSN on file is right."
+                      : "Pick which SSN is right. The other is kept on the worker as an incorrectly reported SSN."}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="space-y-1">
                     <Label>Reported SSN</Label>
-                    <RadioGroup value={ssnRow} onValueChange={setSsnRow}>
+                    <RadioGroup value={effectiveSsnRow} onValueChange={setSsnRow}>
                       {d.reportedSsns.map((r) => (
                         <div key={r.id} className="flex items-center gap-2">
                           <RadioGroupItem value={r.id} id={`ssn-${r.id}`} data-testid={`radio-reported-${r.id}`} />
@@ -185,19 +211,46 @@ export default function WorkerIdentityReviewItemPage() {
                     <RadioGroup value={ssnChoice} onValueChange={(v) => setSsnChoice(v as typeof ssnChoice)}>
                       <div className="flex items-center gap-2">
                         <RadioGroupItem value="keep_actual" id="ssn-keep" data-testid="radio-keep-actual" />
-                        <Label htmlFor="ssn-keep" className="font-normal">The worker's current SSN{d.worker?.ssnLast4 ? ` (ending ${d.worker.ssnLast4})` : ""}</Label>
+                        <Label htmlFor="ssn-keep" className="font-normal">
+                          The SSN on file is right{d.worker?.ssnLast4 ? ` (ending ${d.worker.ssnLast4})` : ""}
+                        </Label>
                       </div>
                       <div className="flex items-center gap-2">
                         <RadioGroupItem value="use_reported" id="ssn-use" data-testid="radio-use-reported" />
-                        <Label htmlFor="ssn-use" className="font-normal">The reported SSN</Label>
+                        <Label htmlFor="ssn-use" className="font-normal">
+                          {d.scenario === "B" ? "SSN changed (use the reported SSN)" : "The reported SSN"}
+                        </Label>
                       </div>
                     </RadioGroup>
                   </div>
+                  {ssnChoice === "use_reported" && (
+                    <div className="space-y-1">
+                      <Label htmlFor="ssn-document">SSN document (optional)</Label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Input
+                          id="ssn-document"
+                          type="file"
+                          accept=".pdf,.png,.jpg,.jpeg"
+                          className="max-w-sm"
+                          data-testid="input-confirm-ssn-file"
+                          onChange={(e) => setSsnFile(e.target.files?.[0] ?? null)}
+                        />
+                        {ssnFile && (
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setSsnFile(null)} data-testid="button-clear-ssn-file">
+                            Remove file
+                          </Button>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Attach an SSN card or SSA letter to record a documented change and keep the old SSN as Previous SSN.
+                      </p>
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <Label htmlFor="ssn-note">Note (optional)</Label>
                     <Textarea id="ssn-note" value={ssnNote} onChange={(e) => setSsnNote(e.target.value)} maxLength={2000} data-testid="input-ssn-note" />
                   </div>
-                  <Button disabled={!ssnRow || confirmSsn.isPending} onClick={() => confirmSsn.mutate()} data-testid="button-confirm-ssn">
+                  <Button disabled={!effectiveSsnRow || confirmSsn.isPending} onClick={() => confirmSsn.mutate()} data-testid="button-confirm-ssn">
                     {confirmSsn.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Confirm correct SSN
                   </Button>
                 </CardContent>

@@ -17,14 +17,27 @@ const id = (input: WorkerIdentityInput) => normalizeIdentity(input, { today: TOD
 const POST = { uploadMode: "post_and_flag" as const, stopLevels: ["strong" as const], allowInvalidTaxId: false };
 const STOP = { ...POST, uploadMode: "stop_and_resolve" as const };
 
+type WorkerFixture = WorkerIdentityInput & {
+  hasValidSsn?: boolean;
+  reportedByEmployer?: boolean;
+};
+
 function classify(
   row: WorkerIdentityInput,
-  workers: Record<string, WorkerIdentityInput>,
+  workers: Record<string, WorkerFixture>,
   settings: ClassifyScenarioInput["settings"] = POST,
   override?: ClassifyScenarioInput["override"],
 ) {
   const incoming = id(row);
-  const candidates = Object.entries(workers).map(([workerId, w]) => ({ workerId, score: scoreWorkerMatch(incoming, id(w)) }));
+  const candidates = Object.entries(workers).map(([workerId, w]) => {
+    const { hasValidSsn, reportedByEmployer, ...ident } = w;
+    return {
+      workerId,
+      score: scoreWorkerMatch(incoming, id(ident)),
+      ...(hasValidSsn !== undefined ? { hasValidSsn } : {}),
+      ...(reportedByEmployer !== undefined ? { reportedByEmployer } : {}),
+    };
+  });
   return classifyUploadRowScenario({ row: incoming, candidates, settings, override });
 }
 
@@ -91,6 +104,27 @@ describe("scenario D: name variation", () => {
     const worker = { ...MICHAEL, aliases: [{ given: "Mike", family: "Alvarez" }] };
     expect(classify({ ...MICHAEL, given: "Mike" }, { w1: worker }).scenario).toBe("exact");
   });
+
+  it("cross-employer exact SSN with a different name opens a review item without stopping (H1)", () => {
+    const row = { given: "Mike", family: "Alvarez", ssn: "199-11-1112", birthDate: "1985-03-02" };
+    const rPost = classify(row, { w1: { ...MICHAEL, reportedByEmployer: false } }, POST);
+    expect(rPost).toMatchObject({
+      scenario: "D",
+      openReview: true,
+      reviewReason: "SSN matches a worker this employer hasn't reported before, under a different name",
+      level: null,
+      stops: false,
+      decision: { action: "attach", workerId: "w1", recordAlias: true },
+    });
+    const rStop = classify(row, { w1: { ...MICHAEL, reportedByEmployer: false } }, STOP);
+    expect(rStop.openReview).toBe(true);
+    expect(rStop.stops).toBe(false);
+  });
+
+  it("cross-employer exact SSN with an exact name does not open a review item (H1)", () => {
+    const r = classify(MICHAEL, { w1: { ...MICHAEL, reportedByEmployer: false } }, STOP);
+    expect(r).toMatchObject({ scenario: "exact", openReview: false, stops: false });
+  });
 });
 
 describe("scenario C: invalid tax ID", () => {
@@ -106,11 +140,37 @@ describe("scenario C: invalid tax ID", () => {
     expect(classify({ ...ROSA, ssn: "912-70-1234" }, {}, { ...STOP, allowInvalidTaxId: true }).stops).toBe(false);
   });
 
-  it("an ITIN matching by name and date of birth attaches with a review", () => {
-    const r = classify({ ...ROSA, ssn: "912-70-1234" }, { w2: ROSA });
-    expect(r.scenario).toBe("C");
-    expect(r.decision).toMatchObject({ action: "attach", workerId: "w2", recordSystemId: { kind: "alt_tax_id", subtype: "itin" } });
-    expect(r.openReview).toBe(true);
+  it("an ITIN matching a worker without a valid SSN attaches with 'Worker has no valid SSN' and does not stop (C1/C8)", () => {
+    const r = classify({ ...ROSA, ssn: "912-70-1234" }, { w2: { ...ROSA, hasValidSsn: false } }, STOP);
+    expect(r).toMatchObject({
+      scenario: "C",
+      openReview: true,
+      reviewReason: "Worker has no valid SSN",
+      level: null,
+      stops: false,
+      decision: { action: "attach", workerId: "w2", recordSystemId: { kind: "alt_tax_id", subtype: "itin" } },
+    });
+  });
+
+  it("an invalid SSN matching a worker who already has a valid SSN uses the invalid-SSN-on-valid-worker reason and never stops (C1-C6)", () => {
+    const r = classify({ ...MICHAEL, ssn: "000-00-0000" }, { w1: { ...MICHAEL, hasValidSsn: true } }, STOP);
+    expect(r).toMatchObject({
+      scenario: "C",
+      openReview: true,
+      reviewReason: "Employer reported an invalid SSN for this worker",
+      level: null,
+      stops: false,
+      decision: { action: "attach", workerId: "w1", recordSystemId: null },
+    });
+    const rItin = classify({ ...MICHAEL, ssn: "912-70-1234" }, { w1: { ...MICHAEL, hasValidSsn: true } }, STOP);
+    expect(rItin).toMatchObject({
+      scenario: "C",
+      openReview: true,
+      reviewReason: "Employer reported an invalid SSN for this worker",
+      level: null,
+      stops: false,
+      decision: { action: "attach", workerId: "w1", recordSystemId: { kind: "alt_tax_id", subtype: "itin" } },
+    });
   });
 
   it("a later file with the same Alternate Tax ID attaches with no flag", () => {
@@ -151,10 +211,11 @@ describe("scenario B and other matches", () => {
     expect(r).toMatchObject({ scenario: "B", openReview: true, decision: { replaceSsn: false, recordSystemId: { kind: "reported_unconfirmed" } } });
   });
 
-  it("SSN changed is refused when the SSN belongs to another worker", () => {
+  it("SSN changed is refused when the SSN belongs to another worker and names the owner (B3)", () => {
     const other = { given: "Ana", family: "Ruiz", ssn: "523-45-6789", birthDate: "1979-01-01" };
     const r = classify({ ...MICHAEL, ssn: "523-45-6789" }, { w1: MICHAEL, w9: other }, POST, { kind: "ssn_changed", workerId: "w1", hasDocument: true });
     expect(r.refused).toMatch(/another worker/);
+    expect(r.refusedOwnerWorkerId).toBe("w9");
     expect(r.decision.replaceSsn).toBe(false);
   });
 
@@ -163,10 +224,28 @@ describe("scenario B and other matches", () => {
     expect(r).toMatchObject({ scenario: "new_worker", openReview: false, stops: false, decision: { action: "create" } });
   });
 
-  it("a Strong name+DOB match on a different valid SSN creates a new worker with a review", () => {
-    const r = classify({ ...MICHAEL, ssn: "534-12-9876" }, { w1: MICHAEL }, STOP);
-    expect(r.scenario).toBe("new_worker");
-    expect(r.openReview).toBe(true);
-    expect(r.stops).toBe(r.level === "strong");
+  it("a Strong name+DOB match on a different valid SSN attaches under Scenario B (E1-E3, B2)", () => {
+    const rPost = classify({ ...MICHAEL, ssn: "534-12-9876" }, { w1: MICHAEL }, POST);
+    expect(rPost).toMatchObject({
+      scenario: "B",
+      openReview: true,
+      reviewReason: "New SSN reported for this worker: SSN changed or a different person?",
+      level: "strong",
+      stops: false,
+      decision: { action: "attach", workerId: "w1", recordSystemId: { kind: "reported_unconfirmed", value: "534129876" } },
+    });
+    const rStop = classify({ ...MICHAEL, ssn: "534-12-9876" }, { w1: MICHAEL }, STOP);
+    expect(rStop).toMatchObject({ scenario: "B", openReview: true, stops: true });
+  });
+
+  it("a Medium match on a different valid SSN still creates a new worker with Possible duplicate (E4-E8)", () => {
+    const r = classify({ given: "M", family: "Alvarez", ssn: "534-12-9876", birthDate: "1985-03-02" }, { w1: MICHAEL }, POST);
+    expect(r).toMatchObject({
+      scenario: "new_worker",
+      openReview: true,
+      reviewReason: "Possible duplicate of an existing worker",
+      level: "medium",
+      decision: { action: "create" },
+    });
   });
 });

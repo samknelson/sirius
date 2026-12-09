@@ -29,6 +29,7 @@ import {
   Mail,
   OctagonAlert,
   Info,
+  GitMerge,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
 
@@ -69,6 +70,7 @@ interface RowView {
   reasons: string[];
   impact: ImpactView;
   employerNote: string | null;
+  minimalEmployerPanel?: boolean;
   target: WorkerView | null;
   workers: WorkerView[];
   stopped: boolean;
@@ -137,6 +139,7 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
 
   const [isScanning, setIsScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<number, { message: string; mergeUrl?: string }>>({});
   const [busyRow, setBusyRow] = useState<number | null>(null);
 
   const rows = stepData?.rows ?? [];
@@ -174,6 +177,7 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
   const startScan = async () => {
     setIsScanning(true);
     setError(null);
+    setRowErrors({});
     try {
       await apiRequest("POST", `/api/wizards/${wizardId}/dispatch/${step.id}/run`, {});
       await pollForCompletion();
@@ -183,16 +187,43 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
     }
   };
 
+  const clearRowError = (rowIndex: number) => {
+    setRowErrors((prev) => {
+      if (!(rowIndex in prev)) return prev;
+      const next = { ...prev };
+      delete next[rowIndex];
+      return next;
+    });
+  };
+
   const act = async (rowIndex: number, action: string, workerId?: string | null) => {
     setBusyRow(rowIndex);
     setError(null);
+    clearRowError(rowIndex);
     try {
-      await apiRequest("POST", `/api/wizards/${wizardId}/dispatch/${step.id}/submit`, {
-        input: { rowIndex, action, ...(workerId ? { workerId } : {}) },
+      const res = await fetch(`/api/wizards/${wizardId}/dispatch/${step.id}/submit`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: { rowIndex, action, ...(workerId ? { workerId } : {}) } }),
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setRowErrors((prev) => ({
+          ...prev,
+          [rowIndex]: {
+            message: body.message || "Failed to save",
+            ...(typeof body.mergeUrl === "string" ? { mergeUrl: body.mergeUrl } : {}),
+          },
+        }));
+        return;
+      }
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setRowErrors((prev) => ({
+        ...prev,
+        [rowIndex]: { message: err instanceof Error ? err.message : "Failed to save" },
+      }));
     } finally {
       setBusyRow(null);
     }
@@ -201,6 +232,7 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
   const uploadDocument = async (rowIndex: number, file: File, workerId?: string | null) => {
     setBusyRow(rowIndex);
     setError(null);
+    clearRowError(rowIndex);
     try {
       const form = new FormData();
       form.append("rowIndex", String(rowIndex));
@@ -211,11 +243,21 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.message || "Failed to upload the SSN document");
+        setRowErrors((prev) => ({
+          ...prev,
+          [rowIndex]: {
+            message: body.message || "Failed to upload the SSN document",
+            ...(typeof body.mergeUrl === "string" ? { mergeUrl: body.mergeUrl } : {}),
+          },
+        }));
+        return;
       }
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to upload the SSN document");
+      setRowErrors((prev) => ({
+        ...prev,
+        [rowIndex]: { message: err instanceof Error ? err.message : "Failed to upload the SSN document" },
+      }));
     } finally {
       setBusyRow(null);
     }
@@ -357,6 +399,7 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
           staff={staff}
           mode={mode}
           busy={busyRow === row.rowIndex}
+          rowError={rowErrors[row.rowIndex] ?? null}
           fundContact={stepData?.fundContact ?? { phone: null, email: null }}
           onAct={act}
           onUpload={uploadDocument}
@@ -412,21 +455,27 @@ function SummaryBar({ summary, mode }: { summary: NonNullable<VerifyData["summar
 }
 
 function RowPanel({
-  row, staff, mode, busy, fundContact, onAct, onUpload,
+  row, staff, mode, busy, rowError, fundContact, onAct, onUpload,
 }: {
   row: RowView;
   staff: boolean;
   mode: Mode;
   busy: boolean;
+  rowError: { message: string; mergeUrl?: string } | null;
   fundContact: { phone: string | null; email: string | null };
   onAct: (rowIndex: number, action: string, workerId?: string | null) => void;
   onUpload: (rowIndex: number, file: File, workerId?: string | null) => void;
 }) {
   const [otherWorkerId, setOtherWorkerId] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const uploadTargetWorkerIdRef = useRef<string | null>(null);
   const has = (o: string) => row.options.includes(o);
   const name = [row.firstName, row.lastName].filter(Boolean).join(" ") || "(no name)";
   const id = row.rowIndex;
+  const minimalEmployer = !staff && !!row.minimalEmployerPanel;
+  const candidateWorkers = row.target && !row.workers.some((w) => w.workerId === row.target!.workerId)
+    ? [...row.workers, row.target]
+    : row.workers;
 
   return (
     <Card data-testid={`card-verify-row-${id}`} className={row.stopped ? "border-destructive" : undefined}>
@@ -441,22 +490,41 @@ function RowPanel({
               {row.dateOfBirth ? ` · born ${row.dateOfBirth}` : ""}
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant={row.stopped ? "destructive" : "secondary"} data-testid={`badge-scenario-${id}`}>
-              {row.scenarioLabel}
-            </Badge>
-            {row.stopped && <Badge variant="destructive" data-testid={`badge-stopped-${id}`}>Stops the upload</Badge>}
-            {row.decision && (
-              <Badge variant="outline" data-testid={`badge-decided-${id}`}>
-                {row.decision.kind === "review_resolved" ? "Resolved by the fund" : row.decision.byStaff ? "Decided by the fund" : "Resolved by you"}
+          {!minimalEmployer && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant={row.stopped ? "destructive" : "secondary"} data-testid={`badge-scenario-${id}`}>
+                {row.scenarioLabel}
               </Badge>
-            )}
-            {staff && row.employerWaiting && <Badge variant="outline" data-testid={`badge-waiting-${id}`}>Employer is waiting</Badge>}
-          </div>
+              {row.stopped && <Badge variant="destructive" data-testid={`badge-stopped-${id}`}>Stops the upload</Badge>}
+              {row.decision && (
+                <Badge variant="outline" data-testid={`badge-decided-${id}`}>
+                  {row.decision.kind === "review_resolved" ? "Resolved by the fund" : row.decision.byStaff ? "Decided by the fund" : "Resolved by you"}
+                </Badge>
+              )}
+              {staff && row.employerWaiting && <Badge variant="outline" data-testid={`badge-waiting-${id}`}>Employer is waiting</Badge>}
+            </div>
+          )}
         </div>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        {row.reasons.length > 0 && (
+        {rowError && (
+          <Alert variant="destructive" data-testid={`alert-row-error-${id}`}>
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="space-y-2">
+              <p>{rowError.message}</p>
+              {rowError.mergeUrl && (
+                <div>
+                  <Button size="sm" variant="outline" asChild data-testid={`button-open-merge-${id}`}>
+                    <Link href={rowError.mergeUrl}>
+                      <GitMerge className="mr-2 h-4 w-4" /> Open merge wizard
+                    </Link>
+                  </Button>
+                </div>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+        {!minimalEmployer && row.reasons.length > 0 && (
           <ul className="list-disc pl-5 text-muted-foreground" data-testid={`list-reasons-${id}`}>
             {row.reasons.map((r, i) => <li key={i}>{r}</li>)}
           </ul>
@@ -468,24 +536,26 @@ function RowPanel({
           </Alert>
         )}
 
-        <dl className="grid grid-cols-1 md:grid-cols-[10rem_1fr] gap-x-4 gap-y-1" data-testid={`impact-${id}`}>
-          {row.impact.scenario && (<><dt className="font-medium">Scenario</dt><dd>{row.impact.scenario}</dd></>)}
-          <dt className="font-medium">Worker record</dt>
-          <dd data-testid={`impact-record-${id}`}>{row.impact.workerRecord.join(". ")}.</dd>
-          <dt className="font-medium">Hours</dt>
-          <dd data-testid={`impact-hours-${id}`}>{row.impact.hours}</dd>
-          <dt className="font-medium">Benefits</dt>
-          <dd data-testid={`impact-benefits-${id}`}>{row.impact.benefits}</dd>
-          <dt className="font-medium">Employer balance</dt>
-          <dd data-testid={`impact-balance-${id}`}>{row.impact.employerBalance}</dd>
-          {row.impact.followUp && (<><dt className="font-medium">Follow-up</dt><dd data-testid={`impact-followup-${id}`}>{row.impact.followUp}</dd></>)}
-          {row.impact.stop && (
-            <>
-              <dt className="font-medium text-destructive">Why it stops</dt>
-              <dd className="text-destructive" data-testid={`impact-stop-${id}`}>{row.impact.stop.reason}</dd>
-            </>
-          )}
-        </dl>
+        {!minimalEmployer && (
+          <dl className="grid grid-cols-1 md:grid-cols-[10rem_1fr] gap-x-4 gap-y-1" data-testid={`impact-${id}`}>
+            {row.impact.scenario && (<><dt className="font-medium">Scenario</dt><dd>{row.impact.scenario}</dd></>)}
+            <dt className="font-medium">Worker record</dt>
+            <dd data-testid={`impact-record-${id}`}>{row.impact.workerRecord.join(". ")}.</dd>
+            <dt className="font-medium">Hours</dt>
+            <dd data-testid={`impact-hours-${id}`}>{row.impact.hours}</dd>
+            <dt className="font-medium">Benefits</dt>
+            <dd data-testid={`impact-benefits-${id}`}>{row.impact.benefits}</dd>
+            <dt className="font-medium">Employer balance</dt>
+            <dd data-testid={`impact-balance-${id}`}>{row.impact.employerBalance}</dd>
+            {row.impact.followUp && (<><dt className="font-medium">Follow-up</dt><dd data-testid={`impact-followup-${id}`}>{row.impact.followUp}</dd></>)}
+            {row.impact.stop && (
+              <>
+                <dt className="font-medium text-destructive">Why it stops</dt>
+                <dd className="text-destructive" data-testid={`impact-stop-${id}`}>{row.impact.stop.reason}</dd>
+              </>
+            )}
+          </dl>
+        )}
 
         {/* Employer: the section 3 options, in order. */}
         {!staff && row.stopped && (
@@ -514,7 +584,10 @@ function RowPanel({
                 <li data-testid={`option-ssn-document-${id}`}>
                   If the worker's SSN changed, upload the SSN card or SSA letter.
                   <div className="mt-1">
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => fileRef.current?.click()}
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => {
+                      uploadTargetWorkerIdRef.current = row.target?.workerId ?? null;
+                      fileRef.current?.click();
+                    }}
                       data-testid={`button-upload-ssn-${id}`}>
                       <FileUp className="mr-2 h-4 w-4" /> Upload SSN document
                     </Button>
@@ -545,27 +618,31 @@ function RowPanel({
           <div className="rounded-md border p-3 space-y-2" data-testid={`staff-actions-${id}`}>
             <p className="font-medium">Fund decision</p>
             <div className="flex flex-wrap gap-2">
-              {row.workers.map((w) => (
-                <Button key={w.workerId} size="sm" variant="outline" disabled={busy}
+              {candidateWorkers.map((w) => (
+                <Button key={`attach-${w.workerId}`} size="sm" variant="outline" disabled={busy}
                   onClick={() => onAct(id, "attach", w.workerId)} data-testid={`button-attach-${id}-${w.workerId}`}>
                   <UserCheck className="mr-2 h-4 w-4" /> Attach to {workerLabel(w, true)}
+                </Button>
+              ))}
+              {candidateWorkers.map((w) => (
+                <Button key={`ssn-nodoc-${w.workerId}`} size="sm" variant="outline" disabled={busy}
+                  onClick={() => onAct(id, "ssn_changed", w.workerId)} data-testid={`button-ssn-changed-${id}-${w.workerId}`}>
+                  <KeyRound className="mr-2 h-4 w-4" /> SSN changed: {workerLabel(w, true)} (no document)
+                </Button>
+              ))}
+              {candidateWorkers.map((w) => (
+                <Button key={`ssn-doc-${w.workerId}`} size="sm" variant="outline" disabled={busy}
+                  onClick={() => {
+                    uploadTargetWorkerIdRef.current = w.workerId;
+                    fileRef.current?.click();
+                  }}
+                  data-testid={`button-staff-upload-ssn-${id}-${w.workerId}`}>
+                  <FileUp className="mr-2 h-4 w-4" /> SSN changed: {workerLabel(w, true)}, upload SSN document
                 </Button>
               ))}
               <Button size="sm" variant="outline" disabled={busy} onClick={() => onAct(id, "create")} data-testid={`button-create-${id}`}>
                 <UserPlus className="mr-2 h-4 w-4" /> Create a new worker
               </Button>
-              {row.target && (
-                <Button size="sm" variant="outline" disabled={busy}
-                  onClick={() => onAct(id, "ssn_changed", row.target!.workerId)} data-testid={`button-ssn-changed-${id}`}>
-                  <KeyRound className="mr-2 h-4 w-4" /> Scenario B: SSN changed (no document)
-                </Button>
-              )}
-              {row.canUploadDocument && (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => fileRef.current?.click()}
-                  data-testid={`button-staff-upload-ssn-${id}`}>
-                  <FileUp className="mr-2 h-4 w-4" /> Scenario B with SSN document
-                </Button>
-              )}
               {has("clear") && (
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAct(id, "clear")} data-testid={`button-staff-clear-${id}`}>
                   <Undo2 className="mr-2 h-4 w-4" /> Back to the provisional decision
@@ -586,7 +663,9 @@ function RowPanel({
           data-testid={`input-ssn-file-${id}`}
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) onUpload(id, file, row.target?.workerId ?? null);
+            const targetWorkerId = uploadTargetWorkerIdRef.current ?? row.target?.workerId ?? null;
+            uploadTargetWorkerIdRef.current = null;
+            if (file) onUpload(id, file, targetWorkerId);
             e.target.value = "";
           }} />
         {busy && <Loader2 className="h-4 w-4 animate-spin" />}

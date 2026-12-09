@@ -263,7 +263,7 @@ export function registerWizardDispatcherRoutes(
           return res.status(400).json({ message: error.message });
         }
         if (error instanceof WizardStepRefusal) {
-          return res.status(error.status).json({ message: error.message });
+          return res.status(error.status).json({ message: error.message, ...(error.details ?? {}) });
         }
         logger.error("Wizard dispatch submit failed", {
           service: SERVICE,
@@ -326,7 +326,7 @@ export function registerWizardDispatcherRoutes(
         res.json(updated);
       } catch (error) {
         if (error instanceof WizardStepRefusal) {
-          return res.status(error.status).json({ message: error.message });
+          return res.status(error.status).json({ message: error.message, ...(error.details ?? {}) });
         }
         logger.error("Wizard dispatch upload failed", {
           service: SERVICE,

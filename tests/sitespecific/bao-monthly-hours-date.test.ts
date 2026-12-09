@@ -1,9 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const uploadModeRef = vi.hoisted(() => ({ mode: "post_and_flag" as "post_and_flag" | "stop_and_resolve" | null }));
+vi.mock("../../server/plugins/wizards/engine/types/bao-verify-workers", async (original) => {
+  const real = await original<any>();
+  return { ...real, currentVerifyMode: async () => uploadModeRef.mode };
+});
 
 import { FeedWizard } from "../../server/plugins/wizards/engine/feed";
 import {
   BaoMonthlyHoursWizard,
   baoMonthlyHours,
+  DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
+  isPlaceholderOrFutureBirthDate,
 } from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
 
 function parseBaoDate(value: unknown): string | null {
@@ -85,4 +93,36 @@ describe("BAO uploaded date normalization for raw rows (Identity Review)", () =>
   ])("reads %j as %j", (input, expected) => {
     expect(baoMonthlyHours.normalizeUploadedDate(input)).toBe(expected);
   });
+});
+
+describe("placeholder and future DOB validation (F3, F4)", () => {
+  it("flags 1900-01-01 and dates after today as placeholder/future", () => {
+    expect(isPlaceholderOrFutureBirthDate("1900-01-01", "2026-12-09")).toBe(true);
+    expect(isPlaceholderOrFutureBirthDate("2026-12-10", "2026-12-09")).toBe(true);
+    expect(isPlaceholderOrFutureBirthDate("2099-05-01", "2026-12-09")).toBe(true);
+    expect(isPlaceholderOrFutureBirthDate("1985-03-02", "2026-12-09")).toBe(false);
+    expect(isPlaceholderOrFutureBirthDate("2026-12-09", "2026-12-09")).toBe(false);
+  });
+
+  it.each(["1900-01-01", "2099-05-01"])(
+    "produces a blocking validation error for %s in stop_and_resolve",
+    async (dob) => {
+      uploadModeRef.mode = "stop_and_resolve";
+      const wizard = new BaoMonthlyHoursWizard();
+      const errors = await wizard.validateRow({ dateOfBirth: dob }, 0, "create");
+      expect(errors.some((e) => e.field === "dateOfBirth" && e.message === DOB_PLACEHOLDER_OR_FUTURE_MESSAGE)).toBe(true);
+    },
+  );
+
+  it.each(["post_and_flag", null] as const)(
+    "does not produce a blocking error for 1900-01-01 or future DOB when mode is %s",
+    async (mode) => {
+      uploadModeRef.mode = mode;
+      const wizard = new BaoMonthlyHoursWizard();
+      const placeholderErrors = await wizard.validateRow({ dateOfBirth: "1900-01-01" }, 0, "create");
+      const futureErrors = await wizard.validateRow({ dateOfBirth: "2099-05-01" }, 1, "create");
+      expect(placeholderErrors.some((e) => e.field === "dateOfBirth")).toBe(false);
+      expect(futureErrors.some((e) => e.field === "dateOfBirth")).toBe(false);
+    },
+  );
 });
