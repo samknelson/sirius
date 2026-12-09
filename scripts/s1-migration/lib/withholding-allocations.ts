@@ -67,6 +67,51 @@ export type Consumption =
   | { kind: "exact"; paymentId: string }
   | { kind: "ambiguous"; exact: number; partial: number };
 
+export type ExplicitConsumptionRuling =
+  | { kind: "payment"; paymentS1Nid: number }
+  | { kind: "exclude_payments"; parentNid: number; excludedPaymentS1Nids: readonly number[] };
+
+/**
+ * Operator ruling 2026-12-09 (proven by S1 payment notes in Q5):
+ * Explicit pairings for the 14 identical-roster Event Center withholding months
+ * that worker-vector matching alone cannot disambiguate.
+ * - 13 paid months map to their proven S1 payment NID (verified fail-closed
+ *   against employer, exact worker-credit vector, and non-consumption elsewhere).
+ * - DreamWorks 2026-10 (parent 18915241) is genuinely unpaid; excluding the two
+ *   earlier-month identical payments (Aug 18867144, Sep 18867360) lets it import
+ *   as unconsumed while still matching automatically if a new Oct payment arrives.
+ */
+export const EXPLICIT_CONSUMPTION_RULINGS: Readonly<Record<string, ExplicitConsumptionRuling>> = {
+  // DreamWorks (17299102): 2026-06/07/08 paid; 2026-10 unpaid (18867360 is Sep 2026).
+  "17299102/2026-06": { kind: "payment", paymentS1Nid: 18464533 },
+  "17299102/2026-07": { kind: "payment", paymentS1Nid: 18464527 },
+  "17299102/2026-08": { kind: "payment", paymentS1Nid: 18867144 },
+  "17299102/2026-10": { kind: "exclude_payments", parentNid: 18915241, excludedPaymentS1Nids: [18867144, 18867360] },
+  // Sony Pictures (17301253): all 4 identical months paid.
+  "17301253/2026-06": { kind: "payment", paymentS1Nid: 18166624 },
+  "17301253/2026-07": { kind: "payment", paymentS1Nid: 18464963 },
+  "17301253/2026-08": { kind: "payment", paymentS1Nid: 18464965 },
+  "17301253/2026-09": { kind: "payment", paymentS1Nid: 18867654 },
+  // Paramount (17302790): both identical months paid.
+  "17302790/2026-07": { kind: "payment", paymentS1Nid: 18464535 },
+  "17302790/2026-08": { kind: "payment", paymentS1Nid: 18867859 },
+  // SoFi (6632928): both identical months paid.
+  "6632928/2025-09": { kind: "payment", paymentS1Nid: 16962071 },
+  "6632928/2025-10": { kind: "payment", paymentS1Nid: 16962024 },
+  // Los Alamitos (8865844): both identical months paid.
+  "8865844/2026-06": { kind: "payment", paymentS1Nid: 17952979 },
+  "8865844/2026-07": { kind: "payment", paymentS1Nid: 18161566 },
+};
+
+export function rulingKey(key: ParentKey | null): string | null {
+  return key ? `${key.employerNid}/${key.year}-${String(key.month).padStart(2, "0")}` : null;
+}
+
+function isExactWorkerMatch(p: PaymentEvidence, desired: Map<string, number>): boolean {
+  return p.unresolvedWorkerEntries === 0 && p.workers.size === desired.size &&
+    [...desired].every(([w, c]) => p.workers.get(w) === c);
+}
+
 /**
  * A payment is relevant to a month when it is the same employer's, has
  * migrated worker credits, and either its credits match the month's workers
@@ -80,20 +125,36 @@ export type Consumption =
  *   entries, which could hide a second exact match).
  * - A partial match already consumed by another upload (`consumingWizards`
  *   contains a wizard other than `wizardId`) does not block an unconsumed month.
+ * - Explicit operator-ruled pairings (`EXPLICIT_CONSUMPTION_RULINGS`) resolve
+ *   the 14 identical-roster Event Center months while still failing closed if
+ *   the named payment is missing, held elsewhere, or no longer matches the
+ *   month's exact worker-credit vector.
  */
 export function classifyConsumption(
   employerId: string, wizardId: string, totals: number[], desired: Map<string, number>, payments: PaymentEvidence[],
+  ruling?: ExplicitConsumptionRuling, parentNid?: number,
 ): Consumption {
+  if (ruling?.kind === "payment") {
+    const matched = payments.filter(p => p.employerId === employerId && p.s1Nid === ruling.paymentS1Nid);
+    if (matched.length === 1) {
+      const p = matched[0];
+      const heldByOther = [...p.consumingWizards].some(w => w !== wizardId);
+      if (!heldByOther && isExactWorkerMatch(p, desired)) return { kind: "exact", paymentId: p.paymentId };
+    }
+    return { kind: "ambiguous", exact: matched.length, partial: 0 };
+  }
+  const excludedNids = ruling?.kind === "exclude_payments" && parentNid === ruling.parentNid
+    ? new Set(ruling.excludedPaymentS1Nids)
+    : null;
   const exact: string[] = [];
   let partial = 0;
   let unresolvedPartial = 0;
   for (const p of payments) {
     if (p.employerId !== employerId) continue;
+    if (excludedNids && p.s1Nid != null && excludedNids.has(p.s1Nid)) continue;
     if (p.workers.size === 0 && p.unresolvedWorkerEntries === 0) continue;
     const credited = [...p.workers.values()].reduce((a, b) => a + b, 0);
-    const matches = p.unresolvedWorkerEntries === 0 && p.workers.size === desired.size &&
-      [...desired].every(([w, c]) => p.workers.get(w) === c);
-    if (matches) { exact.push(p.paymentId); continue; }
+    if (isExactWorkerMatch(p, desired)) { exact.push(p.paymentId); continue; }
     const heldByOther = [...p.consumingWizards].some(w => w !== wizardId);
     if (heldByOther) continue;
     if (totals.includes(p.amountCents) || totals.includes(credited)) {
@@ -137,7 +198,7 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
   const counts = {
     parentsWithAllocate: parents.length, nonEventCenterSkipped: 0, zeroTotal: 0, allocationPossiblyWiped: 0,
     monthsPlanned: 0, monthsWritten: 0, monthsHandedOff: 0, monthsConsumedKept: 0,
-    consumedKeptDiffers: 0, consumedInferred: 0, unconsumed: 0, eaMissingInDryRun: 0,
+    consumedKeptDiffers: 0, consumedInferred: 0, explicitRulingsApplied: 0, unconsumed: 0, eaMissingInDryRun: 0,
     workersMerged: 0, totalMismatch: 0, monthsEmptied: 0, staleRowsKept: 0, rowsCreated: 0, rowsUpdated: 0, rowsUnchanged: 0, rowsDeleted: 0,
   };
   let totalCents = 0, verifyFailures = 0;
@@ -236,7 +297,12 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
       rows.push({ workerId, workerEaId: ea ?? `dry-run:${workerId}`, amount: centsToStr(cents),
         parentNid: parent.nid, workerNid: workerNidOf.get(workerId)! });
     }
-    const consumption = classifyConsumption(wizard.employerId, wizard.id, [allocation.totalCents, sum], byWorker, payments);
+    const rKey = rulingKey(parentKey(parent));
+    const ruling = rKey ? EXPLICIT_CONSUMPTION_RULINGS[rKey] : undefined;
+    if (ruling) counts.explicitRulingsApplied++;
+    const consumption = classifyConsumption(
+      wizard.employerId, wizard.id, [allocation.totalCents, sum], byWorker, payments, ruling, parent.nid,
+    );
     candidates.push({ parentNid: parent.nid, wizard, totalCents: allocation.totalCents, rows, byWorker, consumption });
   }
 

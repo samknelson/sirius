@@ -445,3 +445,23 @@ paid in S1** and **4 of the 27 are genuinely unpaid/unconsumed**:
   - `6632928` SoFi (2025-09 → `16962071` "Sept-25", 2025-10 → `16962024`
     "October25"): both paid.
   - `8865844` Los Alamitos (2026-06 → `17952979`, 2026-07 → `18161566`): both paid.
+
+## Operator ruling on the 14 identical-roster Event Center months (2026-12-09)
+
+- **Explicit pairings approved (`LOGIC_VERSION = 3`):** The operator ruled to
+  apply explicit pairings for these 14 months (`EXPLICIT_CONSUMPTION_RULINGS` in
+  `scripts/s1-migration/lib/withholding-allocations.ts`) rather than relaxing
+  `allocation_consumption_ambiguous` in `scripts/s1-migration/sync-config.ts`:
+  - Each of the 13 paid months maps `(employerNid, YYYY-MM)` to its proven S1
+    payment NID (`ledger_payments.details->>'s1Nid'`), still verified fail-closed
+    against employer ownership, exact worker-credit vector parity, and
+    non-consumption by another upload.
+  - DreamWorks `17299102/2026-10` (parent `18915241`) excludes the two proven
+    earlier-month identical payments (`18867144` Aug, `18867360` Sep) so it
+    imports as unconsumed/selectable today while still matching automatically if
+    a new October payment is recorded in S1.
+- **`sync-config.ts` aligned:** `withholding-allocations` `logicVersion` is
+  updated to `3` to match `load-withholding-allocations.ts`; `allowRejects`
+  remains unset on both profiles so any future `allocation_consumption_ambiguous`
+  month continues to fail closed.
+

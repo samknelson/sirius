@@ -34,7 +34,7 @@ import { buildLoaderResult, emitLoaderResult, formatLoaderAbortMessage, loaderEx
 import { syncWithholdingAllocations, WITHHOLDING_LOADER as LOADER, WITHHOLDING_REJECTS } from "./lib/withholding-allocations";
 
 // Fleet preflight reads this literal without importing executable loaders.
-const LOGIC_VERSION = 2;
+const LOGIC_VERSION = 3;
 let phase = "CLI arguments";
 
 async function main() {

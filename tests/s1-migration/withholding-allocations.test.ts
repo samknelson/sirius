@@ -25,7 +25,11 @@ import {
   s1EmployerWizards, migratedUploadWizardId, type MigratedUploadSource,
 } from "../../server/plugins/system/oneoff/plugins/s1-migration/employer-wizards";
 import { ensureIdMap } from "../../scripts/s1-migration/lib/idmap";
-import { syncWithholdingAllocations } from "../../scripts/s1-migration/lib/withholding-allocations";
+import {
+  classifyConsumption,
+  EXPLICIT_CONSUMPTION_RULINGS,
+  syncWithholdingAllocations,
+} from "../../scripts/s1-migration/lib/withholding-allocations";
 import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-er-report-to-ee-allocation";
 import { getChargePlugin } from "../../server/plugins/ledger/charge/registry";
 import { TriggerType } from "../../server/plugins/ledger/charge/types";
@@ -66,10 +70,10 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequenti
   let employerId: string, worker1: string, worker2: string, paymentType: string, employerEa: string, s1Account: string;
   let paymentSeq = 0;
   /** A migrated, S1-allocated payment with its migrated worker credits on S1's account. */
-  async function migratedPayment(amount: string, credits: Array<[string, string]>) {
+  async function migratedPayment(amount: string, credits: Array<[string, string]>, s1Nid?: number) {
     const [p] = await db.insert(schema.ledgerPayments).values({ status: "cleared", allocated: true, amount,
       paymentType, ledgerEaId: employerEa,
-      details: { source: "s1-migration", s1Nid: 60000 + ++paymentSeq, s1LedgerAllocated: "Yes" } }).returning();
+      details: { source: "s1-migration", s1Nid: s1Nid ?? 60000 + ++paymentSeq, s1LedgerAllocated: "Yes" } }).returning();
     for (const [workerId, credit] of credits) {
       const ea = await storage.ledger.ea.getOrCreate("worker", workerId, s1Account);
       await db.insert(schema.ledger).values({ chargePlugin: "s1-import", chargePluginKey: `ar-${p.id}-${workerId}`,
@@ -295,5 +299,103 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequenti
     const unconsumedRows = await allocations(migratedUploadWizardId(FEED_UNCONSUMED));
     expect(unconsumedRows).toHaveLength(1);
     expect(unconsumedRows[0].consumed_by_payment_id).toBeNull();
+  });
+
+  it("applies explicit operator-ruled pairings for identical-roster months and fails closed on drift", async () => {
+    // Pure unit checks for EXPLICIT_CONSUMPTION_RULINGS integrity and fail-closed behavior.
+    const entries = Object.entries(EXPLICIT_CONSUMPTION_RULINGS);
+    expect(entries).toHaveLength(14);
+    const paidNids = entries
+      .filter(([, r]) => r.kind === "payment")
+      .map(([, r]) => (r as { kind: "payment"; paymentS1Nid: number }).paymentS1Nid);
+    expect(paidNids).toHaveLength(13);
+    expect(new Set(paidNids).size).toBe(13);
+
+    const desired = new Map([[worker1, 5000]]);
+    const mkPay = (paymentId: string, s1Nid: number, cents: number) => ({
+      paymentId, s1Nid, employerId, amountCents: cents,
+      workers: new Map([[worker1, cents]]), unresolvedWorkerEntries: 0, consumingWizards: new Set<string>(),
+    });
+    // Two identical payments: explicit ruling picks the named payment NID.
+    expect(classifyConsumption(
+      employerId, "wiz-1", [5000], desired,
+      [mkPay("p-1", 18464535, 5000), mkPay("p-2", 18867859, 5000)],
+      EXPLICIT_CONSUMPTION_RULINGS["17302790/2026-07"],
+    )).toEqual({ kind: "exact", paymentId: "p-1" });
+    // Fail closed if the named payment's worker vector no longer matches.
+    expect(classifyConsumption(
+      employerId, "wiz-1", [5000], desired,
+      [mkPay("p-1", 18464535, 2500), mkPay("p-2", 18867859, 5000)],
+      EXPLICIT_CONSUMPTION_RULINGS["17302790/2026-07"],
+    )).toEqual({ kind: "ambiguous", exact: 1, partial: 0 });
+    // Excluded-payments ruling (DreamWorks 2026-10, parent 18915241) ignores Aug/Sep payments
+    // so the unpaid month imports as unconsumed, but matches if a new payment arrives later.
+    const dwRuling = EXPLICIT_CONSUMPTION_RULINGS["17299102/2026-10"];
+    expect(classifyConsumption(
+      employerId, "wiz-oct", [5000], desired,
+      [mkPay("p-aug", 18867144, 5000), mkPay("p-sep", 18867360, 5000)],
+      dwRuling, 18915241,
+    )).toEqual({ kind: "none" });
+    expect(classifyConsumption(
+      employerId, "wiz-oct", [5000], desired,
+      [mkPay("p-aug", 18867144, 5000), mkPay("p-sep", 18867360, 5000), mkPay("p-oct", 19200001, 5000)],
+      dwRuling, 18915241,
+    )).toEqual({ kind: "exact", paymentId: "p-oct" });
+    // Wrong parentNid does not bypass ambiguity.
+    expect(classifyConsumption(
+      employerId, "wiz-oct", [5000], desired,
+      [mkPay("p-aug", 18867144, 5000), mkPay("p-sep", 18867360, 5000)],
+      dwRuling, 99999999,
+    )).toEqual({ kind: "ambiguous", exact: 2, partial: 0 });
+
+    // End-to-end DB check: two identical-roster months for DreamWorks (2026-08 paid by 18867144,
+    // 2026-10 parent 18915241 unpaid despite identical Sep payment 18867360).
+    const DW_EMP_NID = 17299102, FEED_AUG = 8401, FEED_OCT = 8402, PARENT_AUG = 9401, PARENT_OCT = 18915241;
+    const [ecInd] = (await db.execute(sql`SELECT id FROM options_industries WHERE lower(btrim(name)) = 'event center' LIMIT 1`)).rows as any[];
+    const [dwEmp] = await db.insert(schema.employers).values({ name: "Synthetic DW", industryId: ecInd.id }).returning();
+    const dwEmpEa = (await storage.ledger.ea.getOrCreate("employer", dwEmp.id, s1Account)).id;
+    await db.execute(sql`INSERT INTO s1_staging.id_map (entity, s1_id, s2_id, loader)
+      VALUES ('employer', ${DW_EMP_NID}, ${dwEmp.id}, 'fixture')`);
+    for (const [feedNid, month] of [[FEED_AUG, 8], [FEED_OCT, 10]] as const) {
+      await stage("sirius_feed", feedNid, { field_sirius_type: v("sirius_smf_feed_ehrs"), field_sirius_feed_status: v("complete") });
+      await s1EmployerWizards.reconcile({
+        s1Import: { kind: "s1-employer-upload", version: 2, feedNid, parentNid: 9400, employerNid: DW_EMP_NID,
+          sourceType: "sirius_smf_feed_ehrs", sourceStatus: "complete", createdEpoch: 1700000000, changedEpoch: null,
+          postComplete: true, reviewComplete: null },
+        year: 2026, month, wizardType: "bao_monthly_hours", siblingFeedNids: [],
+      }, 2, false);
+    }
+    const mkDwPay = async (s1Nid: number) => {
+      const [p] = await db.insert(schema.ledgerPayments).values({ status: "cleared", allocated: true, amount: "50.00",
+        paymentType, ledgerEaId: dwEmpEa,
+        details: { source: "s1-migration", s1Nid, s1LedgerAllocated: "Yes" } }).returning();
+      const ea = await storage.ledger.ea.getOrCreate("worker", worker1, s1Account);
+      await db.insert(schema.ledger).values({ chargePlugin: "s1-import", chargePluginKey: `ar-${p.id}-${worker1}`,
+        amount: "-50.00", eaId: ea.id, referenceType: "payment", referenceId: p.id, statementYmd: "2026-08-01" });
+      return p.id;
+    };
+    const payAug = await mkDwPay(18867144);
+    await mkDwPay(18867360); // Sep payment, identical roster
+    await stage("sirius_log", PARENT_AUG, {
+      field_sirius_category: v("smf:ehrs"), field_sirius_notes: v(`${DW_EMP_NID}/2026/8`),
+      field_sirius_log_handler: [{ target_id: DW_EMP_NID }, { target_id: FEED_AUG }],
+      field_sirius_json: v(JSON.stringify({ allocate: { total: "50.00", workers: { [W1]: "50.00" } } })),
+    });
+    await stage("sirius_log", PARENT_OCT, {
+      field_sirius_category: v("smf:ehrs"), field_sirius_notes: v(`${DW_EMP_NID}/2026/10`),
+      field_sirius_log_handler: [{ target_id: DW_EMP_NID }, { target_id: FEED_OCT }],
+      field_sirius_json: v(JSON.stringify({ allocate: { total: "50.00", workers: { [W1]: "50.00" } } })),
+    });
+
+    const run = await syncWithholdingAllocations({ dryRun: false });
+    expect(run.rejects.counts).toEqual({});
+    expect(run.verifyFailures).toBe(0);
+    expect(run.detail.counts).toMatchObject({ explicitRulingsApplied: 2 });
+    const augRows = await allocations(migratedUploadWizardId(FEED_AUG));
+    expect(augRows).toHaveLength(1);
+    expect(augRows[0].consumed_by_payment_id).toBe(payAug);
+    const octRows = await allocations(migratedUploadWizardId(FEED_OCT));
+    expect(octRows).toHaveLength(1);
+    expect(octRows[0].consumed_by_payment_id).toBeNull();
   });
 });

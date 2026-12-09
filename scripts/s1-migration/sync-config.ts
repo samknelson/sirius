@@ -305,7 +305,7 @@ export const FLEET: FleetStep[] = [
     id: "withholding-allocations",
     script: "load-withholding-allocations.ts",
     loader: "s1-withholding-allocations",
-    logicVersion: 1,
+    logicVersion: 3,
     supportsForceReconcile: true,
     supportsAllowFindings: false,
     supportsAllowRejects: true,
@@ -674,7 +674,10 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       },
       payments: { allowRejects: ["amount_missing", "account_unensured"] },
       ledger: {},
-      // No ruled reject classes yet: every withheld-amounts reject needs triage.
+      // No ruled reject allowances: the 14 identical-roster Event Center months
+      // are resolved by explicit operator-ruled pairings in lib/withholding-allocations.ts
+      // (2026-12-09), keeping allocation_consumption_ambiguous fail-closed for any
+      // future ambiguity.
       "withholding-allocations": {},
       hours: {},
       "log-notes": {},
