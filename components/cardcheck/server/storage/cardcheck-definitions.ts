@@ -3,6 +3,11 @@ import { getClient } from '../../../../server/storage/transaction-context';
 import { cardcheckDefinitions, type CardcheckDefinition, type InsertCardcheckDefinition } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  type StorageReadCacheConfig,
+} from "../../../../server/storage/middleware/read-cache";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -76,6 +81,30 @@ export function createCardcheckDefinitionStorage(): CardcheckDefinitionStorage {
 
   return storage;
 }
+
+export const cardcheckDefinitionReadCacheConfig: StorageReadCacheConfig<CardcheckDefinitionStorage> = {
+  module: "cardcheckDefinitions",
+  methods: {
+    getAllCardcheckDefinitions: cachedRead(),
+    getCardcheckDefinitionById: cachedRead(),
+    getCardcheckDefinitionBySiriusId: cachedRead(),
+
+    createCardcheckDefinition: invalidatingWrite([
+      { read: "getAllCardcheckDefinitions" },
+      { read: "getCardcheckDefinitionBySiriusId", key: args => args[0]?.siriusId },
+    ]),
+    updateCardcheckDefinition: invalidatingWrite([
+      { read: "getCardcheckDefinitionById", key: args => args[0] },
+      { read: "getAllCardcheckDefinitions" },
+      { read: "getCardcheckDefinitionBySiriusId" },
+    ]),
+    deleteCardcheckDefinition: invalidatingWrite([
+      { read: "getCardcheckDefinitionById", key: args => args[0] },
+      { read: "getAllCardcheckDefinitions" },
+      { read: "getCardcheckDefinitionBySiriusId" },
+    ]),
+  },
+};
 
 export const cardcheckDefinitionLoggingConfig: StorageLoggingConfig<CardcheckDefinitionStorage> = {
   module: 'cardcheck-definitions',

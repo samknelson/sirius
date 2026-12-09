@@ -13,6 +13,12 @@ import {
 import { eq, sql, asc } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../../server/storage/middleware/read-cache";
 import { getClient, runInTransaction } from "../../../../../server/storage/transaction-context";
 import { storage } from "../../../../../server/storage";
 import type { SnapshotNode } from "@shared/snapshots";
@@ -206,6 +212,54 @@ export function createEdlsCrewsStorage(): EdlsCrewsStorage {
     },
   };
 }
+
+function createManySheetIds(args: any[]): string[] | undefined {
+  const crews = args[0];
+  if (!Array.isArray(crews)) return undefined;
+  const ids: string[] = [];
+  for (const crew of crews) {
+    if (typeof crew?.sheetId !== "string" || !crew.sheetId) return undefined;
+    ids.push(crew.sheetId);
+  }
+  return Array.from(new Set(ids));
+}
+
+export const edlsCrewsReadCacheConfig: StorageReadCacheConfig<EdlsCrewsStorage> = {
+  module: "edlsCrews",
+  methods: {
+    get: cachedRead(),
+    getBySheetId: cachedRead(),
+    getCrewsTotalWorkerCount: cachedRead(),
+
+    // Multi-table joined/snapshot views also read users, options, or assignments.
+    getBySheetIdWithRelations: uncachedRead(),
+    exportBySheetId: uncachedRead(),
+
+    create: invalidatingWrite([
+      { read: "getBySheetId", key: args => args[0]?.sheetId },
+      { read: "getCrewsTotalWorkerCount", key: args => args[0]?.sheetId },
+    ]),
+    createMany: invalidatingWrite([
+      { read: "getBySheetId", key: createManySheetIds },
+      { read: "getCrewsTotalWorkerCount", key: createManySheetIds },
+    ]),
+    update: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getBySheetId" },
+      { read: "getCrewsTotalWorkerCount" },
+    ]),
+    delete: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getBySheetId" },
+      { read: "getCrewsTotalWorkerCount" },
+    ]),
+    deleteBySheetId: invalidatingWrite([
+      { read: "get" },
+      { read: "getBySheetId", key: args => args[0] },
+      { read: "getCrewsTotalWorkerCount", key: args => args[0] },
+    ]),
+  },
+};
 
 export const edlsCrewsLoggingConfig = defineLoggingConfig<EdlsCrewsStorage>({
   module: 'edls-crews',

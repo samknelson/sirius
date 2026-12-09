@@ -3,6 +3,12 @@ import { getClient } from '../../../../server/storage/transaction-context';
 import { workerStewardAssignments, employers, bargainingUnits, workers, contacts, type WorkerStewardAssignment, type InsertWorkerStewardAssignment } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../server/storage/middleware/read-cache";
 import { eventBus } from "../../../../server/services/event-bus";
 import { STEWARD_ASSIGNMENT_SAVED } from "../events";
 
@@ -475,6 +481,38 @@ async function getAssignmentDetails(assignmentId: string) {
   
   return assignment || null;
 }
+
+export const workerStewardAssignmentReadCacheConfig: StorageReadCacheConfig<WorkerStewardAssignmentStorage> = {
+  module: "workerStewardAssignments",
+  methods: {
+    getAssignmentsByEmployerId: cachedRead(),
+    getAssignmentById: cachedRead(),
+    findExistingAssignment: cachedRead(),
+    isWorkerSteward: cachedRead(),
+
+    // Multi-table joined views also read employers, bargaining units, workers, and contacts.
+    getAssignmentsByWorkerId: uncachedRead(),
+    getAllAssignments: uncachedRead(),
+
+    createAssignment: invalidatingWrite([
+      { read: "getAssignmentsByEmployerId", key: args => args[0]?.employerId },
+      { read: "isWorkerSteward", key: args => args[0]?.workerId },
+      { read: "findExistingAssignment" },
+    ]),
+    updateAssignment: invalidatingWrite([
+      { read: "getAssignmentById", key: args => args[0] },
+      { read: "getAssignmentsByEmployerId" },
+      { read: "isWorkerSteward" },
+      { read: "findExistingAssignment" },
+    ]),
+    deleteAssignment: invalidatingWrite([
+      { read: "getAssignmentById", key: args => args[0] },
+      { read: "getAssignmentsByEmployerId" },
+      { read: "isWorkerSteward" },
+      { read: "findExistingAssignment" },
+    ]),
+  },
+};
 
 export const workerStewardAssignmentLoggingConfig: StorageLoggingConfig<WorkerStewardAssignmentStorage> = {
   module: 'worker-steward-assignments',

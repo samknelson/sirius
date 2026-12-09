@@ -1,7 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { insertWorkerDispatchDncSchema } from "@shared/schema";
-import { createWorkerDispatchDncStorage, workerDispatchDncLoggingConfig } from "../../storage/dispatch/worker-dnc";
-import { withStorageLogging } from "../../../../../server/storage/middleware/logging";
 import { storage as mainStorage } from "../../../../../server/storage";
 import { z } from "zod";
 import { requireComponent } from "../../../../../server/modules/components";
@@ -13,10 +11,7 @@ type RequireAccess = (
 ) => (req: Request, res: Response, next: () => void) => void;
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 
-const storage = withStorageLogging(
-  createWorkerDispatchDncStorage(),
-  workerDispatchDncLoggingConfig
-);
+const getDncStorage = () => mainStorage.workerDispatchDnc;
 
 async function enrichWithEmployer(entries: any[]) {
   if (entries.length === 0) return entries;
@@ -41,7 +36,7 @@ export function registerWorkerDispatchDncRoutes(
 
   app.get("/api/worker-dispatch-dnc/worker/:workerId", requireAuth, dispatchComponent, requireAccess('worker.view', req => req.params.workerId), async (req: Request, res: Response) => {
     try {
-      const entries = await storage.getByWorker(req.params.workerId);
+      const entries = await getDncStorage().getByWorker(req.params.workerId);
       const enriched = await enrichWithEmployer(entries);
       res.json(enriched);
     } catch (error) {
@@ -52,7 +47,7 @@ export function registerWorkerDispatchDncRoutes(
 
   app.get("/api/worker-dispatch-dnc/employer/:employerId", requireAuth, dispatchComponent, requireAccess('staff'), async (req: Request, res: Response) => {
     try {
-      const entries = await storage.getByEmployer(req.params.employerId);
+      const entries = await getDncStorage().getByEmployer(req.params.employerId);
       const enriched = await enrichWithEmployer(entries);
       res.json(enriched);
     } catch (error) {
@@ -64,7 +59,7 @@ export function registerWorkerDispatchDncRoutes(
   // Get single DNC entry by ID - load first for 404, then check access
   app.get("/api/worker-dispatch-dnc/:id", requireAuth, dispatchComponent, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const entry = await storage.get(req.params.id);
+      const entry = await getDncStorage().get(req.params.id);
       if (!entry) {
         return res.status(404).json({ error: "DNC entry not found" });
       }
@@ -105,7 +100,7 @@ export function registerWorkerDispatchDncRoutes(
   }), async (req: Request, res: Response) => {
     try {
       const validated = (req as any).validatedBody;
-      const entry = await storage.create(validated);
+      const entry = await getDncStorage().create(validated);
       const [enriched] = await enrichWithEmployer([entry]);
       res.status(201).json(enriched);
     } catch (error) {
@@ -117,7 +112,7 @@ export function registerWorkerDispatchDncRoutes(
   // Update DNC entry - load existing, merge with request body, check policy against merged data
   app.put("/api/worker-dispatch-dnc/:id", requireAuth, dispatchComponent, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const entry = await storage.get(req.params.id);
+      const entry = await getDncStorage().get(req.params.id);
       if (!entry) {
         return res.status(404).json({ error: "DNC entry not found" });
       }
@@ -141,7 +136,7 @@ export function registerWorkerDispatchDncRoutes(
   }), async (req: Request, res: Response) => {
     try {
       const validated = (req as any).validatedBody;
-      const entry = await storage.update(req.params.id, validated);
+      const entry = await getDncStorage().update(req.params.id, validated);
       if (!entry) {
         return res.status(404).json({ error: "DNC entry not found" });
       }
@@ -156,7 +151,7 @@ export function registerWorkerDispatchDncRoutes(
   // Delete DNC entry - load first for 404 and access check
   app.delete("/api/worker-dispatch-dnc/:id", requireAuth, dispatchComponent, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const entry = await storage.get(req.params.id);
+      const entry = await getDncStorage().get(req.params.id);
       if (!entry) {
         return res.status(404).json({ error: "DNC entry not found" });
       }
@@ -171,7 +166,7 @@ export function registerWorkerDispatchDncRoutes(
     getEntityData: req => (req as any).dncEntry
   }), async (req: Request, res: Response) => {
     try {
-      const deleted = await storage.delete(req.params.id);
+      const deleted = await getDncStorage().delete(req.params.id);
       if (!deleted) {
         return res.status(404).json({ error: "DNC entry not found" });
       }

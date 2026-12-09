@@ -3,6 +3,12 @@ import { getClient } from '../../../../../server/storage/transaction-context';
 import { bulkMessages, type BulkMessage, type InsertBulkMessage } from "../../../shared/schema/bulk/schema";
 import { eq, and, ilike, sql, type SQL } from "drizzle-orm";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../../server/storage/middleware/read-cache";
 
 export const validate = createNoopValidator<InsertBulkMessage, BulkMessage>();
 
@@ -99,6 +105,28 @@ export function createBulkMessageStorage(): BulkMessageStorage {
 
   return storage;
 }
+
+export const bulkMessageReadCacheConfig: StorageReadCacheConfig<BulkMessageStorage> = {
+  module: "bulkMessages",
+  methods: {
+    getById: cachedRead(),
+
+    // Filtered list and row-locked read pass through without caching or invalidating.
+    getAll: uncachedRead(),
+    getByIdForUpdate: uncachedRead(),
+
+    create: invalidatingWrite(),
+    markDeliveryStarted: invalidatingWrite([
+      { read: "getById", key: args => args[0] },
+    ]),
+    update: invalidatingWrite([
+      { read: "getById", key: args => args[0] },
+    ]),
+    delete: invalidatingWrite([
+      { read: "getById", key: args => args[0] },
+    ]),
+  },
+};
 
 export const bulkMessageLoggingConfig = defineLoggingConfig<BulkMessageStorage>({
   module: 'bulkMessages',

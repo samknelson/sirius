@@ -5,6 +5,12 @@ import type { CardcheckStatusChangePayload } from "../../shared/cardcheck-notifi
 import { cardchecks, cardcheckDefinitions, workers, contacts, bargainingUnits, employers, esigs, workerHours, optionsEmploymentStatus, type Cardcheck, type InsertCardcheck, type Esig, type InsertEsig, type File } from "@shared/schema";
 import { eq, ne, and, gte, lte, sql, isNull, isNotNull, inArray, count } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../server/storage/middleware/read-cache";
 import { 
   type ValidationError,
   createAsyncStorageValidator
@@ -723,6 +729,80 @@ async function getDefinitionName(definitionId: string): Promise<string> {
     .where(eq(cardcheckDefinitions.id, definitionId));
   return definition ? `[${definition.siriusId}] ${definition.name}` : 'Unknown Definition';
 }
+
+function canonicalStringSet(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  return Array.from(new Set(values.map(String))).sort();
+}
+
+export const cardcheckReadCacheConfig: StorageReadCacheConfig<CardcheckStorage> = {
+  module: "cardchecks",
+  methods: {
+    getAllCardchecks: cachedRead(),
+    getSignedCardchecks: cachedRead(),
+    getAllSignedWorkerIds: cachedRead(),
+    getCardcheckById: cachedRead(),
+    getCardcheckByEsigId: cachedRead(),
+    getCardchecksByWorkerId: cachedRead(),
+    getCardchecksByDefinitionId: cachedRead(),
+    getCardchecksWithExternalIdMissingEsig: cachedRead(args =>
+      JSON.stringify([args[0] ?? null]),
+    ),
+    getSignedWorkerIds: cachedRead(args =>
+      JSON.stringify([
+        canonicalStringSet(args[0]),
+        Array.isArray(args[1]) && args[1].length > 0 ? canonicalStringSet(args[1]) : null,
+      ]),
+    ),
+
+    // Multi-table reporting reads also touch workers, contacts, definitions, esigs, and worker_hours.
+    getCardcheckStatusSummary: uncachedRead(),
+    getCardcheckReport: uncachedRead(),
+
+    createCardcheck: invalidatingWrite([
+      { read: "getAllCardchecks" },
+      { read: "getSignedCardchecks" },
+      { read: "getAllSignedWorkerIds" },
+      { read: "getCardchecksByWorkerId", key: args => args[0]?.workerId },
+      { read: "getCardchecksByDefinitionId", key: args => args[0]?.cardcheckDefinitionId },
+      { read: "getCardchecksWithExternalIdMissingEsig" },
+      { read: "getSignedWorkerIds" },
+    ]),
+    updateCardcheck: invalidatingWrite([
+      { read: "getCardcheckById", key: args => args[0] },
+      { read: "getCardcheckByEsigId" },
+      { read: "getAllCardchecks" },
+      { read: "getSignedCardchecks" },
+      { read: "getAllSignedWorkerIds" },
+      { read: "getCardchecksByWorkerId" },
+      { read: "getCardchecksByDefinitionId" },
+      { read: "getCardchecksWithExternalIdMissingEsig" },
+      { read: "getSignedWorkerIds" },
+    ]),
+    deleteCardcheck: invalidatingWrite([
+      { read: "getCardcheckById", key: args => args[0] },
+      { read: "getCardcheckByEsigId" },
+      { read: "getAllCardchecks" },
+      { read: "getSignedCardchecks" },
+      { read: "getAllSignedWorkerIds" },
+      { read: "getCardchecksByWorkerId" },
+      { read: "getCardchecksByDefinitionId" },
+      { read: "getCardchecksWithExternalIdMissingEsig" },
+      { read: "getSignedWorkerIds" },
+    ]),
+    signCardcheck: invalidatingWrite([
+      { read: "getCardcheckById", key: args => args[0]?.cardcheckId },
+      { read: "getCardcheckByEsigId" },
+      { read: "getAllCardchecks" },
+      { read: "getSignedCardchecks" },
+      { read: "getAllSignedWorkerIds" },
+      { read: "getCardchecksByWorkerId" },
+      { read: "getCardchecksByDefinitionId" },
+      { read: "getCardchecksWithExternalIdMissingEsig" },
+      { read: "getSignedWorkerIds" },
+    ]),
+  },
+};
 
 export const cardcheckLoggingConfig: StorageLoggingConfig<CardcheckStorage> = {
   module: 'cardchecks',

@@ -1,6 +1,15 @@
 import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createCardcheckStorage, cardcheckLoggingConfig } from "./storage/cardchecks";
-import { createCardcheckDefinitionStorage, cardcheckDefinitionLoggingConfig } from "./storage/cardcheck-definitions";
+import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
+import {
+  createCardcheckStorage,
+  cardcheckLoggingConfig,
+  cardcheckReadCacheConfig,
+} from "./storage/cardchecks";
+import {
+  createCardcheckDefinitionStorage,
+  cardcheckDefinitionLoggingConfig,
+  cardcheckDefinitionReadCacheConfig,
+} from "./storage/cardcheck-definitions";
 import { createCardcheckTokenStorage } from "./storage/token-entities";
 
 export function createStorage() {
@@ -12,7 +21,13 @@ export function createStorage() {
       },
     },
     cardcheckTokens: createCardcheckTokenStorage(),
-    cardchecks: withStorageLogging(createCardcheckStorage(), cardcheckLoggingConfig),
-    cardcheckDefinitions: withStorageLogging(createCardcheckDefinitionStorage(), cardcheckDefinitionLoggingConfig),
+    cardchecks: withStorageLogging(
+      withStorageReadCache(createCardcheckStorage(), cardcheckReadCacheConfig),
+      cardcheckLoggingConfig,
+    ),
+    cardcheckDefinitions: withStorageLogging(
+      withStorageReadCache(createCardcheckDefinitionStorage(), cardcheckDefinitionReadCacheConfig),
+      cardcheckDefinitionLoggingConfig,
+    ),
   };
 }

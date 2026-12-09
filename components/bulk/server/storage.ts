@@ -1,5 +1,10 @@
 import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createBulkMessageStorage, bulkMessageLoggingConfig } from "./storage/bulk/messages";
+import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
+import {
+  createBulkMessageStorage,
+  bulkMessageLoggingConfig,
+  bulkMessageReadCacheConfig,
+} from "./storage/bulk/messages";
 import { createBulkMessagesEmailStorage, bulkMessagesEmailLoggingConfig } from "./storage/bulk/messages/email";
 import { createBulkMessagesSmsStorage, bulkMessagesSmsLoggingConfig } from "./storage/bulk/messages/sms";
 import { createBulkMessagesPostalStorage, bulkMessagesPostalLoggingConfig } from "./storage/bulk/messages/postal";
@@ -8,7 +13,10 @@ import { createBulkParticipantStorage, bulkParticipantLoggingConfig } from "./st
 
 export function createStorage() {
   return {
-    bulkMessages: withStorageLogging(createBulkMessageStorage(), bulkMessageLoggingConfig),
+    bulkMessages: withStorageLogging(
+      withStorageReadCache(createBulkMessageStorage(), bulkMessageReadCacheConfig),
+      bulkMessageLoggingConfig,
+    ),
     bulkMessagesEmail: withStorageLogging(createBulkMessagesEmailStorage(), bulkMessagesEmailLoggingConfig),
     bulkMessagesSms: withStorageLogging(createBulkMessagesSmsStorage(), bulkMessagesSmsLoggingConfig),
     bulkMessagesPostal: withStorageLogging(createBulkMessagesPostalStorage(), bulkMessagesPostalLoggingConfig),

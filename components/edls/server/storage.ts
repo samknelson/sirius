@@ -5,9 +5,17 @@ import {
   edlsSheetsLoggingConfig,
   edlsSheetsReadCacheConfig,
 } from "./storage/edls/sheets";
-import { createEdlsCrewsStorage, edlsCrewsLoggingConfig } from "./storage/edls/crews";
+import {
+  createEdlsCrewsStorage,
+  edlsCrewsLoggingConfig,
+  edlsCrewsReadCacheConfig,
+} from "./storage/edls/crews";
 import { createEdlsAssignmentsStorage, edlsAssignmentsLoggingConfig } from "./storage/edls/assignments";
-import { createWorkerEdlsStorage, workerEdlsLoggingConfig } from "./storage/edls/workers";
+import {
+  createWorkerEdlsStorage,
+  workerEdlsLoggingConfig,
+  workerEdlsReadCacheConfig,
+} from "./storage/edls/workers";
 import { createEdlsWorkerDirectoryStorage } from "./storage/edls/worker-directory";
 
 export function createStorage() {
@@ -16,9 +24,15 @@ export function createStorage() {
       withStorageReadCache(createEdlsSheetsStorage(), edlsSheetsReadCacheConfig),
       edlsSheetsLoggingConfig,
     ),
-    edlsCrews: withStorageLogging(createEdlsCrewsStorage(), edlsCrewsLoggingConfig),
+    edlsCrews: withStorageLogging(
+      withStorageReadCache(createEdlsCrewsStorage(), edlsCrewsReadCacheConfig),
+      edlsCrewsLoggingConfig,
+    ),
     edlsAssignments: withStorageLogging(createEdlsAssignmentsStorage(), edlsAssignmentsLoggingConfig),
-    workerEdls: withStorageLogging(createWorkerEdlsStorage(), workerEdlsLoggingConfig),
+    workerEdls: withStorageLogging(
+      withStorageReadCache(createWorkerEdlsStorage(), workerEdlsReadCacheConfig),
+      workerEdlsLoggingConfig,
+    ),
     edlsWorkerDirectory: createEdlsWorkerDirectoryStorage(),
   };
 }

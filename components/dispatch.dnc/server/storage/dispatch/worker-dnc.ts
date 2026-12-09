@@ -8,6 +8,11 @@ import {
 } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  type StorageReadCacheConfig,
+} from "../../../../../server/storage/middleware/read-cache";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_DNC_SAVED } from "../../events";
 
@@ -52,6 +57,38 @@ async function getEmployerName(employerId: string): Promise<string> {
     .where(eq(employers.id, employerId));
   return employer?.name || 'Unknown Employer';
 }
+
+export const workerDispatchDncReadCacheConfig: StorageReadCacheConfig<WorkerDispatchDncStorage> = {
+  module: "workerDispatchDnc",
+  methods: {
+    getAll: cachedRead(),
+    get: cachedRead(),
+    getByWorker: cachedRead(),
+    getByEmployer: cachedRead(),
+    getByWorkerAndEmployer: cachedRead(),
+
+    create: invalidatingWrite([
+      { read: "getAll" },
+      { read: "getByWorker", key: args => args[0]?.workerId },
+      { read: "getByEmployer", key: args => args[0]?.employerId },
+      { read: "getByWorkerAndEmployer" },
+    ]),
+    update: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getAll" },
+      { read: "getByWorker" },
+      { read: "getByEmployer" },
+      { read: "getByWorkerAndEmployer" },
+    ]),
+    delete: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getAll" },
+      { read: "getByWorker" },
+      { read: "getByEmployer" },
+      { read: "getByWorkerAndEmployer" },
+    ]),
+  },
+};
 
 export const workerDispatchDncLoggingConfig = defineLoggingConfig<WorkerDispatchDncStorage>({
   module: 'worker-dispatch-dnc',

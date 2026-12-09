@@ -15,6 +15,12 @@ import {
 } from '@shared/schema';
 import { eq, and, asc, desc, isNull, lte, gte, or, ne, inArray, arrayOverlaps, sql, type SQL } from 'drizzle-orm';
 import { defineLoggingConfig } from '../../../../../server/storage/middleware/logging';
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from '../../../../../server/storage/middleware/read-cache';
 import { getTodayDateOnly } from '@shared/utils';
 import { eventBus } from '../../../../../server/services/event-bus';
 import { toYmd, getTodayYmd, addDaysYmd } from '@shared/utils/date';
@@ -516,6 +522,42 @@ export async function describeElection(
   const name = await storage.workers.getWorkerDisplayName(workerId);
   return `${name}${startPart}`;
 }
+
+export const workerTrustElectionsReadCacheConfig: StorageReadCacheConfig<WorkerTrustElectionsStorage> = {
+  module: "workerTrustElections",
+  methods: {
+    getById: cachedRead(),
+    listByWorker: cachedRead(),
+    getActiveByWorker: cachedRead(),
+    getActiveByWorkerAsOf: cachedRead(),
+    getActiveByWorkersAsOf: cachedRead(args =>
+      JSON.stringify([
+        Array.isArray(args[0]) ? Array.from(new Set(args[0].map(String))).sort() : [],
+        args[1] ?? null,
+      ]),
+    ),
+
+    // Flexible search and hydrated/cross-table reads pass through without caching or invalidating.
+    search: uncachedRead(),
+    hasActiveMedicalOrDentalElection: uncachedRead(),
+    checkDualCoverage: uncachedRead(),
+    searchViews: uncachedRead(),
+    getActiveViewsByWorkers: uncachedRead(),
+    getViewById: uncachedRead(),
+    getActiveViewByWorker: uncachedRead(),
+
+    // create may also end-date a prior active election for the same worker.
+    create: invalidatingWrite([
+      { read: "getById" },
+      { read: "listByWorker", key: args => args[0] },
+      { read: "getActiveByWorker", key: args => args[0] },
+      { read: "getActiveByWorkerAsOf" },
+      { read: "getActiveByWorkersAsOf" },
+    ]),
+    update: invalidatingWrite(),
+    delete: invalidatingWrite(),
+  },
+};
 
 export const workerTrustElectionsLoggingConfig = defineLoggingConfig<WorkerTrustElectionsStorage>({
   module: 'worker-trust-elections',

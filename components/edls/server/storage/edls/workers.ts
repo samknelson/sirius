@@ -7,6 +7,12 @@ import {
 import { eq, sql, and, inArray } from "drizzle-orm";
 import { currentMemberStatusesQuery } from "../../../../../server/storage/worker-msh";
 import { type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../../server/storage/middleware/read-cache";
 
 export interface WorkerEdlsStorage {
   getActiveWorkersWithCurrentMs(msIds: string[]): Promise<Array<{ workerId: string; msId: string }>>;
@@ -95,6 +101,24 @@ export function createWorkerEdlsStorage(): WorkerEdlsStorage {
     },
   };
 }
+
+export const workerEdlsReadCacheConfig: StorageReadCacheConfig<WorkerEdlsStorage> = {
+  module: "workerEdls",
+  methods: {
+    getByWorker: cachedRead(),
+
+    // Multi-table reads also touch worker_msh_denorm or edls_assignments.
+    getActiveWorkersWithCurrentMs: uncachedRead(),
+    hasEdlsPresence: uncachedRead(),
+
+    setActive: invalidatingWrite([
+      { read: "getByWorker", key: args => args[0] },
+    ]),
+    ensure: invalidatingWrite([
+      { read: "getByWorker", key: args => args[0] },
+    ]),
+  },
+};
 
 export const workerEdlsLoggingConfig: StorageLoggingConfig<WorkerEdlsStorage> = {
   module: 'worker-edls',

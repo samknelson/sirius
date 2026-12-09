@@ -1,6 +1,12 @@
 import { getClient, runInTransaction } from '../../../../server/storage/transaction-context';
 import { type StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
 import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../server/storage/middleware/read-cache";
+import {
   contracts,
   contractArticles,
   contractSections,
@@ -325,6 +331,67 @@ async function resolveContractIdFromArticle(
   const article = await storage.getArticle(articleId);
   return article?.contractId;
 }
+
+export const contractReadCacheConfig: StorageReadCacheConfig<ContractStorage> = {
+  module: "contracts",
+  methods: {
+    getById: cachedRead(),
+    getByName: cachedRead(),
+    getCounts: cachedRead(),
+    listLogHostIds: cachedRead(),
+    listArticles: cachedRead(),
+    getArticle: cachedRead(),
+    listSections: cachedRead(),
+    getSection: cachedRead(),
+
+    list: uncachedRead(),
+
+    createContract: invalidatingWrite([
+      { read: "getByName", key: args => args[0]?.name },
+    ]),
+    update: invalidatingWrite([
+      { read: "getById", key: args => args[0] },
+      { read: "getByName" },
+    ]),
+    delete: invalidatingWrite(),
+    deleteByName: invalidatingWrite(),
+
+    createArticle: invalidatingWrite([
+      { read: "listArticles", key: args => args[0]?.contractId },
+      { read: "getCounts", key: args => args[0]?.contractId },
+      { read: "listLogHostIds", key: args => args[0]?.contractId },
+    ]),
+    updateArticle: invalidatingWrite([
+      { read: "getArticle", key: args => args[0] },
+      { read: "listArticles" },
+    ]),
+    deleteArticle: invalidatingWrite(),
+    moveArticle: invalidatingWrite([
+      { read: "getArticle" },
+      { read: "listArticles" },
+    ]),
+
+    createSection: invalidatingWrite([
+      { read: "listSections", key: args => args[0]?.articleId },
+      { read: "getCounts" },
+      { read: "listLogHostIds" },
+    ]),
+    updateSection: invalidatingWrite([
+      { read: "getSection", key: args => args[0] },
+      { read: "listSections" },
+    ]),
+    deleteSection: invalidatingWrite([
+      { read: "getSection", key: args => args[0] },
+      { read: "listSections" },
+      { read: "getCounts" },
+      { read: "listLogHostIds" },
+    ]),
+    moveSection: invalidatingWrite([
+      { read: "getSection" },
+      { read: "listSections" },
+    ]),
+  },
+};
 
 export const contractLoggingConfig: StorageLoggingConfig<ContractStorage> = {
   module: 'contracts',

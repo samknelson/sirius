@@ -4,6 +4,12 @@ import { getClient, onAfterCommit } from '../../../../../server/storage/transact
 import { trustProviders, InsertTrustProvider, TrustProvider } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 import { withStorageLogging, type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  withStorageReadCache,
+  type StorageReadCacheConfig,
+} from "../../../../../server/storage/middleware/read-cache";
 import { eventBus } from "../../../../../server/services/event-bus";
 import { TRUST_PROVIDER_DELETE_AFTER } from "../../events";
 
@@ -140,6 +146,33 @@ function createTrustProviderStorageInternal(): TrustProviderStorage {
   };
 }
 
+export const trustProviderReadCacheConfig: StorageReadCacheConfig<TrustProviderStorage> = {
+  module: "trustProviders",
+  methods: {
+    getAllTrustProviders: cachedRead(),
+    getTrustProvider: cachedRead(),
+
+    createTrustProvider: invalidatingWrite([
+      { read: "getAllTrustProviders" },
+    ]),
+    updateTrustProvider: invalidatingWrite([
+      { read: "getTrustProvider", key: args => args[0] },
+      { read: "getAllTrustProviders" },
+    ]),
+    setLedgerAccountId: invalidatingWrite([
+      { read: "getTrustProvider", key: args => args[0] },
+      { read: "getAllTrustProviders" },
+    ]),
+    deleteTrustProvider: invalidatingWrite([
+      { read: "getTrustProvider", key: args => args[0] },
+      { read: "getAllTrustProviders" },
+    ]),
+  },
+};
+
 export function createTrustProviderStorage(): TrustProviderStorage {
-  return withStorageLogging(createTrustProviderStorageInternal(), loggingConfig);
+  return withStorageLogging(
+    withStorageReadCache(createTrustProviderStorageInternal(), trustProviderReadCacheConfig),
+    loggingConfig,
+  );
 }

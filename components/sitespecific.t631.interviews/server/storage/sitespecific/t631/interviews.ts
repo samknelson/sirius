@@ -8,6 +8,12 @@ import {
   type InsertSitespecificT631JobInterview,
 } from "../../../../shared/schema/sitespecific/t631/interviews-schema";
 import { defineLoggingConfig } from "../../../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../../../server/storage/middleware/read-cache";
 import { eventBus } from "../../../../../../server/services/event-bus";
 import { T631_INTERVIEW_SAVED } from "../../../events";
 import { storageLogger } from "../../../../../../server/logger";
@@ -169,6 +175,34 @@ function describeInterview(row?: {
   if (!row) return "interview";
   return `interview for job ${row.jobId ?? "?"} (status: ${row.status ?? "?"})`;
 }
+
+export const t631InterviewsReadCacheConfig: StorageReadCacheConfig<T631InterviewsStorage> = {
+  module: "t631Interviews",
+  methods: {
+    tableExists: cachedRead(),
+    get: cachedRead(),
+    getByWorker: cachedRead(),
+    getByJob: cachedRead(),
+
+    // Row-locked read must always execute against the database.
+    getForUpdate: uncachedRead(),
+
+    create: invalidatingWrite([
+      { read: "getByWorker", key: args => args[0]?.workerId },
+      { read: "getByJob", key: args => args[0]?.jobId },
+    ]),
+    update: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getByWorker" },
+      { read: "getByJob" },
+    ]),
+    delete: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getByWorker" },
+      { read: "getByJob" },
+    ]),
+  },
+};
 
 /**
  * All mutating methods attribute the log entry to the interview's WORKER
