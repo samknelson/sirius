@@ -465,3 +465,98 @@ paid in S1** and **4 of the 27 are genuinely unpaid/unconsumed**:
   remains unset on both profiles so any future `allocation_consumption_ambiguous`
   month continues to fail closed.
 
+## Target-database rehearsal (logic v3), 2026-12-09
+
+Target: S2 production (`neondb`, `America/Los_Angeles` runtime and DB session timezone).
+Logic version 3 includes both the logic v2 changes (Event Center scoping and safe consumption-matcher fixes) and the 14 explicit identical-roster Event Center rulings.
+
+### 1. Dry run (`--dry-run`, 2026-12-09 11:44–11:46)
+
+- Command: `npx tsx scripts/s1-migration/load-withholding-allocations.ts --dry-run`
+- `loader`: `s1-withholding-allocations`, `logicVersion`: `3`, `dryRun`: `true`, `forceReconcile`: `false`
+- `rejectGate`: `pass` (`counts: {}`, `allowed: []`, `disallowed: []`)
+- `verify`: `pass` (`failures: 0`), `findings: []`, `blockingFindings: []`
+
+| Measure | Dry-run count |
+|---|---:|
+| Summary: created / updated / unchanged / deleted | 27 / 0 / 33 / 29 |
+| Summary: deactivated / reportOnly / rejected | 0 / 0 / 0 |
+| Parents with allocation data (`parentsWithAllocate`) | 1,806 |
+| Non-Event-Center skipped (`nonEventCenterSkipped`) | 1,552 |
+| Zero/missing totals (`zeroTotal`, of which `allocationPossiblyWiped`: 59) | 194 |
+| Months planned / written (`monthsPlanned` / `monthsWritten`) | 60 / 40 |
+| Months consumed kept (`monthsConsumedKept`, `consumedKeptDiffers`: 0) | 20 |
+| Months handed off (`monthsHandedOff`) | 0 |
+| Consumed inferred (`consumedInferred`, incl. `explicitRulingsApplied`: 14) | 22 |
+| Unconsumed (`unconsumed`) | 18 |
+| Months emptied (`monthsEmptied`, `staleRowsKept`: 0) | 29 |
+| Worker rows: created / updated / unchanged / deleted | 827 / 0 / 701 / 1,424 |
+| `eaMissingInDryRun` / `workersMerged` / `totalMismatch` | 0 / 0 / 0 |
+| `orphanedParents` / `mergeLogInvalid` | 0 / 0 |
+| `ledgerEntriesCreated` | 0 |
+| `runTotal` | 77,342.24 |
+| `verification` | `plan-only` |
+
+Reconciliation: `1,552 + 194 + 60 = 1,806` parents; `20 consumedKept + 40 written = 60` Event Center months (`20 + 22 = 42` consumed, `18` unconsumed); `29` unconsumed Hospitality months (`1,424` rows) queued for deletion; `27` newly resolved Event Center months (`827` rows) queued for creation; `701` existing unconsumed Event Center rows unchanged; `0` rejects.
+
+### 2. Wet reconcile (2026-12-09)
+
+- Evidence: `attached_assets/Pasted--args-loader-s1-withholding-allocations-forceReconcile-_1796835231771.txt`
+- Command: `npx tsx scripts/s1-migration/load-withholding-allocations.ts`
+- `loader`: `s1-withholding-allocations`, `logicVersion`: `3`, `dryRun`: `false`, `forceReconcile`: `false`
+- `rejectGate`: `pass` (`counts: {}`, `allowed: []`, `disallowed: []`)
+- `verify`: `pass` (`failures: 0`), `findings: []`, `blockingFindings: []`
+
+| Measure | Wet reconcile count |
+|---|---:|
+| Summary: created / updated / unchanged / deleted | 27 / 0 / 33 / 29 |
+| Summary: deactivated / reportOnly / rejected | 0 / 0 / 0 |
+| Parents with allocation data (`parentsWithAllocate`) | 1,806 |
+| Non-Event-Center skipped (`nonEventCenterSkipped`) | 1,552 |
+| Zero/missing totals (`zeroTotal`, of which `allocationPossiblyWiped`: 59) | 194 |
+| Months planned / written (`monthsPlanned` / `monthsWritten`) | 60 / 40 |
+| Months consumed kept (`monthsConsumedKept`, `consumedKeptDiffers`: 0) | 20 |
+| Months handed off (`monthsHandedOff`) | 0 |
+| Consumed inferred (`consumedInferred`, incl. `explicitRulingsApplied`: 14) | 22 |
+| Unconsumed (`unconsumed`) | 18 |
+| Months emptied (`monthsEmptied`, `staleRowsKept`: 0) | 29 |
+| Worker rows: created / updated / unchanged / deleted | 827 / 0 / 701 / 1,424 |
+| `eaMissingInDryRun` / `workersMerged` / `totalMismatch` | 0 / 0 / 0 |
+| `orphanedParents` / `mergeLogInvalid` | 0 / 0 |
+| `ledgerEntriesCreated` | 0 |
+| `runTotal` | 77,342.24 |
+| `verification` | `transactional-per-month` |
+
+The wet reconcile matched the dry-run plan identically on every counter, with transactional per-month verification passing (`failures: 0`) and zero ledger entries created.
+
+### 3. Identical rerun (2026-12-09)
+
+- Evidence: `attached_assets/Pasted--args-loader-s1-withholding-allocations-forceReconcile-_1796835225845.txt`
+- Command: `npx tsx scripts/s1-migration/load-withholding-allocations.ts`
+- `loader`: `s1-withholding-allocations`, `logicVersion`: `3`, `dryRun`: `false`, `forceReconcile`: `false`
+- `rejectGate`: `pass` (`counts: {}`, `allowed: []`, `disallowed: []`)
+- `verify`: `pass` (`failures: 0`), `findings: []`, `blockingFindings: []`
+
+| Measure | Identical rerun count |
+|---|---:|
+| Summary: created / updated / unchanged / deleted | 0 / 0 / 60 / 0 |
+| Summary: deactivated / reportOnly / rejected | 0 / 0 / 0 |
+| Parents with allocation data (`parentsWithAllocate`) | 1,806 |
+| Non-Event-Center skipped (`nonEventCenterSkipped`) | 1,552 |
+| Zero/missing totals (`zeroTotal`, of which `allocationPossiblyWiped`: 59) | 194 |
+| Months planned / written (`monthsPlanned` / `monthsWritten`) | 60 / 18 |
+| Months consumed kept (`monthsConsumedKept`, `consumedKeptDiffers`: 0) | 42 |
+| Months handed off (`monthsHandedOff`) | 0 |
+| Consumed inferred (`consumedInferred`, incl. `explicitRulingsApplied`: 14) | 0 |
+| Unconsumed (`unconsumed`) | 18 |
+| Months emptied (`monthsEmptied`, `staleRowsKept`: 0) | 0 |
+| Worker rows: created / updated / unchanged / deleted | 0 / 0 / 823 / 0 |
+| `eaMissingInDryRun` / `workersMerged` / `totalMismatch` | 0 / 0 / 0 |
+| `orphanedParents` / `mergeLogInvalid` | 0 / 0 |
+| `ledgerEntriesCreated` | 0 |
+| `runTotal` | 43,217.24 |
+| `verification` | `transactional-per-month` |
+
+Reconciliation: all 22 newly inferred consumed months moved into `monthsConsumedKept` (`20 + 22 = 42`, `consumedKeptDiffers: 0`), leaving the 18 unconsumed Event Center months (`823` rows unchanged, `runTotal: 43,217.24`) as the only actively reconciled months. Zero rows were created, updated, or deleted, and zero verification failures occurred. The rehearsal is complete.
+
+
