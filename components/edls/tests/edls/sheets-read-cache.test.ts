@@ -1,14 +1,32 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../../../server/storage/database";
+import { db } from "../../../../server/storage/db";
 import {
   getStorageReadCacheStats,
   withStorageReadCache,
 } from "../../../../server/storage/middleware/read-cache";
 import { openStorageReadCacheScope } from "../../../../server/middleware/request-context";
 import {
+  evaluatePolicy,
+  getEntityLoader,
+  invalidateAccessCache,
+  type AccessControlStorage,
+} from "../../../../server/services/access-policy-evaluator";
+import type { User } from "../../../../shared/schema";
+import {
   edlsSheetsReadCacheConfig,
   type EdlsSheetsStorage,
 } from "../../server/storage/edls/sheets";
+import { createStorage } from "../../server/storage";
+import { register as registerEdls } from "../../server/startup";
+
+vi.mock("../../../../server/services/component/cache", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../../server/services/component/cache")>();
+  return {
+    ...actual,
+    isComponentEnabledSync: (componentId: string) => componentId === "edls",
+  };
+});
 
 describe("edlsSheetsReadCacheConfig", () => {
   it("caches single-table reads, leaves joined/streaming reads uncached, and invalidates on writes", async () => {
@@ -145,6 +163,148 @@ describe("edlsSheetsReadCacheConfig", () => {
       expect(counts.get).toBe(7);
       expect(counts.getAll).toBe(5);
       expect(counts.getByEmployer).toBe(6);
+    });
+  });
+});
+
+describe("wired EDLS sheet storage and entity loader read-cache", () => {
+  const supervisorUser = {
+    id: "user-supervisor-1",
+    email: "supervisor@example.test",
+  } as User;
+
+  const accessStorage: AccessControlStorage = {
+    getUserPermissions: async () => ["edls.supervisor"],
+    hasPermission: async (_userId, key) => key === "edls.supervisor",
+    getUser: async () => supervisorUser,
+  };
+
+  const checkComponent = async (componentId: string) => componentId === "edls";
+
+  afterEach(() => {
+    invalidateAccessCache({ userId: supervisorUser.id });
+    vi.restoreAllMocks();
+  });
+
+  it("collapses repeated edls_sheet entity loader reads across tab policy checks to one DB read per request", async () => {
+    registerEdls();
+    expect(getEntityLoader("edls_sheet")).toBeDefined();
+
+    const wiredStorage = createStorage();
+    let currentSheet = {
+      id: "sheet-1",
+      employerId: "emp-1",
+      title: "Morning Shift",
+      ymd: "2026-12-09",
+      status: "draft",
+      supervisor: supervisorUser.id,
+      assignee: null,
+      workerCount: 0,
+    };
+
+    let dbSelectCount = 0;
+    vi.spyOn(db, "select").mockImplementation((() => ({
+      from: () => ({
+        where: async () => {
+          dbSelectCount += 1;
+          return [{ ...currentSheet }];
+        },
+      }),
+    })) as unknown as typeof db.select);
+
+    // First request scope: simulates POST /api/access/tabs evaluating base access
+    // plus every entity-scoped tab policy on edls_sheet.
+    await openStorageReadCacheScope(async () => {
+      const baseView = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.view",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+      const detailsTab = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.view",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+      const editTab = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.edit",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+      const manageTab = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.manage_view",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+      const assignTab = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.assign",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+
+      expect(baseView.granted).toBe(true);
+      expect(detailsTab.granted).toBe(true);
+      expect(editTab.granted).toBe(true);
+      expect(manageTab.granted).toBe(true);
+      expect(assignTab.granted).toBe(true);
+      expect(dbSelectCount).toBe(1);
+      expect(getStorageReadCacheStats()?.byMethod["edlsSheets.get"]).toEqual({
+        hits: 5,
+        misses: 1,
+      });
+    });
+
+    // Next request scope: sheet status changed to locked; cache does not leak across
+    // scopes, and the new request still performs only one underlying DB read.
+    currentSheet = { ...currentSheet, status: "lock" };
+    await openStorageReadCacheScope(async () => {
+      const viewRes = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.view",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+      const editRes = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.edit",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+      const assignRes = await evaluatePolicy(
+        supervisorUser,
+        "edls.sheet.assign",
+        wiredStorage,
+        accessStorage,
+        checkComponent,
+        currentSheet.id,
+      );
+
+      expect(viewRes.granted).toBe(true);
+      expect(editRes.granted).toBe(false);
+      expect(assignRes.granted).toBe(false);
+      expect(dbSelectCount).toBe(2);
+      expect(getStorageReadCacheStats()?.byMethod["edlsSheets.get"]).toEqual({
+        hits: 2,
+        misses: 1,
+      });
     });
   });
 });
