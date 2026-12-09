@@ -3,11 +3,10 @@ import { createNoopValidator } from '../../../../../server/storage/utils/validat
 import { getClient, onAfterCommit } from '../../../../../server/storage/transaction-context';
 import { trustProviders, InsertTrustProvider, TrustProvider } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
-import { withStorageLogging, type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import { type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import {
   cachedRead,
   invalidatingWrite,
-  withStorageReadCache,
   type StorageReadCacheConfig,
 } from "../../../../../server/storage/middleware/read-cache";
 import { eventBus } from "../../../../../server/services/event-bus";
@@ -27,7 +26,7 @@ export interface TrustProviderStorage {
   deleteTrustProvider(id: string): Promise<boolean>;
 }
 
-const loggingConfig: StorageLoggingConfig<TrustProviderStorage> = {
+export const trustProviderLoggingConfig: StorageLoggingConfig<TrustProviderStorage> = {
   module: 'trust-providers',
   table: 'trust_providers',
   methods: {
@@ -53,7 +52,7 @@ const loggingConfig: StorageLoggingConfig<TrustProviderStorage> = {
   },
 };
 
-function createTrustProviderStorageInternal(): TrustProviderStorage {
+export function createTrustProviderStorage(): TrustProviderStorage {
   return {
     async getAllTrustProviders(): Promise<TrustProvider[]> {
       const client = getClient();
@@ -169,10 +168,3 @@ export const trustProviderReadCacheConfig: StorageReadCacheConfig<TrustProviderS
     ]),
   },
 };
-
-export function createTrustProviderStorage(): TrustProviderStorage {
-  return withStorageLogging(
-    withStorageReadCache(createTrustProviderStorageInternal(), trustProviderReadCacheConfig),
-    loggingConfig,
-  );
-}

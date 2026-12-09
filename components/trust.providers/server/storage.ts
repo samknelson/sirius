@@ -1,7 +1,13 @@
 import { storage } from "../../../server/storage";
 import type { ContactsStorage } from "../../../server/storage/contacts";
 import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createTrustProviderStorage, type TrustProviderStorage } from "./storage/trust/providers";
+import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
+import {
+  createTrustProviderStorage,
+  trustProviderLoggingConfig,
+  trustProviderReadCacheConfig,
+  type TrustProviderStorage,
+} from "./storage/trust/providers";
 import {
   createTrustProviderContactStorage, trustProviderContactLoggingConfig,
   type TrustProviderContactStorage,
@@ -18,7 +24,10 @@ export function createStorage(): {
     updateNameComponents: (...args) => storage.contacts.updateNameComponents(...args),
   };
   return {
-    trustProviders: createTrustProviderStorage(),
+    trustProviders: withStorageLogging(
+      withStorageReadCache(createTrustProviderStorage(), trustProviderReadCacheConfig),
+      trustProviderLoggingConfig,
+    ),
     trustProviderContacts: withStorageLogging(
       createTrustProviderContactStorage(contactWrites), trustProviderContactLoggingConfig,
     ),
