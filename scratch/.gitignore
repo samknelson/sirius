@@ -28,3 +28,6 @@
 /uploads/**/06-strategy-revision*
 /uploads/**/Pasted--ledger-*
 /uploads/**/Pasted--payment-*
+# Unrelated chat upload: a Freeman production capture holding worker PII and
+# production infrastructure headers. Kept on disk for the session, never Git-backed.
+/uploads/2026-12-09T10-53-38-310Z/
