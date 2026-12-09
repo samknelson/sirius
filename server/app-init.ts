@@ -697,15 +697,17 @@ export async function bootstrapApp(
     const { setupAuth } = await import("./auth");
     await setupAuth(app);
     logger.info("Authentication system initialized", { source: "startup" });
-
-    registerEntityAccessModule(app, storage);
-    logger.info("Entity access module registered", { source: "startup" });
   }
 
   // Both backend roles retain request context for audit/logging behavior.
+  // Must run after setupAuth (so req.user and session are populated) and
+  // before application route modules (including entity-access).
   app.use(captureRequestContext);
 
   if (roles.has("api-user")) {
+    registerEntityAccessModule(app, storage);
+    logger.info("Entity access module registered", { source: "startup" });
+
     const { registerRoutes } = await import("./routes");
     await registerRoutes(app, server);
   }

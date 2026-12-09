@@ -176,7 +176,7 @@ describe("per-request user permission memoization", () => {
     const app = express();
     app.use(captureRequestIpContext);
 
-    // Route mounted before captureRequestContext (like /api/access/check)
+    // Route mounted before captureRequestContext (e.g. auth-provider routes)
     app.get("/pre-context/:userId", async (req, res) => {
       const { userId } = req.params;
       const [a, b, all] = await Promise.all([
