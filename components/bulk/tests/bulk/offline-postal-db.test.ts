@@ -56,7 +56,6 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
       createCommPostalStorageImpl,
       createCommPostalOptinStorageImpl,
     } = await import("../../../../server/storage/comm");
-    const { publishComposedStorage } = await import("../../../../server/storage/composed");
     const { withStorageLogging } = await import("../../../../server/storage/middleware/logging");
     const { downloadMailCsv } = await import("../../server/modules/bulk/mail-csv");
     const { legacyMailCsv } = await import("./legacy-mail-csv-benchmark");
@@ -97,9 +96,6 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
           commPostal: createCommPostalStorageImpl(),
           commPostalOptin: createCommPostalOptinStorageImpl(),
         } as unknown as IStorage;
-        // The postal sender reaches its comm storages through the composed
-        // object; this fixture composes the handful of parts it exercises.
-        publishComposedStorage(storage);
         const counts = async () => {
           const result = await client.execute(sql`SELECT
             (SELECT count(*)::int FROM comm) AS comms,
@@ -175,9 +171,6 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
           commPostal: createCommPostalStorageImpl(),
           commPostalOptin: createCommPostalOptinStorageImpl(),
         } as unknown as IStorage;
-        // The postal sender reaches its comm storages through the composed
-        // object; this fixture composes the handful of parts it exercises.
-        publishComposedStorage(storage);
         await inFixture(async () => {
           const client = getClient();
           for (const table of ["contacts", "contact_postal", "bulk_messages", "bulk_messages_postal", "bulk_participants", "comm", "comm_postal", "comm_tags", "options_comm_tags"]) {

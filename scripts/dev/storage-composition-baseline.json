@@ -6,9 +6,9 @@
     "site. The list only shrinks: scripts/dev/check-storage-composition.ts fails on a",
     "new entry, and on an entry that no longer bypasses anything.",
     "Empty is the goal state, reached 2026-12-09: every caller now reaches a storage",
-    "through the composed object. To keep it that way, give a new module a composed",
-    "home in its assembly, rename its raw constructor to create...StorageImpl, and",
-    "publish an accessor that returns composedStoragePart(\"<key>\").",
+    "through the self-declaring storage registry. To keep it that way, declare new",
+    "storages with defineStorage(...) in their own module and resolve them via",
+    "getStorage(...) (and expose a lazy getter on storage in its assembly).",
     "See docs/architecture/storage-composition.md."
   ],
   "allowed": {}

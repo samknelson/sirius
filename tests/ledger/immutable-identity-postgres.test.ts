@@ -24,6 +24,7 @@ vi.mock("../../server/logger", () => ({
 }));
 vi.mock("../../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (value: unknown) => value,
+  registerLoggedTables: vi.fn(),
   withStorageLogging: (value: unknown) => value,
 }));
 vi.mock("../../server/services/event-bus", async (importOriginal) => {

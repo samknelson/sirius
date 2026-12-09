@@ -178,7 +178,6 @@ import {
 import { type AuthIdentitiesStorage, authIdentitiesStorage } from "./auth-identities";
 import { type LetterTemplateStorage, letterTemplateStorage } from "./letter-templates";
 import { type UnifiedOptionsStorage, unifiedOptionsStorage } from "./unified-options";
-import { publishComposedStorage } from "./composed";
 
 type LedgerStorageWithPaymentMethods = LedgerStorage & {
   paymentMethods: PaymentMethodStorage;
@@ -400,9 +399,6 @@ export class DatabaseStorage implements IStorage {
 
   constructor() {
     Object.defineProperties(this, Object.getOwnPropertyDescriptors(createComponentStorage()));
-    // Last: every field above is reachable, so the legacy accessors in
-    // ./composed can hand out any of them while components migrate.
-    publishComposedStorage(this);
   }
 }
 

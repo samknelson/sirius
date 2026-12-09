@@ -18,6 +18,7 @@ vi.mock("../../server/storage/transaction-context", () => ({
 }));
 vi.mock("../../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (config: any) => config,
+  registerLoggedTables: vi.fn(),
   withStorageLogging: (storage: any) => storage,
 }));
 vi.mock("../../server/storage", () => ({ storage: {} }));
@@ -33,22 +34,14 @@ vi.mock("../../server/services/access-policy-evaluator", () => ({
 }));
 import {
   createUnifiedOptionsStorage,
-  createUnifiedOptionsStorageImpl,
   optionsMetadata,
 } from "../../server/storage/unified-options";
-import { publishComposedStorage } from "../../server/storage/composed";
-import type { IStorage } from "../../server/storage/database";
 import { getStorage } from "../../server/storage/registry";
 import { ledgerPaymentStorage } from "../../server/storage/ledger";
 import { runInTransaction } from "../../server/storage/transaction-context";
 import { getOptionsType } from "../../server/modules/options-registry";
 import { runOptionsImport } from "../../server/modules/options-transfer";
 import { registerConsolidatedOptionsRoutes } from "../../server/modules/options-routes";
-
-// The shared storage object is mocked away above, so this suite composes the
-// one part it exercises: the test, the option routes and the importer then
-// all reach the same instance through createUnifiedOptionsStorage().
-publishComposedStorage({ options: createUnifiedOptionsStorageImpl() } as unknown as IStorage);
 
 // Real isolated PostgreSQL with synthetic data only; never uses DATABASE_URL.
 describe("option validation through storage, HTTP, imports and concurrent posting", () => {

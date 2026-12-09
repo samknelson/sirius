@@ -3,38 +3,32 @@
  * Check Storage Composition
  *
  * Whether a storage's writes are audited, and whether its reads are cached,
- * is decided by the STORAGE LAYER: a storage module declares a
- * `*LoggingConfig` and/or a `*ReadCacheConfig`, and an assembly file applies
- * the matching wrapper once. There is exactly one wrapped instance per
- * module, published on the shared `storage` object.
+ * is decided by the STORAGE LAYER: each storage module declares its own
+ * `defineStorage({ name, readCache?, logging?, build })` definition in
+ * `server/storage/registry.ts`, which applies the canonical wrapper order
+ * (read-cache inside logging) once and caches the singleton lazily.
  *
  *   assemblies:  server/storage/database.ts
  *                components/<component-id>/server/storage.ts
  *
- * A caller that calls the module's raw constructor instead gets an instance
+ * A caller that calls a module's raw constructor instead gets an instance
  * with no wrappers at all. Nothing fails, nothing warns: the writes simply
  * never reach the admin log viewer, and the reads never see the
  * request-scoped cache (and can hand back rows a sibling read already
  * updated). Both are silent, and both are the layer's decision to make, not
  * the caller's.
  *
- * So a storage module that declares a config exposes two things:
+ * So a storage module that declares a config exposes its self-declaring
+ * definition (and optionally a `create…Storage()` helper returning
+ * `getStorage(<def>)`), while any raw `create…StorageImpl()` factory is
+ * called only inside its own `defineStorage({ build })` callback or in tests.
  *
- *   create…StorageImpl()   the raw constructor — assembly-only
- *   create…Storage()       `return composedStoragePart("<key>")`, the one
- *                          wrapped instance, resolved lazily
- *
- * and this rule holds the line: a raw constructor is called only from an
- * assembly or from a test. Tests are a deliberate exception — several build
- * their own instance precisely to observe an unwrapped one, or to run without
- * the composed storage at all.
- *
- * Modules this project has not converted yet are listed in
- * scripts/dev/storage-composition-baseline.json. That list may only SHRINK:
- * a new bypass fails, and so does a baseline entry that no longer bypasses
- * anything (remove it in the same change that fixes it). docs/architecture/
- * storage-composition.md explains the exceptions that are unwrapped by
- * design and will never appear here.
+ * This rule enforces three invariants across production code:
+ *   1. No raw factory bypasses outside assemblies, `defineStorage` `build`
+ *      callbacks, or tests.
+ *   2. No direct `withStorageLogging()` / `withStorageReadCache()` calls
+ *      outside `server/storage/registry.ts`, middleware, or tests.
+ *   3. No `getStorage(def, options)` opt-out flags outside tests.
  *
  * Run with:  npx tsx scripts/dev/check-storage-composition.ts
  *
@@ -45,11 +39,10 @@ import { existsSync, readFileSync } from "node:fs";
 import ts from "typescript";
 
 const BASELINE_FILE = "scripts/dev/storage-composition-baseline.json";
-const WRAPPER_ALLOWLIST_FILE = "scripts/dev/storage-wrapper-allowlist.json";
 const CONFIG_NAME_RE = /(LoggingConfig|ReadCacheConfig)$/;
 const FACTORY_NAME_RE = /^create[A-Z]\w*Storage\w*$/;
-/** `composedStoragePart("key")` or `getStorage(def)`, with or without an explicit type argument. */
-const ACCESSOR_CALL = /(?:composedStoragePart|getStorage)\s*[<(]/;
+/** `getStorage(def)`, with or without an explicit type argument. */
+const ACCESSOR_CALL = /\bgetStorage\s*[<(]/;
 
 const REGISTRY_FILE = "server/storage/registry.ts";
 const WRAPPER_OWNERS = new Set([
@@ -323,20 +316,11 @@ function readBaseline(): Record<string, string[]> {
   return parsedBaseline.allowed ?? {};
 }
 
-function readWrapperAllowlist(): Set<string> {
-  if (!existsSync(WRAPPER_ALLOWLIST_FILE)) return new Set();
-  const parsedAllowlist = JSON.parse(readFileSync(WRAPPER_ALLOWLIST_FILE, "utf8")) as {
-    allowed?: string[];
-  };
-  return new Set(parsedAllowlist.allowed ?? []);
-}
-
 function main(): void {
   const files = scannedFiles();
   const { bypasses, rawCount, moduleCount, disallowedOptions, directWrapperCalls } =
     scanStorageComposition(files);
   const baseline = readBaseline();
-  const wrapperAllowlist = readWrapperAllowlist();
 
   const unlisted = bypasses.filter((b) => !(baseline[b.factory] ?? []).includes(b.file));
 
@@ -348,21 +332,16 @@ function main(): void {
     }
   }
 
-  const unlistedWrappers = directWrapperCalls.filter((w) => !wrapperAllowlist.has(w.file));
-  const liveWrapperFiles = new Set(directWrapperCalls.map((w) => w.file));
-  const staleWrapperFiles = [...wrapperAllowlist].filter((f) => !liveWrapperFiles.has(f)).sort();
-
   if (
     unlisted.length === 0 &&
     stale.length === 0 &&
     disallowedOptions.length === 0 &&
-    unlistedWrappers.length === 0 &&
-    staleWrapperFiles.length === 0
+    directWrapperCalls.length === 0
   ) {
     console.log(
       `[check-storage-composition] OK — ${moduleCount} storage modules declare a logging/read-cache config ` +
-        `(${rawCount} raw constructors); every call outside an assembly or test is accounted for ` +
-        `(${bypasses.length} baselined, ${liveWrapperFiles.size} wrapper-migration file(s) remaining).`,
+        `(${rawCount} raw constructors); every call outside an assembly, defineStorage build, or test is accounted for ` +
+        `(${bypasses.length} baselined, 0 direct wrapper calls).`,
     );
     process.exit(0);
   }
@@ -380,24 +359,13 @@ function main(): void {
     );
   }
 
-  if (unlistedWrappers.length > 0) {
+  if (directWrapperCalls.length > 0) {
     lines.push(
       "withStorageLogging() / withStorageReadCache() was called directly outside",
       `${REGISTRY_FILE}. Declare logging and readCache inside defineStorage(...) in the`,
       "storage module itself instead of applying wrappers manually.",
       "",
-      ...unlistedWrappers.map((w) => `  ${w.file}:${w.line}  ${w.wrapper}()`),
-      "",
-    );
-  }
-
-  if (staleWrapperFiles.length > 0) {
-    lines.push(
-      `${WRAPPER_ALLOWLIST_FILE} lists files that no longer call withStorageLogging() or`,
-      "withStorageReadCache() directly. The migration allowlist only shrinks: remove these",
-      "entries in the change that migrated them.",
-      "",
-      ...staleWrapperFiles.map((f) => `  ${f}`),
+      ...directWrapperCalls.map((w) => `  ${w.file}:${w.line}  ${w.wrapper}()`),
       "",
     );
   }
