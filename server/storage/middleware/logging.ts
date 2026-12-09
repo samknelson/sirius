@@ -949,18 +949,30 @@ async function maintainEntityMetadata(params: {
  *   variableLoggingConfig
  * );
  */
-export function withStorageLogging<T extends Record<string, any>>(
-  storage: T,
-  config: StorageLoggingConfig<T>
-): T {
-  // Recorded before anything is wrapped, so a module counts as participating
-  // whether or not any of its methods ever run.
+/**
+ * Record every statically-named table (or runtime-table module) referenced by a
+ * logging config. Called both at storage-definition time (for lazy storages)
+ * and inside `withStorageLogging` so the provenance admin surface sees every
+ * participating table before any method runs.
+ */
+export function registerLoggedTables<T extends Record<string, any>>(
+  config: StorageLoggingConfig<T>,
+): void {
   noteLoggedTable(config.module, config.table);
   noteLoggedTable(config.module, config.hostTable);
   for (const methodConfig of Object.values(config.methods)) {
     noteLoggedTable(config.module, methodConfig?.table);
     noteLoggedTable(config.module, methodConfig?.hostTable);
   }
+}
+
+export function withStorageLogging<T extends Record<string, any>>(
+  storage: T,
+  config: StorageLoggingConfig<T>
+): T {
+  // Recorded before anything is wrapped, so a module counts as participating
+  // whether or not any of its methods ever run.
+  registerLoggedTables(config);
 
   const wrappedStorage: any = {};
 
