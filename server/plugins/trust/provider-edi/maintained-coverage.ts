@@ -7,7 +7,8 @@ import { CoverageBudget, COVERAGE_LIMITS, readBudgetedPages } from "./coverage-b
 import { monthIndex, monthStart, readTerminationPolicy, terminationWindow } from "./termination-policy";
 import { readAsOfYmd } from "./base";
 import { selectTerminationCandidates, type TerminationEvidence } from "./termination-population";
-import type { EvidenceRow } from "./coverage-conflicts";
+import type { CoverageSourceChoiceInput, EvidenceRow } from "./coverage-conflicts";
+import { COBRA_EMPLOYER_SIRIUS_IDS } from "./coverage-segments";
 
 type Db = Parameters<Parameters<TrustProviderEdiContext["storage"]["readOnly"]["query"]>[0]>[0];
 const columns = {
@@ -16,8 +17,15 @@ const columns = {
   sourceRelationId: trustWmb.sourceRelationId, employerSiriusId: employers.siriusId,
 };
 
-export async function maintainedStarts(db: Db, ids: readonly string[]): Promise<SegmentStart[]> {
+export async function maintainedStarts(
+  db: Db, ids: readonly string[], allowUnusableIds?: ReadonlySet<string>,
+): Promise<SegmentStart[]> {
   if (!ids.length) return [];
+  const cobraIds = sql.join(COBRA_EMPLOYER_SIRIUS_IDS.map(id => sql`${id}`), sql`, `);
+  const allowed = allowUnusableIds ? ids.filter(id => allowUnusableIds.has(id)) : [];
+  const usabilityClause = allowed.length
+    ? sql`((s.data->>'usable')::boolean OR w.id IN (${sql.join(allowed.map(id => sql`${id}`), sql`, `)}))`
+    : sql`(s.data->>'usable')::boolean`;
   const result = await db.execute(sql`
     SELECT w.id, w.worker_id, w.benefit_id, s.data,
       (SELECT count(*)::int FROM denorm_issue i WHERE i.denorm_id = d.id
@@ -29,14 +37,16 @@ export async function maintainedStarts(db: Db, ids: readonly string[]): Promise<
         AND i.month >= (s.data->>'continuityStartMonth')::date
         AND i.month < make_date(w.year, w.month, 1)) AS conflict_records
     FROM trust_wmb w
+    LEFT JOIN employers e ON e.id = w.employer_id
     JOIN denorm d ON d.entity_id = w.worker_id AND d.entity_type = 'worker' AND d.status IN ('ok', 'stale')
     JOIN plugin_configs c ON c.id = d.config_id AND c.plugin_kind = 'denorm'
       AND c.plugin_id = ${COVERAGE_SPAN_PLUGIN} AND c.enabled
     JOIN denorm_span s ON s.denorm_id = d.id AND s.subject_id = w.benefit_id
       AND make_date(w.year, w.month, 1) BETWEEN s.start_month AND s.last_month
       AND s.data->>'sourceRelationId' IS NOT DISTINCT FROM w.source_relation_id
+      AND (s.data->>'isCobra')::boolean = (coalesce(e.sirius_id, '') IN (${cobraIds}))
     WHERE w.id IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})
-      AND (s.data->>'usable')::boolean`);
+      AND ${usabilityClause}`);
   return (result.rows as { id: string; worker_id: string; benefit_id: string; data: CoverageSpanFact; conflict_months: number; conflict_records: number }[]).map(row => ({
     id: row.id, workerId: row.worker_id, benefitId: row.benefit_id, isCobra: row.data.isCobra,
     coverageStartYmd: row.data.continuityStartMonth,
@@ -69,6 +79,7 @@ export async function maintainedConflicts(
 export async function maintainedTerminations(
   ctx: TrustProviderEdiContext, benefitIds: string[],
   budget = new CoverageBudget(ctx.coverageCorrelation),
+  choices?: ReadonlyMap<string, CoverageSourceChoiceInput>,
 ): Promise<TerminationEvidence> {
   const policy = ctx.terminationPolicy ?? readTerminationPolicy(ctx.configData);
   const result: TerminationEvidence = { selected: [], excluded: [], events: [], coverage: [], relations: [] };
@@ -145,8 +156,12 @@ export async function maintainedTerminations(
       .where(inArray(workerRelations.id, relationIds.slice(i, i + COVERAGE_LIMITS.page))), limit));
   }
   const selected = selectTerminationCandidates(result.events, result.coverage, result.relations,
-    confirmed, asOf, policy);
+    confirmed, asOf, policy, new Set(), choices);
   result.selected = selected.selected;
   result.excluded = selected.excluded;
+  result.excludedIds = selected.excludedIds;
+  result.appliedChoices = selected.appliedChoices;
+  result.resolvedAnchorIds = selected.resolvedAnchorIds;
+  result.invalidatedChoices = selected.invalidatedChoices;
   return result;
 }

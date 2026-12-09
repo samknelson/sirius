@@ -1,6 +1,6 @@
 import {
   EDI_COVERAGE_REASONS, type EdiCoverageAcknowledgement, type EdiCoverageConflict, type EdiCoverageEntry,
-  type EdiCoverageEntryReason, type EdiCoverageRule, type EdiCoverageRunSummary,
+  type EdiCoverageEntryReason, type EdiCoverageRule, type EdiCoverageRunSummary, type EdiCoverageSourceChoice,
 } from "@shared/edi-coverage-choices";
 import type { CoverageEvidence } from "./coverage-conflicts";
 
@@ -8,18 +8,33 @@ import type { CoverageEvidence } from "./coverage-conflicts";
 
 /** Report-data rows under this key hold the run's exclusion list, not file rows. */
 export const COVERAGE_ENTRY_PK = "coverage-entry:";
+/** Report-data rows under this key hold the run's administrator-chosen sources, not file rows. */
+export const COVERAGE_CHOICE_PK = "coverage-choice:";
 
 export function coverageSummary(
-  evidence: Pick<CoverageEvidence, "rule" | "exclusions" | "warnings" | "fingerprint" | "exclusionDigest" | "staleMaintenance">,
+  evidence: Pick<CoverageEvidence, "rule" | "exclusions" | "warnings" | "fingerprint" | "exclusionDigest"> & {
+    chosenSources?: EdiCoverageSourceChoice[];
+    staleMaintenance?: CoverageEvidence["staleMaintenance"];
+  },
   acknowledgement: EdiCoverageAcknowledgement | null,
 ): EdiCoverageRunSummary {
   const byReason: Partial<Record<EdiCoverageEntryReason, number>> = {};
   for (const entry of [...evidence.exclusions, ...evidence.warnings])
     byReason[entry.reason] = (byReason[entry.reason] ?? 0) + 1;
+  const chosenSources = evidence.chosenSources ?? [];
   const staleMaintenance = evidence.staleMaintenance?.total ? evidence.staleMaintenance : null;
-  return { rule: evidence.rule, exclusionCount: evidence.exclusions.length, warningCount: evidence.warnings.length,
-    byReason, fingerprint: evidence.fingerprint, exclusionDigest: evidence.exclusionDigest, acknowledgement,
-    ...(staleMaintenance ? { staleMaintenance } : {}) };
+  return {
+    rule: evidence.rule,
+    exclusionCount: evidence.exclusions.length,
+    warningCount: evidence.warnings.length,
+    chosenCount: chosenSources.length,
+    byReason,
+    fingerprint: evidence.fingerprint,
+    exclusionDigest: evidence.exclusionDigest,
+    acknowledgement,
+    ...(chosenSources.length ? { chosenSources } : {}),
+    ...(staleMaintenance ? { staleMaintenance } : {}),
+  };
 }
 
 const SNAPSHOT_BYTES = 2_000_000;
@@ -28,10 +43,14 @@ const SNAPSHOT_BYTES = 2_000_000;
  * shortened here and nowhere else: the run still excludes every record, the
  * counts stay exact, and the generated run saves the complete list.
  */
-export function snapshotLists(exclusions: readonly EdiCoverageEntry[], warnings: readonly EdiCoverageEntry[]) {
+export function snapshotLists(
+  exclusions: readonly EdiCoverageEntry[],
+  warnings: readonly EdiCoverageEntry[],
+  chosenSources: readonly EdiCoverageSourceChoice[] = [],
+) {
   let bytes = 0;
-  const take = (entries: readonly EdiCoverageEntry[]) => {
-    const kept: EdiCoverageEntry[] = [];
+  const take = <T>(entries: readonly T[]) => {
+    const kept: T[] = [];
     for (const entry of entries) {
       bytes += Buffer.byteLength(JSON.stringify(entry));
       if (bytes > SNAPSHOT_BYTES) break;
@@ -39,10 +58,15 @@ export function snapshotLists(exclusions: readonly EdiCoverageEntry[], warnings:
     }
     return kept;
   };
+  const shownChosen = take(chosenSources);
   const shownExclusions = take(exclusions);
   const shownWarnings = take(warnings);
-  return { exclusions: shownExclusions, warnings: shownWarnings,
-    shown: { exclusions: shownExclusions.length, warnings: shownWarnings.length } };
+  return {
+    exclusions: shownExclusions,
+    warnings: shownWarnings,
+    chosenSources: shownChosen,
+    shown: { exclusions: shownExclusions.length, warnings: shownWarnings.length, chosenSources: shownChosen.length },
+  };
 }
 
 export function savedCoverageEntries(rows: readonly { pk: string; data: unknown }[]): EdiCoverageEntry[] {
@@ -51,10 +75,18 @@ export function savedCoverageEntries(rows: readonly { pk: string; data: unknown 
     .map(row => (row.data as { coverageEntry: EdiCoverageEntry }).coverageEntry);
 }
 
+export function savedCoverageChoices(rows: readonly { pk: string; data: unknown }[]): EdiCoverageSourceChoice[] {
+  return rows.filter(row => row.pk.startsWith(COVERAGE_CHOICE_PK))
+    .sort((a, b) => a.pk.localeCompare(b.pk))
+    .map(row => (row.data as { coverageChoice: EdiCoverageSourceChoice }).coverageChoice);
+}
+
 const RULE_LABEL: Record<EdiCoverageRule, string> = {
   "exclude-conflicting": "Conflicting coverage excluded (temporary rule)",
   "refuse-conflicting": "Conflicting coverage stops the run",
 };
+const CHOICE_SCOPE_REMINDER =
+  "Applies to this wizard run only; does not change underlying coverage, relationship, or employer records.";
 /** Names are free text: keep a spreadsheet from reading one as a formula. */
 function cell(value: unknown): string {
   let text = value == null ? "" : String(value);
@@ -75,14 +107,43 @@ const recordCells = (entry: Described, record: Described["records"][number]) => 
 ];
 const csv = (lines: unknown[][]) => lines.map(line => line.map(cell).join(",")).join("\r\n") + "\r\n";
 
-/** One line per coverage record, so every record ID an entry names is a row. */
-export function coverageEntriesCsv(entries: readonly EdiCoverageEntry[], rule: EdiCoverageRule): string {
-  const lines: unknown[][] = [["Type", "Reason", "What it means", ...RECORD_HEADER, "Rule in force"]];
+/** One line per coverage record, so every record ID an entry or choice names is a row. */
+export function coverageEntriesCsv(
+  entries: readonly EdiCoverageEntry[],
+  rule: EdiCoverageRule,
+  chosenSources: readonly EdiCoverageSourceChoice[] = [],
+): string {
+  const lines: unknown[][] = [[
+    "Type", "Reason", "What it means", ...RECORD_HEADER, "Rule in force",
+    "Choice outcome", "Chosen by", "Chosen at", "Choice note", "Scope reminder",
+  ]];
+  for (const choice of chosenSources) {
+    const described: Described = {
+      personLabel: choice.personLabel, workerId: choice.workerId,
+      benefitLabel: choice.benefitLabel, benefitId: choice.benefitId,
+      month: choice.month, records: choice.candidates,
+    };
+    for (const record of choice.candidates) {
+      lines.push([
+        "Administrator-chosen source",
+        EDI_COVERAGE_REASONS[choice.reason].label,
+        EDI_COVERAGE_REASONS[choice.reason].meaning,
+        ...recordCells(described, record),
+        RULE_LABEL[rule],
+        record.id === choice.chosenRecordId ? "Chosen (included in this file)" : "Not chosen (excluded from this file)",
+        choice.chosenBy,
+        choice.chosenAt,
+        choice.note ?? "",
+        CHOICE_SCOPE_REMINDER,
+      ]);
+    }
+  }
   for (const entry of entries) for (const record of entry.records) {
     lines.push([
       entry.kind === "exclusion" ? "Excluded" : "Warning (not excluded)",
       EDI_COVERAGE_REASONS[entry.reason].label, EDI_COVERAGE_REASONS[entry.reason].meaning,
       ...recordCells(entry, record), RULE_LABEL[rule],
+      "", "", "", "", "",
     ]);
   }
   return csv(lines);

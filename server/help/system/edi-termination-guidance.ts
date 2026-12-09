@@ -58,9 +58,11 @@ export const ediTerminationGuidance = `
   month, worker and employer.</p>
   <p>A missing monthly record alone never creates a termination. Retained termination
   events need last-covered evidence and the person's family for that last covered month.
-  Coverage corrections and any later reinstatement suppress old endings. Conflicting
-  coverage is never resolved by a manual choice; missing family evidence stops
-  generation visibly and must be corrected rather than guessed. Coverage-inferred
+  Coverage corrections and any later reinstatement suppress old endings. Missing family
+  evidence or missing subscriber coverage always stops generation visibly and must be
+  corrected rather than guessed; under the temporary exclusion rule, administrators may
+  choose a competing coverage source for the current run only when needed as a fallback
+  (see <strong>Coverage sources</strong> below). Coverage-inferred
   history describes accepted stored coverage, not proof of a failed scan or complete
   legacy import. Demographics use retained current contact records, not archived addresses.</p>
   <p><strong>Coverage segments</strong>: employer Sirius IDs COBRA and 13226164
@@ -132,13 +134,19 @@ export const ediTerminationGuidance = `
   <p><strong>Coverage sources</strong> shows which coverage records a membership file
   leaves out, and why, before you generate it. Coverage conflicts when one person has
   more than one coverage record for the same benefit and month with a different
-  subscriber or dependent source, or a different COBRA classification. Nothing is
-  chosen by hand: you no longer pick a winning source. Equivalent same-family,
-  same-class duplicates are not conflicts and need no action.</p>
+  subscriber or dependent source, or a different COBRA classification. Under the
+  temporary exclusion rule, conflicting records are left out automatically, and an
+  administrator can optionally choose one competing record for the current wizard run
+  only as a fallback when omitting a person from a replacement file could cause a carrier
+  to end their coverage. Equivalent same-family, same-class duplicates are not conflicts
+  and need no action.</p>
   <p><strong>Warning:</strong> a member left out of a replacement membership file may
   have their coverage ended by the carrier. Review every entry under
   <strong>Excluded from this file</strong> before you continue. To keep a person in the
-  file, correct their coverage records, then select <strong>Check coverage again</strong>.</p>
+  file permanently, correct their underlying coverage records, then select
+  <strong>Check coverage again</strong>. When a run-only fallback is needed under the
+  temporary exclusion rule, select a candidate record on the conflict entry, enter an
+  optional note, and select <strong>Use selected source for this run</strong>.</p>
   <ol>
     <li>Open <strong>Coverage sources</strong>. A coverage check starts in the background
     or reconnects to a check that is already running.</li>
@@ -147,15 +155,29 @@ export const ediTerminationGuidance = `
     <li>Review <strong>Excluded from this file</strong> and <strong>Warnings (not excluded)</strong>.
     Each entry names the person, benefit, coverage month, coverage record IDs, employer,
     subscriber or relationship source, COBRA classification and the reason.</li>
+    <li>If you need a run-only fallback for a choosable conflict (report-month,
+    termination, ended-family, or supplemental conflict), select one competing coverage
+    record, optionally add a note, and select <strong>Use selected source for this run</strong>.
+    The coverage check re-runs immediately: only the chosen record is included in this file,
+    competing records are left out, and if you chose a subscriber's own coverage record,
+    dependents who were cascaded out only because of that subscriber conflict are restored
+    automatically. If a subscriber is resolved to a dependent record instead of their own
+    coverage, their dependents remain excluded.</li>
+    <li>Review saved picks under <strong>Administrator-chosen coverage sources — this run only</strong>,
+    which shows who chose each record, when, and any note. Use <strong>Change choice</strong>
+    to pick another candidate or update the note, or <strong>Clear choice</strong> to
+    return the conflict to <strong>Excluded from this file</strong>.</li>
     <li>For earlier conflicts that do not affect this file, expand
     <strong>Historical conflicts — no effect on this file</strong>. Its count includes
     all saved historical notices, even when the screen shows only the first entries.</li>
-    <li>Select <strong>Download exclusion list</strong> if you need the complete list as a
-    CSV file. The file contains personal information; handle it as you handle the carrier file.</li>
-    <li>When anything is excluded, tick the confirmation and select
-    <strong>Acknowledge exclusion list</strong>. An administrator must do this before Generate.</li>
-    <li>Select <strong>Next</strong> to reach Generate. When nothing is excluded, no
+    <li>Select <strong>Download exclusion list</strong> (or <strong>Download coverage report (CSV)</strong>
+    when choices are saved) if you need the complete list as a CSV file. The file contains
+    personal information; handle it as you handle the carrier file.</li>
+    <li>When any unresolved exclusion remains, tick the confirmation and select
+    <strong>Acknowledge exclusion list</strong>. An administrator must do this before Generate.
+    When all conflicts are resolved by choices and nothing remains excluded, no
     acknowledgement is needed.</li>
+    <li>Select <strong>Next</strong> to reach Generate.</li>
   </ol>
   <p><strong>What each reason means</strong></p>
   <ul>
@@ -204,19 +226,25 @@ ${REASON_ITEMS}
   <p>To see every remaining conflict across all benefits and months in one place, an
   administrator can run the <a href="/reports/report_trust_coverage_conflicts">Conflicting Coverage</a>
   report under Reports, Trust. Use it to finish the cleanup before the rule is turned off.</p>
-  <p>The check, the acknowledgement and the generated file never change coverage,
-  relationship or employer records. They do not authorize dual coverage or change
-  elections, billing, eligibility, lifecycle events or S1. An exclusion applies only
-  to this wizard run.</p>
-  <p>The acknowledgement names the exact list on screen and records the administrator
-  and the time. A changed list, changed settings or a changed rule need a new check and
-  a new acknowledgement. Generation reads coverage again: it stops if the list differs
-  from the acknowledged one, and it fails the attempt if coverage changes while the
-  file is being generated. Old or partial output is not downloadable.</p>
-  <p>The exclusion list is saved with the generated file. <strong>Results</strong> and
-  <strong>Deliver</strong> show how many coverage record groups were left out, the
-  count for each reason, the rule and the acknowledgement, with
-  <strong>Download exclusion list</strong>. Review the count before sending.</p>
+  <p>The check, run-only source choices, the acknowledgement and the generated file never
+  change coverage, relationship, employer, election, eligibility, maintained coverage-span,
+  lifecycle event or S1 records. They do not authorize dual coverage or replace data
+  cleanup. Exclusions and chosen sources apply only to this wizard run and never carry
+  over automatically to another run. Choosing a source is refused when the strict conflict
+  rule is in force (<strong>EDI_EXCLUDE_CONFLICTING_COVERAGE</strong> off), and is never
+  available for missing family relationships or missing subscriber coverage.</p>
+  <p>The acknowledgement names the exact exclusion list and applied choices on screen and
+  records the administrator and the time. Saving or clearing a choice, changing underlying
+  coverage records, changing Configuration or Parameters, or changing the conflict rule
+  invalidates stale choices and prior acknowledgements. Generation reads coverage again:
+  it stops if any saved choice became stale or if the list differs from the acknowledged
+  one, and it fails the attempt if coverage changes while the file is being generated.
+  Old or partial output is not downloadable.</p>
+  <p>Both excluded groups and administrator-chosen sources are saved with the generated
+  file. <strong>Results</strong>, <strong>Deliver</strong>, and the downloaded coverage
+  CSV report show how many coverage record groups were left out, the count for each reason,
+  any administrator-chosen sources (with who chose each record, when, any note, and the
+  run-only reminder), the rule, and the acknowledgement. Review them before sending.</p>
   <p>Only administrators with Providers EDI access can open this step or acknowledge a
   list. Acknowledgement, settings changes and generation cannot overlap with an active
   check. A failed check excludes and acknowledges nothing: resolve what the message
@@ -243,10 +271,11 @@ ${REASON_ITEMS}
   <strong>Check coverage again</strong>. A cancelled query may be a statement timeout
   or another cancellation; it does not prove lifecycle records are missing.
   A failed database read accepts no partial review and generates no file.</p>
-  <p>Older runs that saved manual source decisions show them under
-  <strong>Earlier manual source decisions</strong>. They are read-only and are not
-  applied when the run is generated again; regeneration uses the current rule. New
-  manual decisions are refused. No step on this page sends a carrier file except Deliver.</p>
+  <p>Older runs that saved legacy manual source decisions show them under
+  <strong>Earlier manual source decisions</strong>. They remain read-only and are never
+  reactivated or applied when the run is generated again; regeneration uses the current
+  rule and any run-scoped choices saved under the current workflow. No step on this page
+  sends a carrier file except Deliver.</p>
   <p>All nine membership carriers support generation with either, both or neither
   termination setting enabled: Delta, Hinge, MLK, Carelon, Dentwell (Dyntl/LADC),
   VSP, Kaiser, Health Net and Express Scripts. Enabled roles include qualifying

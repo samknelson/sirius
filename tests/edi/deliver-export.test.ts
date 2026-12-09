@@ -6,8 +6,10 @@ import { evidenceHash } from "../../server/plugins/trust/provider-edi/coverage-c
 import type { EdiCoverageEntry } from "@shared/edi-coverage-choices";
 /** One bounded evidence read: nothing excluded unless a case says so. */
 const evidence = vi.hoisted(() => (over: Record<string, unknown> = {}) => ({
-  rule: "exclude-conflicting", excludedIds: new Set<string>(), starts: new Map(), terminationCandidates: null,
-  exclusions: [] as unknown[], warnings: [] as unknown[], exclusionDigest: "nothing-excluded", fingerprint: "fixture",
+  rule: "exclude-conflicting", excludedIds: new Set<string>(), resolvedAnchorIds: new Set<string>(),
+  starts: new Map(), terminationCandidates: null,
+  exclusions: [] as unknown[], warnings: [] as unknown[], chosenSources: [] as unknown[], invalidatedChoices: [] as unknown[],
+  exclusionDigest: "nothing-excluded", fingerprint: "fixture",
   population: 1, timings: [{ phase: "Reading report-month coverage", milliseconds: 1 }],
   budget: { check: () => {}, retain: () => {}, release: () => {}, log: () => {}, yield: async () => {} },
   ...over,
@@ -36,7 +38,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../../server/storage", () => ({ storage: {
   wizards: {
     getById: async () => structuredClone(state.wizard),
-    lockForUpdate: async () => {},
+    lockForUpdate: async () => structuredClone(state.wizard),
     getReportData: (...args: unknown[]) => state.getRows(...args),
     update: (...args: unknown[]) => state.update(...args),
     writeStepProgress: (...args: unknown[]) => state.writeProgress(...args),
@@ -144,6 +146,7 @@ describe("authorized, read-only Deliver exports", () => {
   const entry: EdiCoverageEntry = {
     kind: "exclusion", reason: "conflicting-coverage", workerId: "fictional-person", personLabel: "Fictional Member",
     benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+    candidateDigest: "cand-digest-1",
     records: ["cobra", "own"].map(id => ({ id, employerId: id, employerLabel: "Fixture Employer",
       employerSiriusId: id === "cobra" ? "COBRA" : "100", sourceRelationId: null,
       subscriberWorkerId: "fictional-person", subscriberLabel: "Fictional Member", isCobra: id === "cobra" })),
@@ -338,8 +341,127 @@ describe("authorized, read-only Deliver exports", () => {
       await finished();
     }
     expect((await (await get("/coverage/data")).json())).toMatchObject({
-      ready: true, rule: "exclude-conflicting", exclusions: [], warnings: [], fingerprint: "new", legacyDecisions: [] });
+      ready: true, rule: "exclude-conflicting", exclusions: [], warnings: [], chosenSources: [], fingerprint: "new", legacyDecisions: [] });
     expect(readCoverageEvidence).toHaveBeenCalledTimes(1);
+  });
+  it("saves, updates, clears, and exports run-scoped coverage source choices, and blocks stale choices or strict mode", async () => {
+    const key = "fictional-person|benefit|2026-10";
+    const depEntry: EdiCoverageEntry = {
+      kind: "exclusion", reason: "subscriber-excluded", workerId: "fictional-dep", personLabel: "Fictional Dependent",
+      benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+      records: [{ id: "dep-1", employerId: "own", employerLabel: "Fixture Employer", employerSiriusId: "100",
+        sourceRelationId: "rel-1", subscriberWorkerId: "fictional-person", subscriberLabel: "Fictional Member", isCobra: false }],
+    };
+    const resolvedChoice = (chosenRecordId: string, note: string | null) => ({
+      key, workerId: "fictional-person", personLabel: "Fictional Member",
+      benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+      reason: "conflicting-coverage" as const, candidateDigest: "cand-digest-1",
+      chosenRecordId, chosenBy: "fixture-user", chosenAt: "2026-10-15T00:00:00.000Z", note,
+      candidates: entry.records,
+    });
+    vi.mocked(readCoverageEvidence).mockImplementation(async (ediCtx: any) => {
+      const picked = (ediCtx.coverageChoices ?? []).find((c: any) => c.key === key);
+      if (picked) {
+        return evidence({
+          excludedIds: new Set([picked.chosenRecordId === "own" ? "cobra" : "own"]),
+          exclusions: [],
+          chosenSources: [resolvedChoice(picked.chosenRecordId, picked.note)],
+          exclusionDigest: `chosen-${picked.chosenRecordId}`,
+        }) as any;
+      }
+      return evidence({
+        excludedIds: new Set(["cobra", "own", "dep-1"]),
+        exclusions: [entry, depEntry],
+        exclusionDigest: "two-excluded",
+      }) as any;
+    });
+    state.wizard.currentStep = "coverage";
+    expect((await postCoverage({})).status).toBe(202);
+    await finished();
+    expect(coverageState()).toBe("pending");
+
+    // Refuses non-choosable dependent cascade, bad digest, unknown candidate, and unauthorized users.
+    expect((await postCoverage({
+      action: "choose", revision: revision(), key: "fictional-dep|benefit|2026-10",
+      candidateDigest: "cand-digest-1", chosenRecordId: "dep-1",
+    })).status).toBe(400);
+    expect((await postCoverage({
+      action: "choose", revision: revision(), key,
+      candidateDigest: "wrong-digest", chosenRecordId: "own",
+    })).status).toBe(400);
+    expect((await postCoverage({
+      action: "choose", revision: revision(), key,
+      candidateDigest: "cand-digest-1", chosenRecordId: "not-a-candidate",
+    })).status).toBe(400);
+    state.allowed = false;
+    expect((await postCoverage({
+      action: "choose", revision: revision(), key,
+      candidateDigest: "cand-digest-1", chosenRecordId: "own",
+    })).status).toBe(403);
+    state.allowed = true;
+
+    // Refuses choose under strict conflict rule.
+    process.env.EDI_EXCLUDE_CONFLICTING_COVERAGE = "false";
+    try {
+      const strictRes = await postCoverage({
+        action: "choose", revision: revision(), key,
+        candidateDigest: "cand-digest-1", chosenRecordId: "own",
+      });
+      expect(strictRes.status).toBe(400);
+      expect(await strictRes.text()).toContain("strict conflict rule");
+    } finally {
+      delete process.env.EDI_EXCLUDE_CONFLICTING_COVERAGE;
+    }
+
+    // Saving a valid choice resolves the conflict + restores dependent, allowing Generate without empty acknowledgement.
+    expect((await postCoverage({
+      action: "choose", revision: revision(), key,
+      candidateDigest: "cand-digest-1", chosenRecordId: "own", note: "Keep non-COBRA for this run",
+    })).status).toBe(202);
+    await finished();
+    expect(coverageState()).toBe("completed");
+    expect((await navigate()).status).toBe(200);
+    expect(state.wizard.data.coverageChoices).toMatchObject([{
+      key, chosenRecordId: "own", chosenBy: "fixture-user", note: "Keep non-COBRA for this run",
+    }]);
+
+    // Generate persists chosenSources on reportMeta.coverage and exports them in CSV (never in provider rows).
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(["own"]);
+    const processSpy = vi.spyOn(plugin, "processBatch").mockResolvedValue([{ pk: "own", firstName: "Fixture" }]);
+    try {
+      const generated = await runGenerate();
+      expect((generated?.data?.reportMeta as any)?.coverage).toMatchObject({
+        exclusionCount: 0, chosenCount: 1,
+        chosenSources: [expect.objectContaining({ key, chosenRecordId: "own", chosenBy: "fixture-user" })],
+      });
+      state.wizard.data = { ...state.wizard.data, ...generated!.data, progress: { run: { status: "completed" } } };
+      expect(await (await get("/deliver/export?format=provider")).text()).not.toContain("Administrator-chosen");
+      const csv = await (await get("/deliver/export?format=coverage-exclusions")).text();
+      for (const expectedText of [
+        "Administrator-chosen source", "Chosen (included in this file)", "Not chosen (excluded from this file)",
+        "fixture-user", "Keep non-COBRA for this run", "Applies to this wizard run only",
+      ]) expect(csv).toContain(expectedText);
+
+      // Generate blocks when underlying coverage invalidates a saved choice.
+      vi.mocked(readCoverageEvidence).mockResolvedValueOnce(evidence({
+        invalidatedChoices: [{ key, workerId: "fictional-person", personLabel: "Fictional Member",
+          benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+          chosenRecordId: "own", reason: "Underlying coverage records changed." }],
+      }) as any);
+      await expect(runGenerate()).rejects.toThrow(/no longer valid because underlying coverage changed/);
+    } finally {
+      keys.mockRestore();
+      processSpy.mockRestore();
+    }
+
+    // Clearing a choice returns the conflict to the exclusion list.
+    state.wizard.data.progress.coverage = { status: "completed", runId: "after-choose" };
+    expect((await postCoverage({ action: "clear", revision: revision(), key })).status).toBe(202);
+    await finished();
+    expect(state.wizard.data.coverageChoices).toEqual([]);
+    expect(state.wizard.data.coverageSnapshot.exclusionCount).toBe(2);
+    expect(coverageState()).toBe("pending");
   });
   it("keeps the previous check when a check is refused, and shows older source decisions read-only", async () => {
     const previous = structuredClone(state.wizard.data.coverageSnapshot);

@@ -18,13 +18,17 @@ import {
 } from "../../trust/provider-edi/termination-policy";
 import { validateAgainstSchema } from "../../../lib/json-schema-validator";
 import { readCoverageEvidence } from "../../trust/provider-edi/coverage-evidence";
-import { evidenceHash, type CoverageEvidence } from "../../trust/provider-edi/coverage-conflicts";
+import {
+  evidenceHash, type CoverageEvidence, type CoverageSourceChoiceInput,
+} from "../../trust/provider-edi/coverage-conflicts";
 import { conflictRuleInForce } from "../../trust/provider-edi/coverage-settings";
 import {
-  COVERAGE_ENTRY_PK, coverageEntriesCsv, coverageSummary, savedCoverageEntries, snapshotLists,
+  COVERAGE_CHOICE_PK, COVERAGE_ENTRY_PK, coverageEntriesCsv, coverageSummary,
+  savedCoverageChoices, savedCoverageEntries, snapshotLists,
 } from "../../trust/provider-edi/coverage-report";
-import type {
-  EdiCoverageAcknowledgement, EdiCoverageEntry, EdiCoverageReview, EdiCoverageRunSummary,
+import {
+  isChoosableCoverageReason, type EdiCoverageAcknowledgement, type EdiCoverageEntry,
+  type EdiCoverageReview, type EdiCoverageRunSummary, type EdiCoverageSourceChoice,
 } from "@shared/edi-coverage-choices";
 
 /**
@@ -61,6 +65,10 @@ function acknowledgementFor(data: any, exclusionDigest: string, rule: string): E
   return saved && saved.exclusionDigest === exclusionDigest && saved.rule === rule ? saved : null;
 }
 
+function savedCoverageChoicesFromData(data: any): EdiCoverageSourceChoice[] {
+  return Array.isArray(data?.coverageChoices) ? (data.coverageChoices as EdiCoverageSourceChoice[]) : [];
+}
+
 function coverageSnapshot(evidence: CoverageEvidence, data: any) {
   const staleMaintenance = evidence.staleMaintenance?.total ? evidence.staleMaintenance : null;
   return {
@@ -69,13 +77,14 @@ function coverageSnapshot(evidence: CoverageEvidence, data: any) {
     population: evidence.population, timings: evidence.timings,
     ...(staleMaintenance ? { staleMaintenance } : {}),
     ...coverageSummaryCounts(evidence),
+    invalidatedChoices: evidence.invalidatedChoices ?? [],
     // Bound what is saved for the screen, never what a run excludes or reports.
-    ...snapshotLists(evidence.exclusions, evidence.warnings),
+    ...snapshotLists(evidence.exclusions, evidence.warnings, evidence.chosenSources ?? []),
   };
 }
 function coverageSummaryCounts(evidence: CoverageEvidence) {
-  const { exclusionCount, warningCount, byReason } = coverageSummary(evidence, null);
-  return { exclusionCount, warningCount, byReason };
+  const { exclusionCount, warningCount, chosenCount, byReason } = coverageSummary(evidence, null);
+  return { exclusionCount, warningCount, chosenCount: chosenCount ?? 0, byReason };
 }
 
 function hasGeneratedReport(wizard: Wizard): boolean {
@@ -103,7 +112,7 @@ async function completedRows(ctx: WizardStepContext) {
  * read through here, so they agree.
  */
 const fileRows = <T extends { pk: string; data: unknown }>(rows: T[]) => orderEdiFamilies(
-  rows.filter(row => !row.pk.startsWith(COVERAGE_ENTRY_PK)),
+  rows.filter(row => !row.pk.startsWith(COVERAGE_ENTRY_PK) && !row.pk.startsWith(COVERAGE_CHOICE_PK)),
   row => (row.data ?? {}) as Record<string, unknown>,
 );
 /** Most family warnings saved with a run; the count is always complete. */
@@ -176,6 +185,7 @@ function invalidatedData(wizard: Wizard) {
     // Source choices saved by older runs stay on the record, read-only.
     coverageReviewed: false,
     coverageSnapshot: null,
+    coverageChoices: [],
     coverageAcknowledgement: null,
     previousGeneration: data.progress?.run ?? data.previousGeneration ?? null,
     progress: { ...data.progress, coverage: null, run: null, results: null, deliver: null },
@@ -186,11 +196,13 @@ function buildEdiContext(
   ctx: WizardStepContext,
   selected: SelectedConfig,
   completedOutput = false,
+  coverageChoices?: readonly CoverageSourceChoiceInput[],
 ): TrustProviderEdiContext {
   const data = (ctx.wizard.data as any) || {};
   const snapshot = completedOutput ? data.reportMeta?.generationContext : undefined;
   return {
     coverageCorrelation: { wizardId: ctx.wizardId, runId: ctx.runId },
+    coverageChoices,
     configId: selected.configId,
     configData: snapshot?.configData ?? selected.data ?? {},
     providerId: selected.providerId,
@@ -311,7 +323,10 @@ const coverageStep: WizardStepHandler = {
     const selected = readSelectedConfig(ctx.wizard);
     if (!selected) throw new Error("Pick Configuration and save Parameters first.");
     const plugin = resolvePlugin(selected.pluginId);
-    const none = { exclusions: [], warnings: [], acknowledgement: null, generated: null, legacyDecisions: [] };
+    const none = {
+      exclusions: [], warnings: [], chosenSources: [], invalidatedChoices: [],
+      acknowledgement: null, generated: null, legacyDecisions: [],
+    };
     if (!plugin.benefitSiriusIds?.length) return { applicable: false, ...none };
     const blocker = generationBlocker(ctx.wizard);
     if (blocker) throw new Error(blocker);
@@ -331,8 +346,12 @@ const coverageStep: WizardStepHandler = {
         fingerprint: snapshot.fingerprint, checkedAt: snapshot.checkedAt, population: snapshot.population,
         staleMaintenance: snapshot.staleMaintenance ?? null,
         timings: snapshot.timings, exclusionDigest: snapshot.exclusionDigest,
-        exclusionCount: snapshot.exclusionCount, warningCount: snapshot.warningCount, byReason: snapshot.byReason,
+        exclusionCount: snapshot.exclusionCount, warningCount: snapshot.warningCount,
+        chosenCount: snapshot.chosenCount ?? snapshot.chosenSources?.length ?? 0,
+        byReason: snapshot.byReason,
         shown: snapshot.shown, exclusions: snapshot.exclusions, warnings: snapshot.warnings,
+        chosenSources: snapshot.chosenSources ?? [],
+        invalidatedChoices: snapshot.invalidatedChoices ?? [],
         acknowledgement: acknowledgementFor(data, snapshot.exclusionDigest, snapshot.rule),
       } : {}),
       generated: generated ? (data.reportMeta?.coverage as EdiCoverageRunSummary | undefined) ?? null : null,
@@ -349,16 +368,22 @@ const coverageStep: WizardStepHandler = {
     if (!selected || !snapshot?.exclusionDigest || snapshot.revision !== coverageRevision(data))
       throw new Error("Check Coverage sources before downloading the exclusion list.");
     let entries: EdiCoverageEntry[] = [...snapshot.exclusions, ...snapshot.warnings];
-    if (entries.length < snapshot.exclusionCount + snapshot.warningCount) {
+    let chosenSources: EdiCoverageSourceChoice[] = snapshot.chosenSources ?? [];
+    const expectedChosen = snapshot.chosenCount ?? chosenSources.length;
+    if (entries.length < snapshot.exclusionCount + snapshot.warningCount || chosenSources.length < expectedChosen) {
       // The saved check kept only what the screen shows. The download is
       // always complete, so read the list again and prove it is the same one.
-      const evidence = await readCoverageEvidence(buildEdiContext(ctx, selected), resolvePlugin(selected.pluginId));
+      const evidence = await readCoverageEvidence(
+        buildEdiContext(ctx, selected, false, savedCoverageChoicesFromData(data)),
+        resolvePlugin(selected.pluginId),
+      );
       if (evidence.exclusionDigest !== snapshot.exclusionDigest || evidence.warnings.length !== snapshot.warningCount)
         throw new Error("Coverage changed since it was checked. Check Coverage sources again, then download the list.");
       entries = [...evidence.exclusions, ...evidence.warnings];
+      chosenSources = evidence.chosenSources;
     }
     return {
-      content: coverageEntriesCsv(entries, snapshot.rule),
+      content: coverageEntriesCsv(entries, snapshot.rule, chosenSources),
       filename: `edi-coverage-exclusions-${String(snapshot.checkedAt ?? "").slice(0, 10) || "check"}.csv`,
       mimeType: "text/csv; charset=utf-8",
     };
@@ -367,14 +392,16 @@ const coverageStep: WizardStepHandler = {
     const action = String(ctx.input.action ?? "check");
     if (action === "decision" || action === "complete")
       throw new Error("Manual source decisions are no longer accepted. Conflicting coverage is left out automatically: check Coverage sources and acknowledge the exclusion list.");
-    if (action !== "check" && action !== "acknowledge") throw new Error("Unknown coverage action.");
+    if (action !== "check" && action !== "acknowledge" && action !== "choose" && action !== "clear")
+      throw new Error("Unknown coverage action.");
     const { getEffectiveUser } = await import("../../../modules/masquerade");
     const { dbUser } = await getEffectiveUser((ctx.req as any).session, (ctx.req as any).user);
     if (!dbUser?.id) throw new Error("An effective administrator is required.");
     const selected = readSelectedConfig(ctx.wizard);
-    if (action === "acknowledge" && selected && resolvePlugin(selected.pluginId).benefitSiriusIds?.length) {
-      const data = ctx.wizard.data as any;
-      const revision = coverageRevision(data);
+    const isCoveragePlugin = !!(selected && resolvePlugin(selected.pluginId).benefitSiriusIds?.length);
+    const data = ctx.wizard.data as any;
+    const revision = coverageRevision(data);
+    if (action === "acknowledge" && isCoveragePlugin) {
       if (data.progress?.coverage?.status !== "completed")
         throw new Error("Check coverage and wait for the check to finish before acknowledging.");
       if (!data.coverageSnapshot?.exclusionDigest) throw new Error("Check Coverage sources first.");
@@ -382,6 +409,54 @@ const coverageStep: WizardStepHandler = {
         throw new Error("Settings or the exclusion rule changed. Check coverage again before acknowledging.");
       if (ctx.input.exclusionDigest !== data.coverageSnapshot.exclusionDigest)
         throw new Error("The exclusion list changed. Reload Coverage sources and review it again.");
+    }
+    if ((action === "choose" || action === "clear") && isCoveragePlugin) {
+      if (conflictRuleInForce() !== "exclude-conflicting")
+        throw new Error("Choosing a coverage source is not allowed while the strict conflict rule is in force.");
+      if (data.progress?.coverage?.status !== "completed")
+        throw new Error("Check coverage and wait for the check to finish before changing coverage source choices.");
+      const snapshot = data.coverageSnapshot;
+      if (!snapshot?.exclusionDigest) throw new Error("Check Coverage sources first.");
+      if (ctx.input.revision !== revision || snapshot.revision !== revision)
+        throw new Error("Settings or the exclusion rule changed. Check coverage again before changing coverage source choices.");
+      const key = typeof ctx.input.key === "string" ? ctx.input.key.trim() : "";
+      if (!key) throw new Error("A conflict key is required.");
+      if (action === "choose") {
+        const candidateDigest = typeof ctx.input.candidateDigest === "string" ? ctx.input.candidateDigest.trim() : "";
+        const chosenRecordId = typeof ctx.input.chosenRecordId === "string" ? ctx.input.chosenRecordId.trim() : "";
+        if (!candidateDigest || !chosenRecordId) throw new Error("candidateDigest and chosenRecordId are required.");
+        if (ctx.input.note !== undefined && ctx.input.note !== null && typeof ctx.input.note !== "string")
+          throw new Error("Note must be plain text.");
+        const trimmedNote = typeof ctx.input.note === "string" ? ctx.input.note.trim() : "";
+        if (trimmedNote.length > 500) throw new Error("Note must be 500 characters or fewer.");
+        const exclusions: EdiCoverageEntry[] = snapshot.exclusions ?? [];
+        const chosenList: EdiCoverageSourceChoice[] = snapshot.chosenSources ?? [];
+        const entry = exclusions.find(e => `${e.workerId}|${e.benefitId}|${e.month}` === key);
+        const existingChoice = chosenList.find(c => c.key === key);
+        if (entry) {
+          if (!isChoosableCoverageReason(entry.reason))
+            throw new Error("A coverage source cannot be chosen for this entry. Resolve the subscriber's conflict instead.");
+          if (entry.candidateDigest !== candidateDigest)
+            throw new Error("The conflicting coverage records changed. Reload Coverage sources and review again.");
+          if (!entry.records.some(r => r.id === chosenRecordId))
+            throw new Error("The chosen coverage record is not one of the conflicting candidates.");
+        } else if (existingChoice) {
+          if (existingChoice.candidateDigest !== candidateDigest)
+            throw new Error("The conflicting coverage records changed. Reload Coverage sources and review again.");
+          if (!existingChoice.candidates.some(r => r.id === chosenRecordId))
+            throw new Error("The chosen coverage record is not one of the conflicting candidates.");
+        } else {
+          const shownExclusions = snapshot.shown?.exclusions ?? exclusions.length;
+          const shownChoices = snapshot.shown?.chosenSources ?? chosenList.length;
+          const totalChoices = snapshot.chosenCount ?? chosenList.length;
+          if (shownExclusions >= snapshot.exclusionCount && shownChoices >= totalChoices)
+            throw new Error("That conflict is no longer on the current coverage list. Check Coverage sources again.");
+        }
+        return { ...ctx.input, action, actor: dbUser.id, key, candidateDigest, chosenRecordId, note: trimmedNote || null };
+      }
+      if (!savedCoverageChoicesFromData(data).some(c => c.key === key))
+        throw new Error("That saved coverage source choice was not found on this run.");
+      return { ...ctx.input, action, actor: dbUser.id, key };
     }
     return { ...ctx.input, action, actor: dbUser.id };
   },
@@ -404,13 +479,65 @@ const coverageStep: WizardStepHandler = {
       };
       return { data: { coverageAcknowledgement: acknowledgement, coverageReviewed: true } };
     }
-    const evidence = await readCoverageEvidence(buildEdiContext(ctx, selected), plugin, ctx.reportProgress);
+    const existingChoices = savedCoverageChoicesFromData(data);
+    if (ctx.input.action === "choose") {
+      if (conflictRuleInForce() !== "exclude-conflicting")
+        throw new Error("Choosing a coverage source is not allowed while the strict conflict rule is in force.");
+      const key = String(ctx.input.key ?? "");
+      const candidateDigest = String(ctx.input.candidateDigest ?? "");
+      const chosenRecordId = String(ctx.input.chosenRecordId ?? "");
+      const note = typeof ctx.input.note === "string" && ctx.input.note.trim() ? ctx.input.note.trim() : null;
+      const nextChoice: CoverageSourceChoiceInput = {
+        key, candidateDigest, chosenRecordId,
+        chosenBy: String(ctx.input.actor ?? ""),
+        chosenAt: new Date().toISOString(),
+        note,
+      };
+      const nextChoices: CoverageSourceChoiceInput[] = [
+        ...existingChoices.filter(c => c.key !== key),
+        nextChoice,
+      ];
+      const evidence = await readCoverageEvidence(
+        buildEdiContext(ctx, selected, false, nextChoices), plugin, ctx.reportProgress,
+      );
+      if (!evidence.chosenSources.some(c => c.key === key && c.chosenRecordId === chosenRecordId && c.candidateDigest === candidateDigest)) {
+        throw new Error("The chosen coverage source could not be applied because underlying coverage changed or the conflict is not choosable. Check Coverage sources again.");
+      }
+      const acknowledgement = acknowledgementFor(data, evidence.exclusionDigest, evidence.rule);
+      return { data: {
+        coverageChoices: evidence.chosenSources,
+        coverageSnapshot: coverageSnapshot(evidence, data),
+        coverageAcknowledgement: acknowledgement,
+        coverageReviewed: !evidence.exclusions.length || !!acknowledgement,
+      } };
+    }
+    if (ctx.input.action === "clear") {
+      if (conflictRuleInForce() !== "exclude-conflicting")
+        throw new Error("Clearing a coverage source choice is not allowed while the strict conflict rule is in force.");
+      const key = String(ctx.input.key ?? "");
+      const nextChoices = existingChoices.filter(c => c.key !== key);
+      const evidence = await readCoverageEvidence(
+        buildEdiContext(ctx, selected, false, nextChoices), plugin, ctx.reportProgress,
+      );
+      const acknowledgement = acknowledgementFor(data, evidence.exclusionDigest, evidence.rule);
+      return { data: {
+        coverageChoices: evidence.chosenSources,
+        coverageSnapshot: coverageSnapshot(evidence, data),
+        coverageAcknowledgement: acknowledgement,
+        coverageReviewed: !evidence.exclusions.length || !!acknowledgement,
+      } };
+    }
+    const evidence = await readCoverageEvidence(
+      buildEdiContext(ctx, selected, false, existingChoices), plugin, ctx.reportProgress,
+    );
+    const acknowledgement = acknowledgementFor(data, evidence.exclusionDigest, evidence.rule);
     // Nothing excluded needs no acknowledgement; an earlier acknowledgement
     // of this exact list still stands.
     return { data: {
+      coverageChoices: evidence.chosenSources ?? [],
       coverageSnapshot: coverageSnapshot(evidence, data),
-      coverageReviewed: !evidence.exclusions.length ||
-        !!acknowledgementFor(data, evidence.exclusionDigest, evidence.rule),
+      ...(data.coverageAcknowledgement ? { coverageAcknowledgement: acknowledgement } : {}),
+      coverageReviewed: !evidence.exclusions.length || !!acknowledgement,
     } };
   },
 };
@@ -438,7 +565,8 @@ const runStep: WizardStepHandler = {
     const selected = readSelectedConfig(ctx.wizard);
     if (!selected) throw new Error("Pick an EDI configuration first");
     const plugin = resolvePlugin(selected.pluginId);
-    const ediCtx = buildEdiContext(ctx, selected);
+    const savedChoices = savedCoverageChoicesFromData(ctx.wizard.data);
+    const ediCtx = buildEdiContext(ctx, selected, false, savedChoices);
 
     // Invalidate the old description BEFORE replacing any rows. Keep concurrent
     // runner progress intact, and honor the run ownership fence when supplied.
@@ -451,7 +579,13 @@ const runStep: WizardStepHandler = {
     let evidence: CoverageEvidence | undefined;
     let acknowledgement: EdiCoverageAcknowledgement | null = null;
     if (plugin.benefitSiriusIds?.length) {
+      if (conflictRuleInForce() === "refuse-conflicting" && savedChoices.length) {
+        throw new Error("Saved coverage source choices cannot be applied while the strict conflict rule is in force. Check Coverage sources again.");
+      }
       evidence = await readCoverageEvidence(ediCtx, plugin, ctx.reportProgress, "first-read");
+      if (evidence.invalidatedChoices?.length) {
+        throw new Error(`${evidence.invalidatedChoices.length} saved coverage source choice(s) are no longer valid because underlying coverage changed. Open Coverage sources, check coverage again, and review your choices before generating.`);
+      }
       acknowledgement = acknowledgementFor(ctx.wizard.data, evidence.exclusionDigest, evidence.rule);
       // Leaving a member out of a replacement membership file can make the
       // carrier end their coverage, so an administrator accepts the exact list.
@@ -540,6 +674,7 @@ const runStep: WizardStepHandler = {
     ediCtx.coverageEvidence = undefined;
     const firstRead = evidence && {
       rule: evidence.rule, exclusions: evidence.exclusions, warnings: evidence.warnings,
+      chosenSources: evidence.chosenSources ?? [],
       fingerprint: evidence.fingerprint, exclusionDigest: evidence.exclusionDigest,
       staleMaintenance: evidence.staleMaintenance,
     };
@@ -551,11 +686,13 @@ const runStep: WizardStepHandler = {
       const entries: EdiCoverageEntry[] = [...firstRead.exclusions, ...firstRead.warnings];
       for (let i = 0; i < entries.length; i++)
         await ctx.storage.wizards.saveReportData(ctx.wizardId, `${COVERAGE_ENTRY_PK}${String(i).padStart(7, "0")}`, { coverageEntry: entries[i] });
+      for (let i = 0; i < firstRead.chosenSources.length; i++)
+        await ctx.storage.wizards.saveReportData(ctx.wizardId, `${COVERAGE_CHOICE_PK}${String(i).padStart(7, "0")}`, { coverageChoice: firstRead.chosenSources[i] });
       // Only the fingerprint of the final read is kept.
-      const freshFingerprint = (await readCoverageEvidence(ediCtx, plugin,
+      const freshRead = await readCoverageEvidence(ediCtx, plugin,
         (percent, details) => ctx.reportProgress(percent, { ...details, phase: `Final evidence validation: ${details?.phase ?? ""}` }),
-        "final-validation")).fingerprint;
-      if (freshFingerprint !== firstRead.fingerprint)
+        "final-validation");
+      if (freshRead.fingerprint !== firstRead.fingerprint || freshRead.invalidatedChoices?.length)
         throw new Error("Coverage evidence changed during generation. Check Coverage sources and regenerate; these rows are not available for delivery.");
       coverage = coverageSummary(firstRead, acknowledgement);
     }
@@ -655,8 +792,14 @@ const deliverStep: WizardStepHandler = {
       // Built on request from what this generated run saved; never stored as a file.
       const summary = (ctx.wizard.data as any).reportMeta?.coverage as EdiCoverageRunSummary | null | undefined;
       if (!summary) throw new Error("This run was generated before exclusion lists were saved. Regenerate it to produce one.");
+      const rows = await completedRows(ctx);
+      const savedChoices = savedCoverageChoices(rows);
       return {
-        content: coverageEntriesCsv(savedCoverageEntries(await completedRows(ctx)), summary.rule),
+        content: coverageEntriesCsv(
+          savedCoverageEntries(rows),
+          summary.rule,
+          savedChoices.length ? savedChoices : summary.chosenSources ?? [],
+        ),
         filename: `${filename.replace(/\.[^.]+$/, "")}-coverage-exclusions.csv`,
         mimeType: "text/csv; charset=utf-8",
       };

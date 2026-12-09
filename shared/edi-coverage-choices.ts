@@ -13,6 +13,17 @@ export type EdiCoverageExclusionReason =
   | "supplemental-conflict";
 export type EdiCoverageEntryReason = EdiCoverageExclusionReason | "in-run-conflict";
 
+/** Conflict reasons where an administrator may choose a single source for this run. */
+export const CHOOSABLE_COVERAGE_REASONS: readonly EdiCoverageExclusionReason[] = [
+  "conflicting-coverage",
+  "termination-conflict",
+  "family-member-conflict",
+  "supplemental-conflict",
+];
+export function isChoosableCoverageReason(reason: EdiCoverageEntryReason | undefined): reason is EdiCoverageExclusionReason {
+  return !!reason && (CHOOSABLE_COVERAGE_REASONS as readonly string[]).includes(reason);
+}
+
 /** One wording for the screen, the download and the built-in help. */
 export const EDI_COVERAGE_REASONS: Record<EdiCoverageEntryReason, { label: string; meaning: string }> = {
   "conflicting-coverage": {
@@ -68,6 +79,42 @@ export interface EdiCoverageEntry {
   /** yyyy-mm */
   month: string;
   records: EdiCoverageRecord[];
+  /** Digest of the competing candidates; present on choosable conflicts under the exclusion rule. */
+  candidateDigest?: string;
+}
+/** An administrator's run-scoped source choice for one conflicting person-benefit-month. */
+export interface EdiCoverageSourceChoice {
+  /** `${workerId}|${benefitId}|${month}` (month is yyyy-mm). */
+  key: string;
+  workerId: string;
+  personLabel: string;
+  benefitId: string;
+  benefitLabel: string;
+  /** yyyy-mm */
+  month: string;
+  /** Conflict reason resolved by this choice. */
+  reason: EdiCoverageExclusionReason;
+  /** Digest of the exact competing candidate records when chosen. */
+  candidateDigest: string;
+  /** The chosen coverage record ID included for this run. */
+  chosenRecordId: string;
+  chosenBy: string;
+  chosenAt: string;
+  /** Optional note explaining why this source was chosen for the run. */
+  note: string | null;
+  /** Snapshot of every competing candidate record when chosen. */
+  candidates: EdiCoverageRecord[];
+}
+/** A previously saved choice invalidated because underlying coverage changed. */
+export interface EdiCoverageInvalidatedChoice {
+  key: string;
+  workerId: string;
+  personLabel: string;
+  benefitId: string;
+  benefitLabel: string;
+  month: string;
+  chosenRecordId: string;
+  reason: string;
 }
 /**
  * A conflict listed outside any feed run (the Conflicting Coverage report).
@@ -110,10 +157,13 @@ export interface EdiCoverageRunSummary {
   rule: EdiCoverageRule;
   exclusionCount: number;
   warningCount: number;
+  chosenCount?: number;
   byReason: Partial<Record<EdiCoverageEntryReason, number>>;
   fingerprint: string;
   exclusionDigest: string;
   acknowledgement: EdiCoverageAcknowledgement | null;
+  /** Run-scoped choices applied to this generated file. */
+  chosenSources?: EdiCoverageSourceChoice[];
   staleMaintenance?: EdiStaleMaintenanceSummary | null;
 }
 
@@ -160,11 +210,14 @@ export interface EdiCoverageReview {
   exclusionDigest?: string;
   exclusionCount?: number;
   warningCount?: number;
+  chosenCount?: number;
   byReason?: Partial<Record<EdiCoverageEntryReason, number>>;
   /** The saved list was shortened for the screen; the download is complete. */
-  shown?: { exclusions: number; warnings: number };
+  shown?: { exclusions: number; warnings: number; chosenSources?: number };
   exclusions: EdiCoverageEntry[];
   warnings: EdiCoverageEntry[];
+  chosenSources: EdiCoverageSourceChoice[];
+  invalidatedChoices?: EdiCoverageInvalidatedChoice[];
   acknowledgement: EdiCoverageAcknowledgement | null;
   /** The list saved with the generated file, when one exists. */
   generated: EdiCoverageRunSummary | null;

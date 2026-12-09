@@ -6,8 +6,9 @@ import { selectTerminationCandidates } from "../../server/plugins/trust/provider
 import { carrierLayoutCsv } from "../../server/plugins/trust/provider-edi/carrier-csv";
 import { ediReadFixture, registeredEdiPlugins, segmentStartRow } from "./fixtures/harness";
 import {
-  applyConflictRule, competingSources, correctionRequired, evidenceHash, evidenceHashRecords, exclusionDigest,
-  type CoverageEvidence, type EvidenceRelation, type EvidenceRow,
+  applyConflictRule, candidateEvidenceDigest, competingSources, correctionRequired, coverageKey,
+  evidenceHash, evidenceHashRecords, exclusionDigest,
+  type CoverageEvidence, type CoverageSourceChoiceInput, type EvidenceRelation, type EvidenceRow,
 } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
 import { readSourceSegmentStarts as readSegmentStarts, requireSegmentStart } from "../../server/plugins/trust/provider-edi/coverage-starts";
 import type { EdiCoverageEntry } from "@shared/edi-coverage-choices";
@@ -190,6 +191,94 @@ describe("exclusion cascade for conflicting coverage", () => {
     expect(exclusionDigest("exclude-conflicting", list.slice(0, 1))).not.toBe(digest);
     expect(exclusionDigest("exclude-conflicting", [entry("a", ["1", "2"]), entry("b", ["3", "5"])])).not.toBe(digest);
     expect(exclusionDigest("refuse-conflicting", list)).not.toBe(digest);
+    const withChoice = exclusionDigest("exclude-conflicting", list, [
+      { key: "c|benefit|2026-10", candidateDigest: "cand-1", chosenRecordId: "rec-1" },
+    ]);
+    expect(withChoice).not.toBe(digest);
+    expect(exclusionDigest("exclude-conflicting", list, [
+      { key: "c|benefit|2026-10", candidateDigest: "cand-1", chosenRecordId: "rec-2" },
+    ])).not.toBe(withChoice);
+  });
+  it("applies valid run-scoped choices, unblocks dependents on own coverage, and keeps dependents excluded on dependent resolution", () => {
+    const parentRows = [row(10), row(10, cobraEmployer)];
+    const parentChoice: CoverageSourceChoiceInput = {
+      key: coverageKey(parentRows[0]),
+      candidateDigest: candidateEvidenceDigest(parentRows),
+      chosenRecordId: "parent-10",
+      chosenBy: "admin-1",
+      chosenAt: "2026-10-15T12:00:00.000Z",
+      note: "Keep non-COBRA",
+    };
+    const resolved = applyConflictRule(
+      [...parentRows, child(10), ...bystanders],
+      relations(relation, otherRelation),
+      new Map([[parentChoice.key, parentChoice]]),
+    );
+    expect([...resolved.excludedIds].sort()).toEqual(["cobra"]);
+    expect(resolved.groups).toEqual([]);
+    expect(resolved.refused).toEqual([]);
+    expect(resolved.invalidatedChoices).toEqual([]);
+    expect([...resolved.resolvedAnchorIds].sort()).toEqual(["child-10", "parent-10"]);
+    expect(resolved.appliedChoices).toHaveLength(1);
+
+    // Resolving a subscriber to a dependent record instead of own coverage keeps their dependents excluded.
+    const grandparentRelation = { id: "gp-rel", worker1: "grandparent", worker2: "parent", startYmd: null, endYmd: null };
+    const parentAsDep = row(10, { id: "parent-as-dep", sourceRelationId: "gp-rel" });
+    const competingParent = [row(10), parentAsDep];
+    const chooseDepChoice: CoverageSourceChoiceInput = {
+      key: coverageKey(competingParent[0]),
+      candidateDigest: candidateEvidenceDigest(competingParent),
+      chosenRecordId: "parent-as-dep",
+      chosenBy: "admin-1",
+      chosenAt: "2026-10-15T12:00:00.000Z",
+      note: "Use dependent record",
+    };
+    const cascade = applyConflictRule(
+      [row(10, { id: "gp-10", workerId: "grandparent" }), ...competingParent, child(10)],
+      relations(relation, grandparentRelation),
+      new Map([[chooseDepChoice.key, chooseDepChoice]]),
+    );
+    expect([...cascade.excludedIds].sort()).toEqual(["child-10", "parent-10"]);
+    expect(cascade.groups.map(g => [g.reason, g.rows.map(r => r.id)])).toEqual([
+      ["subscriber-excluded", ["child-10"]],
+    ]);
+
+    // Stale candidateDigest invalidates the choice and falls back to excluding the conflict.
+    const stale = applyConflictRule(
+      [...parentRows, child(10)],
+      relations(relation),
+      new Map([[parentChoice.key, { ...parentChoice, candidateDigest: "outdated-digest" }]]),
+    );
+    expect(stale.invalidatedChoices).toHaveLength(1);
+    expect([...stale.excludedIds].sort()).toEqual(["child-10", "cobra", "parent-10"]);
+  });
+  it("resolves termination conflicts and unblocks ended dependents when subscriber own coverage is chosen", () => {
+    const parentRows = [row(10), row(10, cobraEmployer)];
+    const parentChoice: CoverageSourceChoiceInput = {
+      key: coverageKey(parentRows[0]),
+      candidateDigest: candidateEvidenceDigest(parentRows),
+      chosenRecordId: "cobra",
+      chosenBy: "admin-1",
+      chosenAt: "2026-11-01T00:00:00.000Z",
+      note: "Use COBRA for ending",
+    };
+    const res = selectTerminationCandidates(
+      [event("parent"), event("child")],
+      [...parentRows, child(10)],
+      [relation],
+      new Set(),
+      "2026-11-01",
+      policy,
+      new Set(),
+      new Map([[parentChoice.key, parentChoice]]),
+    );
+    expect(res.excluded).toEqual([]);
+    expect(res.selected).toMatchObject([
+      { workerId: "child", familyWmbId: "cobra", memberWmbId: "child-10", role: "dependent" },
+      { workerId: "parent", familyWmbId: "cobra", memberWmbId: "cobra", role: "subscriber" },
+    ]);
+    expect([...(res.excludedIds ?? [])]).toEqual(["parent-10"]);
+    expect([...(res.resolvedAnchorIds ?? [])].sort()).toEqual(["child-10", "cobra"]);
   });
 });
 

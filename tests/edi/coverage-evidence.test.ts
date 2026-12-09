@@ -3,7 +3,7 @@ import { ediReadFixture, requireEdiPlugin, segmentStartRow } from "./fixtures/ha
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
 import { CoverageEventsNotReadyError } from "../../server/plugins/trust/provider-edi/coverage-readiness";
 import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS, heapLimitBytes, heapSizeLimit } from "../../server/plugins/trust/provider-edi/coverage-budget";
-import type { EvidenceRow } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
+import { candidateEvidenceDigest, coverageKey, type EvidenceRow } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
 import { CoverageDatabaseError } from "../../server/plugins/trust/provider-edi/coverage-database-error";
 import { logger } from "../../server/logger";
 import { DrizzleQueryError } from "drizzle-orm";
@@ -251,6 +251,71 @@ describe("ended families are judged on every record a family member holds", () =
     const fixture = evidenceFixture(reads(), true);
     await expect(readCoverageEvidence(fixture.ctx, kaiser)).rejects.toThrow(/Correction required.*family member of an ended subscriber.*child-own-10.*nothing was excluded/s);
     fixture.assertReadsConsumed();
+  });
+  it("applies a valid run-scoped choice to a report-month conflict and unblocks its dependent", async () => {
+    const parentOwn = coverage("parent-own", "parent", 11);
+    const parentCobra = coverage("parent-cobra", "parent", 11, { employerId: "cobra-emp", employerSiriusId: "COBRA" });
+    const dep = coverage("child-11", "child", 11, { sourceRelationId: "rel-1" });
+    const rel = { relationId: "rel-1", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
+    const digest = candidateEvidenceDigest([parentOwn, parentCobra]);
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "K" }],
+      ready("trust-wmb-restart"),
+      [parentOwn, parentCobra, { ...dep, ...rel }],
+      [segmentStartRow(parentOwn, { restart: 3 }), segmentStartRow(dep, { restart: 3 })],
+      [{ id: "parent", name: "Fictional Parent" }],
+      [{ id: "benefit", name: "Fictional Plan" }],
+      [{ id: "employer", name: "Fictional Employer" }, { id: "cobra-emp", name: "COBRA" }],
+    ], false);
+    fixture.ctx.coverageChoices = [{
+      key: coverageKey(parentOwn),
+      candidateDigest: digest,
+      chosenRecordId: "parent-own",
+      chosenBy: "admin-1",
+      chosenAt: "2026-11-15T10:00:00.000Z",
+      note: "Keep non-COBRA for November",
+    }];
+    const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+    fixture.assertReadsConsumed();
+    expect(evidence.exclusions).toEqual([]);
+    expect([...evidence.excludedIds]).toEqual(["parent-cobra"]);
+    expect([...evidence.resolvedAnchorIds].sort()).toEqual(["child-11", "parent-own"]);
+    expect(evidence.invalidatedChoices).toEqual([]);
+    expect(evidence.chosenSources).toMatchObject([{
+      key: coverageKey(parentOwn),
+      chosenRecordId: "parent-own",
+      chosenBy: "admin-1",
+      note: "Keep non-COBRA for November",
+      reason: "conflicting-coverage",
+    }]);
+  });
+  it("records invalidated choices when underlying coverage changed or conflict disappeared", async () => {
+    const member = coverage("member-11", "member", 11);
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "K" }],
+      ready("trust-wmb-restart"),
+      [member],
+      [segmentStartRow(member, { restart: 3 })],
+    ], false);
+    fixture.ctx.coverageChoices = [{
+      key: coverageKey(member),
+      candidateDigest: "stale-digest",
+      chosenRecordId: "member-11",
+      chosenBy: "admin-1",
+      chosenAt: "2026-11-15T10:00:00.000Z",
+      note: null,
+      personLabel: "Fictional Member",
+      benefitLabel: "Fictional Plan",
+      month: "2026-11",
+    }];
+    const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+    fixture.assertReadsConsumed();
+    expect(evidence.chosenSources).toEqual([]);
+    expect(evidence.invalidatedChoices).toMatchObject([{
+      key: coverageKey(member),
+      chosenRecordId: "member-11",
+      reason: expect.stringContaining("no longer present"),
+    }]);
   });
 });
 

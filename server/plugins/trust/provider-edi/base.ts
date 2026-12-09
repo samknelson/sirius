@@ -539,7 +539,7 @@ export async function buildMemberUnits(
     const known = ctx.coverageEvidence?.starts;
     const anchorIds = [...new Set([...wmbRows.map(r => r.id), ...relevantDeps.map(r => r.depWmbId)])];
     const unresolved = anchorIds.filter(id => !known?.has(id));
-    const batchStarts = new Map((unresolved.length ? await readSegmentStarts(db, unresolved) : []).map(start => [start.id, start]));
+    const batchStarts = new Map((unresolved.length ? await readSegmentStarts(db, unresolved, ctx.coverageEvidence?.resolvedAnchorIds) : []).map(start => [start.id, start]));
     const segmentFor = (id: string) => requireSegmentStart(known?.get(id) ?? batchStarts.get(id), id);
     // subscriberWorkerId|benefitId|year-month → dependent rows.
     const depsBySubscriber = new Map<string, typeof depWmbRows>();

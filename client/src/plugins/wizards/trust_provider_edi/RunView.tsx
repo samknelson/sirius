@@ -19,6 +19,7 @@ export function RunView(props: WizardStepComponentProps) {
             ? `This file would leave out ${review.data?.exclusionCount} coverage record group(s). Ask an administrator to open Coverage sources, review the exclusion list and acknowledge it before generating.`
             : undefined;
   const acknowledged = ready && review.data?.applicable ? review.data.acknowledgement : null;
+  const chosenCount = ready && review.data?.applicable ? (review.data.chosenCount ?? review.data.chosenSources?.length ?? 0) : 0;
   return <div className="space-y-4">
     {(needsAcknowledgement || review.isError) && <Alert>
       <AlertDescription>
@@ -28,6 +29,10 @@ export function RunView(props: WizardStepComponentProps) {
     </Alert>}
     {ready && review.data?.applicable &&
       <StaleMaintenanceNotice staleMaintenance={review.data.staleMaintenance} phase="generate" />}
+    {chosenCount > 0 && <p role="status" className="rounded-md border p-3 text-sm" data-testid="text-run-chosen-sources">
+      This run applies {chosenCount} administrator-chosen coverage source{chosenCount === 1 ? "" : "s"} for this file only.
+      Underlying coverage records are unchanged. Generation re-verifies every choice and stops if coverage has changed.
+    </p>}
     {acknowledged && <p role="status" className="rounded-md border p-3 text-sm">
       This file will leave out {acknowledged.exclusionCount} coverage record group(s), acknowledged by {acknowledged.acknowledgedBy} on {formatWhen(acknowledged.acknowledgedAt)}.
       Generation reads coverage again and stops if the list has changed.

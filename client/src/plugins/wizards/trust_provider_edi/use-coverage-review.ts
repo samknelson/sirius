@@ -100,10 +100,32 @@ export function useCoverageReview(wizardId: string, autoStart = true) {
       { action: "acknowledge", revision: review.data?.revision, exclusionDigest: review.data?.exclusionDigest }),
     onSettled: reloadStatus,
   });
+  const onChoiceAdmitted = (admitted: { started: boolean; runId: string }) => {
+    queryClient.setQueryData<{ data?: { progress?: { run?: Progress; coverage?: Progress } } }>(
+      [wizardUrl], old => old ? { ...old, data: { ...old.data, progress: {
+        ...old.data?.progress, coverage: { status: "in_progress", runId: admitted.runId, phase: "Re-checking coverage" },
+      } } } : old);
+  };
+  const choose = useMutation({
+    mutationFn: (payload: { key: string; candidateDigest: string; chosenRecordId: string; note?: string }) =>
+      request<{ started: boolean; runId: string }>(`/api/wizards/${wizardId}/dispatch/coverage/run`, {
+        action: "choose", revision: review.data?.revision, ...payload,
+      }),
+    onSuccess: onChoiceAdmitted,
+    onSettled: reloadStatus,
+  });
+  const clearChoice = useMutation({
+    mutationFn: (key: string) =>
+      request<{ started: boolean; runId: string }>(`/api/wizards/${wizardId}/dispatch/coverage/run`, {
+        action: "clear", revision: review.data?.revision, key,
+      }),
+    onSuccess: onChoiceAdmitted,
+    onSettled: reloadStatus,
+  });
   const ready = !statusUnavailable && !running &&
     (review.data?.applicable === false || (review.data?.ready === true && progress?.status === "completed"));
-  return { review, acknowledge, refresh, running, generating, statusUnavailable, statusLoading: wizard.isPending,
-    progress, start, ready,
+  return { review, acknowledge, choose, clearChoice, refresh, running, generating, statusUnavailable,
+    statusLoading: wizard.isPending, progress, start, ready,
     /** The current list leaves records out and no administrator has accepted it. */
     needsAcknowledgement: ready && !!review.data?.applicable && (review.data.exclusionCount ?? 0) > 0 &&
       !review.data.acknowledgement,

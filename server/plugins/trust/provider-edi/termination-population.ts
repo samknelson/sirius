@@ -1,7 +1,11 @@
 import { and, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { trustWmb, trustWmbEvents, trustWmbScanQueue, workerRelations, employers } from "@shared/schema";
 import { assertUnambiguousMonth } from "./coverage-segments";
-import { competingSources, correctionRequired, relationCoversMonth, type EvidenceRow, type ExcludedGroup } from "./coverage-conflicts";
+import {
+  competingSources, correctionRequired, coverageKey, matchValidChoice, relationCoversMonth,
+  type AppliedChoiceGroup, type CoverageSourceChoiceInput, type EvidenceRow, type ExcludedGroup,
+  type InvalidatedChoiceRecord,
+} from "./coverage-conflicts";
 import { requireSegmentStart, resolveSegmentStarts } from "./coverage-starts";
 import { CoverageBudget, COVERAGE_LIMITS, readBudgetedPages } from "./coverage-budget";
 import type { TrustProviderEdiContext } from "./registry";
@@ -83,7 +87,15 @@ export function selectTerminationCandidates(
   confirmedEventIds: ReadonlySet<string>, asOf: string,
   policy: ReturnType<typeof readTerminationPolicy>,
   contradictedEventIds: ReadonlySet<string> = new Set(),
-): { selected: TerminationSelection[]; excluded: ExcludedGroup[] } {
+  choices?: ReadonlyMap<string, CoverageSourceChoiceInput>,
+): {
+  selected: TerminationSelection[];
+  excluded: ExcludedGroup[];
+  excludedIds?: Set<string>;
+  appliedChoices?: AppliedChoiceGroup[];
+  resolvedAnchorIds?: Set<string>;
+  invalidatedChoices?: InvalidatedChoiceRecord[];
+} {
   const window = terminationWindow(asOf, policy.months);
   const relationMap = new Map(relations.map(r => [r.id, r]));
   const byPerson = new Map<string, Coverage[]>();
@@ -95,6 +107,10 @@ export function selectTerminationCandidates(
   }
   const selected: TerminationSelection[] = [];
   const excluded: ExcludedGroup[] = [];
+  const excludedIds = new Set<string>();
+  const appliedByKey = new Map<string, AppliedChoiceGroup>();
+  const resolvedAnchorIds = new Set<string>();
+  const invalidatedByKey = new Map<string, InvalidatedChoiceRecord>();
   const evidenceRows = (rows: Coverage[]): EvidenceRow[] => [...rows].sort((a, b) => a.id.localeCompare(b.id))
     .map(r => ({ ...r, employerSiriusId: r.employerSiriusId ?? null }));
   for (const event of events) {
@@ -108,11 +124,31 @@ export function selectTerminationCandidates(
     if (!previous.length) throw new Error(`Termination event ${event.id}: last-covered WMB evidence is missing. Repair history before generating.`);
     const roles = new Set(previous.map(r => r.sourceRelationId ? "dependent" : "subscriber"));
     if (![...roles].some(role => role === "subscriber" ? policy.subscribers : policy.dependents)) continue;
+    let member: Coverage;
     if (competingSources(previous)) {
-      excluded.push({ reason: "termination-conflict", rows: evidenceRows(previous) });
-      continue;
+      const prevEvidence = evidenceRows(previous);
+      const matched = matchValidChoice(prevEvidence, choices);
+      if (matched && "chosen" in matched) {
+        member = matched.chosen;
+        for (const row of prevEvidence) if (row.id !== matched.chosen.id) excludedIds.add(row.id);
+        resolvedAnchorIds.add(matched.chosen.id);
+        const key = coverageKey(prevEvidence[0]);
+        if (!appliedByKey.has(key)) appliedByKey.set(key, { choice: matched.choice, reason: "termination-conflict", rows: prevEvidence });
+        const chosenRole = member.sourceRelationId ? "dependent" : "subscriber";
+        if (!(chosenRole === "subscriber" ? policy.subscribers : policy.dependents)) continue;
+      } else {
+        if (matched && "stale" in matched) {
+          invalidatedByKey.set(matched.stale.key, {
+            choice: matched.stale,
+            reason: "Underlying coverage records changed since this choice was saved.",
+          });
+        }
+        excluded.push({ reason: "termination-conflict", rows: prevEvidence });
+        continue;
+      }
+    } else {
+      member = [...previous].sort((a, b) => a.id.localeCompare(b.id))[0];
     }
-    const member = [...previous].sort((a, b) => a.id.localeCompare(b.id))[0];
     const role = member.sourceRelationId ? "dependent" : "subscriber";
     const inferred = (event.data as Record<string, unknown> | null)?.provenance === "coverage_inferred";
     if (inferred && contradictedEventIds.has(event.id)) {
@@ -130,14 +166,40 @@ export function selectTerminationCandidates(
       const parentRows = (byPerson.get(`${relation.worker1}|${member.benefitId}`) ?? [])
         .filter(r => monthIndex(r.year, r.month) === endMonth);
       if (competingSources(parentRows)) {
-        excluded.push({ reason: "termination-subscriber-excluded", rows: evidenceRows(previous) });
-        continue;
+        const parentEvidence = evidenceRows(parentRows);
+        const matchedParent = matchValidChoice(parentEvidence, choices);
+        if (matchedParent && "chosen" in matchedParent) {
+          if (!matchedParent.chosen.sourceRelationId) {
+            family = matchedParent.chosen;
+            for (const row of parentEvidence) if (row.id !== matchedParent.chosen.id) excludedIds.add(row.id);
+            resolvedAnchorIds.add(matchedParent.chosen.id);
+            resolvedAnchorIds.add(member.id);
+            const parentKey = coverageKey(parentEvidence[0]);
+            if (!appliedByKey.has(parentKey)) {
+              appliedByKey.set(parentKey, { choice: matchedParent.choice, reason: "termination-conflict", rows: parentEvidence });
+            }
+          } else {
+            // Subscriber was resolved to a dependent record instead of own coverage: dependent remains excluded.
+            excluded.push({ reason: "termination-subscriber-excluded", rows: evidenceRows(previous) });
+            continue;
+          }
+        } else {
+          if (matchedParent && "stale" in matchedParent) {
+            invalidatedByKey.set(matchedParent.stale.key, {
+              choice: matchedParent.stale,
+              reason: "Underlying coverage records changed since this choice was saved.",
+            });
+          }
+          excluded.push({ reason: "termination-subscriber-excluded", rows: evidenceRows(previous) });
+          continue;
+        }
+      } else {
+        const parents = parentRows.filter(r => !r.sourceRelationId);
+        if (!parents.length) {
+          throw new Error(`Termination event ${event.id}: historical subscriber coverage is missing or ambiguous.`);
+        }
+        family = parents.sort((a, b) => a.id.localeCompare(b.id))[0];
       }
-      const parents = parentRows.filter(r => !r.sourceRelationId);
-      if (!parents.length) {
-        throw new Error(`Termination event ${event.id}: historical subscriber coverage is missing or ambiguous.`);
-      }
-      family = parents.sort((a, b) => a.id.localeCompare(b.id))[0];
     }
     selected.push({
       eventId: event.id, benefitId: event.benefitId, workerId: event.workerId,
@@ -147,12 +209,24 @@ export function selectTerminationCandidates(
       evidence: inferred ? "coverage inferred" : "confirmed scan",
     });
   }
-  return { selected: selected.sort((a, b) => a.eventId.localeCompare(b.eventId)), excluded };
+  const base = { selected: selected.sort((a, b) => a.eventId.localeCompare(b.eventId)), excluded };
+  if (!choices) return base;
+  return {
+    ...base,
+    excludedIds,
+    appliedChoices: [...appliedByKey.values()],
+    resolvedAnchorIds,
+    invalidatedChoices: [...invalidatedByKey.values()],
+  };
 }
 
 export interface TerminationEvidence {
   selected: TerminationSelection[];
   excluded: ExcludedGroup[];
+  excludedIds?: Set<string>;
+  appliedChoices?: AppliedChoiceGroup[];
+  resolvedAnchorIds?: Set<string>;
+  invalidatedChoices?: InvalidatedChoiceRecord[];
   /** Everything the selection was decided from, for the run's fingerprint. */
   events: TermEvent[];
   coverage: EvidenceRow[];
@@ -169,12 +243,13 @@ export async function readTerminationEvidence(
   ctx: TrustProviderEdiContext, benefitIds: string[],
   _onBatch?: (done: number, total: number, milliseconds: number) => Promise<void> | void,
   budget = new CoverageBudget(ctx.coverageCorrelation),
+  choices?: ReadonlyMap<string, CoverageSourceChoiceInput>,
 ): Promise<TerminationEvidence> {
   const policy = ctx.terminationPolicy ?? readTerminationPolicy(ctx.configData);
   const window = terminationWindow(readAsOfYmd(ctx), policy.months);
   const includesEndings = policy.subscribers || policy.dependents;
   const before = await assertCoverageEventsReady(ctx, benefitIds, window.firstEnd, window.report, includesEndings);
-  const evidence = await maintainedTerminations(ctx, benefitIds, budget);
+  const evidence = await maintainedTerminations(ctx, benefitIds, budget, choices);
   const after = await assertCoverageEventsReady(ctx, benefitIds, window.firstEnd, window.report, includesEndings);
   if (before.revision !== after.revision)
     throw new Error("Coverage changed while reading endings. Check Coverage sources again.");
