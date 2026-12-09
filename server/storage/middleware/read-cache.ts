@@ -293,6 +293,9 @@ function isThenable(value: unknown): value is Promise<unknown> {
   return typeof (value as any)?.then === "function";
 }
 
+/** Marker placed on logged storage objects by `withStorageLogging`. */
+const STORAGE_LOGGING_WRAPPED = Symbol.for("sirius.storage.loggingWrapped");
+
 /**
  * Wrap a storage module's declared reads and writes. Methods declared as
  * uncached reads, and anything that is not a function, are left exactly as
@@ -302,6 +305,11 @@ export function withStorageReadCache<T extends Record<string, any>>(
   storage: T,
   config: StorageReadCacheConfig<T>,
 ): T {
+  if ((storage as Record<symbol, unknown>)[STORAGE_LOGGING_WRAPPED]) {
+    throw new Error(
+      `withStorageReadCache(${config.module}) must be applied inside withStorageLogging, not outside it.`,
+    );
+  }
   const replacements: Record<string, any> = {};
 
   for (const key in storage) {

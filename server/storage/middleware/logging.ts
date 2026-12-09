@@ -109,6 +109,12 @@ export type EntityMetadataTiming = 'afterCommit' | 'transactional';
 const loggedTableNames = new Set<string>();
 const modulesNamingTablesAtRuntime = new Set<string>();
 
+/**
+ * Non-enumerable marker placed on the object returned by `withStorageLogging`
+ * so sibling middleware (`withStorageReadCache`) can refuse to wrap outside it.
+ */
+const STORAGE_LOGGING_WRAPPED = Symbol.for("sirius.storage.loggingWrapped");
+
 /** Every statically-named logged table, as wired so far. */
 export function getLoggedTableNames(): string[] {
   return Array.from(loggedTableNames).sort();
@@ -1216,6 +1222,11 @@ export function withStorageLogging<T extends Record<string, any>>(
       }
     };
   }
+
+  Object.defineProperty(wrappedStorage, STORAGE_LOGGING_WRAPPED, {
+    value: true,
+    enumerable: false,
+  });
 
   return wrappedStorage as T;
 }
