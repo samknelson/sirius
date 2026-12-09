@@ -200,11 +200,6 @@ export async function resolveMenuForRequest(
 
   const tree = plugin.buildTree();
 
-  // Only fetch employers when some item actually needs them.
-  const needsEmployers = (defs: MenuItemDef[]): boolean =>
-    defs.some((d) => d.special === "myEmployers" || (d.children ? needsEmployers(d.children) : false));
-  const employers = needsEmployers(tree) ? await getMyEmployers(context.user.email) : [];
-
   const ctx: GateContext = {
     req,
     userId: context.user.id,
@@ -212,6 +207,18 @@ export async function resolveMenuForRequest(
     permissionCache: new Map(),
     policyCache: new Map(),
   };
+
+  // Only fetch employers when some item actually needs them and the user
+  // holds `employer`, `staff`, or `admin` permission so we never surface
+  // dead-end links to Access Denied.
+  const needsEmployers = (defs: MenuItemDef[]): boolean =>
+    defs.some((d) => d.special === "myEmployers" || (d.children ? needsEmployers(d.children) : false));
+  const canAccessMyEmployers =
+    needsEmployers(tree) &&
+    ((await hasPermissionCached(ctx, "employer")) ||
+      (await hasPermissionCached(ctx, "staff")) ||
+      (await hasPermissionCached(ctx, "admin")));
+  const employers = canAccessMyEmployers ? await getMyEmployers(context.user.email) : [];
 
   const items = await resolveItems(tree, ctx, employers);
   return { plugin: plugin.metadata.id, items };

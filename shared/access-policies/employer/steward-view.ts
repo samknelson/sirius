@@ -1,4 +1,5 @@
 import { definePolicy, registerPolicy, type PolicyContext } from '../index';
+import { diagnoseEmployerContactDenial } from './mine';
 
 const policy = definePolicy({
   id: 'employer.steward.view',
@@ -10,7 +11,7 @@ const policy = definePolicy({
     { permission: 'staff' },
     { policy: 'employer.mine' },
     { all: [{ permission: 'worker' }, { attribute: 'has employment history at employer' }] },
-    { all: [{ permission: 'worker.steward' }, { attribute: 'has active steward assignment at employer' }] }
+    { all: [{ component: 'worker.steward' }, { permission: 'worker.steward' }, { attribute: 'has active steward assignment at employer' }] }
   ],
 
   async evaluate(ctx: PolicyContext) {
@@ -32,7 +33,7 @@ const policy = definePolicy({
       }
     }
 
-    if (await ctx.hasPermission('worker.steward')) {
+    if (await ctx.isComponentEnabled('worker.steward') && await ctx.hasPermission('worker.steward')) {
       const userWorker = await ctx.getUserWorker();
       if (userWorker) {
         const assignments = await ctx.storage.workerStewardAssignments?.getAssignmentsByWorkerId?.(userWorker.id);
@@ -42,7 +43,7 @@ const policy = definePolicy({
       }
     }
 
-    return { granted: false, reason: 'No access to this employer' };
+    return { granted: false, reason: await diagnoseEmployerContactDenial(ctx) };
   },
 });
 

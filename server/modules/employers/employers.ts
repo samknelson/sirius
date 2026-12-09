@@ -95,6 +95,16 @@ export function registerEmployerRoutes(
         res.json([]);
         return;
       }
+
+      const [hasEmployer, hasStaff, hasAdmin] = await Promise.all([
+        storage.users.userHasPermission(dbUser.id, "employer"),
+        storage.users.userHasPermission(dbUser.id, "staff"),
+        storage.users.userHasPermission(dbUser.id, "admin"),
+      ]);
+      if (!hasEmployer && !hasStaff && !hasAdmin) {
+        res.json([]);
+        return;
+      }
       
       const contact = await storage.contacts?.getContactByEmail?.(dbUser.email);
       if (!contact) {

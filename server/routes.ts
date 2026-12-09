@@ -1198,51 +1198,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerWorkerIdentityReviewRoutes(app, requireAuth, requirePermission);
 
   // Employer routes (protected with authentication and permissions)
-  
-  // GET /api/my-employers - Get employers associated with current user's contact
-  // Returns employers where the user's contact is linked as an employer contact
-  // No permission required beyond auth - users only see their own associated employers
-  app.get("/api/my-employers", requireAuth, async (req, res) => {
-    try {
-      // Use getEffectiveUser to support masquerade
-      const user = (req as any).user;
-      const session = req.session as any;
-      const { dbUser } = await getEffectiveUser(session, user);
-      
-      if (!dbUser?.email) {
-        res.json([]);
-        return;
-      }
-      
-      // Find the contact matching the effective user's email
-      const contact = await storage.contacts?.getContactByEmail?.(dbUser.email);
-      if (!contact) {
-        res.json([]);
-        return;
-      }
-      
-      // Find all employer contacts for this contact
-      const employerContactRecords = await storage.employerContacts.listByContactId(contact.id);
-      
-      // Get unique employer IDs
-      const employerIds = Array.from(new Set(employerContactRecords.map(ec => ec.employerId)));
-      
-      // Fetch employer details
-      const employers = await Promise.all(
-        employerIds.map(id => storage.employers.getEmployer(id))
-      );
-      
-      // Filter out nulls and inactive employers, return minimal data
-      const activeEmployers = employers
-        .filter((emp): emp is NonNullable<typeof emp> => emp !== null && emp !== undefined && emp.isActive)
-        .map(emp => ({ id: emp.id, name: emp.name }));
-      
-      res.json(activeEmployers);
-    } catch (error) {
-      console.error("Failed to fetch user employers:", error);
-      res.status(500).json({ message: "Failed to fetch user employers" });
-    }
-  });
+  // GET /api/my-employers is served by registerEmployerRoutes() in server/modules/employers/employers.ts.
 
   // GET /api/employers/lookup - Get employer names for dropdowns (all authenticated users)
   // Returns minimal data (id + name) for use in dropdowns throughout the app
@@ -1318,42 +1274,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     }
   });
 
-  // GET /api/employers/:id - Get a specific employer (requires employer.steward.view policy)
-  app.get("/api/employers/:id", requireAuth, requireAccess('employer.steward.view', (req) => req.params.id), async (req, res) => {
-    try {
-      const { id } = req.params;
-      const employer = await storage.employers.getEmployer(id);
-      
-      if (!employer) {
-        res.status(404).json({ message: "Employer not found" });
-        return;
-      }
-
-      res.json(employer);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch employer" });
-    }
-  });
-
-  // GET /api/employers/:employerId/workers - Get workers for an employer (requires employer.steward.view policy)
-  app.get("/api/employers/:employerId/workers", requireAuth, requireAccess('employer.steward.view', (req) => req.params.employerId), async (req, res) => {
-    try {
-      const { employerId } = req.params;
-      
-      // Verify employer exists
-      const employer = await storage.employers.getEmployer(employerId);
-      if (!employer) {
-        res.status(404).json({ message: "Employer not found" });
-        return;
-      }
-
-      const workers = await storage.employers.getEmployerWorkers(employerId);
-      res.json(workers);
-    } catch (error) {
-      console.error("Failed to fetch employer workers:", error);
-      res.status(500).json({ message: "Failed to fetch employer workers" });
-    }
-  });
+  // GET /api/employers/:id and GET /api/employers/:employerId/workers are served by
+  // registerEmployerRoutes() in server/modules/employers/employers.ts behind employer.view.
 
   // POST /api/employers - Create a new employer (requires staff permission)
   app.post("/api/employers", requireAuth, requirePermission("staff"), async (req, res) => {
