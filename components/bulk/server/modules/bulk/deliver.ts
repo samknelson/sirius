@@ -1,6 +1,5 @@
 import type { IStorage } from "../../../../../server/storage";
 import type { Comm } from "../../../../../shared/schema";
-import { createBulkParticipantStorage } from "../../storage/bulk/participants";
 import { resolveEmailAddress, deliverEmail } from "./deliver-email";
 import { resolvePhoneNumber, deliverSms } from "./deliver-sms";
 import { resolvePostalAddress, deliverPostal } from "./deliver-postal";
@@ -162,15 +161,13 @@ export async function deliverToContact(
   }
 }
 
-const rawParticipantStorage = createBulkParticipantStorage();
-
 export async function deliverToParticipant(
   storage: IStorage,
   messageId: string,
   participantId: string,
   userId?: string
 ): Promise<DeliverParticipantResult> {
-  const participant = await rawParticipantStorage.getById(participantId);
+  const participant = await storage.bulkParticipants.getById(participantId);
   if (!participant || participant.messageId !== messageId) {
     return { participantId, alreadySent: false, success: false, error: "Participant not found", errorCode: "NOT_FOUND" };
   }
@@ -195,12 +192,12 @@ export async function deliverToParticipant(
   }
 
   if (result.commId) {
-    await rawParticipantStorage.update(participantId, {
+    await storage.bulkParticipants.update(participantId, {
       commId: result.commId,
       status: "see_comm",
     });
   } else if (!result.success) {
-    await rawParticipantStorage.update(participantId, {
+    await storage.bulkParticipants.update(participantId, {
       status: "send_failed",
       message: result.error || "Unknown delivery error",
     });

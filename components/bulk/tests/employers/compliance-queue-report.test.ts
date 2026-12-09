@@ -12,16 +12,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../../../server/storage", () => ({ storage: {
   employerContacts: { getByEmployerIds: mocks.contacts },
   bulkMessages: { create: mocks.create, getByIdForUpdate: mocks.get, update: mocks.update },
-  bulkParticipants: { hasNonPendingForMessage: mocks.started, getByMessageId: mocks.recipients },
+  bulkParticipants: {
+    hasNonPendingForMessage: mocks.started,
+    getByMessageId: mocks.recipients,
+    createIfMissing: mocks.participant,
+  },
   letterTemplates: { get: mocks.template },
   bulkMessagesEmail: { getByBulkId: mocks.emailGet, create: mocks.emailCreate, update: mocks.emailUpdate },
   ledger: { accounts: { get: async () => ({ name: "Legal trust" }) } },
 } }));
 vi.mock("../../../../server/services/access-policy-evaluator", () => ({ requireAccess: () => () => {} }));
 vi.mock("../../../../server/modules/components", () => ({ requireComponent: () => () => {} }));
-vi.mock("../../server/storage/bulk/participants", () => ({
-  createBulkParticipantStorage: () => ({ createIfMissing: mocks.participant }),
-}));
 vi.mock("../../../../server/storage/transaction-context", () => ({
   runInTransaction: async (fn: () => unknown) => fn(),
 }));

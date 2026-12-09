@@ -8,7 +8,6 @@ import {
   insertBulkMessagesInappSchema,
 } from "../../../shared/schema/bulk/schema";
 import { runInTransaction } from "../../../../../server/storage/transaction-context";
-import { createBulkParticipantStorage } from "../../storage/bulk/participants";
 import { enqueueBulkRecipients } from "./enqueue-recipients";
 import { applyEnqueueTemplates, resolveEnqueueTemplates, BulkEnqueueError } from "../../services/bulk-enqueue-templates";
 import { deliverToContact, deliverToParticipant, resolveAddressForMedium } from "./deliver";
@@ -87,8 +86,6 @@ export function registerBulkMessageRoutes(
   requireAccess: RequireAccess,
   storage: IStorage
 ) {
-  const rawParticipantStorage = createBulkParticipantStorage();
-
   app.post("/api/bulk-messages/:id/mail-csv", requireAuth, requireAccess('bulk.edit'), async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     try {
@@ -143,7 +140,7 @@ export function registerBulkMessageRoutes(
       for (const m of item.medium) {
         mediumRecords[m] = await getMediumRecord(storage, m, item.id) || null;
       }
-      const deliveryStarted = await rawParticipantStorage.hasNonPendingForMessage(item.id);
+      const deliveryStarted = await storage.bulkParticipants.hasNonPendingForMessage(item.id);
       res.json({ ...item, mediumRecords, deliveryStarted });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Failed to fetch bulk message";
@@ -232,7 +229,7 @@ export function registerBulkMessageRoutes(
           }
           const templates = await resolveEnqueueTemplates(storage, body.templateIds, bulkMessage.medium);
           await applyEnqueueTemplates(storage, bulkMessage, templates);
-          const counts = await enqueueBulkRecipients(rawParticipantStorage, bulkMessage, uniqueIds);
+          const counts = await enqueueBulkRecipients(storage.bulkParticipants, bulkMessage, uniqueIds);
           return { bulkMessage, ...counts };
         });
         if (!result) return res.status(404).json({ message: "Bulk message not found" });
@@ -262,7 +259,7 @@ export function registerBulkMessageRoutes(
         // the recipient order the caller supplied.
         for (const cid of uniqueIds) {
           for (const m of draft.medium) {
-            await rawParticipantStorage.create({
+            await storage.bulkParticipants.create({
               messageId: draft.id,
               contactId: cid,
               medium: m,
@@ -323,7 +320,7 @@ export function registerBulkMessageRoutes(
         const existingOffline = existingData.offline === true;
         const newOffline = newData.offline === true;
         if (existingOffline !== newOffline) {
-          const deliveryStarted = await rawParticipantStorage.hasNonPendingForMessage(existing.id);
+          const deliveryStarted = await storage.bulkParticipants.hasNonPendingForMessage(existing.id);
           if (deliveryStarted) {
             return res.status(409).json({
               message: "Cannot change the offline delivery flag after delivery has started for this message.",
@@ -337,7 +334,7 @@ export function registerBulkMessageRoutes(
         for (const m of oldMedia) {
           if (!newMedia.has(m)) {
             await deleteMediumRecord(storage, m, existing.id);
-            await rawParticipantStorage.deleteByMessageAndMedium(existing.id, m);
+            await storage.bulkParticipants.deleteByMessageAndMedium(existing.id, m);
           }
         }
       }
@@ -533,7 +530,7 @@ export function registerBulkMessageRoutes(
       if (!contactId || typeof contactId !== 'string') {
         return res.status(400).json({ message: "contactId is required" });
       }
-      const existing = await rawParticipantStorage.getByMessageId(req.params.id);
+      const existing = await storage.bulkParticipants.getByMessageId(req.params.id);
       const existingSet = new Set(existing.map(p => `${p.contactId}:${p.medium}`));
 
       const created: unknown[] = [];
@@ -544,7 +541,7 @@ export function registerBulkMessageRoutes(
           skipped++;
           continue;
         }
-        const participant = await rawParticipantStorage.create({
+        const participant = await storage.bulkParticipants.create({
           messageId: req.params.id,
           contactId,
           medium: m,
@@ -565,11 +562,11 @@ export function registerBulkMessageRoutes(
 
   app.delete("/api/bulk-messages/:id/participants/:participantId", requireAuth, requireAccess('bulk.edit'), async (req, res) => {
     try {
-      const participant = await rawParticipantStorage.getById(req.params.participantId);
+      const participant = await storage.bulkParticipants.getById(req.params.participantId);
       if (!participant || participant.messageId !== req.params.id) {
         return res.status(404).json({ message: "Participant not found" });
       }
-      await rawParticipantStorage.delete(req.params.participantId);
+      await storage.bulkParticipants.delete(req.params.participantId);
       res.json({ success: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Failed to remove participant";

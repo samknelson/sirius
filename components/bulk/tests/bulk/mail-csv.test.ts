@@ -14,12 +14,6 @@ const mocks = vi.hoisted(() => ({
   render: vi.fn(),
   context: vi.fn(),
 }));
-vi.mock("../../server/storage/bulk/participants", () => ({
-  createBulkParticipantStorage: () => ({
-    getMailingContacts: mocks.mailingContacts, getPostalMailingParticipants: mocks.participants,
-    getPostalExportComms: mocks.evidence,
-  }),
-}));
 vi.mock("../../server/storage/bulk/offline-postal", () => ({
   createOfflinePostalExportStorage: () => ({ record: mocks.record, applyOutcomes: mocks.outcomes }),
 }));
@@ -41,6 +35,11 @@ import { buildMailCsv, downloadMailCsv } from "../../server/modules/bulk/mail-cs
 const storage = {
   bulkMessages: { getByIdForUpdate: mocks.getByIdForUpdate, update: mocks.update },
   bulkMessagesPostal: { getByBulkId: mocks.content },
+  bulkParticipants: {
+    getMailingContacts: mocks.mailingContacts,
+    getPostalMailingParticipants: mocks.participants,
+    getPostalExportComms: mocks.evidence,
+  },
 } as unknown as IStorage;
 const address = (overrides: Partial<ContactPostal> = {}) => ({
   isActive: true, isPrimary: false, street: "10 Main St",

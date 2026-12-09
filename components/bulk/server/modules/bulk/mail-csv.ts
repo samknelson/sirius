@@ -1,6 +1,5 @@
 import type { ContactPostal } from "../../../../../shared/schema";
 import type { IStorage } from "../../../../../server/storage";
-import { createBulkParticipantStorage } from "../../storage/bulk/participants";
 import { runInTransaction } from "../../../../../server/storage/transaction-context";
 import { selectActivePostalAddress } from "./postal-address";
 import { createOfflinePostalExportStorage, type OfflinePostalRecord, type OfflinePostalOutcome } from "../../storage/bulk/offline-postal";
@@ -82,12 +81,11 @@ export async function downloadMailCsv(storage: IStorage, messageId: string, user
     if (data?.offline !== true || !bulk.medium.includes("postal")) {
       throw new MailCsvError(400, "Mail CSV downloads require an offline postal bulk message.");
     }
-    const participantStorage = createBulkParticipantStorage();
-    const participants = await participantStorage.getPostalMailingParticipants(messageId);
-    const evidence = await participantStorage.getPostalExportComms(messageId);
+    const participants = await storage.bulkParticipants.getPostalMailingParticipants(messageId);
+    const evidence = await storage.bulkParticipants.getPostalExportComms(messageId);
     const selection = selectOfflineMailing(messageId, participants, evidence, mode);
     const selected = selection.filter(row => row.selected);
-    const rows = await participantStorage.getMailingContacts(messageId, selected.map(row => row.participant.contactId));
+    const rows = await storage.bulkParticipants.getMailingContacts(messageId, selected.map(row => row.participant.contactId));
     const output = buildMailCsv(rows);
     const contacts = mailingContacts(rows);
     const outcomes = new Map<string, OfflinePostalOutcome>();

@@ -3,7 +3,6 @@ import { complianceEnqueueHook } from "../../../../server/modules/employer-compl
 import { storage } from "../../../../server/storage";
 import { runInTransaction } from "../../../../server/storage/transaction-context";
 import { insertBulkMessageSchema } from "../../shared/schema/bulk/schema";
-import { createBulkParticipantStorage } from "../storage/bulk/participants";
 import { enqueueBulkRecipients } from "../modules/bulk/enqueue-recipients";
 import { applyEnqueueTemplates, resolveEnqueueTemplates, BulkEnqueueError } from "./bulk-enqueue-templates";
 import { extendComplianceSnapshot } from "./compliance-enqueue-snapshot";
@@ -43,7 +42,7 @@ export function registerComplianceEnqueue() {
               });
           if (!bulk) throw new BulkEnqueueError("Bulk message no longer exists", 404);
           await applyEnqueueTemplates(storage, bulk, templates);
-          return { bulk, ...await enqueueBulkRecipients(createBulkParticipantStorage(), bulk, contactIds) };
+          return { bulk, ...await enqueueBulkRecipients(storage.bulkParticipants, bulk, contactIds) };
         });
         return {
           bulkMessageId: bulk.id, participantsCreated, participantsSkipped,

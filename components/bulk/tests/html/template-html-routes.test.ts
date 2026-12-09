@@ -18,9 +18,6 @@ vi.mock("../../../../server/plugins/tokens", () => ({
   validateTokenExpressionForRoots: (expression: string) =>
     expression.includes("forbidden") ? { ok: false, error: "Unavailable root" } : { ok: true },
 }));
-vi.mock("../../server/storage/bulk/participants", () => ({
-  createBulkParticipantStorage: () => ({}),
-}));
 vi.mock("../../server/modules/bulk/deliver", () => ({}));
 vi.mock("../../../../server/logger", () => ({ storageLogger: {} }));
 vi.mock("../../../../server/modules/contact-links", () => ({}));
