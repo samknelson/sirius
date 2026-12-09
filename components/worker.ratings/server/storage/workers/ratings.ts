@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient } from '../../../../../server/storage/transaction-context';
 import { 
   workerRatings,
@@ -207,3 +208,9 @@ export function createWorkerRatingStorage(): WorkerRatingStorage {
     }
   };
 }
+
+export const workerRatingStorage = defineStorage({
+  name: "workerRatings",
+  logging: workerRatingLoggingConfig,
+  build: () => createWorkerRatingStorage(),
+});

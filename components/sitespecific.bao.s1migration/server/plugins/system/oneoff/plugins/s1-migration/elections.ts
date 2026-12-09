@@ -1,4 +1,4 @@
-import { withStorageLogging } from '../../../../../../../../server/storage/middleware/logging';
+import { defineStorage, getStorage } from '../../../../../../../../server/storage/registry';
 import { getClient, runInTransaction } from '../../../../../../../../server/storage/transaction-context';
 import { workerTrustElections, type WorkerTrustElection, type EnrollmentType } from '@shared/schema';
 import { eq } from 'drizzle-orm';
@@ -169,4 +169,10 @@ hostEntityId: (args, result, before) =>
       },
     }}});
 
-export const s1Elections = withStorageLogging(createS1WorkerTrustElectionsOperations(), loggingConfig);
+const s1ElectionsStorage = defineStorage({
+  name: "s1Elections",
+  logging: loggingConfig,
+  build: () => createS1WorkerTrustElectionsOperations(),
+});
+
+export const s1Elections = getStorage(s1ElectionsStorage);

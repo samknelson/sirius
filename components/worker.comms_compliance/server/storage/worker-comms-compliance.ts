@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { sql } from "drizzle-orm";
 import { getClient } from "../../../../server/storage/transaction-context";
 import { buildWorkerPopulationCondition } from "../../../../server/storage/workers";
@@ -104,3 +105,8 @@ export function createWorkerCommsComplianceStorage() {
   };
 }
 export type WorkerCommsComplianceStorage = ReturnType<typeof createWorkerCommsComplianceStorage>;
+
+export const workerCommsComplianceStorage = defineStorage({
+  name: "workerCommsCompliance",
+  build: () => createWorkerCommsComplianceStorage(),
+});

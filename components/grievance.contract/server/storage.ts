@@ -1,6 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createGrievanceContractStorage, grievanceContractLoggingConfig } from "./storage/grievances/grievance-contract-links";
+import { getStorage } from "../../../server/storage/registry";
+import { grievanceContractStorage } from "./storage/grievances/grievance-contract-links";
 
 export function createStorage() {
-  return { grievanceContracts: withStorageLogging(createGrievanceContractStorage(), grievanceContractLoggingConfig) };
+  return {
+    get grievanceContracts() { return getStorage(grievanceContractStorage); },
+  };
 }

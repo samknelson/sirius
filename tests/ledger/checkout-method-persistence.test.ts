@@ -39,7 +39,11 @@ vi.mock("../../server/logger", () => {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   return { logger: log, storageLogger: log };
 });
-vi.mock("../../server/storage/middleware/logging", () => ({ defineLoggingConfig: (v: unknown) => v }));
+vi.mock("../../server/storage/middleware/logging", () => ({
+  defineLoggingConfig: (v: unknown) => v,
+  registerLoggedTables: vi.fn(),
+  withStorageLogging: (s: unknown) => s,
+}));
 vi.mock("../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: async (req: any, _policy: string, id: string) => ({ granted: req.headers["x-worker"] === id }),
   getComponentChecker: () => async () => true,

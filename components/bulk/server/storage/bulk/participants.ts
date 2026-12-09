@@ -4,7 +4,7 @@ import { bulkParticipants, type BulkParticipant, type InsertBulkParticipant } fr
 import { contacts, workers, comm, contactPostal, type ContactPostal } from "../../../../../shared/schema";
 import { eq, and, ne, desc, notInArray, or, sql, inArray } from "drizzle-orm";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 
 export const validate = createNoopValidator<InsertBulkParticipant, BulkParticipant>();
 
@@ -305,5 +305,11 @@ export const bulkParticipantLoggingConfig = defineLoggingConfig<BulkParticipantS
  * instance built here would silently skip them.
  */
 export function createBulkParticipantStorage(): BulkParticipantStorage {
-  return composedStoragePart("bulkParticipants");
+  return getStorage(bulkParticipantStorage);
 }
+
+export const bulkParticipantStorage = defineStorage({
+  name: "bulkParticipants",
+  logging: bulkParticipantLoggingConfig,
+  build: () => createBulkParticipantStorageImpl(),
+});

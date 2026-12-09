@@ -40,6 +40,8 @@ vi.mock("../../../../server/services/component/cache", () => ({
 }));
 vi.mock("../../../../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (config: unknown) => config,
+  registerLoggedTables: vi.fn(),
+  withStorageLogging: (storage: unknown) => storage,
 }));
 vi.mock("../../../../server/middleware/request-context", () => ({
   getRequestContext: () => ({ userId: "effective-user" }),

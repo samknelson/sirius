@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { sql } from "drizzle-orm";
 import { getClient } from "../../../../server/storage/transaction-context";
 
@@ -55,3 +56,8 @@ export function createWorkerCurrentBenefitsStorage() {
     },
   };
 }
+
+export const workerCurrentBenefitsStorage = defineStorage({
+  name: "workerCurrentBenefits",
+  build: () => createWorkerCurrentBenefitsStorage(),
+});

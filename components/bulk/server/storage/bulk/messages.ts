@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../../server/storage/utils/validation';
 import { getClient } from '../../../../../server/storage/transaction-context';
 import { bulkMessages, type BulkMessage, type InsertBulkMessage } from "../../../shared/schema/bulk/schema";
@@ -179,4 +180,11 @@ export const bulkMessageLoggingConfig = defineLoggingConfig<BulkMessageStorage>(
       },
     },
   },
+});
+
+export const bulkMessageStorage = defineStorage({
+  name: "bulkMessages",
+  readCache: bulkMessageReadCacheConfig,
+  logging: bulkMessageLoggingConfig,
+  build: () => createBulkMessageStorage(),
 });

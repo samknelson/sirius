@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient, onAfterCommit, runInTransaction } from '../../../../../server/storage/transaction-context';
 import { eventBus, EventType } from '../../../../../server/services/event-bus';
 import { workerRelations, optionsWorkerRelationType, workers, contacts, type WorkerRelation, type InsertWorkerRelation } from '@shared/schema';
@@ -499,3 +500,9 @@ export function createWorkerRelationsStorage(): WorkerRelationsStorage {
     },
   };
 }
+
+export const workerRelationsStorage = defineStorage({
+  name: "workerRelations",
+  logging: workerRelationsLoggingConfig,
+  build: () => createWorkerRelationsStorage(),
+});

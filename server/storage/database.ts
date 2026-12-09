@@ -399,7 +399,7 @@ export class DatabaseStorage implements IStorage {
   get options(): UnifiedOptionsStorage { return getStorage(unifiedOptionsStorage); }
 
   constructor() {
-    Object.assign(this, createComponentStorage());
+    Object.defineProperties(this, Object.getOwnPropertyDescriptors(createComponentStorage()));
     // Last: every field above is reachable, so the legacy accessors in
     // ./composed can hand out any of them while components migrate.
     publishComposedStorage(this);

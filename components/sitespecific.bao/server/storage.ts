@@ -1,26 +1,21 @@
-import { storage } from "../../../server/storage";
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
-import { createBaoImmediateEligibilityStorage, baoImmediateEligibilityLoggingConfig } from "./storage/sitespecific/bao/immediate-eligibility";
-import { createBaoEmployerRatesStorage, baoEmployerRatesLoggingConfig } from "./storage/sitespecific/bao/employer-rates";
-import { createBaoRateSourcesStorage, baoRateSourcesLoggingConfig } from "./storage/sitespecific/bao/rate-sources";
-import { createBaoDistanceCacheStorage, baoDistanceCacheLoggingConfig } from "./storage/sitespecific/bao/distance-cache";
-import { createBaoBeneficiariesStorage, baoBeneficiariesLoggingConfig } from "./storage/sitespecific/bao/beneficiaries";
-import { createBaoCobraRatesStorage, baoCobraRatesLoggingConfig } from "./storage/sitespecific/bao/cobra-rates";
-import { createBaoCobraCasesStorage, baoCobraCasesLoggingConfig } from "./storage/sitespecific/bao/cobra-cases";
-import {
-  createBaoDisabilityCreditStorage,
-  baoDisabilityCreditReadCacheConfig,
-} from "./storage/sitespecific/bao/disability-credit";
-import { createBaoNoteTagsStorageImpl, baoNoteTagsLoggingConfig } from "./storage/sitespecific/bao/note-tags";
-import { createBaoCasesStorage } from "./storage/sitespecific/bao/cases";
-import { createBaoDpRatesStorage, baoDpRatesLoggingConfig } from "./storage/sitespecific/bao/dp-rates";
-import { createBaoEeContributionRatesStorage, baoEeContributionRatesLoggingConfig } from "./storage/sitespecific/bao/ee-contribution-rates";
-import { createBaoPremiumRatesStorage, baoPremiumRatesLoggingConfig } from "./storage/sitespecific/bao/premium-rates";
-import { createBaoPremiumFilesStorage, baoPremiumFilesLoggingConfig } from "./storage/sitespecific/bao/premium-files";
-import { createBaoWithholdingAllocationsStorage, baoWithholdingAllocationsLoggingConfig } from "./storage/sitespecific/bao/withholding-allocations";
-import { createOpenEnrollmentWindowsStorage } from "./storage/trust/open-enrollment-windows";
-import { createBaoLedgerStorage } from "./storage/ledger-evidence";
+import { getStorage } from "../../../server/storage/registry";
+import { baoImmediateEligibilityStorage, type createBaoImmediateEligibilityStorage } from "./storage/sitespecific/bao/immediate-eligibility";
+import { baoEmployerRatesStorage, type createBaoEmployerRatesStorage } from "./storage/sitespecific/bao/employer-rates";
+import { baoRateSourcesStorage, type createBaoRateSourcesStorage } from "./storage/sitespecific/bao/rate-sources";
+import { baoDistanceCacheStorage, type createBaoDistanceCacheStorage } from "./storage/sitespecific/bao/distance-cache";
+import { baoBeneficiariesStorage, type createBaoBeneficiariesStorage } from "./storage/sitespecific/bao/beneficiaries";
+import { baoCobraRatesStorage, type createBaoCobraRatesStorage } from "./storage/sitespecific/bao/cobra-rates";
+import { baoCobraCasesStorage, type createBaoCobraCasesStorage } from "./storage/sitespecific/bao/cobra-cases";
+import { baoDisabilityCreditStorage, type createBaoDisabilityCreditStorage } from "./storage/sitespecific/bao/disability-credit";
+import { baoNoteTagsStorage, type createBaoNoteTagsStorageImpl } from "./storage/sitespecific/bao/note-tags";
+import { baoCasesStorage, type createBaoCasesStorage } from "./storage/sitespecific/bao/cases";
+import { baoDpRatesStorage, type createBaoDpRatesStorage } from "./storage/sitespecific/bao/dp-rates";
+import { baoEeContributionRatesStorage, type createBaoEeContributionRatesStorage } from "./storage/sitespecific/bao/ee-contribution-rates";
+import { baoPremiumRatesStorage, type createBaoPremiumRatesStorage } from "./storage/sitespecific/bao/premium-rates";
+import { baoPremiumFilesStorage, type createBaoPremiumFilesStorage } from "./storage/sitespecific/bao/premium-files";
+import { baoWithholdingAllocationsStorage, type createBaoWithholdingAllocationsStorage } from "./storage/sitespecific/bao/withholding-allocations";
+import { openEnrollmentWindowsStorage, type createOpenEnrollmentWindowsStorage } from "./storage/trust/open-enrollment-windows";
+import { baoLedgerStorage, type createBaoLedgerStorage } from "./storage/ledger-evidence";
 
 export interface BaoStorage {
   baoLedger: ReturnType<typeof createBaoLedgerStorage>;
@@ -44,31 +39,22 @@ export interface BaoStorage {
 
 export function createStorage(): BaoStorage {
   return {
-    baoLedger: createBaoLedgerStorage((entityType, entityId, accountIds) =>
-      storage.ledger.entries.hasNonzeroBalanceHistory(entityType, entityId, accountIds)),
-    baoImmediateEligibility: withStorageLogging(createBaoImmediateEligibilityStorage(), baoImmediateEligibilityLoggingConfig),
-    baoEmployerRates: withStorageLogging(createBaoEmployerRatesStorage(), baoEmployerRatesLoggingConfig),
-    baoRateSources: withStorageLogging(createBaoRateSourcesStorage(), baoRateSourcesLoggingConfig),
-    baoDistanceCache: withStorageLogging(createBaoDistanceCacheStorage(), baoDistanceCacheLoggingConfig),
-    // Component factories run before host storage construction finishes.
-    // Resolve host workers only when an operation is actually invoked.
-    baoBeneficiaries: withStorageLogging(createBaoBeneficiariesStorage({
-      getData: workerId => storage.workers.getData(workerId),
-      setData: (workerId, data) => storage.workers.setData(workerId, data),
-    }), baoBeneficiariesLoggingConfig),
-    baoCobraRates: withStorageLogging(createBaoCobraRatesStorage(), baoCobraRatesLoggingConfig),
-    baoCobraCases: withStorageLogging(createBaoCobraCasesStorage(), baoCobraCasesLoggingConfig),
-    baoNoteTags: withStorageLogging(createBaoNoteTagsStorageImpl(), baoNoteTagsLoggingConfig),
-    baoCases: createBaoCasesStorage(),
-    baoDisabilityCredit: withStorageReadCache(
-      createBaoDisabilityCreditStorage(),
-      baoDisabilityCreditReadCacheConfig,
-    ),
-    baoDpRates: withStorageLogging(createBaoDpRatesStorage(), baoDpRatesLoggingConfig),
-    baoEeContributionRates: withStorageLogging(createBaoEeContributionRatesStorage(), baoEeContributionRatesLoggingConfig),
-    baoPremiumRates: withStorageLogging(createBaoPremiumRatesStorage(), baoPremiumRatesLoggingConfig),
-    baoPremiumFiles: withStorageLogging(createBaoPremiumFilesStorage(), baoPremiumFilesLoggingConfig),
-    baoWithholdingAllocations: withStorageLogging(createBaoWithholdingAllocationsStorage(), baoWithholdingAllocationsLoggingConfig),
-    openEnrollmentWindows: createOpenEnrollmentWindowsStorage(),
+    get baoLedger() { return getStorage(baoLedgerStorage); },
+    get baoImmediateEligibility() { return getStorage(baoImmediateEligibilityStorage); },
+    get baoEmployerRates() { return getStorage(baoEmployerRatesStorage); },
+    get baoRateSources() { return getStorage(baoRateSourcesStorage); },
+    get baoDistanceCache() { return getStorage(baoDistanceCacheStorage); },
+    get baoBeneficiaries() { return getStorage(baoBeneficiariesStorage); },
+    get baoCobraRates() { return getStorage(baoCobraRatesStorage); },
+    get baoCobraCases() { return getStorage(baoCobraCasesStorage); },
+    get baoNoteTags() { return getStorage(baoNoteTagsStorage); },
+    get baoCases() { return getStorage(baoCasesStorage); },
+    get baoDisabilityCredit() { return getStorage(baoDisabilityCreditStorage); },
+    get baoDpRates() { return getStorage(baoDpRatesStorage); },
+    get baoEeContributionRates() { return getStorage(baoEeContributionRatesStorage); },
+    get baoPremiumRates() { return getStorage(baoPremiumRatesStorage); },
+    get baoPremiumFiles() { return getStorage(baoPremiumFilesStorage); },
+    get baoWithholdingAllocations() { return getStorage(baoWithholdingAllocationsStorage); },
+    get openEnrollmentWindows() { return getStorage(openEnrollmentWindowsStorage); },
   };
 }

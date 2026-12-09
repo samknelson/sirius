@@ -120,12 +120,28 @@ function discoverAccessors(): Accessor[] {
   const found: Accessor[] = [];
   for (const file of storageSourceFiles()) {
     const text = fs.readFileSync(file, "utf8");
-    if (!/composedStoragePart\s*[<(]/.test(text)) continue;
+    const hasComposed = /composedStoragePart\s*[<(]/.test(text);
+    const hasGetStorage = /\bgetStorage\s*\(/.test(text);
+    if (!hasComposed && !hasGetStorage) continue;
     const configBases = declaredConfigBases(text);
+    const defNames = new Map<string, string>();
+    for (const m of text.matchAll(/export const (\w+)\b[^=]*=\s*defineStorage\s*\(\s*\{[^}]*\bname\s*:\s*["']([^"']+)["']/g)) {
+      defNames.set(m[1], m[2]);
+    }
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     for (const stmt of source.statements) {
       if (!ts.isFunctionDeclaration(stmt) || !stmt.name || !stmt.body) continue;
-      const key = /composedStoragePart\s*(?:<[^>]*>)?\(\s*"([^"]+)"/.exec(stmt.body.getText(source))?.[1];
+      if (!/^create\w*Storage$/.test(stmt.name.text)) continue;
+      const body = stmt.body.getText(source);
+      let key = /composedStoragePart\s*(?:<[^>]*>)?\(\s*"([^"]+)"/.exec(body)?.[1];
+      if (!key) {
+        const defIdent = /\bgetStorage\s*\(\s*(\w+)\s*\)/.exec(body)?.[1];
+        if (defIdent) {
+          const candidate = defNames.get(defIdent);
+          // Skip helper storages that are not mounted on `storage` (e.g. offlinePostalExport).
+          if (candidate && candidate !== "offlinePostalExport") key = candidate;
+        }
+      }
       if (!key) continue;
       found.push({
         file: path.relative(REPO_ROOT, file),
@@ -303,5 +319,13 @@ describe("composed storage accessors", () => {
   it("names the missing part when a key was never composed", () => {
     const absent = composedStoragePart("neverComposed" as never) as Record<string, unknown>;
     expect(() => absent.anything).toThrow(/neverComposed is not part of the composed storage/);
+  });
+
+  it("attaches optional component storages as lazy getter descriptors", () => {
+    for (const key of ["bookmarks", "cardchecks", "grievances", "workerSkills"] as const) {
+      const desc = Object.getOwnPropertyDescriptor(storage, key);
+      expect(desc, `storage.${key} descriptor`).toBeDefined();
+      expect(typeof desc?.get, `storage.${key} getter`).toBe("function");
+    }
   });
 });

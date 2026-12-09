@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient, onAfterCommit } from "../../../../../../server/storage/transaction-context";
 import { desc, eq, getTableName, ilike, or } from "drizzle-orm";
 import { contacts, dispatchJobs, workers } from "@shared/schema";
@@ -245,4 +246,11 @@ export const t631InterviewsLoggingConfig = defineLoggingConfig<T631InterviewsSto
       getDescription: (_args, result) => `Deleted ${describeInterview(result)}`,
     },
   },
+});
+
+export const t631InterviewsStorage = defineStorage({
+  name: "t631Interviews",
+  readCache: t631InterviewsReadCacheConfig,
+  logging: t631InterviewsLoggingConfig,
+  build: () => createT631InterviewsStorage(),
 });

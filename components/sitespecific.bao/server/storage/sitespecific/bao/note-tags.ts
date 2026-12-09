@@ -7,7 +7,7 @@ import {
   optionsSitespecificBaoNotesTagTypes,
 } from "@shared/schema";
 import { defineLoggingConfig } from "../../../../../../server/storage/middleware/logging";
-import { composedStoragePart } from "../../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../../server/storage/registry";
 
 /** A tag assigned to a note, enriched for display (grouped by tag type). */
 export interface BaoNoteTagRow {
@@ -129,5 +129,11 @@ export const baoNoteTagsLoggingConfig = defineLoggingConfig<BaoNoteTagsStorage>(
  * instance built here would silently skip them.
  */
 export function createBaoNoteTagsStorage(): BaoNoteTagsStorage {
-  return composedStoragePart("baoNoteTags");
+  return getStorage(baoNoteTagsStorage);
 }
+
+export const baoNoteTagsStorage = defineStorage({
+  name: "baoNoteTags",
+  logging: baoNoteTagsLoggingConfig,
+  build: () => createBaoNoteTagsStorageImpl(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient, isInTransaction } from "../../../../../../server/storage/transaction-context";
 import { eq, getTableName, sql } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
@@ -140,4 +141,10 @@ export const freemanCrewleadsLoggingConfig = defineLoggingConfig<FreemanCrewlead
       },
     },
   },
+});
+
+export const freemanCrewleadsStorage = defineStorage({
+  name: "freemanCrewleads",
+  logging: freemanCrewleadsLoggingConfig,
+  build: () => createFreemanCrewleadsStorage(),
 });

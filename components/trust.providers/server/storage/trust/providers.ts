@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../../../../../server/storage/utils/validation';
 import { getClient, onAfterCommit } from '../../../../../server/storage/transaction-context';
@@ -168,3 +169,10 @@ export const trustProviderReadCacheConfig: StorageReadCacheConfig<TrustProviderS
     ]),
   },
 };
+
+export const trustProviderStorage = defineStorage({
+  name: "trustProviders",
+  readCache: trustProviderReadCacheConfig,
+  logging: trustProviderLoggingConfig,
+  build: () => createTrustProviderStorage(),
+});

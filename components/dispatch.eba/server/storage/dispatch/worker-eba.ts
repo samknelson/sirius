@@ -9,7 +9,7 @@ import { eq, and, inArray } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_EBA_SAVED } from "../../events";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 
 export const validate = createNoopValidator();
 
@@ -147,5 +147,11 @@ export function createWorkerDispatchEbaStorageImpl(): WorkerDispatchEbaStorage {
  * built here would silently skip it.
  */
 export function createWorkerDispatchEbaStorage(): WorkerDispatchEbaStorage {
-  return composedStoragePart("workerDispatchEba");
+  return getStorage(workerDispatchEbaStorage);
 }
+
+export const workerDispatchEbaStorage = defineStorage({
+  name: "workerDispatchEba",
+  logging: workerDispatchEbaLoggingConfig,
+  build: () => createWorkerDispatchEbaStorageImpl(),
+});

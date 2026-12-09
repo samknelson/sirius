@@ -1,7 +1,8 @@
-import { createWorkerCommsComplianceStorage } from "./storage/worker-comms-compliance";
+import { getStorage } from "../../../server/storage/registry";
+import { workerCommsComplianceStorage } from "./storage/worker-comms-compliance";
 
 export function createStorage() {
   return {
-    workerCommsCompliance: createWorkerCommsComplianceStorage(),
+    get workerCommsCompliance() { return getStorage(workerCommsComplianceStorage); },
   };
 }

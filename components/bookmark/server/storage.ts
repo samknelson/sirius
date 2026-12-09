@@ -1,6 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createBookmarkStorage, bookmarkLoggingConfig } from "./storage/bookmarks";
+import { getStorage } from "../../../server/storage/registry";
+import { bookmarkStorage } from "./storage/bookmarks";
 
 export function createStorage() {
-  return { bookmarks: withStorageLogging(createBookmarkStorage(), bookmarkLoggingConfig) };
+  return {
+    get bookmarks() { return getStorage(bookmarkStorage); },
+  };
 }

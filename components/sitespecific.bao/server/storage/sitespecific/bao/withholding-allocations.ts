@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient, runInTransaction } from "../../../../../../server/storage/transaction-context";
 import { and, eq, inArray, ne, sql, getTableName, isNotNull } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
@@ -321,3 +322,9 @@ export const baoWithholdingAllocationsLoggingConfig: StorageLoggingConfig<BaoWit
     },
   },
 };
+
+export const baoWithholdingAllocationsStorage = defineStorage({
+  name: "baoWithholdingAllocations",
+  logging: baoWithholdingAllocationsLoggingConfig,
+  build: () => createBaoWithholdingAllocationsStorage(),
+});

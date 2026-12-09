@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { getClient, onAfterCommit, runInTransaction, runOutsideTransaction } from '../../../../server/storage/transaction-context';
 import { eventBus } from "../../../../server/services/event-bus";
 import { CARDCHECK_SAVED, CARDCHECK_STATUS_CHANGE_AFTER } from "../events";
@@ -940,3 +941,10 @@ export const cardcheckLoggingConfig: StorageLoggingConfig<CardcheckStorage> = {
     },
   },
 };
+
+export const cardcheckStorage = defineStorage({
+  name: "cardchecks",
+  readCache: cardcheckReadCacheConfig,
+  logging: cardcheckLoggingConfig,
+  build: () => createCardcheckStorage(),
+});

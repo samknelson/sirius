@@ -22,7 +22,7 @@ import {
 import { getClient, runInTransaction } from "../../../../../server/storage/transaction-context";
 import { storage } from "../../../../../server/storage";
 import type { SnapshotNode } from "@shared/snapshots";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 
 export const validate = createAsyncStorageValidator<InsertEdlsCrew, EdlsCrew, {}>(
   async (data, existing) => {
@@ -346,5 +346,12 @@ export const edlsCrewsLoggingConfig = defineLoggingConfig<EdlsCrewsStorage>({
  * instance built here would silently skip them.
  */
 export function createEdlsCrewsStorage(): EdlsCrewsStorage {
-  return composedStoragePart("edlsCrews");
+  return getStorage(edlsCrewsStorage);
 }
+
+export const edlsCrewsStorage = defineStorage({
+  name: "edlsCrews",
+  readCache: edlsCrewsReadCacheConfig,
+  logging: edlsCrewsLoggingConfig,
+  build: () => createEdlsCrewsStorageImpl(),
+});

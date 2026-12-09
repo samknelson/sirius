@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { and, asc, eq, isNotNull, or, sql } from "drizzle-orm";
 import { denorm, entityNotes, optionsNoteType, optionsWorkerBadgeTypes, workers,
   workerBadgesDenorm, type EntityNote } from "@shared/schema";
@@ -140,3 +141,8 @@ export function createWorkerBadgesDenormStorage(): WorkerBadgesDenormStorage {
     },
   };
 }
+
+export const workerBadgesDenormStorage = defineStorage({
+  name: "workerBadgesDenorm",
+  build: () => createWorkerBadgesDenormStorage(),
+});

@@ -1,5 +1,5 @@
 import { WMB_SAVED } from "../../events";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 import { getClient, runInTransaction } from '../../../../../server/storage/transaction-context';
 import {
   trustWmb,
@@ -572,5 +572,11 @@ export const trustWmbLoggingConfig: StorageLoggingConfig<TrustWmbStorage> = {
  * loads.
  */
 export function createTrustWmbStorage(): TrustWmbStorage {
-  return composedStoragePart<TrustWmbStorage>("trust.wmb");
+  return getStorage(trustWmbStorage);
 }
+
+export const trustWmbStorage = defineStorage({
+  name: "trust.wmb",
+  logging: trustWmbLoggingConfig,
+  build: () => createTrustWmbStorageImpl(),
+});

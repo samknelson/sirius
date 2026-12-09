@@ -1,16 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import {
-  createWorkerDispatchAsiStorageImpl,
-  workerDispatchAsiLoggingConfig,
-} from "./storage/dispatch/worker-asi";
+import { getStorage } from "../../../server/storage/registry";
+import { workerDispatchAsiStorage, type WorkerDispatchAsiStorage } from "./storage/dispatch/worker-asi";
 
-export function createStorage(): {
-  workerDispatchAsi: ReturnType<typeof createWorkerDispatchAsiStorageImpl>;
-} {
+export function createStorage(): { workerDispatchAsi: WorkerDispatchAsiStorage } {
   return {
-    workerDispatchAsi: withStorageLogging(
-      createWorkerDispatchAsiStorageImpl(),
-      workerDispatchAsiLoggingConfig,
-    ),
+    get workerDispatchAsi() { return getStorage(workerDispatchAsiStorage); },
   };
 }

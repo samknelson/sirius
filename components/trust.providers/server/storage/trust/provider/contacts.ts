@@ -1,8 +1,10 @@
+import { defineStorage, getStorage } from "../../../../../../server/storage/registry";
+import { contactStorage } from "../../../../../../server/storage/contacts";
 import { createNoopValidator } from '../../../../../../server/storage/utils/validation';
 import { getClient } from '../../../../../../server/storage/transaction-context';
 import { trustProviderContacts, contacts, optionsEmployerContactType, optionsTrustProviderType, trustProviders, type TrustProviderContact, type Contact, type TrustProvider } from "@shared/schema";
 import { eq, and, or, ilike, sql } from "drizzle-orm";
-import { withStorageLogging, type StorageLoggingConfig } from "../../../../../../server/storage/middleware/logging";
+import type { StorageLoggingConfig } from "../../../../../../server/storage/middleware/logging";
 import type { ContactsStorage } from "../../../../../../server/storage/contacts";
 import { normalizePosition } from "../../../../../../server/storage/employers/contacts";
 
@@ -402,3 +404,9 @@ export const trustProviderContactLoggingConfig: StorageLoggingConfig<TrustProvid
     }
   }
 };
+
+export const trustProviderContactStorage = defineStorage({
+  name: "trustProviderContacts",
+  logging: trustProviderContactLoggingConfig,
+  build: () => createTrustProviderContactStorage({ updateEmail: (...args) => getStorage(contactStorage).updateEmail(...args), updateNameComponents: (...args) => getStorage(contactStorage).updateNameComponents(...args) }),
+});

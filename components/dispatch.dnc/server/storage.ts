@@ -1,15 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
-import {
-  createWorkerDispatchDncStorageImpl,
-  workerDispatchDncLoggingConfig,
-  workerDispatchDncReadCacheConfig,
-} from "./storage/dispatch/worker-dnc";
-export function createStorage(): { workerDispatchDnc: ReturnType<typeof createWorkerDispatchDncStorageImpl> } {
+import { getStorage } from "../../../server/storage/registry";
+import { workerDispatchDncStorage, type WorkerDispatchDncStorage } from "./storage/dispatch/worker-dnc";
+
+export function createStorage(): { workerDispatchDnc: WorkerDispatchDncStorage } {
   return {
-    workerDispatchDnc: withStorageLogging(
-      withStorageReadCache(createWorkerDispatchDncStorageImpl(), workerDispatchDncReadCacheConfig),
-      workerDispatchDncLoggingConfig,
-    ),
+    get workerDispatchDnc() { return getStorage(workerDispatchDncStorage); },
   };
 }

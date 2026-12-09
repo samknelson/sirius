@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient } from '../../../../../server/storage/transaction-context';
 import {
   workerEdls,
@@ -149,3 +150,10 @@ export const workerEdlsLoggingConfig: StorageLoggingConfig<WorkerEdlsStorage> = 
     },
   },
 };
+
+export const workerEdlsStorage = defineStorage({
+  name: "workerEdls",
+  readCache: workerEdlsReadCacheConfig,
+  logging: workerEdlsLoggingConfig,
+  build: () => createWorkerEdlsStorage(),
+});

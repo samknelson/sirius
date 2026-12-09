@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient, runInTransaction } from '../../../../../server/storage/transaction-context';
 import {
   dispatchJobEvent,
@@ -147,3 +148,8 @@ export function createDispatchJobEventStorage(): DispatchJobEventStorage {
     },
   };
 }
+
+export const dispatchJobEventStorage = defineStorage({
+  name: "dispatchJobEvents",
+  build: () => createDispatchJobEventStorage(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 /**
  * BAO case storage: generic cases plus the Benefit Appeal workflow.
  *
@@ -1184,3 +1185,8 @@ export interface BaoCaseLetter {
   description: string | null;
   createdAt: Date;
 }
+
+export const baoCasesStorage = defineStorage({
+  name: "baoCases",
+  build: () => createBaoCasesStorage(),
+});

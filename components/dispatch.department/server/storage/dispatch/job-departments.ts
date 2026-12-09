@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient } from '../../../../../server/storage/transaction-context';
 import {
   dispatchJobDepartment,
@@ -87,3 +88,8 @@ export function createDispatchJobDepartmentStorage(): DispatchJobDepartmentStora
     },
   };
 }
+
+export const dispatchJobDepartmentStorage = defineStorage({
+  name: "dispatchJobDepartments",
+  build: () => createDispatchJobDepartmentStorage(),
+});

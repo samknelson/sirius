@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { 
   createAsyncStorageValidator, 
   type ValidationError,
@@ -1011,4 +1012,11 @@ export const edlsSheetsLoggingConfig = defineLoggingConfig<EdlsSheetsStorage>({
       },
     },
   },
+});
+
+export const edlsSheetsStorage = defineStorage({
+  name: "edlsSheets",
+  readCache: edlsSheetsReadCacheConfig,
+  logging: edlsSheetsLoggingConfig,
+  build: () => createEdlsSheetsStorage(),
 });

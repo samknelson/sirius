@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient, runInTransaction } from '../../../../../server/storage/transaction-context';
 import { trustWmb, trustWmbEvents, type TrustWmbEvent } from "@shared/schema";
 import { alterHooks } from "@shared/alter";
@@ -213,3 +214,8 @@ export function createTrustWmbEventsStorage(): TrustWmbEventsStorage {
     },
   };
 }
+
+export const trustWmbEventsStorage = defineStorage({
+  name: "trustWmbEvents",
+  build: () => createTrustWmbEventsStorage(),
+});

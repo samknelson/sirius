@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_HFE_SAVED } from "../../events";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -223,5 +223,11 @@ export function createWorkerDispatchHfeStorageImpl(): WorkerDispatchHfeStorage {
  * built here would silently skip it.
  */
 export function createWorkerDispatchHfeStorage(): WorkerDispatchHfeStorage {
-  return composedStoragePart("workerDispatchHfe");
+  return getStorage(workerDispatchHfeStorage);
 }
+
+export const workerDispatchHfeStorage = defineStorage({
+  name: "workerDispatchHfe",
+  logging: workerDispatchHfeLoggingConfig,
+  build: () => createWorkerDispatchHfeStorageImpl(),
+});

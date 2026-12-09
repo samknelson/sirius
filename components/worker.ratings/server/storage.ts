@@ -1,5 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createWorkerRatingStorage, workerRatingLoggingConfig, type WorkerRatingStorage } from "./storage/workers/ratings";
+import { getStorage } from "../../../server/storage/registry";
+import { workerRatingStorage, type WorkerRatingStorage } from "./storage/workers/ratings";
+
 export function createStorage(): { workerRatings: WorkerRatingStorage } {
-  return { workerRatings: withStorageLogging(createWorkerRatingStorage(), workerRatingLoggingConfig) };
+  return {
+    get workerRatings() { return getStorage(workerRatingStorage); },
+  };
 }

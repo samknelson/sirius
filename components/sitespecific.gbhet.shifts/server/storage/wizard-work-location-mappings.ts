@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { getClient } from '../../../../server/storage/transaction-context';
 import { wizardWorkLocationMappings, type WizardWorkLocationMapping } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
@@ -73,3 +74,8 @@ export function createWizardWorkLocationMappingStorage(): WizardWorkLocationMapp
     },
   };
 }
+
+export const wizardWorkLocationMappingStorage = defineStorage({
+  name: "wizardWorkLocationMappings",
+  build: () => createWizardWorkLocationMappingStorage(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient, onAfterCommit, runInTransaction } from "../../../../../server/storage/transaction-context";
 import {
   grievanceNameDenorm,
@@ -268,3 +269,9 @@ export const grievanceSettlementLoggingConfig: StorageLoggingConfig<GrievanceSet
     },
   },
 };
+
+export const grievanceSettlementStorage = defineStorage({
+  name: "grievanceSettlements",
+  logging: grievanceSettlementLoggingConfig,
+  build: () => createGrievanceSettlementStorage(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient, runInTransaction } from "../../../../../server/storage/transaction-context";
 import {
   grievanceTimelineTemplates,
@@ -404,3 +405,9 @@ export const grievanceTimelineTemplateLoggingConfig: StorageLoggingConfig<Grieva
       },
     },
   };
+
+export const grievanceTimelineTemplateStorage = defineStorage({
+  name: "grievanceTimelineTemplates",
+  logging: grievanceTimelineTemplateLoggingConfig,
+  build: () => createGrievanceTimelineTemplateStorage(),
+});

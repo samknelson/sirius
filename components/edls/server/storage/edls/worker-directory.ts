@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient } from "../../../../../server/storage/transaction-context";
 import { sql } from "drizzle-orm";
 import { getAvailableWorkersForSheetQuery } from "./available-workers-query";
@@ -215,3 +216,8 @@ export function createEdlsWorkerDirectoryStorage(): EdlsWorkerDirectoryStorage {
     },
   };
 }
+
+export const edlsWorkerDirectoryStorage = defineStorage({
+  name: "edlsWorkerDirectory",
+  build: () => createEdlsWorkerDirectoryStorage(),
+});

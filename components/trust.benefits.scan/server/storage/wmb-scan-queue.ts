@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../server/storage/utils/validation';
 import { getClient, runInTransaction, runWithTransaction } from '../../../../server/storage/transaction-context';
 import {
@@ -1075,3 +1076,8 @@ export function createWmbScanQueueStorage(): WmbScanQueueStorage {
 
 // No logging config - scan queue operations are high-volume internal state changes
 // Actual benefit changes are logged via the benefits-scan service
+
+export const wmbScanQueueStorage = defineStorage({
+  name: "wmbScanQueue",
+  build: () => createWmbScanQueueStorage(),
+});

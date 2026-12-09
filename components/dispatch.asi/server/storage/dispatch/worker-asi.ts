@@ -6,7 +6,7 @@ import {
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 
 export const validate = createNoopValidator();
 
@@ -70,5 +70,11 @@ export function createWorkerDispatchAsiStorageImpl(): WorkerDispatchAsiStorage {
  * built here would silently skip it.
  */
 export function createWorkerDispatchAsiStorage(): WorkerDispatchAsiStorage {
-  return composedStoragePart("workerDispatchAsi");
+  return getStorage(workerDispatchAsiStorage);
 }
+
+export const workerDispatchAsiStorage = defineStorage({
+  name: "workerDispatchAsi",
+  logging: workerDispatchAsiLoggingConfig,
+  build: () => createWorkerDispatchAsiStorageImpl(),
+});

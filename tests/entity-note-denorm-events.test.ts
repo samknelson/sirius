@@ -13,6 +13,8 @@ vi.mock("../server/storage/transaction-context", () => ({
 }));
 vi.mock("../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (config: unknown) => config,
+  registerLoggedTables: vi.fn(),
+  withStorageLogging: (storage: unknown) => storage,
 }));
 vi.mock("../server/services/event-bus", async importOriginal => ({
   ...await importOriginal<typeof import("../server/services/event-bus")>(),

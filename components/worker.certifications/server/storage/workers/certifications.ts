@@ -1,3 +1,5 @@
+import { defineStorage } from "../../../../../server/storage/registry";
+import { storage } from "../../../../../server/storage/database";
 import { getClient, runInTransaction } from '../../../../../server/storage/transaction-context';
 import { 
   workerCertifications,
@@ -377,3 +379,9 @@ export function createWorkerCertificationStorage(deps: WorkerCertificationDepend
     },
   };
 }
+
+export const workerCertificationStorage = defineStorage({
+  name: "workerCertifications",
+  logging: workerCertificationLoggingConfig,
+  build: () => createWorkerCertificationStorage({ get workerSkills() { return storage.workerSkills; } }),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../server/storage/utils/validation';
 import { getClient } from '../../../../server/storage/transaction-context';
 import { workerStewardAssignments, employers, bargainingUnits, workers, contacts, type WorkerStewardAssignment, type InsertWorkerStewardAssignment } from "@shared/schema";
@@ -622,3 +623,10 @@ export const workerStewardAssignmentLoggingConfig: StorageLoggingConfig<WorkerSt
     },
   },
 };
+
+export const workerStewardAssignmentStorage = defineStorage({
+  name: "workerStewardAssignments",
+  readCache: workerStewardAssignmentReadCacheConfig,
+  logging: workerStewardAssignmentLoggingConfig,
+  build: () => createWorkerStewardAssignmentStorage(),
+});

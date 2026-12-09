@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 /**
  * Disability Credit (DC) storage — component-owned persistence for the DC
  * case workflow (cases + lifecycle, case months, denial letters, documents
@@ -1934,3 +1935,9 @@ export function createBaoDisabilityCreditStorage(): BaoDisabilityCreditStorage {
     },
   };
 }
+
+export const baoDisabilityCreditStorage = defineStorage({
+  name: "baoDisabilityCredit",
+  readCache: baoDisabilityCreditReadCacheConfig,
+  build: () => createBaoDisabilityCreditStorage(),
+});

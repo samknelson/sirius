@@ -2,7 +2,8 @@ import { and, eq, inArray, sql, getTableColumns } from "drizzle-orm";
 import { comm, commPostal, commTags, optionsCommTags, type InsertCommPostal } from "@shared/schema";
 import { bulkParticipants } from "../../../shared/schema/bulk/schema";
 import { getClient, onAfterCommit, runInTransaction } from "../../../../../server/storage/transaction-context";
-import { withStorageLogging, withMasqueradeMeta } from "../../../../../server/storage/middleware/logging";
+import { withMasqueradeMeta } from "../../../../../server/storage/middleware/logging";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 import { getRequestContext } from "../../../../../server/middleware/request-context";
 import { storageLogger } from "../../../../../server/logger";
 import { isMailingCompleted } from "../../../shared/bulk-mailing";
@@ -65,8 +66,8 @@ async function writeOutcomes(messageId: string, outcomes: OfflinePostalOutcome[]
   return outcomes.length;
 }
 
-export function createOfflinePostalExportStorage() {
-  const implementation = {
+function createOfflinePostalExportStorageImpl() {
+  return {
     async applyOutcomes(messageId: string, outcomes: OfflinePostalOutcome[], userId?: string) {
       return runInTransaction(() => writeOutcomes(messageId, outcomes, userId));
     },
@@ -164,7 +165,11 @@ export function createOfflinePostalExportStorage() {
       });
     },
   };
-  return withStorageLogging(implementation, {
+}
+
+export const offlinePostalExportStorage = defineStorage({
+  name: "offlinePostalExport",
+  logging: {
     module: "bulkParticipants", table: "bulk_participants", hostTable: "bulk_messages",
     methods: { applyOutcomes: {
       enabled: true, metadataMode: "modified", metadataEntityId: () => undefined,
@@ -178,5 +183,10 @@ export function createOfflinePostalExportStorage() {
       logArgs: args => [args[0], { recipientCount: args[1].length }],
       getDescription: async (_args, result) => `Linked ${result} offline postal communications`,
     } },
-  });
+  },
+  build: () => createOfflinePostalExportStorageImpl(),
+});
+
+export function createOfflinePostalExportStorage() {
+  return getStorage(offlinePostalExportStorage);
 }

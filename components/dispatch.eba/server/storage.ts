@@ -1,16 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import {
-  createWorkerDispatchEbaStorageImpl,
-  workerDispatchEbaLoggingConfig,
-} from "./storage/dispatch/worker-eba";
+import { getStorage } from "../../../server/storage/registry";
+import { workerDispatchEbaStorage, type WorkerDispatchEbaStorage } from "./storage/dispatch/worker-eba";
 
-export function createStorage(): {
-  workerDispatchEba: ReturnType<typeof createWorkerDispatchEbaStorageImpl>;
-} {
+export function createStorage(): { workerDispatchEba: WorkerDispatchEbaStorage } {
   return {
-    workerDispatchEba: withStorageLogging(
-      createWorkerDispatchEbaStorageImpl(),
-      workerDispatchEbaLoggingConfig,
-    ),
+    get workerDispatchEba() { return getStorage(workerDispatchEbaStorage); },
   };
 }

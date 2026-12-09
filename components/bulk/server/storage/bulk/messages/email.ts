@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../../../server/storage/utils/validation';
 import { getClient } from '../../../../../../server/storage/transaction-context';
 import { bulkMessagesEmail, type BulkMessagesEmail, type InsertBulkMessagesEmail } from "../../../../shared/schema/bulk/schema";
@@ -96,4 +97,10 @@ export const bulkMessagesEmailLoggingConfig = defineLoggingConfig<BulkMessagesEm
       getDescription: async () => `Deleted bulk email message content`,
     },
   },
+});
+
+export const bulkMessagesEmailStorage = defineStorage({
+  name: "bulkMessagesEmail",
+  logging: bulkMessagesEmailLoggingConfig,
+  build: () => createBulkMessagesEmailStorage(),
 });

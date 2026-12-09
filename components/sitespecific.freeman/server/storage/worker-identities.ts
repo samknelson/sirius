@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { eq } from "drizzle-orm";
 import { workers } from "@shared/schema";
 import { getClient, runInTransaction } from "../../../../server/storage/transaction-context";
@@ -70,3 +71,8 @@ export function createFreemanWorkerIdentityStorage(getIds?: () => WorkerIdStorag
     },
   };
 }
+
+export const freemanWorkerIdentityStorage = defineStorage({
+  name: "freemanWorkerIdentities",
+  build: () => createFreemanWorkerIdentityStorage(),
+});

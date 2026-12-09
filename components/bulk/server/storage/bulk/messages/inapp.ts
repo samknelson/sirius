@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../../../server/storage/utils/validation';
 import { getClient } from '../../../../../../server/storage/transaction-context';
 import { bulkMessagesInapp, type BulkMessagesInapp, type InsertBulkMessagesInapp } from "../../../../shared/schema/bulk/schema";
@@ -95,4 +96,10 @@ export const bulkMessagesInappLoggingConfig = defineLoggingConfig<BulkMessagesIn
       getDescription: async () => `Deleted bulk in-app message content`,
     },
   },
+});
+
+export const bulkMessagesInappStorage = defineStorage({
+  name: "bulkMessagesInapp",
+  logging: bulkMessagesInappLoggingConfig,
+  build: () => createBulkMessagesInappStorage(),
 });

@@ -22,7 +22,10 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
     try { return await fn(); } catch (error) { state.ids = before; throw error; }
   },
 }));
-vi.mock("../../../../server/storage/middleware/logging", () => ({}));
+vi.mock("../../../../server/storage/middleware/logging", () => ({
+  registerLoggedTables: vi.fn(),
+  withStorageLogging: (storage: unknown) => storage,
+}));
 vi.mock("../../../../server/storage/database", () => ({
   storage: { workerIds: {
     deleteWorkerId: async (id: string) => {

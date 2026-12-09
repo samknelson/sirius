@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../../server/storage/utils/validation';
 import { getClient, onAfterCommit, runInTransaction } from '../../../../../server/storage/transaction-context';
 import {
@@ -310,3 +311,9 @@ export function createDispatchJobForeStorage(): DispatchJobForeStorage {
     },
   };
 }
+
+export const dispatchJobForeStorage = defineStorage({
+  name: "dispatchJobFore",
+  logging: dispatchJobForeLoggingConfig,
+  build: () => createDispatchJobForeStorage(),
+});

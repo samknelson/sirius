@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient } from "../../../../../server/storage/transaction-context";
 import { eq, and, desc, lte, gte, getTableName } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../server/storage/utils";
@@ -137,3 +138,8 @@ export function createOpenEnrollmentWindowsStorage(): OpenEnrollmentWindowsStora
     },
   };
 }
+
+export const openEnrollmentWindowsStorage = defineStorage({
+  name: "openEnrollmentWindows",
+  build: () => createOpenEnrollmentWindowsStorage(),
+});

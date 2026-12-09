@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { randomUUID } from "crypto";
 import { getClient } from '../../../../../server/storage/transaction-context';
 import {
@@ -286,3 +287,9 @@ export function createWorkerAatStorage(): WorkerAatStorage {
     },
   };
 }
+
+export const workerAatStorage = defineStorage({
+  name: "workerAat",
+  logging: workerAatLoggingConfig,
+  build: () => createWorkerAatStorage(),
+});

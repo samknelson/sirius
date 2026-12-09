@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient } from "../../../../../../server/storage/transaction-context";
 import { and, eq, asc, getTableName } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
@@ -148,3 +149,9 @@ export const baoDistanceCacheLoggingConfig: StorageLoggingConfig<BaoDistanceCach
     },
   },
 };
+
+export const baoDistanceCacheStorage = defineStorage({
+  name: "baoDistanceCache",
+  logging: baoDistanceCacheLoggingConfig,
+  build: () => createBaoDistanceCacheStorage(),
+});

@@ -1,9 +1,13 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createWorkerDispatchDepartmentStorageImpl, workerDispatchDepartmentLoggingConfig } from "./storage/dispatch/worker-departments";
-import { createDispatchJobDepartmentStorage } from "./storage/dispatch/job-departments";
-export function createStorage(): { workerDispatchDepartments: ReturnType<typeof createWorkerDispatchDepartmentStorageImpl>; dispatchJobDepartments: ReturnType<typeof createDispatchJobDepartmentStorage> } {
+import { getStorage } from "../../../server/storage/registry";
+import { workerDispatchDepartmentStorage, type WorkerDispatchDepartmentStorage } from "./storage/dispatch/worker-departments";
+import { dispatchJobDepartmentStorage, type DispatchJobDepartmentStorage } from "./storage/dispatch/job-departments";
+
+export function createStorage(): {
+  workerDispatchDepartments: WorkerDispatchDepartmentStorage;
+  dispatchJobDepartments: DispatchJobDepartmentStorage;
+} {
   return {
-    workerDispatchDepartments: withStorageLogging(createWorkerDispatchDepartmentStorageImpl(), workerDispatchDepartmentLoggingConfig),
-    dispatchJobDepartments: createDispatchJobDepartmentStorage(),
+    get workerDispatchDepartments() { return getStorage(workerDispatchDepartmentStorage); },
+    get dispatchJobDepartments() { return getStorage(dispatchJobDepartmentStorage); },
   };
 }

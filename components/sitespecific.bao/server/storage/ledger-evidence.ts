@@ -1,3 +1,5 @@
+import { defineStorage, getStorage } from "../../../../server/storage/registry";
+import { ledgerEntryStorage } from "../../../../server/storage/ledger";
 import { and, eq, inArray, sql as sqlRaw, sum } from "drizzle-orm";
 import { ledger, ledgerEa } from "@shared/schema";
 import { getClient } from "../../../../server/storage/transaction-context";
@@ -159,3 +161,8 @@ export function createBaoLedgerStorage(hasNonzeroBalanceHistory: BalanceHistory)
     },
   };
 }
+
+export const baoLedgerStorage = defineStorage({
+  name: "baoLedger",
+  build: () => createBaoLedgerStorage((entityType, entityId, accountIds) => getStorage(ledgerEntryStorage).hasNonzeroBalanceHistory(entityType, entityId, accountIds)),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../server/storage/utils/validation';
 import { getClient } from '../../../../server/storage/transaction-context';
 import { sftpClientDestinations, type SftpClientDestination, type InsertSftpClientDestination } from "../../shared/schema/system/sftp-client-schema";
@@ -158,3 +159,9 @@ export const sftpClientDestinationLoggingConfig: StorageLoggingConfig<SftpClient
     },
   }
 };
+
+export const sftpClientDestinationStorage = defineStorage({
+  name: "sftpClientDestinations",
+  logging: sftpClientDestinationLoggingConfig,
+  build: () => createSftpClientDestinationStorage(),
+});

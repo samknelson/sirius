@@ -1,5 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createWorkerSkillStorage, workerSkillLoggingConfig, type WorkerSkillStorage } from "./storage/workers/skills";
+import { getStorage } from "../../../server/storage/registry";
+import { workerSkillStorage, type WorkerSkillStorage } from "./storage/workers/skills";
+
 export function createStorage(): { workerSkills: WorkerSkillStorage } {
-  return { workerSkills: withStorageLogging(createWorkerSkillStorage(), workerSkillLoggingConfig) };
+  return {
+    get workerSkills() { return getStorage(workerSkillStorage); },
+  };
 }

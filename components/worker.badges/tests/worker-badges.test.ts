@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../../../server/storage/transaction-context", () => ({ getClient: () => state.client }));
 vi.mock("../../../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (config: unknown) => config,
+  registerLoggedTables: vi.fn(),
   withStorageLogging: (storage: unknown) => storage,
 }));
 vi.mock("../../../server/storage", () => ({ storage: {} }));

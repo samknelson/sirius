@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import {
   trustWmb,
@@ -118,3 +119,8 @@ export function createWorkerBenefitRoleHistoryStorage(): WorkerBenefitRoleHistor
     },
   };
 }
+
+export const workerBenefitRoleHistoryStorage = defineStorage({
+  name: "workerBenefitRoleHistory",
+  build: () => createWorkerBenefitRoleHistoryStorage(),
+});

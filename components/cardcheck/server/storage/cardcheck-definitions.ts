@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../server/storage/utils/validation';
 import { getClient } from '../../../../server/storage/transaction-context';
 import { cardcheckDefinitions, type CardcheckDefinition, type InsertCardcheckDefinition } from "@shared/schema";
@@ -183,3 +184,10 @@ export const cardcheckDefinitionLoggingConfig: StorageLoggingConfig<CardcheckDef
     },
   },
 };
+
+export const cardcheckDefinitionStorage = defineStorage({
+  name: "cardcheckDefinitions",
+  readCache: cardcheckDefinitionReadCacheConfig,
+  logging: cardcheckDefinitionLoggingConfig,
+  build: () => createCardcheckDefinitionStorage(),
+});

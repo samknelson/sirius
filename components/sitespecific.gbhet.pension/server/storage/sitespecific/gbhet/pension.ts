@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient } from '../../../../../../server/storage/transaction-context';
 import { eq, and, desc, lte } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
@@ -989,3 +990,8 @@ export function createGbhetPensionStorage(): GbhetPensionStorage {
     },
   };
 }
+
+export const gbhetPensionStorage = defineStorage({
+  name: "gbhetPension",
+  build: () => createGbhetPensionStorage(),
+});

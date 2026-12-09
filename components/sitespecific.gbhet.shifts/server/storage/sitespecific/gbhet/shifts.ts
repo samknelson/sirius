@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient } from '../../../../../../server/storage/transaction-context';
 import { eq, and, gte, lte } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
@@ -142,3 +143,8 @@ export function createGbhetShiftsStorage(): GbhetShiftsStorage {
     },
   };
 }
+
+export const gbhetShiftsStorage = defineStorage({
+  name: "gbhetShifts",
+  build: () => createGbhetShiftsStorage(),
+});

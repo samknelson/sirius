@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient, runInTransaction, onAfterCommit } from '../../../../../../server/storage/transaction-context';
 import { eventBus } from '../../../../../../server/services/event-bus';
 import { BaoEvent as EventType } from "../../../events";
@@ -613,3 +614,9 @@ export const baoCobraCasesLoggingConfig: StorageLoggingConfig<BaoCobraCasesStora
     },
   },
 };
+
+export const baoCobraCasesStorage = defineStorage({
+  name: "baoCobraCases",
+  logging: baoCobraCasesLoggingConfig,
+  build: () => createBaoCobraCasesStorage(),
+});

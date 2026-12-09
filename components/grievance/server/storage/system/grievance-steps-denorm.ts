@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient } from "../../../../../server/storage/transaction-context";
 import {
   grievanceStepsDenorm,
@@ -258,3 +259,8 @@ export function createGrievanceStepsDenormStorage(): GrievanceStepsDenormStorage
     },
   };
 }
+
+export const grievanceStepsDenormStorage = defineStorage({
+  name: "grievanceStepsDenorm",
+  build: () => createGrievanceStepsDenormStorage(),
+});

@@ -1,3 +1,5 @@
+import { defineStorage, getStorage } from "../../../../../../server/storage/registry";
+import { workerStorage } from "../../../../../../server/storage/workers";
 import { runInTransaction } from "../../../../../../server/storage/transaction-context";
 import type { WorkerStorage } from "../../../../../../server/storage/workers";
 import type { BaoBeneficiaryList } from "@shared/schema";
@@ -72,3 +74,9 @@ export const baoBeneficiariesLoggingConfig: StorageLoggingConfig<BaoBeneficiarie
     },
   },
 };
+
+export const baoBeneficiariesStorage = defineStorage({
+  name: "baoBeneficiaries",
+  logging: baoBeneficiariesLoggingConfig,
+  build: () => createBaoBeneficiariesStorage({ getData: (workerId) => getStorage(workerStorage).getData(workerId), setData: (workerId, data) => getStorage(workerStorage).setData(workerId, data) }),
+});

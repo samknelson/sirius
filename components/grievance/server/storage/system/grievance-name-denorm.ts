@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient } from '../../../../../server/storage/transaction-context';
 import { grievanceNameDenorm, type GrievanceNameDenorm } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -38,3 +39,8 @@ export function createGrievanceNameDenormStorage(): GrievanceNameDenormStorage {
     },
   };
 }
+
+export const grievanceNameDenormStorage = defineStorage({
+  name: "grievanceNameDenorm",
+  build: () => createGrievanceNameDenormStorage(),
+});

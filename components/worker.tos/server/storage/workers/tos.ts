@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getDatabaseError } from "@shared/utils/database-error";
 import { getClient } from '../../../../../server/storage/transaction-context';
 import {
@@ -284,3 +285,9 @@ export function createWorkerTosStorage(): WorkerTosStorage {
     },
   };
 }
+
+export const workerTosStorage = defineStorage({
+  name: "workerTos",
+  logging: workerTosLoggingConfig,
+  build: () => createWorkerTosStorage(),
+});

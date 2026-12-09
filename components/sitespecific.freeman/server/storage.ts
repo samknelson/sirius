@@ -1,10 +1,10 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createFreemanCrewleadsStorage, freemanCrewleadsLoggingConfig } from "./storage/sitespecific/freeman/crewleads";
-import { createFreemanWorkerIdentityStorage } from "./storage/worker-identities";
+import { getStorage } from "../../../server/storage/registry";
+import { freemanCrewleadsStorage } from "./storage/sitespecific/freeman/crewleads";
+import { freemanWorkerIdentityStorage } from "./storage/worker-identities";
 
 export function createStorage() {
   return {
-    freemanWorkerIdentities: createFreemanWorkerIdentityStorage(),
-    freemanCrewleads: withStorageLogging(createFreemanCrewleadsStorage(), freemanCrewleadsLoggingConfig),
+    get freemanWorkerIdentities() { return getStorage(freemanWorkerIdentityStorage); },
+    get freemanCrewleads() { return getStorage(freemanCrewleadsStorage); },
   };
 }

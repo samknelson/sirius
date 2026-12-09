@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../../server/storage/utils/validation';
 import { getClient } from '../../../../../server/storage/transaction-context';
 import { 
@@ -155,3 +156,9 @@ export function createWorkerSkillStorage(): WorkerSkillStorage {
     },
   };
 }
+
+export const workerSkillStorage = defineStorage({
+  name: "workerSkills",
+  logging: workerSkillLoggingConfig,
+  build: () => createWorkerSkillStorage(),
+});

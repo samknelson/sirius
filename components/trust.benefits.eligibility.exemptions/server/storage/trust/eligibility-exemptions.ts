@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient, runInTransaction, onAfterCommit } from '../../../../../server/storage/transaction-context';
 import { eventBus } from '../../../../../server/services/event-bus';
 import { TRUST_EXEMPTION_SAVED } from '../../events';
@@ -442,3 +443,9 @@ export function createTrustBenefitEligibilityExemptionsStorage(): TrustBenefitEl
   };
   return storage;
 }
+
+export const trustBenefitEligibilityExemptionsStorage = defineStorage({
+  name: "trustBenefitEligibilityExemptions",
+  logging: trustBenefitEligibilityExemptionsLoggingConfig,
+  build: () => createTrustBenefitEligibilityExemptionsStorage(),
+});

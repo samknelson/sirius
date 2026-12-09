@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { TRUST_ELECTION_SAVED } from "../../events";
 import { getClient, runInTransaction, onAfterCommit } from '../../../../../server/storage/transaction-context';
 import { readTrustRelationships, TrustRelationshipsUnavailableError } from "../../relationship-evidence";
@@ -901,3 +902,10 @@ async function endDatePreviousActive(
       .where(eq(workerTrustElections.id, prior.id));
   }
 }
+
+export const workerTrustElectionsStorage = defineStorage({
+  name: "workerTrustElections",
+  readCache: workerTrustElectionsReadCacheConfig,
+  logging: workerTrustElectionsLoggingConfig,
+  build: () => createWorkerTrustElectionsStorage(),
+});

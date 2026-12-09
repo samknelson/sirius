@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { 
   createAsyncStorageValidator,
   type ValidationError
@@ -1405,4 +1406,10 @@ export const edlsAssignmentsLoggingConfig = defineLoggingConfig<EdlsAssignmentsS
       },
     },
   },
+});
+
+export const edlsAssignmentsStorage = defineStorage({
+  name: "edlsAssignments",
+  logging: edlsAssignmentsLoggingConfig,
+  build: () => createEdlsAssignmentsStorage(),
 });

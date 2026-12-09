@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { sessionHistory, type InsertSessionHistory } from "../../../shared/schema/system/session-history-schema";
 import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
 import { getClient, runInTransaction } from "../../../../../server/storage/transaction-context";
@@ -138,3 +139,8 @@ export function createSessionHistoryStorage(): SessionHistoryStorage {
     },
   };
 }
+
+export const sessionHistoryStorage = defineStorage({
+  name: "sessionHistory",
+  build: () => createSessionHistoryStorage(),
+});

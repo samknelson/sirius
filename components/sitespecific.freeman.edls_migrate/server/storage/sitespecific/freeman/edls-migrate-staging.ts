@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient } from "../../../../../../server/storage/transaction-context";
 import { asc, eq, getTableName, notInArray, sql } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
@@ -237,3 +238,8 @@ export function createFreemanEdlsMigrateStagingStorage(): FreemanEdlsMigrateStag
     },
   };
 }
+
+export const freemanEdlsMigrateStagingStorage = defineStorage({
+  name: "freemanEdlsMigrateStaging",
+  build: () => createFreemanEdlsMigrateStagingStorage(),
+});

@@ -1,4 +1,4 @@
-import { withStorageLogging } from '../../../../../../../../server/storage/middleware/logging';
+import { defineStorage, getStorage } from '../../../../../../../../server/storage/registry';
 
 import { getClient } from '../../../../../../../../server/storage/transaction-context';
 import { users } from "@shared/schema";
@@ -52,4 +52,10 @@ table: 'users', methods: {
           : `Did not retire migration-owned login email for inactive user ${args[0]}`,
     }}});
 
-export const s1Users = withStorageLogging(createS1UserOperations(), loggingConfig);
+const s1UsersStorage = defineStorage({
+  name: "s1Users",
+  logging: loggingConfig,
+  build: () => createS1UserOperations(),
+});
+
+export const s1Users = getStorage(s1UsersStorage);

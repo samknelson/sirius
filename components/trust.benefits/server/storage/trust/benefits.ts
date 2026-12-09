@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../../../../../server/storage/utils/validation';
 import { getClient, runInTransaction } from '../../../../../server/storage/transaction-context';
@@ -182,4 +183,10 @@ export const trustBenefitLoggingConfig = defineLoggingConfig<TrustBenefitStorage
     updateTrustBenefit: {},
     deleteTrustBenefit: {},
   },
+});
+
+export const trustBenefitStorage = defineStorage({
+  name: "trustBenefits",
+  logging: trustBenefitLoggingConfig,
+  build: () => createTrustBenefitStorage(),
 });

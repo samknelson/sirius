@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { createNoopValidator } from '../../../../server/storage/utils/validation';
 import { getClient } from '../../../../server/storage/transaction-context';
 import { entityMetadata, workers, employers, contacts } from "@shared/schema";
@@ -224,4 +225,10 @@ export const bookmarkLoggingConfig = defineLoggingConfig<BookmarkStorage>({
         `Removed bookmark for ${describeBookmark((beforeState as BookmarkBeforeState | undefined)?.bookmark)}`,
     },
   },
+});
+
+export const bookmarkStorage = defineStorage({
+  name: "bookmarks",
+  logging: bookmarkLoggingConfig,
+  build: () => createBookmarkStorage(),
 });

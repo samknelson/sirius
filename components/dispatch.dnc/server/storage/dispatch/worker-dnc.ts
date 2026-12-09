@@ -15,7 +15,7 @@ import {
 } from "../../../../../server/storage/middleware/read-cache";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_DNC_SAVED } from "../../events";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -248,5 +248,12 @@ export function createWorkerDispatchDncStorageImpl(): WorkerDispatchDncStorage {
  * instance built here would silently skip them.
  */
 export function createWorkerDispatchDncStorage(): WorkerDispatchDncStorage {
-  return composedStoragePart("workerDispatchDnc");
+  return getStorage(workerDispatchDncStorage);
 }
+
+export const workerDispatchDncStorage = defineStorage({
+  name: "workerDispatchDnc",
+  readCache: workerDispatchDncReadCacheConfig,
+  logging: workerDispatchDncLoggingConfig,
+  build: () => createWorkerDispatchDncStorageImpl(),
+});

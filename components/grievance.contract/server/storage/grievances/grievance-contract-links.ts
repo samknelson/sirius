@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../server/storage/registry";
 import { getClient, runInTransaction } from "../../../../../server/storage/transaction-context";
 import {
   grievanceContracts,
@@ -417,3 +418,9 @@ export const grievanceContractLoggingConfig: StorageLoggingConfig<GrievanceContr
     },
   },
 };
+
+export const grievanceContractStorage = defineStorage({
+  name: "grievanceContracts",
+  logging: grievanceContractLoggingConfig,
+  build: () => createGrievanceContractStorage(),
+});

@@ -802,8 +802,8 @@ export function generateOptionalComponents(root = resolve(import.meta.dirname, "
     ...stores.map((c, i) => `import { createStorage as create${i} } from ${spec(storageFile, c.storage!)};`),
     ...stores.map((c, i) => `import * as storage${i} from ${spec(storageFile, c.storage!)};`),
     `export const componentPluginConfigSubsidiaries: readonly PluginConfigSubsidiaryDescriptor[] = [${stores.map((_, i) => `...((storage${i} as { pluginConfigSubsidiaries?: readonly PluginConfigSubsidiaryDescriptor[] }).pluginConfigSubsidiaries ?? [])`).join(", ")}];`,
-    `export function createComponentStorage() { return {${stores.map((_, i) => `...create${i}()`).join(", ")}}; }`,
-    "export type ComponentStorage = ReturnType<typeof createComponentStorage>;",
+    `export type ComponentStorage = ${stores.length > 0 ? stores.map((_, i) => `ReturnType<typeof create${i}>`).join(" & ") : "Record<string, never>"};`,
+    `export function createComponentStorage(): ComponentStorage { const merged = {} as ComponentStorage; for (const part of [${stores.map((_, i) => `create${i}()`).join(", ")}]) { Object.defineProperties(merged, Object.getOwnPropertyDescriptors(part)); } return merged; }`,
   ]);
   const metadataFile = "server/generated/component-metadata.ts";
   const metadata = components.filter(c => c.metadata);

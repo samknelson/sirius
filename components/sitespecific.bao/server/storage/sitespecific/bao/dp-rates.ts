@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../../../server/storage/registry";
 import { getClient } from '../../../../../../server/storage/transaction-context';
 import { and, eq, lte, desc, asc, getTableName } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
@@ -209,3 +210,9 @@ export const baoDpRatesLoggingConfig: StorageLoggingConfig<BaoDpRatesStorage> = 
     },
   },
 };
+
+export const baoDpRatesStorage = defineStorage({
+  name: "baoDpRates",
+  logging: baoDpRatesLoggingConfig,
+  build: () => createBaoDpRatesStorage(),
+});

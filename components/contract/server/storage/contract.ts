@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { getClient, runInTransaction } from '../../../../server/storage/transaction-context';
 import { type StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
 import {
@@ -520,3 +521,10 @@ export const contractLoggingConfig: StorageLoggingConfig<ContractStorage> = {
     },
   },
 };
+
+export const contractStorage = defineStorage({
+  name: "contracts",
+  readCache: contractReadCacheConfig,
+  logging: contractLoggingConfig,
+  build: () => createContractStorage(),
+});

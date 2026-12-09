@@ -1,6 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createGrievanceSettlementStorage, grievanceSettlementLoggingConfig } from "./storage/grievances/grievance-settlements";
+import { getStorage } from "../../../server/storage/registry";
+import { grievanceSettlementStorage } from "./storage/grievances/grievance-settlements";
 
 export function createStorage() {
-  return { grievanceSettlements: withStorageLogging(createGrievanceSettlementStorage(), grievanceSettlementLoggingConfig) };
+  return {
+    get grievanceSettlements() { return getStorage(grievanceSettlementStorage); },
+  };
 }

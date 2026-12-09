@@ -1,5 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { createWorkerTosStorage, workerTosLoggingConfig, type WorkerTosStorage } from "./storage/workers/tos";
+import { getStorage } from "../../../server/storage/registry";
+import { workerTosStorage, type WorkerTosStorage } from "./storage/workers/tos";
+
 export function createStorage(): { workerTos: WorkerTosStorage } {
-  return { workerTos: withStorageLogging(createWorkerTosStorage(), workerTosLoggingConfig) };
+  return {
+    get workerTos() { return getStorage(workerTosStorage); },
+  };
 }

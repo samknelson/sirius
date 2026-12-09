@@ -1,3 +1,4 @@
+import { defineStorage } from "../../../../server/storage/registry";
 import { eq, sql } from "drizzle-orm";
 import { getClient } from "../../../../server/storage/transaction-context";
 import { cardchecks, cardcheckDefinitions } from "../../shared/schema/cardcheck/schema";
@@ -16,3 +17,8 @@ export function createCardcheckTokenStorage() {
     },
   };
 }
+
+export const cardcheckTokenStorage = defineStorage({
+  name: "cardcheckTokens",
+  build: () => createCardcheckTokenStorage(),
+});

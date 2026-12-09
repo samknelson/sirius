@@ -16,6 +16,7 @@ vi.mock("../../server/storage/transaction-context", () => ({
 }));
 vi.mock("../../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (config: any) => config,
+  registerLoggedTables: vi.fn(),
   withStorageLogging: (storage: any) => storage,
 }));
 vi.mock("../../server/services/entity-notes/registry", () => ({ listEntityNoteContexts: () => [] }));

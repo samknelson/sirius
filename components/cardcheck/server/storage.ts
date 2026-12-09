@@ -1,16 +1,7 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
-import {
-  createCardcheckStorage,
-  cardcheckLoggingConfig,
-  cardcheckReadCacheConfig,
-} from "./storage/cardchecks";
-import {
-  createCardcheckDefinitionStorage,
-  cardcheckDefinitionLoggingConfig,
-  cardcheckDefinitionReadCacheConfig,
-} from "./storage/cardcheck-definitions";
-import { createCardcheckTokenStorage } from "./storage/token-entities";
+import { getStorage } from "../../../server/storage/registry";
+import { cardcheckStorage } from "./storage/cardchecks";
+import { cardcheckDefinitionStorage } from "./storage/cardcheck-definitions";
+import { cardcheckTokenStorage } from "./storage/token-entities";
 
 export function createStorage() {
   return {
@@ -20,14 +11,8 @@ export function createStorage() {
         return getMembershipColumnSettings();
       },
     },
-    cardcheckTokens: createCardcheckTokenStorage(),
-    cardchecks: withStorageLogging(
-      withStorageReadCache(createCardcheckStorage(), cardcheckReadCacheConfig),
-      cardcheckLoggingConfig,
-    ),
-    cardcheckDefinitions: withStorageLogging(
-      withStorageReadCache(createCardcheckDefinitionStorage(), cardcheckDefinitionReadCacheConfig),
-      cardcheckDefinitionLoggingConfig,
-    ),
+    get cardcheckTokens() { return getStorage(cardcheckTokenStorage); },
+    get cardchecks() { return getStorage(cardcheckStorage); },
+    get cardcheckDefinitions() { return getStorage(cardcheckDefinitionStorage); },
   };
 }

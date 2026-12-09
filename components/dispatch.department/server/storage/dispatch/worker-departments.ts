@@ -10,7 +10,7 @@ import { eq, and, ne, asc } from "drizzle-orm";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_DEPARTMENT_SAVED } from "../../events";
-import { composedStoragePart } from "../../../../../server/storage/composed";
+import { defineStorage, getStorage } from "../../../../../server/storage/registry";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -186,5 +186,11 @@ export function createWorkerDispatchDepartmentStorageImpl(): WorkerDispatchDepar
  * instance built here would silently skip them.
  */
 export function createWorkerDispatchDepartmentStorage(): WorkerDispatchDepartmentStorage {
-  return composedStoragePart("workerDispatchDepartments");
+  return getStorage(workerDispatchDepartmentStorage);
 }
+
+export const workerDispatchDepartmentStorage = defineStorage({
+  name: "workerDispatchDepartments",
+  logging: workerDispatchDepartmentLoggingConfig,
+  build: () => createWorkerDispatchDepartmentStorageImpl(),
+});

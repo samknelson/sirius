@@ -1,16 +1,8 @@
-import { withStorageLogging } from "../../../server/storage/middleware/logging";
-import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
-import {
-  createContractStorage,
-  contractLoggingConfig,
-  contractReadCacheConfig,
-} from "./storage/contract";
+import { getStorage } from "../../../server/storage/registry";
+import { contractStorage } from "./storage/contract";
 
 export function createStorage() {
   return {
-    contracts: withStorageLogging(
-      withStorageReadCache(createContractStorage(), contractReadCacheConfig),
-      contractLoggingConfig,
-    ),
+    get contracts() { return getStorage(contractStorage); },
   };
 }
