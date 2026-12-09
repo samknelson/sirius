@@ -120,6 +120,7 @@ const A_NAMES = new Set(["exact", "swapped", "subset"]);
 export const SCENARIO_REVIEW_REASONS = {
   whichSsn: "Which SSN is right?",
   possibleChangedSsn: "New SSN reported for this worker: SSN changed or a different person?",
+  reportedSsnBelongsToOther: "Reported SSN belongs to another worker",
   noValidSsn: "Worker has no valid SSN",
   invalidSsnOnValidWorker: "Employer reported an invalid SSN for this worker",
   differentPerson: "SSN belongs to someone with a different name and birth date",
@@ -259,10 +260,44 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       });
     }
     const differentPerson = s.name === "none" && s.dob === "different";
+    if (differentPerson) {
+      if (attachHit && attachHit.workerId !== actualHolder.workerId) {
+        return finish({
+          scenario: "exact",
+          decision: decision({ action: "attach", workerId: attachHit.workerId, recordAlias: attachHit.score.name !== "exact" }),
+          openReview: false, reviewReason: null, level: null, reasons: attachHit.score.reasons.staff,
+        });
+      }
+      const strongNameDob = best(candidates.filter((c) =>
+        c.workerId !== actualHolder.workerId
+        && c.score.level === "strong"
+        && c.score.ssnSource === "actual"
+        && c.score.dob === "exact"));
+      if (strongNameDob) {
+        return finish({
+          scenario: "B",
+          decision: decision({
+            action: "attach",
+            workerId: strongNameDob.workerId,
+            recordAlias: strongNameDob.score.name !== "exact",
+            recordSystemId: { kind: "reported_unconfirmed", value: row.ssn },
+          }),
+          openReview: true,
+          reviewReason: SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther,
+          level: "strong",
+          forceStop: SCENARIO_STOP_MESSAGES.differentPerson,
+          reasons: strongNameDob.score.reasons.staff,
+        });
+      }
+    }
     const crossEmployer = !differentPerson && actualHolder.reportedByEmployer === false;
     return finish({
       scenario: "D",
-      decision: decision({ action: "attach", workerId: actualHolder.workerId, recordAlias: true }),
+      decision: decision({
+        action: "attach",
+        workerId: actualHolder.workerId,
+        recordAlias: !differentPerson,
+      }),
       openReview: differentPerson || crossEmployer,
       reviewReason: differentPerson
         ? SCENARIO_REVIEW_REASONS.differentPerson

@@ -445,11 +445,18 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             }
           }
           const p = parsed[r.rowIndex];
+          let reviewReason = r.reviewReason;
+          if (reviewReason === SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther && r.ssnWorkerId && r.ssnWorkerId !== r.provisional.workerId) {
+            const loaded = await ctx.storage.workerIdentityReview.loadWorkerIdentities([r.ssnWorkerId]);
+            const other = loaded.get(r.ssnWorkerId);
+            const otherName = other?.displayName || [other?.given, other?.family].filter(Boolean).join(" ") || null;
+            if (otherName) reviewReason = `${SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther} (${otherName})`;
+          }
           r.reviewItemId = await ctx.storage.workerIdentityReview.upsertOpenForRow({
             scenario: r.scenario, wizardId: ctx.wizardId, rowIndex: r.rowIndex, employerId,
             workerId: r.provisional.workerId, payload: p.raw,
-            provisional: { ...r.provisional, reason: r.reviewReason, stopReason: r.stopReason,
-              candidateIds: r.candidateIds, level: r.level, stoppedRow: true },
+            provisional: { ...r.provisional, reason: reviewReason, reviewReason, stopReason: r.stopReason,
+              candidateIds: r.candidateIds, ssnWorkerId: r.ssnWorkerId ?? null, level: r.level, stoppedRow: true },
             employerWaiting: !decided,
           });
           keepItems.push(r.rowIndex);
@@ -560,7 +567,21 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
               ? `$${billed} billed now. Same as if this row had matched exactly.`
               : "Billed now at the employer's usual rate. Same as if this row had matched exactly.";
         const openReview = d ? d.openReview : row.openReview;
-        const effectiveReviewReason = d ? d.reviewReason : row.reviewReason;
+        const rawEffectiveReviewReason = d ? d.reviewReason : row.reviewReason;
+        const otherHolderName = staff && row.ssnWorkerId && row.ssnWorkerId !== effective.workerId
+          ? (() => {
+              const ident = identities.get(row.ssnWorkerId!);
+              return ident?.displayName || [ident?.given, ident?.family].filter(Boolean).join(" ") || null;
+            })()
+          : null;
+        const effectiveReviewReason =
+          staff && rawEffectiveReviewReason === SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther && otherHolderName
+            ? `${rawEffectiveReviewReason} (${otherHolderName})`
+            : rawEffectiveReviewReason;
+        const displayRowReason =
+          staff && row.reviewReason === SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther && otherHolderName
+            ? `${row.reviewReason} (${otherHolderName})`
+            : row.reviewReason;
         const reviewLine = scan.mode === null || isCrossEmployerD
           ? null
           : d?.kind === "review_resolved" || (d?.byStaff && row.reviewItemId && scan.mode === "stop_and_resolve")
@@ -589,7 +610,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           scenarioLabel: scenarioDisplay,
           flagged: row.flagged,
           level: row.level,
-          reasons: isCrossEmployerD ? [] : [row.reviewReason, row.stopReason && stopped ? row.stopReason : null].filter(Boolean),
+          reasons: isCrossEmployerD ? [] : [displayRowReason, row.stopReason && stopped ? row.stopReason : null].filter(Boolean),
           impact: {
             scenario: isProvisionalB ? "Scenario B: Possible changed SSN" : isScenario ? IDENTITY_SCENARIO_LABELS[scenario as IdentityScenario] : null,
             workerRecord: recordLines,

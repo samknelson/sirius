@@ -18,6 +18,9 @@ import type { ManagedProcessRun } from '../../process-run';
 import { currentVerifyMode, planRow, readScan, type VerifyMode } from './bao-verify-workers';
 import { applyVerifySideEffects } from './bao-verify-effects';
 import { WORKER_MATCH_CONFIG } from '../../../../services/worker-match/config';
+import { normalizeSsn } from '../../../../services/worker-match/normalize';
+import { getWorkerMatchSettings } from '../../../../services/worker-match/settings';
+import { validateSSN } from '@shared/utils/ssn';
 import { getTodayYmd } from '@shared/utils/date';
 import {
   monthlyUploadWithholdingEnabled,
@@ -51,6 +54,9 @@ function normalizeStatus(value: string): string {
 export const DOB_PLACEHOLDER_OR_FUTURE_MESSAGE =
   'Date of birth looks like a placeholder or is in the future. Please check your file.';
 
+export const UNMATCHED_INVALID_SSN_MESSAGE =
+  "This SSN isn't valid and doesn't match a worker we have. Please correct your file.";
+
 export function isPlaceholderOrFutureBirthDate(ymd: string, todayYmd: string = getTodayYmd()): boolean {
   return ymd < WORKER_MATCH_CONFIG.placeholderBirthDateBefore || ymd > todayYmd;
 }
@@ -60,6 +66,7 @@ export function isPlaceholderOrFutureBirthDate(ymd: string, todayYmd: string = g
 const validationSettings = new AsyncLocalStorage<{
   retiredMode?: Awaited<ReturnType<typeof getDcRetiredDisabilityRowMode>>;
   uploadMode?: VerifyMode;
+  allowInvalidTaxId?: boolean;
   dobWarnings: SsnWarning[];
   todayYmd: string;
 }>();
@@ -421,6 +428,49 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
             value: row.dateOfBirth,
             message: DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
           });
+        }
+      }
+    }
+
+    // Unmatched invalid SSN / ITIN / placeholder SSN: reject at validation in
+    // every upload mode unless workerMatch.allowInvalidTaxId is turned on.
+    // Matched rows (by alternate/system ID or strong name+DOB) pass validation
+    // and continue to Verify/Process as Scenario C.
+    const rawSsn = row.ssn !== undefined && row.ssn !== null ? String(row.ssn).trim() : '';
+    if (rawSsn !== '' && !errors.some((e) => e.field === 'ssn')) {
+      const digits = rawSsn.replace(/\D/g, '');
+      const padded = digits.length > 0 && digits.length <= 9 ? digits.padStart(9, '0') : null;
+      const normalizedSsn = normalizeSsn(padded);
+      const isValidSsn = !!normalizedSsn && validateSSN(normalizedSsn).valid;
+      if (!isValidSsn) {
+        const settings = validationSettings.getStore();
+        const allowInvalidTaxId = settings
+          ? (settings.allowInvalidTaxId ??= (await getWorkerMatchSettings()).allowInvalidTaxId)
+          : (await getWorkerMatchSettings()).allowInvalidTaxId;
+        if (!allowInvalidTaxId) {
+          const firstName = row.firstName?.toString().trim() || null;
+          const lastName = row.lastName?.toString().trim() || null;
+          const parsedDob = row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
+            ? this.normalizeUploadedDate(row.dateOfBirth)
+            : null;
+          const candidates = await storage.workers.findWorkerMatchCandidates(
+            { given: firstName, family: lastName, ssn: padded, birthDate: parsedDob },
+            { scope: 'all', today: settings?.todayYmd },
+          );
+          const matchesExisting = candidates.some((c) =>
+            c.score.ssnSource === 'incorrectly_reported'
+            || c.score.ssnSource === 'previous'
+            || c.score.ssnSource === 'alt_tax_id'
+            || (c.score.level === 'strong' && c.score.ssnSource === 'actual'),
+          );
+          if (!matchesExisting) {
+            errors.push({
+              rowIndex,
+              field: 'ssn',
+              message: UNMATCHED_INVALID_SSN_MESSAGE,
+              value: row.ssn,
+            });
+          }
         }
       }
     }

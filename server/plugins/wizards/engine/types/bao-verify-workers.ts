@@ -116,10 +116,16 @@ export interface StoredDecision {
 
 export const WHICH_SSN_REVIEW_REASON = "Which SSN is right?";
 export const POSSIBLE_CHANGED_SSN_REVIEW_REASON = "New SSN reported for this worker: SSN changed or a different person?";
+export const REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON = "Reported SSN belongs to another worker";
 
 /** Review title for a row that leaves an unconfirmed reported SSN for staff. */
 export function ssnQuestionReviewReason(scenario: VerifyScenario, existingReason?: string | null): string {
-  if (scenario === "B") return POSSIBLE_CHANGED_SSN_REVIEW_REASON;
+  if (scenario === "B") {
+    if (existingReason && existingReason.startsWith(REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON)) {
+      return existingReason;
+    }
+    return POSSIBLE_CHANGED_SSN_REVIEW_REASON;
+  }
   if (scenario === "A" && existingReason) return existingReason;
   return WHICH_SSN_REVIEW_REASON;
 }

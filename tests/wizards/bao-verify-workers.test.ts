@@ -441,3 +441,97 @@ describe("round 1 duplicate-matching fixes", () => {
     expect(staffView.rows[0].impact.workerRecord.join(" ")).toMatch(/another name/i);
   });
 });
+
+describe("round 2 duplicate-matching fixes (B3 routing and deferred alias)", () => {
+  it("B3 routes to Y (strong name+DOB), saves Reported SSN on Y, names X on staff review, and keeps employer panel safe", async () => {
+    const OTHER_X = { id: "worker-ana", given: "Ana", middle: null, family: "Ruiz", displayName: "Ana Ruiz",
+      ssn: "523456789", birthDate: "1979-01-01", siriusId: "9999" };
+    const storage = makeStorage();
+    fx.storage = storage;
+    // Uploaded row has Michael's name+DOB (Y) with Ana's SSN (X).
+    const row = { ...keyingRow, ssn: "523-45-6789" };
+    storage.workers.getWorkersBySSNs.mockResolvedValue(new Map([[OTHER_X.ssn, { id: OTHER_X.id }]]));
+    storage.workerIdentityReview.loadWorkerIdentities.mockImplementation(async (ids: string[]) => {
+      const m = new Map<string, any>();
+      if (ids.includes(MICHAEL.id)) m.set(MICHAEL.id, { workerId: MICHAEL.id, ...MICHAEL });
+      if (ids.includes(OTHER_X.id)) m.set(OTHER_X.id, { workerId: OTHER_X.id, ...OTHER_X });
+      return m;
+    });
+
+    const { step, data } = await scan(storage, [row]);
+    const scanRow = data.verifyNewWorkers.rows[0];
+    expect(scanRow).toMatchObject({
+      scenario: "B",
+      openReview: true,
+      reviewReason: "Reported SSN belongs to another worker",
+      ssnWorkerId: OTHER_X.id,
+      provisional: {
+        action: "attach",
+        workerId: MICHAEL.id,
+        recordAlias: false,
+        recordSystemId: { kind: "reported_unconfirmed" },
+      },
+    });
+    expect(scanRow.candidateIds).toContain(OTHER_X.id);
+    // Stored wizard data must never leak X's name to employers.
+    expect(JSON.stringify(data)).not.toContain("Ana Ruiz");
+
+    // Employer view in post_and_flag shows standard matched message and no X/Y identity leak.
+    env.staff = false;
+    const empView = (await step.getData!(ctxFor(storage, data))) as any;
+    expect(empView.rows[0].employerNote).toBe("We matched this row to an existing worker. The fund may follow up.");
+    expect(JSON.stringify(empView)).not.toContain("Ana Ruiz");
+
+    // Staff view names X in the reason and includes both workers.
+    env.staff = true;
+    const staffView = (await step.getData!(ctxFor(storage, data))) as any;
+    expect(staffView.rows[0].reasons).toContain("Reported SSN belongs to another worker (Ana Ruiz)");
+    expect(staffView.rows[0].workers.map((w: any) => w.workerId)).toEqual(expect.arrayContaining([MICHAEL.id, OTHER_X.id]));
+
+    // Process side effects: saves Reported SSN on Y, NO alias on X, opens review item naming X.
+    const plan = planRow(data, 0) as any;
+    expect(plan).toMatchObject({ action: "use", workerId: MICHAEL.id });
+    await applyVerifySideEffects(plan, {
+      workerId: MICHAEL.id, rowIndex: 0, row,
+      wizardId: "wiz-1", employerId: EMPLOYER, isNewWorker: false,
+    });
+    expect(storage.contactNames.recordName).not.toHaveBeenCalled();
+    expect(storage.workerSsnIdentity.recordSystemId).toHaveBeenCalledWith(expect.objectContaining({
+      workerId: MICHAEL.id, kind: "reported_unconfirmed", value: OTHER_X.ssn,
+    }));
+    expect(storage.workerIdentityReview.upsertOpenForRow).toHaveBeenCalledWith(expect.objectContaining({
+      scenario: "B",
+      workerId: MICHAEL.id,
+      provisional: expect.objectContaining({
+        reason: "Reported SSN belongs to another worker (Ana Ruiz)",
+        reviewReason: "Reported SSN belongs to another worker (Ana Ruiz)",
+        ssnWorkerId: OTHER_X.id,
+      }),
+    }));
+  });
+
+  it("differentPerson without Y attaches to X without saving an alias provisionally", async () => {
+    const storage = makeStorage();
+    fx.storage = storage;
+    const strangerRow = { ...keyingRow, ssn: "199-11-1112", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30" };
+    const { data } = await scan(storage, [strangerRow]);
+    const scanRow = data.verifyNewWorkers.rows[0];
+    expect(scanRow).toMatchObject({
+      scenario: "D",
+      openReview: true,
+      reviewReason: "SSN belongs to someone with a different name and birth date",
+      provisional: { action: "attach", workerId: MICHAEL.id, recordAlias: false },
+    });
+    const plan = planRow(data, 0) as any;
+    await applyVerifySideEffects(plan, {
+      workerId: MICHAEL.id, rowIndex: 0, row: strangerRow,
+      wizardId: "wiz-1", employerId: EMPLOYER, isNewWorker: false,
+    });
+    expect(storage.contactNames.recordName).not.toHaveBeenCalled();
+    expect(storage.workerIdentityReview.upsertOpenForRow).toHaveBeenCalledWith(expect.objectContaining({
+      scenario: "D",
+      workerId: MICHAEL.id,
+      provisional: expect.objectContaining({ recordAlias: false }),
+    }));
+  });
+});

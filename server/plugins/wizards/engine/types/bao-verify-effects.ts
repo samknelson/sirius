@@ -17,7 +17,12 @@
 import { storage } from "../../../../storage/index.js";
 import { logger } from "../../../../logger.js";
 import { SYSTEM_WORKER_ID_TYPE_BY_KIND } from "@shared/worker-identity";
-import { leavesSsnQuestion, ssnQuestionReviewReason, type VerifyRowPlan } from "./bao-verify-workers";
+import {
+  REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON,
+  leavesSsnQuestion,
+  ssnQuestionReviewReason,
+  type VerifyRowPlan,
+} from "./bao-verify-workers";
 
 type PostedPlan = Extract<VerifyRowPlan, { action: "use" | "create" }>;
 
@@ -84,9 +89,20 @@ export async function applyVerifySideEffects(plan: PostedPlan, ctx: {
   const ssnQuestion = leavesSsnQuestion(d) && done.includes("system_id");
   const openReview = (plan.openReview && plan.source !== "review") || ssnQuestion || problems.length > 0;
   if (openReview) {
-    const reason = ssnQuestion
+    let reason = ssnQuestion
       ? ssnQuestionReviewReason(plan.scenario, plan.reviewReason)
       : plan.reviewReason ?? (problems.length ? "An identity change from this row could not be applied" : null);
+    const otherSsnWorkerId = plan.row.ssnWorkerId && plan.row.ssnWorkerId !== workerId ? plan.row.ssnWorkerId : null;
+    if (reason === REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON && otherSsnWorkerId) {
+      try {
+        const loaded = await storage.workerIdentityReview.loadWorkerIdentities([otherSsnWorkerId]);
+        const other = loaded.get(otherSsnWorkerId);
+        const otherName = other?.displayName || [other?.given, other?.family].filter(Boolean).join(" ") || null;
+        if (otherName) reason = `${REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON} (${otherName})`;
+      } catch {
+        // Keep base reason if identity lookup fails.
+      }
+    }
     try {
       await storage.workerIdentityReview.upsertOpenForRow({
         scenario: plan.scenario,
@@ -104,6 +120,7 @@ export async function applyVerifySideEffects(plan: PostedPlan, ctx: {
           replaceSsn: d.replaceSsn,
           createWithoutSsn: d.createWithoutSsn,
           candidateIds: plan.row.candidateIds,
+          ssnWorkerId: plan.row.ssnWorkerId ?? null,
           problems,
           applied: done,
         },

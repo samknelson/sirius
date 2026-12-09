@@ -20,8 +20,9 @@ import { logger } from "../../logger";
  *   stop levels.
  * - `workerMatch.stopLevels`: which match levels stop in stop mode
  *   (default Strong only).
- * - `workerMatch.allowInvalidTaxId`: stop mode only — a row with an invalid
- *   tax ID and no match may still post (new worker, no SSN).
+ * - `workerMatch.allowInvalidTaxId`: applies in every upload mode (default
+ *   off) — when off, a row with an invalid tax ID and no match fails
+ *   validation; when on, it may still post (new worker, no SSN).
  * - `workerMatch.fundContactPhone` / `workerMatch.fundContactEmail`: shown
  *   to employers in "contact the fund" messages.
  *

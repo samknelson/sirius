@@ -86,14 +86,52 @@ describe("scenario D: name variation", () => {
     expect(r.decision.recordAlias).toBe(true);
   });
 
-  it("a different name AND birth date on the same SSN opens a review and always stops", () => {
+  it("a different name AND birth date on the same SSN without another match attaches to X without provisional alias and always stops", () => {
     const row = { given: "Patricia", family: "Lindqvist", ssn: "199-11-1112", birthDate: "1971-11-30" };
     const r = classify(row, { w1: MICHAEL });
     expect(r.scenario).toBe("D");
+    expect(r.decision).toMatchObject({ action: "attach", workerId: "w1", recordAlias: false });
     expect(r.openReview).toBe(true);
     expect(r.reviewReason).toBe("SSN belongs to someone with a different name and birth date");
     expect(r.stops).toBe(false);
     expect(classify(row, { w1: MICHAEL }, { ...STOP, stopLevels: [] }).stops).toBe(true);
+  });
+
+  it("B3: when SSN belongs to X (differentPerson) and Y matches name+DOB at Strong, routes to Y with Reported SSN and no alias on X", () => {
+    const PATRICIA = { given: "Patricia", family: "Lindqvist", ssn: "523-45-6789", birthDate: "1971-11-30" };
+    const row = { given: "Patricia", family: "Lindqvist", ssn: "199-11-1112", birthDate: "1971-11-30" };
+    const rPost = classify(row, { wX: MICHAEL, wY: PATRICIA }, POST);
+    expect(rPost).toMatchObject({
+      scenario: "B",
+      openReview: true,
+      reviewReason: "Reported SSN belongs to another worker",
+      level: "strong",
+      stops: false,
+      decision: {
+        action: "attach",
+        workerId: "wY",
+        recordAlias: false,
+        recordSystemId: { kind: "reported_unconfirmed", value: "199111112" },
+      },
+    });
+    const rStop = classify(row, { wX: MICHAEL, wY: PATRICIA }, { ...STOP, stopLevels: [] });
+    expect(rStop.stops).toBe(true);
+    expect(rStop.stopReason).toBe("This SSN belongs to someone with a different name and birth date. Please check your file.");
+  });
+
+  it("B3 follow-up: once X's SSN is marked Incorrectly reported on Y, a repeat upload attaches to Y automatically with no review", () => {
+    const PATRICIA = {
+      given: "Patricia", family: "Lindqvist", ssn: "523-45-6789", birthDate: "1971-11-30",
+      altSsns: [{ kind: "incorrectly_reported" as const, value: "199111112" }],
+    };
+    const row = { given: "Patricia", family: "Lindqvist", ssn: "199-11-1112", birthDate: "1971-11-30" };
+    const r = classify(row, { wX: MICHAEL, wY: PATRICIA }, STOP);
+    expect(r).toMatchObject({
+      scenario: "exact",
+      openReview: false,
+      stops: false,
+      decision: { action: "attach", workerId: "wY", recordAlias: false },
+    });
   });
 
   it("an exact name on the actual SSN is an exact match", () => {
