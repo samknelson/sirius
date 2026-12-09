@@ -21,14 +21,14 @@ import { BaoMonthlyHoursWizard } from "../../server/plugins/wizards/engine/types
 class RowLookupBaseline extends BaoMonthlyHoursWizard {
   protected async prepareValidationRows() {}
 }
-const existing = new Set(["123456789", "001234567"]);
+const existing = new Set(["512345678", "001234567"]);
 function row(extra: Record<string, unknown> = {}) {
-  return { ssn: "123-45-6789", firstName: "Synthetic", lastName: "Fixture", dateOfBirth: "6/8/85",
+  return { ssn: "512-34-5678", firstName: "Synthetic", lastName: "Fixture", dateOfBirth: "6/8/85",
     employmentStatus: "Active", numberOfHours: "", phoneNumber: "5550100",
     addressLine1: "1 Test St", city: "Test", state: "MN", postalCode: "55401", withholdingAmount: "$1,234.50", ...extra };
 }
 const fixtureRows = () => [
-  row(), row({ ssn: "123456789", dateOfBirth: 31206 }), row({ ssn: "1234567" }),
+  row(), row({ ssn: "512345678", dateOfBirth: 31206 }), row({ ssn: "1234567" }),
   row({ ssn: "700-12-3456" }), row({ ssn: "too many digits 1234567890" }),
   row({ ssn: "000-00-0000" }), row({ ssn: "" }),
   row({ dateOfBirth: "2/30/85" }), row({ numberOfHours: "-1" }), row({ addressLine1: " \t " }),
@@ -46,6 +46,7 @@ beforeEach(() => {
     existing.has(ssn.replace(/\D/g, "")) ? { id: "fixture" } as any : undefined);
   vi.spyOn(storage.workers, "getWorkersBySSNs").mockImplementation(async ssns =>
     new Map(ssns.filter(ssn => existing.has(ssn)).map(ssn => [ssn, { id: "fixture" } as any])));
+  vi.spyOn(storage.workers, "findWorkerMatchCandidates").mockResolvedValue([]);
   vi.spyOn(storage.wizardEmploymentStatusMappings, "getByEmployer").mockImplementation(async employer =>
     employer === "mapped-employer" ? [{ sourceStatus: "Local active", targetStatusId: "active" } as any] : []);
 });

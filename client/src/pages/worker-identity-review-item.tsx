@@ -83,6 +83,7 @@ export default function WorkerIdentityReviewItemPage() {
   const d = detail.data;
   const open = d?.status === "open";
   const effectiveSsnRow = ssnRow || d?.reportedSsns[0]?.id || "";
+  const isReportedSsnOtherWorker = !!d?.reason?.startsWith("Reported SSN belongs to another worker");
 
   const confirmSsn = useMutation({
     mutationFn: async () => {
@@ -187,9 +188,11 @@ export default function WorkerIdentityReviewItemPage() {
                 <CardHeader>
                   <CardTitle>Confirm correct SSN</CardTitle>
                   <CardDescription>
-                    {d.scenario === "B"
-                      ? "Choose whether the worker's SSN changed (optionally attaching an SSN document) or the SSN on file is right."
-                      : "Pick which SSN is right. The other is kept on the worker as an incorrectly reported SSN."}
+                    {isReportedSsnOtherWorker
+                      ? "The reported SSN belongs to another worker. Confirm the SSN on file is right to mark the reported SSN as incorrectly reported on this worker (keeping the other worker's SSN), or merge the two workers below if they are the same person."
+                      : d.scenario === "B"
+                        ? "Choose whether the worker's SSN changed (optionally attaching an SSN document) or the SSN on file is right."
+                        : "Pick which SSN is right. The other is kept on the worker as an incorrectly reported SSN."}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -208,22 +211,24 @@ export default function WorkerIdentityReviewItemPage() {
                   </div>
                   <div className="space-y-1">
                     <Label>Which is correct?</Label>
-                    <RadioGroup value={ssnChoice} onValueChange={(v) => setSsnChoice(v as typeof ssnChoice)}>
+                    <RadioGroup value={isReportedSsnOtherWorker ? "keep_actual" : ssnChoice} onValueChange={(v) => setSsnChoice(v as typeof ssnChoice)}>
                       <div className="flex items-center gap-2">
                         <RadioGroupItem value="keep_actual" id="ssn-keep" data-testid="radio-keep-actual" />
                         <Label htmlFor="ssn-keep" className="font-normal">
                           The SSN on file is right{d.worker?.ssnLast4 ? ` (ending ${d.worker.ssnLast4})` : ""}
                         </Label>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="use_reported" id="ssn-use" data-testid="radio-use-reported" />
-                        <Label htmlFor="ssn-use" className="font-normal">
-                          {d.scenario === "B" ? "SSN changed (use the reported SSN)" : "The reported SSN"}
-                        </Label>
-                      </div>
+                      {!isReportedSsnOtherWorker && (
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="use_reported" id="ssn-use" data-testid="radio-use-reported" />
+                          <Label htmlFor="ssn-use" className="font-normal">
+                            {d.scenario === "B" ? "SSN changed (use the reported SSN)" : "The reported SSN"}
+                          </Label>
+                        </div>
+                      )}
                     </RadioGroup>
                   </div>
-                  {ssnChoice === "use_reported" && (
+                  {!isReportedSsnOtherWorker && ssnChoice === "use_reported" && (
                     <div className="space-y-1">
                       <Label htmlFor="ssn-document">SSN document (optional)</Label>
                       <div className="flex flex-wrap items-center gap-2">

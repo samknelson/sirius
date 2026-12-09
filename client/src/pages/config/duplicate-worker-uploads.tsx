@@ -212,7 +212,7 @@ export default function DuplicateWorkerUploadsSettingsPage() {
   const stopLevelsChanged =
     isStopMode && (!sameLevels(form.stopLevels, initial.stopLevels) || form.stopLevels.length === 0);
   const allowInvalidTaxIdChanged =
-    isStopMode && form.allowInvalidTaxId !== initial.allowInvalidTaxId;
+    form.allowInvalidTaxId !== initial.allowInvalidTaxId;
   const fundContactPhoneChanged = form.fundContactPhone.trim() !== initial.fundContactPhone;
   const fundContactEmailChanged = form.fundContactEmail.trim() !== initial.fundContactEmail;
 
@@ -478,12 +478,12 @@ export default function DuplicateWorkerUploadsSettingsPage() {
             <div className="space-y-1">
               <Label
                 htmlFor="allow-invalid-tax-id"
-                className={isStopMode ? "cursor-pointer font-medium" : "font-medium text-muted-foreground cursor-not-allowed"}
+                className="cursor-pointer font-medium"
               >
                 Let invalid tax IDs with no match post
               </Label>
               <p className="text-sm text-muted-foreground">
-                Applies only in Stop and resolve. When on, a row with an invalid tax ID and no match posts as a new worker with no SSN instead of stopping the upload.
+                Applies in every upload mode. When off, a row with an invalid SSN or ITIN that matches no existing worker fails validation. When on, it posts as a new worker with no SSN.
               </p>
               {fieldErrors.allowInvalidTaxId && (
                 <p
@@ -498,7 +498,7 @@ export default function DuplicateWorkerUploadsSettingsPage() {
             <Switch
               id="allow-invalid-tax-id"
               checked={form.allowInvalidTaxId}
-              disabled={!isStopMode || isSaving}
+              disabled={isSaving}
               onCheckedChange={(checked) => {
                 clearFieldError("allowInvalidTaxId");
                 setForm((prev) => ({ ...prev, allowInvalidTaxId: checked }));

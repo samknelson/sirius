@@ -4,7 +4,14 @@ import type { WorkerIdentityReviewView, WorkerMatchIdentity, IdentityReviewCandi
 import { reviewItemCandidates } from "../storage/workers/identity-review";
 import { compareMatchScores, normalizeName } from "./worker-match";
 import { previewUploadHoursMove, runUploadHoursMove } from "./worker-merge/move-upload-hours";
-import { leavesSsnQuestion, readDecisions, readScan, ssnQuestionReviewReason, type StoredDecision } from "../plugins/wizards/engine/types/bao-verify-workers";
+import {
+  REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON,
+  leavesSsnQuestion,
+  readDecisions,
+  readScan,
+  ssnQuestionReviewReason,
+  type StoredDecision,
+} from "../plugins/wizards/engine/types/bao-verify-workers";
 import { SSN_DOCUMENT_FILE_TYPE, systemWorkerIdTypeById } from "@shared/worker-identity";
 import { validateSSN } from "@shared/utils/ssn";
 import { getEntityFileContext } from "./entity-files/registry";
@@ -109,17 +116,30 @@ function summary(id: string, ident: WorkerMatchIdentity | undefined): IdentityRe
   };
 }
 
+function ssnWorkerIdOf(item: { provisional: unknown }): string | null {
+  const p = provisionalOf(item);
+  return typeof p.ssnWorkerId === "string" && p.ssnWorkerId ? p.ssnWorkerId : null;
+}
+
 function toListItem(item: WorkerIdentityReviewView, identities: Map<string, WorkerMatchIdentity>, now: number): IdentityReviewListItem {
   const { ssnDigits: _digits, ...uploaded } = uploadedOf(item.payload);
   const workerId = workerIdOf(item);
+  const ssnWorkerId = ssnWorkerIdOf(item);
   const p = provisionalOf(item);
   const created = new Date(item.createdAt);
+  let reason: string | null = typeof p.reviewReason === "string" ? p.reviewReason
+    : typeof p.reason === "string" ? p.reason
+    : p.legacyHeldRow ? "Held until the fund decides which worker this row is" : null;
+  if (reason === REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON && ssnWorkerId && ssnWorkerId !== workerId) {
+    const other = identities.get(ssnWorkerId);
+    const otherName = other ? (other.displayName || [other.given, other.family].filter(Boolean).join(" ") || null) : null;
+    if (otherName) reason = `${REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON} (${otherName})`;
+  }
   return {
     id: item.id,
     scenario: item.scenario,
     scenarioLabel: identityReviewScenarioLabel(item.scenario),
-    reason: typeof p.reviewReason === "string" ? p.reviewReason
-      : p.legacyHeldRow ? "Held until the fund decides which worker this row is" : null,
+    reason,
     employerId: item.employerId,
     employerName: item.employerName,
     wizardId: item.wizardId,
@@ -135,8 +155,8 @@ function toListItem(item: WorkerIdentityReviewView, identities: Map<string, Work
 
 export async function listOpenIdentityReviewItems(canAct: boolean): Promise<IdentityReviewListResponse> {
   const items = await storage.workerIdentityReview.listView();
-  const identities = await storage.workerIdentityReview.loadWorkerIdentities(
-    items.map(workerIdOf).filter((id): id is string => !!id));
+  const identityIds = [...new Set(items.flatMap((i) => [workerIdOf(i), ssnWorkerIdOf(i)]).filter((id): id is string => !!id))];
+  const identities = await storage.workerIdentityReview.loadWorkerIdentities(identityIds);
   const now = Date.now();
   const list = items.map((i) => toListItem(i, identities, now));
   return { items: list, total: list.length, waiting: list.filter((i) => i.employerWaiting).length, canAct };
@@ -157,7 +177,7 @@ async function reportedSsnsOf(workerId: string | null, uploadDigits: string | nu
     .sort((a, b) => Number(b.matchesUpload) - Number(a.matchesUpload));
 }
 
-/** Candidates re-scored now with the match library, plus a held row's stored ones. */
+/** Candidates re-scored now with the match library, plus a held row's stored ones and any other SSN holder. */
 async function candidatesFor(item: WorkerIdentityReviewView, workerId: string | null): Promise<IdentityReviewCandidateView[]> {
   const up = uploadedOf(item.payload);
   const found = (up.given || up.family || up.ssnDigits || isoDate(up.dateOfBirth))
@@ -171,9 +191,23 @@ async function candidatesFor(item: WorkerIdentityReviewView, workerId: string | 
     .slice(0, CANDIDATE_LIMIT);
   const stored: IdentityReviewCandidate[] = reviewItemCandidates(item)
     .filter((c) => c.workerId !== workerId && !scored.some((s) => s.workerId === c.workerId));
+  let ssnHolderId = ssnWorkerIdOf(item);
+  if (!ssnHolderId && up.ssnDigits) {
+    const holder = await storage.workers.getWorkerBySSN(up.ssnDigits);
+    ssnHolderId = holder?.id ?? null;
+  }
+  const includeSsnHolder = !!ssnHolderId && ssnHolderId !== workerId
+    && !scored.some((s) => s.workerId === ssnHolderId)
+    && !stored.some((s) => s.workerId === ssnHolderId);
   const identities = await storage.workerIdentityReview.loadWorkerIdentities([
-    ...scored.map((c) => c.workerId), ...stored.map((c) => c.workerId)]);
+    ...scored.map((c) => c.workerId),
+    ...stored.map((c) => c.workerId),
+    ...(includeSsnHolder ? [ssnHolderId!] : []),
+  ]);
   return [
+    ...(includeSsnHolder && identities.has(ssnHolderId!)
+      ? [{ ...summary(ssnHolderId!, identities.get(ssnHolderId!)), level: "strong", reasons: ["Holds the reported SSN on file"] }]
+      : []),
     ...scored.map((c) => ({ ...summary(c.workerId, identities.get(c.workerId)), level: c.score.level, reasons: c.score.reasons.staff })),
     ...stored.filter((c) => identities.has(c.workerId)).map((c) => ({
       ...summary(c.workerId, identities.get(c.workerId)), level: c.level,
@@ -184,7 +218,9 @@ async function candidatesFor(item: WorkerIdentityReviewView, workerId: string | 
 export async function getIdentityReviewDetail(id: string, canAct: boolean): Promise<IdentityReviewDetail> {
   const item = await loadView(id);
   const workerId = workerIdOf(item);
-  const identities = await storage.workerIdentityReview.loadWorkerIdentities(workerId ? [workerId] : []);
+  const ssnWorkerId = ssnWorkerIdOf(item);
+  const identityIds = [...new Set([workerId, ssnWorkerId].filter((x): x is string => !!x))];
+  const identities = await storage.workerIdentityReview.loadWorkerIdentities(identityIds);
   const base = toListItem(item, identities, Date.now());
   const up = uploadedOf(item.payload);
   const held = isHeldRow(item);
@@ -271,7 +307,26 @@ function cleanNote(note: string | null | undefined): string | null {
 export async function confirmIdentityReviewItem(id: string, userId: string | null, note?: string | null): Promise<void> {
   await runInTransaction(async () => {
     const item = await lockOpen(id);
-    requirePostedWorker(item);
+    const workerId = requirePostedWorker(item);
+    const p = provisionalOf(item);
+    // For Scenario D "different person" items where the alias was deferred
+    // until staff confirm, record the uploaded name as an alias on X now.
+    if (item.scenario === "D" && p.recordAlias === false) {
+      const up = uploadedOf(item.payload);
+      if (up.given || up.family) {
+        const worker = await storage.workers.getWorker(workerId);
+        if (worker?.contactId) {
+          await storage.contactNames.recordName({
+            contactId: worker.contactId,
+            given: up.given,
+            family: up.family,
+            kind: "alias",
+            source: "upload",
+            employerId: item.employerId ?? null,
+          });
+        }
+      }
+    }
     await resolveOrFail(id, { status: "confirmed", resolvedBy: userId, note: cleanNote(note), decision: "confirmed" });
   });
 }
