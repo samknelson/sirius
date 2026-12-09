@@ -23,6 +23,12 @@ import {
   findWiredReadCacheConfigsInSource,
 } from "../../scripts/dev/check-read-cache-wiring";
 
+import { flushDeferredStorageWork } from "../../server/storage/middleware/logging";
+import { entityMetadataStorage } from "../../server/storage/system/entity-metadata";
+import { storageLogger } from "../../server/logger";
+import { eventBus } from "../../server/services/event-bus";
+import { alterHooks } from "@shared/alter";
+
 describe("declared storage read-cache configs", () => {
   it("variables: caches reads, keeps getJsonState uncached, and invalidates on writes", async () => {
     const counts = { getByName: 0, getAll: 0, getJsonState: 0 };
@@ -281,8 +287,69 @@ function stubSelectQueries(rows: () => unknown[]) {
   };
 }
 
+function stubWriteQueries(options: {
+  insertRows?: () => unknown[];
+  updateRows?: () => unknown[];
+  deleteRows?: () => unknown[];
+  executeResult?: () => { rows: unknown[] };
+} = {}) {
+  const counts = { insert: 0, update: 0, delete: 0, transaction: 0 };
+
+  const makeChain = (kind: "insert" | "update" | "delete", rows: () => unknown[]) => {
+    const chain: Record<string, unknown> = {
+      values: () => chain,
+      set: () => chain,
+      where: () => chain,
+      onConflictDoUpdate: () => chain,
+      onConflictDoNothing: () => chain,
+      returning: () => chain,
+      then: (
+        onFulfilled: (value: unknown[]) => unknown,
+        onRejected?: (reason: unknown) => unknown,
+      ) => {
+        counts[kind] += 1;
+        return Promise.resolve(rows()).then(onFulfilled, onRejected);
+      },
+    };
+    return chain;
+  };
+
+  vi.spyOn(db, "insert").mockImplementation(
+    (() => makeChain("insert", options.insertRows ?? (() => []))) as unknown as typeof db.insert,
+  );
+  vi.spyOn(db, "update").mockImplementation(
+    (() => makeChain("update", options.updateRows ?? (() => []))) as unknown as typeof db.update,
+  );
+  vi.spyOn(db, "delete").mockImplementation(
+    (() => makeChain("delete", options.deleteRows ?? (() => []))) as unknown as typeof db.delete,
+  );
+  vi.spyOn(db, "execute").mockImplementation(
+    (async () => (options.executeResult ? options.executeResult() : { rows: [] })) as unknown as typeof db.execute,
+  );
+  vi.spyOn(db, "transaction").mockImplementation(
+    (async (callback: (tx: typeof db) => Promise<unknown>) => {
+      counts.transaction += 1;
+      return callback(db);
+    }) as unknown as typeof db.transaction,
+  );
+
+  return counts;
+}
+
+function stubLoggingSideEffects() {
+  const infoSpy = vi.spyOn(storageLogger, "info").mockImplementation((() => storageLogger) as any);
+  vi.spyOn(storageLogger, "error").mockImplementation((() => storageLogger) as any);
+  vi.spyOn(entityMetadataStorage, "recordMutation").mockResolvedValue(undefined);
+  vi.spyOn(entityMetadataStorage, "recordDeletion").mockResolvedValue(undefined);
+  vi.spyOn(entityMetadataStorage, "recordSubrecordTouch").mockResolvedValue(undefined);
+  vi.spyOn(eventBus, "emit").mockResolvedValue(undefined as any);
+  vi.spyOn(alterHooks, "run").mockImplementation((async (_hook: unknown, value: unknown) => value) as any);
+  return { infoSpy };
+}
+
 describe("DatabaseStorage read-cache wiring", () => {
-  afterEach(() => {
+  afterEach(async () => {
+    await flushDeferredStorageWork();
     vi.restoreAllMocks();
     delete process.env.STORAGE_READ_CACHE_DISABLED;
   });
@@ -421,5 +488,209 @@ describe("DatabaseStorage read-cache wiring", () => {
     expect(wired).toEqual([
       { file: "server/storage/example.ts", name: "exampleReadCacheConfig" },
     ]);
+  });
+
+  const wiredWriteInvalidationCases: Array<{
+    name: string;
+    writeKind: "insert" | "update" | "delete";
+    initialRows: Record<string, unknown>[];
+    afterWriteRows: Record<string, unknown>[];
+    writeReturningRows: Record<string, unknown>[];
+    read: () => Promise<unknown>;
+    write: () => Promise<unknown>;
+    expectedBefore: unknown;
+    expectedAfter: unknown;
+  }> = [
+    {
+      name: "variables (setByName insert through withStorageLogging)",
+      writeKind: "insert",
+      initialRows: [{ id: "v1", name: "site_name", value: "Sirius" }],
+      afterWriteRows: [{ id: "v1", name: "site_name", value: "Sirius Updated" }],
+      writeReturningRows: [{ id: "v1", name: "site_name", value: "Sirius Updated" }],
+      read: () => storage.variables.getByName("site_name"),
+      write: () => storage.variables.setByName("site_name", "Sirius Updated"),
+      expectedBefore: { id: "v1", name: "site_name", value: "Sirius" },
+      expectedAfter: { id: "v1", name: "site_name", value: "Sirius Updated" },
+    },
+    {
+      name: "pluginConfigs (update through withAuditedPluginConfigBulkOperations + withStorageLogging)",
+      writeKind: "update",
+      initialRows: [{ id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: true }],
+      afterWriteRows: [{ id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: false }],
+      writeReturningRows: [{ id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: false }],
+      read: () => storage.pluginConfigs.get("pc1"),
+      write: () => storage.pluginConfigs.update("pc1", { enabled: false }),
+      expectedBefore: { id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: true },
+      expectedAfter: { id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: false },
+    },
+    {
+      name: "contacts (updateName through contacts spread + withStorageLogging)",
+      writeKind: "update",
+      initialRows: [{ id: "c1", displayName: "Ada Lovelace", email: "ada@example.com" }],
+      afterWriteRows: [{ id: "c1", displayName: "Grace Hopper", email: "ada@example.com" }],
+      writeReturningRows: [{ id: "c1", displayName: "Grace Hopper", email: "ada@example.com" }],
+      read: () => storage.contacts.getContact("c1"),
+      write: () => storage.contacts.updateName("c1", "Grace Hopper"),
+      expectedBefore: { id: "c1", displayName: "Ada Lovelace", email: "ada@example.com" },
+      expectedAfter: { id: "c1", displayName: "Grace Hopper", email: "ada@example.com" },
+    },
+    {
+      name: "workers (setData update through withStorageLogging)",
+      writeKind: "update",
+      initialRows: [{ id: "w1", contactId: "c1", ssn: null }],
+      afterWriteRows: [{ id: "w1", contactId: "c1", ssn: "123456789" }],
+      writeReturningRows: [{ id: "w1" }],
+      read: () => storage.workers.getWorkerByContactId("c1"),
+      write: () => storage.workers.setData("w1", { custom: true }),
+      expectedBefore: { id: "w1", contactId: "c1", ssn: null },
+      expectedAfter: { id: "w1", contactId: "c1", ssn: "123456789" },
+    },
+    {
+      name: "employers (updateEmployer transactional update through withStorageLogging)",
+      writeKind: "update",
+      initialRows: [{ id: "e1", name: "Acme Local", isActive: true }],
+      afterWriteRows: [{ id: "e1", name: "Acme Renamed", isActive: true }],
+      writeReturningRows: [{ id: "e1", name: "Acme Renamed", isActive: true }],
+      read: () => storage.employers.getEmployer("e1"),
+      write: () => storage.employers.updateEmployer("e1", { name: "Acme Renamed" }),
+      expectedBefore: { id: "e1", name: "Acme Local", isActive: true },
+      expectedAfter: { id: "e1", name: "Acme Renamed", isActive: true },
+    },
+    {
+      name: "dispatchJobs (delete through withStorageLogging)",
+      writeKind: "delete",
+      initialRows: [{ id: "j1", employerId: "e1", title: "Stagehand" }],
+      afterWriteRows: [],
+      writeReturningRows: [{ id: "j1" }],
+      read: () => storage.dispatchJobs.get("j1"),
+      write: () => storage.dispatchJobs.delete("j1"),
+      expectedBefore: { id: "j1", employerId: "e1", title: "Stagehand" },
+      expectedAfter: undefined,
+    },
+    {
+      name: "wizards (update through withStorageLogging)",
+      writeKind: "update",
+      initialRows: [{ id: "wiz1", type: "import", status: "draft", data: { step: 1 } }],
+      afterWriteRows: [{ id: "wiz1", type: "import", status: "completed", data: { step: 1 } }],
+      writeReturningRows: [{ id: "wiz1", type: "import", status: "completed", data: { step: 1 } }],
+      read: () => storage.wizards.getById("wiz1"),
+      write: () => storage.wizards.update("wiz1", { status: "completed" }),
+      expectedBefore: { id: "wiz1", type: "import", status: "draft", data: { step: 1 } },
+      expectedAfter: { id: "wiz1", type: "import", status: "completed", data: { step: 1 } },
+    },
+    {
+      name: "users (createRole insert through withStorageLogging)",
+      writeKind: "insert",
+      initialRows: [{ id: "r1", name: "Member", sequence: 1 }],
+      afterWriteRows: [
+        { id: "r1", name: "Member", sequence: 1 },
+        { id: "r2", name: "Steward", sequence: 2 },
+      ],
+      writeReturningRows: [{ id: "r2", name: "Steward", sequence: 2 }],
+      read: () => storage.users.getAllRoles(),
+      write: () => storage.users.createRole({ name: "Steward", description: null, sequence: 2 }),
+      expectedBefore: [{ id: "r1", name: "Member", sequence: 1 }],
+      expectedAfter: [
+        { id: "r1", name: "Member", sequence: 1 },
+        { id: "r2", name: "Steward", sequence: 2 },
+      ],
+    },
+  ];
+
+  it.each(wiredWriteInvalidationCases)(
+    "invalidates cached $name reads after a wired write",
+    async ({ writeKind, initialRows, afterWriteRows, writeReturningRows, read, write, expectedBefore, expectedAfter }) => {
+      let currentRows = initialRows;
+      const selects = stubSelectQueries(() => currentRows.map(row => ({ ...row })));
+      const writes = stubWriteQueries({
+        insertRows: () => writeReturningRows.map(row => ({ ...row })),
+        updateRows: () => writeReturningRows.map(row => ({ ...row })),
+        deleteRows: () => writeReturningRows.map(row => ({ ...row })),
+        executeResult: () => ({ rows: [{ enabled: false, epoch: null }] }),
+      });
+      const { infoSpy } = stubLoggingSideEffects();
+
+      await openStorageReadCacheScope(async () => {
+        await expect(read()).resolves.toEqual(expectedBefore);
+        await expect(read()).resolves.toEqual(expectedBefore);
+        expect(selects.count).toBe(1);
+
+        currentRows = afterWriteRows;
+        await write();
+        expect(writes[writeKind]).toBe(1);
+
+        await expect(read()).resolves.toEqual(expectedAfter);
+        expect(selects.count).toBe(2);
+      });
+
+      await flushDeferredStorageWork();
+      expect(infoSpy).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("invalidates cached pluginConfigs reads after bulkUpdate through withAuditedPluginConfigBulkOperations", async () => {
+    let row: Record<string, unknown> = { id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: true };
+    const selects = stubSelectQueries(() => [{ ...row }]);
+    const writes = stubWriteQueries({
+      updateRows: () => [{ ...row }],
+    });
+    const { infoSpy } = stubLoggingSideEffects();
+
+    await openStorageReadCacheScope(async () => {
+      await expect(storage.pluginConfigs.get("pc1")).resolves.toEqual(row);
+      await expect(storage.pluginConfigs.get("pc1")).resolves.toEqual(row);
+      expect(selects.count).toBe(1);
+
+      row = { ...row, enabled: false };
+      const updated = await storage.pluginConfigs.bulkUpdate([
+        { id: "pc1", patch: { enabled: false } },
+      ]);
+      expect(updated).toEqual([row]);
+      expect(writes.transaction).toBe(1);
+      expect(writes.update).toBe(1);
+
+      const selectsBeforeReRead = selects.count;
+      await expect(storage.pluginConfigs.get("pc1")).resolves.toEqual(row);
+      expect(selects.count).toBe(selectsBeforeReRead + 1);
+    });
+
+    await flushDeferredStorageWork();
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves contacts sub-storages and targets contact invalidation through the DatabaseStorage spread", async () => {
+    expect(typeof storage.contacts.addresses.getContactPostal).toBe("function");
+    expect(typeof storage.contacts.phoneNumbers.getPhoneNumber).toBe("function");
+
+    let c1 = { id: "c1", displayName: "Ada Lovelace", email: "ada@example.com" };
+    const c2 = { id: "c2", displayName: "Alan Turing", email: "alan@example.com" };
+    const queue: Array<Record<string, unknown>[]> = [[{ ...c1 }], [{ ...c2 }], [{ ...c1 }]];
+    const selects = stubSelectQueries(() => queue.shift() ?? [{ ...c1 }]);
+    const writes = stubWriteQueries({
+      updateRows: () => [{ ...c1 }],
+    });
+    const { infoSpy } = stubLoggingSideEffects();
+
+    await openStorageReadCacheScope(async () => {
+      await expect(storage.contacts.getContact("c1")).resolves.toEqual(c1);
+      await expect(storage.contacts.getContact("c2")).resolves.toEqual(c2);
+      await expect(storage.contacts.getContactByEmail("Ada@Example.com")).resolves.toEqual(c1);
+      expect(selects.count).toBe(3);
+
+      c1 = { ...c1, email: "grace@example.com" };
+      await storage.contacts.updateEmail("c1", "grace@example.com");
+      expect(writes.update).toBe(1);
+
+      // c2 remains cached; c1 and email lookups re-query.
+      await expect(storage.contacts.getContact("c2")).resolves.toEqual(c2);
+      expect(selects.count).toBe(3);
+
+      await expect(storage.contacts.getContact("c1")).resolves.toEqual(c1);
+      await expect(storage.contacts.getContactByEmail("ada@example.com")).resolves.toEqual(c1);
+      expect(selects.count).toBe(5);
+    });
+
+    await flushDeferredStorageWork();
+    expect(infoSpy).toHaveBeenCalledTimes(1);
   });
 });
