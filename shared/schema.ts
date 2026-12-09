@@ -239,15 +239,16 @@ export const roles = pgTable("roles", {
 });
 
 export const userRoles = pgTable("user_roles", {
-  userId: varchar("user_id").notNull(),
-  roleId: varchar("role_id").notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  roleId: varchar("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
   assignedAt: timestamp("assigned_at").default(sql`now()`).notNull(),
 }, (table) => ({
   pk: primaryKey({ columns: [table.userId, table.roleId] }),
+  roleIdIdx: index("idx_user_roles_role_id").on(table.roleId),
 }));
 
 export const rolePermissions = pgTable("role_permissions", {
-  roleId: varchar("role_id").notNull(),
+  roleId: varchar("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
   permissionKey: text("permission_key").notNull(), // Changed from permissionId to permissionKey
   assignedAt: timestamp("assigned_at").default(sql`now()`).notNull(),
 }, (table) => ({

@@ -337,10 +337,10 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
     /**
      * Hard-delete a user account and everything that references it, in one
      * transaction. FK rules handle most tables (CASCADE for identities,
-     * cascading user-owned records, in-app messages, component-owned user links, wizard feed mappings;
+     * user_roles, cascading user-owned records, in-app messages, component-owned user links, wizard feed mappings;
      * SET NULL for opt-ins, component-owned assignees, snapshot authors).
-     * user_roles has no FK, so it is cleaned up explicitly; active sessions
-     * for the user are revoked; winston audit logs keep the bare user id.
+     * Active sessions for the user are revoked; winston audit logs keep the
+     * bare user id.
      * Throws UserInUseError when e-signature records exist (FK RESTRICT).
      */
     async deleteUserAccount(id: string): Promise<boolean> {
@@ -355,7 +355,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
             `This user has ${esigCount} e-signature record(s), which are retained as signed documents and block deletion. The account can be deactivated instead.`,
           );
         }
-        await client.delete(userRoles).where(eq(userRoles.userId, id));
         // Revoke every live session belonging to this user. Sessions cache the
         // resolved internal account at passport.user.dbUser.id; claims.sub is
         // the external provider subject and only coincidentally matches the
@@ -623,6 +622,7 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
           `Role is still used by ${quicksearchRefs} quicksearch configuration(s). Remove it from those configurations before deleting.`,
         );
       }
+      // user_roles and role_permissions rows cascade automatically via FK.
       const result = await client.delete(roles).where(eq(roles.id, id)).returning();
       if (result.length > 0) {
         invalidateRequestUserPermissions();
