@@ -1,5 +1,6 @@
 import { storage } from "../../../server/storage";
 import { withStorageLogging } from "../../../server/storage/middleware/logging";
+import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
 import { createBaoImmediateEligibilityStorage, baoImmediateEligibilityLoggingConfig } from "./storage/sitespecific/bao/immediate-eligibility";
 import { createBaoEmployerRatesStorage, baoEmployerRatesLoggingConfig } from "./storage/sitespecific/bao/employer-rates";
 import { createBaoRateSourcesStorage, baoRateSourcesLoggingConfig } from "./storage/sitespecific/bao/rate-sources";
@@ -7,7 +8,10 @@ import { createBaoDistanceCacheStorage, baoDistanceCacheLoggingConfig } from "./
 import { createBaoBeneficiariesStorage, baoBeneficiariesLoggingConfig } from "./storage/sitespecific/bao/beneficiaries";
 import { createBaoCobraRatesStorage, baoCobraRatesLoggingConfig } from "./storage/sitespecific/bao/cobra-rates";
 import { createBaoCobraCasesStorage, baoCobraCasesLoggingConfig } from "./storage/sitespecific/bao/cobra-cases";
-import { createBaoDisabilityCreditStorage } from "./storage/sitespecific/bao/disability-credit";
+import {
+  createBaoDisabilityCreditStorage,
+  baoDisabilityCreditReadCacheConfig,
+} from "./storage/sitespecific/bao/disability-credit";
 import { createBaoNoteTagsStorage, baoNoteTagsLoggingConfig } from "./storage/sitespecific/bao/note-tags";
 import { createBaoCasesStorage } from "./storage/sitespecific/bao/cases";
 import { createBaoDpRatesStorage, baoDpRatesLoggingConfig } from "./storage/sitespecific/bao/dp-rates";
@@ -56,7 +60,10 @@ export function createStorage(): BaoStorage {
     baoCobraCases: withStorageLogging(createBaoCobraCasesStorage(), baoCobraCasesLoggingConfig),
     baoNoteTags: withStorageLogging(createBaoNoteTagsStorage(), baoNoteTagsLoggingConfig),
     baoCases: createBaoCasesStorage(),
-    baoDisabilityCredit: createBaoDisabilityCreditStorage(),
+    baoDisabilityCredit: withStorageReadCache(
+      createBaoDisabilityCreditStorage(),
+      baoDisabilityCreditReadCacheConfig,
+    ),
     baoDpRates: withStorageLogging(createBaoDpRatesStorage(), baoDpRatesLoggingConfig),
     baoEeContributionRates: withStorageLogging(createBaoEeContributionRatesStorage(), baoEeContributionRatesLoggingConfig),
     baoPremiumRates: withStorageLogging(createBaoPremiumRatesStorage(), baoPremiumRatesLoggingConfig),

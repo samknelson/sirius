@@ -43,6 +43,12 @@ import { eventBus } from "../../../../../../server/services/event-bus";
 import { BaoEvent as EventType } from "../../../events";
 import { tableExists as tableExistsUtil } from "../../../../../../server/storage/utils";
 import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../../../server/storage/middleware/read-cache";
+import {
   optionsEmploymentStatus,
   workerHours,
   trustWmb,
@@ -542,6 +548,102 @@ function docWithFileRow(row: {
 }): BaoDcDocumentWithFile {
   return { ...row.sitespecific_bao_dc_documents, file: row.files ?? null };
 }
+
+/**
+ * Canonical cache key for set-like string-array arguments (`workerIds`,
+ * `statuses`). Deduplicates and sorts so callers passing the same worker or
+ * status set in different orders or with duplicates share one cache entry.
+ */
+function canonicalStringSetKey(args: any[]): string {
+  const values = Array.isArray(args[0]) ? args[0] : [];
+  return JSON.stringify(Array.from(new Set(values)).sort());
+}
+
+/**
+ * Request-scoped read-cache declaration for Disability Credit storage.
+ *
+ * Pure DB reads are memoized within the active request/WS scope (and bypassed
+ * automatically inside transactions). Any DC write invalidates the entire
+ * module because lifecycle transitions, month replacements, denial letters,
+ * and document mutations also append to `sitespecific_bao_dc_events` and
+ * affect aggregate/queue reads across multiple read methods.
+ */
+export const baoDisabilityCreditReadCacheConfig: StorageReadCacheConfig<BaoDisabilityCreditStorage> = {
+  module: "baoDisabilityCredit",
+  methods: {
+    tableExists: cachedRead(),
+
+    // Cases
+    getCase: cachedRead(),
+    listOpenCasesForWorker: cachedRead(),
+    listCasesForWorker: cachedRead(),
+    listCasesByStatus: cachedRead(),
+    listRecentlyDeniedCases: cachedRead(),
+
+    // Case months & eligibility/hours reads
+    listCaseMonths: cachedRead(),
+    countApplicableMonthsForWorkerYear: cachedRead(),
+    listApplicableMonthsForWorker: cachedRead((args) =>
+      JSON.stringify([args[0], args[1] ?? null]),
+    ),
+    getWmbMonthsForWorker: cachedRead(),
+    listQualifyingHoursByMonthForWorker: cachedRead(),
+    getQualifyingHoursForWorkerMonth: cachedRead(),
+    getMonthById: cachedRead(),
+    getApplicableMonthForWorkerMonth: cachedRead(),
+    listMonthsForWorkerMonth: cachedRead(),
+    listQueuedMonths: cachedRead(),
+
+    // Denial letters
+    getDenialLetter: cachedRead(),
+    listDenialLettersForWorker: cachedRead(),
+    listNonVoidedDenialLettersForWorker: cachedRead(),
+
+    // Documents
+    listDocumentsForCase: cachedRead(),
+    listCaseDocumentsWithFiles: cachedRead(),
+    getCaseDocument: cachedRead(),
+    getCaseDocumentByFileId: cachedRead(),
+    listDocumentsForDenialLetter: cachedRead(),
+
+    // Events
+    listEventsForWorker: cachedRead(),
+    listEventsForCase: cachedRead(),
+
+    // Reporting & eligibility reads
+    listMonthsByStatuses: cachedRead(canonicalStringSetKey),
+    listApplicableMonthCountsByWorkerYear: cachedRead(),
+    listFmlaMonthRows: cachedRead(),
+    listAllNonVoidedDenialLetters: cachedRead(),
+    listRetiredDisabilityHoursRows: cachedRead(),
+    listGrantActivityEvents: cachedRead(),
+    listGrantedMonthCountsByWorkMonth: cachedRead(),
+    listReportedHoursMonthsForWorkers: cachedRead(canonicalStringSetKey),
+    getWorkerRefs: cachedRead(canonicalStringSetKey),
+    getLatestEventPerWorker: cachedRead(canonicalStringSetKey),
+    getFmlaMonthsForWorker: cachedRead(),
+
+    // Grant/reconcile primitive reading worker_hours (written by workerHours storage).
+    getHoursRowsForWorkerEmployerMonth: uncachedRead(),
+
+    // Serialization wrappers & writes
+    withCaseSerialization: invalidatingWrite(),
+    withWorkerSerialization: invalidatingWrite(),
+    openCase: invalidatingWrite(),
+    transitionCase: invalidatingWrite(),
+    updateCaseAttestations: invalidatingWrite(),
+    replaceCaseMonths: invalidatingWrite(),
+    createDenialLetter: invalidatingWrite(),
+    voidDenialLetter: invalidatingWrite(),
+    addDocument: invalidatingWrite(),
+    attachCaseDocumentWithFile: invalidatingWrite(),
+    updateCaseDocument: invalidatingWrite(),
+    supersedeDocument: invalidatingWrite(),
+    openCaseExtension: invalidatingWrite(),
+    ensureDcFundIdentities: invalidatingWrite(),
+    applyMonthGrantTransition: invalidatingWrite(),
+  },
+};
 
 export function createBaoDisabilityCreditStorage(): BaoDisabilityCreditStorage {
   // tableExists supplies the shared process-lifetime positive cache. Keep
