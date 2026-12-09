@@ -8,6 +8,7 @@ import type {
 } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { defineLoggingConfig } from "../middleware/logging";
+import { defineStorage } from "../registry";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -53,7 +54,7 @@ export interface PaymentMethodStorage {
  */
 const newestFirst = sql`${entityMetadata.createdDate} DESC NULLS LAST`;
 
-export function createPaymentMethodStorage(): PaymentMethodStorage {
+function buildPaymentMethodStorage(): PaymentMethodStorage {
   return {
     async getAll(): Promise<LedgerPaymentMethodWithCreatedDate[]> {
       const client = getClient();
@@ -218,6 +219,12 @@ export const paymentMethodLoggingConfig = defineLoggingConfig<PaymentMethodStora
       after: async (_args, result) => auditMethod(result),
     },
   },
+});
+
+export const paymentMethodStorage = defineStorage<PaymentMethodStorage>({
+  name: "ledger.paymentMethods",
+  build: buildPaymentMethodStorage,
+  logging: paymentMethodLoggingConfig,
 });
 
 function publicConsent(value: unknown): unknown {

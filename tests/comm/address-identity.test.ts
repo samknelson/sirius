@@ -5,15 +5,19 @@ vi.mock("../../server/storage/transaction-context", () => ({
   getClient: () => ({ select: () => ({ from: () => ({ where: async () => fixture.rows }) }) }),
   onAfterCommit: vi.fn(), runInTransaction: vi.fn(), runOutsideTransaction: vi.fn(),
 }));
-vi.mock("../../server/storage/middleware/logging", () => ({ withStorageLogging: (impl: unknown) => impl }));
+vi.mock("../../server/storage/middleware/logging", () => ({
+  withStorageLogging: (impl: unknown) => impl,
+  registerLoggedTables: vi.fn(),
+}));
 vi.mock("../../server/storage/system/entity-metadata", () => ({ entityMetadataStorage: {} }));
 vi.mock("../../server/storage/trust/worker-benefit-role-history-invalidation", () => ({
   affectedWorkerBenefitRoleHistoryWorkers: vi.fn(), enqueueWorkerBenefitRoleHistoryInvalidations: vi.fn(),
 }));
-import { createAddressStorage } from "../../server/storage/contacts";
+import { getStorage } from "../../server/storage/registry";
+import { addressStorage } from "../../server/storage/contacts";
 
 describe("immutable two-line address identity", () => {
-  const storage = createAddressStorage();
+  const storage = getStorage(addressStorage, { logging: false, cache: false });
   it("never matches different units and treats omitted/null/blank as the same empty line", async () => {
     fixture.rows = [
       { id: "a", isActive: true, street: "12 Fictional St", street2: "Unit 4B", city: "Example", state: "CA", postalCode: "90001", country: "US" },
@@ -32,7 +36,7 @@ describe("immutable two-line address identity", () => {
     const original = { id: "old", contactId: "c", isActive: true, isPrimary: true, source: "import",
       street: "12 Fictional St", street2: "Unit 4B", city: "Example", state: "CA", postalCode: "90001", country: "US" };
     fixture.rows = [original];
-    const addresses = createAddressStorage();
+    const addresses = getStorage(addressStorage, { logging: false, cache: false });
     vi.spyOn(addresses, "getContactPostalByContact").mockImplementation(async () => fixture.rows);
     const create = vi.spyOn(addresses, "createContactPostal").mockImplementation(async data => {
       const row = { ...data, id: "new" } as any;

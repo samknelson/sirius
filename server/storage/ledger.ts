@@ -13,7 +13,8 @@ import type { LedgerPaymentBatch, InsertLedgerPaymentBatch, LedgerPaymentBatchAs
 import type { LedgerAccount, InsertLedgerAccount, SelectLedgerEa, InsertLedgerEa, LedgerPayment, InsertLedgerPayment, LedgerPaymentWithCreatedDate, LedgerPaymentWithEntity, Ledger, InsertLedger } from "@shared/schema";
 import { eq, and, desc, asc, sql as sqlRaw, sum, min, max, count, inArray, notInArray, gte, lte, lt, ilike, isNull } from "drizzle-orm";
 import { alias as pgAlias } from "drizzle-orm/pg-core";
-import { defineLoggingConfig, withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
+import { defineLoggingConfig, type StorageLoggingConfig } from "./middleware/logging";
+import { defineStorage, getStorage } from "./registry";
 import { formatAmount, getCurrency } from "@shared/currency";
 import { dateToYmd, ymdToDateForPicker, isValidYmd } from "@shared/utils/date";
 import { EMPLOYER_SUBMITTED } from "@shared/ledger-payment";
@@ -331,7 +332,7 @@ async function hasNonzeroBalanceHistory(entityType: string, entityId: string, ac
   return evidence;
 }
 
-export function createLedgerPaymentTypeStorage(): LedgerPaymentTypeStorage {
+function buildLedgerPaymentTypeStorage(): LedgerPaymentTypeStorage {
   return {
     async getByIds(ids: string[]): Promise<LedgerPaymentTypeRow[]> {
       if (ids.length === 0) return [];
@@ -349,7 +350,7 @@ export function createLedgerPaymentTypeStorage(): LedgerPaymentTypeStorage {
   };
 }
 
-export function createLedgerAccountStorage(): LedgerAccountStorage {
+function buildLedgerAccountStorage(): LedgerAccountStorage {
   return {
     async getAll(): Promise<LedgerAccount[]> {
       const client = getClient();
@@ -492,7 +493,7 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
   };
 }
 
-export function createLedgerEaStorage(): LedgerEaStorage {
+function buildLedgerEaStorage(): LedgerEaStorage {
   return {
     async getAll(): Promise<SelectLedgerEa[]> {
       const client = getClient();
@@ -667,7 +668,7 @@ export function createLedgerEaStorage(): LedgerEaStorage {
   };
 }
 
-export function createLedgerPaymentStorage(): LedgerPaymentStorage {
+function buildLedgerPaymentStorage(): LedgerPaymentStorage {
   return {
     async verifyUploadLinkSchema() {
       const result = await getClient().execute(sqlRaw`
@@ -1066,7 +1067,7 @@ async function emitLedgerEntryEvents(
   }
 }
 
-export function createLedgerEntryStorage(): LedgerEntryStorage {
+function buildLedgerEntryStorage(): LedgerEntryStorage {
   return {
     async applyCheckoutCreditTransfers(attemptId, eaId, transfers) {
       if (!transfers.length) return;
@@ -2668,7 +2669,7 @@ function createLedgerInvoiceStorage(entryStorage: LedgerEntryStorage): LedgerInv
   };
 }
 
-export function createLedgerPaymentBatchStorage(): LedgerPaymentBatchStorage {
+function buildLedgerPaymentBatchStorage(): LedgerPaymentBatchStorage {
   return {
     async getAll(): Promise<LedgerPaymentBatch[]> {
       const client = getClient();
@@ -2718,7 +2719,7 @@ export function createLedgerPaymentBatchStorage(): LedgerPaymentBatchStorage {
   };
 }
 
-export function createLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchAssignmentStorage {
+function buildLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchAssignmentStorage {
   return {
     async getSummaryByBatchId(batchId: string): Promise<{ paymentsCount: number; paymentsTotal: string }> {
       const client = getClient();
@@ -2820,50 +2821,6 @@ export function createLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchA
         );
       return result.rowCount ? result.rowCount > 0 : false;
     },
-  };
-}
-
-export function createLedgerStorage(
-  accountLoggingConfig?: StorageLoggingConfig<LedgerAccountStorage>,
-  eaLoggingConfig?: StorageLoggingConfig<LedgerEaStorage>,
-  paymentLoggingConfig?: StorageLoggingConfig<LedgerPaymentStorage>,
-  entryLoggingConfig?: StorageLoggingConfig<LedgerEntryStorage>,
-  paymentBatchLoggingConfig?: StorageLoggingConfig<LedgerPaymentBatchStorage>
-): LedgerStorage {
-  // Create nested storage instances with optional logging
-  const accountStorage = accountLoggingConfig
-    ? withStorageLogging(createLedgerAccountStorage(), accountLoggingConfig)
-    : createLedgerAccountStorage();
-
-  const eaStorage = eaLoggingConfig
-    ? withStorageLogging(createLedgerEaStorage(), eaLoggingConfig)
-    : createLedgerEaStorage();
-
-  const paymentStorage = paymentLoggingConfig
-    ? withStorageLogging(createLedgerPaymentStorage(), paymentLoggingConfig)
-    : createLedgerPaymentStorage();
-
-  const entryStorage = entryLoggingConfig
-    ? withStorageLogging(createLedgerEntryStorage(), entryLoggingConfig)
-    : createLedgerEntryStorage();
-
-  const invoiceStorage = createLedgerInvoiceStorage(entryStorage);
-
-  const paymentBatchStorage = paymentBatchLoggingConfig
-    ? withStorageLogging(createLedgerPaymentBatchStorage(), paymentBatchLoggingConfig)
-    : createLedgerPaymentBatchStorage();
-  
-  const paymentTypeStorage = createLedgerPaymentTypeStorage();
-
-  return {
-    accounts: accountStorage,
-    ea: eaStorage,
-    payments: paymentStorage,
-    paymentTypes: paymentTypeStorage,
-    entries: entryStorage,
-    invoices: invoiceStorage,
-    paymentBatches: paymentBatchStorage,
-    paymentBatchAssignments: createLedgerPaymentBatchAssignmentStorage(),
   };
 }
 
@@ -2981,3 +2938,46 @@ export const ledgerPaymentLoggingConfig: StorageLoggingConfig<LedgerPaymentStora
     }
   }
 };
+
+export const ledgerAccountStorage = defineStorage<LedgerAccountStorage>({
+  name: "ledger.accounts",
+  build: buildLedgerAccountStorage,
+  logging: ledgerAccountLoggingConfig,
+});
+
+export const ledgerEaStorage = defineStorage<LedgerEaStorage>({
+  name: "ledger.ea",
+  build: buildLedgerEaStorage,
+});
+
+export const ledgerPaymentStorage = defineStorage<LedgerPaymentStorage>({
+  name: "ledger.payments",
+  build: buildLedgerPaymentStorage,
+  logging: ledgerPaymentLoggingConfig,
+});
+
+export const ledgerPaymentTypeStorage = defineStorage<LedgerPaymentTypeStorage>({
+  name: "ledger.paymentTypes",
+  build: buildLedgerPaymentTypeStorage,
+});
+
+export const ledgerEntryStorage = defineStorage<LedgerEntryStorage>({
+  name: "ledger.entries",
+  build: buildLedgerEntryStorage,
+});
+
+export const ledgerInvoiceStorage = defineStorage<LedgerInvoiceStorage>({
+  name: "ledger.invoices",
+  build: () => createLedgerInvoiceStorage(getStorage(ledgerEntryStorage)),
+});
+
+export const ledgerPaymentBatchStorage = defineStorage<LedgerPaymentBatchStorage>({
+  name: "ledger.paymentBatches",
+  build: buildLedgerPaymentBatchStorage,
+  logging: ledgerPaymentBatchLoggingConfig,
+});
+
+export const ledgerPaymentBatchAssignmentStorage = defineStorage<LedgerPaymentBatchAssignmentStorage>({
+  name: "ledger.paymentBatchAssignments",
+  build: buildLedgerPaymentBatchAssignmentStorage,
+});

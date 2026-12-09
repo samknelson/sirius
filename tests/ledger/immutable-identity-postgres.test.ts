@@ -50,7 +50,17 @@ vi.mock("../../server/services/boot/migration-runner", () => ({
 }));
 import migration from "../../scripts/migrate/core/1206_lock_ledger_identity";
 import { installLedgerIdentityProtection } from "../../server/storage/ledger/identity-protection";
-import { createLedgerStorage } from "../../server/storage/ledger";
+import { getStorage } from "../../server/storage/registry";
+import {
+  ledgerAccountStorage,
+  ledgerEaStorage,
+  ledgerPaymentStorage,
+  ledgerPaymentTypeStorage,
+  ledgerEntryStorage,
+  ledgerInvoiceStorage,
+  ledgerPaymentBatchStorage,
+  ledgerPaymentBatchAssignmentStorage,
+} from "../../server/storage/ledger";
 import { registerLedgerEaRoutes } from "../../server/modules/ledger/ea";
 import { registerLedgerAccountRoutes } from "../../server/modules/ledger/accounts";
 import { ledgerIdentityConflictMessage } from "@shared/ledger/immutable-identity";
@@ -72,7 +82,18 @@ describe("permanent ledger identity across HTTP, storage and PostgreSQL", () => 
     pool = new pg.Pool({ host: root, user: "postgres", database: "postgres", max: 6, statement_timeout: 5000 });
     state.db = drizzle(pool);
     state.als = new AsyncLocalStorage();
-    state.storage = { ledger: createLedgerStorage() };
+    state.storage = {
+      ledger: {
+        accounts: getStorage(ledgerAccountStorage, { logging: false, cache: false }),
+        ea: getStorage(ledgerEaStorage, { logging: false, cache: false }),
+        payments: getStorage(ledgerPaymentStorage, { logging: false, cache: false }),
+        paymentTypes: getStorage(ledgerPaymentTypeStorage, { logging: false, cache: false }),
+        entries: getStorage(ledgerEntryStorage, { logging: false, cache: false }),
+        invoices: getStorage(ledgerInvoiceStorage, { logging: false, cache: false }),
+        paymentBatches: getStorage(ledgerPaymentBatchStorage, { logging: false, cache: false }),
+        paymentBatchAssignments: getStorage(ledgerPaymentBatchAssignmentStorage, { logging: false, cache: false }),
+      },
+    };
     // Absent optional schema: both the upgrade and bootstrap/enable installer
     // are safe, even with concurrent calls.
     await Promise.all([migration.up(), installLedgerIdentityProtection()]);

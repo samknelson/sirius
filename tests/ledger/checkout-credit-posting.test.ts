@@ -52,7 +52,17 @@ vi.mock("../../server/modules/ledger/payments", () => ({
   },
 }));
 
-const { createLedgerStorage } = await import("../../server/storage/ledger");
+const { getStorage } = await import("../../server/storage/registry");
+const {
+  ledgerAccountStorage,
+  ledgerEaStorage,
+  ledgerPaymentStorage,
+  ledgerPaymentTypeStorage,
+  ledgerEntryStorage,
+  ledgerInvoiceStorage,
+  ledgerPaymentBatchStorage,
+  ledgerPaymentBatchAssignmentStorage,
+} = await import("../../server/storage/ledger");
 const { settlePayment } = await import("../../server/modules/ledger/payment-settlement");
 
 function sqlFixture() {
@@ -114,7 +124,14 @@ beforeEach(async () => {
   };
   fixture.client = sqlFixture();
   fixture.ledger = {
-    ...createLedgerStorage(),
+    accounts: getStorage(ledgerAccountStorage, { logging: false, cache: false }),
+    ea: getStorage(ledgerEaStorage, { logging: false, cache: false }),
+    payments: getStorage(ledgerPaymentStorage, { logging: false, cache: false }),
+    paymentTypes: getStorage(ledgerPaymentTypeStorage, { logging: false, cache: false }),
+    entries: getStorage(ledgerEntryStorage, { logging: false, cache: false }),
+    invoices: getStorage(ledgerInvoiceStorage, { logging: false, cache: false }),
+    paymentBatches: getStorage(ledgerPaymentBatchStorage, { logging: false, cache: false }),
+    paymentBatchAssignments: getStorage(ledgerPaymentBatchAssignmentStorage, { logging: false, cache: false }),
     paymentAttempts: {
       receive: async (id: string, status: string, details: unknown) => {
         const row = fixture.tables.ledger_payments.find((r: any) => r.id === id);

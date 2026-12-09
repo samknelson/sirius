@@ -11,14 +11,15 @@ vi.mock("../../../server/storage/transaction-context", () => ({
   getClient: context.getClient, onAfterCommit: vi.fn(), runInTransaction: vi.fn(),
 }));
 vi.mock("../../../server/services/event-bus", () => ({ eventBus: {}, EventType: {} }));
-import { createLedgerEntryStorage } from "../../../server/storage/ledger";
+import { getStorage } from "../../../server/storage/registry";
+import { ledgerEntryStorage } from "../../../server/storage/ledger";
 
 /** Call inside the opted-in suite; no application database or public fixtures. */
 export function balanceHistoryFixture() {
   let root: string;
   let pool: pg.Pool;
   let started = false;
-  const entries = createLedgerEntryStorage();
+  const entries = getStorage(ledgerEntryStorage, { logging: false, cache: false });
   beforeAll(async () => {
     root = mkdtempSync(path.join(tmpdir(), "balance-history-pg-"));
     execFileSync("initdb", ["-D", `${root}/data`, "-A", "trust", "-U", "postgres"], { stdio: "ignore" });

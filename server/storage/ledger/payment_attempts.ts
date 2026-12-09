@@ -4,6 +4,7 @@ import { getClient, runInTransaction } from "../transaction-context";
 import { ledgerPayments, ledgerEa, ledgerAccounts, ledgerPaymentMethods, optionsLedgerPaymentType } from "@shared/schema";
 import { checkoutStateSchema, paymentLifecycleSchema, type CheckoutPayment, type CreateCheckoutPayment } from "@shared/ledger/payment-lifecycle";
 import { shouldApplyPaymentEvent, selectFinancialPaymentType } from "../../modules/ledger/payment-attempt-state";
+import { defineStorage } from "../registry";
 
 type Update = Partial<Pick<CheckoutPayment, "providerIntentRef" | "lastProviderEventCreated" | "failureMessage" | "failureCode" | "reservationExpiresAt" | "completedAt">>;
 const p = ledgerPayments;
@@ -32,7 +33,7 @@ async function project(row: typeof p.$inferSelect): Promise<CheckoutPayment> {
  * All methods operate on ledger_payments. Kept behind the existing service
  * interface while old checkout URLs remain supported; there is no attempt row.
  */
-export function createPaymentAttemptStorage() {
+function buildPaymentAttemptStorage() {
   return {
     async get(id: string): Promise<CheckoutPayment | undefined> {
       const [row] = await getClient().select().from(p).where(and(eq(p.id, id), isNotNull(p.checkoutState)));
@@ -159,4 +160,9 @@ export function createPaymentAttemptStorage() {
     },
   };
 }
-export type PaymentAttemptStorage = ReturnType<typeof createPaymentAttemptStorage>;
+export type PaymentAttemptStorage = ReturnType<typeof buildPaymentAttemptStorage>;
+
+export const paymentAttemptStorage = defineStorage<PaymentAttemptStorage>({
+  name: "ledger.paymentAttempts",
+  build: buildPaymentAttemptStorage,
+});

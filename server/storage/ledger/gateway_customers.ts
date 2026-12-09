@@ -3,6 +3,7 @@ import { ledgerGatewayCustomers } from "@shared/schema";
 import type { LedgerGatewayCustomer, InsertLedgerGatewayCustomer } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { defineLoggingConfig } from "../middleware/logging";
+import { defineStorage } from "../registry";
 
 /**
  * Storage for the per-(entity, gateway config) provider customer mapping.
@@ -23,7 +24,7 @@ export interface GatewayCustomerStorage {
   upsert(mapping: InsertLedgerGatewayCustomer): Promise<LedgerGatewayCustomer>;
 }
 
-export function createGatewayCustomerStorage(): GatewayCustomerStorage {
+function buildGatewayCustomerStorage(): GatewayCustomerStorage {
   return {
     async get(entityType, entityId, gatewayConfigId) {
       const client = getClient();
@@ -91,4 +92,10 @@ export const gatewayCustomerLoggingConfig = defineLoggingConfig<GatewayCustomerS
       metadataMode: (_args, _result, beforeState) => (beforeState ? 'modified' : 'created'),
     },
   },
+});
+
+export const gatewayCustomerStorage = defineStorage<GatewayCustomerStorage>({
+  name: "ledger.gatewayCustomers",
+  build: buildGatewayCustomerStorage,
+  logging: gatewayCustomerLoggingConfig,
 });

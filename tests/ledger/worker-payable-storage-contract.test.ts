@@ -12,7 +12,8 @@ vi.mock("../../server/services/event-bus", () => ({
   EventType: {},
 }));
 
-const { createLedgerEaStorage, createLedgerEntryStorage } = await import(
+const { getStorage } = await import("../../server/storage/registry");
+const { ledgerEaStorage, ledgerEntryStorage } = await import(
   "../../server/storage/ledger"
 );
 
@@ -197,8 +198,8 @@ describe("worker payable ledger storage contract", () => {
     const queries: CapturedQuery[] = [];
     mocks.getClient.mockReturnValue(fixtureClient(queries));
 
-    const eaStorage = createLedgerEaStorage();
-    const entryStorage = createLedgerEntryStorage();
+    const eaStorage = getStorage(ledgerEaStorage, { logging: false, cache: false });
+    const entryStorage = getStorage(ledgerEntryStorage, { logging: false, cache: false });
 
     const listRows = await eaStorage.getByEntityWithBalance("worker", "worker-1");
     const selectedBalance = await eaStorage.getBalance("ea-dp");

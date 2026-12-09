@@ -129,10 +129,11 @@ vi.mock("stripe", async importOriginal => {
 };
 });
 
-import { createPaymentMethodStorage } from "../../server/storage/ledger/payment_methods";
-import { createPaymentAttemptStorage } from "../../server/storage/ledger/payment_attempts";
-import { createGatewayCustomerStorage } from "../../server/storage/ledger/gateway_customers";
-import { createLedgerPaymentStorage } from "../../server/storage/ledger";
+import { getStorage } from "../../server/storage/registry";
+import { paymentMethodStorage } from "../../server/storage/ledger/payment_methods";
+import { paymentAttemptStorage } from "../../server/storage/ledger/payment_attempts";
+import { gatewayCustomerStorage } from "../../server/storage/ledger/gateway_customers";
+import { ledgerPaymentStorage } from "../../server/storage/ledger";
 import { stripePaymentGatewayPlugin } from "./payment-vendor-fixture";
 import { registerLedgerPaymentAttemptRoutes } from "../../server/modules/ledger/payment-attempts";
 import { registerLedgerPaymentMethodRoutes } from "../../server/modules/ledger/payment-methods";
@@ -145,9 +146,9 @@ describe("checkout method durable storage and listing", () => {
   let server: Server;
   let origin: string;
   let started = false;
-  const methods = createPaymentMethodStorage();
-  const attempts = createPaymentAttemptStorage();
-  const customers = createGatewayCustomerStorage();
+  const methods = getStorage(paymentMethodStorage, { logging: false, cache: false });
+  const attempts = getStorage(paymentAttemptStorage, { logging: false, cache: false });
+  const customers = getStorage(gatewayCustomerStorage, { logging: false, cache: false });
   beforeAll(async () => {
     directory = mkdtempSync(`${tmpdir()}/checkout-save-pg-`);
     execFileSync("initdb", ["-D", `${directory}/data`, "-A", "trust", "-U", "postgres"], { stdio: "ignore" });
@@ -232,7 +233,7 @@ describe("checkout method durable storage and listing", () => {
         invoices: { listForEa: async () => [] },
         payments: {
           get: async (id: string) => (await (state.als.getStore() ?? state.db).select().from(ledgerPayments).where(eq(ledgerPayments.id, id)))[0],
-          settleOnline: createLedgerPaymentStorage().settleOnline,
+          settleOnline: getStorage(ledgerPaymentStorage, { logging: false, cache: false }).settleOnline,
         },
       },
     };

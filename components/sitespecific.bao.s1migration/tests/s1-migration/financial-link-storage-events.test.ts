@@ -10,7 +10,8 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
 vi.mock("../../../../server/services/event-bus", () => ({
   EventType: { LEDGER_ENTRY_SAVED: "ledger.entry.saved" }, eventBus: { emit: f.emit },
 }));
-const { createLedgerEntryStorage, createLedgerEaStorage, createLedgerPaymentStorage } = await import("../../../../server/storage/ledger");
+const { getStorage } = await import("../../../../server/storage/registry");
+const { ledgerEntryStorage, ledgerEaStorage } = await import("../../../../server/storage/ledger");
 
 describe("actual ledger storage financial-link moves", () => {
   beforeEach(() => { vi.clearAllMocks(); f.callbacks = []; });
@@ -27,7 +28,7 @@ describe("actual ledger storage financial-link moves", () => {
       select: () => ({ from: () => ({ where: async () => ++selects === 1 ? [before] : eas }) }),
       update: () => ({ set }),
     });
-    await createLedgerEntryStorage().update("imported", { eaId: "new-ea" });
+    await getStorage(ledgerEntryStorage, { logging: false, cache: false }).update("imported", { eaId: "new-ea" });
     expect(set).toHaveBeenCalledWith({ eaId: "new-ea" });
     expect(f.emit).not.toHaveBeenCalled();
     expect(f.callbacks).toHaveLength(2);
@@ -40,7 +41,7 @@ describe("actual ledger storage financial-link moves", () => {
   it("uses existing worker EA/payment retrieval without exposing contact-owned accounts", async () => {
     const where = vi.fn(async () => [{ id: "canonical-worker-ea", entityType: "worker", entityId: "worker" }]);
     f.getClient.mockReturnValue({ select: () => ({ from: () => ({ where }) }) });
-    expect(await createLedgerEaStorage().getByEntity("worker", "worker")).toMatchObject([{ id: "canonical-worker-ea" }]);
+    expect(await getStorage(ledgerEaStorage, { logging: false, cache: false }).getByEntity("worker", "worker")).toMatchObject([{ id: "canonical-worker-ea" }]);
     const set = vi.fn(() => ({ where: () => ({ returning: async () => [{ id: "payment", ledgerEaId: "canonical-worker-ea" }] }) }));
     f.getClient.mockReturnValue({ update: () => ({ set }) });
     expect(await s1Payments.updateForMigration("payment", { ledgerEaId: "canonical-worker-ea" }))

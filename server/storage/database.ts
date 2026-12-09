@@ -1,32 +1,43 @@
 import { runInTransaction } from "./transaction-context";
+import { getStorage } from "./registry";
 import { type VariableStorage, createVariableStorageImpl, variableLoggingConfig, variableReadCacheConfig } from "./system/variables";
 import { type SnapshotsStorage, createSnapshotsStorage, snapshotsLoggingConfig } from "./system/snapshots";
 import { type UserStorage, createUserStorage, userLoggingConfig, userReadCacheConfig } from "./users";
 import { type WorkerStorage, createWorkerStorage, workerLoggingConfig, workerReadCacheConfig } from "./workers";
 import { type EmployerStorage, createEmployerStorage, employerLoggingConfig, employerReadCacheConfig } from "./employers/employers";
-import { type ContactsStorage, createContactsStorage, type AddressStorage, type PhoneNumberStorage, contactLoggingConfig, contactReadCacheConfig, addressLoggingConfig, phoneNumberLoggingConfig } from "./contacts";
+import {
+  type ContactsStorage,
+  type AddressStorage,
+  type PhoneNumberStorage,
+  contactStorage,
+  addressStorage,
+  phoneNumberStorage,
+} from "./contacts";
 import { type WorkerIdStorage, createWorkerIdStorage, workerIdLoggingConfig } from "./workers/ids";
 import {
   type LedgerStorage,
-  createLedgerStorage,
-  ledgerAccountLoggingConfig,
-  ledgerPaymentLoggingConfig,
-  ledgerPaymentBatchLoggingConfig,
+  ledgerAccountStorage,
+  ledgerEaStorage,
+  ledgerPaymentStorage,
+  ledgerPaymentTypeStorage,
+  ledgerEntryStorage,
+  ledgerInvoiceStorage,
+  ledgerPaymentBatchStorage,
+  ledgerPaymentBatchAssignmentStorage,
 } from "./ledger";
 import {
   type PaymentMethodStorage,
-  createPaymentMethodStorage,
-  paymentMethodLoggingConfig,
+  paymentMethodStorage,
 } from "./ledger/payment_methods";
 import {
-  createGatewayCustomerStorage,
-  gatewayCustomerLoggingConfig,
+  type GatewayCustomerStorage,
+  gatewayCustomerStorage,
 } from "./ledger/gateway_customers";
-import { type PaymentAttemptStorage, createPaymentAttemptStorage } from "./ledger/payment_attempts";
+import { type PaymentAttemptStorage, paymentAttemptStorage } from "./ledger/payment_attempts";
 
 type LedgerStorageWithPaymentMethods = LedgerStorage & {
   paymentMethods: PaymentMethodStorage;
-  gatewayCustomers: ReturnType<typeof createGatewayCustomerStorage>;
+  gatewayCustomers: GatewayCustomerStorage;
   paymentAttempts: PaymentAttemptStorage;
 };
 import {
@@ -363,18 +374,32 @@ export class DatabaseStorage implements IStorage {
       withStorageReadCache(createVariableStorageImpl(), variableReadCacheConfig),
       variableLoggingConfig,
     );
-    // Create contacts storage with logging for sub-storages
-    const contactsBase = withStorageReadCache(
-      createContactsStorage(addressLoggingConfig, phoneNumberLoggingConfig),
-      contactReadCacheConfig,
-    );
-    // Apply logging to contact methods and preserve sub-storages
-    const contactsWithLogging = withStorageLogging(contactsBase, contactLoggingConfig);
-    this.contacts = {
-      ...contactsWithLogging,
-      addresses: contactsBase.addresses,
-      phoneNumbers: contactsBase.phoneNumbers,
-    };
+    // Lazy grouped facade over the three independent contact singletons.
+    this.contacts = new Proxy({} as ContactsStorage, {
+      get(_target, prop) {
+        if (prop === "addresses") return getStorage(addressStorage);
+        if (prop === "phoneNumbers") return getStorage(phoneNumberStorage);
+        const target = getStorage(contactStorage) as unknown as Record<PropertyKey, unknown>;
+        const value = target[prop];
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      has(_target, prop) {
+        return prop === "addresses" || prop === "phoneNumbers" || prop in getStorage(contactStorage);
+      },
+      ownKeys() {
+        return [...new Set([...Reflect.ownKeys(getStorage(contactStorage)), "addresses", "phoneNumbers"])];
+      },
+      getOwnPropertyDescriptor(_target, prop) {
+        if (prop === "addresses") {
+          return { configurable: true, enumerable: true, value: getStorage(addressStorage) };
+        }
+        if (prop === "phoneNumbers") {
+          return { configurable: true, enumerable: true, value: getStorage(phoneNumberStorage) };
+        }
+        const desc = Object.getOwnPropertyDescriptor(getStorage(contactStorage), prop);
+        return desc ? { ...desc, configurable: true } : undefined;
+      },
+    });
     this.users = withStorageLogging(
       withStorageReadCache(createUserStorage(this.contacts), userReadCacheConfig),
       userLoggingConfig,
@@ -393,22 +418,17 @@ export class DatabaseStorage implements IStorage {
       workerIdLoggingConfig,
     );
     this.ledger = {
-      ...createLedgerStorage(
-        ledgerAccountLoggingConfig,
-        undefined,
-        ledgerPaymentLoggingConfig,
-        undefined,
-        ledgerPaymentBatchLoggingConfig,
-      ),
-      paymentMethods: withStorageLogging(
-        createPaymentMethodStorage(),
-        paymentMethodLoggingConfig,
-      ),
-      gatewayCustomers: withStorageLogging(
-        createGatewayCustomerStorage(),
-        gatewayCustomerLoggingConfig,
-      ),
-      paymentAttempts: createPaymentAttemptStorage(),
+      get accounts() { return getStorage(ledgerAccountStorage); },
+      get ea() { return getStorage(ledgerEaStorage); },
+      get payments() { return getStorage(ledgerPaymentStorage); },
+      get paymentTypes() { return getStorage(ledgerPaymentTypeStorage); },
+      get entries() { return getStorage(ledgerEntryStorage); },
+      get invoices() { return getStorage(ledgerInvoiceStorage); },
+      get paymentBatches() { return getStorage(ledgerPaymentBatchStorage); },
+      get paymentBatchAssignments() { return getStorage(ledgerPaymentBatchAssignmentStorage); },
+      get paymentMethods() { return getStorage(paymentMethodStorage); },
+      get gatewayCustomers() { return getStorage(gatewayCustomerStorage); },
+      get paymentAttempts() { return getStorage(paymentAttemptStorage); },
     };
     this.employerContacts = withStorageLogging(
       createEmployerContactStorage(this.contacts),

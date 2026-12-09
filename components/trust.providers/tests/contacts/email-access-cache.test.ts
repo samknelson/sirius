@@ -13,6 +13,7 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
 }));
 vi.mock("../../../../server/storage/middleware/logging", () => ({
   withStorageLogging: (implementation: unknown) => implementation,
+  registerLoggedTables: vi.fn(),
 }));
 vi.mock("../../../../server/storage/system/entity-metadata", () => ({
   entityMetadataStorage: {},
@@ -25,7 +26,8 @@ vi.mock("../../../../server/logger", () => ({
 }));
 import "../../shared/access-policies/trust/provider/mine";
 import { evaluatePolicy, invalidateAccessCache } from "../../../../server/services/access-policy-evaluator";
-import { createContactStorage } from "../../../../server/storage/contacts";
+import { getStorage } from "../../../../server/storage/registry";
+import { contactStorage } from "../../../../server/storage/contacts";
 import { createTrustProviderContactStorage } from "../../server/storage/trust/provider/contacts";
 
 beforeEach(() => {
@@ -44,7 +46,7 @@ beforeEach(() => {
 });
 
 it("revokes a cached provider grant only after its delegated email update commits", async () => {
-  const sharedContactStorage = createContactStorage();
+  const sharedContactStorage = getStorage(contactStorage, { logging: false, cache: false });
   const providerStorage = createTrustProviderContactStorage(sharedContactStorage);
   vi.spyOn(providerStorage, "get").mockResolvedValue(null);
   const user = { id: "former-user", email: "former@example.com", isActive: true } as User;

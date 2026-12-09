@@ -30,11 +30,12 @@ vi.mock("../../server/logger", () => ({
   storageLogger: { info: state.audit, warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("../../server/services/event-bus", () => ({ eventBus: { emit: vi.fn() }, EventType: {} }));
-import { createLedgerAccountStorage, ledgerAccountLoggingConfig } from "../../server/storage/ledger";
+import { getStorage } from "../../server/storage/registry";
+import { ledgerAccountStorage, ledgerAccountLoggingConfig } from "../../server/storage/ledger";
 import { withStorageLogging, flushDeferredStorageWork } from "../../server/storage/middleware/logging";
 
 describe("identity refusals do not advance real storage metadata middleware", () => {
-  const storage = withStorageLogging(createLedgerAccountStorage(), {
+  const storage = withStorageLogging(getStorage(ledgerAccountStorage, { logging: false, cache: false }), {
     ...ledgerAccountLoggingConfig, metadataTiming: "transactional",
   });
   beforeEach(() => {

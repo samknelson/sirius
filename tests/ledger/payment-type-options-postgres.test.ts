@@ -38,7 +38,8 @@ import {
 } from "../../server/storage/unified-options";
 import { publishComposedStorage } from "../../server/storage/composed";
 import type { IStorage } from "../../server/storage/database";
-import { createLedgerPaymentStorage } from "../../server/storage/ledger";
+import { getStorage } from "../../server/storage/registry";
+import { ledgerPaymentStorage } from "../../server/storage/ledger";
 import { runInTransaction } from "../../server/storage/transaction-context";
 import { getOptionsType } from "../../server/modules/options-registry";
 import { runOptionsImport } from "../../server/modules/options-transfer";
@@ -57,7 +58,7 @@ describe("option validation through storage, HTTP, imports and concurrent postin
   let server: Server;
   let origin: string;
   const options = createUnifiedOptionsStorage();
-  const payments = createLedgerPaymentStorage();
+  const payments = getStorage(ledgerPaymentStorage, { logging: false, cache: false });
   const type = "ledger-payment-type";
   const originalHook = optionsMetadata[type].beforeWrite!;
   const post = () => runInTransaction(() => payments.create({

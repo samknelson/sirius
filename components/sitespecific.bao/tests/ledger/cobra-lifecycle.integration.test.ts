@@ -98,7 +98,8 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
     vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
     tx = await import("../../../../server/storage/transaction-context");
     const { createBaoCobraCasesStorage } = await import("../../server/storage/sitespecific/bao/cobra-cases");
-    const { createLedgerEntryStorage, createLedgerEaStorage, createLedgerPaymentStorage } = await import("../../../../server/storage/ledger");
+    const { getStorage } = await import("../../../../server/storage/registry");
+    const { ledgerEntryStorage, ledgerEaStorage, ledgerPaymentStorage } = await import("../../../../server/storage/ledger");
     const { createBaoLedgerStorage } = await import("../../server/storage/ledger-evidence");
     const { getClient } = tx;
     const { sql } = await import("drizzle-orm");
@@ -108,7 +109,9 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
     );
     fixture.storage.baoCobraCases = createBaoCobraCasesStorage();
     fixture.storage.ledger = {
-      entries: createLedgerEntryStorage(), ea: createLedgerEaStorage(), payments: createLedgerPaymentStorage(),
+      entries: getStorage(ledgerEntryStorage, { logging: false, cache: false }),
+      ea: getStorage(ledgerEaStorage, { logging: false, cache: false }),
+      payments: getStorage(ledgerPaymentStorage, { logging: false, cache: false }),
     };
     fixture.storage.baoLedger = createBaoLedgerStorage((...args) =>
       fixture.storage.ledger.entries.hasNonzeroBalanceHistory(...args));

@@ -247,6 +247,49 @@ function findStorageTsFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/**
+ * Find `*ReadCacheConfig` identifiers wired directly inside a storage module's
+ * own `defineStorage({ ..., readCache: <config> })` call.
+ */
+export function findSelfWiredReadCacheConfigsInSource(
+  file: string,
+  content: string,
+): Array<{ file: string; name: string }> {
+  const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const wiredKeys = new Set<string>();
+  const wired: Array<{ file: string; name: string }> = [];
+
+  function visit(node: ts.Node): void {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "defineStorage" &&
+      node.arguments.length >= 1
+    ) {
+      const arg = unwrap(node.arguments[0]);
+      if (ts.isObjectLiteralExpression(arg)) {
+        for (const prop of arg.properties) {
+          if (
+            ts.isPropertyAssignment(prop) &&
+            ts.isIdentifier(prop.name) &&
+            prop.name.text === "readCache"
+          ) {
+            const val = unwrap(prop.initializer);
+            if (ts.isIdentifier(val) && !wiredKeys.has(val.text)) {
+              wiredKeys.add(val.text);
+              wired.push({ file, name: val.text });
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(source);
+  return wired;
+}
+
 export function checkCoreReadCacheWiring(rootDir = process.cwd()): ReadCacheWiringResult {
   const storageRoot = join(rootDir, STORAGE_DIR);
   const databasePath = join(rootDir, DATABASE_FILE);
@@ -257,17 +300,20 @@ export function checkCoreReadCacheWiring(rootDir = process.cwd()): ReadCacheWiri
     .sort();
 
   const discovered: ExportedReadCacheConfig[] = [];
+  const selfWired: Array<{ file: string; name: string }> = [];
   for (const file of files) {
     const content = readFileSync(join(rootDir, file), "utf8");
     discovered.push(...findExportedReadCacheConfigsInSource(file, content));
+    selfWired.push(...findSelfWiredReadCacheConfigsInSource(file, content));
   }
 
   const databaseContent = readFileSync(databasePath, "utf8");
-  const { importedKeys, wired } = findWiredReadCacheConfigsInSource(
+  const { importedKeys, wired: dbWired } = findWiredReadCacheConfigsInSource(
     DATABASE_FILE,
     databaseContent,
     rootDir,
   );
+  const wired = [...dbWired, ...selfWired];
   const wiredKeys = new Set(wired.map((entry) => `${entry.file}::${entry.name}`));
 
   const violations: ReadCacheWiringViolation[] = [];

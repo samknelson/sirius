@@ -80,25 +80,9 @@ export interface DisallowedGetStorageOption {
   callee: string;
 }
 
-/**
- * Composite storage modules that assemble their own namespace.
- *
- * `storage.contacts.*` and `storage.ledger.*` have no top-level key of their
- * own: the composite module builds each sub-storage, applies the logging
- * config its namespace declares, and hands the finished object to
- * `server/storage/database.ts`. That makes the composite the assembly for its
- * parts, exactly as `database.ts` is for everything else. Calls to those
- * sub-factories from anywhere ELSE are still bypasses.
- */
-const NAMESPACE_ASSEMBLIES = new Set([
-  "server/storage/contacts.ts",
-  "server/storage/ledger.ts",
-]);
-
 function isAssembly(file: string): boolean {
   return (
     file === "server/storage/database.ts" ||
-    NAMESPACE_ASSEMBLIES.has(file) ||
     /^components\/[^/]+\/server\/storage\.ts$/.test(file)
   );
 }

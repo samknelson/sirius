@@ -260,10 +260,15 @@ describe("composed storage accessors", () => {
     // least be handed to withStorageLogging, or passed to a composite that
     // applies it, in an assembly or a composite storage module.
     const declared = new Map<string, string>();
+    const selfApplied = new Set<string>();
     for (const file of storageSourceFiles()) {
       const text = fs.readFileSync(file, "utf8");
       for (const match of text.matchAll(/export const (\w*LoggingConfig)\b/g)) {
-        declared.set(match[1], path.relative(REPO_ROOT, file));
+        const name = match[1];
+        declared.set(name, path.relative(REPO_ROOT, file));
+        if (new RegExp(`logging\\s*:\\s*${name}\\b`).test(text)) {
+          selfApplied.add(name);
+        }
       }
     }
     expect(declared.size).toBeGreaterThan(0);
@@ -277,7 +282,7 @@ describe("composed storage accessors", () => {
     const applied = appliers.map((file) => fs.readFileSync(file, "utf8")).join("\n");
 
     const dormant = [...declared]
-      .filter(([name]) => !new RegExp(`\\b${name}\\b`).test(applied))
+      .filter(([name]) => !selfApplied.has(name) && !new RegExp(`\\b${name}\\b`).test(applied))
       .map(([name, file]) => `${name} — declared in ${file}`);
 
     expect(

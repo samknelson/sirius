@@ -16,7 +16,8 @@ import {
   type InsertPhoneNumber,
 } from "@shared/schema";
 import { eq, and, ne, desc, sql, or, ilike, inArray, isNull } from "drizzle-orm";
-import { withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
+import type { StorageLoggingConfig } from "./middleware/logging";
+import { defineStorage } from "./registry";
 import {
   cachedRead,
   invalidatingWrite,
@@ -381,7 +382,7 @@ async function promoteAddressToPrimary(addressId: string): Promise<void> {
   recordAddressChanges([addressId]);
 }
 
-export function createAddressStorage(): AddressStorage {
+function buildAddressStorage(): AddressStorage {
   return {
     async getAllContactPostal(): Promise<ContactPostal[]> {
       const client = getClient();
@@ -769,7 +770,7 @@ export function createAddressStorage(): AddressStorage {
 }
 
 // Create Phone Number Storage implementation
-export function createPhoneNumberStorage(): PhoneNumberStorage {
+function buildPhoneNumberStorage(): PhoneNumberStorage {
   return {
     async getAllPhoneNumbers(): Promise<PhoneNumber[]> {
       const client = getClient();
@@ -884,7 +885,7 @@ function trimName(value: string | null | undefined): string | null {
 }
 
 // Create Contact Storage implementation
-export function createContactStorage(): ContactStorage {
+function buildContactStorage(): ContactStorage {
   return {
     async getContact(id: string): Promise<Contact | undefined> {
       const client = getClient();
@@ -1226,39 +1227,6 @@ export function createContactStorage(): ContactStorage {
   };
 }
 
-// Create Contacts Storage with all sub-namespaces
-export function createContactsStorage(
-  addressLoggingConfig?: StorageLoggingConfig<AddressStorage>,
-  phoneNumberLoggingConfig?: StorageLoggingConfig<PhoneNumberStorage>
-): ContactsStorage {
-  const contactStorage = createContactStorage();
-  
-  // Create nested storage instances with optional logging
-  const addressStorage = addressLoggingConfig 
-    ? withStorageLogging(createAddressStorage(), addressLoggingConfig)
-    : createAddressStorage();
-    
-  const phoneNumberStorage = phoneNumberLoggingConfig
-    ? withStorageLogging(createPhoneNumberStorage(), phoneNumberLoggingConfig)
-    : createPhoneNumberStorage();
-  
-  return {
-    getContact: contactStorage.getContact,
-    getContactByEmail: contactStorage.getContactByEmail,
-    searchWithPrimaryContactInfo: contactStorage.searchWithPrimaryContactInfo,
-    getExistingIds: contactStorage.getExistingIds,
-    createContact: contactStorage.createContact,
-    updateName: contactStorage.updateName,
-    updateNameComponents: contactStorage.updateNameComponents,
-    updateEmail: contactStorage.updateEmail,
-    updateBirthDate: contactStorage.updateBirthDate,
-    updateGender: contactStorage.updateGender,
-    deleteContact: contactStorage.deleteContact,
-    addresses: addressStorage,
-    phoneNumbers: phoneNumberStorage
-  };
-}
-
 /**
  * Helper function to format address for display in logs
  */
@@ -1539,7 +1507,7 @@ export const phoneNumberLoggingConfig: StorageLoggingConfig<PhoneNumberStorage> 
   }
 };
 
-export const contactReadCacheConfig: StorageReadCacheConfig<ContactsStorage> = {
+export const contactReadCacheConfig: StorageReadCacheConfig<ContactStorage> = {
   module: "contacts",
   methods: {
     getContact: cachedRead(),
@@ -1682,3 +1650,22 @@ export const contactLoggingConfig: StorageLoggingConfig<ContactStorage> = {
     }
   }
 };
+
+export const contactStorage = defineStorage<ContactStorage>({
+  name: "contacts",
+  build: buildContactStorage,
+  logging: contactLoggingConfig,
+  readCache: contactReadCacheConfig,
+});
+
+export const addressStorage = defineStorage<AddressStorage>({
+  name: "contacts.addresses",
+  build: buildAddressStorage,
+  logging: addressLoggingConfig,
+});
+
+export const phoneNumberStorage = defineStorage<PhoneNumberStorage>({
+  name: "contacts.phoneNumbers",
+  build: buildPhoneNumberStorage,
+  logging: phoneNumberLoggingConfig,
+});

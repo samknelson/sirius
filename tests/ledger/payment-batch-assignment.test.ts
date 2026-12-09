@@ -17,11 +17,13 @@ vi.mock("../../server/logger", () => ({ logger: {} }));
 vi.mock("../../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (config: unknown) => config,
   withStorageLogging: (storage: unknown) => storage,
+  registerLoggedTables: vi.fn(),
 }));
-import { createLedgerPaymentBatchAssignmentStorage } from "../../server/storage/ledger";
+import { getStorage } from "../../server/storage/registry";
+import { ledgerPaymentBatchAssignmentStorage } from "../../server/storage/ledger";
 import { getClient, onAfterCommit, runInTransaction } from "../../server/storage/transaction-context";
 
-const storage = createLedgerPaymentBatchAssignmentStorage();
+const storage = getStorage(ledgerPaymentBatchAssignmentStorage, { logging: false, cache: false });
 // Drizzle's node-postgres adapter requests rows in column order.
 const row = ["assignment", "winning-batch", "payment", null];
 const assignment = { id: row[0], batchId: row[1], paymentId: row[2], data: null };
