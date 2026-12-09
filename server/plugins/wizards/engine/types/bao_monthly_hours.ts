@@ -52,7 +52,7 @@ export const DOB_PLACEHOLDER_OR_FUTURE_MESSAGE =
   'Date of birth looks like a placeholder or is in the future. Please check your file.';
 
 export function isPlaceholderOrFutureBirthDate(ymd: string, todayYmd: string = getTodayYmd()): boolean {
-  return WORKER_MATCH_CONFIG.placeholderBirthDates.includes(ymd) || ymd > todayYmd;
+  return ymd < WORKER_MATCH_CONFIG.placeholderBirthDateBefore || ymd > todayYmd;
 }
 
 // Fund configuration is constant during one validation pass. Never share it
@@ -398,8 +398,8 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
       }
     }
 
-    // Placeholder (e.g. 1900-01-01) or future dates of birth: warning in
-    // post_and_flag (or unset mode), blocking error in stop_and_resolve.
+    // Placeholder (before 1901-01-01, e.g. 1900-01-01) or future dates of birth:
+    // warning in post_and_flag (or unset mode), blocking error in stop_and_resolve.
     if (row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
       && !errors.some((e) => e.field === 'dateOfBirth')) {
       const parsedDob = this.normalizeUploadedDate(row.dateOfBirth);

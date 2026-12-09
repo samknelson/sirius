@@ -39,7 +39,12 @@ describe("A1 normalization", () => {
 
   it("treats placeholder, future and impossible dates of birth as missing", () => {
     expect(normalizeBirthDate("1980-05-17", { today: TODAY })).toBe("1980-05-17");
+    expect(normalizeBirthDate("1901-01-01", { today: TODAY })).toBe("1901-01-01");
+    expect(normalizeBirthDate("1900-12-31", { today: TODAY })).toBeNull();
     expect(normalizeBirthDate("1900-01-01", { today: TODAY })).toBeNull();
+    expect(normalizeBirthDate("1899-12-31", { today: TODAY })).toBeNull();
+    expect(normalizeBirthDate(TODAY, { today: TODAY })).toBe(TODAY);
+    expect(normalizeBirthDate("2026-12-05", { today: TODAY })).toBeNull();
     expect(normalizeBirthDate("2027-01-01", { today: TODAY })).toBeNull();
     expect(normalizeBirthDate("1980-02-30", { today: TODAY })).toBeNull();
   });

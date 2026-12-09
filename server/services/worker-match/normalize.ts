@@ -150,9 +150,9 @@ export function isPlaceholderSsn(
 }
 
 /**
- * ISO date or null. The configured placeholder dates (1900-01-01) and any
- * date after `today` (site calendar day unless given) count as missing, as
- * does anything that is not a real calendar date.
+ * ISO date or null. Any date before `placeholderBirthDateBefore` (1901-01-01)
+ * and any date after `today` (site calendar day unless given) count as missing,
+ * as does anything that is not a real calendar date.
  */
 export function normalizeBirthDate(
   value: string | null | undefined,
@@ -166,7 +166,7 @@ export function normalizeBirthDate(
   if (month < 1 || month > 12 || day < 1) return null;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   if (day > daysInMonth) return null;
-  if (config.placeholderBirthDates.includes(ymd)) return null;
+  if (ymd < config.placeholderBirthDateBefore) return null;
   const today = options.today ?? getTodayYmd();
   if (ymd > today) return null;
   return ymd;

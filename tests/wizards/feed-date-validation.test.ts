@@ -33,9 +33,25 @@ describe('shared feed date validation', () => {
     ['02-28-2023', '2023-02-28'],
     ['2024/02/29', '2024-02-29'],
     ['2024-02-29', '2024-02-29'],
-    [33202, '1990-11-24'],
+    [33201, '1990-11-24'],
   ])('continues to normalize supported value %s', (value, expected) => {
     expect(parser.parse(value)).toBe(expected);
+  });
+
+  it.each([
+    [1, '1900-01-01'],
+    ['1', '1900-01-01'],
+    [59, '1900-02-28'],
+    [61, '1900-03-01'],
+    [29235, '1980-01-15'],
+    [45000, '2023-03-15'],
+    ['45000', '2023-03-15'],
+  ])('parses Excel serial date %s to exact calendar date %s', (serial, expected) => {
+    expect(parser.parse(serial)).toBe(expected);
+  });
+
+  it.each([60, '60', 60.5])('rejects Excel serial %s (nonexistent 1900-02-29)', (serial) => {
+    expect(() => parser.parse(serial)).toThrow(`Invalid calendar date: ${serial}`);
   });
 
   it('keeps two-digit years unsupported outside BAO', () => {

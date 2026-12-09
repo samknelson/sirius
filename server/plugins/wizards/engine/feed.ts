@@ -527,17 +527,24 @@ export abstract class FeedWizard extends BaseWizard {
     }
 
     // Handle Excel serial date numbers
-    // Excel dates are stored as days since 1900-01-01 (with a leap year bug for Feb 29, 1900)
+    // Excel's 1900 date system counts serial 1 = 1900-01-01 and erroneously
+    // includes a nonexistent 1900-02-29 at serial 60:
+    //   - serial 1..59: 1899-12-31 + serial days (1900-01-01 .. 1900-02-28)
+    //   - serial 60:    invalid (nonexistent 1900-02-29)
+    //   - serial 61+:   1899-12-30 + serial days (1900-03-01 ..)
     if (typeof dateValue === 'number' || (typeof dateValue === 'string' && /^\d+(\.\d+)?$/.test(dateValue.trim()))) {
       const serial = typeof dateValue === 'number' ? dateValue : parseFloat(dateValue);
       
       // Reasonable range for Excel dates (1900-01-01 to ~2100)
       if (serial >= 1 && serial <= 73050) {
-        // Excel epoch: January 1, 1900 = serial 1
-        // But Excel incorrectly treats 1900 as a leap year, so dates after Feb 28, 1900 need adjustment
-        const excelEpoch = new Date(Date.UTC(1899, 11, 30)); // Dec 30, 1899 (serial 0)
-        const adjustedSerial = serial > 60 ? serial - 1 : serial; // Adjust for Excel's leap year bug
-        const parsed = new Date(excelEpoch.getTime() + adjustedSerial * 24 * 60 * 60 * 1000);
+        const wholeDays = Math.floor(serial);
+        if (wholeDays === 60) {
+          throw new Error(`Invalid calendar date: ${dateValue}`);
+        }
+        const excelEpochMs = wholeDays <= 59
+          ? Date.UTC(1899, 11, 31) // Dec 31, 1899 + 1 = 1900-01-01
+          : Date.UTC(1899, 11, 30); // Dec 30, 1899 + 61 = 1900-03-01
+        const parsed = new Date(excelEpochMs + wholeDays * 24 * 60 * 60 * 1000);
         
         if (!isNaN(parsed.getTime())) {
           const year = parsed.getUTCFullYear();

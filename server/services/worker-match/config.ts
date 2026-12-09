@@ -27,8 +27,8 @@ export const WORKER_MATCH_CONFIG = {
   invalidSsnValues: ["123456789"] as readonly string[],
   /** SSN area prefixes that are never issued. */
   invalidSsnPrefixes: ["000", "666", "9"] as readonly string[],
-  /** Placeholder dates of birth treated as missing. */
-  placeholderBirthDates: ["1900-01-01"] as readonly string[],
+  /** Dates of birth before this ISO date are treated as placeholder/missing. */
+  placeholderBirthDateBefore: "1901-01-01",
 
   // ---- A2: name levels ---------------------------------------------------
   /** Jaro-Winkler similarity at or above which two tokens count as close. */
