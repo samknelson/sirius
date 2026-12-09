@@ -76,6 +76,7 @@ import {
   paymentStatementFingerprint, statementYmdOfMonth, parseStatementMonth, type S1PaymentStatementFields,
 } from "./lib/s1-payment-fields";
 import { preflightCategoryAccounts, targetAccountForCategory, isQualifyingCategoryMove } from "./lib/category-accounts";
+import { EMPLOYER_PAYER_CORRECTED, isEmployerPayerCorrection } from "./lib/employer-payer-correction";
 import { ensureIdMap, getMappings, putMappings, deleteMapping, remapMapping, advanceFingerprints, clearFingerprints, type MappingInfo } from "./lib/idmap";
 import { RejectLog, LOADER_PAGE_SIZE, chunk, throttleStorageOpLogs } from "./lib/loader-utils";
 import { makeProgressLogger } from "./lib/progress";
@@ -362,6 +363,7 @@ async function main() {
   const unknownCategoryValues: Record<string, number> = {};
   const statementMonthMoves = { worker: 0, employer: 0, other: 0 };
   const categoryAccountMoves: Record<string, number> = {};
+  const employerPayerMoves = { count: 0, cents: 0 };
   // category-account rows by routed bucket (cents-exact) + conserved total
   const categoryExpected = new Map<string, { count: number; cents: number }>();
   const categoryTotal = { count: 0, cents: 0 };
@@ -632,7 +634,14 @@ async function main() {
       sameEntity: existingTarget.entityType === entity.entityType && existingTarget.entityId === entity.entityId,
       newAccountId: accountId, oldAccountId: existingTarget.accountId,
     });
-    if (existingTarget && identityDrift && !categoryMove && !isApprovedFinancialRebind(approvedLinks, existingTarget.id, existingTarget.eaId, entity, accountId)) {
+    // Employer payer correction (2026-12-09 ruling: S1 is the source of
+    // truth): the AR row (e.g. a payment's allocation) moved between
+    // employers in S1. Worker/contact payers still need the reviewed path.
+    const employerPayerMove = !!existingTarget && identityDrift && !categoryMove && isEmployerPayerCorrection({
+      routing, s1AccountNid: r.account, category: accountCategory,
+      oldEntity: existingTarget, newEntity: entity, oldAccountId: existingTarget.accountId, newAccountId: accountId,
+    });
+    if (existingTarget && identityDrift && !categoryMove && !employerPayerMove && !isApprovedFinancialRebind(approvedLinks, existingTarget.id, existingTarget.eaId, entity, accountId)) {
       // Historical rebinds need deterministic dry-run evidence approval,
       // even when --force-reconcile or a version bump selected the row.
       if (!DRY_RUN) throw new Error("Historical financial identity drift: review repair-financial-links dry run before wet sync");
@@ -661,7 +670,15 @@ async function main() {
         const k = existingTarget.entityType === "worker" ? "worker" : existingTarget.entityType === "employer" ? "employer" : "other";
         statementMonthMoves[k]++;
       }
-      if (categoryMove && bucket) categoryAccountMoves[bucket] = (categoryAccountMoves[bucket] ?? 0) + 1;
+      if (bucket && (categoryMove || employerPayerMove && existingTarget.accountId !== accountId)) {
+        categoryAccountMoves[bucket] = (categoryAccountMoves[bucket] ?? 0) + 1;
+      }
+      if (employerPayerMove) {
+        employerPayerMoves.count++;
+        employerPayerMoves.cents += cents;
+        findings.push({ kind: EMPLOYER_PAYER_CORRECTED, entity: ENTITY, s1Id: id, s2Id: existingTarget.id,
+          detail: { fromEmployer: existingTarget.entityId, toEmployer: entity.entityId, amount: centsToStr(cents) } });
+      }
     }
 
     if (disposition === "unchanged") {
@@ -815,6 +832,7 @@ async function main() {
   };
   detail.statementMonthMoves = statementMonthMoves;
   detail.categoryAccountMoves = categoryAccountMoves;
+  detail.employerPayerMoves = { count: employerPayerMoves.count, total: centsToStr(employerPayerMoves.cents) };
   detail.skippedEqual = skippedEqual;
 
   // ---- deletion sweep: reverse scan of S2 s1-import 'ar-*' rows against the

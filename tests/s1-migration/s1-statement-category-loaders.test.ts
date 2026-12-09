@@ -21,6 +21,7 @@ let stream: "payment" | "ar";
 let paymentFields: Record<string, unknown>;
 let rawRows: RawRow[];
 let paymentAccountNid: number;
+let payerNid: number;
 const originalArgv = process.argv;
 const dialect = new PgDialect();
 const MONTH = "field_sirius_statement_month";
@@ -29,7 +30,9 @@ const CATEGORY = "field_sirius_payment_category";
 const TS = 1767225600; // 2026-01-01T00:00:00Z
 
 vi.mock("../../server/storage/db", () => ({ db: { execute: io.execute }, pool: { end: async () => {} } }));
-vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => ({ execute: io.execute }) }));
+vi.mock("../../server/storage/transaction-context", () => ({
+  getClient: () => ({ execute: io.execute }), runInTransaction: async (fn: () => unknown) => fn(),
+}));
 vi.mock("../../server/plugins/system/oneoff/plugins/s1-migration/payments", () => ({
   s1Payments: { createForMigration: io.createPayment, updateForMigration: io.updatePayment },
 }));
@@ -63,13 +66,13 @@ vi.mock("../../scripts/s1-migration/lib/staging", () => ({
     return out;
   },
   pagedRawLedger: async function* () {
-    yield rawRows.map(r => ({ ledgerId: r.ledgerId, participant: 11, account: r.account, status: "Cleared",
+    yield rawRows.map(r => ({ ledgerId: r.ledgerId, participant: payerNid, account: r.account, status: "Cleared",
       amount: r.amount, ts: r.ts, reference: r.reference, memo: null, key: null, json: r.json,
-      contentHash: `raw-${r.ledgerId}-${r.account}-${r.amount}-${r.json ?? ""}` }));
+      contentHash: `raw-${r.ledgerId}-${r.account}-${r.amount}-${r.json ?? ""}-${payerNid}` }));
   },
 }));
 const paymentPayload = () => ({
-  field_sirius_payer: [{ target_id: 11 }], field_sirius_ledger_account: [{ target_id: paymentAccountNid }],
+  field_sirius_payer: [{ target_id: payerNid }], field_sirius_ledger_account: [{ target_id: paymentAccountNid }],
   field_sirius_dollar_amt: [{ value: "10.00" }], field_sirius_payment_status: [{ value: "Cleared" }],
   field_sirius_datetime_created: [{ value: "2026-01-01 00:00:00" }],
   field_sirius_payment_type: [{ tid: 401 }],
@@ -85,7 +88,13 @@ vi.mock("../../scripts/s1-migration/lib/loader-utils", async importOriginal => (
 }));
 vi.mock("../../scripts/s1-migration/lib/idmap", () => ({
   ensureIdMap: async () => {}, getMappings: io.mappings,
-  putMapping: io.put, putMappings: io.putMany, advanceFingerprints: vi.fn(),
+  putMapping: io.put, putMappings: io.putMany,
+  advanceFingerprints: async (kind: string, rows: Array<{ s1Id: number; fingerprint: string | null }>, logicVersion: number) => {
+    for (const row of rows) {
+      const m = maps[kind as "payment"].get(row.s1Id);
+      if (m) Object.assign(m, { consumedFingerprint: row.fingerprint, logicVersion });
+    }
+  },
   deleteMapping: vi.fn(), remapMapping: vi.fn(), clearFingerprints: vi.fn(),
 }));
 vi.mock("../../scripts/s1-migration/lib/resolvers", async importOriginal => ({
@@ -127,6 +136,7 @@ beforeEach(() => {
   maps = { payment: new Map(), "ledger-ar": new Map() };
   paymentFields = {};
   paymentAccountNid = 301;
+  payerNid = 11;
   rawRows = [
     // Allocation of payment 1001, and a charge stamped by the ECHP plugin.
     { ledgerId: 1, account: 301, amount: "-10.00", ts: TS, reference: 1001, json: null },
@@ -181,12 +191,17 @@ beforeEach(() => {
       }
       rows = [...byAccount].map(([account_id, a]) => ({ account_id, n: a.n, total: (a.cents / 100).toFixed(2) }));
     } else if (text.includes("SELECT entity, s1_id")) {
-      rows = [{ entity: "contact", s1_id: "11", s2_id: "c1" }, { entity: "worker", s1_id: "101", s2_id: "w1" }]
+      // 21 = PAYMENTS PENDING placeholder employer, 22/23 = real employers.
+      rows = [{ entity: "contact", s1_id: "11", s2_id: "c1" }, { entity: "worker", s1_id: "101", s2_id: "w1" },
+        { entity: "employer", s1_id: "21", s2_id: "e-pending" }, { entity: "employer", s1_id: "22", s2_id: "e-real" },
+        { entity: "employer", s1_id: "23", s2_id: "e-other" }]
         .filter(row => params.includes(Number(row.s1_id)));
     } else if (text.includes("jsonb_build_object")) {
       rows = [{ nid: 101, fields: { field_sirius_contact: [{ target_id: 11 }] } }];
     } else if (text.includes('contact_id AS "contactId"')) {
       rows = [{ id: "w1", contactId: "c1" }];
+    } else if (text.startsWith("SELECT id FROM employers")) {
+      rows = params.filter(p => typeof p === "string" && p.startsWith("e-")).map(id => ({ id }));
     } else if (text.startsWith("SELECT id FROM contacts")) {
       rows = [{ id: "c1" }];
     } else if (text.includes("FROM options_ledger_payment_type")) {
@@ -399,5 +414,64 @@ describe("T18 account routing (spec 8, 9, 10)", () => {
     const result = await load("ar");
     expect(accountOf(charge())).toBe("ee");
     expect(result.detail.categories.ledgerJsonUnparsed).toBe(1);
+  });
+});
+
+describe("employer payer corrections follow S1 automatically (2026-12-09 ruling)", () => {
+  const rejectCount = (result: Row, reason: string) => result.rejects?.[reason] ?? result.rejectGate?.counts?.[reason] ?? 0;
+
+  it("moves the payment and its allocation from PAYMENTS PENDING to the real employer, idempotently", async () => {
+    payerNid = 21;
+    expect((await load("payment")).verify.status).toBe("pass");
+    expect((await load("ar")).verify.status).toBe("pass");
+    expect(payments[0].ledgerEaId).toBe("employer:e-pending:ee");
+    expect(allocation().eaId).toBe("employer:e-pending:ee");
+    const facts = { amount: payments[0].amount, status: payments[0].status, details: { ...payments[0].details } };
+
+    payerNid = 22;
+    const dryPay = await load("payment", ["--dry-run"]);
+    expect(dryPay.rejectGate.status).toBe("pass");
+    expect(rejectCount(dryPay, "historical_identity_repair_required")).toBe(0);
+    expect(dryPay.detail.employerPayerMoves).toEqual({ count: 1, total: "10.00" });
+    expect(payments[0].ledgerEaId).toBe("employer:e-pending:ee"); // dry run writes nothing
+
+    const pay = await load("payment", ["--allow-findings", "employer_payer_corrected"]);
+    expect(pay.verify.status).toBe("pass");
+    expect(pay.rejectGate.status).toBe("pass");
+    expect(pay.blockingFindings).toEqual([]);
+    expect(pay.detail.employerPayerMoves).toMatchObject({ count: 1, total: "10.00" });
+    expect(pay.findings.filter((f: Row) => f.kind === "employer_payer_corrected")).toEqual([expect.objectContaining({
+      s1Id: 1001, detail: { fromEmployer: "e-pending", toEmployer: "e-real", amount: "10.00" },
+    })]);
+    expect(payments[0].ledgerEaId).toBe("employer:e-real:ee");
+    expect(payments[0]).toMatchObject({ amount: facts.amount, status: facts.status });
+    expect(payments[0].details).toMatchObject({ source: "s1-migration", s1Nid: 1001 });
+
+    const dryAr = await load("ar", ["--dry-run"]);
+    expect(rejectCount(dryAr, "historical_identity_repair_required")).toBe(0);
+    expect(dryAr.detail.employerPayerMoves).toEqual({ count: 2, total: "15.00" }); // allocation -10 + charge 25
+
+    const ar = await load("ar", ["--allow-findings", "employer_payer_corrected"]);
+    expect(ar.verify.status).toBe("pass");
+    expect(ar.rejectGate.status).toBe("pass");
+    expect(allocation().eaId).toBe("employer:e-real:ee");
+    expect(allocation().amount).toBe("-10.00");
+
+    const payAgain = await load("payment");
+    expect(payAgain.summary).toMatchObject({ updated: 0, unchanged: 1 });
+    expect(payAgain.detail.employerPayerMoves.count).toBe(0);
+    const arAgain = await load("ar");
+    expect(arAgain.summary).toMatchObject({ created: 0, updated: 0 });
+    expect(arAgain.detail.employerPayerMoves.count).toBe(0);
+  });
+
+  it("still refuses a move from an employer to a worker without reviewed approval", async () => {
+    payerNid = 21;
+    await load("payment");
+    payerNid = 11;
+    const dry = await load("payment", ["--dry-run"]);
+    expect(rejectCount(dry, "historical_identity_repair_required")).toBe(1);
+    expect(dry.rejectGate.status).toBe("fail");
+    expect(dry.detail.employerPayerMoves.count).toBe(0);
   });
 });

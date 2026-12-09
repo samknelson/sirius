@@ -54,6 +54,11 @@ export const KNOWN_FINDING_KINDS = [
   // migrated) case, or is linked to a native case. No migrated case is
   // created; staff decide which case owns the history.
   "cobra_case_conflict",
+  // payments/ledger: S1 moved a migrated payment (or its AR row) from one
+  // employer to another (e.g. off the PAYMENTS PENDING placeholder). Ruling
+  // (Mitchell, 2026-12-09): S1 is the source of truth — S2 follows
+  // automatically; the finding is an audit trail, never a blocker.
+  "employer_payer_corrected",
 ] as const;
 export type FindingKind = (typeof KNOWN_FINDING_KINDS)[number];
 
@@ -533,8 +538,9 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
           "relation_unmapped",
         ],
       },
-      payments: {},
-      ledger: { allowRejects: ["non_cleared_status"] }, // 2 synthetic Pending
+      // Ruled audit trail (2026-12-09): employer payer corrections never block, daily or final-freeze.
+      payments: { allowFindings: ["employer_payer_corrected"] },
+      ledger: { allowRejects: ["non_cleared_status"], allowFindings: ["employer_payer_corrected"] }, // 2 synthetic Pending
       "withholding-allocations": {},
       hours: {},
       "log-notes": {},
@@ -672,8 +678,9 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
           // removed from the allow-list rather than carrying a dead class.
         ],
       },
-      payments: { allowRejects: ["amount_missing", "account_unensured"] },
-      ledger: {},
+      // Ruled audit trail (2026-12-09): employer payer corrections never block, daily or final-freeze.
+      payments: { allowRejects: ["amount_missing", "account_unensured"], allowFindings: ["employer_payer_corrected"] },
+      ledger: { allowFindings: ["employer_payer_corrected"] },
       // No ruled reject allowances: the 14 identical-roster Event Center months
       // are resolved by explicit operator-ruled pairings in lib/withholding-allocations.ts
       // (2026-12-09), keeping allocation_consumption_ambiguous fail-closed for any

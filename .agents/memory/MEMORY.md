@@ -1,12 +1,11 @@
-- [Financial contact identity](financial-contact-worker-authority.md) — S1 contact NIDs intentionally represent workers financially; exact source-worker mapping proves identity, not destination cardinality.
+- [Financial contact identity](financial-contact-worker-authority.md) — S1 contact NIDs represent workers financially; exact source-worker mapping proves identity.
 - [Employer upload rejects](employer-upload-reject-policy.md) — operator superseded the fixed-ID cohort with reason-based missing-parent/employer allowances for ad hoc and fleet runs.
 - [Relationship date authority](relationship-date-authority.md) — missing start permits only a start fallback; active source-open relationships stay open; eligibility plugins own entitlement.
 - [Migration initial-load scale](migration-initial-load-scale.md) — batch bookkeeping too; incremental rehearsals can hide fresh-target costs, and progress rates alone do not locate the bottleneck.
 - Environment variables — [in-app overrides](env-overrides-framework.md) (env wins unless released; all registered vars overridable; one ENV_{NAME} row) and [registry](env-var-registry.md) (all reads through getEnvironmentVariable; even comments trigger the checker).
 - [Entity metadata eligibility](entity-metadata-eligibility.md) — record history is for directly maintained records; central policy rejects process families at writes, reads, registry, and cleanup.
 - [PUBLIC_URL single base-URL source](public-url-registry.md) — Replit domain vars are UNREGISTERED; all public-origin reads go through PUBLIC_URL (transform holds the fallback chain); external callbacks use getPublicBaseUrl.
-- [Employer compliance gating](employer-compliance-gating.md) — /employers/compliance is staff+ledger gated, never bulk.edit (bulk.edit is unsatisfiable: no staff.bulk perm, bulk component often off).
-- [Employer route registration order](employer-route-registration-order.md) — new literal /api/employers/<word> routes must live in routes.ts before its /:id, else captured as :id → 404.
+- Employer routes — [compliance gating](employer-compliance-gating.md) is staff+ledger, never bulk.edit; [literal routes](employer-route-registration-order.md) register before /:id.
 - [Wizard framework](wizard-framework.md) — bulk BAO launch belongs under Workers; integration lessons cover registration, read-only flags, launch/run sequencing and navigation.
 - [Wizard choice defaults](wizard-form-step-enum-schema.md) — use `oneOf` titles for readable choices and `constAsDefaults: skipOneOf` to avoid silently selecting the first required option.
 - Plugin configuration — [subsidiary ownership](plugin-config-subsidiary-ownership.md) self-heals component state; [legacy backfill](plugin-configs-backfill-boot-time.md) belongs at boot; [generic search](charge-config-generic-search-ordering.md) must restore legacy ordering and scope.
@@ -29,7 +28,7 @@
 - Plugin registration surfaces — [new kinds need the client allowlist](new-plugin-kind-client-allowlist.md); [by-id metadata gets stamped at registration](plugin-id-in-client-schema-metadata.md).
 - [Split authz/data config resolution is an IDOR](split-authz-data-idor.md) — auth-check config and data-read config must be the SAME resolved record; separate lookups + canonical fallback = confused-deputy.
 - [Payment-method token enforcement point](payment-method-token-enforcement.md) — create route stores methodToken verbatim; validate/reject sensitive data in plugin attachMethod (runs pre-persist), not in summary/details reads.
-- [Cache-invalidating events must emit after commit](cache-invalidation-emit-after-commit.md) — storage emits that invalidate an in-memory cache must use onAfterCommit, or a concurrent read rebuilds from pre-commit data and stays stale until the next write.
+- After-commit boundaries — [cache-invalidating emits](cache-invalidation-emit-after-commit.md) use onAfterCommit; [sibling history](after-commit-sibling-history-boundary.md) is written inside the save tx.
 - [Drift gate index predicate cast matching](drift-gate-index-predicate-casts.md) — drift gate doesn't strip `::text` casts; partial-index WHERE on varchar/text must be declared casted `(col)::text = 'v'::text` in schema or boot refuses.
 - Derived flags — [nullable scalar](denorm-column-to-table-null-semantics.md) means at most one, not a fake default; [current flag](derived-current-flag-row-lock.md) needs a parent-row lock.
 - Denorm — [backfill is enqueue-then-recompute](denorm-backfill-enqueue-semantics.md) (rebuild is async-eventual); [verify script import](denorm-verify-script-circular-import.md) (import plugin file directly, not the barrel).
@@ -78,7 +77,6 @@
 - Dialogs — [scroll lock vs portals](dialog-scroll-lock-portal-wheel.md) and [render-phase seeding](modal-render-phase-seeding.md) (useModalSeed); [inner menus](editor-menus-inside-dialogs.md).
 - [Plugin config public addressing](plugin-config-public-addressing.md) — config ids are per-database, so a public URL needs a manifest-declared alias; resolve id-then-alias, refuse ambiguity at call time in the ONE shared refusal.
 - [Notification receipt column](notification-receipt-column.md) — a comm-link column that gates resending must be voided in the entity's UPDATE (null-stripped value compare) and its write-back guarded by the sender's snapshot.
-- [After-commit sibling history boundary](after-commit-sibling-history-boundary.md) — write an entity's history row INSIDE the save's tx (a listener records the wrong save, or none yet); order by the captured save stamp; diff the unfiltered read.
 - [Platform history re-parenting](platform-history-reparenting.md) — main gets rewritten into content-identical commits with new parents; long-lived config branches re-conflict forever — rebuild them, don't merge.
 - [Divergent deployment branch reconciliation](task-merge-divergent-deploy-branch.md) — prove remote changes existed together in one main ancestor before a history-only merge; later edits can defeat reverse-patch checks.
 - [Credential redaction in logs](audit-log-credential-redaction.md) — bearer-like values leak via TWO paths (storage before/after payload AND the API responsePreview key allowlist); log identifiers + hasX booleans, prove with a canary scan.
@@ -114,7 +112,7 @@
 - [Counting served work](counting-served-work.md) — usage counters: flag at the handler boundary (never infer from status), count on `close` / log on `finish`, write outside the caller's tx.
 - [Cross-process boot serialization](cross-process-boot-serialization.md) — two services boot one image against one DB: bring-up is exclusive (session advisory lock), every other boot write must be atomic/23505-retry/xact-lock, every wait bounded.
 - [Comm send-once key](comm-send-once-key.md) — at-most-once sends: normalize the key at the storage insert (senders bypass the zod schema), the insert IS the claim, a duplicate is its own outcome, a spent key stays spent.
-- [Picker widgets inside repeatable rows](rjsf-array-item-widget-inference.md) — vendor widget inference skips array `items`; a picker in a rules list needs an explicit `uiSchema` or it renders as a text box.
+- Pickers — [inside array rows](rjsf-array-item-widget-inference.md) need explicit uiSchema; [context-filtered resend](context-filtered-picker-resend.md) seeds from the offered set.
 - [Alerting once from a repeating scan](repeating-scan-alert-once.md) — exactly-once is the send-once key (config+day+what+threshold), checked BEFORE the flood budget; events themselves repeat freely.
 - [Timezone model](timezone-model.md) — naive columns hold wall clock in the PROCESS zone (`now()` in the PG SESSION zone — set both); site zone = process.env.TZ; browser half redirects formatters (zoned Date subclass, calendar≠instant).
 - Cron behavior — [tick heartbeat](cron-tick-heartbeat.md) uses one shared wall-clock event and last-live-success dueness; [deployment policy](deployment-cron-policy.md) must come from the real environment, not copied DB overrides.
@@ -123,7 +121,6 @@
 - [Polymorphic child cleanup](polymorphic-child-cleanup.md) — FK-less children of a deleted record: after-commit per-entity event + daily sweep calling ONE routine; per-record deletes only (bulk logs nothing).
 - [Record-history admin surface](provenance-admin-surface.md) — boot assertion keeps the "tables we may name in SQL" registry honest; availability asked of the DB, never a `component:` field; a backfill's count and write need ONE predicate or it never terminates.
 - Provenance UI details — [read timestamps](retiring-a-read-timestamp-column.md), [updated_at](retiring-timestamp-columns.md), and [sort tiebreaks](retiring-a-sort-tiebreak-timestamp.md) require caller review and preserve no-date/no-person answers; [metadata maintenance](entity-metadata-maintenance.md) is storage-middleware driven.
-- [Context-filtered picker resend](context-filtered-picker-resend.md) — seed a scoped picker from the OFFERED set and omit the field when the control isn't rendered; resending a de-scoped id 400s unrelated edits.
 - [Task dependency ordering hole](task-dependency-ordering-hole.md) — dependsOn is refused once a task is ASSIGNED (Drafts→Drafts links are fine); create a chain in ONE batch with aliases, or a consumer ships dependency-less.
 - [Medium message fields](medium-message-field-declaration.md) — one declaration per medium; a surface supplies only the keys it authors; blank required field = recorded failure per recipient; email plain text is derived, never authored.
 - Data/config boundaries — [shared catalog](catalog-framework.md) entries derive on read from code catalog + DB registry; [application-managed data](application-managed-data-columns.md) stays out of core admin forms.
@@ -184,7 +181,6 @@
 - [Coverage span direction](coverage-span-direction.md) — maintained denorm spans supersede event-only feed reconstruction for both continuity and endings; Carelon staging is distinct from synthetic proof.
 - [S2 environment data flow](s2-environment-data-flow.md) — S1 sync/migration ECS task writes S2 PROD; bao-stg is only reset from prod, never synced.
 - [EDI family file order](edi-family-file-order.md) — readback orders families subscriber-first; dependents without a subscriber row are held back (QMSCO exempt), never sent alone.
-- [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
 - [Coverage heap safeguard](coverage-heap-safeguard.md) — refuse on post-collection heap vs 75% of real V8 ceiling; Generate drops first-pass evidence before final validation.
 - [S1 category routing](s1-category-routing.md) — separate S2 accounts per S1 category, imported COBRA/DP history counting, and native DP skipping S1-billed months.
 - Editor/layout — [ContentEditable selection](contenteditable-object-selection.md), [linked images](linked-image-contenteditable-move.md), [width probes](nav-measurement-scrollwidth.md), [flex auto margins](flex-toolbar-width-measurement.md), [dialog menus](editor-menus-inside-dialogs.md).
@@ -193,3 +189,5 @@
 - [BAO stale employment](bao-stale-employment-authority.md) — twelve full intervening work months, then historical day-one termination; authoritative history, not a display lookback.
 - [Upload verify-step privacy](upload-verify-privacy.md) — upload wizard data is employer-readable and client-patchable; identity decisions are server-owned.
 - [S1 withholding scope & matching](s1-withholding-scope-and-matching.md) — `smf:ehrs` `allocate` is Event Center only (Hospitality holds 2457512 employer contributions); never pair identical-roster months chronologically without month evidence.
+- [Coverage review approval](coverage-review-presentation-boundary.md) — collapsing historical conflicts approved; case links limited to names + record IDs; evidence stays.
+- [Employer payer corrections](employer-payer-corrections.md) — S1 moving a payment between employers auto-follows in T19/T18; worker/contact payer changes still need reviewed repair.

@@ -86,6 +86,8 @@ import { inventoryFinancialLinks, publicFinancialInventory } from "./lib/financi
 import { authorizeFinancialSyncLinks, isApprovedFinancialRebind } from "./lib/financial-sync-approval";
 import { readPaymentStatementFields } from "./lib/s1-payment-fields";
 import { preflightCategoryAccounts, targetAccountForCategory, isQualifyingCategoryMove } from "./lib/category-accounts";
+import { EMPLOYER_PAYER_CORRECTED, isEmployerPayerCorrection } from "./lib/employer-payer-correction";
+import { getClient, runInTransaction } from "../../server/storage/transaction-context";
 import {
   type SyncFinding,
   classifyRow,
@@ -212,6 +214,8 @@ async function main() {
   const byCategory: Record<string, number> = {};
   const unknownCategoryValues: Record<string, number> = {};
   const categoryAccountMoves: Record<string, number> = {};
+  const employerPayerMoves = { count: 0, cents: 0 };
+  let employerPayerEntriesMoved = 0;
   const perStatus: Record<string, number> = {};
   const eaCache = new Map<string, string>();
   let pages = 0;
@@ -400,12 +404,27 @@ async function main() {
       sameEntity: current.entityType === entity.entityType && current.entityId === entity.entityId,
       newAccountId: accountId, oldAccountId: current.accountId,
     });
-    if (current && identityDrift && !categoryMove && !isApprovedFinancialRebind(approvedLinks, current.id, current.ledgerEaId, entity, accountId)) {
+    // Employer payer correction (2026-12-09 ruling: S1 is the source of
+    // truth): S1 moved the payment between employers (incl. the PAYMENTS
+    // PENDING placeholder). Workers/contacts still need the reviewed path.
+    const employerPayerMove = !!current && identityDrift && !categoryMove && isEmployerPayerCorrection({
+      routing, s1AccountNid: accountNid, category: stmt.category,
+      oldEntity: current, newEntity: entity, oldAccountId: current.accountId, newAccountId: accountId,
+    });
+    if (current && identityDrift && !categoryMove && !employerPayerMove && !isApprovedFinancialRebind(approvedLinks, current.id, current.ledgerEaId, entity, accountId)) {
       if (!DRY_RUN) throw new Error("Historical financial identity drift: review repair-financial-links dry run before wet sync");
       rejects.add("historical_identity_repair_required", { nid }, nid);
       continue;
     }
-    if (categoryMove && route) categoryAccountMoves[route.bucket] = (categoryAccountMoves[route.bucket] ?? 0) + 1;
+    if (route && current && (categoryMove || employerPayerMove && current.accountId !== accountId)) {
+      categoryAccountMoves[route.bucket] = (categoryAccountMoves[route.bucket] ?? 0) + 1;
+    }
+    if (employerPayerMove && current) {
+      employerPayerMoves.count++;
+      employerPayerMoves.cents += Math.round(Number(amount) * 100);
+      findings.push({ kind: EMPLOYER_PAYER_CORRECTED, entity: ENTITY, s1Id: nid, s2Id: current.id,
+        detail: { fromEmployer: current.entityId, toEmployer: entity.entityId, amount } });
+    }
 
     if (disposition === "unchanged" && current && !identityDrift) {
       summary.unchanged++;
@@ -458,18 +477,39 @@ async function main() {
       if (targetId) {
         // S1 wins: rewrite every migration-owned field on the mapped row.
         // memo is deliberately NOT touched (S2-side annotations survive).
+        // An employer payer correction moves the payment AND any S2 entries
+        // it created on the old employer's EA (link-only, like the reviewed
+        // repair: no allocation replay, amounts/dates untouched) in ONE
+        // transaction. S1's own AR allocation rows (`ar-*`) belong to T18,
+        // which follows the same correction on its run.
+        const oldEaId = employerPayerMove && current ? current.ledgerEaId : null;
+        const write = async () => {
+          const updated = await s1Payments.updateForMigration(targetId!, {
+            status: mapped.status,
+            allocated,
+            amount,
+            paymentType: paymentTypeId!,
+            ledgerEaId: eaId!,
+            details,
+            ...expectedDates,
+          });
+          if (updated && oldEaId && oldEaId !== eaId) {
+            const created = rowsOf<{ id: string }>(await getClient().execute(sql`
+              SELECT id FROM ledger
+               WHERE reference_type = 'payment' AND reference_id = ${targetId!}
+                 AND ea_id = ${oldEaId} AND charge_plugin IS DISTINCT FROM 's1-import'
+            `));
+            for (const entry of created) {
+              if (!await storage.ledger.entries.update(entry.id, { eaId: eaId! })) {
+                throw new Error("Payment entry vanished during employer payer correction");
+              }
+              employerPayerEntriesMoved++;
+            }
+          }
+          return updated;
+        };
         const row = await withNotificationsSuppressed(() =>
-          withChargePluginsSuppressed(() =>
-            s1Payments.updateForMigration(targetId!, {
-              status: mapped.status,
-              allocated,
-              amount,
-              paymentType: paymentTypeId!,
-              ledgerEaId: eaId!,
-              details,
-              ...expectedDates,
-            }),
-          ),
+          withChargePluginsSuppressed(() => (oldEaId ? runInTransaction(write) : write())),
         );
         if (!row) {
           // Mapping (or provenance) points at a vanished row — operator
@@ -625,6 +665,8 @@ async function main() {
   detail.byCategory = byCategory;
   detail.unknownCategoryValues = unknownCategoryValues;
   detail.categoryAccountMoves = categoryAccountMoves;
+  detail.employerPayerMoves = { count: employerPayerMoves.count, total: (employerPayerMoves.cents / 100).toFixed(2),
+    ...(DRY_RUN ? {} : { paymentEntriesMoved: employerPayerEntriesMoved }) };
 
   // ---- per-account aggregate parity (loaded s1 payments vs staged) ----
   const loadedAgg = (

@@ -1598,6 +1598,21 @@ matches is NOT rewritten (`detail.skippedEqual`). `--dry-run` reports
 `statementMonthMoves` (worker / employer / other EAs) and
 `categoryAccountMoves` per category before anything is written.
 
+*Employer payer corrections* (ruling: Mitchell, 2026-12-09 — S1 is the
+source of truth). When S1 moves a migrated payment or AR row from one
+employer to another (typically off the PAYMENTS PENDING placeholder), T19 and
+T18 rebind it to the new employer's `ledger_ea` automatically, with no
+`repair-financial-links` approval. The account must be unchanged or the
+change must be a qualifying category move. T19 also moves, in the same
+transaction, any non-`s1-import` S2 entries the payment created on the old
+EA; T18 moves the `ar-*` rows. Amounts, statuses, dates and provenance stay
+the same. Each run reports `detail.employerPayerMoves` (`count`, `total`) and
+one `employer_payer_corrected` finding per row (`fromEmployer`, `toEmployer`,
+`amount`). That finding is a ruled audit trail: it is allowed per step in both
+profiles and never blocks, even in final-freeze. Manual runs must pass it in
+`--allow-findings`. A worker or contact on either side still rejects as
+`historical_identity_repair_required`.
+
 *Category accounts resolution* — by default (no env var required), preflight
 derives all four target S2 accounts directly from S2's enabled charge plugins:
 `cobra` (`resolveCobraAccountId`), `domestic_partnership` (`resolveDpAccountId`),
