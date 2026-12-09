@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { logger } from '../logger';
 import { SUPPRESS_NOTIFICATIONS_HEADER } from '../../shared/notification-headers';
 import { suppliedSessionUserAgent } from '../../shared/session-device';
+import type { Role } from '../../shared/schema';
 
 export interface RequestContext {
   /**
@@ -114,6 +115,15 @@ export interface RequestContext {
    * in-request role or role-permission mutations. Never shared across requests.
    */
   userPermissionsCache?: Map<string, Promise<Set<string>>>;
+  /**
+   * Per-request memoization cache for user role lookups, keyed by `userId`.
+   * Stores the in-flight `Promise<Role[]>` so concurrent `getUserRoles` and
+   * `userHasAnyRole` checks for the same user within one HTTP request coalesce
+   * into a single DB query. Automatically discarded when the request completes;
+   * invalidated on in-request role assignment/unassignment, role update, or
+   * role/user deletion. Never shared across requests.
+   */
+  userRolesCache?: Map<string, Promise<Role[]>>;
 }
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();
@@ -152,6 +162,32 @@ export function invalidateRequestUserPermissions(userId?: string): void {
 }
 
 /**
+ * Run `fn` in a nested request context with a fresh per-request user
+ * roles cache. Automatically discarded when `fn` completes.
+ */
+export function withRequestUserRoles<T>(fn: () => T): T {
+  const current = requestContext.getStore();
+  const next: RequestContext = { ...(current ?? {}), userRolesCache: new Map() };
+  return requestContext.run(next, fn);
+}
+
+/**
+ * Invalidate memoized user role lookups in the current request context.
+ * Pass `userId` to drop a single user's entry (role assignment/removal or user
+ * deletion on one user), or omit it to clear all entries (role updates,
+ * sequence updates, or role deletion that can affect any user).
+ */
+export function invalidateRequestUserRoles(userId?: string): void {
+  const cache = requestContext.getStore()?.userRolesCache;
+  if (!cache) return;
+  if (userId !== undefined) {
+    cache.delete(userId);
+  } else {
+    cache.clear();
+  }
+}
+
+/**
  * Session loading and auth-provider routes run before effective-user context
  * capture. Give those paths the same client-IP source without resolving an
  * actor early or mutating/creating an express-session payload.
@@ -163,6 +199,7 @@ export function captureRequestIpContext(req: Request, _res: Response, next: Next
     ipAddress: getClientIp(req),
     userAgent: suppliedSessionUserAgent(req.headers['user-agent']),
     userPermissionsCache: existing?.userPermissionsCache ?? new Map(),
+    userRolesCache: existing?.userRolesCache ?? new Map(),
   }, next);
 }
 
@@ -330,6 +367,7 @@ export async function captureRequestContext(req: Request, res: Response, next: N
     userAgent: suppliedSessionUserAgent(req.headers['user-agent']),
     deviceId: existing?.deviceId,
     userPermissionsCache: existing?.userPermissionsCache ?? new Map(),
+    userRolesCache: existing?.userRolesCache ?? new Map(),
   };
 
   // Client opt-in (e.g. bulk-update flows): suppress notifications that this

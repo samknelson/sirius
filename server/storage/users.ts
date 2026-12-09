@@ -1,6 +1,6 @@
 import { createNoopValidator } from './utils/validation';
 import { getClient, isInTransaction, runInTransaction } from './transaction-context';
-import { getRequestContext, invalidateRequestUserPermissions } from '../middleware/request-context';
+import { getRequestContext, invalidateRequestUserPermissions, invalidateRequestUserRoles } from '../middleware/request-context';
 import { users, roles, userRoles, rolePermissions, entityMetadata, pluginConfigsDashboard, pluginConfigsQuicksearch, type User, type InsertUser, type UpsertUser, type Role, type InsertRole, type UserRole, type RolePermission, type AssignRole, type AssignPermission } from "@shared/schema";
 import { initializePermissions, permissionRegistry, type PermissionDefinition } from "@shared/permissions";
 import { eq, and, sql, inArray, ilike, exists, count, arrayContains } from "drizzle-orm";
@@ -135,6 +135,47 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
     let pending = cache.get(userId);
     if (!pending) {
       pending = fetchUserPermissionKeys(userId);
+      cache.set(userId, pending);
+      pending.catch(() => {
+        if (cache.get(userId) === pending) {
+          cache.delete(userId);
+        }
+      });
+    }
+    return pending;
+  }
+
+  async function fetchUserRoles(userId: string): Promise<Role[]> {
+    const client = getClient();
+    return client
+      .select({
+        id: roles.id,
+        name: roles.name,
+        description: roles.description,
+        sequence: roles.sequence,
+      })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, userId))
+      .orderBy(roles.sequence, roles.name);
+  }
+
+  /**
+   * Resolve a user's roles, memoized per HTTP request when running inside a
+   * request context outside an open transaction. Inside a transaction we
+   * always query the transaction client directly so uncommitted writes are
+   * visible and rolled-back state can never leak into the request cache.
+   */
+  function getUserRolesCached(userId: string): Promise<Role[]> {
+    const cache = !isInTransaction()
+      ? getRequestContext()?.userRolesCache
+      : undefined;
+    if (!cache) {
+      return fetchUserRoles(userId);
+    }
+    let pending = cache.get(userId);
+    if (!pending) {
+      pending = fetchUserRoles(userId);
       cache.set(userId, pending);
       pending.catch(() => {
         if (cache.get(userId) === pending) {
@@ -288,6 +329,7 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
       const result = await client.delete(users).where(eq(users.id, id)).returning();
       if (result.length > 0) {
         invalidateRequestUserPermissions(id);
+        invalidateRequestUserRoles(id);
       }
       return result.length > 0;
     },
@@ -327,6 +369,7 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         const result = await client.delete(users).where(eq(users.id, id)).returning();
         if (result.length > 0) {
           invalidateRequestUserPermissions(id);
+          invalidateRequestUserRoles(id);
         }
         return result.length > 0;
       });
@@ -461,6 +504,11 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
 
     async userHasAnyRole(userId: string, roleIds: string[]): Promise<boolean> {
       if (roleIds.length === 0) return false;
+      if (!isInTransaction() && getRequestContext()?.userRolesCache) {
+        const assignedRoles = await getUserRolesCached(userId);
+        const targetIds = new Set(roleIds);
+        return assignedRoles.some(role => targetIds.has(role.id));
+      }
       const client = getClient();
       const [row] = await client
         .select({ roleId: userRoles.roleId })
@@ -543,6 +591,9 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .set(roleUpdate)
         .where(eq(roles.id, id))
         .returning();
+      if (role) {
+        invalidateRequestUserRoles();
+      }
       return role || undefined;
     },
 
@@ -575,6 +626,7 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
       const result = await client.delete(roles).where(eq(roles.id, id)).returning();
       if (result.length > 0) {
         invalidateRequestUserPermissions();
+        invalidateRequestUserRoles();
       }
       return result.length > 0;
     },
@@ -586,6 +638,9 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .set({ sequence })
         .where(eq(roles.id, id))
         .returning();
+      if (role) {
+        invalidateRequestUserRoles();
+      }
       return role || undefined;
     },
 
@@ -616,6 +671,7 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .values(assignment)
         .returning();
       invalidateRequestUserPermissions(assignment.userId);
+      invalidateRequestUserRoles(assignment.userId);
       return userRole;
     },
 
@@ -627,24 +683,14 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .returning();
       if (result.length > 0) {
         invalidateRequestUserPermissions(userId);
+        invalidateRequestUserRoles(userId);
       }
       return result.length > 0;
     },
 
     async getUserRoles(userId: string): Promise<Role[]> {
-      const client = getClient();
-      const result = await client
-        .select({
-          id: roles.id,
-          name: roles.name,
-          description: roles.description,
-          sequence: roles.sequence,
-        })
-        .from(userRoles)
-        .innerJoin(roles, eq(userRoles.roleId, roles.id))
-        .where(eq(userRoles.userId, userId))
-        .orderBy(roles.sequence, roles.name);
-      return result;
+      const result = await getUserRolesCached(userId);
+      return result.map(role => ({ ...role }));
     },
 
     async getUsersWithRole(roleId: string): Promise<User[]> {
