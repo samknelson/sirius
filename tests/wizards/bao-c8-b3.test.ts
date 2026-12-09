@@ -163,6 +163,58 @@ describe("C8: unmatched invalid SSN validation", () => {
     expect(resAlt.invalidRows).toBe(0);
     expect(resAlt.validRows).toBe(1);
   });
+
+  it("memoizes invalid-SSN candidate lookups within a validation pass by (padded SSN, normalized name, DOB)", async () => {
+    const findSpy = vi.mocked(storage.workers.findWorkerMatchCandidates);
+    const rosa = normalizeIdentity({ given: "Rosa", family: "Delgado", birthDate: "1988-02-09", ssn: null });
+    findSpy.mockImplementation(async (row) => {
+      if (row.ssn === "912701234") {
+        const incoming = normalizeIdentity({
+          given: row.given ?? null,
+          family: row.family ?? null,
+          birthDate: row.birthDate ?? null,
+          ssn: row.ssn ?? null,
+        });
+        return [{ workerId: "w-rosa", score: scoreWorkerMatch(incoming, rosa) }] as any;
+      }
+      return [];
+    });
+
+    const wizard = new BaoMonthlyHoursWizard();
+    const rows = [
+      // Same unmatched person repeated 3 times with formatting differences -> 1 lookup, 3 errors
+      validRow({ ssn: "000-00-0000", firstName: "Elena", lastName: "Vega", dateOfBirth: "1990-05-14" }),
+      validRow({ ssn: "000000000", firstName: " ELENA ", lastName: "vega", dateOfBirth: "5/14/90" }),
+      validRow({ ssn: "000-00-0000", firstName: "Elena", lastName: "Vega Jr.", dateOfBirth: "05/14/1990" }),
+      // Different DOB -> distinct lookup, 1 error
+      validRow({ ssn: "000-00-0000", firstName: "Elena", lastName: "Vega", dateOfBirth: "1991-05-14" }),
+      // Different name -> distinct lookup, 1 error
+      validRow({ ssn: "000-00-0000", firstName: "Marco", lastName: "Vega", dateOfBirth: "1990-05-14" }),
+      // Matched invalid SSN repeated twice -> 1 lookup, 0 errors
+      validRow({ ssn: "912-70-1234", firstName: "Rosa", lastName: "Delgado", dateOfBirth: "1988-02-09" }),
+      validRow({ ssn: "912701234", firstName: "ROSA", lastName: "DELGADO", dateOfBirth: "2/9/88" }),
+    ];
+    vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: rows, mode: "create" } as any);
+
+    const res = await wizard.validateFeedData("wiz-1");
+    expect(findSpy).toHaveBeenCalledTimes(4);
+    expect(res.invalidRows).toBe(5);
+    expect(res.validRows).toBe(2);
+    for (const idx of [0, 1, 2, 3, 4]) {
+      expect(res.errors).toContainEqual({
+        rowIndex: idx,
+        field: "ssn",
+        message: UNMATCHED_INVALID_SSN_MESSAGE,
+        value: "000-00-0000",
+      });
+    }
+    expect(res.errors.some((e) => e.rowIndex === 5 || e.rowIndex === 6)).toBe(false);
+
+    // A new validation pass does not reuse the previous pass's memo.
+    findSpy.mockClear();
+    await wizard.validateFeedData("wiz-1");
+    expect(findSpy).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe("Worker Identity Review: B3 detail and deferred alias confirm", () => {

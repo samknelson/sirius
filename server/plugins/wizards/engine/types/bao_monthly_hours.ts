@@ -18,7 +18,7 @@ import type { ManagedProcessRun } from '../../process-run';
 import { currentVerifyMode, planRow, readScan, type VerifyMode } from './bao-verify-workers';
 import { applyVerifySideEffects } from './bao-verify-effects';
 import { WORKER_MATCH_CONFIG } from '../../../../services/worker-match/config';
-import { normalizeSsn } from '../../../../services/worker-match/normalize';
+import { normalizeName, normalizeSsn } from '../../../../services/worker-match/normalize';
 import { getWorkerMatchSettings } from '../../../../services/worker-match/settings';
 import { validateSSN } from '@shared/utils/ssn';
 import { getTodayYmd } from '@shared/utils/date';
@@ -69,6 +69,7 @@ const validationSettings = new AsyncLocalStorage<{
   allowInvalidTaxId?: boolean;
   dobWarnings: SsnWarning[];
   todayYmd: string;
+  invalidSsnMatchMemo: Map<string, Promise<boolean>>;
 }>();
 
 /** Day-of-month used for the (earlier) Active row when an FMLA month is split. */
@@ -187,7 +188,10 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
   isMonthly = true;
 
   async validateFeedData(wizardId: string, batchSize = 100, onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void, runId?: string): Promise<ValidationResults> {
-    return validationSettings.run({ dobWarnings: [], todayYmd: getTodayYmd() }, () => super.validateFeedData(wizardId, batchSize, onProgress, runId));
+    return validationSettings.run(
+      { dobWarnings: [], todayYmd: getTodayYmd(), invalidSsnMatchMemo: new Map() },
+      () => super.validateFeedData(wizardId, batchSize, onProgress, runId),
+    );
   }
 
   protected finalizeValidationResults(results: ValidationResults): void {
@@ -453,16 +457,34 @@ export class BaoMonthlyHoursWizard extends GbhetLegalWorkersWizard {
           const parsedDob = row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
             ? this.normalizeUploadedDate(row.dateOfBirth)
             : null;
-          const candidates = await storage.workers.findWorkerMatchCandidates(
-            { given: firstName, family: lastName, ssn: padded, birthDate: parsedDob },
-            { scope: 'all', today: settings?.todayYmd },
-          );
-          const matchesExisting = candidates.some((c) =>
-            c.score.ssnSource === 'incorrectly_reported'
-            || c.score.ssnSource === 'previous'
-            || c.score.ssnSource === 'alt_tax_id'
-            || (c.score.level === 'strong' && c.score.ssnSource === 'actual'),
-          );
+          const checkMatch = async (): Promise<boolean> => {
+            const candidates = await storage.workers.findWorkerMatchCandidates(
+              { given: firstName, family: lastName, ssn: padded, birthDate: parsedDob },
+              { scope: 'all', today: settings?.todayYmd },
+            );
+            return candidates.some((c) =>
+              c.score.ssnSource === 'incorrectly_reported'
+              || c.score.ssnSource === 'previous'
+              || c.score.ssnSource === 'alt_tax_id'
+              || (c.score.level === 'strong' && c.score.ssnSource === 'actual'),
+            );
+          };
+          let matchesExisting: boolean;
+          if (settings) {
+            const normalized = normalizeName({ given: firstName, family: lastName });
+            const memoKey = JSON.stringify([padded, normalized.given, normalized.family, parsedDob]);
+            let pending = settings.invalidSsnMatchMemo.get(memoKey);
+            if (!pending) {
+              pending = checkMatch().catch((err) => {
+                settings.invalidSsnMatchMemo.delete(memoKey);
+                throw err;
+              });
+              settings.invalidSsnMatchMemo.set(memoKey, pending);
+            }
+            matchesExisting = await pending;
+          } else {
+            matchesExisting = await checkMatch();
+          }
           if (!matchesExisting) {
             errors.push({
               rowIndex,
