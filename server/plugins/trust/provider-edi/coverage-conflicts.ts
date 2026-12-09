@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type {
-  EdiCoverageEntry, EdiCoverageEntryReason, EdiCoverageExclusionReason, EdiCoverageRule,
   EdiStaleMaintenanceSummary,
+  EdiCoverageEntry, EdiCoverageEntryReason, EdiCoverageExclusionReason,
+  EdiCoverageInvalidatedChoice, EdiCoverageRule, EdiCoverageSourceChoice,
 } from "@shared/edi-coverage-choices";
 import { isEdiCobra, type SegmentCoverage } from "./coverage-segments";
 import { monthEnd, monthIndex, monthStart } from "./termination-policy";
@@ -30,6 +31,63 @@ export function competingSources(rows: readonly SegmentCoverage[]): boolean {
   return new Set(rows.map(classOf)).size > 1;
 }
 
+/** Run-scoped administrator choice input evaluated against competing candidates. */
+export interface CoverageSourceChoiceInput {
+  key: string;
+  candidateDigest: string;
+  chosenRecordId: string;
+  chosenBy: string;
+  chosenAt: string;
+  note: string | null;
+  /** Optional display metadata carried from the saved choice for stale-choice reporting. */
+  workerId?: string;
+  personLabel?: string;
+  benefitId?: string;
+  benefitLabel?: string;
+  month?: string;
+}
+
+/** Canonical digest of the exact competing candidate records for one person-benefit-month. */
+export function candidateEvidenceDigest(rows: readonly EvidenceRow[]): string {
+  const first = rows[0];
+  const month = first ? monthStart(monthIndex(first.year, first.month)).slice(0, 7) : "";
+  return evidenceHash({
+    workerId: first?.workerId ?? "",
+    benefitId: first?.benefitId ?? "",
+    month,
+    records: [...rows].sort((a, b) => a.id.localeCompare(b.id)).map(r => ({
+      id: r.id,
+      employerId: r.employerId,
+      employerSiriusId: r.employerSiriusId ?? null,
+      sourceRelationId: r.sourceRelationId ?? null,
+    })),
+  });
+}
+
+export interface AppliedChoiceGroup {
+  choice: CoverageSourceChoiceInput;
+  reason: EdiCoverageExclusionReason;
+  rows: EvidenceRow[];
+}
+
+export interface InvalidatedChoiceRecord {
+  choice: CoverageSourceChoiceInput;
+  reason: string;
+}
+
+export function matchValidChoice(
+  group: readonly EvidenceRow[],
+  choices: ReadonlyMap<string, CoverageSourceChoiceInput> | undefined,
+): { choice: CoverageSourceChoiceInput; chosen: EvidenceRow } | { stale: CoverageSourceChoiceInput } | null {
+  if (!choices?.size || !group.length) return null;
+  const choice = choices.get(coverageKey(group[0]));
+  if (!choice) return null;
+  if (candidateEvidenceDigest(group) !== choice.candidateDigest) return { stale: choice };
+  const chosen = group.find(r => r.id === choice.chosenRecordId);
+  if (!chosen) return { stale: choice };
+  return { choice, chosen };
+}
+
 /** Family identity only. Eligibility plugins, not relationship dates, grant coverage. */
 export function relationCoversMonth(relation: EvidenceRelation | undefined, row: SegmentCoverage): relation is EvidenceRelation {
   return !!relation && relation.worker2 === row.workerId && relation.worker1 !== row.workerId;
@@ -51,13 +109,24 @@ export interface RefusedGroup {
 }
 
 /**
- * The months a file uses directly: every candidate of a conflicting month goes,
- * then every dependent whose subscriber's month went with it. One level is
- * enough — a subscriber's own record is never relation-sourced.
+ * The months a file uses directly: every candidate of an unresolved conflicting
+ * month goes, then every dependent whose subscriber's month went with it (or
+ * whose subscriber was resolved to a dependent record instead of own coverage).
+ * A valid run-scoped choice keeps only the chosen record, excludes competing
+ * candidates, and restores dependents when the subscriber's own coverage is chosen.
  */
 export function applyConflictRule(
-  rows: readonly EvidenceRow[], relations: ReadonlyMap<string, EvidenceRelation>,
-): { excludedIds: Set<string>; groups: ExcludedGroup[]; refused: RefusedGroup[] } {
+  rows: readonly EvidenceRow[],
+  relations: ReadonlyMap<string, EvidenceRelation>,
+  choices?: ReadonlyMap<string, CoverageSourceChoiceInput>,
+): {
+  excludedIds: Set<string>;
+  groups: ExcludedGroup[];
+  refused: RefusedGroup[];
+  appliedChoices: AppliedChoiceGroup[];
+  resolvedAnchorIds: Set<string>;
+  invalidatedChoices: InvalidatedChoiceRecord[];
+} {
   const months = new Map<string, EvidenceRow[]>();
   for (const row of rows) {
     const key = coverageKey(row);
@@ -67,27 +136,58 @@ export function applyConflictRule(
   const excludedIds = new Set<string>();
   const groups: ExcludedGroup[] = [];
   const refused: RefusedGroup[] = [];
+  const appliedChoices: AppliedChoiceGroup[] = [];
+  const resolvedAnchorIds = new Set<string>();
+  const invalidatedChoices: InvalidatedChoiceRecord[] = [];
   const sorted = (group: EvidenceRow[]) => [...group].sort((a, b) => a.id.localeCompare(b.id));
   const exclude = (reason: EdiCoverageExclusionReason, group: EvidenceRow[]) => {
     for (const row of group) excludedIds.add(row.id);
     groups.push({ reason, rows: sorted(group) });
   };
   const conflicted = new Set<string>();
+  const resolved = new Map<string, EvidenceRow>();
   for (const [key, group] of months) if (competingSources(group)) {
-    conflicted.add(key);
-    exclude("conflicting-coverage", group);
+    const matched = matchValidChoice(group, choices);
+    if (matched && "chosen" in matched) {
+      resolved.set(key, matched.chosen);
+      resolvedAnchorIds.add(matched.chosen.id);
+      for (const row of group) if (row.id !== matched.chosen.id) excludedIds.add(row.id);
+      appliedChoices.push({ choice: matched.choice, reason: "conflicting-coverage", rows: sorted(group) });
+    } else {
+      if (matched && "stale" in matched) {
+        invalidatedChoices.push({
+          choice: matched.stale,
+          reason: "Underlying coverage records changed since this choice was saved.",
+        });
+      }
+      conflicted.add(key);
+      exclude("conflicting-coverage", group);
+    }
   }
   for (const [key, group] of months) {
-    const row = group[0];
-    if (conflicted.has(key) || !row.sourceRelationId) continue;
+    if (conflicted.has(key)) continue;
+    const activeGroup = resolved.has(key) ? [resolved.get(key)!] : group;
+    const row = activeGroup[0];
+    if (!row.sourceRelationId) continue;
     const relation = relations.get(row.sourceRelationId);
-    if (!relationCoversMonth(relation, row)) { refused.push({ reason: "subscriber-missing", rows: sorted(group) }); continue; }
+    if (!relationCoversMonth(relation, row)) { refused.push({ reason: "subscriber-missing", rows: sorted(activeGroup) }); continue; }
     const parent = coverageKey({ ...row, workerId: relation.worker1 });
-    if (conflicted.has(parent)) exclude("subscriber-excluded", group);
-    else if (!(months.get(parent) ?? []).some(r => !r.sourceRelationId))
-      refused.push({ reason: "subscriber-missing", rows: sorted(group) });
+    if (conflicted.has(parent)) {
+      exclude("subscriber-excluded", activeGroup);
+    } else if (resolved.has(parent)) {
+      const parentChosen = resolved.get(parent)!;
+      if (!parentChosen.sourceRelationId) {
+        // Subscriber's own coverage was chosen: unblock this dependent's maintained span.
+        for (const depRow of activeGroup) resolvedAnchorIds.add(depRow.id);
+      } else {
+        // Subscriber was resolved to a dependent record instead of own coverage: dependent stays excluded.
+        exclude("subscriber-excluded", activeGroup);
+      }
+    } else if (!(months.get(parent) ?? []).some(r => !r.sourceRelationId)) {
+      refused.push({ reason: "subscriber-missing", rows: sorted(activeGroup) });
+    }
   }
-  return { excludedIds, groups, refused };
+  return { excludedIds, groups, refused, appliedChoices, resolvedAnchorIds, invalidatedChoices };
 }
 
 const describeRow = (r: EvidenceRow) =>
@@ -188,10 +288,22 @@ export async function evidenceHashRecords(records: Record<string, Iterable<unkno
   return hash.digest("hex");
 }
 
-/** What a generated run was told to leave out. Order-independent. */
-export function exclusionDigest(rule: EdiCoverageRule, entries: readonly EdiCoverageEntry[]): string {
-  return evidenceHash({ rule, entries: entries
-    .map(e => `${e.reason}|${e.workerId}|${e.benefitId}|${e.month}|${e.records.map(r => r.id).sort().join(",")}`).sort() });
+/** What a generated run was told to leave out (and any run-scoped choices applied). Order-independent. */
+export function exclusionDigest(
+  rule: EdiCoverageRule,
+  entries: readonly EdiCoverageEntry[],
+  chosenSources: readonly Pick<EdiCoverageSourceChoice, "key" | "candidateDigest" | "chosenRecordId">[] = [],
+): string {
+  const payload: Record<string, unknown> = {
+    rule,
+    entries: entries
+      .map(e => `${e.reason}|${e.workerId}|${e.benefitId}|${e.month}|${e.records.map(r => r.id).sort().join(",")}`).sort(),
+  };
+  if (chosenSources.length) {
+    payload.choices = chosenSources
+      .map(c => `${c.key}|${c.candidateDigest}|${c.chosenRecordId}`).sort();
+  }
+  return evidenceHash(payload);
 }
 
 /**
@@ -202,12 +314,16 @@ export interface CoverageEvidence {
   rule: EdiCoverageRule;
   /** Coverage records the run must not read, in any month it uses. */
   excludedIds: ReadonlySet<string>;
+  /** Anchor IDs explicitly resolved by run-scoped choices (and their unblocked dependents). */
+  resolvedAnchorIds: ReadonlySet<string>;
   /** Segment starts by anchor coverage record id. */
   starts: Map<string, SegmentStart>;
   /** Null when the run reports no terminations. */
   terminationCandidates: import("./termination-population").TerminationCandidate[] | null;
   exclusions: EdiCoverageEntry[];
   warnings: EdiCoverageEntry[];
+  chosenSources: EdiCoverageSourceChoice[];
+  invalidatedChoices: EdiCoverageInvalidatedChoice[];
   exclusionDigest: string;
   fingerprint: string;
   /** People with coverage in the months this run reads. */

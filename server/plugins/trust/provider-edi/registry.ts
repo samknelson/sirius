@@ -30,6 +30,11 @@ export interface TrustProviderEdiContext {
    * Absent for callers outside the wizard, which then refuse conflicts.
    */
   coverageEvidence?: import("./coverage-conflicts").CoverageEvidence;
+  /**
+   * Run-scoped administrator source choices for conflicting person-months,
+   * valid only under the temporary exclusion rule.
+   */
+  coverageChoices?: readonly import("./coverage-conflicts").CoverageSourceChoiceInput[];
   /** Base plugin_configs row id of the selected EDI configuration. */
   configId: string;
   /** The config's `data` blob (per-type variables, e.g. region code). */

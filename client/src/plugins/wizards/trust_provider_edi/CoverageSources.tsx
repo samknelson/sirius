@@ -15,7 +15,7 @@ import {
   type EdiCoverageReview,
 } from "@shared/edi-coverage-choices";
 import { useCoverageReview } from "./use-coverage-review";
-import { CoverageEntryList, ExclusionDownload, RULE_TEXT, StaleMaintenanceNotice, formatWhen } from "./CoverageEntries";
+import { ChosenSourcesList, CoverageEntryList, ExclusionDownload, RULE_TEXT, StaleMaintenanceNotice, formatWhen } from "./CoverageEntries";
 import { CoverageEntityLink, coverageRecordHref, workerHref } from "./CoverageEntityLink";
 
 /** Same narrow policy as case entries: person names and coverage record IDs only. */
@@ -103,7 +103,8 @@ function Acknowledgement({ review, locked, pending, onAcknowledge }: {
     </p>
     <p className="text-sm text-muted-foreground">
       Review every entry under Excluded from this file. To keep a person in the file, correct their coverage records
-      and check again. This check and this file never change coverage records.
+      and check again, or choose a competing source for this run only under Excluded from this file. This check,
+      run-only choices, and this file never change underlying coverage records.
     </p>
     <div className="flex items-start gap-3">
       <Checkbox id={id} checked={checked} disabled={locked || pending}
@@ -120,28 +121,37 @@ function Acknowledgement({ review, locked, pending, onAcknowledge }: {
 }
 
 export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
-  const { review, acknowledge, refresh, running, generating, statusUnavailable, statusLoading, progress, start, ready } = useCoverageReview(wizardId);
-  const locked = running || start.isPending || !ready || data?.progress?.run?.status === "in_progress" || statusUnavailable || review.isFetching || review.isError;
+  const {
+    review, acknowledge, choose, clearChoice, refresh, running, generating,
+    statusUnavailable, statusLoading, progress, start, ready,
+  } = useCoverageReview(wizardId);
+  const choicePending = choose.isPending || clearChoice.isPending;
+  const locked = running || start.isPending || choicePending || !ready || data?.progress?.run?.status === "in_progress" || statusUnavailable || review.isFetching || review.isError;
   const current = ready && review.data?.applicable ? review.data : null;
   const reasons = Object.entries(current?.byReason ?? {}) as [EdiCoverageEntryReason, number][];
   const historicalEntries = current?.warnings.filter(entry => entry.reason === "in-run-conflict") ?? [];
   const warnings = current?.warnings.filter(entry => entry.reason !== "in-run-conflict") ?? [];
+  const chosenSources = current?.chosenSources ?? [];
+  const chosenCount = current?.chosenCount ?? chosenSources.length;
+  const invalidatedChoices = current?.invalidatedChoices ?? [];
   // Full saved reason counts, not the shortened screen list, own the totals.
   const historicalCount = current?.byReason?.["in-run-conflict"] ?? historicalEntries.length;
   const warningCount = Math.max(0, (current?.warningCount ?? 0) - historicalCount);
   const prominentReasons = reasons.filter(([reason]) => reason !== "in-run-conflict");
+  const canChoose = current?.rule === "exclude-conflicting";
   return <div className="space-y-5">
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Coverage sources</CardTitle>
-          <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={(!statusUnavailable && running) || start.isPending || acknowledge.isPending}>
+          <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={(!statusUnavailable && running) || start.isPending || acknowledge.isPending || choicePending}>
             <RefreshCw className="mr-2 h-4 w-4" />{statusUnavailable ? "Refresh status" : "Check coverage again"}
           </Button>
         </div>
         <CardDescription>
-          See which coverage records this file leaves out, and why, before generating. Nothing is chosen by hand,
-          and coverage records are never changed here.
+          See which coverage records this file leaves out, and why, before generating. Under the temporary exclusion
+          rule, administrators can choose a competing source for this run only as a fallback; underlying coverage
+          records are never changed here.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -177,15 +187,31 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
           {getApiErrorMessage(review.error, "Could not load coverage sources.")} Use Check coverage again to retry.
         </AlertDescription></Alert>}
         {acknowledge.isError && <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(acknowledge.error, "Could not save the acknowledgement.")} Review the refreshed list before trying again.</AlertDescription></Alert>}
+        {choose.isError && <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(choose.error, "Could not save the coverage source choice.")} Review the refreshed list before trying again.</AlertDescription></Alert>}
+        {clearChoice.isError && <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(clearChoice.error, "Could not clear the coverage source choice.")} Review the refreshed list before trying again.</AlertDescription></Alert>}
         {review.data && ready && !review.data.applicable &&
           <p className="rounded-md bg-muted/50 p-4 text-sm">Not applicable. This hours-only configuration does not read coverage sources.</p>}
         {current && <div className="space-y-3">
           <p className="rounded-md bg-muted/50 p-3 text-sm" data-testid="text-coverage-rule">{current.rule ? RULE_TEXT[current.rule] : ""}</p>
           <StaleMaintenanceNotice staleMaintenance={current.staleMaintenance} phase="check" />
+          {invalidatedChoices.length > 0 && <Alert variant="destructive" data-testid="alert-invalidated-choices">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              <p className="font-medium">
+                {invalidatedChoices.length} saved coverage source choice{invalidatedChoices.length === 1 ? " was" : "s were"} cleared because underlying coverage changed.
+              </p>
+              <ul className="mt-1 list-disc pl-5 text-sm">
+                {invalidatedChoices.map(inv => <li key={inv.key}>
+                  {inv.personLabel} · {inv.benefitLabel} · {inv.month} (record <span className="font-mono">{inv.chosenRecordId}</span>): {inv.reason}
+                </li>)}
+              </ul>
+            </AlertDescription>
+          </Alert>}
           <p role="status" className="text-sm" data-testid="text-coverage-summary">
             {current.exclusionCount
               ? `${current.exclusionCount} coverage record group${current.exclusionCount === 1 ? " is" : "s are"} left out of this file.`
               : "No coverage is left out of this file. You can continue to Generate."}
+            {chosenCount > 0 && ` ${chosenCount} conflict${chosenCount === 1 ? " is" : "s are"} resolved by administrator choice for this run.`}
             {!!warningCount && ` ${warningCount} warning${warningCount === 1 ? "" : "s"} to review (not excluded).`}
             {current.population != null && ` Checked ${current.population} ${current.population === 1 ? "person" : "people"}`}
             {current.checkedAt && <> on <time dateTime={current.checkedAt}>{formatWhen(current.checkedAt)}</time>.</>}
@@ -193,16 +219,42 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
           {!!prominentReasons.length && <ul className="flex flex-wrap gap-2">
             {prominentReasons.map(([reason, count]) => <li key={reason}><Badge variant="outline">{EDI_COVERAGE_REASONS[reason].label}: {count}</Badge></li>)}
           </ul>}
-          {(!!current.exclusionCount || !!current.warningCount) && <ExclusionDownload wizardId={wizardId} stepId="coverage" />}
+          {(!!current.exclusionCount || !!current.warningCount || chosenCount > 0) &&
+            <ExclusionDownload
+              wizardId={wizardId}
+              stepId="coverage"
+              label={chosenCount > 0 ? "Download coverage report (CSV)" : "Download exclusion list"}
+            />}
           {!!current.exclusionCount && <Acknowledgement key={current.exclusionDigest} review={current}
             locked={locked} pending={acknowledge.isPending} onAcknowledge={() => acknowledge.mutate()} />}
         </div>}
       </CardContent>
     </Card>
+    {current && chosenCount > 0 && <Card>
+      <CardContent className="pt-6">
+        <ChosenSourcesList
+          choices={chosenSources}
+          total={chosenCount}
+          editable={canChoose}
+          disabled={locked}
+          entityLinks
+          onChangeChoice={payload => choose.mutate(payload)}
+          onClearChoice={key => clearChoice.mutate(key)}
+        />
+      </CardContent>
+    </Card>}
     {current && (!!current.exclusionCount || !!warningCount) && <Card>
       <CardContent className="space-y-8 pt-6">
-        <CoverageEntryList title="Excluded from this file" entries={current.exclusions} total={current.exclusionCount ?? 0}
-          empty="Nothing is excluded." entityLinks />
+        <CoverageEntryList
+          title="Excluded from this file"
+          entries={current.exclusions}
+          total={current.exclusionCount ?? 0}
+          empty="Nothing is excluded."
+          entityLinks
+          canChoose={canChoose}
+          choiceDisabled={locked}
+          onChoose={payload => choose.mutate(payload)}
+        />
         {!!warningCount && <CoverageEntryList title="Warnings (not excluded)" entries={warnings} total={warningCount}
           empty="No warnings." entityLinks />}
       </CardContent>
@@ -226,6 +278,7 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
       <CardHeader><CardTitle className="text-base">Generated file</CardTitle>
         <CardDescription>
           The file generated from this run left out {current.generated.exclusionCount} coverage record group(s)
+          {(current.generated.chosenCount ?? 0) > 0 && ` and applied ${current.generated.chosenCount} administrator-chosen source(s)`}
           {current.generated.exclusionDigest === current.exclusionDigest
             ? ", the same list shown above." : ". The list above has changed since; regenerate before sending."}{" "}
           {RULE_TEXT[current.generated.rule]}

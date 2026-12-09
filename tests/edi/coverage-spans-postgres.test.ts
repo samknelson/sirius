@@ -94,9 +94,11 @@ describe("maintained coverage on isolated PostgreSQL", () => {
         status varchar NOT NULL, computed_at timestamp, stale_at timestamp, message varchar,
         generation integer NOT NULL DEFAULT 1, claim_token varchar, claim_at timestamp,
         UNIQUE(entity_id, config_id));
+      CREATE TABLE employers (id varchar PRIMARY KEY, sirius_id varchar);
+      INSERT INTO employers VALUES ('employer', 'ordinary'), ('cobra-emp', 'COBRA');
       CREATE TABLE trust_wmb(id varchar PRIMARY KEY, worker_id varchar, benefit_id varchar,
-        year int, month int, source_relation_id varchar);
-      INSERT INTO trust_wmb VALUES ('w-3','worker','benefit',2026,3,NULL);
+        year int, month int, source_relation_id varchar, employer_id varchar DEFAULT 'employer');
+      INSERT INTO trust_wmb VALUES ('w-3','worker','benefit',2026,3,NULL,'employer');
     `);
     await migration.up();
     await migration.up(); // Idempotent upgrade; no optional benefit tables needed.
@@ -130,6 +132,30 @@ describe("maintained coverage on isolated PostgreSQL", () => {
       staleMaintenance: { coverageSpans: 0, terminationEvents: 0, total: 0 },
     });
     expect(await maintainedStarts(state.db, ["w-3"])).toMatchObject([{ coverageStartYmd: "2026-01-01" }]);
+    // Conflicting COBRA vs non-COBRA spans: usable=false is refused unless explicitly allowed,
+    // and matching joins on both sourceRelationId and COBRA classification.
+    const conflictFacts = deriveCoverageSpans("worker", [
+      { id: "w-1", workerId: "worker", benefitId: "benefit", year: 2026, month: 1, employerId: "employer", employerSiriusId: "ordinary", sourceRelationId: null },
+      { id: "w-2", workerId: "worker", benefitId: "benefit", year: 2026, month: 2, employerId: "employer", employerSiriusId: "ordinary", sourceRelationId: null },
+      { id: "w-3", workerId: "worker", benefitId: "benefit", year: 2026, month: 3, employerId: "employer", employerSiriusId: "ordinary", sourceRelationId: null },
+      { id: "w-3-cobra", workerId: "worker", benefitId: "benefit", year: 2026, month: 3, employerId: "cobra-emp", employerSiriusId: "COBRA", sourceRelationId: null },
+    ], [], []);
+    await pool.query("INSERT INTO trust_wmb VALUES ('w-3-cobra','worker','benefit',2026,3,NULL,'cobra-emp')");
+    await status.insertStaleBatch([seed]);
+    const conflictClaim = (await status.claimStaleForEntity(seed, "conflict"))!;
+    expect(await applyComputed(plugin, "config", "worker", conflictFacts, conflictClaim.generation, conflictClaim.claimToken)).toBe(true);
+    expect(await maintainedStarts(state.db, ["w-3", "w-3-cobra"])).toEqual([]);
+    expect(await maintainedStarts(state.db, ["w-3", "w-3-cobra"], new Set(["w-3"]))).toMatchObject([
+      { id: "w-3", isCobra: false, coverageStartYmd: "2026-01-01" },
+    ]);
+    expect(await maintainedStarts(state.db, ["w-3", "w-3-cobra"], new Set(["w-3-cobra"]))).toMatchObject([
+      { id: "w-3-cobra", isCobra: true, coverageStartYmd: "2026-03-01" },
+    ]);
+    // Restore clean non-conflicting fixture for subsequent tests.
+    await pool.query("DELETE FROM trust_wmb WHERE id = 'w-3-cobra'");
+    await status.insertStaleBatch([seed]);
+    const restoreClaim = (await status.claimStaleForEntity(seed, "restore"))!;
+    expect(await applyComputed(plugin, "config", "worker", facts, restoreClaim.generation, restoreClaim.claimToken)).toBe(true);
   });
   it("rejects an intervening invalidation and competing claims without erasing fresh work", async () => {
     await status.insertStaleBatch([seed]);
@@ -191,9 +217,6 @@ describe("maintained coverage on isolated PostgreSQL", () => {
   });
   it("reads bounded source facts and transactionally invalidates receiving families", async () => {
     await pool.query(`
-      ALTER TABLE trust_wmb ADD COLUMN employer_id varchar DEFAULT 'employer';
-      CREATE TABLE employers(id varchar PRIMARY KEY, sirius_id varchar);
-      INSERT INTO employers VALUES ('employer','ordinary');
       CREATE TABLE worker_relations(id varchar PRIMARY KEY, worker_1 varchar, worker_2 varchar);
       INSERT INTO worker_relations VALUES ('family','worker','dependent');
       CREATE TABLE trust_wmb_events(id varchar PRIMARY KEY,worker_id varchar,benefit_id varchar,

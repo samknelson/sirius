@@ -187,13 +187,14 @@ export async function readSourceSegmentConflicts(
 export async function resolveSegmentStarts(
   ctx: TrustProviderEdiContext, anchorIds: readonly string[],
   onBatch?: (done: number, total: number, milliseconds: number, batch: readonly SegmentStart[]) => Promise<void> | void,
+  allowUnusableIds?: ReadonlySet<string>,
 ): Promise<Map<string, SegmentStart>> {
   const unique = [...new Set(anchorIds)];
   const starts = new Map<string, SegmentStart>();
   for (let offset = 0; offset < unique.length; offset += COVERAGE_LIMITS.page) {
     const started = performance.now();
     const batch = unique.slice(offset, offset + COVERAGE_LIMITS.page);
-    const read = await ctx.storage.readOnly.query(db => readSegmentStarts(db, batch),
+    const read = await ctx.storage.readOnly.query(db => readSegmentStarts(db, batch, allowUnusableIds),
       { statementTimeoutMs: COVERAGE_LIMITS.queryMs });
     for (const start of read) starts.set(start.id, start);
     await onBatch?.(Math.min(unique.length, offset + batch.length), unique.length, Math.round(performance.now() - started), read);
