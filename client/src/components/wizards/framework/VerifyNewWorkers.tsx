@@ -1,6 +1,8 @@
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Card,
   CardContent,
@@ -128,6 +130,8 @@ function workerLabel(w: WorkerView, staff: boolean): string {
  * what each action does and which actions each viewer has.
  */
 export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
+  const { hasPermission } = useAuth();
+  const isAdmin = hasPermission("admin");
   const dataKey = ["/api/wizards", wizardId, "dispatch", step.id, "data"];
   const { data: stepData, isLoading } = useQuery<VerifyData>({ queryKey: dataKey });
 
@@ -318,9 +322,21 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge variant="secondary" data-testid="badge-checked-count">{scan.checkedRows} rows checked</Badge>
-                <Badge variant="outline" data-testid="badge-mode">
-                  {mode ? MODE_LABEL[mode] : "Upload mode not set: matches are warnings only"}
-                </Badge>
+                {isAdmin ? (
+                  <Link
+                    href="/config/duplicate-worker-uploads"
+                    data-testid="link-duplicate-worker-uploads-settings"
+                    className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
+                  >
+                    <Badge variant="outline" className="cursor-pointer hover:bg-accent underline underline-offset-2" data-testid="badge-mode">
+                      {mode ? MODE_LABEL[mode] : "Upload mode not set: matches are warnings only"}
+                    </Badge>
+                  </Link>
+                ) : (
+                  <Badge variant="outline" data-testid="badge-mode">
+                    {mode ? MODE_LABEL[mode] : "Upload mode not set: matches are warnings only"}
+                  </Badge>
+                )}
               </div>
               <Button variant="outline" size="sm" onClick={startScan} disabled={runActive} data-testid="button-rescan">
                 <Play className="mr-2 h-4 w-4" /> Check again

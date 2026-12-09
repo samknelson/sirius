@@ -86,16 +86,13 @@ File uploads need a `private` filesystem. Development had none, so this walkthro
    - every SSN or tax ID it carries is a fixture number;
    - its name is a fixture name;
    - it has no ledger entries of its own.
-3. **Switch the mode.** As an admin, signed in to staging, run this in the browser console:
-   ```js
-   await fetch("/api/variables/by-name/workerMatch.uploadMode", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ value: "post_and_flag" }) }) // or "stop_and_resolve"
-   ```
-   To return to today's behavior, send `DELETE` to the same URL. Optional related settings, which are admin-only:
-   - `workerMatch.stopLevels` (default `["strong"]`);
-   - `workerMatch.allowInvalidTaxId` (`true`/`false`);
-   - `workerMatch.fundContactPhone` and `workerMatch.fundContactEmail`.
+3. **Switch the mode.** As an admin, signed in to staging, open **Config → Workers → Duplicate worker uploads** (`/config/duplicate-worker-uploads`) and choose **Post and flag** or **Stop and resolve**, then select **Save**.
+   To return to today's behavior, choose **Not set (warnings only)** and select **Save**. The same page also holds the optional related settings (admin-only):
+   - **Levels that stop an upload** (default **Strong**, enabled in **Stop and resolve**);
+   - **Let invalid tax IDs with no match post** (default off, enabled in **Stop and resolve**);
+   - **Fund contact phone** and **Fund contact email**.
 
-   A change can take up to 30 seconds to reach other server processes.
+   Changes reach every server within 30 seconds. Uploads already checked must run **Check Workers** again after a mode change.
 4. **Run the upload.**
    1. Masquerade as `dupwalk-employer@example.invalid`.
    2. Open DUP WALKTHROUGH EMPLOYER, then Monthly Hours for **November 2026**.

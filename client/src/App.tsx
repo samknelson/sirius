@@ -309,6 +309,7 @@ const DynamicOptionsPage = lazy(() => import("@/pages/config/options"));
 const OptionsExportPage = lazy(() => import("@/pages/config/options-export"));
 const OptionsIndexPage = lazy(() => import("@/pages/config/options-index"));
 const StewardSettingsPage = lazy(() => import("@/pages/config/steward-settings"));
+const DuplicateWorkerUploadsSettingsPage = lazy(() => import("@/pages/config/duplicate-worker-uploads"));
 const EventTypesPage = lazy(() => import("@/pages/config/event-types"));
 const DispatchJobTypesPage = lazy(() => import("@/pages/config/dispatch-job-types"));
 const DispatchJobTypeViewPage = lazy(() => import("@/pages/config/dispatch-job-type-view"));
@@ -3169,6 +3170,16 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <StewardSettingsPage />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/duplicate-worker-uploads">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <DuplicateWorkerUploadsSettingsPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
