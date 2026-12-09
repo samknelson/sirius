@@ -1,5 +1,5 @@
 import { createNoopValidator } from './utils/validation';
-import { composedStoragePart } from "./composed";
+import { defineStorage, getStorage } from "./registry";
 import { getClient } from './transaction-context';
 import { bargainingUnits, type BargainingUnit, type InsertBargainingUnit } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -319,5 +319,11 @@ export const bargainingUnitLoggingConfig: StorageLoggingConfig<BargainingUnitSto
  * `const x = createBargainingUnitStorage();` is safe however early the module loads.
  */
 export function createBargainingUnitStorage(): BargainingUnitStorage {
-  return composedStoragePart("bargainingUnits");
+  return getStorage(bargainingUnitStorage);
 }
+
+export const bargainingUnitStorage = defineStorage({
+  name: "bargainingUnits",
+  logging: bargainingUnitLoggingConfig,
+  build: () => createBargainingUnitStorageImpl(),
+});

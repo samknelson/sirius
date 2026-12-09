@@ -13,7 +13,7 @@ import {
   createStorageValidator
 } from "./utils/validation";
 import { normalizeToDateOnly, getTodayDateOnly } from "@shared/utils";
-import { composedStoragePart } from "./composed";
+import { defineStorage, getStorage } from "./registry";
 
 export interface WorkerBanWithRelations extends WorkerBan {
   worker?: {
@@ -332,5 +332,11 @@ async function composeQuery(filters: QueryFilters): Promise<WorkerBan[]> {
  * instance built here would silently skip them.
  */
 export function createWorkerBanStorage(): WorkerBanStorage {
-  return composedStoragePart("workerBans");
+  return getStorage(workerBanStorage);
 }
+
+export const workerBanStorage = defineStorage({
+  name: "workerBans",
+  logging: workerBanLoggingConfig,
+  build: () => createWorkerBanStorageImpl(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient } from './transaction-context';
 import {
   businessCalendars,
@@ -193,3 +194,8 @@ export function createBusinessCalendarStorage(): BusinessCalendarStorage {
   };
   return storage;
 }
+
+export const businessCalendarStorage = defineStorage({
+  name: "businessCalendars",
+  build: () => createBusinessCalendarStorage(),
+});

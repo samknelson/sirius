@@ -1,3 +1,4 @@
+import { defineStorage } from "../../registry";
 import { getClient } from '../../transaction-context';
 import { eq } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../utils";
@@ -88,3 +89,8 @@ export function createBtuRegionsStorage(): BtuRegionsStorage {
     },
   };
 }
+
+export const btuRegionsStorage = defineStorage({
+  name: "btuRegions",
+  build: () => createBtuRegionsStorage(),
+});

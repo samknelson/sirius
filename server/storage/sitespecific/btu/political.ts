@@ -1,3 +1,4 @@
+import { defineStorage } from "../../registry";
 import { createNoopValidator } from '../../utils/validation';
 import { getClient } from '../../transaction-context';
 import { eq, desc, and, sql, inArray, isNull } from "drizzle-orm";
@@ -245,3 +246,9 @@ export const btuPoliticalLoggingConfig: StorageLoggingConfig<BtuPoliticalStorage
     },
   },
 };
+
+export const btuPoliticalStorage = defineStorage({
+  name: "btuPolitical",
+  logging: btuPoliticalLoggingConfig,
+  build: () => createBtuPoliticalStorage(),
+});

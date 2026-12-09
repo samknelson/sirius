@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient } from './transaction-context';
 import { sql as drizzleSql } from "drizzle-orm";
 import type { StorageReadCacheConfig } from './middleware/read-cache';
@@ -55,3 +56,9 @@ END $$`));
     },
   };
 }
+
+export const rawSqlStorage = defineStorage({
+  name: "rawSql",
+  readCache: rawSqlReadCacheConfig,
+  build: () => createRawSqlStorage(),
+});

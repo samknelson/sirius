@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import { files, type File, type InsertFile } from "@shared/schema";
@@ -257,3 +258,9 @@ export function createFileStorage(): FileStorage {
     }
   };
 }
+
+export const fileStorage = defineStorage({
+  name: "files",
+  logging: fileLoggingConfig,
+  build: () => createFileStorage(),
+});

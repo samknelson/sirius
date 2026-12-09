@@ -1,5 +1,5 @@
 import { createNoopValidator } from '../utils/validation';
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 import { storageLogger } from "../../logger";
 import { getClient, runInTransaction, onAfterCommit, runOutsideTransaction } from '../transaction-context';
 import { allowInMaintenanceMode } from '../maintenance';
@@ -467,5 +467,11 @@ export const sessionLoggingConfig: StorageLoggingConfig<SessionStorage> = {
  * `const x = createSessionStorage();` is safe however early the module loads.
  */
 export function createSessionStorage(): SessionStorage {
-  return composedStoragePart("sessions");
+  return getStorage(sessionStorage);
 }
+
+export const sessionStorage = defineStorage({
+  name: "sessions",
+  logging: sessionLoggingConfig,
+  build: () => createSessionStorageImpl(),
+});

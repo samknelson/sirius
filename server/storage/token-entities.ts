@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient } from "./transaction-context";
 import {
   workers,
@@ -219,3 +220,8 @@ export function createTokenEntitiesStorage(): TokenEntitiesStorage {
     },
   };
 }
+
+export const tokenEntitiesStorage = defineStorage({
+  name: "tokenEntities",
+  build: () => createTokenEntitiesStorage(),
+});

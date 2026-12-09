@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { createNoopValidator } from '../utils/validation';
 import { getClient } from '../transaction-context';
 import { flood, pluginConfigs, type Flood } from "@shared/schema";
@@ -95,3 +96,8 @@ export function createFloodStorage(): FloodStorage {
     },
   };
 }
+
+export const floodStorage = defineStorage({
+  name: "flood",
+  build: () => createFloodStorage(),
+});

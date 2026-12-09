@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import {
   snapshots,
   users,
@@ -236,4 +237,10 @@ export const snapshotsLoggingConfig = defineLoggingConfig<SnapshotsStorage>({
       },
     },
   },
+});
+
+export const snapshotsStorage = defineStorage({
+  name: "snapshots",
+  logging: snapshotsLoggingConfig,
+  build: () => createSnapshotsStorage(),
 });

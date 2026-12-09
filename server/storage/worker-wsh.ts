@@ -7,6 +7,8 @@ import {
 } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 import type { StorageLoggingConfig } from "./middleware/logging";
+import { defineStorage } from "./registry";
+import { notifyWorkerEvidenceChanged } from "./workers/evidence-changed";
 import { eventBus, EventType } from "../services/event-bus";
 import { logger } from "../logger";
 import { parseYmdParts } from '@shared/utils/date';
@@ -295,3 +297,12 @@ export const workerWshLoggingConfig: StorageLoggingConfig<WorkerWshStorage> = {
     }
   }
 };
+
+export const workerWshStorage = defineStorage({
+  name: "workerWsh",
+  logging: workerWshLoggingConfig,
+  build: () =>
+    createWorkerWshStorage(async (workerId: string) => {
+      await notifyWorkerEvidenceChanged(workerId);
+    }),
+});

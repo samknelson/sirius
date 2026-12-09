@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { createNoopValidator } from '../utils/validation';
 import { getClient, runInTransaction } from '../transaction-context';
 import { ALTERNATE_TAX_ID, ALTERNATE_TAX_NAME, normalizeAlternateTaxId, redactTaxIdRecord, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
@@ -365,3 +366,9 @@ export const workerIdLoggingConfig: StorageLoggingConfig<WorkerIdStorage> = {
     }
   }
 };
+
+export const workerIdStorage = defineStorage({
+  name: "workerIds",
+  logging: workerIdLoggingConfig,
+  build: () => createWorkerIdStorage(),
+});

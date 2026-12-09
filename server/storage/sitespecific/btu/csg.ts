@@ -1,3 +1,4 @@
+import { defineStorage } from "../../registry";
 import { createNoopValidator } from '../../utils/validation';
 import { getClient } from '../../transaction-context';
 import { eq, desc } from "drizzle-orm";
@@ -177,3 +178,9 @@ export const btuCsgLoggingConfig: StorageLoggingConfig<BtuCsgStorage> = {
     },
   },
 };
+
+export const btuCsgStorage = defineStorage({
+  name: "btuCsg",
+  logging: btuCsgLoggingConfig,
+  build: () => createBtuCsgStorage(),
+});

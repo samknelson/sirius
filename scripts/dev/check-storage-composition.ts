@@ -48,8 +48,8 @@ const BASELINE_FILE = "scripts/dev/storage-composition-baseline.json";
 const WRAPPER_ALLOWLIST_FILE = "scripts/dev/storage-wrapper-allowlist.json";
 const CONFIG_NAME_RE = /(LoggingConfig|ReadCacheConfig)$/;
 const FACTORY_NAME_RE = /^create[A-Z]\w*Storage\w*$/;
-/** `composedStoragePart("key")`, with or without an explicit type argument. */
-const ACCESSOR_CALL = /composedStoragePart\s*[<(]/;
+/** `composedStoragePart("key")` or `getStorage(def)`, with or without an explicit type argument. */
+const ACCESSOR_CALL = /(?:composedStoragePart|getStorage)\s*[<(]/;
 
 const REGISTRY_FILE = "server/storage/registry.ts";
 const WRAPPER_OWNERS = new Set([
@@ -142,17 +142,35 @@ export function rawFactoriesIn(source: ts.SourceFile): string[] {
   return raw;
 }
 
-/** Every call of one of `names` in this file, with its line number. */
-export function callsOf(source: ts.SourceFile, names: Set<string>): Array<{ name: string; line: number }> {
+/**
+ * Every call of one of `names` in this file, with its line number.
+ * Calls inside a `defineStorage(...)` declaration's `build` callback for a
+ * factory defined in the same file are self-assembly, not a bypass.
+ */
+export function callsOf(
+  source: ts.SourceFile,
+  names: Set<string>,
+  definedIn?: Map<string, string>,
+  file?: string,
+): Array<{ name: string; line: number }> {
   const found: Array<{ name: string; line: number }> = [];
-  const visit = (node: ts.Node): void => {
+  const visit = (node: ts.Node, insideDefineStorage: boolean): void => {
+    const nowInDefine =
+      insideDefineStorage ||
+      (ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "defineStorage");
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)) {
-      const { line } = source.getLineAndCharacterOfPosition(node.expression.getStart(source));
-      found.push({ name: node.expression.text, line: line + 1 });
+      const isSelfBuild =
+        nowInDefine && definedIn !== undefined && file !== undefined && definedIn.get(node.expression.text) === file;
+      if (!isSelfBuild) {
+        const { line } = source.getLineAndCharacterOfPosition(node.expression.getStart(source));
+        found.push({ name: node.expression.text, line: line + 1 });
+      }
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, nowInDefine));
   };
-  ts.forEachChild(source, visit);
+  ts.forEachChild(source, (child) => visit(child, false));
   return found;
 }
 
@@ -278,7 +296,7 @@ export function scanStorageComposition(files: string[]): {
 
   for (const [file, source] of parsed) {
     if (!isAssembly(file) && !isTest(file)) {
-      for (const call of callsOf(source, names)) {
+      for (const call of callsOf(source, names, definedIn, file)) {
         bypasses.push({ factory: call.name, definedIn: definedIn.get(call.name)!, file, line: call.line });
       }
     }

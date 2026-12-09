@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { getClient } from '../transaction-context';
 import {
   ebsDenorm,
@@ -375,3 +376,8 @@ function sentFilterCondition(filters: EbsListFilters) {
 function endExclusive(to: Date): Date {
   return new Date(to.getTime() + 24 * 60 * 60 * 1000);
 }
+
+export const ebsStorage = defineStorage({
+  name: "ebs",
+  build: () => createEbsStorage(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import { 
@@ -274,3 +275,21 @@ export function createEventParticipantStorage(): EventParticipantStorage {
     }
   };
 }
+
+export const eventStorage = defineStorage({
+  name: "events",
+  logging: eventLoggingConfig,
+  build: () => createEventStorage(),
+});
+
+export const eventOccurrenceStorage = defineStorage({
+  name: "eventOccurrences",
+  logging: eventOccurrenceLoggingConfig,
+  build: () => createEventOccurrenceStorage(),
+});
+
+export const eventParticipantStorage = defineStorage({
+  name: "eventParticipants",
+  logging: eventParticipantLoggingConfig,
+  build: () => createEventParticipantStorage(),
+});

@@ -1,5 +1,6 @@
 import { createNoopValidator } from './utils/validation';
-import { composedStoragePart } from "./composed";
+import { defineStorage, getStorage } from "./registry";
+import { notifyWorkerEvidenceChanged } from "./workers/evidence-changed";
 import { getClient } from './transaction-context';
 import { workerHours, employers, optionsEmploymentStatus, type WorkerHours } from "@shared/schema";
 import { eq, sql, and, desc, inArray } from "drizzle-orm";
@@ -1038,12 +1039,18 @@ export const workerHoursLoggingConfig: StorageLoggingConfig<WorkerHoursStorage> 
   }
 };
 
+export const workerHoursStorage = defineStorage({
+  name: "workerHours",
+  logging: workerHoursLoggingConfig,
+  build: () =>
+    createWorkerHoursStorageImpl(async (workerId: string) => {
+      await notifyWorkerEvidenceChanged(workerId);
+    }),
+});
+
 /**
  * The composed `storage.workerHours`.
- *
- * Lazy: nothing resolves until a method runs, so a module-scope
- * `const x = createWorkerHoursStorage();` is safe however early the module loads.
  */
 export function createWorkerHoursStorage(): WorkerHoursStorage {
-  return composedStoragePart("workerHours");
+  return getStorage(workerHoursStorage);
 }

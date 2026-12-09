@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { createNoopValidator } from '../utils/validation';
 import { getClient } from '../transaction-context';
 import { winstonLogs, variables, type WinstonLog } from "@shared/schema";
@@ -326,3 +327,8 @@ export function createLogsStorage(): LogsStorage {
     },
   };
 }
+
+export const logsStorage = defineStorage({
+  name: "logs",
+  build: () => createLogsStorage(),
+});

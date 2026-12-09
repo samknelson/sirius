@@ -7,7 +7,8 @@ import {
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { defineLoggingConfig } from "./middleware/logging";
-import type { PluginConfigStorage } from "./system/plugin-configs";
+import { pluginConfigStorage, type PluginConfigStorage } from "./system/plugin-configs";
+import { defineStorage, getStorage } from "./registry";
 import { alterHooks } from "../../shared/alter";
 import { policyCloneEffectsHook } from "./policy-clone-effects";
 
@@ -216,4 +217,10 @@ export const policyLoggingConfig = defineLoggingConfig<PolicyStorage>({
       metadata: (args) => ({ policyId: args[0] }),
     },
   },
+});
+
+export const policyStorage = defineStorage({
+  name: "policies",
+  logging: policyLoggingConfig,
+  build: () => createPolicyStorage(getStorage(pluginConfigStorage)),
 });

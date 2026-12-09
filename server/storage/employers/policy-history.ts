@@ -9,6 +9,8 @@ import {
 } from "@shared/schema";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../middleware/logging";
+import { defineStorage, getStorage } from "../registry";
+import { employerStorage } from "./employers";
 import { parseYmdParts } from '@shared/utils/date';
 import { sortPolicyHistoryEntries } from './policy-history-order';
 
@@ -352,3 +354,12 @@ export const employerPolicyHistoryLoggingConfig: StorageLoggingConfig<EmployerPo
     }
   }
 };
+
+export const employerPolicyHistoryStorage = defineStorage({
+  name: "employerPolicyHistory",
+  logging: employerPolicyHistoryLoggingConfig,
+  build: () =>
+    createEmployerPolicyHistoryStorage((employerId, denormPolicyId) =>
+      getStorage(employerStorage).updateEmployerPolicy(employerId, denormPolicyId),
+    ),
+});

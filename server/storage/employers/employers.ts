@@ -4,6 +4,7 @@ import { getClient, onAfterCommit, runInTransaction } from '../transaction-conte
 import { employers, type Employer, type InsertEmployer } from "@shared/schema";
 import { eq, sql, inArray, or, ilike, asc } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../middleware/logging";
+import { defineStorage } from "../registry";
 import {
   cachedRead,
   invalidatingWrite,
@@ -280,4 +281,11 @@ export const employerLoggingConfig = defineLoggingConfig<EmployerStorage>({
     updateEmployer: {},
     deleteEmployer: {},
   },
+});
+
+export const employerStorage = defineStorage({
+  name: "employers",
+  readCache: employerReadCacheConfig,
+  logging: employerLoggingConfig,
+  build: () => createEmployerStorage(),
 });

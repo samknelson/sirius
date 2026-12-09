@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { sql, and, eq, gte, lte, asc, isNull, inArray, type SQL } from 'drizzle-orm';
 import { pluginConfigs, pluginConfigsWcVendors, wcStats } from '@shared/schema';
 import type { Ymd } from '@shared/utils/date';
@@ -309,3 +310,8 @@ export function createWcStatsStorage(): WcStatsStorage {
 }
 
 export const wcStatsStorage = createWcStatsStorage();
+
+export const wcStatsStorageDef = defineStorage({
+  name: "wcStats",
+  build: () => createWcStatsStorage(),
+});

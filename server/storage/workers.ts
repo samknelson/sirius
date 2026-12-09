@@ -6,7 +6,8 @@ import { stripWorkerData } from "./workers/row-projection";
 import { workers, contacts, employers, workerHours, workerMshDenorm, workerWshDenorm, workerEmploymentDenorm, denorm, type Worker } from "@shared/schema";
 import type { WorkerDirectoryFilters, WorkerDirectoryRecordExtensions } from "@shared/worker-directory-filters";
 import { eq, sql, and, or, ne, isNull, inArray } from "drizzle-orm";
-import type { ContactsStorage } from "./contacts";
+import { contactStorage, type ContactStorage } from "./contacts";
+import { defineStorage, getStorage } from "./registry";
 import { type StorageLoggingConfig } from "./middleware/logging";
 import {
   cachedRead,
@@ -672,7 +673,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
 // worker responses; consumers must use dedicated authorized internal-data
 // paths. Applied to every method that returns a worker row to callers.
 
-export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerStorage {
+export function createWorkerStorage(contactsStorage: ContactStorage): WorkerStorage {
   const storage = {
     async getAllWorkers(): Promise<Worker[]> {
       const client = getClient();
@@ -1735,4 +1736,11 @@ export const workerLoggingConfig: StorageLoggingConfig<WorkerStorage> = {
     }
   }
 };
+
+export const workerStorage = defineStorage({
+  name: "workers",
+  readCache: workerReadCacheConfig,
+  logging: workerLoggingConfig,
+  build: () => createWorkerStorage(getStorage(contactStorage)),
+});
 

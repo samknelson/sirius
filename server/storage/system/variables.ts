@@ -11,7 +11,7 @@ import {
   type StorageReadCacheConfig,
 } from "../middleware/read-cache";
 import { withMaskComponentChange } from "./mask-component";
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 import {
   invalidateSessionIdleTimeoutCache,
   SESSION_IDLE_TIMEOUT_VARIABLE,
@@ -254,5 +254,12 @@ export const variableLoggingConfig = defineLoggingConfig<VariableStorage>({
  * instance built here would silently skip them.
  */
 export function createVariableStorage(): VariableStorage {
-  return composedStoragePart("variables");
+  return getStorage(variableStorage);
 }
+
+export const variableStorage = defineStorage({
+  name: "variables",
+  readCache: variableReadCacheConfig,
+  logging: variableLoggingConfig,
+  build: () => createVariableStorageImpl(),
+});

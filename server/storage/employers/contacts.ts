@@ -1,8 +1,9 @@
 import { getClient } from '../transaction-context';
 import { employerContacts, contacts, optionsEmployerContactType, employers, users, type EmployerContact, type InsertEmployerContact, type Contact, type Employer } from "@shared/schema";
 import { eq, and, or, like, ilike, sql, inArray } from "drizzle-orm";
-import { withStorageLogging, type StorageLoggingConfig } from "../middleware/logging";
-import type { ContactsStorage } from "../contacts";
+import type { StorageLoggingConfig } from "../middleware/logging";
+import { contactStorage, type ContactStorage } from "../contacts";
+import { defineStorage, getStorage } from "../registry";
 
 /** Trim free-entry position text; whitespace-only becomes null. */
 export function normalizePosition(position: string | null | undefined): string | null {
@@ -40,7 +41,7 @@ export interface EmployerContactStorage {
   hasAssignment(contactId: string, employerId: string): Promise<boolean>;
 }
 
-export function createEmployerContactStorage(contactsStorage: ContactsStorage): EmployerContactStorage {
+export function createEmployerContactStorage(contactsStorage: ContactStorage): EmployerContactStorage {
   return {
     async create(data: { contactId: string; employerId: string; contactTypeId?: string | null; position?: string | null }): Promise<EmployerContact> {
       const client = getClient();
@@ -548,3 +549,9 @@ export const employerContactLoggingConfig: StorageLoggingConfig<EmployerContactS
     },
   }
 };
+
+export const employerContactStorage = defineStorage({
+  name: "employerContacts",
+  logging: employerContactLoggingConfig,
+  build: () => createEmployerContactStorage(getStorage(contactStorage)),
+});

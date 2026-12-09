@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient } from './transaction-context';
 import { 
   wsClients,
@@ -584,4 +585,28 @@ export const wsClientIpRuleLoggingConfig = defineLoggingConfig<WsClientIpRuleSto
     update: { describe: { label: 'web service IP rule', name: 'ipAddress' } },
     delete: { describe: { label: 'web service IP rule', name: 'ipAddress' } },
   },
+});
+
+export const wsClientStorage = defineStorage({
+  name: "wsClients",
+  logging: wsClientLoggingConfig,
+  build: () => createWsClientStorage(),
+});
+
+export const wsClientGrantStorage = defineStorage({
+  name: "wsClientGrants",
+  logging: wsClientGrantLoggingConfig,
+  build: () => createWsClientGrantStorage(),
+});
+
+export const wsClientCredentialStorage = defineStorage({
+  name: "wsClientCredentials",
+  logging: wsClientCredentialLoggingConfig,
+  build: () => createWsClientCredentialStorage(),
+});
+
+export const wsClientIpRuleStorage = defineStorage({
+  name: "wsClientIpRules",
+  logging: wsClientIpRuleLoggingConfig,
+  build: () => createWsClientIpRuleStorage(),
 });

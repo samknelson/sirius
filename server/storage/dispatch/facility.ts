@@ -8,7 +8,7 @@ import {
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { defineLoggingConfig } from "../middleware/logging";
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 
 /**
  * Child storage layer for the dispatch.facility component's job–facility
@@ -174,5 +174,11 @@ export function createDispatchJobFacilityStorageImpl(): DispatchJobFacilityStora
  * instance built here would silently skip them.
  */
 export function createDispatchJobFacilityStorage(): DispatchJobFacilityStorage {
-  return composedStoragePart("dispatchJobFacility");
+  return getStorage(dispatchJobFacilityStorage);
 }
+
+export const dispatchJobFacilityStorage = defineStorage({
+  name: "dispatchJobFacility",
+  logging: dispatchJobFacilityLoggingConfig,
+  build: () => createDispatchJobFacilityStorageImpl(),
+});

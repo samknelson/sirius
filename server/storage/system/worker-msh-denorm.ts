@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { getClient } from '../transaction-context';
 import { workerMshDenorm, type WorkerMshDenorm } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -45,3 +46,8 @@ export function createWorkerMshDenormStorage(): WorkerMshDenormStorage {
     },
   };
 }
+
+export const workerMshDenormStorage = defineStorage({
+  name: "workerMshDenorm",
+  build: () => createWorkerMshDenormStorage(),
+});

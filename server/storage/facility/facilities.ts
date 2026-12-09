@@ -10,7 +10,8 @@ import {
 } from "@shared/schema";
 import { eq, asc, desc, sql, SQL, and, ilike } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../middleware/logging";
-import type { ContactsStorage } from "../contacts";
+import { contactStorage, type ContactStorage } from "../contacts";
+import { defineStorage, getStorage } from "../registry";
 
 export interface FacilityNameComponents {
   title?: string;
@@ -156,7 +157,7 @@ export const facilityLoggingConfig: StorageLoggingConfig<FacilityStorage> = {
   },
 };
 
-export function createFacilityStorage(contactsStorage: ContactsStorage): FacilityStorage {
+export function createFacilityStorage(contactsStorage: ContactStorage): FacilityStorage {
   const storage: FacilityStorage = {
     async getAll(): Promise<Facility[]> {
       const client = getClient();
@@ -356,3 +357,9 @@ export function createFacilityStorage(contactsStorage: ContactsStorage): Facilit
   };
   return storage;
 }
+
+export const facilityStorage = defineStorage({
+  name: "facilities",
+  logging: facilityLoggingConfig,
+  build: () => createFacilityStorage(getStorage(contactStorage)),
+});

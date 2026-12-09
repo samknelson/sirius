@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import {
@@ -147,3 +148,9 @@ export function createWizardFeedMappingStorage(): WizardFeedMappingStorage {
     },
   };
 }
+
+export const wizardFeedMappingStorage = defineStorage({
+  name: "wizardFeedMappings",
+  logging: wizardFeedMappingLoggingConfig,
+  build: () => createWizardFeedMappingStorage(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient } from "./transaction-context";
 import { workers, employers, employerContacts, contacts } from "@shared/schema";
 import { eq, inArray, asc } from "drizzle-orm";
@@ -60,3 +61,8 @@ export function createContactLinkStorage(): ContactLinkStorage {
     },
   };
 }
+
+export const contactLinkStorage = defineStorage({
+  name: "contactLinks",
+  build: () => createContactLinkStorage(),
+});

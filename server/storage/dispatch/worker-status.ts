@@ -1,5 +1,5 @@
 import { createNoopValidator } from "../utils/validation";
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 import {
   getClient,
   onAfterCommit,
@@ -346,5 +346,11 @@ export function createWorkerDispatchStatusStorageImpl(): WorkerDispatchStatusSto
  * module loads.
  */
 export function createWorkerDispatchStatusStorage(): WorkerDispatchStatusStorage {
-  return composedStoragePart("workerDispatchStatus");
+  return getStorage(workerDispatchStatusStorage);
 }
+
+export const workerDispatchStatusStorage = defineStorage({
+  name: "workerDispatchStatus",
+  logging: workerDispatchStatusLoggingConfig,
+  build: () => createWorkerDispatchStatusStorageImpl(),
+});

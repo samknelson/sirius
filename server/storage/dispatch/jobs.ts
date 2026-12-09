@@ -17,7 +17,7 @@ import {
   type StorageReadCacheConfig,
 } from "../middleware/read-cache";
 import { eventBus, EventType } from "../../services/event-bus";
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -423,5 +423,12 @@ export function createDispatchJobStorageImpl(): DispatchJobStorage {
  * instance built here would silently skip them.
  */
 export function createDispatchJobStorage(): DispatchJobStorage {
-  return composedStoragePart("dispatchJobs");
+  return getStorage(dispatchJobStorage);
 }
+
+export const dispatchJobStorage = defineStorage({
+  name: "dispatchJobs",
+  readCache: dispatchJobReadCacheConfig,
+  logging: dispatchJobLoggingConfig,
+  build: () => createDispatchJobStorageImpl(),
+});

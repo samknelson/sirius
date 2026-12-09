@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { getClient } from '../transaction-context';
 import { workerEmploymentDenorm, type WorkerEmploymentDenorm } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -65,3 +66,8 @@ export function createWorkerEmploymentDenormStorage(): WorkerEmploymentDenormSto
     },
   };
 }
+
+export const workerEmploymentDenormStorage = defineStorage({
+  name: "workerEmploymentDenorm",
+  build: () => createWorkerEmploymentDenormStorage(),
+});

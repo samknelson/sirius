@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { createNoopValidator } from '../utils/validation';
 import { getClient } from '../transaction-context';
 import { workerDispatchEligDenorm, type InsertWorkerDispatchEligDenorm, type WorkerDispatchEligDenorm } from "@shared/schema";
@@ -137,3 +138,8 @@ export function createWorkerDispatchEligDenormStorage(): WorkerDispatchEligDenor
     }
   };
 }
+
+export const workerDispatchEligDenormStorage = defineStorage({
+  name: "workerDispatchEligDenorm",
+  build: () => createWorkerDispatchEligDenormStorage(),
+});

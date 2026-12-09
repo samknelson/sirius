@@ -21,7 +21,7 @@ import { eq, desc, and, inArray, ne, arrayContains } from "drizzle-orm";
 import { eventBus, EventType } from "../../services/event-bus";
 import { defineLoggingConfig } from "../middleware/logging";
 import { createWorkerDispatchStatusStorage } from "./worker-status";
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -816,5 +816,11 @@ export function createDispatchStorageImpl(): DispatchStorage {
  * instance built here would silently skip them.
  */
 export function createDispatchStorage(): DispatchStorage {
-  return composedStoragePart("dispatches");
+  return getStorage(dispatchStorage);
 }
+
+export const dispatchStorage = defineStorage({
+  name: "dispatches",
+  logging: dispatchLoggingConfig,
+  build: () => createDispatchStorageImpl(),
+});

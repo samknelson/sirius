@@ -1,10 +1,10 @@
-import { getClient } from './transaction-context';
+import { getClient, runInTransaction } from './transaction-context';
 import { comm, commSms, commSmsOptin, commEmail, commEmailOptin, commPostal, commPostalOptin, commInapp, contacts, type Comm, type InsertComm, type CommSms, type InsertCommSms, type CommSmsOptin, type InsertCommSmsOptin, type CommEmail, type InsertCommEmail, type CommEmailOptin, type InsertCommEmailOptin, type CommPostal, type InsertCommPostal, type CommPostalOptin, type InsertCommPostalOptin, type CommInapp, type InsertCommInapp, type OptionsCommTag } from "@shared/schema";
 import { eq, desc, and, SQL, inArray, sql } from "drizzle-orm";
 import { phoneValidationService } from "../services/comm/validators/phone";
 
-import { type CommTagsStorage } from "./comm-tags";
-import { composedStoragePart } from "./composed";
+import { commTagsStorage, type CommTagsStorage } from "./comm-tags";
+import { defineStorage, getStorage, type StorageDefinition } from "./registry";
 import type { StorageLoggingConfig } from "./middleware/logging";
 import { type ValidationError, createAsyncStorageValidator } from "./utils/validation";
 
@@ -155,7 +155,49 @@ export const commLoggingConfig: StorageLoggingConfig<CommStorage> = {
         return `Updated ${label}: ${parts.join(', ')}`;
       },
     },
-    updateWithTags: { enabled: true, getEntityId: (args) => args[0] },
+    updateWithTags: {
+      enabled: true,
+      getEntityId: (args) => args[0],
+      before: async (args, storage) => {
+        const id = args[0];
+        const data = (args[1] ?? {}) as Record<string, unknown>;
+        const tagIds = args[2];
+        const c = data.status !== undefined ? await storage.getComm(id) : undefined;
+        const tags = tagIds !== undefined ? await getStorage(commTagsStorage).listForComm(id) : [];
+        return { status: c?.status, tags };
+      },
+      after: async (args, result, storage) => {
+        const id = args[0];
+        const data = (args[1] ?? {}) as Record<string, unknown>;
+        const tagIds = args[2];
+        const status =
+          data.status !== undefined
+            ? (result?.status ?? (await storage.getComm(id))?.status)
+            : undefined;
+        const tags = tagIds !== undefined ? await getStorage(commTagsStorage).listForComm(id) : [];
+        return { status, tags };
+      },
+      getDescription: async (args, _result, beforeState, afterState, storage) => {
+        const id = args[0];
+        const label = (await storage.getLogLabel(id)) ?? `comm ${id.slice(0, 8)}`;
+        const parts: string[] = [];
+        const fromStatus = beforeState?.status;
+        const toStatus = afterState?.status;
+        if (fromStatus !== toStatus) {
+          parts.push(`status ${fromStatus ?? '∅'} → ${toStatus ?? '∅'}`);
+        }
+        const beforeTags: Array<{ id: string; name: string }> = beforeState?.tags ?? [];
+        const afterTags: Array<{ id: string; name: string }> = afterState?.tags ?? [];
+        const beforeIds = new Set(beforeTags.map((t) => t.id));
+        const afterIds = new Set(afterTags.map((t) => t.id));
+        const added = afterTags.filter((t) => !beforeIds.has(t.id)).map((t) => t.name);
+        const removed = beforeTags.filter((t) => !afterIds.has(t.id)).map((t) => t.name);
+        for (const name of added) parts.push(`+${name}`);
+        for (const name of removed) parts.push(`-${name}`);
+        if (parts.length === 0) return `Updated ${label} (no changes)`;
+        return `Updated ${label}: ${parts.join(', ')}`;
+      },
+    },
     deleteComm: { enabled: true, getEntityId: (args) => args[0] },
   },
 };
@@ -364,13 +406,29 @@ export function createCommStorageImpl(
     },
 
     async updateWithTags(
-      _id: string,
-      _data: Partial<InsertComm>,
-      _tagIds?: string[],
+      id: string,
+      data: Partial<InsertComm>,
+      tagIds?: string[],
     ): Promise<Comm | undefined> {
-      throw new Error(
-        "updateWithTags must be invoked on the orchestrated storage in DatabaseStorage, not on the base CommStorage",
-      );
+      return runInTransaction(async () => {
+        // Call the local raw DB operations directly so the inner updateComm
+        // logging wrapper does NOT fire — updateWithTags emits the single
+        // high-level summary for this edit.
+        const client = getClient();
+        let updated: Comm | undefined;
+        if (data && Object.keys(data).length > 0) {
+          const [row] = await client.update(comm).set(data).where(eq(comm.id, id)).returning();
+          updated = row || undefined;
+        } else {
+          const [row] = await client.select().from(comm).where(eq(comm.id, id));
+          updated = row || undefined;
+        }
+        if (!updated) return undefined;
+        if (tagIds !== undefined) {
+          await commTagsStorage.setTags(id, tagIds);
+        }
+        return updated;
+      });
     },
 
     async deleteComm(id: string): Promise<boolean> {
@@ -1088,47 +1146,85 @@ export function createCommInappStorageImpl(): CommInappStorage {
   };
 }
 
+export const commStorage: StorageDefinition<CommStorage> = defineStorage({
+  name: "comm",
+  logging: commLoggingConfig,
+  build: (): CommStorage => createCommStorageImpl(getStorage(commTagsStorage)),
+});
+
+export const commSmsStorage = defineStorage({
+  name: "commSms",
+  build: () => createCommSmsStorageImpl(),
+});
+
+export const commSmsOptinStorage = defineStorage({
+  name: "commSmsOptin",
+  build: () => createCommSmsOptinStorageImpl(),
+});
+
+export const commEmailStorage = defineStorage({
+  name: "commEmail",
+  build: () => createCommEmailStorageImpl(),
+});
+
+export const commEmailOptinStorage = defineStorage({
+  name: "commEmailOptin",
+  build: () => createCommEmailOptinStorageImpl(),
+});
+
+export const commPostalStorage = defineStorage({
+  name: "commPostal",
+  build: () => createCommPostalStorageImpl(),
+});
+
+export const commPostalOptinStorage = defineStorage({
+  name: "commPostalOptin",
+  build: () => createCommPostalOptinStorageImpl(),
+});
+
+export const commInappStorage = defineStorage({
+  name: "commInapp",
+  build: () => createCommInappStorageImpl(),
+});
+
 /**
  * The composed `storage.comm`.
- *
- * Lazy: nothing resolves until a method runs, so a module-scope
- * `const comms = createCommStorage();` is safe however early the module loads.
  */
 export function createCommStorage(): CommStorage {
-  return composedStoragePart("comm");
+  return getStorage(commStorage);
 }
 
 /** The composed `storage.commSms`. */
 export function createCommSmsStorage(): CommSmsStorage {
-  return composedStoragePart("commSms");
+  return getStorage(commSmsStorage);
 }
 
 /** The composed `storage.commSmsOptin`. */
 export function createCommSmsOptinStorage(): CommSmsOptinStorage {
-  return composedStoragePart("commSmsOptin");
+  return getStorage(commSmsOptinStorage);
 }
 
 /** The composed `storage.commEmail`. */
 export function createCommEmailStorage(): CommEmailStorage {
-  return composedStoragePart("commEmail");
+  return getStorage(commEmailStorage);
 }
 
 /** The composed `storage.commEmailOptin`. */
 export function createCommEmailOptinStorage(): CommEmailOptinStorage {
-  return composedStoragePart("commEmailOptin");
+  return getStorage(commEmailOptinStorage);
 }
 
 /** The composed `storage.commPostal`. */
 export function createCommPostalStorage(): CommPostalStorage {
-  return composedStoragePart("commPostal");
+  return getStorage(commPostalStorage);
 }
 
 /** The composed `storage.commPostalOptin`. */
 export function createCommPostalOptinStorage(): CommPostalOptinStorage {
-  return composedStoragePart("commPostalOptin");
+  return getStorage(commPostalOptinStorage);
 }
 
 /** The composed `storage.commInapp`. */
 export function createCommInappStorage(): CommInappStorage {
-  return composedStoragePart("commInapp");
+  return getStorage(commInappStorage);
 }

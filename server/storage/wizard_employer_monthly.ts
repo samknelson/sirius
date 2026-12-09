@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import { wizardEmployerMonthly, wizards, employers, insertWizardEmployerMonthlySchema } from "@shared/schema";
@@ -192,3 +193,8 @@ export function createWizardEmployerMonthlyStorage(): WizardEmployerMonthlyStora
     }
   };
 }
+
+export const wizardEmployerMonthlyStorage = defineStorage({
+  name: "wizardEmployerMonthly",
+  build: () => createWizardEmployerMonthlyStorage(),
+});

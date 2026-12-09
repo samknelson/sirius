@@ -1,3 +1,4 @@
+import { defineStorage } from "../../registry";
 import { getClient } from '../../transaction-context';
 import { eq } from "drizzle-orm";
 import { tableExists as tableExistsUtil } from "../../utils";
@@ -100,3 +101,8 @@ export function createBtuSchoolAttributesStorage(): BtuSchoolAttributesStorage {
     },
   };
 }
+
+export const btuSchoolAttributesStorage = defineStorage({
+  name: "btuSchoolAttributes",
+  build: () => createBtuSchoolAttributesStorage(),
+});

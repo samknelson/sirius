@@ -39,7 +39,6 @@
     "components/worker.relations/server/storage.ts",
     "components/worker.skills/server/storage.ts",
     "components/worker.steward/server/storage.ts",
-    "components/worker.tos/server/storage.ts",
-    "server/storage/database.ts"
+    "components/worker.tos/server/storage.ts"
   ]
 }

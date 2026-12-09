@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { eq, sql } from "drizzle-orm";
 import { workers } from "@shared/schema";
 import { optionalComponentStorage } from "../services/component/optional-storage";
@@ -141,3 +142,8 @@ export function createMemberStatusScanStorage(): MemberStatusScanStorage {
     },
   };
 }
+
+export const memberStatusScanStorage = defineStorage({
+  name: "memberStatusScan",
+  build: () => createMemberStatusScanStorage(),
+});

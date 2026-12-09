@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import { esigs, users, type Esig, type InsertEsig } from "@shared/schema";
@@ -136,3 +137,9 @@ export const esigLoggingConfig: StorageLoggingConfig<EsigStorage> = {
     },
   },
 };
+
+export const esigStorage = defineStorage({
+  name: "esigs",
+  logging: esigLoggingConfig,
+  build: () => createEsigStorage(),
+});

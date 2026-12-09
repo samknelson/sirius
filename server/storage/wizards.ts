@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createNoopValidator } from './utils/validation';
 import { getClient } from './transaction-context';
 import { wizards, wizardReportData, wizardEmployerMonthly, type Wizard, type InsertWizard, type WizardReportData, type InsertWizardReportData } from "@shared/schema";
@@ -480,3 +481,10 @@ export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
     }
   }
 };
+
+export const wizardStorage = defineStorage({
+  name: "wizards",
+  readCache: wizardReadCacheConfig,
+  logging: wizardLoggingConfig,
+  build: () => createWizardStorage(),
+});

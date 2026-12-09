@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 /**
  * Postgres advisory locks — cross-PROCESS mutual exclusion (Task #1350).
  *
@@ -244,3 +245,8 @@ export function createAdvisoryLockStorage(lockPool: pg.Pool = pool): AdvisoryLoc
     },
   };
 }
+
+export const advisoryLockStorage = defineStorage({
+  name: "advisoryLock",
+  build: () => createAdvisoryLockStorage(),
+});

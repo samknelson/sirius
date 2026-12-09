@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { getClient } from "../transaction-context";
 import {
   dispatchJobEmployerContacts,
@@ -140,3 +141,9 @@ export function createDispatchJobEmployerContactsStorage(): DispatchJobEmployerC
     },
   };
 }
+
+export const dispatchJobEmployerContactsStorage = defineStorage({
+  name: "dispatchJobEmployerContacts",
+  logging: dispatchJobEmployerContactsLoggingConfig,
+  build: () => createDispatchJobEmployerContactsStorage(),
+});

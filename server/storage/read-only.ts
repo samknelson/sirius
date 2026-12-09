@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { db } from './db';
 import { sql } from 'drizzle-orm';
 import { runWithTransaction } from './transaction-context';
@@ -27,3 +28,8 @@ export function createReadOnlyStorage(): ReadOnlyStorage {
     },
   };
 }
+
+export const readOnlyStorage = defineStorage({
+  name: "readOnly",
+  build: () => createReadOnlyStorage(),
+});

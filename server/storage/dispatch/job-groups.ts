@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { createNoopValidator } from '../utils/validation';
 import { getClient } from '../transaction-context';
 import {
@@ -196,3 +197,9 @@ export function createDispatchJobGroupStorage(): DispatchJobGroupStorage {
     }
   };
 }
+
+export const dispatchJobGroupStorage = defineStorage({
+  name: "dispatchJobGroups",
+  logging: dispatchJobGroupLoggingConfig,
+  build: () => createDispatchJobGroupStorage(),
+});

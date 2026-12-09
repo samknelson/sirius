@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { and, asc, count, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { processes } from "@shared/schema/system/processes-schema";
 import { processPagingSchema, processReportingStatus, type ProcessPage } from "@shared/processes";
@@ -96,3 +97,8 @@ export function createProcessesStorage() {
   };
 }
 export type ProcessesStorage = ReturnType<typeof createProcessesStorage>;
+
+export const processesStorage = defineStorage({
+  name: "processes",
+  build: () => createProcessesStorage(),
+});

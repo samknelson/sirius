@@ -26,7 +26,7 @@ import { MEDIUM_NAMES } from "@shared/delivery-fields";
 import { listEntityNoteContexts } from "../services/entity-notes/registry";
 import { listEntityFileContexts } from "../services/entity-files/registry";
 import { defineLoggingConfig } from "./middleware/logging";
-import { composedStoragePart } from "./composed";
+import { defineStorage, getStorage } from "./registry";
 import { validatePaymentTypeWrite } from "../modules/ledger/payment-type-option-validation";
 import type { JsonSchema, UiSchema } from "@shared/json-schema-form";
 
@@ -922,7 +922,7 @@ export const unifiedOptionsLoggingConfig = defineLoggingConfig<UnifiedOptionsSto
  * unaffected.
  */
 export function createUnifiedOptionsStorage(): UnifiedOptionsStorage {
-  return composedStoragePart("options");
+  return getStorage(unifiedOptionsStorage);
 }
 
 /**
@@ -933,3 +933,9 @@ export function createUnifiedOptionsStorage(): UnifiedOptionsStorage {
  * descriptive half as the `options-lists` shared catalog.
  */
 export { optionsMetadata };
+
+export const unifiedOptionsStorage = defineStorage({
+  name: "options",
+  logging: unifiedOptionsLoggingConfig,
+  build: () => createUnifiedOptionsStorageImpl(),
+});

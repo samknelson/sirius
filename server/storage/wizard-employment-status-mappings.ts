@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient } from './transaction-context';
 import { wizardEmploymentStatusMappings, type WizardEmploymentStatusMapping } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
@@ -126,3 +127,9 @@ export function createWizardEmploymentStatusMappingStorage(): WizardEmploymentSt
     },
   };
 }
+
+export const wizardEmploymentStatusMappingStorage = defineStorage({
+  name: "wizardEmploymentStatusMappings",
+  logging: wizardEmploymentStatusMappingLoggingConfig,
+  build: () => createWizardEmploymentStatusMappingStorage(),
+});

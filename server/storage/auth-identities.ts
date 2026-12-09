@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createNoopValidator } from './utils/validation';
 import { eq, and } from "drizzle-orm";
 import { getClient } from "./transaction-context";
@@ -531,3 +532,9 @@ export const authIdentitiesLoggingConfig: StorageLoggingConfig<AuthIdentitiesSto
     },
   },
 };
+
+export const authIdentitiesStorage = defineStorage({
+  name: "authIdentities",
+  logging: authIdentitiesLoggingConfig,
+  build: () => createAuthIdentitiesStorage(),
+});

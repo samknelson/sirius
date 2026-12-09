@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { sql, type SQL } from "drizzle-orm";
 import { getClient } from "../transaction-context";
 import {
@@ -441,3 +442,8 @@ export function createEntityMetadataAdminStorage(): EntityMetadataAdminStorage {
     },
   };
 }
+
+export const entityMetadataAdminStorage = defineStorage({
+  name: "entityMetadataAdmin",
+  build: () => createEntityMetadataAdminStorage(),
+});

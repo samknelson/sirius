@@ -12,7 +12,8 @@ import {
   uncachedRead,
   type StorageReadCacheConfig,
 } from "./middleware/read-cache";
-import type { ContactsStorage } from "./contacts";
+import { contactStorage, type ContactStorage } from "./contacts";
+import { defineStorage, getStorage } from "./registry";
 import { createUserContactSyncService } from "../services/user-contact-sync";
 import { createSessionStorage } from "./system/sessions";
 import { sessionProviderType } from "../auth/account-authority";
@@ -115,7 +116,7 @@ export interface UserStorage {
   getUsersByIds(ids: string[]): Promise<User[]>;
 }
 
-export function createUserStorage(contactsStorage?: ContactsStorage): UserStorage {
+export function createUserStorage(contactsStorage?: ContactStorage): UserStorage {
   const contactSync = contactsStorage ? createUserContactSyncService(contactsStorage) : null;
 
   // `self` is the object this factory returns, and the read-cache middleware
@@ -1155,4 +1156,11 @@ export const userLoggingConfig = defineLoggingConfig<UserStorage>({
       }
     }
   }
+});
+
+export const userStorage = defineStorage({
+  name: "users",
+  readCache: userReadCacheConfig,
+  logging: userLoggingConfig,
+  build: () => createUserStorage(getStorage(contactStorage)),
 });

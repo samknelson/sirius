@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient } from './transaction-context';
 import { helps, type Help, type InsertHelp } from "@shared/schema";
 import { eq, asc, sql } from "drizzle-orm";
@@ -57,3 +58,8 @@ export function createHelpStorage(): HelpStorage {
     },
   };
 }
+
+export const helpStorage = defineStorage({
+  name: "helps",
+  build: () => createHelpStorage(),
+});

@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { createNoopValidator } from '../utils/validation';
 import { getClient } from '../transaction-context';
 import {
@@ -461,3 +462,8 @@ export function createDenormStorage(): DenormStorage {
     },
   };
 }
+
+export const denormStorage = defineStorage({
+  name: "denorm",
+  build: () => createDenormStorage(),
+});

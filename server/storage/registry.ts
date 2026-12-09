@@ -32,6 +32,12 @@ export interface StorageDefinition<T extends Record<string, any>> {
   readonly logging?: StorageLoggingConfig<T>;
   /** Optional request-scoped read-cache configuration owned by this storage layer. */
   readonly readCache?: StorageReadCacheConfig<T>;
+  /**
+   * Optional outer decorator applied after readCache and logging wrappers
+   * (for example, bulk orchestrators that delegate to the wrapped per-record
+   * methods).
+   */
+  readonly postWrap?: (storage: T) => T;
 }
 
 export interface StorageOptions {
@@ -91,6 +97,9 @@ export function getStorage<T extends Record<string, any>>(
   }
   if (useLogging && def.logging) {
     instance = withStorageLogging(instance, def.logging);
+  }
+  if (def.postWrap) {
+    instance = def.postWrap(instance);
   }
 
   if (isDefault) {

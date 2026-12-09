@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { getClient, onAfterCommit, runInTransaction } from "./transaction-context";
 import {
   entityFiles,
@@ -346,3 +347,9 @@ export const entityFilesLoggingConfig: StorageLoggingConfig<EntityFilesStorage> 
     },
   },
 };
+
+export const entityFilesStorage = defineStorage({
+  name: "entityFiles",
+  logging: entityFilesLoggingConfig,
+  build: () => createEntityFilesStorage(),
+});

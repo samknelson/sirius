@@ -1,10 +1,11 @@
 import { getClient } from './transaction-context';
-import { composedStoragePart } from "./composed";
 import { commTags, optionsCommTags, type CommTagLink, type OptionsCommTag } from '@shared/schema';
 import { eq, and, inArray } from 'drizzle-orm';
 import { runInTransaction } from './transaction-context';
 import type { StorageLoggingConfig } from './middleware/logging';
 import { storageLogger } from '../logger';
+import { defineStorage, getStorage, type StorageDefinition } from './registry';
+import { commStorage } from './comm';
 
 type CommTagsStorageRef = CommTagsStorage;
 
@@ -226,6 +227,15 @@ export function createCommTagsStorageImpl(deps: CommTagsStorageDeps = {}): CommT
   };
 }
 
+export const commTagsStorage: StorageDefinition<CommTagsStorage> = defineStorage({
+  name: "commTags",
+  logging: commTagsLoggingConfig,
+  build: (): CommTagsStorage =>
+    createCommTagsStorageImpl({
+      resolveCommLabel: (id) => getStorage(commStorage).getLogLabel(id),
+    }),
+});
+
 /**
  * The composed `storage.commTags`.
  *
@@ -234,5 +244,5 @@ export function createCommTagsStorageImpl(deps: CommTagsStorageDeps = {}): CommT
  * loads.
  */
 export function createCommTagsStorage(): CommTagsStorage {
-  return composedStoragePart("commTags");
+  return getStorage(commTagsStorage);
 }

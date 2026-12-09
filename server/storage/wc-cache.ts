@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { createHash } from 'crypto';
 import { sql, and, eq, lt, desc, ilike, isNull, type SQL } from 'drizzle-orm';
 import { pluginConfigs, wcCache, type WcCacheOutcome } from '@shared/schema';
@@ -449,3 +450,8 @@ export function createWcCacheStorage(): WcCacheStorage {
 }
 
 export const wcCacheStorage = createWcCacheStorage();
+
+export const wcCacheStorageDef = defineStorage({
+  name: "wcCache",
+  build: () => createWcCacheStorage(),
+});

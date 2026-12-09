@@ -30,7 +30,7 @@ import { isSingletonPluginType } from "../../plugins/_core/kinds";
 import { eventBus, EventType } from "../../services/event-bus";
 import { logger } from "../../logger";
 import { notifyLocalConfigurationCommit } from "../../services/configuration-cache-registry";
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 import {
   createChargeSubsidiaryStorage,
   createDispatchSubsidiaryStorage,
@@ -665,6 +665,14 @@ export function withAuditedPluginConfigBulkOperations(
   };
 }
 
+export const pluginConfigStorage = defineStorage({
+  name: "pluginConfigs",
+  readCache: pluginConfigReadCacheConfig,
+  logging: pluginConfigLoggingConfig,
+  postWrap: withAuditedPluginConfigBulkOperations,
+  build: () => createPluginConfigStorageImpl(),
+});
+
 /**
  * The composed `storage.pluginConfigs`: one instance, with the logging and
  * read-cache wrappers this module's configs ask for already applied.
@@ -673,5 +681,5 @@ export function withAuditedPluginConfigBulkOperations(
  * instance built here would silently skip them.
  */
 export function createPluginConfigStorage(): PluginConfigStorage {
-  return composedStoragePart("pluginConfigs");
+  return getStorage(pluginConfigStorage);
 }

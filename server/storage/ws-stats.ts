@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { sql, and, eq, gte, lte, asc, type SQL } from 'drizzle-orm';
 import { wsStats } from '@shared/schema';
 import { addDaysYmd, type Ymd } from '@shared/utils/date';
@@ -405,3 +406,8 @@ export function createWsStatsStorage(): WsStatsStorage {
     },
   };
 }
+
+export const wsStatsStorage = defineStorage({
+  name: "wsStats",
+  build: () => createWsStatsStorage(),
+});

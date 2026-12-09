@@ -3,7 +3,7 @@ import { companies, type Company, type InsertCompany, employerCompanies, type Em
 import { employers } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../middleware/logging";
-import { composedStoragePart } from "../composed";
+import { defineStorage, getStorage } from "../registry";
 
 export interface CompanyStorage {
   getAll(): Promise<Company[]>;
@@ -203,5 +203,17 @@ export const employerCompanyLoggingConfig: StorageLoggingConfig<EmployerCompanyS
  * instance built here would silently skip them.
  */
 export function createEmployerCompanyStorage(): EmployerCompanyStorage {
-  return composedStoragePart("employerCompanies");
+  return getStorage(employerCompanyStorage);
 }
+
+export const companyStorage = defineStorage({
+  name: "companies",
+  logging: companyLoggingConfig,
+  build: () => createCompanyStorage(),
+});
+
+export const employerCompanyStorage = defineStorage({
+  name: "employerCompanies",
+  logging: employerCompanyLoggingConfig,
+  build: () => createEmployerCompanyStorageImpl(),
+});

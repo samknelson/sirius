@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { sql, type SQL } from "drizzle-orm";
 import { getClient, runInTransaction } from "../transaction-context";
 import { storageLogger } from "../../logger";
@@ -372,3 +373,8 @@ export function createEntityMetadataSeedStorage(): EntityMetadataSeedStorage {
     },
   };
 }
+
+export const entityMetadataSeedStorage = defineStorage({
+  name: "entityMetadataSeed",
+  build: () => createEntityMetadataSeedStorage(),
+});

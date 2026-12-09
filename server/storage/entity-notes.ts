@@ -7,7 +7,7 @@ import { defineLoggingConfig } from "./middleware/logging";
 import { getNoteContextTable, isNoteContextAvailable } from "./entity-notes-context-tables";
 import { alterHooks } from "@shared/alter";
 import { entityNotesDeleteRefusalHook, EntityNoteDeleteRefusedError } from "../services/entity-notes/extensions";
-import { composedStoragePart } from "./composed";
+import { defineStorage, getStorage } from "./registry";
 
 
 function emitNoteChanged(
@@ -243,5 +243,11 @@ export function createEntityNotesStorageImpl(): EntityNotesStorage {
  * instance built here would silently skip them.
  */
 export function createEntityNotesStorage(): EntityNotesStorage {
-  return composedStoragePart("entityNotes");
+  return getStorage(entityNotesStorage);
 }
+
+export const entityNotesStorage = defineStorage({
+  name: "entityNotes",
+  logging: entityNotesLoggingConfig,
+  build: () => createEntityNotesStorageImpl(),
+});

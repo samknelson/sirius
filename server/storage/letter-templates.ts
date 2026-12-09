@@ -1,3 +1,4 @@
+import { defineStorage } from "./registry";
 import { and, arrayContains, asc, eq } from "drizzle-orm";
 import {
   letterTemplates,
@@ -86,3 +87,9 @@ export const letterTemplateLoggingConfig =
       },
     },
   });
+
+export const letterTemplateStorage = defineStorage({
+  name: "letterTemplates",
+  logging: letterTemplateLoggingConfig,
+  build: () => createLetterTemplateStorage(),
+});

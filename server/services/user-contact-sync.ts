@@ -1,5 +1,5 @@
 import type { User } from "@shared/schema";
-import type { ContactsStorage } from "../storage/contacts";
+import type { ContactStorage } from "../storage/contacts";
 import { generateDisplayName } from "@shared/schema";
 import { normalizeUserEmail } from "@shared/utils/user-email";
 
@@ -7,7 +7,7 @@ export interface UserContactSyncService {
   ensureContactForUser(user: User, previousEmail?: string | null): Promise<void>;
 }
 
-export function createUserContactSyncService(contacts: ContactsStorage): UserContactSyncService {
+export function createUserContactSyncService(contacts: ContactStorage): UserContactSyncService {
   return {
     async ensureContactForUser(user: User, previousEmail?: string | null): Promise<void> {
       user = { ...user, email: normalizeUserEmail(user.email) };

@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { getClient, onAfterCommit } from '../transaction-context';
 import { workerWshDenorm, type WorkerWshDenorm } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -70,3 +71,8 @@ export function createWorkerWshDenormStorage(): WorkerWshDenormStorage {
     },
   };
 }
+
+export const workerWshDenormStorage = defineStorage({
+  name: "workerWshDenorm",
+  build: () => createWorkerWshDenormStorage(),
+});

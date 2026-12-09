@@ -1,3 +1,4 @@
+import { defineStorage } from "../../registry";
 import { createNoopValidator } from '../../utils/validation';
 import { getClient } from '../../transaction-context';
 import { eq, desc, ilike, or, and, SQL } from "drizzle-orm";
@@ -281,3 +282,9 @@ export const btuEmployerMapLoggingConfig: StorageLoggingConfig<BtuEmployerMapSto
     },
   },
 };
+
+export const btuEmployerMapStorage = defineStorage({
+  name: "btuEmployerMap",
+  logging: btuEmployerMapLoggingConfig,
+  build: () => createBtuEmployerMapStorage(),
+});

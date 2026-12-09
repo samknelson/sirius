@@ -1,3 +1,4 @@
+import { defineStorage } from "../registry";
 import { createNoopValidator } from "../utils/validation";
 import { getClient } from "../transaction-context";
 import { jobRuns, users, type JobRun, type InsertJobRun } from "@shared/schema";
@@ -201,3 +202,8 @@ export function createJobRunStorage(): JobRunStorage {
     },
   };
 }
+
+export const jobRunStorage = defineStorage({
+  name: "jobRuns",
+  build: () => createJobRunStorage(),
+});
