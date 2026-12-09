@@ -10,14 +10,16 @@ import type { CoverageEvidence } from "./coverage-conflicts";
 export const COVERAGE_ENTRY_PK = "coverage-entry:";
 
 export function coverageSummary(
-  evidence: Pick<CoverageEvidence, "rule" | "exclusions" | "warnings" | "fingerprint" | "exclusionDigest">,
+  evidence: Pick<CoverageEvidence, "rule" | "exclusions" | "warnings" | "fingerprint" | "exclusionDigest" | "staleMaintenance">,
   acknowledgement: EdiCoverageAcknowledgement | null,
 ): EdiCoverageRunSummary {
   const byReason: Partial<Record<EdiCoverageEntryReason, number>> = {};
   for (const entry of [...evidence.exclusions, ...evidence.warnings])
     byReason[entry.reason] = (byReason[entry.reason] ?? 0) + 1;
+  const staleMaintenance = evidence.staleMaintenance?.total ? evidence.staleMaintenance : null;
   return { rule: evidence.rule, exclusionCount: evidence.exclusions.length, warningCount: evidence.warnings.length,
-    byReason, fingerprint: evidence.fingerprint, exclusionDigest: evidence.exclusionDigest, acknowledgement };
+    byReason, fingerprint: evidence.fingerprint, exclusionDigest: evidence.exclusionDigest, acknowledgement,
+    ...(staleMaintenance ? { staleMaintenance } : {}) };
 }
 
 const SNAPSHOT_BYTES = 2_000_000;

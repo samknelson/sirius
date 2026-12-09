@@ -62,10 +62,12 @@ function acknowledgementFor(data: any, exclusionDigest: string, rule: string): E
 }
 
 function coverageSnapshot(evidence: CoverageEvidence, data: any) {
+  const staleMaintenance = evidence.staleMaintenance?.total ? evidence.staleMaintenance : null;
   return {
     rule: evidence.rule, fingerprint: evidence.fingerprint, revision: coverageRevision(data),
     exclusionDigest: evidence.exclusionDigest, checkedAt: new Date().toISOString(),
     population: evidence.population, timings: evidence.timings,
+    ...(staleMaintenance ? { staleMaintenance } : {}),
     ...coverageSummaryCounts(evidence),
     // Bound what is saved for the screen, never what a run excludes or reports.
     ...snapshotLists(evidence.exclusions, evidence.warnings),
@@ -327,6 +329,7 @@ const coverageStep: WizardStepHandler = {
       ready: !!snapshot && data.progress?.coverage?.status === "completed",
       ...(snapshot ? {
         fingerprint: snapshot.fingerprint, checkedAt: snapshot.checkedAt, population: snapshot.population,
+        staleMaintenance: snapshot.staleMaintenance ?? null,
         timings: snapshot.timings, exclusionDigest: snapshot.exclusionDigest,
         exclusionCount: snapshot.exclusionCount, warningCount: snapshot.warningCount, byReason: snapshot.byReason,
         shown: snapshot.shown, exclusions: snapshot.exclusions, warnings: snapshot.warnings,
@@ -538,6 +541,7 @@ const runStep: WizardStepHandler = {
     const firstRead = evidence && {
       rule: evidence.rule, exclusions: evidence.exclusions, warnings: evidence.warnings,
       fingerprint: evidence.fingerprint, exclusionDigest: evidence.exclusionDigest,
+      staleMaintenance: evidence.staleMaintenance,
     };
     evidence = undefined;
 

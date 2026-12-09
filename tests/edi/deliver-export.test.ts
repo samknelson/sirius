@@ -36,6 +36,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../../server/storage", () => ({ storage: {
   wizards: {
     getById: async () => structuredClone(state.wizard),
+    lockForUpdate: async () => {},
     getReportData: (...args: unknown[]) => state.getRows(...args),
     update: (...args: unknown[]) => state.update(...args),
     writeStepProgress: (...args: unknown[]) => state.writeProgress(...args),
@@ -639,6 +640,38 @@ describe("authorized, read-only Deliver exports", () => {
       expect(call[2]).toBe(native.filename);
       expect((call[3] as Buffer).toString("utf8")).toBe(native.content);
       expect((call[3] as Buffer).toString("utf8")).not.toContain("QA-only");
+    }
+  });
+  it("carries stale maintenance warnings through Coverage sources, Generate, Results, and Deliver without requiring acknowledgement", async () => {
+    const staleMaintenance = { coverageSpans: 2, terminationEvents: 1, total: 3 };
+    vi.mocked(readCoverageEvidence).mockImplementation(async () => evidence({ staleMaintenance }) as any);
+    state.wizard.currentStep = "coverage";
+    expect((await postCoverage({})).status).toBe(202);
+    await finished();
+    // Stale maintenance warns without requiring exclusion acknowledgement on its own.
+    expect(coverageState()).toBe("completed");
+    expect((await navigate()).status).toBe(200);
+    expect(state.wizard.currentStep).toBe("run");
+    expect(state.wizard.data.coverageSnapshot).toMatchObject({ staleMaintenance });
+    expect(await (await get("/coverage/data")).json()).toMatchObject({ ready: true, staleMaintenance });
+
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(["member"]);
+    const process = vi.spyOn(plugin, "processBatch").mockResolvedValue([{ pk: "member", firstName: "Fixture" }]);
+    try {
+      const result = await runGenerate();
+      expect((result?.data?.reportMeta as any)?.coverage).toMatchObject({ staleMaintenance, exclusionCount: 0 });
+      state.wizard.data = { ...state.wizard.data, ...result!.data, progress: { run: { status: "completed" } } };
+      expect(await (await get("/results/data")).json()).toMatchObject({
+        reportMeta: { coverage: { staleMaintenance } },
+      });
+      expect(await (await get("/deliver/data")).json()).toMatchObject({
+        ready: true,
+        coverage: { staleMaintenance },
+      });
+    } finally {
+      keys.mockRestore();
+      process.mockRestore();
     }
   });
 });

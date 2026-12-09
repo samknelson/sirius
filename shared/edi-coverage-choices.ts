@@ -96,6 +96,15 @@ export interface EdiCoverageAcknowledgement {
   exclusionCount: number;
   rule: EdiCoverageRule;
 }
+/** Stale (recompute-pending) maintenance counts present when coverage was checked or generated. */
+export interface EdiStaleMaintenanceSummary {
+  /** Workers with stale worker-benefit-coverage-spans records. */
+  coverageSpans: number;
+  /** Workers with stale trust-wmb-terminate records (0 when endings are not included). */
+  terminationEvents: number;
+  /** Total stale records across checked maintenance configurations. */
+  total: number;
+}
 /** Saved with a generated run; small enough to travel with every load. */
 export interface EdiCoverageRunSummary {
   rule: EdiCoverageRule;
@@ -105,6 +114,7 @@ export interface EdiCoverageRunSummary {
   fingerprint: string;
   exclusionDigest: string;
   acknowledgement: EdiCoverageAcknowledgement | null;
+  staleMaintenance?: EdiStaleMaintenanceSummary | null;
 }
 
 /** A source choice saved by an older run. Shown read-only; no longer accepted. */
@@ -145,6 +155,7 @@ export interface EdiCoverageReview {
   checkedAt?: string;
   /** People with coverage in the months the check read. */
   population?: number;
+  staleMaintenance?: EdiStaleMaintenanceSummary | null;
   timings?: { phase: string; milliseconds: number }[];
   exclusionDigest?: string;
   exclusionCount?: number;

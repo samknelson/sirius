@@ -12,7 +12,7 @@ import {
 } from "./coverage-conflicts";
 import { isEdiCobra } from "./coverage-segments";
 import { conflictRuleInForce } from "./coverage-settings";
-import { assertCoverageEventsReady, staleStartsError } from "./coverage-readiness";
+import { assertCoverageEventsReady, CoverageEventsNotReadyError, staleStartsError } from "./coverage-readiness";
 import { readSegmentConflicts, resolveSegmentStarts } from "./coverage-starts";
 import { readTerminationEvidence, type TerminationCandidate } from "./termination-population";
 import { monthIndex, monthParts, monthStart, readTerminationPolicy, terminationWindow } from "./termination-policy";
@@ -89,7 +89,7 @@ export async function readCoverageEvidence(
     return { benefitIds, supplementalIds: supplemental.map(b => b.id).filter(id => !benefitIds.includes(id)) };
   });
 
-  const { population, revision } = await phase("Checking maintained coverage",
+  const { population, revision, staleMaintenance } = await phase("Checking maintained coverage",
     () => assertCoverageEventsReady(ctx, benefitIds, terminations ? window.firstEnd : window.report, window.report, terminations));
   budget.check(population);
 
@@ -241,7 +241,14 @@ export async function readCoverageEvidence(
     });
     for (const id of anchors) {
       const start = starts.get(id);
-      if (!start) throw new Error(`WMB ${id}: coverage changed while it was being checked. Check Coverage sources again.`);
+      if (!start) {
+        if (staleMaintenance.coverageSpans > 0) {
+          throw new CoverageEventsNotReadyError(
+            `WMB ${id} has no computed coverage span yet while ${staleMaintenance.coverageSpans} coverage span record(s) are stale. ` +
+            "Wait for Worker benefit coverage spans maintenance to finish computing stale records, then check Coverage sources again.");
+        }
+        throw new Error(`WMB ${id}: coverage changed while it was being checked. Check Coverage sources again.`);
+      }
       counts.coverageMonthsRead += start.monthsRead;
       counts.monthsBeforeRunStart += start.monthsBeforeRunStart;
       if (start.problem === "missing-event") unready.missing.add(start.workerId);
@@ -315,9 +322,9 @@ export async function readCoverageEvidence(
     terminations ? window.firstEnd : window.report, window.report, terminations);
   if (revision !== finalReadiness.revision)
     throw new Error("Coverage changed during this check. Check Coverage sources again before generating or delivering.");
-  budget.log("complete", "Evidence complete", { population, exclusions: exclusions.length, warnings: warnings.length });
+  budget.log("complete", "Evidence complete", { population, exclusions: exclusions.length, warnings: warnings.length, staleMaintenance: staleMaintenance.total });
   return { rule, excludedIds, starts, terminationCandidates, exclusions, warnings,
-    exclusionDigest: digest, fingerprint, population, timings, budget };
+    exclusionDigest: digest, fingerprint, population, staleMaintenance, timings, budget };
 }
 
 function monthGroups(rows: readonly EvidenceRow[]): Map<string, EvidenceRow[]> {

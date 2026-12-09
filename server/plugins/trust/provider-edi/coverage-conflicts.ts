@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type {
   EdiCoverageEntry, EdiCoverageEntryReason, EdiCoverageExclusionReason, EdiCoverageRule,
+  EdiStaleMaintenanceSummary,
 } from "@shared/edi-coverage-choices";
 import { isEdiCobra, type SegmentCoverage } from "./coverage-segments";
 import { monthEnd, monthIndex, monthStart } from "./termination-policy";
@@ -211,6 +212,8 @@ export interface CoverageEvidence {
   fingerprint: string;
   /** People with coverage in the months this run reads. */
   population: number;
+  /** Stale (recompute-pending) maintenance counts observed during the check. */
+  staleMaintenance?: EdiStaleMaintenanceSummary;
   /** Per-phase wall time, in the order the phases ran. */
   timings: { phase: string; milliseconds: number }[];
   budget: CoverageBudget;

@@ -15,7 +15,7 @@ import {
   type EdiCoverageReview,
 } from "@shared/edi-coverage-choices";
 import { useCoverageReview } from "./use-coverage-review";
-import { CoverageEntryList, ExclusionDownload, RULE_TEXT, formatWhen } from "./CoverageEntries";
+import { CoverageEntryList, ExclusionDownload, RULE_TEXT, StaleMaintenanceNotice, formatWhen } from "./CoverageEntries";
 import { CoverageEntityLink, coverageRecordHref, workerHref } from "./CoverageEntityLink";
 
 /** Same narrow policy as case entries: person names and coverage record IDs only. */
@@ -181,6 +181,7 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
           <p className="rounded-md bg-muted/50 p-4 text-sm">Not applicable. This hours-only configuration does not read coverage sources.</p>}
         {current && <div className="space-y-3">
           <p className="rounded-md bg-muted/50 p-3 text-sm" data-testid="text-coverage-rule">{current.rule ? RULE_TEXT[current.rule] : ""}</p>
+          <StaleMaintenanceNotice staleMaintenance={current.staleMaintenance} phase="check" />
           <p role="status" className="text-sm" data-testid="text-coverage-summary">
             {current.exclusionCount
               ? `${current.exclusionCount} coverage record group${current.exclusionCount === 1 ? " is" : "s are"} left out of this file.`

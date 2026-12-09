@@ -79,28 +79,40 @@ export const ediTerminationGuidance = `
   relationship dates do not independently decide entitlement.</p>
   <p>Coverage checks distinguish initial backfill, stale or processing records, failed
   records, and ready records. An empty span list is not proof of no coverage while
-  maintenance is incomplete. The check reports counts across the worker maintenance
-  population and refuses to estimate dates. Ask an administrator to verify
+  maintenance is incomplete. When <strong>Worker benefit coverage spans</strong> (or
+  <strong>Trust WMB Terminate Events</strong>, for files that include endings) have
+  stale or processing records, the check completes with a non-blocking warning showing
+  how many records are stale and uses the last computed coverage spans while background
+  maintenance catches up. That stale-maintenance warning is carried onto
+  <strong>Generate</strong>, <strong>Results</strong>, and <strong>Deliver</strong>,
+  and does not require exclusion acknowledgement on its own. If you need updated spans
+  before sending, wait for scheduled maintenance to finish and select
+  <strong>Check coverage again</strong>.</p>
+  <p>The check and generation still stop rather than estimate dates when: the benefits
+  component is disabled; <strong>Worker benefit coverage spans</strong> (or
+  <strong>Trust WMB Terminate Events</strong>, when endings are enabled) does not have
+  exactly one enabled configuration; any worker in the maintenance population is awaiting
+  initial backfill; any maintenance record is in <strong>Error</strong> (failed) status;
+  coverage or maintenance state changes during a check or generation; or an included
+  member's coverage record has no computed span yet. Ask an administrator to verify
   <strong>Worker benefit coverage spans</strong> under denormalization settings.
   Backfill queues missing initial records; recompute processes stale records.
   Failed records need administrator review before rebuilding. Do not clear coverage
-  or run eligibility scans to refresh this reading. Files that include endings also require <strong>Trust WMB
-  Terminate Events</strong> to be enabled and fully current; ready spans cannot
-  substitute for unfinished ending evidence. Then select <strong>Check coverage again</strong>. Backfill queues
-  work; it does not mean computation has finished. Coverage changed during a check
-  or generation requires another check and generation before delivery.</p>
+  or run eligibility scans to refresh this reading. Then select
+  <strong>Check coverage again</strong>. Backfill queues work; it does not mean
+  computation has finished. Coverage changed during a check or generation requires
+  another check and generation before delivery.</p>
   <p><strong>Saved failed coverage check</strong> shows a historical result and its
   recorded finish time (or start time for older checks), not current maintenance
   counts. Older checks without a timestamp say so. Refresh the relevant denorm
   detail page with <strong>Refresh counts</strong>. A pending or requeued WMB scan
   temporarily makes its prior summary unavailable. When it finishes, a changed
-  termination or an affected inferred ending can queue new span work. Finish pending
-  and processing scans, then let <strong>Trust WMB Terminate Events</strong> and
-  <strong>Worker benefit coverage spans</strong> become current before retrying.
+  termination or an affected inferred ending can queue new span work.
   <strong>Check coverage again</strong> starts a new read after a confirmed failure;
   once admitted, it replaces the old failure display with progress. A refused or
   unavailable admission does not erase the saved failure. A new check still refuses
-  any genuinely missing, stale, processing or failed maintenance records.</p>
+  missing initial backfill, failed maintenance records, misconfigured maintenance,
+  or any included member whose span has never been computed.</p>
   <p><strong>Coverage ending evidence needs correction</strong> is different from
   unfinished maintenance. An OK maintenance count means computation finished,
   not that every ending has consistent evidence. A

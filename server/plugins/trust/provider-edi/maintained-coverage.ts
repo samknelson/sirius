@@ -29,7 +29,7 @@ export async function maintainedStarts(db: Db, ids: readonly string[]): Promise<
         AND i.month >= (s.data->>'continuityStartMonth')::date
         AND i.month < make_date(w.year, w.month, 1)) AS conflict_records
     FROM trust_wmb w
-    JOIN denorm d ON d.entity_id = w.worker_id AND d.entity_type = 'worker' AND d.status = 'ok'
+    JOIN denorm d ON d.entity_id = w.worker_id AND d.entity_type = 'worker' AND d.status IN ('ok', 'stale')
     JOIN plugin_configs c ON c.id = d.config_id AND c.plugin_kind = 'denorm'
       AND c.plugin_id = ${COVERAGE_SPAN_PLUGIN} AND c.enabled
     JOIN denorm_span s ON s.denorm_id = d.id AND s.subject_id = w.benefit_id
@@ -53,7 +53,7 @@ export async function maintainedConflicts(
   const result = await db.execute(sql`
     SELECT DISTINCT i.data FROM (VALUES ${values}) a(id, start_month)
     JOIN trust_wmb w ON w.id = a.id
-    JOIN denorm d ON d.entity_id = w.worker_id AND d.status = 'ok'
+    JOIN denorm d ON d.entity_id = w.worker_id AND d.entity_type = 'worker' AND d.status IN ('ok', 'stale')
     JOIN plugin_configs c ON c.id = d.config_id AND c.plugin_id = ${COVERAGE_SPAN_PLUGIN}
       AND c.plugin_kind = 'denorm' AND c.enabled
     JOIN denorm_issue i ON i.denorm_id = d.id AND i.subject_id = w.benefit_id
@@ -81,7 +81,7 @@ export async function maintainedTerminations(
   const first = monthStart(window.firstEnd + 1), last = monthStart(window.report);
   const problems = await ctx.storage.readOnly.query(db => db.select({ data: denormIssue.data })
     .from(denormIssue).innerJoin(denorm, eq(denormIssue.denormId, denorm.id))
-    .where(and(eq(denorm.configId, config.id), inArray(denormIssue.subjectId, benefitIds),
+    .where(and(eq(denorm.configId, config.id), inArray(denorm.status, ["ok", "stale"]), inArray(denormIssue.subjectId, benefitIds),
       sql`EXISTS (SELECT 1 FROM workers alive WHERE alive.id = ${denorm.entityId})`,
       gte(denormIssue.month, first), lte(denormIssue.month, last),
       // A disabled role must not veto this feed. Empty/malformed record
@@ -104,7 +104,7 @@ export async function maintainedTerminations(
   const spans = await readBudgetedPages(budget, (after, pageSize) => ctx.storage.readOnly.query(db =>
     db.select({ id: denormSpan.id, data: denormSpan.data }).from(denormSpan)
       .innerJoin(denorm, eq(denormSpan.denormId, denorm.id))
-      .where(and(eq(denorm.configId, config.id), eq(denorm.status, "ok"),
+      .where(and(eq(denorm.configId, config.id), inArray(denorm.status, ["ok", "stale"]),
         sql`EXISTS (SELECT 1 FROM workers alive WHERE alive.id = ${denorm.entityId})`,
         inArray(denormSpan.subjectId, benefitIds),
         gte(denormSpan.terminationMonth, first), lte(denormSpan.terminationMonth, last),

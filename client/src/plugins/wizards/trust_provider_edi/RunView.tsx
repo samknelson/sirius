@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { RunProgressView } from "@/components/wizards/framework/RunProgressView";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
 import { useCoverageReview } from "./use-coverage-review";
-import { formatWhen } from "./CoverageEntries";
+import { StaleMaintenanceNotice, formatWhen } from "./CoverageEntries";
 
 export function RunView(props: WizardStepComponentProps) {
   const { review, refresh, ready, running, statusUnavailable, needsAcknowledgement } = useCoverageReview(props.wizardId, false);
@@ -26,6 +26,8 @@ export function RunView(props: WizardStepComponentProps) {
         <Button className="mt-3" size="sm" variant="outline" onClick={() => void refresh()} disabled={review.isFetching}>Refresh coverage check</Button>
       </AlertDescription>
     </Alert>}
+    {ready && review.data?.applicable &&
+      <StaleMaintenanceNotice staleMaintenance={review.data.staleMaintenance} phase="generate" />}
     {acknowledged && <p role="status" className="rounded-md border p-3 text-sm">
       This file will leave out {acknowledged.exclusionCount} coverage record group(s), acknowledged by {acknowledged.acknowledgedBy} on {formatWhen(acknowledged.acknowledgedAt)}.
       Generation reads coverage again and stops if the list has changed.

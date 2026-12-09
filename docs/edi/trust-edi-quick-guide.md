@@ -69,7 +69,8 @@ duplicates are not conflicts.
 | Successful check: **Warnings (not excluded)** | Review the notices; warnings do not remove anyone. No acknowledgement is required when nothing is excluded. |
 | **Historical conflicts — no effect on this file** | Expand for earlier competing records within uninterrupted coverage, not a generation job. Under the exclusion rule, matching-class evidence preserves the start date and the member stays. These notices need no acknowledgement; the stricter rule can still refuse them. |
 | **Saved failed coverage check** | This is a historical failure, not live maintenance counts or a successful exclusion list. Nothing was excluded or acknowledged by that check. Resolve the named problem, then select **Check coverage again**. |
-| Missing initial coverage maintenance, stale/processing records, or disabled/unavailable maintenance | Ask an administrator to inspect **Worker benefit coverage spans** in denormalization settings and use **Refresh counts**. Backfill queues missing initial records; recompute processes stale records. If endings are included, **Trust WMB Terminate Events** must also be enabled and current; process it before spans. Let pending/processing scans and queued maintenance finish, then check again. Empty spans do not prove no coverage. |
+| **Stale coverage maintenance detected** (warning) | Stale or processing records in **Worker benefit coverage spans** (or **Trust WMB Terminate Events** when endings are enabled) warn rather than block. The check and **Generate** proceed using the last computed coverage spans while background maintenance catches up, and the warning carries onto **Generate**, **Results**, and **Deliver** without requiring exclusion acknowledgement on its own. If you need updated spans before sending, wait for scheduled maintenance to finish and select **Check coverage again**. |
+| Missing initial coverage maintenance, disabled/ambiguous maintenance, or never-computed included span | These still block the check and generation rather than estimating dates. Ask an administrator to inspect **Worker benefit coverage spans** (and **Trust WMB Terminate Events** when endings are included) in denormalization settings and use **Refresh counts**. Backfill queues missing initial records; recompute processes stale records whose spans have not been computed yet. Let queued maintenance finish, then check again. Empty spans do not prove no coverage. |
 | Failed maintenance records or **Coverage ending evidence needs correction** | Administrator review is needed. Completed maintenance does not prove consistent evidence. For `termination-coverage-missing`, compare the original scan's previous-month evidence with authoritative coverage history; for `unsupported-termination`, inspect the current scan results supporting the ending. Review historical inferred endings against source history. Preserve evidence in any approved repair, then check again. Do not add coverage, delete events, run eligibility scans or repeatedly recompute merely to pass. |
 | Missing family relationship or subscriber coverage | This stops the check; it is not an exclusion to acknowledge. Ask an administrator to correct the named family/coverage evidence for the relevant month. The file cannot invent a subscriber. |
 | Evidence, settings, rule or exclusion list changed | Run a fresh check; review and acknowledge any exclusions again, then regenerate before delivery. Generation rereads evidence and stops for a changed acknowledged list or evidence changed during generation; old/partial output is not downloadable. |
@@ -88,9 +89,10 @@ Select **Next** to reach Generate. Then review **Results**, including
 **Termination role**, **Last covered date** and **Termination evidence**.
 Download the **Provider file** and **Carrier-layout CSV** for review; the CSV is
 for checking, not transmission as the carrier file. In **Deliver**, recheck
-termination counts, inferred-history warnings, exclusion counts, the recorded
-rule and acknowledgement. Dependents held back because their subscriber has no
-row for that benefit are listed there; no subscriber row is invented.
+termination counts, inferred-history warnings, any stale-maintenance warning,
+exclusion counts, the recorded rule and acknowledgement. Dependents held back
+because their subscriber has no row for that benefit are listed there; no
+subscriber row is invented.
 
 Handle downloads, including the exclusion list, as sensitive personal data.
 Generation support does not establish carrier acceptance of termination fields;

@@ -36,7 +36,7 @@ vi.mock("../../server/storage", async () => {
 import { createDenormStorage } from "../../server/storage/system/denorm";
 import { createDenormSpansStorage } from "../../server/storage/system/denorm-spans";
 import { applyComputed } from "../../server/plugins/system/denorm/apply";
-import { maintainedStarts } from "../../server/plugins/trust/provider-edi/maintained-coverage";
+import { maintainedStarts, maintainedConflicts, maintainedTerminations } from "../../server/plugins/trust/provider-edi/maintained-coverage";
 import { assertCoverageEventsReady } from "../../server/plugins/trust/provider-edi/coverage-readiness";
 import { deriveCoverageSpans } from "../../server/services/coverage-spans/derive";
 import { COVERAGE_SPAN_PLUGIN, type CoverageSpanPayload } from "@shared/coverage-span";
@@ -47,7 +47,6 @@ import { enqueueCoverageSpanInvalidations } from "../../server/storage/trust/cov
 import { compareCoverageSpanEvidence } from "../../server/services/coverage-spans/compare";
 import { createWorkerStorage } from "../../server/storage/workers";
 import { createWmbScanQueueStorage } from "../../server/storage/wmb-scan-queue";
-import { maintainedTerminations } from "../../server/plugins/trust/provider-edi/maintained-coverage";
 import { createTrustWmbEventsStorage } from "../../server/storage/trust/wmb-events";
 import { createWizardStorage } from "../../server/storage/wizards";
 
@@ -114,14 +113,22 @@ describe("maintained coverage on isolated PostgreSQL", () => {
   it("distinguishes initial, stale, failed, ready and computed-empty populations", async () => {
     await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).rejects.toThrow("1 awaiting initial backfill");
     await status.insertStaleBatch([seed]);
-    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).rejects.toThrow("1 stale");
+    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).resolves.toMatchObject({
+      population: 1,
+      staleMaintenance: { coverageSpans: 1, terminationEvents: 0, total: 1 },
+    });
+    // A never-computed stale worker has no retained span and fails closed for included anchors.
+    expect(await maintainedStarts(state.db, ["w-3"])).toEqual([]);
     const claim = (await status.claimStaleForEntity(seed, "failure"))!;
     await status.markErrorIfGeneration(seed, claim.generation, claim.claimToken, "fixture failure");
     await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).rejects.toThrow("1 failed");
     await status.insertStaleBatch([seed]);
     const ready = (await status.claimStaleForEntity(seed, "ready"))!;
     expect(await applyComputed(plugin, "config", "worker", facts, ready.generation, ready.claimToken)).toBe(true);
-    expect(await assertCoverageEventsReady(ctx(), [], 0, 0, false)).toMatchObject({ population: 1 });
+    expect(await assertCoverageEventsReady(ctx(), [], 0, 0, false)).toMatchObject({
+      population: 1,
+      staleMaintenance: { coverageSpans: 0, terminationEvents: 0, total: 0 },
+    });
     expect(await maintainedStarts(state.db, ["w-3"])).toMatchObject([{ coverageStartYmd: "2026-01-01" }]);
   });
   it("rejects an intervening invalidation and competing claims without erasing fresh work", async () => {
@@ -132,7 +139,8 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     expect(await applyComputed(plugin, "config", "worker", { spans: [], issues: [] },
       claim.generation, claim.claimToken)).toBe(false);
     expect((await status.get("worker", "config"))?.status).toBe("stale");
-    expect(await maintainedStarts(state.db, ["w-3"])).toEqual([]);
+    // A stale row still serves its last computed span while background maintenance catches up.
+    expect(await maintainedStarts(state.db, ["w-3"])).toMatchObject([{ coverageStartYmd: "2026-01-01" }]);
     expect((await pool.query("SELECT count(*) FROM denorm_span")).rows[0].count).toBe("1");
   });
   it("rolls back failed replacement and publishes spans and issues together", async () => {
@@ -245,15 +253,19 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     await applyComputed(plugin, "config", "worker", { spans: [], issues: [] }, claim.generation, claim.claimToken);
     await status.clearForConfig("terminate-config");
     await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("trust-wmb-terminate");
-    for (const upstream of ["stale", "error"] as const) {
-      await status.upsertStatus({ entityId: "worker", entityType: "worker", configId: "terminate-config", status: upstream });
-      await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("trust-wmb-terminate");
-    }
+    await status.upsertStatus({ entityId: "worker", entityType: "worker", configId: "terminate-config", status: "stale" });
+    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).resolves.toMatchObject({
+      population: 1,
+      staleMaintenance: { coverageSpans: 0, terminationEvents: 1, total: 1 },
+    });
+    await status.upsertStatus({ entityId: "worker", entityType: "worker", configId: "terminate-config", status: "error" });
+    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("trust-wmb-terminate");
     await status.upsertStatus({ entityId: "worker", entityType: "worker", configId: "terminate-config", status: "ok" });
     await pool.query("UPDATE plugin_configs SET enabled=false WHERE id='terminate-config'");
     await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("exactly one enabled");
     await pool.query("UPDATE plugin_configs SET enabled=true WHERE id='terminate-config'");
-    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).resolves.toMatchObject({ population: 1 });
+    const readyBefore = await assertCoverageEventsReady(ctx(), [], 0, 0, true);
+    expect(readyBefore).toMatchObject({ population: 1, staleMaintenance: { coverageSpans: 0, terminationEvents: 0, total: 0 } });
     await pool.query(`ALTER TABLE trust_wmb_events ALTER COLUMN id SET DEFAULT gen_random_uuid();
       CREATE UNIQUE INDEX fixture_event_key ON trust_wmb_events(worker_id,year,month,benefit_id,event_type)`);
     await createTrustWmbEventsStorage().replaceForWorkerAndType("worker", "terminate", [
@@ -261,7 +273,9 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     ]);
     // Completion of upstream maintenance invalidates an already-ready empty
     // downstream answer in the SAME transaction as the newly retained event.
-    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("worker-benefit-coverage-spans");
+    const staleAfter = await assertCoverageEventsReady(ctx(), [], 0, 0, true);
+    expect(staleAfter).toMatchObject({ population: 1, staleMaintenance: { coverageSpans: 1, terminationEvents: 0, total: 1 } });
+    expect(staleAfter.revision).not.toBe(readyBefore.revision);
   });
   it("converges upstream catch-up without re-invalidating identical termination evidence", async () => {
     const events = createTrustWmbEventsStorage();
@@ -289,7 +303,10 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     ]);
     for (const entityId of ["worker", "dependent"])
       expect(await status.get(entityId, "config")).toMatchObject({ status: "stale" });
-    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("stale");
+    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).resolves.toMatchObject({
+      population: 1,
+      staleMaintenance: { coverageSpans: 1, terminationEvents: 0, total: 1 },
+    });
     await markReady();
     const inferred = await status.get("worker", "config");
     await events.replaceForWorkerAndType("worker", "terminate", [
@@ -334,13 +351,16 @@ describe("maintained coverage on isolated PostgreSQL", () => {
         true, {}, undefined, undefined, wizard.type, "safe-retry", fresh.data);
     };
     await enqueueCoverageSpanInvalidations(["worker"], "role_history_source_change");
+    const failedClaim = (await status.claimStaleForEntity(seed, "blocking-failure"))!;
+    await status.markErrorIfGeneration(seed, failedClaim.generation, failedClaim.claimToken, "fixture failure");
     expect(await admit("failed-check")).toBeDefined();
     let failure = "";
     try { await assertCoverageEventsReady(ctx(), [], 0, 0, true); }
     catch (error) { failure = (error as Error).message; }
-    expect(failure).toContain("stale");
+    expect(failure).toContain("1 failed");
     await wizards.writeStepProgress(wizard.id, "coverage", "failed-check",
       { status: "failed", error: failure, failedAt: new Date().toISOString() });
+    await status.insertStaleBatch([seed]);
     for (const entityId of ["worker", "dependent"]) {
       const claim = (await status.claimStaleForEntity({ ...seed, entityId }, `retry-${entityId}`))!;
       await applyComputed(plugin, "config", entityId, facts, claim.generation, claim.claimToken);
@@ -407,7 +427,10 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     for (const entityId of ["worker", "dependent", "old-dependent"])
       expect((await status.get(entityId, "config"))?.status).toBe("stale");
     expect((await status.get("worker", "config"))!.generation).toBeGreaterThan(before);
-    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).rejects.toThrow("stale");
+    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, true)).resolves.toMatchObject({
+      population: 1,
+      staleMaintenance: { coverageSpans: 1, terminationEvents: 0, total: 1 },
+    });
     expect((await createCoverageSpanSourceStorage().read("worker")).events[0].decision).toBe("unsupported");
   });
   it.each(["month", "single-invalidation", "bulk-invalidation"] as const)(
@@ -440,9 +463,11 @@ describe("maintained coverage on isolated PostgreSQL", () => {
         expect((await status.get(entityId, "config"))?.status).toBe("stale");
       const owner = (await status.claimStaleForEntity(seed, `reset-${mode}`))!;
       await applyComputed(plugin, "config", "worker", { spans: [], issues: [] }, owner.generation, owner.claimToken);
-      // Recomputing just the queue owner cannot make the former recipient's
-      // obsolete ending acceptable. Both live recipients remain in the barrier.
-      await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).rejects.toThrow("2 stale");
+      // Recomputing just the queue owner leaves both live recipients stale in the
+      // readiness count so operators see the stale warning until they recompute.
+      await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).resolves.toMatchObject({
+        staleMaintenance: { coverageSpans: 2, terminationEvents: 0, total: 2 },
+      });
     });
   it("resumes bounded backfill and drains representative synthetic worker spans", async () => {
     await pool.query(`INSERT INTO workers SELECT 'population-' || n FROM generate_series(1,1000) n`);
@@ -578,5 +603,53 @@ describe("maintained coverage on isolated PostgreSQL", () => {
         last_affected_count: 1,
       }),
     ]));
+  });
+
+  it("reads retained spans, conflicts, and terminations for stale rows while excluding error rows and catching stale-to-ok transitions", async () => {
+    await pool.query(`UPDATE trust_wmb SET month = 3 WHERE id = 'w-3'`);
+    await status.insertStaleBatch([seed]);
+    const readyClaim = (await status.claimStaleForEntity(seed, "stale-reader-seed"))!;
+    const endingSpan = {
+      ...facts.spans[0],
+      ending: { month: "2026-04-01", reason: "retained-coverage-inference" as const, eventId: "stale-ending-event", eventData: { provenance: "coverage_inferred" } },
+    };
+    const conflictIssue = {
+      workerId: "worker", benefitId: "benefit", month: "2026-02-01", reason: "conflicting-coverage" as const,
+      records: [{ id: "w-2", workerId: "worker", benefitId: "benefit", year: 2026, month: 2,
+        employerId: "employer", sourceRelationId: null, employerSiriusId: "ordinary" }],
+      relatedRecords: [],
+    };
+    await applyComputed(plugin, "config", "worker", { spans: [endingSpan], issues: [conflictIssue] },
+      readyClaim.generation, readyClaim.claimToken);
+
+    // Mark stale without clearing the retained payload.
+    await status.insertStaleBatch([seed]);
+    const staleReadiness = await assertCoverageEventsReady(ctx(), [], 0, 0, false);
+    expect(staleReadiness.staleMaintenance.coverageSpans).toBeGreaterThanOrEqual(1);
+    expect(await maintainedStarts(state.db, ["w-3"])).toMatchObject([{ coverageStartYmd: "2026-01-01", conflictMonths: 1 }]);
+    expect(await maintainedConflicts(state.db, [{ id: "w-3", coverageStartYmd: "2026-01-01" }])).toMatchObject([{ id: "w-2" }]);
+    const termCtx = ctx();
+    termCtx.input = { asOfDate: "2026-04-01" };
+    termCtx.configData = {};
+    termCtx.terminationPolicy = { subscribers: true, dependents: false, months: 1 };
+    expect(await maintainedTerminations(termCtx, ["benefit"])).toMatchObject({
+      selected: [{ eventId: "stale-ending-event", workerId: "worker" }],
+    });
+
+    // Transitioning stale -> ok at the same generation must still change the revision hash.
+    const staleClaim = (await status.claimStaleForEntity(seed, "stale-to-ok"))!;
+    expect(await applyComputed(plugin, "config", "worker", { spans: [endingSpan], issues: [conflictIssue] },
+      staleClaim.generation, staleClaim.claimToken)).toBe(true);
+    const okReadiness = await assertCoverageEventsReady(ctx(), [], 0, 0, false);
+    expect(okReadiness.revision).not.toBe(staleReadiness.revision);
+
+    // Failed (`error`) rows are excluded by all maintained readers and blocked by readiness.
+    await status.insertStaleBatch([seed]);
+    const errClaim = (await status.claimStaleForEntity(seed, "error-exclude"))!;
+    await status.markErrorIfGeneration(seed, errClaim.generation, errClaim.claimToken, "reader error fixture");
+    await expect(assertCoverageEventsReady(ctx(), [], 0, 0, false)).rejects.toThrow("1 failed");
+    expect(await maintainedStarts(state.db, ["w-3"])).toEqual([]);
+    expect(await maintainedConflicts(state.db, [{ id: "w-3", coverageStartYmd: "2026-01-01" }])).toEqual([]);
+    expect(await maintainedTerminations(termCtx, ["benefit"])).toMatchObject({ selected: [] });
   });
 });

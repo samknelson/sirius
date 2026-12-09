@@ -203,7 +203,7 @@ export async function resolveSegmentStarts(
 
 /** Callers outside an evidence check (single batches) refuse rather than guess. */
 export function requireSegmentStart(start: SegmentStart | undefined, id: string): { isCobra: boolean; coverageStartYmd: string } {
-  if (!start) throw new Error(`WMB ${id}: coverage changed or is missing. Regenerate after correcting coverage.`);
+  if (!start) throw new Error(`WMB ${id}: no computed coverage span is available, or coverage changed. Wait for coverage span maintenance to finish and retry.`);
   if (!start.coverageStartYmd) throw new Error(start.problem === "missing-event"
     ? `WMB ${id}: no coverage lifecycle event establishes this person's coverage start. Wait for lifecycle event maintenance to finish, then retry.`
     : `WMB ${id}: the coverage lifecycle event for this person is behind their coverage records. Wait for lifecycle event maintenance to finish, then retry.`);

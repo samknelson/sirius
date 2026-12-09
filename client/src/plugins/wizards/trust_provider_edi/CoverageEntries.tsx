@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { AlertTriangle, Download } from "lucide-react";
 import { Link } from "wouter";
 import { useMutation } from "@tanstack/react-query";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { getApiErrorMessage } from "@/lib/queryClient";
 import {
   EDI_COVERAGE_REASONS, type EdiCoverageConflict, type EdiCoverageEntry, type EdiCoverageEntryReason,
-  type EdiCoverageRule, type EdiCoverageRunSummary,
+  type EdiCoverageRule, type EdiCoverageRunSummary, type EdiStaleMaintenanceSummary,
 } from "@shared/edi-coverage-choices";
 import { downloadStepExport } from "./use-coverage-review";
 import { CoverageEntityLink, coverageRecordHref, workerHref } from "./CoverageEntityLink";
@@ -158,6 +159,47 @@ export function ExclusionDownload({ wizardId, stepId, label = "Download exclusio
   </div>;
 }
 
+function formatStaleCounts(stale: EdiStaleMaintenanceSummary): string {
+  const parts: string[] = [];
+  if (stale.coverageSpans > 0) {
+    parts.push(`${stale.coverageSpans} coverage span record${stale.coverageSpans === 1 ? "" : "s"}`);
+  }
+  if (stale.terminationEvents > 0) {
+    parts.push(`${stale.terminationEvents} termination event record${stale.terminationEvents === 1 ? "" : "s"}`);
+  }
+  if (!parts.length) {
+    return `${stale.total} maintenance record${stale.total === 1 ? "" : "s"}`;
+  }
+  return parts.join(" and ");
+}
+
+/** Non-blocking warning shown when a check or generated file relied on stale maintenance records. */
+export function StaleMaintenanceNotice({ staleMaintenance, phase }: {
+  staleMaintenance: EdiStaleMaintenanceSummary | null | undefined;
+  phase: "check" | "generate" | "generated";
+}) {
+  if (!staleMaintenance || staleMaintenance.total <= 0) return null;
+  const counts = formatStaleCounts(staleMaintenance);
+  const heading = phase === "check"
+    ? `Stale coverage maintenance detected (${counts})`
+    : phase === "generate"
+      ? `Stale coverage maintenance present (${counts})`
+      : `Generated with stale coverage maintenance (${counts})`;
+  const body = phase === "check"
+    ? "This check used the last computed coverage spans while background maintenance catches up. You can continue to Generate, or wait for scheduled maintenance to finish and select Check coverage again for updated spans."
+    : phase === "generate"
+      ? "The last Coverage sources check found records pending recomputation. Generating now uses the last computed coverage spans while background maintenance catches up."
+      : "This file was generated using the last computed coverage spans while background maintenance was still catching up. Regenerate after scheduled maintenance finishes if you need updated spans.";
+  return <Alert data-testid={`alert-stale-maintenance-${phase}`}
+    className="border-amber-300 bg-amber-50/70 text-foreground dark:border-amber-800 dark:bg-amber-950/30 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
+    <AlertTriangle className="h-4 w-4" />
+    <AlertDescription className="space-y-1">
+      <p className="font-medium">{heading}</p>
+      <p className="text-sm">{body}</p>
+    </AlertDescription>
+  </Alert>;
+}
+
 /** What a generated file left out. Shown on Results and Deliver before sending. */
 export function GeneratedExclusions({ wizardId, coverage }: {
   wizardId: string; coverage: EdiCoverageRunSummary | null | undefined;
@@ -166,6 +208,7 @@ export function GeneratedExclusions({ wizardId, coverage }: {
   const reasons = Object.entries(coverage.byReason) as [EdiCoverageEntryReason, number][];
   return <aside aria-label="Coverage left out of this file" data-testid="generated-exclusions"
     className={`space-y-2 rounded-md border p-4 text-sm ${coverage.exclusionCount ? "border-destructive/50" : ""}`}>
+    <StaleMaintenanceNotice staleMaintenance={coverage.staleMaintenance} phase="generated" />
     <p className="font-medium" role="status">
       {coverage.exclusionCount
         ? `${coverage.exclusionCount} coverage record group${coverage.exclusionCount === 1 ? " was" : "s were"} left out of this file.`

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ediReadFixture, requireEdiPlugin, segmentStartRow } from "./fixtures/harness";
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
+import { CoverageEventsNotReadyError } from "../../server/plugins/trust/provider-edi/coverage-readiness";
 import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS, heapLimitBytes, heapSizeLimit } from "../../server/plugins/trust/provider-edi/coverage-budget";
 import type { EvidenceRow } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
 import { CoverageDatabaseError } from "../../server/plugins/trust/provider-edi/coverage-database-error";
@@ -321,5 +322,69 @@ describe("the heap dimension refuses live memory near the real heap ceiling, not
     expect(refusal.message).toMatch(/heapBytes .* Phase: Final evidence validation: Fingerprinting evidence\. Reference: /);
     expect(logger.warn).toHaveBeenCalledWith("EDI coverage resources", expect.objectContaining({
       event: "budget-exceeded", evidencePass: "final-validation", heapBeforeCollection: heapLimitBytes() + 10, collected: true }));
+  });
+});
+
+describe("stale coverage maintenance warnings and fail-closed boundaries", () => {
+  const member = coverage("member-11", "member", 11);
+  it("proceeds with retained spans and returns stale maintenance counts across spans and termination events", async () => {
+    const fixture = ediReadFixture([
+      [{ id: "benefit", siriusId: "K" }],
+      [{ population: 5, missing: 0, stale: 2, failed: 0, revision: "span-rev" }],
+      [{ population: 5, missing: 0, stale: 1, failed: 0, revision: "term-rev" }],
+      [member],
+      [{ population: 5, missing: 0, stale: 2, failed: 0, revision: "span-rev" }],
+      [{ population: 5, missing: 0, stale: 1, failed: 0, revision: "term-rev" }],
+      [],
+      [],
+      [{ population: 5, missing: 0, stale: 2, failed: 0, revision: "span-rev" }],
+      [{ population: 5, missing: 0, stale: 1, failed: 0, revision: "term-rev" }],
+      [segmentStartRow(member, { restart: 1 })],
+      [{ population: 5, missing: 0, stale: 2, failed: 0, revision: "span-rev" }],
+      [{ population: 5, missing: 0, stale: 1, failed: 0, revision: "term-rev" }],
+    ]);
+    fixture.ctx.input = { asOfDate: "2026-11-15" };
+    fixture.ctx.terminationPolicy = { subscribers: true, dependents: false, months: 1 };
+    Object.assign(fixture.ctx.storage, {
+      pluginConfigs: { getByKindAndPlugin: async (_kind: string, pluginId: string) => [{ id: pluginId, enabled: true }] },
+    });
+    const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+    fixture.assertReadsConsumed();
+    expect(evidence.staleMaintenance).toEqual({ coverageSpans: 2, terminationEvents: 1, total: 3 });
+    expect(evidence.exclusions).toEqual([]);
+    expect(evidence.starts.get("member-11")).toMatchObject({ coverageStartYmd: "2026-01-01" });
+  });
+
+  it("fails closed when an included member has no computed coverage span yet under stale maintenance", async () => {
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "K" }],
+      [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-uncomputed" }],
+      [member],
+      [], // maintainedStarts returns no span for member-11
+    ], false);
+    const error = await readCoverageEvidence(fixture.ctx, kaiser).catch(e => e);
+    expect(error).toBeInstanceOf(CoverageEventsNotReadyError);
+    expect(error.message).toContain("WMB member-11 has no computed coverage span yet");
+    expect(error.message).toContain("No file was generated and no dates were estimated.");
+    fixture.assertReadsConsumed();
+  });
+
+  it("fails closed when stale maintenance finishes mid-check and changes the revision", async () => {
+    const fixture = ediReadFixture([
+      [{ id: "benefit", siriusId: "K" }],
+      [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-rev" }],
+      [member],
+      [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-rev" }],
+      [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-rev" }],
+      [segmentStartRow(member, { restart: 1 })],
+      [{ population: 3, missing: 0, stale: 0, failed: 0, revision: "ok-rev" }],
+    ]);
+    fixture.ctx.input = { asOfDate: "2026-11-15" };
+    fixture.ctx.terminationPolicy = { subscribers: false, dependents: false, months: 1 };
+    Object.assign(fixture.ctx.storage, {
+      pluginConfigs: { getByKindAndPlugin: async (_kind: string, pluginId: string) => [{ id: pluginId, enabled: true }] },
+    });
+    await expect(readCoverageEvidence(fixture.ctx, kaiser)).rejects.toThrow(/Coverage changed during this check/);
+    fixture.assertReadsConsumed();
   });
 });
