@@ -50,6 +50,7 @@ vi.mock("../../server/modules/ledger/payment-gateway-context", () => ({
 vi.mock("../../server/storage/unified-options", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../server/storage/unified-options")>()),
   createUnifiedOptionsStorage: () => ({ list: mocks.optionList }),
+  createUnifiedOptionsStorageImpl: () => ({ list: mocks.optionList }),
 }));
 vi.mock("../../server/storage/transaction-context", () => ({
   runInTransaction: (callback: () => unknown) => callback(),

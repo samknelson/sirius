@@ -7,6 +7,7 @@ import { defineLoggingConfig } from "./middleware/logging";
 import { getNoteContextTable, isNoteContextAvailable } from "./entity-notes-context-tables";
 import { alterHooks } from "@shared/alter";
 import { entityNotesDeleteRefusalHook, EntityNoteDeleteRefusedError } from "../services/entity-notes/extensions";
+import { composedStoragePart } from "./composed";
 
 
 function emitNoteChanged(
@@ -142,7 +143,7 @@ export const entityNotesLoggingConfig = defineLoggingConfig<EntityNotesStorage>(
   },
 });
 
-export function createEntityNotesStorage(): EntityNotesStorage {
+export function createEntityNotesStorageImpl(): EntityNotesStorage {
   return {
     async listByEntity(contextId: string, entityId: string): Promise<EntityNoteWithDetails[]> {
       const client = getClient();
@@ -232,4 +233,15 @@ export function createEntityNotesStorage(): EntityNotesStorage {
       return rows.map((r) => r.id);
     },
   };
+}
+
+/**
+ * The composed `storage.entityNotes`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createEntityNotesStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createEntityNotesStorage(): EntityNotesStorage {
+  return composedStoragePart("entityNotes");
 }

@@ -11,13 +11,13 @@
  *
  * Usage: EXTERNAL_DATABASE_URL=<rehearsal-db> npx tsx scripts/s1-migration/dev/seed-genders.ts
  */
-import { createUnifiedOptionsStorage } from "../../../../../server/storage/unified-options";
+import { storage } from "../../../../../server/storage";
 import { withNotificationsSuppressed } from "../../../../../server/middleware/request-context";
 import { pool } from "../../../../../server/storage/db";
 import { drainStorageSideEffects } from "../../../../../server/storage/drain-storage-side-effects";
 
 async function main() {
-  const options = createUnifiedOptionsStorage();
+  const options = storage.options;
   const existing: Array<{ name: string }> = await options.list("gender");
   const have = new Set(existing.map((r) => r.name.toLowerCase()));
   const NAMES = ["Male", "Female", "Nonbinary", "Other", "Prefer Not To Answer"];

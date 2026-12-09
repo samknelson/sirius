@@ -90,7 +90,9 @@ vi.mock("../../server/storage/transaction-context", () => {
   };
 });
 vi.mock("../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: vi.fn(async () => configuredTypes) }),
+  createUnifiedOptionsStorageImpl: () => ({ list: vi.fn(async () => configuredTypes) }),
 }));
 vi.mock("../../server/modules/ledger/payments", () => ({
   createPaymentFromRequestBody: paymentCreate,

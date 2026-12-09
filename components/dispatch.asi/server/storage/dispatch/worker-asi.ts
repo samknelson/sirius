@@ -6,6 +6,7 @@ import {
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import { composedStoragePart } from "../../../../../server/storage/composed";
 
 export const validate = createNoopValidator();
 
@@ -35,7 +36,7 @@ export const workerDispatchAsiLoggingConfig: StorageLoggingConfig<WorkerDispatch
   }
 };
 
-export function createWorkerDispatchAsiStorage(): WorkerDispatchAsiStorage {
+export function createWorkerDispatchAsiStorageImpl(): WorkerDispatchAsiStorage {
   return {
     async getByWorker(workerId: string) {
       const client = getClient();
@@ -59,4 +60,15 @@ export function createWorkerDispatchAsiStorage(): WorkerDispatchAsiStorage {
       return result;
     },
   };
+}
+
+/**
+ * The composed `storage.workerDispatchAsi`: one instance, with the logging wrapper
+ * this module's config asks for already applied.
+ *
+ * Call this rather than `createWorkerDispatchAsiStorageImpl()`, which is assembly-only — an instance
+ * built here would silently skip it.
+ */
+export function createWorkerDispatchAsiStorage(): WorkerDispatchAsiStorage {
+  return composedStoragePart("workerDispatchAsi");
 }

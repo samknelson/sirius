@@ -14,7 +14,9 @@ vi.mock("../../server/plugins/ledger/charge/base", () => ({
   },
 }));
 vi.mock("../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ get: getType }),
+  createUnifiedOptionsStorageImpl: () => ({ get: getType }),
 }));
 vi.mock("../../server/storage", () => ({
   storage: { ledger: { entries: {

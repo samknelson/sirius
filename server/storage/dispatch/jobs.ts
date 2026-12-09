@@ -17,6 +17,7 @@ import {
   type StorageReadCacheConfig,
 } from "../middleware/read-cache";
 import { eventBus, EventType } from "../../services/event-bus";
+import { composedStoragePart } from "../composed";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -211,7 +212,7 @@ async function applyFacility(jobId: string, facilityId: string | null | undefine
   }
 }
 
-export function createDispatchJobStorage(): DispatchJobStorage {
+export function createDispatchJobStorageImpl(): DispatchJobStorage {
   return {
     async getPaginated(page: number, limit: number, filters?: DispatchJobFilters): Promise<PaginatedDispatchJobs> {
       const client = getClient();
@@ -412,4 +413,15 @@ export function createDispatchJobStorage(): DispatchJobStorage {
       return result.length > 0;
     }
   };
+}
+
+/**
+ * The composed `storage.dispatchJobs`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createDispatchJobStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createDispatchJobStorage(): DispatchJobStorage {
+  return composedStoragePart("dispatchJobs");
 }

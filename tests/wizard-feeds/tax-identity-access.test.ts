@@ -3,7 +3,10 @@ import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ sensitive: false, storage: {} as any }));
 vi.mock("../../server/storage", () => ({ storage: state.storage }));
-vi.mock("../../server/storage/unified-options", () => ({ createUnifiedOptionsStorage: () => ({
+vi.mock("../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} }, createUnifiedOptionsStorage: () => ({
+  get: async () => ({ id: "system:alternate-tax-id", name: "Alternate Tax ID" }),
+}) , createUnifiedOptionsStorageImpl: () => ({
   get: async () => ({ id: "system:alternate-tax-id", name: "Alternate Tax ID" }),
 }) }));
 vi.mock("../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "user" } }) }));

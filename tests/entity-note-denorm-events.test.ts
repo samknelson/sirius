@@ -20,7 +20,7 @@ vi.mock("../server/services/event-bus", async importOriginal => ({
 }));
 vi.mock("../server/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("../server/storage", () => ({ storage: {} }));
-import { createEntityNotesStorage } from "../server/storage/entity-notes";
+import { createEntityNotesStorageImpl } from "../server/storage/entity-notes";
 import { EventType } from "../server/services/event-bus";
 
 beforeEach(() => {
@@ -34,7 +34,7 @@ beforeEach(() => {
       : [],
   }));
 });
-const storage = createEntityNotesStorage();
+const storage = createEntityNotesStorageImpl();
 describe("note event integration at the storage boundary", () => {
   it.each(["create", "update", "delete"] as const)("defers %s until commit and emits only the note id", async action => {
     if (action === "create") await storage.create({

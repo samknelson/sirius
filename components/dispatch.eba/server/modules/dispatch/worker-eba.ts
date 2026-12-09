@@ -1,6 +1,5 @@
 import type { Express, Request, Response } from "express";
-import { createWorkerDispatchEbaStorage, workerDispatchEbaLoggingConfig } from "../../storage/dispatch/worker-eba";
-import { withStorageLogging } from "../../../../../server/storage/middleware/logging";
+import { createWorkerDispatchEbaStorage } from "../../storage/dispatch/worker-eba";
 import { z } from "zod";
 import { requireComponent } from "../../../../../server/modules/components";
 import { getEbaSettings } from "./eba-config";
@@ -9,10 +8,7 @@ import { storage as appStorage } from "../../../../../server/storage";
 type RequireAccess = (policy: string, getEntityId?: (req: Request) => string | Promise<string | undefined> | undefined) => (req: Request, res: Response, next: () => void) => void;
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 
-const storage = withStorageLogging(
-  createWorkerDispatchEbaStorage(),
-  workerDispatchEbaLoggingConfig
-);
+const storage = createWorkerDispatchEbaStorage();
 
 async function getValidDateRange(): Promise<{ min: string; max: string }> {
   const settings = await getEbaSettings(appStorage);

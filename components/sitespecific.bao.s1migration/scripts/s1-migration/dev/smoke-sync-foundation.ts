@@ -30,7 +30,8 @@ import { getRawProcessEnv } from "../lib/script-env";
 import { readFileSync, unlinkSync, existsSync } from "node:fs";
 import { db } from "../../../../../server/storage/db";
 import { sql } from "drizzle-orm";
-import { createUnifiedOptionsStorage, type OptionsTypeName } from "../../../../../server/storage/unified-options";
+import { type OptionsTypeName, type UnifiedOptionsStorage } from "../../../../../server/storage/unified-options";
+import { storage } from "../../../../../server/storage";
 import { withNotificationsSuppressed } from "../../../../../server/middleware/request-context";
 import {
   ensureStagingSchema,
@@ -175,7 +176,7 @@ async function dropStaleDevMappings(): Promise<void> {
  * out-of-band (dev-only churn). The loader hard-fails on dangling mappings
  * ("repair id_map before re-running") — the repair for a vanished target is
  * to forget the mapping so the term re-resolves by name/create. */
-async function dropDanglingTermMappings(options: ReturnType<typeof createUnifiedOptionsStorage>): Promise<void> {
+async function dropDanglingTermMappings(options: UnifiedOptionsStorage): Promise<void> {
   // Per-TYPE liveness: dev churn produced mappings pointing at rows of the
   // WRONG options table (e.g. a payment-type tid mapped to an industry row),
   // which a cross-type id union would wrongly consider live.
@@ -219,7 +220,7 @@ async function dropDanglingTermMappings(options: ReturnType<typeof createUnified
  * by declaring identity in id_map; the loader's matched path then heals the
  * stale siriusId (S1 wins). Only touches rows whose siriusId is numeric and
  * NOT a currently-staged tid. Dev-only; production tids are never renumbered. */
-async function prepAdoptStaleSiriusIds(options: ReturnType<typeof createUnifiedOptionsStorage>): Promise<void> {
+async function prepAdoptStaleSiriusIds(options: UnifiedOptionsStorage): Promise<void> {
   const TID_VOCAB_TO_TYPE: Record<string, OptionsTypeName> = {
     sirius_industry: "industry",
     grievance_industry: "industry",
@@ -362,7 +363,7 @@ async function phaseUnits(): Promise<void> {
 // ---------------------------------------------------------------------------
 async function phaseOptions(): Promise<void> {
   console.log("== phase: options pilot ==");
-  const options = createUnifiedOptionsStorage();
+  const options = storage.options;
   await backfillTermHashes();
   await dropStaleDevMappings();
   await dropDanglingTermMappings(options);

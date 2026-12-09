@@ -34,7 +34,8 @@
 import { db } from "../../../../server/storage/db";
 import "../../../worker.relations/server/options";
 import { sql } from "drizzle-orm";
-import { createUnifiedOptionsStorage, type OptionsTypeName } from "../../../../server/storage/unified-options";
+import { type OptionsTypeName } from "../../../../server/storage/unified-options";
+import { storage } from "../../../../server/storage";
 import { withNotificationsSuppressed } from "../../../../server/middleware/request-context";
 import { ensureStagingSchema, recordRun } from "./lib/staging";
 import { ensureIdMap, getMappings, putMapping, advanceFingerprints } from "./lib/idmap";
@@ -231,7 +232,7 @@ async function main() {
   const startedAt = new Date();
   await ensureStagingSchema();
   await ensureIdMap();
-  const options = createUnifiedOptionsStorage();
+  const options = storage.options;
 
   const res = await db.execute(sql`
     SELECT tid, vocabulary, name, description, weight, fields, content_hash FROM s1_staging.terms ORDER BY vocabulary, weight, tid

@@ -56,7 +56,11 @@ vi.mock("../../../../server/storage", () => ({
   },
 }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({
+    list: async () => [{ id: "open", name: "New", closed: false }],
+  }),
+  createUnifiedOptionsStorageImpl: () => ({
     list: async () => [{ id: "open", name: "New", closed: false }],
   }),
 }));

@@ -14,6 +14,8 @@
  *
  * Run: npx tsx scripts/oneoffs/verify-options-transfer.ts
  */
+// Composes the shared storage object the storage accessors resolve to.
+import "../../server/storage";
 import { loadComponentCache } from "../../server/services/component/cache";
 import type { OptionsImportResult } from "../../shared/optionsTransfer";
 

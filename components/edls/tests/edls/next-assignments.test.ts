@@ -11,10 +11,13 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
   runInTransaction: vi.fn(),
 }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: vi.fn(),
+  createUnifiedOptionsStorageImpl: vi.fn(),
 }));
 vi.mock("../../server/storage/edls/crews", () => ({
   createEdlsCrewsStorage: vi.fn(),
+  createEdlsCrewsStorageImpl: vi.fn(),
 }));
 vi.mock("../../../../server/services/component/cache", () => ({
   isComponentEnabledSync: () => mocks.jobGroups,

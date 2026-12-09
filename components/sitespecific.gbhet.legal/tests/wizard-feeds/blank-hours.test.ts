@@ -10,7 +10,9 @@ vi.mock("../../../../server/storage/index", () => ({ storage: {
   workers: { getWorker: async () => undefined },
 } }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: mocks.options }),
+  createUnifiedOptionsStorageImpl: () => ({ list: mocks.options }),
 }));
 vi.mock("../../../../server/services/files/index", () => ({ fileSystemService: {} }));
 

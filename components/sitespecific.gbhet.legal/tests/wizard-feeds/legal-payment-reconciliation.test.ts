@@ -6,7 +6,8 @@ vi.mock("../../../../server/storage/index", () => ({ storage: { ledger: { entrie
     state.entries.filter(entry => entry.referenceId === paymentId && entry.chargePluginConfigId === configId),
   delete: async (id: string) => { state.entries = state.entries.filter(entry => entry.id !== id); },
 } } } }));
-vi.mock("../../../../server/storage/unified-options", () => ({ createUnifiedOptionsStorage: () => ({ get: async () => ({ name: "Check", currencyCode: "USD" }) }) }));
+vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} }, createUnifiedOptionsStorage: () => ({ get: async () => ({ name: "Check", currencyCode: "USD" }) }) , createUnifiedOptionsStorageImpl: () => ({ get: async () => ({ name: "Check", currencyCode: "USD" }) }) }));
 vi.mock("../../../../server/logger", () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() } }));
 import "../../../../server/plugins/ledger/charge/plugins/paymentSimpleAllocation";
 import { TriggerType } from "../../../../server/plugins/ledger/charge/types";

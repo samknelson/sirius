@@ -14,6 +14,8 @@
  * Run: npx tsx scripts/oneoffs/cleanup-bao-dp-test-data.ts
  */
 
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { storage } from "../../../../server/storage/database";
 import { createUnifiedOptionsStorage } from "../../../../server/storage/unified-options";
 

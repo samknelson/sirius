@@ -32,7 +32,9 @@ vi.mock("../../server/plugins/ledger/charge", () => ({
   TriggerType: { PAYMENT_SAVED: "payment_saved" },
 }));
 vi.mock("../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ get: vi.fn() }),
+  createUnifiedOptionsStorageImpl: () => ({ get: vi.fn() }),
 }));
 
 const { registerLedgerPaymentRoutes } = await import("../../server/modules/ledger/payments");

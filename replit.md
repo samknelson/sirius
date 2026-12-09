@@ -83,7 +83,8 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     every repo-wide architecture rule (`scripts/dev/lint.ts`). It runs all
     default-selected rules and reports **every** violation in one pass rather than
     stopping at the first, each with its own fix instructions:
-    `env-registry`, `storage-encapsulation`, `denorm-declarations`,
+    `env-registry`, `storage-encapsulation`, `storage-composition`,
+    `denorm-declarations`,
     `html-utils`, `constraint-names`, `component-table-order`,
     `component-manifest-coverage`, `core-migration-component-tables`,
     `lockfile-registry`, `main-branch-files`, `carrying-branch-drift`,

@@ -21,6 +21,7 @@ import { eq, desc, and, inArray, ne, arrayContains } from "drizzle-orm";
 import { eventBus, EventType } from "../../services/event-bus";
 import { defineLoggingConfig, withStorageLogging } from "../middleware/logging";
 import { createWorkerDispatchStatusStorage, workerDispatchStatusLoggingConfig } from "./worker-status";
+import { composedStoragePart } from "../composed";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -350,7 +351,7 @@ export const dispatchLoggingConfig = defineLoggingConfig<DispatchStorage>({
   },
 });
 
-export function createDispatchStorage(): DispatchStorage {
+export function createDispatchStorageImpl(): DispatchStorage {
   return {
     async getAll(): Promise<Dispatch[]> {
       const client = getClient();
@@ -807,4 +808,15 @@ export function createDispatchStorage(): DispatchStorage {
       }
     }
   };
+}
+
+/**
+ * The composed `storage.dispatches`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createDispatchStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createDispatchStorage(): DispatchStorage {
+  return composedStoragePart("dispatches");
 }

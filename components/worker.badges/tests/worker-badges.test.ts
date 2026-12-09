@@ -43,11 +43,22 @@ vi.mock("../../../server/modules/options-transfer", () => ({
 
 import { getComponentById } from "../../../shared/components";
 import { optionsWorkerBadgeTypes, workerBadgesDenorm, insertOptionsWorkerBadgeTypeSchema, insertWorkerBadgeDenormSchema } from "../../../shared/schema";
-import { createUnifiedOptionsStorage, optionsMetadata } from "../../../server/storage/unified-options";
+import {
+  createUnifiedOptionsStorage,
+  createUnifiedOptionsStorageImpl,
+  optionsMetadata,
+} from "../../../server/storage/unified-options";
+import { publishComposedStorage } from "../../../server/storage/composed";
+import type { IStorage } from "../../../server/storage/database";
 import { getOptionsType } from "../../../server/modules/options-registry";
 import { buildOptionCreateData, buildOptionUpdateData, optionDbErrorMessage } from "../../../server/modules/options-write-rules";
 import { registerConsolidatedOptionsRoutes } from "../../../server/modules/options-routes";
 import { createWorkerBadgesDenormStorage } from "../server/storage/system/worker-badges-denorm";
+
+// The shared storage object is mocked away above, so this suite composes the
+// one part it exercises: both the test and the option routes then reach the
+// same instance through createUnifiedOptionsStorage().
+publishComposedStorage({ options: createUnifiedOptionsStorageImpl() } as unknown as IStorage);
 
 let server: Server;
 let origin: string;

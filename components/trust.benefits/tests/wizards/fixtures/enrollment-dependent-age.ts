@@ -16,7 +16,11 @@ vi.mock("../../../../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: async () => ({ granted: true }),
 }));
 vi.mock("../../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({
+    get: async (type: string, id: string) => type === "worker-relation-type" ? options.get(id) : undefined,
+  }),
+  createUnifiedOptionsStorageImpl: () => ({
     get: async (type: string, id: string) => type === "worker-relation-type" ? options.get(id) : undefined,
   }),
 }));

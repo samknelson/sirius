@@ -9,7 +9,9 @@ vi.mock("../../../../server/storage/index", () => ({ storage: {
   trustBenefits: { getActiveTrustBenefitOptions: mocks.options },
 } }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: async () => [] }),
+  createUnifiedOptionsStorageImpl: () => ({ list: async () => [] }),
 }));
 vi.mock("../../../../server/services/files/index", () => ({ fileSystemService: {} }));
 vi.mock("../../../../server/plugins/wizards/registry", () => ({ registerWizardPlugin: vi.fn() }));

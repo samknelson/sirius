@@ -9,7 +9,7 @@ import { createBulkMessagesEmailStorage, bulkMessagesEmailLoggingConfig } from "
 import { createBulkMessagesSmsStorage, bulkMessagesSmsLoggingConfig } from "./storage/bulk/messages/sms";
 import { createBulkMessagesPostalStorage, bulkMessagesPostalLoggingConfig } from "./storage/bulk/messages/postal";
 import { createBulkMessagesInappStorage, bulkMessagesInappLoggingConfig } from "./storage/bulk/messages/inapp";
-import { createBulkParticipantStorage, bulkParticipantLoggingConfig } from "./storage/bulk/participants";
+import { createBulkParticipantStorageImpl, bulkParticipantLoggingConfig } from "./storage/bulk/participants";
 
 export function createStorage() {
   return {
@@ -21,6 +21,6 @@ export function createStorage() {
     bulkMessagesSms: withStorageLogging(createBulkMessagesSmsStorage(), bulkMessagesSmsLoggingConfig),
     bulkMessagesPostal: withStorageLogging(createBulkMessagesPostalStorage(), bulkMessagesPostalLoggingConfig),
     bulkMessagesInapp: withStorageLogging(createBulkMessagesInappStorage(), bulkMessagesInappLoggingConfig),
-    bulkParticipants: withStorageLogging(createBulkParticipantStorage(), bulkParticipantLoggingConfig),
+    bulkParticipants: withStorageLogging(createBulkParticipantStorageImpl(), bulkParticipantLoggingConfig),
   };
 }

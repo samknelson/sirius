@@ -8,6 +8,8 @@
  *
  * Run: npx tsx components/worker.ratings/scripts/oneoffs/test-1334-ratings-import.ts
  */
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { storage } from "../../../../server/storage/index";
 import { createUnifiedOptionsStorage } from "../../../../server/storage/unified-options";
 import { fileSystemService } from "../../../../server/services/files/index";

@@ -11,7 +11,10 @@ vi.mock("../../../../server/services/files/index", () => ({ fileSystemService: {
   download: async () => Buffer.from(mock.csv),
   upload: mock.upload,
 } }));
-vi.mock("../../../../server/storage/unified-options", () => ({ createUnifiedOptionsStorage: () => ({
+vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} }, createUnifiedOptionsStorage: () => ({
+  list: async (kind: string) => kind === "employment-status" ? [{ id: "active", name: "Active", code: "A", employed: true }] : [],
+}) , createUnifiedOptionsStorageImpl: () => ({
   list: async (kind: string) => kind === "employment-status" ? [{ id: "active", name: "Active", code: "A", employed: true }] : [],
 }) }));
 vi.mock("../../../../server/plugins/ledger/charge/registry", () => ({

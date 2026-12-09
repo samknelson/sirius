@@ -80,6 +80,11 @@ const RULES: Rule[] = [
     summary: "every core *ReadCacheConfig under server/storage/ is wired in database.ts",
   },
   {
+    id: "storage-composition",
+    script: "scripts/dev/check-storage-composition.ts",
+    summary: "a storage that declares logging or read caching is built only by its assembly",
+  },
+  {
     id: "denorm-declarations",
     script: "scripts/dev/check-denorm-declarations.ts",
     summary: "denorm plugins declare the storage they read and write",

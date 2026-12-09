@@ -74,6 +74,7 @@ vi.mock("../../server/services/access-policy-evaluator", () => ({
 vi.mock("../../server/storage/unified-options", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../server/storage/unified-options")>()),
   createUnifiedOptionsStorage: () => ({ list: vi.fn() }),
+  createUnifiedOptionsStorageImpl: () => ({ list: vi.fn() }),
 }));
 vi.mock("../../server/storage/transaction-context", () => ({
   runInTransaction: (fn: () => unknown) => fn(),

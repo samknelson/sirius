@@ -27,6 +27,8 @@
  *   npx tsx scripts/oneoffs/verify-bao-threshold.ts
  */
 
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { storage } from "../../../../server/storage/database";
 import { createUnifiedOptionsStorage } from "../../../../server/storage/unified-options";
 import { fetchThresholdStatus } from "../../server/plugins/trust/eligibility/plugins/sitespecific-bao-threshold";

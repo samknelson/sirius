@@ -47,6 +47,8 @@
  *          [--dry-run] [--force-reconcile] [--allow-rejects r1,r2] [--allow-findings k1,k2]
  * Output is aggregate counts only (no PII).
  */
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { sql } from "drizzle-orm";
 import { storage } from "../../../../server/storage/database";
 import { createUnifiedOptionsStorage } from "../../../../server/storage/unified-options";

@@ -10,6 +10,7 @@ import { eq, and, ne, asc } from "drizzle-orm";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_DEPARTMENT_SAVED } from "../../events";
+import { composedStoragePart } from "../../../../../server/storage/composed";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -107,7 +108,7 @@ export const workerDispatchDepartmentLoggingConfig = defineLoggingConfig<WorkerD
   },
 });
 
-export function createWorkerDispatchDepartmentStorage(): WorkerDispatchDepartmentStorage {
+export function createWorkerDispatchDepartmentStorageImpl(): WorkerDispatchDepartmentStorage {
   return {
     async get(id: string) {
       const client = getClient();
@@ -175,4 +176,15 @@ export function createWorkerDispatchDepartmentStorage(): WorkerDispatchDepartmen
       return !!deleted;
     },
   };
+}
+
+/**
+ * The composed `storage.workerDispatchDepartments`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createWorkerDispatchDepartmentStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createWorkerDispatchDepartmentStorage(): WorkerDispatchDepartmentStorage {
+  return composedStoragePart("workerDispatchDepartments");
 }

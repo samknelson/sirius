@@ -6,7 +6,7 @@ import {
   edlsSheetsReadCacheConfig,
 } from "./storage/edls/sheets";
 import {
-  createEdlsCrewsStorage,
+  createEdlsCrewsStorageImpl,
   edlsCrewsLoggingConfig,
   edlsCrewsReadCacheConfig,
 } from "./storage/edls/crews";
@@ -25,7 +25,7 @@ export function createStorage() {
       edlsSheetsLoggingConfig,
     ),
     edlsCrews: withStorageLogging(
-      withStorageReadCache(createEdlsCrewsStorage(), edlsCrewsReadCacheConfig),
+      withStorageReadCache(createEdlsCrewsStorageImpl(), edlsCrewsReadCacheConfig),
       edlsCrewsLoggingConfig,
     ),
     edlsAssignments: withStorageLogging(createEdlsAssignmentsStorage(), edlsAssignmentsLoggingConfig),

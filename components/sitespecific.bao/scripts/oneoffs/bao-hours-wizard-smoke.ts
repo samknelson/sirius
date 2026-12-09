@@ -15,6 +15,8 @@
 // IMPORTANT: load the storage barrel BEFORE any wizard engine module — using
 // an engine type as the entry module trips a barrel init cycle
 // (storage → wizard registry → engine types → feed while feed is mid-init).
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { storage } from "../../../../server/storage/index";
 import {
   baoMonthlyHours,

@@ -1,0 +1,288 @@
+total factories: 191
+declaring a logging/read-cache config: 76
+config-declaring, never composed: 11
+config-declaring, called outside an assembly: 44
+no config, called outside an assembly: 60
+
+## Declares a config AND is called outside an assembly (the bypasses)
+- createAddressStorage (server/storage/contacts.ts) log=false cache=true composed=NONE
+    server/storage/contacts.ts
+    tests/comm/address-identity.test.ts
+- createBaoDisabilityCreditStorage (components/sitespecific.bao/server/storage/sitespecific/bao/disability-credit.ts) log=false cache=true composed=components/sitespecific.bao/server/storage.ts
+    components/sitespecific.bao/tests/sitespecific/bao-dc-read-cache.test.ts
+- createBaoNoteTagsStorage (components/sitespecific.bao/server/storage/sitespecific/bao/note-tags.ts) log=true cache=false composed=components/sitespecific.bao/server/storage.ts
+    components/sitespecific.bao/server/storage/sitespecific/bao/cases.ts
+- createBulkMessagesPostalStorage (components/bulk/server/storage/bulk/messages/postal.ts) log=true cache=false composed=components/bulk/server/storage.ts
+    components/bulk/tests/bulk/offline-postal-db.test.ts
+- createBulkMessageStorage (components/bulk/server/storage/bulk/messages.ts) log=true cache=true composed=components/bulk/server/storage.ts
+    components/bulk/tests/bulk/messages-read-cache.test.ts
+    components/bulk/tests/bulk/offline-postal-db.test.ts
+- createBulkParticipantStorage (components/bulk/server/storage/bulk/participants.ts) log=true cache=false composed=components/bulk/server/storage.ts
+    components/bulk/server/plugins/system/cron/plugins/bulkDeliver.ts
+    components/bulk/tests/bulk/legacy-mail-csv-benchmark.ts
+    components/bulk/tests/bulk/offline-postal-db.test.ts
+    components/bulk/tests/comm/bulk-participant-enrollment-storage.test.ts
+- createCardcheckDefinitionStorage (components/cardcheck/server/storage/cardcheck-definitions.ts) log=false cache=true composed=components/cardcheck/server/storage.ts
+    components/cardcheck/tests/cardchecks/read-cache.test.ts
+- createCardcheckStorage (components/cardcheck/server/storage/cardchecks.ts) log=false cache=true composed=components/cardcheck/server/storage.ts
+    components/cardcheck/tests/cardchecks/read-cache.test.ts
+    components/cardcheck/tests/event-notifier/cardcheck-storage-events.test.ts
+- createContactStorage (server/storage/contacts.ts) log=false cache=true composed=NONE
+    server/storage/contacts.ts
+    components/trust.providers/tests/contacts/email-access-cache.test.ts
+- createContractStorage (components/contract/server/storage/contract.ts) log=false cache=true composed=components/contract/server/storage.ts
+    components/contract/tests/contract-read-cache.test.ts
+- createDispatchJobFacilityStorage (server/storage/dispatch/facility.ts) log=true cache=false composed=server/storage/database.ts
+    server/storage/dispatch/eligible-workers.ts
+- createDispatchJobStorage (server/storage/dispatch/jobs.ts) log=true cache=true composed=server/storage/database.ts
+    server/plugins/system/denorm/plugins/dispatch/accepted.ts
+    server/services/dispatch/notifications.ts
+    server/storage/dispatch/eligible-workers.ts
+    components/dispatch.singleshift/server/plugins/system/denorm/plugins/dispatch/singleshift.ts
+- createDispatchStorage (server/storage/dispatch/dispatches.ts) log=true cache=false composed=server/storage/database.ts
+    server/plugins/system/denorm/plugins/dispatch/accepted.ts
+    server/services/dispatch/notifications.ts
+    components/dispatch.singleshift/server/plugins/system/denorm/plugins/dispatch/singleshift.ts
+- createEdlsAssignmentsStorage (components/edls/server/storage/edls/assignments.ts) log=true cache=false composed=components/edls/server/storage.ts
+    components/edls/tests/edls/assignment-worker-ids.test.ts
+    components/edls/tests/edls/next-assignments.test.ts
+    components/edls/tests/edls/retained-assignment-row-storage.test.ts
+- createEdlsCrewsStorage (components/edls/server/storage/edls/crews.ts) log=true cache=true composed=components/edls/server/storage.ts
+    components/edls/server/storage/edls/assignments.ts
+    components/edls/tests/edls/crews-workers-read-cache.test.ts
+- createEdlsSheetsStorage (components/edls/server/storage/edls/sheets.ts) log=true cache=true composed=components/edls/server/storage.ts
+    components/edls/tests/edls/sheets-storage-writes.test.ts
+- createEmployerCompanyStorage (server/storage/employers/companies.ts) log=true cache=false composed=server/storage/database.ts
+    server/storage/dispatch/eligible-workers.ts
+    components/sitespecific.hta/server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts
+- createEntityNotesStorage (server/storage/entity-notes.ts) log=true cache=false composed=server/storage/database.ts
+    components/sitespecific.bao/server/storage/sitespecific/bao/cases.ts
+    tests/entity-note-denorm-events.test.ts
+    tests/notes/delete-refusal-postgres.test.ts
+- createFileStorage (server/storage/files.ts) log=true cache=false composed=server/storage/database.ts
+    tests/server/file-inline-trust.test.ts
+    tests/server/template-assets-postgres.test.ts
+- createGatewayCustomerStorage (server/storage/ledger/gateway_customers.ts) log=true cache=false composed=server/storage/database.ts
+    tests/ledger/checkout-method-persistence.test.ts
+- createLedgerAccountStorage (server/storage/ledger.ts) log=true cache=false composed=NONE
+    server/storage/ledger.ts
+    tests/ledger/immutable-identity-audit.test.ts
+- createLedgerEaStorage (server/storage/ledger.ts) log=true cache=false composed=NONE
+    server/storage/ledger.ts
+    components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts
+    components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-storage-events.test.ts
+    tests/ledger/worker-payable-storage-contract.test.ts
+- createLedgerEntryStorage (server/storage/ledger.ts) log=true cache=false composed=NONE
+    server/storage/ledger.ts
+    components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts
+    components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-storage-events.test.ts
+    tests/ledger/fixtures/balance-history.ts
+    tests/ledger/worker-payable-storage-contract.test.ts
+- createLedgerPaymentBatchAssignmentStorage (server/storage/ledger.ts) log=true cache=false composed=NONE
+    server/storage/ledger.ts
+    tests/ledger/payment-batch-assignment.test.ts
+- createLedgerPaymentBatchStorage (server/storage/ledger.ts) log=true cache=false composed=NONE
+    server/storage/ledger.ts
+- createLedgerPaymentStorage (server/storage/ledger.ts) log=true cache=false composed=NONE
+    server/storage/ledger.ts
+    components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts
+    tests/ledger/checkout-method-persistence.test.ts
+    tests/ledger/payment-type-options-postgres.test.ts
+- createLedgerPaymentTypeStorage (server/storage/ledger.ts) log=true cache=false composed=NONE
+    server/storage/ledger.ts
+- createLedgerStorage (server/storage/ledger.ts) log=true cache=false composed=server/storage/database.ts
+    tests/ledger/checkout-credit-posting.test.ts
+    tests/ledger/immutable-identity-postgres.test.ts
+- createPaymentMethodStorage (server/storage/ledger/payment_methods.ts) log=true cache=false composed=server/storage/database.ts
+    tests/ledger/checkout-method-persistence.test.ts
+- createPhoneNumberStorage (server/storage/contacts.ts) log=false cache=true composed=NONE
+    server/storage/contacts.ts
+- createPluginConfigStorage (server/storage/system/plugin-configs.ts) log=true cache=true composed=server/storage/database.ts
+    server/storage/dispatch/eligible-workers.ts
+- createT631InterviewsStorage (components/sitespecific.t631.interviews/server/storage/sitespecific/t631/interviews.ts) log=true cache=true composed=components/sitespecific.t631.interviews/server/storage.ts
+    components/sitespecific.t631.interviews/tests/t631-interviews-read-cache.test.ts
+- createTrustProviderStorage (components/trust.providers/server/storage/trust/providers.ts) log=false cache=true composed=components/trust.providers/server/storage.ts
+    components/trust.providers/tests/providers-read-cache.test.ts
+- createUnifiedOptionsStorage (server/storage/unified-options.ts) log=true cache=false composed=NONE
+    server/modules/dispatch/jobs.ts
+    server/modules/employers/employers.ts
+    server/modules/events.ts
+    server/modules/ledger/payment-attempts.ts
+    server/modules/ledger/payment-settlement.ts
+    server/modules/ledger/payments.ts
+    server/modules/options-registry.ts
+    server/modules/wizards.ts
+    server/modules/workers/ids.ts
+    server/plugins/ledger/charge/plugins/paymentSimpleAllocation.ts
+    server/plugins/quicksearch/plugins/worker.ts
+    server/plugins/tokens/plugins/options.ts
+    server/plugins/wizards/plugins/feed-steps.ts
+    server/plugins/worker-bans/service.ts
+    server/services/dispatch/notifications.ts
+    server/storage/dispatch/eligible-workers.ts
+    server/storage/sitespecific/btu/worker-import.ts
+    components/dispatch.department/server/modules/dispatch/worker-departments.ts
+    components/edls/server/plugins/quicksearch/plugins/edls-sheet.ts
+    components/edls/server/storage/edls/assignments.ts
+    components/sitespecific.bao/scripts/legacy-oneoffs/cleanup-bao-dp-test-data.ts
+    components/sitespecific.bao/scripts/legacy-oneoffs/seed-bao-cobra-grant-checks.ts
+    components/sitespecific.bao/scripts/legacy-oneoffs/seed-bao-dp-test-data.ts
+    components/sitespecific.bao/scripts/legacy-oneoffs/verify-bao-threshold.ts
+    components/sitespecific.bao/scripts/oneoffs/bao-hours-wizard-smoke.ts
+    components/sitespecific.bao/scripts/oneoffs/bao-validation-timing.ts
+    components/sitespecific.bao/server/modules/sitespecific/bao/cobra.ts
+    components/sitespecific.bao/server/modules/sitespecific/bao/echp.ts
+    components/sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-care-incentive.ts
+    components/sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-echp.ts
+    components/sitespecific.bao/server/plugins/system/cron/plugins/baoCaseDeadlineLapse.ts
+    components/sitespecific.bao/server/plugins/trust/eligibility/plugins/bao-shared.ts
+    components/sitespecific.bao/server/plugins/wizards/engine/types/bao-monthly-hours-policy.ts
+    components/sitespecific.bao/server/plugins/wizards/plugins/bao-care-incentives.ts
+    components/sitespecific.bao/server/plugins/wizards/plugins/bao-cobra-enrollment.ts
+    components/sitespecific.bao/server/plugins/wizards/plugins/bao-exemptions-data.ts
+    components/sitespecific.bao/server/services/bao-cobra-auto-case.ts
+    components/sitespecific.bao/server/services/bao-cobra-lifecycle.ts
+    components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t24-contact-title-smoke.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/dev/seed-genders.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/dev/smoke-sync-foundation.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/load-contacts-workers.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/load-employee-ids.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/load-employers.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/load-member-statuses.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/load-options.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/seed-bao-production-baseline.ts
+    components/sitespecific.bao.s1migration/scripts/s1-migration/seed-employment-statuses.ts
+    components/sitespecific.freeman/server/modules/sitespecific/freeman/second-shift.ts
+    components/sitespecific.freeman/server/storage/edls/passport-export.ts
+    components/sitespecific.gbhet.legal/server/plugins/wizards/engine/types/gbhet_legal_workers.ts
+    components/sitespecific.gbhet.legal/server/plugins/wizards/gbhet-legal-payment.ts
+    components/sitespecific.gbhet.legal/server/plugins/wizards/plugins/gbhet-legal-workers.ts
+    components/sitespecific.gbhet.shifts/server/plugins/wizards/engine/types/gbhe_local26_hourly.ts
+    components/sitespecific.gbhet.shifts/server/plugins/wizards/plugins/gbhe-local26-hourly.ts
+    components/sitespecific.hta/server/plugins/wizards/engine/types/hta_union_import.ts
+    components/sitespecific.hta/server/plugins/wizards/plugins/sitespecific-hta-union-import.ts
+    components/trust.benefits/server/plugins/dashboard/plugins/benefit-summary.ts
+    components/trust.benefits/server/plugins/trust/eligibility/plugins/ageout.ts
+    components/trust.benefits/server/plugins/trust/eligibility/plugins/workStatus.ts
+    components/trust.benefits/server/plugins/wizards/enrollment/foundation.ts
+    components/trust.elections/scripts/oneoffs/smoke-dual-coverage.ts
+    components/worker.badges/tests/worker-badges.test.ts
+    components/worker.ratings/scripts/oneoffs/test-1334-ratings-import.ts
+    components/worker.ratings/server/plugins/wizards/engine/types/worker_ratings_import.ts
+    components/worker.relations/server/plugins/trust/eligibility/plugins/relationshipType.ts
+    components/worker.relations/tests/options/worker-election-relationships.test.ts
+    components/worker.skills/server/modules/workers/skills.ts
+    scripts/oneoffs/smoke-primary-dispatch-setting.ts
+    tests/ledger/payment-type-options-postgres.test.ts
+    tests/ledger/payment-type-ordinary-save.test.ts
+- createUserStorage (server/storage/users.ts) log=true cache=true composed=server/storage/database.ts
+    tests/admin-permissions-api.test.ts
+    tests/auth/account-revocation-storage.test.ts
+    tests/auth/request-permission-memoization.test.ts
+    tests/auth/role-assignment-fk-cascade.test.ts
+    tests/auth/user-email-identity.test.ts
+- createVariableStorage (server/storage/system/variables.ts) log=true cache=true composed=server/storage/database.ts
+    server/storage/middleware/logging.ts
+    components/sitespecific.hta/server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts
+- createWizardStorage (server/storage/wizards.ts) log=false cache=true composed=server/storage/database.ts
+    components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts
+    tests/wizards/mutation-policy.test.ts
+- createWorkerBanStorage (server/storage/worker-bans.ts) log=true cache=false composed=server/storage/database.ts
+    server/plugins/worker-bans/service.ts
+    components/dispatch.ban/server/plugins/system/denorm/plugins/dispatch/ban.ts
+    components/dispatch.ban/server/plugins/system/denorm/plugins/dispatch/banFacility.ts
+    components/dispatch.ban/server/plugins/system/denorm/plugins/dispatch/banJobType.ts
+- createWorkerDispatchDepartmentStorage (components/dispatch.department/server/storage/dispatch/worker-departments.ts) log=true cache=false composed=components/dispatch.department/server/storage.ts
+    components/dispatch.department/server/plugins/system/denorm/plugins/dispatch/department.ts
+- createWorkerDispatchDncStorage (components/dispatch.dnc/server/storage/dispatch/worker-dnc.ts) log=true cache=true composed=components/dispatch.dnc/server/storage.ts
+    components/dispatch.dnc/server/plugins/system/denorm/plugins/dispatch/dnc.ts
+    components/dispatch.dnc/tests/worker-dnc-read-cache.test.ts
+- createWorkerEdlsStorage (components/edls/server/storage/edls/workers.ts) log=false cache=true composed=components/edls/server/storage.ts
+    components/edls/tests/edls/crews-workers-read-cache.test.ts
+    components/edls/tests/edls/workers-storage.test.ts
+- createWorkerStewardAssignmentStorage (components/worker.steward/server/storage/worker-steward-assignments.ts) log=false cache=true composed=components/worker.steward/server/storage.ts
+    components/worker.steward/tests/steward-assignments-read-cache.test.ts
+- createWorkerStorage (server/storage/workers.ts) log=false cache=true composed=server/storage/database.ts
+    server/storage/middleware/logging.ts
+    components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts
+    components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts
+    tests/workers/worker-directory-db.test.ts
+    tests/workers/worker-export-db-scale.test.ts
+- createWorkerTrustElectionsStorage (components/trust.elections/server/storage/trust/elections.ts) log=true cache=true composed=components/trust.elections/server/storage.ts
+    components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts
+    components/trust.elections/tests/trust/elections-read-cache.test.ts
+
+## Declares a config and is NOT composed anywhere (dormant)
+- createAddressStorage (server/storage/contacts.ts) log=false cache=true callers=2
+- createContactStorage (server/storage/contacts.ts) log=false cache=true callers=2
+- createLedgerAccountStorage (server/storage/ledger.ts) log=true cache=false callers=2
+- createLedgerEaStorage (server/storage/ledger.ts) log=true cache=false callers=4
+- createLedgerEntryStorage (server/storage/ledger.ts) log=true cache=false callers=5
+- createLedgerPaymentBatchAssignmentStorage (server/storage/ledger.ts) log=true cache=false callers=2
+- createLedgerPaymentBatchStorage (server/storage/ledger.ts) log=true cache=false callers=1
+- createLedgerPaymentStorage (server/storage/ledger.ts) log=true cache=false callers=4
+- createLedgerPaymentTypeStorage (server/storage/ledger.ts) log=true cache=false callers=1
+- createPhoneNumberStorage (server/storage/contacts.ts) log=false cache=true callers=1
+- createUnifiedOptionsStorage (server/storage/unified-options.ts) log=true cache=false callers=71
+
+## No config, called outside an assembly
+- createAdvisoryLockStorage (server/storage/advisory-lock.ts) composed=server/storage/database.ts callers=1
+- createAuthIdentitiesStorage (server/storage/auth-identities.ts) composed=server/storage/database.ts callers=1
+- createBaoCobraCasesStorage (components/sitespecific.bao/server/storage/sitespecific/bao/cobra-cases.ts) composed=components/sitespecific.bao/server/storage.ts callers=1
+- createBaoDpRatesStorage (components/sitespecific.bao/server/storage/sitespecific/bao/dp-rates.ts) composed=components/sitespecific.bao/server/storage.ts callers=1
+- createBaoLedgerStorage (components/sitespecific.bao/server/storage/ledger-evidence.ts) composed=components/sitespecific.bao/server/storage.ts callers=3
+- createBargainingUnitStorage (server/storage/bargaining-units.ts) composed=server/storage/database.ts callers=1
+- createBtuRegionsStorage (server/storage/sitespecific/btu/regions.ts) composed=server/storage/database.ts callers=1
+- createBtuTerritoriesStorage (server/storage/sitespecific/btu/territories.ts) composed=server/storage/database.ts callers=1
+- createBtuWorkerImportStorage (server/storage/sitespecific/btu/worker-import.ts) composed=NONE callers=7
+- createChargeSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createCommEmailOptinStorage (server/storage/comm.ts) composed=NONE callers=3
+- createCommEmailStorage (server/storage/comm.ts) composed=NONE callers=2
+- createCommInappStorage (server/storage/comm.ts) composed=NONE callers=4
+- createCommPostalOptinStorage (server/storage/comm.ts) composed=NONE callers=2
+- createCommPostalStorage (server/storage/comm.ts) composed=NONE callers=3
+- createCommSmsOptinStorage (server/storage/comm.ts) composed=NONE callers=9
+- createCommSmsStorage (server/storage/comm.ts) composed=NONE callers=2
+- createCommStorage (server/storage/comm.ts) composed=server/storage/database.ts callers=11
+- createCommTagsStorage (server/storage/comm-tags.ts) composed=server/storage/database.ts callers=3
+- createCoverageEvidenceStorage (components/sitespecific.bao/server/storage/coverage-evidence.ts) composed=NONE callers=1
+- createCoverageSpanSourceStorage (components/trust.benefits/server/storage/trust/coverage-span-source.ts) composed=NONE callers=2
+- createCronSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createDashboardSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createDenormSpansStorage (server/storage/system/denorm-spans.ts) composed=NONE callers=2
+- createDenormStorage (server/storage/system/denorm.ts) composed=server/storage/database.ts callers=2
+- createDispatchEligibleWorkersStorage (server/storage/dispatch/eligible-workers.ts) composed=NONE callers=5
+- createDispatchJobDepartmentStorage (components/dispatch.department/server/storage/dispatch/job-departments.ts) composed=components/dispatch.department/server/storage.ts callers=1
+- createDispatchSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createEdlsWorkerDirectoryStorage (components/edls/server/storage/edls/worker-directory.ts) composed=components/edls/server/storage.ts callers=1
+- createEntityFilesStorage (server/storage/entity-files.ts) composed=server/storage/database.ts callers=1
+- createEntityMetadataSeedStorage (server/storage/system/entity-metadata-seed.ts) composed=server/storage/database.ts callers=3
+- createEntityMetadataStorage (server/storage/system/entity-metadata.ts) composed=NONE callers=1
+- createEventNotifierSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createFloodSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createFreemanWorkerIdentityStorage (components/sitespecific.freeman/server/storage/worker-identities.ts) composed=components/sitespecific.freeman/server/storage.ts callers=2
+- createJobRunStorage (server/storage/system/cron.ts) composed=server/storage/database.ts callers=1
+- createLogsStorage (server/storage/system/logs.ts) composed=server/storage/database.ts callers=4
+- createOfflinePostalExportStorage (components/bulk/server/storage/bulk/offline-postal.ts) composed=NONE callers=2
+- createPaymentAttemptStorage (server/storage/ledger/payment_attempts.ts) composed=server/storage/database.ts callers=1
+- createPhoneOptinValidationStorage (server/storage/phone-optin-validation.ts) composed=NONE callers=1
+- createProcessesStorage (server/storage/system/processes.ts) composed=server/storage/database.ts callers=3
+- createQuicksearchSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createSessionHistoryStorage (components/system.session_history/server/storage/system/session-history.ts) composed=components/system.session_history/server/storage.ts callers=2
+- createSessionStorage (server/storage/system/sessions.ts) composed=server/storage/database.ts callers=4
+- createTrustProviderContactStorage (components/trust.providers/server/storage/trust/provider/contacts.ts) composed=components/trust.providers/server/storage.ts callers=1
+- createTrustWmbEventsStorage (components/trust.benefits/server/storage/trust/wmb-events.ts) composed=components/trust.benefits/server/storage.ts callers=3
+- createTrustWmbStorage (components/trust.benefits/server/storage/trust/wmb.ts) composed=components/trust.benefits/server/storage.ts callers=4
+- createWcCacheStorage (server/storage/wc-cache.ts) composed=server/storage/database.ts callers=1
+- createWcStatsStorage (server/storage/wc-stats.ts) composed=server/storage/database.ts callers=1
+- createWcVendorsSubsidiaryStorage (server/storage/system/plugin-configs-subsidiary.ts) composed=NONE callers=1
+- createWizardEmployerMonthlyStorage (server/storage/wizard_employer_monthly.ts) composed=server/storage/database.ts callers=1
+- createWmbScanQueueStorage (components/trust.benefits.scan/server/storage/wmb-scan-queue.ts) composed=components/trust.benefits.scan/server/storage.ts callers=3
+- createWorkerBadgesDenormStorage (components/worker.badges/server/storage/system/worker-badges-denorm.ts) composed=components/worker.badges/server/storage.ts callers=1
+- createWorkerCommsComplianceStorage (components/worker.comms_compliance/server/storage/worker-comms-compliance.ts) composed=components/worker.comms_compliance/server/storage.ts callers=1
+- createWorkerDispatchAsiStorage (components/dispatch.asi/server/storage/dispatch/worker-asi.ts) composed=NONE callers=3
+- createWorkerDispatchEbaStorage (components/dispatch.eba/server/storage/dispatch/worker-eba.ts) composed=NONE callers=3
+- createWorkerDispatchHfeStorage (components/dispatch.hfe/server/storage/dispatch/worker-hfe.ts) composed=NONE callers=3
+- createWorkerDispatchStatusStorage (server/storage/dispatch/worker-status.ts) composed=NONE callers=9
+- createWorkerHoursStorage (server/storage/worker-hours.ts) composed=server/storage/database.ts callers=1
+- createWorkerIdStorage (server/storage/workers/ids.ts) composed=server/storage/database.ts callers=5

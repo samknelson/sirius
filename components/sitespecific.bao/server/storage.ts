@@ -12,7 +12,7 @@ import {
   createBaoDisabilityCreditStorage,
   baoDisabilityCreditReadCacheConfig,
 } from "./storage/sitespecific/bao/disability-credit";
-import { createBaoNoteTagsStorage, baoNoteTagsLoggingConfig } from "./storage/sitespecific/bao/note-tags";
+import { createBaoNoteTagsStorageImpl, baoNoteTagsLoggingConfig } from "./storage/sitespecific/bao/note-tags";
 import { createBaoCasesStorage } from "./storage/sitespecific/bao/cases";
 import { createBaoDpRatesStorage, baoDpRatesLoggingConfig } from "./storage/sitespecific/bao/dp-rates";
 import { createBaoEeContributionRatesStorage, baoEeContributionRatesLoggingConfig } from "./storage/sitespecific/bao/ee-contribution-rates";
@@ -31,7 +31,7 @@ export interface BaoStorage {
   baoBeneficiaries: ReturnType<typeof createBaoBeneficiariesStorage>;
   baoCobraRates: ReturnType<typeof createBaoCobraRatesStorage>;
   baoCobraCases: ReturnType<typeof createBaoCobraCasesStorage>;
-  baoNoteTags: ReturnType<typeof createBaoNoteTagsStorage>;
+  baoNoteTags: ReturnType<typeof createBaoNoteTagsStorageImpl>;
   baoCases: ReturnType<typeof createBaoCasesStorage>;
   baoDisabilityCredit: ReturnType<typeof createBaoDisabilityCreditStorage>;
   baoDpRates: ReturnType<typeof createBaoDpRatesStorage>;
@@ -58,7 +58,7 @@ export function createStorage(): BaoStorage {
     }), baoBeneficiariesLoggingConfig),
     baoCobraRates: withStorageLogging(createBaoCobraRatesStorage(), baoCobraRatesLoggingConfig),
     baoCobraCases: withStorageLogging(createBaoCobraCasesStorage(), baoCobraCasesLoggingConfig),
-    baoNoteTags: withStorageLogging(createBaoNoteTagsStorage(), baoNoteTagsLoggingConfig),
+    baoNoteTags: withStorageLogging(createBaoNoteTagsStorageImpl(), baoNoteTagsLoggingConfig),
     baoCases: createBaoCasesStorage(),
     baoDisabilityCredit: withStorageReadCache(
       createBaoDisabilityCreditStorage(),

@@ -13,6 +13,7 @@ import {
   createStorageValidator
 } from "./utils/validation";
 import { normalizeToDateOnly, getTodayDateOnly } from "@shared/utils";
+import { composedStoragePart } from "./composed";
 
 export interface WorkerBanWithRelations extends WorkerBan {
   worker?: {
@@ -128,7 +129,7 @@ export const workerBanLoggingConfig = defineLoggingConfig<WorkerBanStorage>({
   },
 });
 
-export function createWorkerBanStorage(): WorkerBanStorage {
+export function createWorkerBanStorageImpl(): WorkerBanStorage {
   return {
     async getAll(): Promise<WorkerBan[]> {
       const client = getClient();
@@ -321,4 +322,15 @@ async function composeQuery(filters: QueryFilters): Promise<WorkerBan[]> {
     .from(workerBans)
     .where(and(...conditions))
     .orderBy(desc(workerBans.startDate));
+}
+
+/**
+ * The composed `storage.workerBans`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createWorkerBanStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createWorkerBanStorage(): WorkerBanStorage {
+  return composedStoragePart("workerBans");
 }

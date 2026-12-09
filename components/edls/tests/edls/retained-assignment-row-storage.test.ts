@@ -20,6 +20,7 @@ vi.mock("../../../../server/services/component/cache", () => ({
 // assignment module directly.
 vi.mock("../../server/storage/edls/crews", () => ({
   createEdlsCrewsStorage: () => ({ get: vi.fn() }),
+  createEdlsCrewsStorageImpl: () => ({ get: vi.fn() }),
 }));
 
 const {

@@ -23,7 +23,9 @@ vi.mock("../../server/storage/transaction-context", () => ({
 vi.mock("../../server/services/event-bus", () => ({ eventBus: { emit: vi.fn() }, EventType: {} }));
 vi.mock("../../server/storage", () => ({ storage: { get ledger() { return fixture.ledger; } } }));
 vi.mock("../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: async () => [{ id: "financial", category: "financial", direction: "credit", currencyCode: "USD" }] }),
+  createUnifiedOptionsStorageImpl: () => ({ list: async () => [{ id: "financial", category: "financial", direction: "credit", currencyCode: "USD" }] }),
 }));
 vi.mock("../../server/modules/ledger/payment-gateway-context", () => ({ resolveGateway: vi.fn() }));
 vi.mock("../../server/modules/ledger/payments", () => ({

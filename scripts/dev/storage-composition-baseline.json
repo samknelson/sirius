@@ -1,0 +1,121 @@
+{
+  "comment": [
+    "Storage modules that declare a logging and/or read-cache config, and are still",
+    "built directly outside an assembly file. Each entry is a storage whose writes",
+    "miss the admin log and whose reads miss the request-scoped cache at that call",
+    "site. The list only shrinks: scripts/dev/check-storage-composition.ts fails on a",
+    "new entry, and on an entry that no longer bypasses anything.",
+    "To clear one: give the module a composed home in its assembly, rename its raw",
+    "constructor to create...StorageImpl, and publish an accessor that returns",
+    "composedStoragePart(\"<key>\"). See docs/architecture/storage-composition.md."
+  ],
+  "allowed": {
+    "createAddressStorage": [
+      "server/storage/contacts.ts"
+    ],
+    "createBargainingUnitStorage": [
+      "server/plugins/wizards/engine/types/btu_dues_allocation.ts"
+    ],
+    "createCommEmailOptinStorage": [
+      "components/sitespecific.gbhet.legal/server/plugins/wizards/gbhet-legal-payer.ts",
+      "server/modules/comm.ts",
+      "server/services/comm/senders/email.ts"
+    ],
+    "createCommEmailStorage": [
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/senders/email.ts"
+    ],
+    "createCommInappStorage": [
+      "components/edls/scripts/oneoffs/verify-edls-sheet-notifier.ts",
+      "components/worker.aat/scripts/oneoffs/verify-notifier-comm-writeback.ts",
+      "server/modules/comm.ts",
+      "server/services/comm/senders/inapp.ts"
+    ],
+    "createCommPostalOptinStorage": [
+      "server/modules/comm.ts",
+      "server/services/comm/senders/postal.ts"
+    ],
+    "createCommPostalStorage": [
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/senders/postal.ts"
+    ],
+    "createCommSmsOptinStorage": [
+      "components/sitespecific.freeman/server/modules/t631/sync-workers.ts",
+      "components/sitespecific.t631.client/scripts/legacy-oneoffs/t631-phone-sync-livetest.ts",
+      "components/system.session_history/server/plugins/event-notifier/plugins/new-ip-sign-in.ts",
+      "components/worker.aat/scripts/oneoffs/verify-edls-removed-worker-notices.ts",
+      "components/worker.aat/scripts/oneoffs/verify-notifier-comm-writeback.ts",
+      "components/worker.aat/server/plugins/event-notifier/plugins/edls-sheet-worker-sms-notifier.ts",
+      "server/modules/comm.ts",
+      "server/modules/phone-numbers.ts",
+      "server/services/comm/senders/sms.ts"
+    ],
+    "createCommSmsStorage": [
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/senders/sms.ts"
+    ],
+    "createCommStorage": [
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/load-enrollment-packet-tags.ts",
+      "components/worker.aat/scripts/oneoffs/verify-notifier-comm-writeback.ts",
+      "server/modules/comm.ts",
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/send-key.ts",
+      "server/services/comm/senders/email.ts",
+      "server/services/comm/senders/inapp.ts",
+      "server/services/comm/senders/postal.ts",
+      "server/services/comm/senders/sms.ts",
+      "server/services/comm/undeliverable.ts"
+    ],
+    "createCommTagsStorage": [
+      "server/modules/comm.ts",
+      "server/storage/comm.ts"
+    ],
+    "createContactStorage": [
+      "server/storage/contacts.ts"
+    ],
+    "createLedgerAccountStorage": [
+      "server/storage/ledger.ts"
+    ],
+    "createLedgerEaStorage": [
+      "server/storage/ledger.ts"
+    ],
+    "createLedgerEntryStorage": [
+      "server/storage/ledger.ts"
+    ],
+    "createLedgerPaymentBatchAssignmentStorage": [
+      "server/storage/ledger.ts"
+    ],
+    "createLedgerPaymentBatchStorage": [
+      "server/storage/ledger.ts"
+    ],
+    "createLedgerPaymentStorage": [
+      "server/storage/ledger.ts"
+    ],
+    "createLedgerPaymentTypeStorage": [
+      "server/storage/ledger.ts"
+    ],
+    "createPhoneNumberStorage": [
+      "server/storage/contacts.ts"
+    ],
+    "createSessionStorage": [
+      "server/storage/users.ts"
+    ],
+    "createTrustWmbStorage": [
+      "components/trust.benefits.scan/scripts/oneoffs/benchmark-worker-benefit-role-history.ts"
+    ],
+    "createWorkerDispatchStatusStorage": [
+      "components/dispatch.asi/scripts/oneoffs/smoke-dispatch-asi.ts",
+      "components/dispatch.asi/server/plugins/system/denorm/plugins/dispatch/asi-sign-in.ts",
+      "scripts/oneoffs/smoke-primary-unavailable.ts",
+      "server/modules/dispatch/worker-status.ts",
+      "server/plugins/system/denorm/plugins/dispatch/primary-unavailable.ts",
+      "server/plugins/system/denorm/plugins/dispatch/status.ts",
+      "server/plugins/tokens/plugins/dispatch.ts",
+      "server/services/dispatch/seniority-reset.ts",
+      "server/storage/dispatch/dispatches.ts"
+    ],
+    "createWorkerHoursStorage": [
+      "components/sitespecific.hta/server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts"
+    ]
+  }
+}

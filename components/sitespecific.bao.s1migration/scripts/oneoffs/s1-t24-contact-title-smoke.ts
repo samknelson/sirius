@@ -29,6 +29,8 @@
  * Run: npx tsx scripts/oneoffs/s1-t24-contact-title-smoke.ts
  * DEV-ONLY (writes fake staged rows + S2 rows, removes them afterwards).
  */
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { spawnSync } from "child_process";
 import { migrationScriptPath } from "../s1-migration/lib/paths";
 import { db, pool as pgPool } from "../../../../server/storage/db";

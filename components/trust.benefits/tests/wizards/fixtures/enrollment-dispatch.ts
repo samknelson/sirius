@@ -14,7 +14,11 @@ const state = vi.hoisted(() => ({
   matched: false, dependentDob: "", relationOptions: [] as Array<{ id: string; name: string }>,
 }));
 vi.mock("../../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({
+    get: async (_type: string, id: string) => state.relationOptions.find(option => option.id === id),
+  }),
+  createUnifiedOptionsStorageImpl: () => ({
     get: async (_type: string, id: string) => state.relationOptions.find(option => option.id === id),
   }),
 }));

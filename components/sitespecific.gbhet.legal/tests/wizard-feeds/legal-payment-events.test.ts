@@ -8,7 +8,8 @@ vi.mock("../../../../server/storage/index", () => ({ storage: { ledger: {
   ea: { get: async () => ({ id: "ea", accountId: "account", entityType: "employer", entityId: "employer" }) },
   entries: { getByReference: async () => [] },
 } } }));
-vi.mock("../../../../server/storage/unified-options", () => ({ createUnifiedOptionsStorage: () => ({}) }));
+vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} }, createUnifiedOptionsStorage: () => ({}) , createUnifiedOptionsStorageImpl: () => ({}) }));
 vi.mock("../../../../server/services/access-policy-evaluator", () => ({ checkAccessInline: vi.fn(), requireAccess: vi.fn() }));
 vi.mock("../../../../server/modules/components", () => ({ requireComponent: vi.fn() }));
 vi.mock("../../../../server/plugins/ledger/charge/index", () => ({

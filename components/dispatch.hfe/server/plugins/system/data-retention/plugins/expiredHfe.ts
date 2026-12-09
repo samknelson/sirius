@@ -1,11 +1,7 @@
 import { lt } from "drizzle-orm";
 import { workerDispatchHfe } from "@shared/schema";
 import { storage } from "../../../../../../../server/storage";
-import {
-  createWorkerDispatchHfeStorage,
-  workerDispatchHfeLoggingConfig,
-} from "../../../../storage/dispatch/worker-hfe";
-import { withStorageLogging } from "../../../../../../../server/storage/middleware/logging";
+import { createWorkerDispatchHfeStorage } from "../../../../storage/dispatch/worker-hfe";
 import { registerDataRetentionPlugin } from "../../../../../../../server/plugins/system/data-retention/registry";
 
 /**
@@ -38,10 +34,7 @@ registerDataRetentionPlugin({
       };
     }
 
-    const hfeStorage = withStorageLogging(
-      createWorkerDispatchHfeStorage(),
-      workerDispatchHfeLoggingConfig,
-    );
+    const hfeStorage = createWorkerDispatchHfeStorage();
 
     let deletedCount = 0;
     for (const entry of expiredEntries) {

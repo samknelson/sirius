@@ -12,6 +12,8 @@
  *   npx tsx components/trust.elections/scripts/oneoffs/smoke-dual-coverage.ts
  */
 
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { storage } from "../../../../server/storage/database";
 import { WorkerTrustElectionValidationError } from "../../server/storage/trust/elections";
 import { createUnifiedOptionsStorage } from "../../../../server/storage/unified-options";

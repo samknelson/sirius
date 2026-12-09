@@ -15,6 +15,8 @@
  * allowlist before making any writes.
  */
 
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { storage } from "../../../../server/storage/database";
 import { getEnvironmentVariable } from "../../../../server/config/env-registry";
 import { resolveDatabaseUrl } from "../../../../shared/database-url";

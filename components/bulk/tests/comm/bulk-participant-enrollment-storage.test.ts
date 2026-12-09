@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { createBulkParticipantStorage } from "../../server/storage/bulk/participants";
+import { createBulkParticipantStorageImpl } from "../../server/storage/bulk/participants";
 
 const mocks = vi.hoisted(() => ({ getClient: vi.fn() }));
 vi.mock("../../../../server/storage/transaction-context", () => ({ getClient: mocks.getClient }));
@@ -28,7 +28,7 @@ describe("bulk participant insert-once storage", () => {
         };
       },
     });
-    const storage = createBulkParticipantStorage();
+    const storage = createBulkParticipantStorageImpl();
     expect(await storage.createIfMissing({ messageId: "message", contactId: "contact", medium: "postal" }))
       .toEqual(row);
     const query = captured!.toSQL();
@@ -44,7 +44,7 @@ describe("bulk participant insert-once storage", () => {
     mocks.getClient.mockReturnValue({
       insert: () => ({ values: () => ({ onConflictDoNothing }) }),
     });
-    expect(await createBulkParticipantStorage().createIfMissing({
+    expect(await createBulkParticipantStorageImpl().createIfMissing({
       messageId: "message", contactId: "contact", medium: "email",
     })).toBeUndefined();
     expect(onConflictDoNothing).toHaveBeenCalledOnce();

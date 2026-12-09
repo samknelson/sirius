@@ -10,7 +10,11 @@ vi.mock("../../../../server/services/access-policy-evaluator", () => ({
 }));
 
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({
+    get: async () => ({ id: "spouse", name: "Spouse" }),
+  }),
+  createUnifiedOptionsStorageImpl: () => ({
     get: async () => ({ id: "spouse", name: "Spouse" }),
   }),
 }));

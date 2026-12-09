@@ -4,6 +4,7 @@
   "shared": ["shared/access-policies/worker/dispatch/asi.ts"],
   "server": ["server/plugins/system/denorm/plugins/dispatch/asi-sign-in.ts"],
   "startup": "server/startup.ts",
+  "storage": "server/storage.ts",
   "contributions": "shared/contributions.ts",
   "client": "client/src/contributions.tsx"
 }

@@ -30,6 +30,7 @@ import { isSingletonPluginType } from "../../plugins/_core/kinds";
 import { eventBus, EventType } from "../../services/event-bus";
 import { logger } from "../../logger";
 import { notifyLocalConfigurationCommit } from "../../services/configuration-cache-registry";
+import { composedStoragePart } from "../composed";
 import {
   createChargeSubsidiaryStorage,
   createDispatchSubsidiaryStorage,
@@ -319,7 +320,7 @@ export const pluginConfigLoggingConfig = defineLoggingConfig<PluginConfigStorage
   },
 });
 
-export function createPluginConfigStorage(): PluginConfigStorage {
+export function createPluginConfigStorageImpl(): PluginConfigStorage {
   /**
    * Internal per-kind subsidiary namespaces, keyed by the PluginKind
    * discriminator (the `:kind` URL segment / `plugin_kind` column value).
@@ -662,4 +663,15 @@ export function withAuditedPluginConfigBulkOperations(
       });
     },
   };
+}
+
+/**
+ * The composed `storage.pluginConfigs`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createPluginConfigStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createPluginConfigStorage(): PluginConfigStorage {
+  return composedStoragePart("pluginConfigs");
 }

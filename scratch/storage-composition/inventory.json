@@ -1,0 +1,2241 @@
+[
+  {
+    "name": "createAddressStorage",
+    "file": "server/storage/contacts.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [],
+    "callers": [
+      "server/storage/contacts.ts",
+      "tests/comm/address-identity.test.ts"
+    ]
+  },
+  {
+    "name": "createAdvisoryLockStorage",
+    "file": "server/storage/advisory-lock.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/wizard-validation-lock.ts"
+    ]
+  },
+  {
+    "name": "createAuthIdentitiesStorage",
+    "file": "server/storage/auth-identities.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/auth-identities-last-used.test.ts"
+    ]
+  },
+  {
+    "name": "createBaoBeneficiariesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/beneficiaries.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoCasesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/cases.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoCobraCasesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/cobra-cases.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts"
+    ]
+  },
+  {
+    "name": "createBaoCobraRatesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/cobra-rates.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoDisabilityCreditStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/disability-credit.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/tests/sitespecific/bao-dc-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createBaoDistanceCacheStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/distance-cache.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoDpRatesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/dp-rates.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts"
+    ]
+  },
+  {
+    "name": "createBaoEeContributionRatesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/ee-contribution-rates.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoEmployerRatesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/employer-rates.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoImmediateEligibilityStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/immediate-eligibility.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoLedgerStorage",
+    "file": "components/sitespecific.bao/server/storage/ledger-evidence.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+      "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts",
+      "components/sitespecific.bao/tests/ledger/cobra-statement-eligibility.test.ts"
+    ]
+  },
+  {
+    "name": "createBaoNoteTagsStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/note-tags.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/server/storage/sitespecific/bao/cases.ts"
+    ]
+  },
+  {
+    "name": "createBaoPremiumFilesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/premium-files.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoPremiumRatesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/premium-rates.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoRateSourcesStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/rate-sources.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBaoWithholdingAllocationsStorage",
+    "file": "components/sitespecific.bao/server/storage/sitespecific/bao/withholding-allocations.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBargainingUnitStorage",
+    "file": "server/storage/bargaining-units.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/plugins/wizards/engine/types/btu_dues_allocation.ts"
+    ]
+  },
+  {
+    "name": "createBenefitEligibilitySubsidiaryStorage",
+    "file": "components/trust.benefits/server/storage/benefit-eligibility-configs.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": []
+  },
+  {
+    "name": "createBookmarkStorage",
+    "file": "components/bookmark/server/storage/bookmarks.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/bookmark/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBtuCsgStorage",
+    "file": "server/storage/sitespecific/btu/csg.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBtuEmployerMapStorage",
+    "file": "server/storage/sitespecific/btu/employer-map.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBtuPoliticalStorage",
+    "file": "server/storage/sitespecific/btu/political.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBtuRegionsStorage",
+    "file": "server/storage/sitespecific/btu/regions.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/storage/table-exists-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createBtuSchoolAttributesStorage",
+    "file": "server/storage/sitespecific/btu/school-attributes.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBtuSchoolTypesStorage",
+    "file": "server/storage/sitespecific/btu/school-types.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBtuTerritoriesStorage",
+    "file": "server/storage/sitespecific/btu/territories.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/workers/worker-directory-db.test.ts"
+    ]
+  },
+  {
+    "name": "createBtuWorkerImportStorage",
+    "file": "server/storage/sitespecific/btu/worker-import.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/sitespecific/btu/building-rep-import.ts",
+      "server/plugins/wizards/engine/types/btu_dues_allocation.ts",
+      "server/plugins/wizards/engine/types/btu_worker_import.ts",
+      "server/plugins/wizards/plugins/btu-building-rep-import.ts",
+      "components/cardcheck/server/modules/sitespecific/btu/sig-import.ts",
+      "components/cardcheck/server/plugins/wizards/engine/types/btu_cardcheck_import.ts",
+      "components/cardcheck/server/plugins/wizards/plugins/btu-cardcheck-sig-import.ts"
+    ]
+  },
+  {
+    "name": "createBulkMessagesEmailStorage",
+    "file": "components/bulk/server/storage/bulk/messages/email.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/bulk/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBulkMessagesInappStorage",
+    "file": "components/bulk/server/storage/bulk/messages/inapp.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/bulk/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBulkMessagesPostalStorage",
+    "file": "components/bulk/server/storage/bulk/messages/postal.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/bulk/server/storage.ts"
+    ],
+    "callers": [
+      "components/bulk/tests/bulk/offline-postal-db.test.ts"
+    ]
+  },
+  {
+    "name": "createBulkMessagesSmsStorage",
+    "file": "components/bulk/server/storage/bulk/messages/sms.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/bulk/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createBulkMessageStorage",
+    "file": "components/bulk/server/storage/bulk/messages.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "components/bulk/server/storage.ts"
+    ],
+    "callers": [
+      "components/bulk/tests/bulk/messages-read-cache.test.ts",
+      "components/bulk/tests/bulk/offline-postal-db.test.ts"
+    ]
+  },
+  {
+    "name": "createBulkParticipantStorage",
+    "file": "components/bulk/server/storage/bulk/participants.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/bulk/server/storage.ts"
+    ],
+    "callers": [
+      "components/bulk/server/plugins/system/cron/plugins/bulkDeliver.ts",
+      "components/bulk/tests/bulk/legacy-mail-csv-benchmark.ts",
+      "components/bulk/tests/bulk/offline-postal-db.test.ts",
+      "components/bulk/tests/comm/bulk-participant-enrollment-storage.test.ts"
+    ]
+  },
+  {
+    "name": "createBusinessCalendarStorage",
+    "file": "server/storage/business-calendars.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createCardcheckDefinitionStorage",
+    "file": "components/cardcheck/server/storage/cardcheck-definitions.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "components/cardcheck/server/storage.ts"
+    ],
+    "callers": [
+      "components/cardcheck/tests/cardchecks/read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createCardcheckStorage",
+    "file": "components/cardcheck/server/storage/cardchecks.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "components/cardcheck/server/storage.ts"
+    ],
+    "callers": [
+      "components/cardcheck/tests/cardchecks/read-cache.test.ts",
+      "components/cardcheck/tests/event-notifier/cardcheck-storage-events.test.ts"
+    ]
+  },
+  {
+    "name": "createCardcheckTokenStorage",
+    "file": "components/cardcheck/server/storage/token-entities.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/cardcheck/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createChargeSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createCommEmailOptinStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/comm.ts",
+      "server/services/comm/senders/email.ts",
+      "components/sitespecific.gbhet.legal/server/plugins/wizards/gbhet-legal-payer.ts"
+    ]
+  },
+  {
+    "name": "createCommEmailStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/senders/email.ts"
+    ]
+  },
+  {
+    "name": "createCommInappStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/comm.ts",
+      "server/services/comm/senders/inapp.ts",
+      "components/edls/scripts/oneoffs/verify-edls-sheet-notifier.ts",
+      "components/worker.aat/scripts/oneoffs/verify-notifier-comm-writeback.ts"
+    ]
+  },
+  {
+    "name": "createCommPostalOptinStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/comm.ts",
+      "server/services/comm/senders/postal.ts"
+    ]
+  },
+  {
+    "name": "createCommPostalStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/senders/postal.ts",
+      "components/sitespecific.bao/tests/sitespecific/bao-case-management.test.ts"
+    ]
+  },
+  {
+    "name": "createCommSmsOptinStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/comm.ts",
+      "server/modules/phone-numbers.ts",
+      "server/services/comm/senders/sms.ts",
+      "components/sitespecific.freeman/server/modules/t631/sync-workers.ts",
+      "components/sitespecific.t631.client/scripts/legacy-oneoffs/t631-phone-sync-livetest.ts",
+      "components/system.session_history/server/plugins/event-notifier/plugins/new-ip-sign-in.ts",
+      "components/worker.aat/scripts/oneoffs/verify-edls-removed-worker-notices.ts",
+      "components/worker.aat/scripts/oneoffs/verify-notifier-comm-writeback.ts",
+      "components/worker.aat/server/plugins/event-notifier/plugins/edls-sheet-worker-sms-notifier.ts"
+    ]
+  },
+  {
+    "name": "createCommSmsStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/senders/sms.ts"
+    ]
+  },
+  {
+    "name": "createCommStorage",
+    "file": "server/storage/comm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/modules/comm.ts",
+      "server/services/comm/callback-handlers/handler.ts",
+      "server/services/comm/send-key.ts",
+      "server/services/comm/senders/email.ts",
+      "server/services/comm/senders/inapp.ts",
+      "server/services/comm/senders/postal.ts",
+      "server/services/comm/senders/sms.ts",
+      "server/services/comm/undeliverable.ts",
+      "components/bulk/tests/bulk/offline-postal-db.test.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/load-enrollment-packet-tags.ts",
+      "components/worker.aat/scripts/oneoffs/verify-notifier-comm-writeback.ts"
+    ]
+  },
+  {
+    "name": "createCommTagsStorage",
+    "file": "server/storage/comm-tags.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/modules/comm.ts",
+      "server/storage/comm.ts",
+      "components/bulk/tests/bulk/offline-postal-db.test.ts"
+    ]
+  },
+  {
+    "name": "createCompanyStorage",
+    "file": "server/storage/employers/companies.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createContactLinkStorage",
+    "file": "server/storage/contact-links.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createContactsStorage",
+    "file": "server/storage/contacts.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createContactStorage",
+    "file": "server/storage/contacts.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [],
+    "callers": [
+      "server/storage/contacts.ts",
+      "components/trust.providers/tests/contacts/email-access-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createContractStorage",
+    "file": "components/contract/server/storage/contract.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "components/contract/server/storage.ts"
+    ],
+    "callers": [
+      "components/contract/tests/contract-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createCoverageEvidenceStorage",
+    "file": "components/sitespecific.bao/server/storage/coverage-evidence.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "components/sitespecific.bao/server/storage/ledger-evidence.ts"
+    ]
+  },
+  {
+    "name": "createCoverageSpanSourceStorage",
+    "file": "components/trust.benefits/server/storage/trust/coverage-span-source.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "components/trust.benefits/server/plugins/system/denorm/plugins/workerBenefitCoverageSpans.ts",
+      "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createCronSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createDashboardSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createDenormSpansStorage",
+    "file": "server/storage/system/denorm-spans.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "components/trust.benefits/server/plugins/system/denorm/plugins/workerBenefitCoverageSpans.ts",
+      "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createDenormStorage",
+    "file": "server/storage/system/denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "components/trust.benefits.scan/tests/wmb/dependent-linked-outcomes.test.ts",
+      "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createDispatchEligibleWorkersStorage",
+    "file": "server/storage/dispatch/eligible-workers.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/dispatch/dispatches.ts",
+      "server/modules/dispatch/jobs.ts",
+      "server/services/dispatch/poll.ts",
+      "components/sitespecific.t631.interviews/scripts/legacy-oneoffs/verify-t631-offers.ts",
+      "components/sitespecific.t631.interviews/server/modules/sitespecific/t631/interviews.ts"
+    ]
+  },
+  {
+    "name": "createDispatchJobDepartmentStorage",
+    "file": "components/dispatch.department/server/storage/dispatch/job-departments.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/dispatch.department/server/storage.ts"
+    ],
+    "callers": [
+      "components/dispatch.department/server/plugins/dispatch/eligibility/plugins/department.ts"
+    ]
+  },
+  {
+    "name": "createDispatchJobEmployerContactsStorage",
+    "file": "server/storage/dispatch/job-employer-contacts.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createDispatchJobEventStorage",
+    "file": "components/dispatch.bullpen/server/storage/dispatch/job-events.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/dispatch.bullpen/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createDispatchJobFacilityStorage",
+    "file": "server/storage/dispatch/facility.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/dispatch/eligible-workers.ts"
+    ]
+  },
+  {
+    "name": "createDispatchJobForeStorage",
+    "file": "components/dispatch.fore/server/storage/dispatch/fore.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/dispatch.fore/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createDispatchJobGroupStorage",
+    "file": "server/storage/dispatch/job-groups.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createDispatchJobStorage",
+    "file": "server/storage/dispatch/jobs.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/plugins/system/denorm/plugins/dispatch/accepted.ts",
+      "server/services/dispatch/notifications.ts",
+      "server/storage/dispatch/eligible-workers.ts",
+      "components/dispatch.singleshift/server/plugins/system/denorm/plugins/dispatch/singleshift.ts"
+    ]
+  },
+  {
+    "name": "createDispatchStorage",
+    "file": "server/storage/dispatch/dispatches.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/plugins/system/denorm/plugins/dispatch/accepted.ts",
+      "server/services/dispatch/notifications.ts",
+      "components/dispatch.singleshift/server/plugins/system/denorm/plugins/dispatch/singleshift.ts"
+    ]
+  },
+  {
+    "name": "createDispatchSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createEbsStorage",
+    "file": "server/storage/system/ebs.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEdlsAssignmentsStorage",
+    "file": "components/edls/server/storage/edls/assignments.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/edls/server/storage.ts"
+    ],
+    "callers": [
+      "components/edls/tests/edls/assignment-worker-ids.test.ts",
+      "components/edls/tests/edls/next-assignments.test.ts",
+      "components/edls/tests/edls/retained-assignment-row-storage.test.ts"
+    ]
+  },
+  {
+    "name": "createEdlsCrewsStorage",
+    "file": "components/edls/server/storage/edls/crews.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "components/edls/server/storage.ts"
+    ],
+    "callers": [
+      "components/edls/server/storage/edls/assignments.ts",
+      "components/edls/tests/edls/crews-workers-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createEdlsSheetsStorage",
+    "file": "components/edls/server/storage/edls/sheets.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "components/edls/server/storage.ts"
+    ],
+    "callers": [
+      "components/edls/tests/edls/sheets-storage-writes.test.ts"
+    ]
+  },
+  {
+    "name": "createEdlsWorkerDirectoryStorage",
+    "file": "components/edls/server/storage/edls/worker-directory.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/edls/server/storage.ts"
+    ],
+    "callers": [
+      "components/worker.ratings/tests/edls/worker-directory-storage.test.ts"
+    ]
+  },
+  {
+    "name": "createEmployerCompanyStorage",
+    "file": "server/storage/employers/companies.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/dispatch/eligible-workers.ts",
+      "components/sitespecific.hta/server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts"
+    ]
+  },
+  {
+    "name": "createEmployerContactStorage",
+    "file": "server/storage/employers/contacts.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEmployerPolicyHistoryStorage",
+    "file": "server/storage/employers/policy-history.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEmployerStorage",
+    "file": "server/storage/employers/employers.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEntityFilesStorage",
+    "file": "server/storage/entity-files.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/server/template-assets-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createEntityMetadataAdminStorage",
+    "file": "server/storage/system/entity-metadata-admin.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEntityMetadataSeedStorage",
+    "file": "server/storage/system/entity-metadata-seed.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "scripts/migrate/core/1092_seed_dispatch_provenance.ts",
+      "scripts/migrate/core/1094_seed_users_roles_provenance.ts",
+      "tests/entity-metadata-seed.test.ts"
+    ]
+  },
+  {
+    "name": "createEntityMetadataStorage",
+    "file": "server/storage/system/entity-metadata.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/entity-metadata.ts"
+    ]
+  },
+  {
+    "name": "createEntityNotesStorage",
+    "file": "server/storage/entity-notes.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/server/storage/sitespecific/bao/cases.ts",
+      "tests/entity-note-denorm-events.test.ts",
+      "tests/notes/delete-refusal-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createEsigStorage",
+    "file": "server/storage/esigs.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEventNotifierSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createEventOccurrenceStorage",
+    "file": "server/storage/events.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEventParticipantStorage",
+    "file": "server/storage/events.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createEventStorage",
+    "file": "server/storage/events.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createFacilityStorage",
+    "file": "server/storage/facility/facilities.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createFileStorage",
+    "file": "server/storage/files.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/server/file-inline-trust.test.ts",
+      "tests/server/template-assets-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createFloodStorage",
+    "file": "server/storage/system/flood.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createFloodSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createFreemanCrewleadsStorage",
+    "file": "components/sitespecific.freeman/server/storage/sitespecific/freeman/crewleads.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.freeman/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createFreemanEdlsMigrateStagingStorage",
+    "file": "components/sitespecific.freeman.edls_migrate/server/storage/sitespecific/freeman/edls-migrate-staging.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.freeman.edls_migrate/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createFreemanWorkerIdentityStorage",
+    "file": "components/sitespecific.freeman/server/storage/worker-identities.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.freeman/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.freeman/tests/sitespecific/t631-ein-reconciliation.test.ts",
+      "components/sitespecific.freeman/tests/sitespecific/t631-overhead-replay.test.ts"
+    ]
+  },
+  {
+    "name": "createGatewayCustomerStorage",
+    "file": "server/storage/ledger/gateway_customers.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/ledger/checkout-method-persistence.test.ts"
+    ]
+  },
+  {
+    "name": "createGbhetPensionStorage",
+    "file": "components/sitespecific.gbhet.pension/server/storage/sitespecific/gbhet/pension.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.gbhet.pension/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGbhetShiftsStorage",
+    "file": "components/sitespecific.gbhet.shifts/server/storage/sitespecific/gbhet/shifts.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.gbhet.shifts/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGrievanceContractStorage",
+    "file": "components/grievance.contract/server/storage/grievances/grievance-contract-links.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/grievance.contract/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGrievanceNameDenormStorage",
+    "file": "components/grievance/server/storage/system/grievance-name-denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/grievance/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGrievanceSettlementStorage",
+    "file": "components/grievance.settlement/server/storage/grievances/grievance-settlements.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/grievance.settlement/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGrievanceStatusHistoryStorage",
+    "file": "components/grievance/server/storage/grievances/grievance-status-history.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/grievance/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGrievanceStepsDenormStorage",
+    "file": "components/grievance/server/storage/system/grievance-steps-denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/grievance/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGrievanceStorage",
+    "file": "components/grievance/server/storage/grievances/grievances.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/grievance/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createGrievanceTimelineTemplateStorage",
+    "file": "components/grievance/server/storage/grievances/grievance-timeline-templates.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/grievance/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createHelpStorage",
+    "file": "server/storage/helps.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createJobRunStorage",
+    "file": "server/storage/system/cron.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/cron/history-timestamps.test.ts"
+    ]
+  },
+  {
+    "name": "createLedgerAccountStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/ledger.ts",
+      "tests/ledger/immutable-identity-audit.test.ts"
+    ]
+  },
+  {
+    "name": "createLedgerEaStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/ledger.ts",
+      "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts",
+      "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-storage-events.test.ts",
+      "tests/ledger/worker-payable-storage-contract.test.ts"
+    ]
+  },
+  {
+    "name": "createLedgerEntryStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/ledger.ts",
+      "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts",
+      "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-storage-events.test.ts",
+      "tests/ledger/fixtures/balance-history.ts",
+      "tests/ledger/worker-payable-storage-contract.test.ts"
+    ]
+  },
+  {
+    "name": "createLedgerPaymentBatchAssignmentStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/ledger.ts",
+      "tests/ledger/payment-batch-assignment.test.ts"
+    ]
+  },
+  {
+    "name": "createLedgerPaymentBatchStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/ledger.ts"
+    ]
+  },
+  {
+    "name": "createLedgerPaymentStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/ledger.ts",
+      "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts",
+      "tests/ledger/checkout-method-persistence.test.ts",
+      "tests/ledger/payment-type-options-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createLedgerPaymentTypeStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/ledger.ts"
+    ]
+  },
+  {
+    "name": "createLedgerStorage",
+    "file": "server/storage/ledger.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/ledger/checkout-credit-posting.test.ts",
+      "tests/ledger/immutable-identity-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createLetterTemplateStorage",
+    "file": "server/storage/letter-templates.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createLogsStorage",
+    "file": "server/storage/system/logs.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/services/logs-transport.ts",
+      "tests/logs/private-log-events.test.ts",
+      "tests/logs/retention.test.ts",
+      "tests/logs/timestamps.test.ts"
+    ]
+  },
+  {
+    "name": "createMemberStatusScanStorage",
+    "file": "server/storage/member-status-scan.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createOfflinePostalExportStorage",
+    "file": "components/bulk/server/storage/bulk/offline-postal.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "components/bulk/server/modules/bulk/mail-csv.ts",
+      "components/bulk/tests/bulk/offline-postal-db.test.ts"
+    ]
+  },
+  {
+    "name": "createOpenEnrollmentWindowsStorage",
+    "file": "components/sitespecific.bao/server/storage/trust/open-enrollment-windows.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.bao/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createPaymentAttemptStorage",
+    "file": "server/storage/ledger/payment_attempts.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/ledger/checkout-method-persistence.test.ts"
+    ]
+  },
+  {
+    "name": "createPaymentMethodStorage",
+    "file": "server/storage/ledger/payment_methods.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/ledger/checkout-method-persistence.test.ts"
+    ]
+  },
+  {
+    "name": "createPhoneNumberStorage",
+    "file": "server/storage/contacts.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [],
+    "callers": [
+      "server/storage/contacts.ts"
+    ]
+  },
+  {
+    "name": "createPhoneOptinValidationStorage",
+    "file": "server/storage/phone-optin-validation.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/phone-optin-validation.ts"
+    ]
+  },
+  {
+    "name": "createPluginConfigStorage",
+    "file": "server/storage/system/plugin-configs.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/dispatch/eligible-workers.ts"
+    ]
+  },
+  {
+    "name": "createPolicyStorage",
+    "file": "server/storage/policies.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createProcessesStorage",
+    "file": "server/storage/system/processes.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/plugins/system/status/plugins/process.ts",
+      "server/services/process-reporter.ts",
+      "tests/processes/storage.test.ts"
+    ]
+  },
+  {
+    "name": "createQuicksearchSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createRawSqlStorage",
+    "file": "server/storage/raw-sql.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createReadOnlyStorage",
+    "file": "server/storage/read-only.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createSessionHistoryStorage",
+    "file": "components/system.session_history/server/storage/system/session-history.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/system.session_history/server/storage.ts"
+    ],
+    "callers": [
+      "components/system.session_history/tests/auth/session-device-storage.test.ts",
+      "components/system.session_history/tests/auth/session-history-page.test.ts"
+    ]
+  },
+  {
+    "name": "createSessionStorage",
+    "file": "server/storage/system/sessions.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/users.ts",
+      "components/system.session_history/tests/auth/session-device-storage.test.ts",
+      "tests/auth/account-revocation-storage.test.ts",
+      "tests/privacy/session-storage.test.ts"
+    ]
+  },
+  {
+    "name": "createSftpClientDestinationStorage",
+    "file": "components/system.sftp.client/server/storage/sftp-client-destinations.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/system.sftp.client/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createSnapshotsStorage",
+    "file": "server/storage/system/snapshots.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createT631InterviewsStorage",
+    "file": "components/sitespecific.t631.interviews/server/storage/sitespecific/t631/interviews.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "components/sitespecific.t631.interviews/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.t631.interviews/tests/t631-interviews-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createTokenEntitiesStorage",
+    "file": "server/storage/token-entities.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createTrustBenefitEligibilityExemptionsStorage",
+    "file": "components/trust.benefits.eligibility.exemptions/server/storage/trust/eligibility-exemptions.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.benefits.eligibility.exemptions/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createTrustBenefitStorage",
+    "file": "components/trust.benefits/server/storage/trust/benefits.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.benefits/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createTrustProviderContactStorage",
+    "file": "components/trust.providers/server/storage/trust/provider/contacts.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.providers/server/storage.ts"
+    ],
+    "callers": [
+      "components/trust.providers/tests/contacts/email-access-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createTrustProviderEdiSubsidiaryStorage",
+    "file": "components/trust.providers.edi/server/storage/plugin-configs.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": []
+  },
+  {
+    "name": "createTrustProviderStorage",
+    "file": "components/trust.providers/server/storage/trust/providers.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "components/trust.providers/server/storage.ts"
+    ],
+    "callers": [
+      "components/trust.providers/tests/providers-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createTrustWmbEventsStorage",
+    "file": "components/trust.benefits/server/storage/trust/wmb-events.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.benefits/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao.s1migration/server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts",
+      "components/trust.benefits.scan/tests/wmb/dependent-linked-outcomes.test.ts",
+      "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts"
+    ]
+  },
+  {
+    "name": "createTrustWmbStorage",
+    "file": "components/trust.benefits/server/storage/trust/wmb.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.benefits/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts",
+      "components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts",
+      "components/trust.benefits/tests/sitespecific/worker-dependent-coverage-storage-postgres.test.ts",
+      "components/trust.benefits.scan/scripts/oneoffs/benchmark-worker-benefit-role-history.ts"
+    ]
+  },
+  {
+    "name": "createUnifiedOptionsStorage",
+    "file": "server/storage/unified-options.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/dispatch/jobs.ts",
+      "server/modules/employers/employers.ts",
+      "server/modules/events.ts",
+      "server/modules/ledger/payment-attempts.ts",
+      "server/modules/ledger/payment-settlement.ts",
+      "server/modules/ledger/payments.ts",
+      "server/modules/options-registry.ts",
+      "server/modules/wizards.ts",
+      "server/modules/workers/ids.ts",
+      "server/plugins/ledger/charge/plugins/paymentSimpleAllocation.ts",
+      "server/plugins/quicksearch/plugins/worker.ts",
+      "server/plugins/tokens/plugins/options.ts",
+      "server/plugins/wizards/plugins/feed-steps.ts",
+      "server/plugins/worker-bans/service.ts",
+      "server/services/dispatch/notifications.ts",
+      "server/storage/dispatch/eligible-workers.ts",
+      "server/storage/sitespecific/btu/worker-import.ts",
+      "components/dispatch.department/server/modules/dispatch/worker-departments.ts",
+      "components/edls/server/plugins/quicksearch/plugins/edls-sheet.ts",
+      "components/edls/server/storage/edls/assignments.ts",
+      "components/sitespecific.bao/scripts/legacy-oneoffs/cleanup-bao-dp-test-data.ts",
+      "components/sitespecific.bao/scripts/legacy-oneoffs/seed-bao-cobra-grant-checks.ts",
+      "components/sitespecific.bao/scripts/legacy-oneoffs/seed-bao-dp-test-data.ts",
+      "components/sitespecific.bao/scripts/legacy-oneoffs/verify-bao-threshold.ts",
+      "components/sitespecific.bao/scripts/oneoffs/bao-hours-wizard-smoke.ts",
+      "components/sitespecific.bao/scripts/oneoffs/bao-validation-timing.ts",
+      "components/sitespecific.bao/server/modules/sitespecific/bao/cobra.ts",
+      "components/sitespecific.bao/server/modules/sitespecific/bao/echp.ts",
+      "components/sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-care-incentive.ts",
+      "components/sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-echp.ts",
+      "components/sitespecific.bao/server/plugins/system/cron/plugins/baoCaseDeadlineLapse.ts",
+      "components/sitespecific.bao/server/plugins/trust/eligibility/plugins/bao-shared.ts",
+      "components/sitespecific.bao/server/plugins/wizards/engine/types/bao-monthly-hours-policy.ts",
+      "components/sitespecific.bao/server/plugins/wizards/plugins/bao-care-incentives.ts",
+      "components/sitespecific.bao/server/plugins/wizards/plugins/bao-cobra-enrollment.ts",
+      "components/sitespecific.bao/server/plugins/wizards/plugins/bao-exemptions-data.ts",
+      "components/sitespecific.bao/server/services/bao-cobra-auto-case.ts",
+      "components/sitespecific.bao/server/services/bao-cobra-lifecycle.ts",
+      "components/sitespecific.bao.s1migration/scripts/oneoffs/s1-t24-contact-title-smoke.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/dev/seed-genders.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/dev/smoke-sync-foundation.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/load-contacts-workers.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/load-employee-ids.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/load-employers.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/load-member-statuses.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/load-options.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/seed-bao-production-baseline.ts",
+      "components/sitespecific.bao.s1migration/scripts/s1-migration/seed-employment-statuses.ts",
+      "components/sitespecific.freeman/server/modules/sitespecific/freeman/second-shift.ts",
+      "components/sitespecific.freeman/server/storage/edls/passport-export.ts",
+      "components/sitespecific.gbhet.legal/server/plugins/wizards/engine/types/gbhet_legal_workers.ts",
+      "components/sitespecific.gbhet.legal/server/plugins/wizards/gbhet-legal-payment.ts",
+      "components/sitespecific.gbhet.legal/server/plugins/wizards/plugins/gbhet-legal-workers.ts",
+      "components/sitespecific.gbhet.shifts/server/plugins/wizards/engine/types/gbhe_local26_hourly.ts",
+      "components/sitespecific.gbhet.shifts/server/plugins/wizards/plugins/gbhe-local26-hourly.ts",
+      "components/sitespecific.hta/server/plugins/wizards/engine/types/hta_union_import.ts",
+      "components/sitespecific.hta/server/plugins/wizards/plugins/sitespecific-hta-union-import.ts",
+      "components/trust.benefits/server/plugins/dashboard/plugins/benefit-summary.ts",
+      "components/trust.benefits/server/plugins/trust/eligibility/plugins/ageout.ts",
+      "components/trust.benefits/server/plugins/trust/eligibility/plugins/workStatus.ts",
+      "components/trust.benefits/server/plugins/wizards/enrollment/foundation.ts",
+      "components/trust.elections/scripts/oneoffs/smoke-dual-coverage.ts",
+      "components/worker.badges/tests/worker-badges.test.ts",
+      "components/worker.ratings/scripts/oneoffs/test-1334-ratings-import.ts",
+      "components/worker.ratings/server/plugins/wizards/engine/types/worker_ratings_import.ts",
+      "components/worker.relations/server/plugins/trust/eligibility/plugins/relationshipType.ts",
+      "components/worker.relations/tests/options/worker-election-relationships.test.ts",
+      "components/worker.skills/server/modules/workers/skills.ts",
+      "scripts/oneoffs/smoke-primary-dispatch-setting.ts",
+      "tests/ledger/payment-type-options-postgres.test.ts",
+      "tests/ledger/payment-type-ordinary-save.test.ts"
+    ]
+  },
+  {
+    "name": "createUserStorage",
+    "file": "server/storage/users.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/admin-permissions-api.test.ts",
+      "tests/auth/account-revocation-storage.test.ts",
+      "tests/auth/request-permission-memoization.test.ts",
+      "tests/auth/role-assignment-fk-cascade.test.ts",
+      "tests/auth/user-email-identity.test.ts"
+    ]
+  },
+  {
+    "name": "createVariableStorage",
+    "file": "server/storage/system/variables.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/middleware/logging.ts",
+      "components/sitespecific.hta/server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts"
+    ]
+  },
+  {
+    "name": "createWcCacheStorage",
+    "file": "server/storage/wc-cache.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/wc-cache.ts"
+    ]
+  },
+  {
+    "name": "createWcStatsStorage",
+    "file": "server/storage/wc-stats.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/wc-stats.ts"
+    ]
+  },
+  {
+    "name": "createWcVendorsSubsidiaryStorage",
+    "file": "server/storage/system/plugin-configs-subsidiary.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/storage/system/plugin-configs.ts"
+    ]
+  },
+  {
+    "name": "createWizardEmployerMonthlyStorage",
+    "file": "server/storage/wizard_employer_monthly.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "tests/employers/compliance-upload-storage.test.ts"
+    ]
+  },
+  {
+    "name": "createWizardEmploymentStatusMappingStorage",
+    "file": "server/storage/wizard-employment-status-mappings.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWizardFeedMappingStorage",
+    "file": "server/storage/wizard_feed_mappings.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWizardStorage",
+    "file": "server/storage/wizards.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts",
+      "tests/wizards/mutation-policy.test.ts"
+    ]
+  },
+  {
+    "name": "createWizardWorkLocationMappingStorage",
+    "file": "components/sitespecific.gbhet.shifts/server/storage/wizard-work-location-mappings.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/sitespecific.gbhet.shifts/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWmbScanQueueStorage",
+    "file": "components/trust.benefits.scan/server/storage/wmb-scan-queue.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.benefits.scan/server/storage.ts"
+    ],
+    "callers": [
+      "components/trust.benefits.scan/tests/wmb/dependent-linked-outcomes.test.ts",
+      "components/trust.benefits.scan/tests/wmb/wmb-queue-storage-postgres.test.ts",
+      "components/trust.benefits.scan/tests/wmb/wmb-scan-queue-storage.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerAatStorage",
+    "file": "components/worker.aat/server/storage/workers/aat.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.aat/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerBadgesDenormStorage",
+    "file": "components/worker.badges/server/storage/system/worker-badges-denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.badges/server/storage.ts"
+    ],
+    "callers": [
+      "components/worker.badges/tests/worker-badges.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerBanStorage",
+    "file": "server/storage/worker-bans.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/plugins/worker-bans/service.ts",
+      "components/dispatch.ban/server/plugins/system/denorm/plugins/dispatch/ban.ts",
+      "components/dispatch.ban/server/plugins/system/denorm/plugins/dispatch/banFacility.ts",
+      "components/dispatch.ban/server/plugins/system/denorm/plugins/dispatch/banJobType.ts"
+    ]
+  },
+  {
+    "name": "createWorkerBenefitRoleHistoryStorage",
+    "file": "components/trust.benefits/server/storage/trust/worker-benefit-role-history.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.benefits/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerCertificationStorage",
+    "file": "components/worker.certifications/server/storage/workers/certifications.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.certifications/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerCommsComplianceStorage",
+    "file": "components/worker.comms_compliance/server/storage/worker-comms-compliance.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.comms_compliance/server/storage.ts"
+    ],
+    "callers": [
+      "components/worker.comms_compliance/tests/comm/worker-comms-compliance.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerCurrentBenefitsStorage",
+    "file": "components/trust.benefits/server/storage/worker-current-benefits.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "components/trust.benefits/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerDispatchAsiStorage",
+    "file": "components/dispatch.asi/server/storage/dispatch/worker-asi.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "components/dispatch.asi/scripts/oneoffs/smoke-dispatch-asi.ts",
+      "components/dispatch.asi/server/modules/dispatch/worker-asi.ts",
+      "components/dispatch.asi/server/plugins/system/denorm/plugins/dispatch/asi-sign-in.ts"
+    ]
+  },
+  {
+    "name": "createWorkerDispatchDepartmentStorage",
+    "file": "components/dispatch.department/server/storage/dispatch/worker-departments.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/dispatch.department/server/storage.ts"
+    ],
+    "callers": [
+      "components/dispatch.department/server/plugins/system/denorm/plugins/dispatch/department.ts"
+    ]
+  },
+  {
+    "name": "createWorkerDispatchDncStorage",
+    "file": "components/dispatch.dnc/server/storage/dispatch/worker-dnc.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "components/dispatch.dnc/server/storage.ts"
+    ],
+    "callers": [
+      "components/dispatch.dnc/server/plugins/system/denorm/plugins/dispatch/dnc.ts",
+      "components/dispatch.dnc/tests/worker-dnc-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerDispatchEbaStorage",
+    "file": "components/dispatch.eba/server/storage/dispatch/worker-eba.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "components/dispatch.eba/server/modules/dispatch/worker-eba.ts",
+      "components/dispatch.eba/server/plugins/system/data-retention/plugins/expiredEba.ts",
+      "components/dispatch.eba/server/plugins/system/denorm/plugins/dispatch/eba.ts"
+    ]
+  },
+  {
+    "name": "createWorkerDispatchEligDenormStorage",
+    "file": "server/storage/dispatch/worker-elig-denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerDispatchHfeStorage",
+    "file": "components/dispatch.hfe/server/storage/dispatch/worker-hfe.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "components/dispatch.hfe/server/modules/dispatch/worker-hfe.ts",
+      "components/dispatch.hfe/server/plugins/system/data-retention/plugins/expiredHfe.ts",
+      "components/dispatch.hfe/server/plugins/system/denorm/plugins/dispatch/hfe.ts"
+    ]
+  },
+  {
+    "name": "createWorkerDispatchStatusStorage",
+    "file": "server/storage/dispatch/worker-status.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [],
+    "callers": [
+      "server/modules/dispatch/worker-status.ts",
+      "server/plugins/system/denorm/plugins/dispatch/primary-unavailable.ts",
+      "server/plugins/system/denorm/plugins/dispatch/status.ts",
+      "server/plugins/tokens/plugins/dispatch.ts",
+      "server/services/dispatch/seniority-reset.ts",
+      "server/storage/dispatch/dispatches.ts",
+      "components/dispatch.asi/scripts/oneoffs/smoke-dispatch-asi.ts",
+      "components/dispatch.asi/server/plugins/system/denorm/plugins/dispatch/asi-sign-in.ts",
+      "scripts/oneoffs/smoke-primary-unavailable.ts"
+    ]
+  },
+  {
+    "name": "createWorkerEdlsStorage",
+    "file": "components/edls/server/storage/edls/workers.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "components/edls/server/storage.ts"
+    ],
+    "callers": [
+      "components/edls/tests/edls/crews-workers-read-cache.test.ts",
+      "components/edls/tests/edls/workers-storage.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerEmploymentDenormStorage",
+    "file": "server/storage/system/worker-employment-denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerHoursStorage",
+    "file": "server/storage/worker-hours.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "components/sitespecific.hta/server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts"
+    ]
+  },
+  {
+    "name": "createWorkerIdStorage",
+    "file": "server/storage/workers/ids.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "components/sitespecific.freeman/tests/sitespecific/t631-ein-reconciliation.test.ts",
+      "components/sitespecific.freeman/tests/sitespecific/t631-overhead-replay.test.ts",
+      "tests/wizard-feeds/tax-identity-persistence.test.ts",
+      "tests/wizard-feeds/tax-identity-privacy.test.ts",
+      "tests/workers/worker-directory-db.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerMshDenormStorage",
+    "file": "server/storage/system/worker-msh-denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerMshStorage",
+    "file": "server/storage/worker-msh.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerRatingStorage",
+    "file": "components/worker.ratings/server/storage/workers/ratings.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.ratings/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerRelationsStorage",
+    "file": "components/worker.relations/server/storage/workers/relations.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.relations/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerSkillStorage",
+    "file": "components/worker.skills/server/storage/workers/skills.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.skills/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerStewardAssignmentStorage",
+    "file": "components/worker.steward/server/storage/worker-steward-assignments.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "components/worker.steward/server/storage.ts"
+    ],
+    "callers": [
+      "components/worker.steward/tests/steward-assignments-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerStorage",
+    "file": "server/storage/workers.ts",
+    "logging": false,
+    "readCache": true,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": [
+      "server/storage/middleware/logging.ts",
+      "components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts",
+      "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts",
+      "tests/workers/worker-directory-db.test.ts",
+      "tests/workers/worker-export-db-scale.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerTosStorage",
+    "file": "components/worker.tos/server/storage/workers/tos.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "components/worker.tos/server/storage.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerTrustElectionsStorage",
+    "file": "components/trust.elections/server/storage/trust/elections.ts",
+    "logging": true,
+    "readCache": true,
+    "composedIn": [
+      "components/trust.elections/server/storage.ts"
+    ],
+    "callers": [
+      "components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts",
+      "components/trust.elections/tests/trust/elections-read-cache.test.ts"
+    ]
+  },
+  {
+    "name": "createWorkerWshDenormStorage",
+    "file": "server/storage/system/worker-wsh-denorm.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWorkerWshStorage",
+    "file": "server/storage/worker-wsh.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWsClientCredentialStorage",
+    "file": "server/storage/webservices.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWsClientGrantStorage",
+    "file": "server/storage/webservices.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWsClientIpRuleStorage",
+    "file": "server/storage/webservices.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWsClientStorage",
+    "file": "server/storage/webservices.ts",
+    "logging": true,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  },
+  {
+    "name": "createWsStatsStorage",
+    "file": "server/storage/ws-stats.ts",
+    "logging": false,
+    "readCache": false,
+    "composedIn": [
+      "server/storage/database.ts"
+    ],
+    "callers": []
+  }
+]

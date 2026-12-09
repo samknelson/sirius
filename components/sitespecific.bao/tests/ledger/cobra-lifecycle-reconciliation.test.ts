@@ -18,7 +18,9 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
   runOutsideTransaction: (fn: () => Promise<any>) => fn(),
 }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: mocks.list }),
+  createUnifiedOptionsStorageImpl: () => ({ list: mocks.list }),
 }));
 vi.mock("../../server/modules/sitespecific/bao/cobra-payment-state", () => ({
   evaluateCobraCasePayment: mocks.payment, resolveCobraAccountId: mocks.account,

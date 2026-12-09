@@ -30,7 +30,9 @@ vi.mock("../../server/services/participant-worker-facts", () => ({
   participantWorkerFacts: async () => ({ isSteward: true }),
 }));
 vi.mock("../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ get: async () => ({ category: "public" }) }),
+  createUnifiedOptionsStorageImpl: () => ({ get: async () => ({ category: "public" }) }),
 }));
 vi.mock("../../server/modules/event-categories", () => ({
   validateParticipantRole: () => true, validateParticipantStatus: () => true,

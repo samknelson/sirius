@@ -59,7 +59,14 @@ vi.mock("../../../../../server/plugins/wizards/attachments", () => ({
   deleteWizardWithAttachments: async () => ({ deleted: true }),
 }));
 vi.mock("../../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({
+    get: async (type: string, id: string) => type === "worker-relation-type"
+      ? { id, name: "Spouse", data: state.relationData }
+      : state.optionLookup?.(type, id) ?? { id, name: "New", closed: false },
+    list: async () => state.optionRows,
+  }),
+  createUnifiedOptionsStorageImpl: () => ({
     get: async (type: string, id: string) => type === "worker-relation-type"
       ? { id, name: "Spouse", data: state.relationData }
       : state.optionLookup?.(type, id) ?? { id, name: "New", closed: false },

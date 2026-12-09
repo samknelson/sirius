@@ -3,6 +3,7 @@ import { companies, type Company, type InsertCompany, employerCompanies, type Em
 import { employers } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../middleware/logging";
+import { composedStoragePart } from "../composed";
 
 export interface CompanyStorage {
   getAll(): Promise<Company[]>;
@@ -56,7 +57,7 @@ export function createCompanyStorage(): CompanyStorage {
   };
 }
 
-export function createEmployerCompanyStorage(): EmployerCompanyStorage {
+export function createEmployerCompanyStorageImpl(): EmployerCompanyStorage {
   return {
     async get(id: string): Promise<EmployerCompany | undefined> {
       const client = getClient();
@@ -193,3 +194,14 @@ export const employerCompanyLoggingConfig: StorageLoggingConfig<EmployerCompanyS
     },
   },
 };
+
+/**
+ * The composed `storage.employerCompanies`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createEmployerCompanyStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createEmployerCompanyStorage(): EmployerCompanyStorage {
+  return composedStoragePart("employerCompanies");
+}

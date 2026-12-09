@@ -95,6 +95,8 @@
  * Output is AGGREGATES ONLY (plus S1 nids / opaque ids) — safe inside the
  * HIPAA boundary.
  */
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { db } from "../../../../server/storage/db";
 import { sql } from "drizzle-orm";
 import { storage } from "../../../../server/storage/database";

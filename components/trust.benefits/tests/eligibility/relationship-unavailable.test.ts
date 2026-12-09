@@ -45,7 +45,9 @@ vi.mock("../../../../server/storage/database", () => ({
   },
 }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ get: vi.fn() }),
+  createUnifiedOptionsStorageImpl: () => ({ get: vi.fn() }),
 }));
 vi.mock("../../server/relationship-evidence", () => ({
   readTrustRelationships: state.relations,

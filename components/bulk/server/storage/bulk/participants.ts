@@ -4,6 +4,7 @@ import { bulkParticipants, type BulkParticipant, type InsertBulkParticipant } fr
 import { contacts, workers, comm, contactPostal, type ContactPostal } from "../../../../../shared/schema";
 import { eq, and, ne, desc, notInArray, or, sql, inArray } from "drizzle-orm";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import { composedStoragePart } from "../../../../../server/storage/composed";
 
 export const validate = createNoopValidator<InsertBulkParticipant, BulkParticipant>();
 
@@ -55,7 +56,7 @@ export interface BulkParticipantStorage {
   hasNonPendingForMessage(messageId: string): Promise<boolean>;
 }
 
-export function createBulkParticipantStorage(): BulkParticipantStorage {
+export function createBulkParticipantStorageImpl(): BulkParticipantStorage {
   const storage: BulkParticipantStorage = {
     async getPostalMailingParticipants(messageId) {
       return getClient().select({
@@ -295,3 +296,14 @@ export const bulkParticipantLoggingConfig = defineLoggingConfig<BulkParticipantS
     },
   },
 });
+
+/**
+ * The composed `storage.bulkParticipants`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createBulkParticipantStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createBulkParticipantStorage(): BulkParticipantStorage {
+  return composedStoragePart("bulkParticipants");
+}

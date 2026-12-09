@@ -2,7 +2,7 @@ import { installNotePgFixture, pool, waitForBlockedQuery } from "./fixtures/post
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { alterHooks } from "@shared/alter";
-import { createEntityNotesStorage } from "../../server/storage/entity-notes";
+import { createEntityNotesStorageImpl } from "../../server/storage/entity-notes";
 import { getClient } from "../../server/storage/transaction-context";
 import { entityNotesDeleteRefusalHook, EntityNoteDeleteRefusedError } from "../../server/services/entity-notes/extensions";
 
@@ -14,7 +14,7 @@ vi.mock("../../server/storage/entity-notes-context-tables", () => ({
 
 describe.skipIf(process.env.NOTES_DELETE_PG !== "1")("transactional note deletion refusals", () => {
   installNotePgFixture();
-  const notes = createEntityNotesStorage();
+  const notes = createEntityNotesStorageImpl();
   let enabled = true;
   let reached = 0;
   let pause: Promise<void> | undefined;

@@ -18,7 +18,7 @@
  *
  * Usage: npx tsx scripts/s1-migration/seed-employment-statuses.ts [--dry-run]
  */
-import { createUnifiedOptionsStorage } from "../../../../server/storage/unified-options";
+import { storage } from "../../../../server/storage";
 import { withNotificationsSuppressed } from "../../../../server/middleware/request-context";
 
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -39,7 +39,7 @@ const STATUSES: Array<{ name: string; code: string; employed: boolean; sequence:
 ];
 
 async function main() {
-  const options = createUnifiedOptionsStorage();
+  const options = storage.options;
   const existing: Array<{ id: string; name: string }> = await options.list("employment-status");
   const byName = new Map(existing.map((r) => [r.name.toLowerCase(), r]));
 

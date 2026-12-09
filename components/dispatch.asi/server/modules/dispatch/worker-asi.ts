@@ -1,16 +1,12 @@
 import type { Express, Request, Response } from "express";
-import { createWorkerDispatchAsiStorage, workerDispatchAsiLoggingConfig } from "../../storage/dispatch/worker-asi";
-import { withStorageLogging } from "../../../../../server/storage/middleware/logging";
+import { createWorkerDispatchAsiStorage } from "../../storage/dispatch/worker-asi";
 import { z } from "zod";
 import { requireComponent } from "../../../../../server/modules/components";
 
 type RequireAccess = (policy: string, getEntityId?: (req: Request) => string | Promise<string | undefined> | undefined) => (req: Request, res: Response, next: () => void) => void;
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 
-const storage = withStorageLogging(
-  createWorkerDispatchAsiStorage(),
-  workerDispatchAsiLoggingConfig
-);
+const storage = createWorkerDispatchAsiStorage();
 
 const updateAsiSchema = z.object({
   asi: z.boolean(),

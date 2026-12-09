@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../../../../server/storage/database", () => ({ storage: {} }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ get: vi.fn() }),
+  createUnifiedOptionsStorageImpl: () => ({ get: vi.fn() }),
 }));
 import { RelationshipTypePlugin } from "../../server/plugins/trust/eligibility/plugins/relationshipType";
 

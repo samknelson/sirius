@@ -7,6 +7,7 @@ import {
   optionsSitespecificBaoNotesTagTypes,
 } from "@shared/schema";
 import { defineLoggingConfig } from "../../../../../../server/storage/middleware/logging";
+import { composedStoragePart } from "../../../../../../server/storage/composed";
 
 /** A tag assigned to a note, enriched for display (grouped by tag type). */
 export interface BaoNoteTagRow {
@@ -56,7 +57,7 @@ const ordering = [
   asc(tags.name),
 ];
 
-export function createBaoNoteTagsStorage(): BaoNoteTagsStorage {
+export function createBaoNoteTagsStorageImpl(): BaoNoteTagsStorage {
   return {
     async tableExists(): Promise<boolean> {
       return tableExistsUtil(getTableName(join));
@@ -119,3 +120,14 @@ export const baoNoteTagsLoggingConfig = defineLoggingConfig<BaoNoteTagsStorage>(
     },
   },
 });
+
+/**
+ * The composed `storage.baoNoteTags`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createBaoNoteTagsStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createBaoNoteTagsStorage(): BaoNoteTagsStorage {
+  return composedStoragePart("baoNoteTags");
+}

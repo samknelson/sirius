@@ -31,7 +31,9 @@ vi.mock("../../../../server/storage", () => ({
   },
 }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: async () => [{ id: "badge", name: "Badge ID" }] }),
+  createUnifiedOptionsStorageImpl: () => ({ list: async () => [{ id: "badge", name: "Badge ID" }] }),
 }));
 vi.mock("../../../../server/plugins/wizards/attachments", () => ({
   downloadWizardAttachment: async () => f.bytes,

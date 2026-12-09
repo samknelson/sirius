@@ -3,14 +3,14 @@ import "../../../server/storage/database";
 import { withStorageReadCache } from "../../../server/storage/middleware/read-cache";
 import { openStorageReadCacheScope } from "../../../server/middleware/request-context";
 import {
-  createWorkerDispatchDncStorage,
+  createWorkerDispatchDncStorageImpl,
   workerDispatchDncReadCacheConfig,
   type WorkerDispatchDncStorage,
 } from "../server/storage/dispatch/worker-dnc";
 
 describe("workerDispatchDncReadCacheConfig", () => {
   it("declares every method on WorkerDispatchDncStorage explicitly", () => {
-    const storage = createWorkerDispatchDncStorage();
+    const storage = createWorkerDispatchDncStorageImpl();
     const missing = Object.entries(storage)
       .filter(([, value]) => typeof value === "function")
       .map(([name]) => name)

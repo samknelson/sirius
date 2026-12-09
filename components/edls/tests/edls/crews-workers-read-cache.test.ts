@@ -6,7 +6,7 @@ import {
 } from "../../../../server/storage/middleware/read-cache";
 import { openStorageReadCacheScope } from "../../../../server/middleware/request-context";
 import {
-  createEdlsCrewsStorage,
+  createEdlsCrewsStorageImpl,
   edlsCrewsReadCacheConfig,
   type EdlsCrewsStorage,
 } from "../../server/storage/edls/crews";
@@ -25,7 +25,7 @@ function missingDeclaredMethods(storageObj: Record<string, unknown>, declared: R
 
 describe("edlsCrewsReadCacheConfig", () => {
   it("declares every method on EdlsCrewsStorage explicitly", () => {
-    expect(missingDeclaredMethods(createEdlsCrewsStorage() as any, edlsCrewsReadCacheConfig.methods)).toEqual([]);
+    expect(missingDeclaredMethods(createEdlsCrewsStorageImpl() as any, edlsCrewsReadCacheConfig.methods)).toEqual([]);
   });
 
   it("caches single-table reads, leaves joined/export reads uncached, and invalidates on writes", async () => {

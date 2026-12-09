@@ -1,7 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { insertWorkerDispatchHfeSchema } from "@shared/schema";
-import { createWorkerDispatchHfeStorage, workerDispatchHfeLoggingConfig } from "../../storage/dispatch/worker-hfe";
-import { withStorageLogging } from "../../../../../server/storage/middleware/logging";
+import { createWorkerDispatchHfeStorage } from "../../storage/dispatch/worker-hfe";
 import { storage as mainStorage } from "../../../../../server/storage";
 import { z } from "zod";
 import { requireComponent } from "../../../../../server/modules/components";
@@ -9,10 +8,7 @@ import { requireComponent } from "../../../../../server/modules/components";
 type RequireAccess = (policy: string, getEntityId?: (req: Request) => string | Promise<string | undefined> | undefined) => (req: Request, res: Response, next: () => void) => void;
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 
-const storage = withStorageLogging(
-  createWorkerDispatchHfeStorage(),
-  workerDispatchHfeLoggingConfig
-);
+const storage = createWorkerDispatchHfeStorage();
 
 async function enrichWithEmployer(entries: any[]) {
   if (entries.length === 0) return entries;

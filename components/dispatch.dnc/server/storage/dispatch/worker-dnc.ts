@@ -15,6 +15,7 @@ import {
 } from "../../../../../server/storage/middleware/read-cache";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_DNC_SAVED } from "../../events";
+import { composedStoragePart } from "../../../../../server/storage/composed";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -129,7 +130,7 @@ export const workerDispatchDncLoggingConfig = defineLoggingConfig<WorkerDispatch
   },
 });
 
-export function createWorkerDispatchDncStorage(): WorkerDispatchDncStorage {
+export function createWorkerDispatchDncStorageImpl(): WorkerDispatchDncStorage {
   return {
     async getAll() {
       const client = getClient();
@@ -237,4 +238,15 @@ export function createWorkerDispatchDncStorage(): WorkerDispatchDncStorage {
       return !!deleted;
     }
   };
+}
+
+/**
+ * The composed `storage.workerDispatchDnc`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createWorkerDispatchDncStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createWorkerDispatchDncStorage(): WorkerDispatchDncStorage {
+  return composedStoragePart("workerDispatchDnc");
 }

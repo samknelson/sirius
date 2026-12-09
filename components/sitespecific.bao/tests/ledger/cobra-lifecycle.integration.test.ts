@@ -50,7 +50,12 @@ const statuses = [
   { id: "closed", name: "Closed", closed: true },
 ];
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({
+    list: async () => statuses,
+    get: async () => ({ id: "credit", direction: "credit", name: "Payment", currencyCode: "USD" }),
+  }),
+  createUnifiedOptionsStorageImpl: () => ({
     list: async () => statuses,
     get: async () => ({ id: "credit", direction: "credit", name: "Payment", currencyCode: "USD" }),
   }),

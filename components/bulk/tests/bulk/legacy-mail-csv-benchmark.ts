@@ -1,7 +1,7 @@
 // Captured orchestration of the pre-batching export, for before/after database
 // benchmarks. Uses the actual single-recipient sender and storage methods.
 import type { IStorage } from "../../../../server/storage";
-import { createBulkParticipantStorage } from "../../server/storage/bulk/participants";
+import { createBulkParticipantStorageImpl } from "../../server/storage/bulk/participants";
 import { deliverPostal } from "../../server/modules/bulk/deliver-postal";
 import { resolveTagIdsForMedium } from "../../server/modules/bulk/deliver";
 import { buildMailCsv } from "../../server/modules/bulk/mail-csv";
@@ -10,7 +10,7 @@ import { composeBulkParticipantEntity, BULK_PARTICIPANT_ROOT_NAME } from "../../
 
 export async function legacyMailCsv(storage: IStorage, messageId: string, userId: string) {
   const bulk = (await storage.bulkMessages.getByIdForUpdate(messageId))!;
-  const raw = createBulkParticipantStorage();
+  const raw = createBulkParticipantStorageImpl();
   const rows = await raw.getMailingContacts(messageId);
   const output = buildMailCsv(rows);
   const content = Buffer.from(output.csv, "utf8");

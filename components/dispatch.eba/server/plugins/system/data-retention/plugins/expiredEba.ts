@@ -1,11 +1,7 @@
 import { lt } from "drizzle-orm";
 import { workerDispatchEba } from "@shared/schema";
 import { storage } from "../../../../../../../server/storage";
-import {
-  createWorkerDispatchEbaStorage,
-  workerDispatchEbaLoggingConfig,
-} from "../../../../storage/dispatch/worker-eba";
-import { withStorageLogging } from "../../../../../../../server/storage/middleware/logging";
+import { createWorkerDispatchEbaStorage } from "../../../../storage/dispatch/worker-eba";
 import { registerDataRetentionPlugin } from "../../../../../../../server/plugins/system/data-retention/registry";
 
 /** EBA entries older than this many days are expired. */
@@ -44,10 +40,7 @@ registerDataRetentionPlugin({
       };
     }
 
-    const ebaStorage = withStorageLogging(
-      createWorkerDispatchEbaStorage(),
-      workerDispatchEbaLoggingConfig,
-    );
+    const ebaStorage = createWorkerDispatchEbaStorage();
 
     let deletedCount = 0;
     for (const entry of expiredEntries) {

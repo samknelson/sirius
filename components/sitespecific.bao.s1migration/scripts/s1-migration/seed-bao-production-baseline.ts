@@ -10,6 +10,8 @@
  *
  * Usage: npx tsx scripts/s1-migration/seed-bao-production-baseline.ts
  */
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { pool } from "../../../../server/storage/db";
 import { storage } from "../../../../server/storage/database";
 import { runInTransaction } from "../../../../server/storage/transaction-context";

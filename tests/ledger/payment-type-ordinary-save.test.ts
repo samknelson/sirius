@@ -20,7 +20,10 @@ vi.mock("../../server/storage/middleware/logging", () => ({
 }));
 vi.mock("../../server/services/entity-notes/registry", () => ({ listEntityNoteContexts: () => [] }));
 vi.mock("../../server/services/entity-files/registry", () => ({ listEntityFileContexts: () => [] }));
-const { createUnifiedOptionsStorage, optionsMetadata } = await import("../../server/storage/unified-options");
+// The raw constructor: this suite runs the options storage against a stubbed
+// client, with no composed storage to reach.
+const { createUnifiedOptionsStorageImpl: createUnifiedOptionsStorage, optionsMetadata } =
+  await import("../../server/storage/unified-options");
 
 describe("ordinary payment type saves preserve the historical guard", () => {
   it("attaches the domain hook before any route module is initialized", () => {

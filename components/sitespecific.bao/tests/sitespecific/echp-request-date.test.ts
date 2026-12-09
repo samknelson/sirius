@@ -9,7 +9,8 @@ vi.mock("../../../../server/services/request-effective-date", () => ({ resolveAs
 vi.mock("../../../../server/storage", () => ({
   storage: { workerTrustElections: { getActiveViewByWorker: async () => null } },
 }));
-vi.mock("../../../../server/storage/unified-options", () => ({ createUnifiedOptionsStorage: () => ({}) }));
+vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} }, createUnifiedOptionsStorage: () => ({}) , createUnifiedOptionsStorageImpl: () => ({}) }));
 vi.mock("../../../../server/modules/components", () => ({
   requireComponent: () => (_req: any, _res: any, next: () => void) => next(),
 }));

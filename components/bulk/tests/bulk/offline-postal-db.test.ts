@@ -47,7 +47,7 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
     const { sql } = await import("drizzle-orm");
     const { runWithTransaction, runInTransaction, getClient } = await import("../../../../server/storage/transaction-context");
     const { createBulkMessageStorage } = await import("../../server/storage/bulk/messages");
-    const { createBulkParticipantStorage, bulkParticipantLoggingConfig } = await import("../../server/storage/bulk/participants");
+    const { createBulkParticipantStorageImpl, bulkParticipantLoggingConfig } = await import("../../server/storage/bulk/participants");
     const { createBulkMessagesPostalStorage } = await import("../../server/storage/bulk/messages/postal");
     const { createCommTagsStorage } = await import("../../../../server/storage/comm-tags");
     const { createCommStorage } = await import("../../../../server/storage/comm");
@@ -83,7 +83,7 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
         const storage = {
           bulkMessages: createBulkMessageStorage(),
           bulkMessagesPostal: createBulkMessagesPostalStorage(),
-          bulkParticipants: withStorageLogging(createBulkParticipantStorage(), bulkParticipantLoggingConfig),
+          bulkParticipants: withStorageLogging(createBulkParticipantStorageImpl(), bulkParticipantLoggingConfig),
           commTags: tags,
         } as unknown as IStorage;
         const counts = async () => {
@@ -155,7 +155,7 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
         const storage = {
           bulkMessages: createBulkMessageStorage(),
           bulkMessagesPostal: createBulkMessagesPostalStorage(),
-          bulkParticipants: withStorageLogging(createBulkParticipantStorage(), bulkParticipantLoggingConfig),
+          bulkParticipants: withStorageLogging(createBulkParticipantStorageImpl(), bulkParticipantLoggingConfig),
           commTags: tags,
         } as unknown as IStorage;
         await inFixture(async () => {

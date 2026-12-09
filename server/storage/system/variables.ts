@@ -11,6 +11,7 @@ import {
   type StorageReadCacheConfig,
 } from "../middleware/read-cache";
 import { withMaskComponentChange } from "./mask-component";
+import { composedStoragePart } from "../composed";
 import {
   invalidateSessionIdleTimeoutCache,
   SESSION_IDLE_TIMEOUT_VARIABLE,
@@ -55,7 +56,7 @@ export interface VariableStorage {
   deleteByNamePrefix(prefix: string): Promise<number>;
 }
 
-export function createVariableStorage(): VariableStorage {
+export function createVariableStorageImpl(): VariableStorage {
   const implementation: VariableStorage = {
     async setComponentEnabled(componentId, enabled) {
       const patch = { [componentId]: enabled };
@@ -244,3 +245,14 @@ export const variableLoggingConfig = defineLoggingConfig<VariableStorage>({
     delete: {},
   },
 });
+
+/**
+ * The composed `storage.variables`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createVariableStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createVariableStorage(): VariableStorage {
+  return composedStoragePart("variables");
+}

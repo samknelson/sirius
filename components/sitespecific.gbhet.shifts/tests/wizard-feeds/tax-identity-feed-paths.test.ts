@@ -7,7 +7,11 @@ vi.mock("../../../../server/plugins/ledger/charge/index", () => ({
 vi.mock("../../../../server/storage/index", () => ({ storage: state.storage }));
 vi.mock("../../../../server/storage/database", () => ({ storage: state.storage }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: async (kind: string) =>
+    kind === "worker-id-type" ? [{ id: "payroll", name: "Person Number" }]
+      : [{ id: "active", name: "Active", code: "A", employed: true }] }),
+  createUnifiedOptionsStorageImpl: () => ({ list: async (kind: string) =>
     kind === "worker-id-type" ? [{ id: "payroll", name: "Person Number" }]
       : [{ id: "active", name: "Active", code: "A", employed: true }] }),
 }));

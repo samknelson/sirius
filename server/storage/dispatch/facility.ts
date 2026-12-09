@@ -8,6 +8,7 @@ import {
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { defineLoggingConfig } from "../middleware/logging";
+import { composedStoragePart } from "../composed";
 
 /**
  * Child storage layer for the dispatch.facility component's job–facility
@@ -99,7 +100,7 @@ export const dispatchJobFacilityLoggingConfig = defineLoggingConfig<DispatchJobF
   },
 });
 
-export function createDispatchJobFacilityStorage(): DispatchJobFacilityStorage {
+export function createDispatchJobFacilityStorageImpl(): DispatchJobFacilityStorage {
   return {
     async getByJob(jobId: string): Promise<DispatchJobFacilityWithFacility | undefined> {
       const client = getClient();
@@ -163,4 +164,15 @@ export function createDispatchJobFacilityStorage(): DispatchJobFacilityStorage {
       return deleted.length > 0;
     },
   };
+}
+
+/**
+ * The composed `storage.dispatchJobFacility`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createDispatchJobFacilityStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createDispatchJobFacilityStorage(): DispatchJobFacilityStorage {
+  return composedStoragePart("dispatchJobFacility");
 }

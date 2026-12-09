@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import { eventBus, EventType } from "../../../../../server/services/event-bus";
 import { DISPATCH_HFE_SAVED } from "../../events";
+import { composedStoragePart } from "../../../../../server/storage/composed";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -117,7 +118,7 @@ export const workerDispatchHfeLoggingConfig: StorageLoggingConfig<WorkerDispatch
   }
 };
 
-export function createWorkerDispatchHfeStorage(): WorkerDispatchHfeStorage {
+export function createWorkerDispatchHfeStorageImpl(): WorkerDispatchHfeStorage {
   return {
     // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
     // async getAll() {
@@ -212,4 +213,15 @@ export function createWorkerDispatchHfeStorage(): WorkerDispatchHfeStorage {
       return !!deleted;
     }
   };
+}
+
+/**
+ * The composed `storage.workerDispatchHfe`: one instance, with the logging wrapper
+ * this module's config asks for already applied.
+ *
+ * Call this rather than `createWorkerDispatchHfeStorageImpl()`, which is assembly-only — an instance
+ * built here would silently skip it.
+ */
+export function createWorkerDispatchHfeStorage(): WorkerDispatchHfeStorage {
+  return composedStoragePart("workerDispatchHfe");
 }

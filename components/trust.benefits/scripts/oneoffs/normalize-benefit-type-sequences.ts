@@ -20,6 +20,8 @@
  *   npx tsx components/trust.benefits/scripts/oneoffs/normalize-benefit-type-sequences.ts
  */
 
+// Composes the shared storage object the options registry resolves to.
+import "../../../../server/storage";
 import { getOptionsStorage } from "../../../../server/modules/options-registry";
 
 async function main() {

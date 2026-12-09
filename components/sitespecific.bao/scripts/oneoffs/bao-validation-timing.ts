@@ -3,6 +3,8 @@
  * Run: npx tsx scripts/oneoffs/bao-validation-timing.ts
  * Requires the development database; creates and removes one disposable wizard.
  */
+// Composes the shared storage object the storage accessors resolve to.
+import "../../../../server/storage";
 import { storage } from "../../../../server/storage/index";
 import { baoMonthlyHours } from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
 import { createUnifiedOptionsStorage } from "../../../../server/storage/unified-options";

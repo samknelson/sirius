@@ -21,7 +21,8 @@ vi.mock("../../../../server/storage/index", () => ({ storage: {
     },
   },
 } }));
-vi.mock("../../../../server/storage/unified-options", () => ({ createUnifiedOptionsStorage: () => ({ list: async () => state.types }) }));
+vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} }, createUnifiedOptionsStorage: () => ({ list: async () => state.types }) , createUnifiedOptionsStorageImpl: () => ({ list: async () => state.types }) }));
 vi.mock("../../../../server/services/access-policy-evaluator", () => ({ checkAccessInline: async () => ({ granted: state.access }) }));
 vi.mock("../../../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "effective-user" } }) }));
 vi.mock("../../server/plugins/wizards/gbhet-legal-payer", () => ({

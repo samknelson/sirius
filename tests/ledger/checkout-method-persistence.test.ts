@@ -77,6 +77,7 @@ vi.mock("../../server/flood/service", () => ({ enforceFloodLimit: vi.fn(), Flood
 vi.mock("../../server/storage/unified-options", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../server/storage/unified-options")>()),
   createUnifiedOptionsStorage: () => ({ list: async () => [{ id: "financial", category: "financial", currencyCode: "USD", direction: "credit" }] }),
+  createUnifiedOptionsStorageImpl: () => ({ list: async () => [{ id: "financial", category: "financial", currencyCode: "USD", direction: "credit" }] }),
 }));
 // The ledger poster is controlled here, but its payment and single allocation
 // are real SQL rows in the same transaction as the production attempt claim.

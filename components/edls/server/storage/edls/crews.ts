@@ -22,6 +22,7 @@ import {
 import { getClient, runInTransaction } from "../../../../../server/storage/transaction-context";
 import { storage } from "../../../../../server/storage";
 import type { SnapshotNode } from "@shared/snapshots";
+import { composedStoragePart } from "../../../../../server/storage/composed";
 
 export const validate = createAsyncStorageValidator<InsertEdlsCrew, EdlsCrew, {}>(
   async (data, existing) => {
@@ -95,7 +96,7 @@ export interface EdlsCrewsStorage {
   exportBySheetId(sheetId: string, industryId?: string | null): Promise<SnapshotNode[]>;
 }
 
-export function createEdlsCrewsStorage(): EdlsCrewsStorage {
+export function createEdlsCrewsStorageImpl(): EdlsCrewsStorage {
   return {
     async getBySheetId(sheetId: string): Promise<EdlsCrew[]> {
       const client = getClient();
@@ -336,3 +337,14 @@ export const edlsCrewsLoggingConfig = defineLoggingConfig<EdlsCrewsStorage>({
     },
   },
 });
+
+/**
+ * The composed `storage.edlsCrews`: one instance, with the logging and
+ * read-cache wrappers this module's configs ask for already applied.
+ *
+ * Call this rather than `createEdlsCrewsStorageImpl()`, which is assembly-only — an
+ * instance built here would silently skip them.
+ */
+export function createEdlsCrewsStorage(): EdlsCrewsStorage {
+  return composedStoragePart("edlsCrews");
+}

@@ -31,7 +31,9 @@ vi.mock("../../../../server/plugins/system/denorm/registry", () => ({
 }));
 vi.mock("../../../../server/modules/components", () => ({ getEnabledComponentIds: async () => ["trust.benefits", "trust.elections"] }));
 vi.mock("../../../../server/storage/unified-options", () => ({
+  unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ get: async () => ({ name: "Child" }) }),
+  createUnifiedOptionsStorageImpl: () => ({ get: async () => ({ name: "Child" }) }),
 }));
 vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
 vi.mock("../../../../server/storage/transaction-context", () => ({

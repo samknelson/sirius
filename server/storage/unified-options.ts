@@ -25,7 +25,8 @@ import {
 import { MEDIUM_NAMES } from "@shared/delivery-fields";
 import { listEntityNoteContexts } from "../services/entity-notes/registry";
 import { listEntityFileContexts } from "../services/entity-files/registry";
-import { defineLoggingConfig, withStorageLogging } from "./middleware/logging";
+import { defineLoggingConfig } from "./middleware/logging";
+import { composedStoragePart } from "./composed";
 import { validatePaymentTypeWrite } from "../modules/ledger/payment-type-option-validation";
 import type { JsonSchema, UiSchema } from "@shared/json-schema-form";
 
@@ -706,7 +707,14 @@ function getTable(type: OptionsTypeName) {
   return metadata;
 }
 
-function createUnifiedOptionsStorageImpl(): UnifiedOptionsStorage {
+/**
+ * The raw options storage, with no logging wrapper.
+ *
+ * Assembly-only: `server/storage/database.ts` wraps this once and publishes
+ * it as `storage.options`. Everything else calls `createUnifiedOptionsStorage()`
+ * below, which returns that one wrapped instance.
+ */
+export function createUnifiedOptionsStorageImpl(): UnifiedOptionsStorage {
   return {
     async list(type: OptionsTypeName): Promise<any[]> {
       const client = getClient();
@@ -903,13 +911,18 @@ export const unifiedOptionsLoggingConfig = defineLoggingConfig<UnifiedOptionsSto
   },
 });
 
+/**
+ * The options storage: one wrapped instance, composed as `storage.options`.
+ *
+ * Every option row written through it — by hand on the List tab or in bulk by
+ * the JSON importer — lands in the admin log viewer as its own entry, because
+ * the assembly applies `unifiedOptionsLoggingConfig`. `withStorageLogging`
+ * invokes the underlying method with `this` bound to the unwrapped
+ * implementation, so internal `this.list()` / `this.get()` calls are
+ * unaffected.
+ */
 export function createUnifiedOptionsStorage(): UnifiedOptionsStorage {
-  // Wrapped so every option row written through this storage — by hand on
-  // the List tab or in bulk by the JSON importer — lands in the admin log
-  // viewer as its own entry. `withStorageLogging` invokes the underlying
-  // method with `this` bound to the unwrapped implementation, so internal
-  // `this.list()` / `this.get()` calls are unaffected.
-  return withStorageLogging(createUnifiedOptionsStorageImpl(), unifiedOptionsLoggingConfig);
+  return composedStoragePart("options");
 }
 
 /**

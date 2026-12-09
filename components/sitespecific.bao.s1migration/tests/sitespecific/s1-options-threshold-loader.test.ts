@@ -30,6 +30,8 @@ import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { db, pool, databaseSourceInfo } from "../../../../server/storage/db";
+// Composes the shared storage object, which the options registry resolves to.
+import "../../../../server/storage";
 import { getOptionsStorage } from "../../../../server/modules/options-registry";
 import { ensureStagingSchema } from "../../scripts/s1-migration/lib/staging";
 import { ensureIdMap } from "../../scripts/s1-migration/lib/idmap";
