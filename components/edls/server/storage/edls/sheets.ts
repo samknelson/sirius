@@ -22,6 +22,12 @@ import {
 import { eq, ne, desc, sql, and, or, gt, gte, lt, lte, ilike, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { defineLoggingConfig } from "../../../../../server/storage/middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "../../../../../server/storage/middleware/read-cache";
 import { getClient, runInSavepoint, runInTransaction, onAfterCommit } from "../../../../../server/storage/transaction-context";
 import { eventBus } from "../../../../../server/services/event-bus";
 import { EDLS_SHEET_SAVED } from "../../events";
@@ -202,6 +208,42 @@ export interface EdlsSheetsStorage {
   export(id: string): Promise<SnapshotNode | undefined>;
 
 }
+
+export const edlsSheetsReadCacheConfig: StorageReadCacheConfig<EdlsSheetsStorage> = {
+  module: "edlsSheets",
+  methods: {
+    get: cachedRead(),
+    getAll: cachedRead(),
+    getByEmployer: cachedRead(),
+
+    // Multi-table joined/paginated/streaming views also read employers, users,
+    // options, crews, assignments, or component state.
+    getPaginated: uncachedRead(),
+    exportMatching: uncachedRead(),
+    getWithRelations: uncachedRead(),
+    export: uncachedRead(),
+
+    create: invalidatingWrite([
+      { read: "getAll" },
+      { read: "getByEmployer", key: args => args[0]?.employerId },
+    ]),
+    update: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getAll" },
+      { read: "getByEmployer" },
+    ]),
+    replaceFromImport: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getAll" },
+      { read: "getByEmployer" },
+    ]),
+    delete: invalidatingWrite([
+      { read: "get", key: args => args[0] },
+      { read: "getAll" },
+      { read: "getByEmployer" },
+    ]),
+  },
+};
 
 /**
  * Record the save in the sheet's history and emit `EDLS_SHEET_SAVED` after the
