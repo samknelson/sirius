@@ -126,7 +126,7 @@ beforeEach(() => {
         .map((m) => ({ ...m, snapshot: copy(m) }));
       if (text.includes('contact_id AS "contactId"')) return workers.filter((w) => params.includes(w.id) || params.includes(w.contactId));
       if (text.startsWith("SELECT id FROM contacts")) return ["c1", "c2"].filter((id) => params.includes(id)).map((id) => ({ id }));
-      if (text.startsWith("SELECT id FROM employers")) return params.includes("employer") ? [{ id: "employer" }] : [];
+      if (text.startsWith("SELECT id FROM employers")) return ["employer", "employer-2"].filter((id) => params.includes(id)).map((id) => ({ id }));
       if (text.includes("ledger_participant AS participant")) return stagedAr.filter((r) => Number(r.nid) > Number(params[0]));
       if (text.includes("SELECT nid, fields, to_jsonb(r)")) return stagedPayments.filter((r) => Number(r.nid) > Number(params[0]));
       if (text.includes("to_jsonb(a) AS target")) return [{ s1_id: "301", s2_id: "fund", snapshot: { entity: "ledger-account", s1_id: 301, s2_id: "fund" }, target: { id: "fund" } }];
@@ -364,5 +364,87 @@ describe("financial inventory follows S1 category routing", () => {
     const before = await inventoryFinancialLinks(checkpoint);
     stagedPayments[0].fields.field_sirius_payment_category = [{ value: "domestic_partnership" }];
     expect((await inventoryFinancialLinks(checkpoint)).evidenceHash).not.toBe(before.evidenceHash);
+  });
+});
+
+describe("financial inventory treats employer payer corrections as pending loader moves", () => {
+  const COBRA_ROUTING = {
+    s1AccountNid: 301, eeAccountId: "fund",
+    targets: { cobra: "cobra-fund", domestic_partnership: "dp-fund", ee_hours_purchase: "echp-fund", ee_contribution: "fund" },
+  };
+  beforeEach(() => {
+    mappings.push({ entity: "employer", s1_id: "202", s2_id: "employer-2", s1_deleted_at: null, stub: false, loader: "fixture" });
+    eas.push(
+      { id: "employer2-ea", entityType: "employer", entityId: "employer-2", accountId: "fund" },
+      { id: "employer-cobra-ea", entityType: "employer", entityId: "employer", accountId: "cobra-fund" },
+      { id: "employer-other-ea", entityType: "employer", entityId: "employer", accountId: "other-fund" },
+    );
+    // Fix the baseline worker rows so only the test's employer/payer drift is measured.
+    entries[0].ea_id = "w1-ea";
+    payments[0].ledger_ea_id = "w1-ea";
+  });
+
+  it("classifies employer → different employer payment and AR drift as pending loader moves, not rebinds", async () => {
+    // S1 moved payment 1002 and AR 2 to employer 202 (employer-2), while S2 still holds employer.
+    stagedPayments[1].fields.field_sirius_payer = { target_id: 202 };
+    stagedPayments[1].snapshot = { ...stagedPayments[1].snapshot, fields: stagedPayments[1].fields };
+    stagedAr[1].participant = "202";
+    entries[1].ea_id = "employer-ea";
+
+    const result = await inventoryFinancialLinks(checkpoint);
+    expect(result.counts.payment_employer_payer_move_pending).toBe(1);
+    expect(result.counts.ar_employer_payer_move_pending).toBe(1);
+    expect(result.counts.payment_identity_mismatch).toBeUndefined();
+    expect(result.counts.ar_identity_mismatch).toBeUndefined();
+    expect(result.counts.attribution_mismatches).toBe(0);
+    expect(result).toMatchObject({ blocked: 0, mismatched: 2 });
+    expect(result.rebinds).toEqual([]);
+  });
+
+  it("classifies employer → different employer coinciding with a qualifying category move as pending", async () => {
+    routingFixture.current = COBRA_ROUTING;
+    // Payment 1002 is now COBRA for employer-2 in S1, still on Employee Contributions (fund) for employer in S2.
+    stagedPayments[1].fields.field_sirius_payer = { target_id: 202 };
+    stagedPayments[1].fields.field_sirius_payment_category = [{ value: "cobra" }];
+    stagedPayments[1].snapshot = { ...stagedPayments[1].snapshot, fields: stagedPayments[1].fields };
+
+    const result = await inventoryFinancialLinks(checkpoint, { streams: ["payment"] });
+    expect(result.counts.payment_employer_payer_move_pending).toBe(1);
+    expect(result.counts.payment_fund_mismatch).toBeUndefined();
+    expect(result.counts.payment_identity_mismatch).toBeUndefined();
+    expect(result).toMatchObject({ blocked: 0, mismatched: 1 });
+    expect(result.rebinds).toEqual([]);
+  });
+
+  it("still blocks an employer move when the target sits on an unrelated fund", async () => {
+    routingFixture.current = COBRA_ROUTING;
+    stagedPayments[1].fields.field_sirius_payer = { target_id: 202 };
+    stagedPayments[1].fields.field_sirius_payment_category = [{ value: "cobra" }];
+    stagedPayments[1].snapshot = { ...stagedPayments[1].snapshot, fields: stagedPayments[1].fields };
+    payments[1].ledger_ea_id = "employer-other-ea";
+
+    const result = await inventoryFinancialLinks(checkpoint, { streams: ["payment"] });
+    expect(result.counts.payment_fund_mismatch).toBe(1);
+    expect(result.counts.payment_employer_payer_move_pending).toBeUndefined();
+    expect(result).toMatchObject({ blocked: 1, mismatched: 0 });
+    expect(result.rebinds).toEqual([]);
+  });
+
+  it("still reports worker or contact payer drift as identity_mismatch with a rebind candidate", async () => {
+    // Employer → worker on payment 1002, and worker → employer on AR 1.
+    stagedPayments[1].fields.field_sirius_payer = { target_id: 11 };
+    stagedPayments[1].snapshot = { ...stagedPayments[1].snapshot, fields: stagedPayments[1].fields };
+    stagedAr[0].participant = "201";
+
+    const result = await inventoryFinancialLinks(checkpoint);
+    expect(result.counts.payment_identity_mismatch).toBe(1);
+    expect(result.counts.ar_identity_mismatch).toBe(1);
+    expect(result.counts.payment_employer_payer_move_pending).toBeUndefined();
+    expect(result.counts.ar_employer_payer_move_pending).toBeUndefined();
+    expect(result).toMatchObject({ blocked: 0, mismatched: 2 });
+    expect(result.rebinds).toEqual([
+      expect.objectContaining({ stream: "ar", id: "ar1", entity: expect.objectContaining({ entityType: "employer", entityId: "employer" }) }),
+      expect.objectContaining({ stream: "payment", id: "p2", entity: expect.objectContaining({ entityType: "worker", entityId: "w1" }) }),
+    ]);
   });
 });

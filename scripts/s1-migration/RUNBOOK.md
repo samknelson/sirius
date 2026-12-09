@@ -1611,7 +1611,10 @@ one `employer_payer_corrected` finding per row (`fromEmployer`, `toEmployer`,
 `amount`). That finding is a ruled audit trail: it is allowed per step in both
 profiles and never blocks, even in final-freeze. Manual runs must pass it in
 `--allow-findings`. A worker or contact on either side still rejects as
-`historical_identity_repair_required`.
+`historical_identity_repair_required`. The financial-link inventory counts
+not-yet-moved employer-to-employer rows as
+`<stream>_employer_payer_move_pending` (a mismatch the next loader run fixes,
+never a repair rebind).
 
 *Category accounts resolution* — by default (no env var required), preflight
 derives all four target S2 accounts directly from S2's enabled charge plugins:

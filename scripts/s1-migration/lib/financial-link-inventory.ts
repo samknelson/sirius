@@ -7,8 +7,10 @@ import { sameFinancialCoordinate, type FinancialEntity } from "./financial-ident
 import { toCents } from "./parity";
 import type { CategoryRouting } from "./category-accounts";
 import { routeCategoryAr, routeCategoryPayment } from "./category-parity";
+import { isEmployerPayerCorrection } from "./employer-payer-correction";
 import {
-  readPaymentStatementFields, STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
+  accountCategoryForEntry, readLedgerJsonCategory, readPaymentStatementFields,
+  STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
 } from "./s1-payment-fields";
 
 export interface FinancialRebind {
@@ -165,15 +167,25 @@ export async function inventoryFinancialLinks(
         ORDER BY nid
       `)).map((r) => [Number(r.nid), r.fields] as const) : []);
       add([...refPayments]);
-      const expectedAccountOf = (row: (typeof staged)[number], mapped: string): string => {
-        if (Number(row.account) !== routing.s1AccountNid) return mapped;
-        if (stream === "payment") return routeCategoryPayment(routing, (row as unknown as { fields: Record<string, unknown> }).fields).accountId;
+      const expectedRouteOf = (row: (typeof staged)[number], mapped: string): { accountId: string; category: string | null } => {
+        if (Number(row.account) !== routing.s1AccountNid) return { accountId: mapped, category: null };
+        if (stream === "payment") {
+          const fields = (row as unknown as { fields: Record<string, unknown> }).fields;
+          return {
+            accountId: routeCategoryPayment(routing, fields).accountId,
+            category: readPaymentStatementFields(fields).category,
+          };
+        }
         const ref = snap(row).ledger_reference;
         const pf = ref != null ? refPayments.get(Number(ref)) : undefined;
-        return routeCategoryAr(routing, {
-          json: (snap(row).ledger_json as string | null) ?? null,
-          paymentFields: pf ? readPaymentStatementFields(pf) : undefined,
-        }).accountId;
+        const paymentFields = pf ? readPaymentStatementFields(pf) : undefined;
+        const json = (snap(row).ledger_json as string | null) ?? null;
+        const { category } = accountCategoryForEntry({
+          stamp: readLedgerJsonCategory(json).category,
+          referencesPayment: !!paymentFields,
+          paymentCategory: paymentFields?.category ?? null,
+        });
+        return { accountId: routeCategoryAr(routing, { json, paymentFields }).accountId, category };
       };
       for (const row of staged) {
         count(`${stream}_staged`);
@@ -202,16 +214,32 @@ export async function inventoryFinancialLinks(
         if (!target.owned || !target.ea || target.mappedId && target.mappedId !== target.id) {
           count(`${stream}_ownership_or_mapping_conflict`); result.blocked++; continue;
         }
-        const expectedAccountId = expectedAccountOf(row, account.s2_id);
+        const { accountId: expectedAccountId, category } = expectedRouteOf(row, account.s2_id);
+        const employerPayerMove = isEmployerPayerCorrection({
+          routing, s1AccountNid: Number(row.account), category,
+          oldEntity: target, newEntity: decision.entity,
+          oldAccountId: target.accountId, newAccountId: expectedAccountId,
+        });
         if (target.accountId !== expectedAccountId) {
-          // A category the loader has not yet moved (still on another of the
-          // category accounts, same payer) is the loader's own qualifying move:
-          // a mismatch to resolve, not an unsafe fund conflict or a rebind.
-          if (Number(row.account) === routing.s1AccountNid && categoryTargets.has(target.accountId)
-            && sameFinancialCoordinate(decision.entity, target.accountId, target)) {
-            count(`${stream}_category_move_pending`); result.mismatched++; continue;
+          // A category or employer-payer move the loader has not yet applied
+          // (still on another of the category accounts) is the loader's own
+          // qualifying move: a mismatch to resolve, not an unsafe fund conflict
+          // or a reviewed rebind.
+          if (Number(row.account) === routing.s1AccountNid && categoryTargets.has(target.accountId)) {
+            if (sameFinancialCoordinate(decision.entity, target.accountId, target)) {
+              count(`${stream}_category_move_pending`); result.mismatched++; continue;
+            }
+            if (employerPayerMove) {
+              count(`${stream}_employer_payer_move_pending`); result.mismatched++; continue;
+            }
           }
           count(`${stream}_fund_mismatch`); result.blocked++; continue;
+        }
+        if (employerPayerMove) {
+          // Employer → different employer payer correction (2026-12-09 ruling):
+          // the daily sync rebinds this automatically; it is a pending loader
+          // move, not an identity mismatch needing reviewed repair approval.
+          count(`${stream}_employer_payer_move_pending`); result.mismatched++; continue;
         }
         const snapshot = row.snapshot as Record<string, unknown>;
         const raw = stream === "ar" ? snapshot.ledger_amount
