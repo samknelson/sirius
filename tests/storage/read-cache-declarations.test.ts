@@ -17,6 +17,11 @@ import { employerReadCacheConfig, type EmployerStorage } from "../../server/stor
 import { dispatchJobReadCacheConfig, type DispatchJobStorage } from "../../server/storage/dispatch/jobs";
 import { wizardReadCacheConfig, type WizardStorage } from "../../server/storage/wizards";
 import { userReadCacheConfig, type UserStorage } from "../../server/storage/users";
+import {
+  checkCoreReadCacheWiring,
+  findExportedReadCacheConfigsInSource,
+  findWiredReadCacheConfigsInSource,
+} from "../../scripts/dev/check-read-cache-wiring";
 
 describe("declared storage read-cache configs", () => {
   it("variables: caches reads, keeps getJsonState uncached, and invalidates on writes", async () => {
@@ -376,5 +381,45 @@ describe("DatabaseStorage read-cache wiring", () => {
       await storage.variables.getByName("site_name");
       expect(selects.count).toBe(2);
     });
+  });
+
+  it("wires every *ReadCacheConfig exported under server/storage/ through withStorageReadCache in database.ts", () => {
+    const result = checkCoreReadCacheWiring();
+
+    expect(result.discovered.length).toBeGreaterThanOrEqual(wiredCoreModules.length + 1);
+    expect(result.violations).toEqual([]);
+  });
+
+  it("flags an exported *ReadCacheConfig that is not passed to withStorageReadCache", () => {
+    const exported = findExportedReadCacheConfigsInSource(
+      "server/storage/example.ts",
+      `
+        export type ExampleReadCacheConfig = { module: string };
+        export const exampleReadCacheConfig = { module: "example", methods: {} };
+        const secondary = { module: "secondary", methods: {} };
+        export { secondary as secondaryReadCacheConfig };
+      `,
+    );
+    expect(exported.map((e) => e.name)).toEqual([
+      "exampleReadCacheConfig",
+      "secondaryReadCacheConfig",
+    ]);
+
+    const { importedKeys, wired } = findWiredReadCacheConfigsInSource(
+      "server/storage/database.ts",
+      `
+        import { withStorageReadCache as wrapCache } from "./middleware/read-cache";
+        import { exampleReadCacheConfig as exCfg, secondaryReadCacheConfig } from "./example";
+        const a = wrapCache(createExample(), exCfg);
+        // secondaryReadCacheConfig is imported but never passed to withStorageReadCache
+        void secondaryReadCacheConfig;
+      `,
+      process.cwd(),
+    );
+
+    expect(importedKeys.has("server/storage/example.ts::secondaryReadCacheConfig")).toBe(true);
+    expect(wired).toEqual([
+      { file: "server/storage/example.ts", name: "exampleReadCacheConfig" },
+    ]);
   });
 });

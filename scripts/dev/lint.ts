@@ -75,6 +75,11 @@ const RULES: Rule[] = [
     summary: "all database access goes through the storage layer",
   },
   {
+    id: "read-cache-wiring",
+    script: "scripts/dev/check-read-cache-wiring.ts",
+    summary: "every core *ReadCacheConfig under server/storage/ is wired in database.ts",
+  },
+  {
     id: "denorm-declarations",
     script: "scripts/dev/check-denorm-declarations.ts",
     summary: "denorm plugins declare the storage they read and write",
