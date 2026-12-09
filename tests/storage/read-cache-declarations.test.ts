@@ -2,10 +2,11 @@
  * Caching, key-normalization and invalidation tests for each storage module's
  * explicit `StorageReadCacheConfig` declaration.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 // Load database.ts first so component-storage's back-reference to storage
 // initializes in the same order as application boot (avoids Vite SSR cycles).
-import "../../server/storage/database";
+import { storage } from "../../server/storage/database";
+import { db } from "../../server/storage/db";
 import { withStorageReadCache } from "../../server/storage/middleware/read-cache";
 import { openStorageReadCacheScope } from "../../server/middleware/request-context";
 import { variableReadCacheConfig, type VariableStorage } from "../../server/storage/system/variables";
@@ -242,6 +243,138 @@ describe("declared storage read-cache configs", () => {
       await users.getAllRoles();
 
       expect(counts).toEqual({ emp: 3, job: 2, wiz: 3, roles: 2 });
+    });
+  });
+});
+
+function stubSelectQueries(rows: () => unknown[]) {
+  let count = 0;
+  vi.spyOn(db, "select").mockImplementation((() => {
+    const query: Record<string, unknown> = {
+      from: () => query,
+      where: () => query,
+      orderBy: () => query,
+      limit: () => query,
+      then: (
+        onFulfilled: (value: unknown[]) => unknown,
+        onRejected?: (reason: unknown) => unknown,
+      ) => {
+        count += 1;
+        return Promise.resolve(rows()).then(onFulfilled, onRejected);
+      },
+    };
+    return query;
+  }) as unknown as typeof db.select);
+
+  return {
+    get count() {
+      return count;
+    },
+    reset() {
+      count = 0;
+    },
+  };
+}
+
+describe("DatabaseStorage read-cache wiring", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.STORAGE_READ_CACHE_DISABLED;
+  });
+
+  const wiredCoreModules: Array<{
+    name: string;
+    row: Record<string, unknown>;
+    read: () => Promise<unknown>;
+    expected: unknown;
+  }> = [
+    {
+      name: "variables",
+      row: { id: "v1", name: "site_name", value: "Sirius" },
+      read: () => storage.variables.getByName("site_name"),
+      expected: { id: "v1", name: "site_name", value: "Sirius" },
+    },
+    {
+      name: "pluginConfigs",
+      row: { id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: true },
+      read: () => storage.pluginConfigs.get("pc1"),
+      expected: { id: "pc1", pluginKind: "charge", pluginId: "p1", enabled: true },
+    },
+    {
+      name: "contacts",
+      row: { id: "c1", displayName: "Ada Lovelace", email: "ada@example.com" },
+      read: () => storage.contacts.getContact("c1"),
+      expected: { id: "c1", displayName: "Ada Lovelace", email: "ada@example.com" },
+    },
+    {
+      name: "workers",
+      row: { contactId: "c1" },
+      read: () => storage.workers.getWorkerContactId("w1"),
+      expected: "c1",
+    },
+    {
+      name: "employers",
+      row: { id: "e1", name: "Acme Local", isActive: true },
+      read: () => storage.employers.getEmployer("e1"),
+      expected: { id: "e1", name: "Acme Local", isActive: true },
+    },
+    {
+      name: "dispatchJobs",
+      row: { id: "j1", employerId: "e1", title: "Stagehand" },
+      read: () => storage.dispatchJobs.get("j1"),
+      expected: { id: "j1", employerId: "e1", title: "Stagehand" },
+    },
+    {
+      name: "wizards",
+      row: { id: "wiz1", type: "import", data: { step: 1 } },
+      read: () => storage.wizards.getById("wiz1"),
+      expected: { id: "wiz1", type: "import", data: { step: 1 } },
+    },
+    {
+      name: "users",
+      row: { id: "u1", email: "ada@example.com", isActive: true },
+      read: () => storage.users.getUser("u1"),
+      expected: { id: "u1", email: "ada@example.com", isActive: true },
+    },
+  ];
+
+  it.each(wiredCoreModules)(
+    "collapses repeated $name lookups through DatabaseStorage to one database read per request",
+    async ({ row, read, expected }) => {
+      const selects = stubSelectQueries(() => [{ ...row }]);
+
+      await openStorageReadCacheScope(async () => {
+        const [first, concurrent] = await Promise.all([read(), read()]);
+        const repeat = await read();
+
+        expect(first).toEqual(expected);
+        expect(concurrent).toEqual(expected);
+        expect(repeat).toEqual(expected);
+        expect(selects.count).toBe(1);
+      });
+
+      // A new request scope must issue a fresh database read.
+      await openStorageReadCacheScope(async () => {
+        await expect(read()).resolves.toEqual(expected);
+        expect(selects.count).toBe(2);
+      });
+    },
+  );
+
+  it("wires rawSql with scope-wide invalidation on DatabaseStorage", async () => {
+    const selects = stubSelectQueries(() => [{ id: "v1", name: "site_name", value: "Sirius" }]);
+    const executeSpy = vi.spyOn(db, "execute").mockResolvedValue({ rows: [] } as any);
+
+    await openStorageReadCacheScope(async () => {
+      await storage.variables.getByName("site_name");
+      await storage.variables.getByName("site_name");
+      expect(selects.count).toBe(1);
+
+      await storage.rawSql.execute("SELECT 1");
+      expect(executeSpy).toHaveBeenCalledTimes(1);
+
+      await storage.variables.getByName("site_name");
+      expect(selects.count).toBe(2);
     });
   });
 });
