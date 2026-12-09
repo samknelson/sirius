@@ -346,7 +346,11 @@ function ChosenSourceItem({
           Cancel
         </Button>
       </div> : <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => setEditing(true)}
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => {
+          setSelectedRecordId(choice.chosenRecordId);
+          setNote(choice.note ?? "");
+          setEditing(true);
+        }}
           data-testid={`button-change-choice-${choice.workerId}-${choice.benefitId}-${choice.month}`}>
           Change choice
         </Button>

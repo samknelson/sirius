@@ -173,6 +173,7 @@ export async function readCoverageEvidence(
     if (!familyMonths.has(month)) familyMonths.set(month, new Set());
     familyMonths.get(month)!.add(family.workerId);
   }
+  const attachedFamilyIds = new Set<string>();
   const familyRead = await phase("Reading ended families", async () => {
     const complete = new Map<string, EvidenceRow>();
     for (const [month, subscribers] of familyMonths) {
@@ -195,6 +196,7 @@ export async function readCoverageEvidence(
             budget.retain(relation);
             relations.set(relationId, relation);
           }
+          attachedFamilyIds.add(row.id);
           if (!complete.has(row.id)) { complete.set(row.id, row); members.add(row.workerId); budget.retain(row); }
         }
       }
@@ -225,7 +227,7 @@ export async function readCoverageEvidence(
     const matched = matchValidChoice(group, choiceMap);
     if (matched && "chosen" in matched) {
       for (const row of group) if (row.id !== matched.chosen.id) excludedIds.add(row.id);
-      resolvedAnchorIds.add(matched.chosen.id);
+      if (attachedFamilyIds.has(matched.chosen.id)) resolvedAnchorIds.add(matched.chosen.id);
       appliedByKey.set(key, { choice: matched.choice, reason: "family-member-conflict", rows: [...group].sort(byId) });
       continue;
     }
@@ -236,15 +238,23 @@ export async function readCoverageEvidence(
     if (!group.some(row => excludedIds.has(row.id))) groups.push({ reason: "family-member-conflict", rows: [...group].sort(byId) });
     for (const row of group) excludedIds.add(row.id);
   }
-  // Every retained historical dependent contributes to the carrier's family
-  // counts/tier. Validate its authority even when its month has no conflict,
-  // and keep the relationship in `relations` for the final fingerprint.
+  // Every retained historical dependent attached to an ended family contributes
+  // to the carrier's family counts/tier. Validate its authority even when its
+  // month has no conflict, and unblock its maintained span if its ended
+  // subscriber's conflict was resolved to own coverage.
   for (const row of familyRead) {
-    if (!row.sourceRelationId || excludedIds.has(row.id)) continue;
+    if (!attachedFamilyIds.has(row.id) || !row.sourceRelationId || excludedIds.has(row.id)) continue;
     const relation = relations.get(row.sourceRelationId);
     if (!relationCoversMonth(relation, row) ||
         !familyMonths.get(monthIndex(row.year, row.month))?.has(relation.worker1)) {
       throw correctionRequired([{ reason: "subscriber-missing", rows: [row] }]);
+    }
+    const parentApplied = appliedByKey.get(coverageKey({ ...row, workerId: relation.worker1 }));
+    if (parentApplied) {
+      const chosenParent = parentApplied.rows.find(r => r.id === parentApplied.choice.chosenRecordId);
+      if (chosenParent && !chosenParent.sourceRelationId) {
+        resolvedAnchorIds.add(row.id);
+      }
     }
   }
   const familyRows = familyRead.filter(r => !terminationRow.has(r.id));
@@ -294,7 +304,9 @@ export async function readCoverageEvidence(
 
   // Start dates: one row per anchor comes back, never a person's months.
   const retained = reportRows.filter(r => !excludedIds.has(r.id));
-  const resolvedFamilyAnchors = familyRows.filter(r => !excludedIds.has(r.id) && resolvedAnchorIds.has(r.id)).map(r => r.id);
+  const resolvedFamilyAnchors = familyRows
+    .filter(r => attachedFamilyIds.has(r.id) && !excludedIds.has(r.id) && resolvedAnchorIds.has(r.id))
+    .map(r => r.id);
   const anchors = [...new Set([
     ...retained.map(r => r.id),
     ...termination.selected.flatMap(c => [c.memberWmbId, c.familyWmbId]),

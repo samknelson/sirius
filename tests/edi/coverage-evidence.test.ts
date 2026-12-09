@@ -317,6 +317,77 @@ describe("ended families are judged on every record a family member holds", () =
       reason: expect.stringContaining("no longer present"),
     }]);
   });
+  it("unblocks an ended-family dependent when the ended subscriber's termination-conflict is resolved to own coverage", async () => {
+    const parentOwn = coverage("parent-10", "parent", 10);
+    const parentCobra = coverage("parent-cobra-10", "parent", 10, { employerId: "cobra-emp", employerSiriusId: "COBRA" });
+    const dep = coverage("child-10", "child", 10, { sourceRelationId: "relation" });
+    const rel = { relationId: "relation", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "K" }],
+      ready("trust-wmb-restart", "trust-wmb-terminate"),
+      [],
+      [], [endingSpan("parent")],
+      [parentOwn, parentCobra],
+      [{ ...dep, ...rel }],
+      [dep],
+      [segmentStartRow(parentOwn, { restart: 3 }), segmentStartRow(dep, { restart: 3 })],
+      [{ id: "parent", name: "Fictional Parent" }],
+      [{ id: "benefit", name: "Fictional Plan" }],
+      [{ id: "employer", name: "Fictional Employer" }, { id: "cobra-emp", name: "COBRA" }],
+    ], true);
+    fixture.ctx.coverageChoices = [{
+      key: coverageKey(parentOwn),
+      candidateDigest: candidateEvidenceDigest([parentOwn, parentCobra]),
+      chosenRecordId: "parent-10",
+      chosenBy: "admin-1",
+      chosenAt: "2026-11-15T10:00:00.000Z",
+      note: "Use non-COBRA for ended subscriber",
+    }];
+    const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+    fixture.assertReadsConsumed();
+    expect(evidence.exclusions).toEqual([]);
+    expect([...evidence.excludedIds]).toEqual(["parent-cobra-10"]);
+    expect([...evidence.resolvedAnchorIds].sort()).toEqual(["child-10", "parent-10"]);
+    expect(evidence.starts.get("child-10")?.coverageStartYmd).toBe("2026-03-01");
+  });
+  it("resolves a family-member-conflict to a competing dependent record under another non-ended subscriber without throwing subscriber-missing", async () => {
+    const parentOwn = coverage("parent-10", "parent", 10);
+    const depUnderEnded = coverage("child-10", "child", 10, { sourceRelationId: "relation" });
+    const depUnderOther = coverage("child-other-10", "child", 10, { sourceRelationId: "other-relation" });
+    const rel = { relationId: "relation", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "K" }],
+      ready("trust-wmb-restart", "trust-wmb-terminate"),
+      [],
+      [], [endingSpan("parent")],
+      [parentOwn],
+      [{ ...depUnderEnded, ...rel }],
+      [depUnderEnded, depUnderOther],
+      [segmentStartRow(parentOwn, { restart: 3 })],
+      [{ id: "other-relation", worker1: "other-parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" }],
+      [{ id: "child", name: "Fictional Child" }, { id: "parent", name: "Fictional Parent" }, { id: "other-parent", name: "Other Parent" }],
+      [{ id: "benefit", name: "Fictional Plan" }],
+      [{ id: "employer", name: "Fictional Employer" }],
+    ], true);
+    fixture.ctx.coverageChoices = [{
+      key: coverageKey(depUnderEnded),
+      candidateDigest: candidateEvidenceDigest([depUnderEnded, depUnderOther]),
+      chosenRecordId: "child-other-10",
+      chosenBy: "admin-1",
+      chosenAt: "2026-11-15T10:00:00.000Z",
+      note: "Covered under other subscriber",
+    }];
+    const evidence = await readCoverageEvidence(fixture.ctx, kaiser);
+    fixture.assertReadsConsumed();
+    expect(evidence.exclusions).toEqual([]);
+    expect([...evidence.excludedIds]).toEqual(["child-10"]);
+    expect(evidence.resolvedAnchorIds.has("child-other-10")).toBe(false);
+    expect(evidence.chosenSources).toMatchObject([{
+      key: coverageKey(depUnderEnded),
+      chosenRecordId: "child-other-10",
+      reason: "family-member-conflict",
+    }]);
+  });
 });
 
 describe("earlier conflicts are budgeted before they are read", () => {
