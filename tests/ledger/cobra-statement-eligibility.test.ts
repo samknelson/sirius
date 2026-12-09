@@ -196,6 +196,10 @@ describe("bounded ledger evidence query", () => {
     expect(query.sql).toContain("l.amount < 0");
     expect(query.sql).toContain("ea.entity_type = 'worker'");
     expect(query.sql).toContain("SUM(l.amount * 100)");
+    expect(query.sql).toContain("LEFT JOIN ledger_payments p");
+    expect(query.sql).toContain("LEFT JOIN options_ledger_payment_type pt");
+    expect(query.sql).toContain("pt.direction = 'charge'");
+    expect(query.sql).toContain("pt.direction IS DISTINCT FROM 'charge'");
   });
 
   it("returns no evidence for an empty month and rejects malformed month keys", async () => {

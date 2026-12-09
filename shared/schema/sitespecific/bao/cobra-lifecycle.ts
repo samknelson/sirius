@@ -13,16 +13,18 @@ export interface CobraMonthEvidence {
  * One statement month of COBRA-account evidence before case attribution.
  * Native = this case's `sitespecific-bao-cobra` premium and cleared allocations.
  * Imported = migrated S1 rows (`s1-import`) on the COBRA account, which name
- * no case: charges are every non-payment row, payments every payment row.
+ * no case: charges are non-payment rows, positive payment-referenced rows
+ * (e.g. S1 COBRA Charge / Adjustment - Charge), and charge-directed payment
+ * rows; payments are negative credit-payment rows.
  */
 export interface CobraRawMonthEvidence {
   ym: string;
   /** Net native premium for this case; 0 when the month has no base premium. */
   nativeChargeCents: number;
   nativePaymentCents: number;
-  /** Net imported S1 charges (adjustments included). */
+  /** Net imported S1 charges (non-payment, positive payment-backed, and charge-directed rows). */
   importedChargeCents: number;
-  /** Net imported S1 payment credits (refunds/reversals reduce it). */
+  /** Net imported S1 credit-payment rows (negative non-charge payment rows). */
   importedPaymentCents: number;
   /** A positive non-imported entry that is not this case's premium. */
   hasOtherNativeObligation: boolean;

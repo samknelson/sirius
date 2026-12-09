@@ -150,9 +150,9 @@ export interface LedgerEntryStorage {
     balanceCents: number;
     caseChargeCents: number;
     hasAllocation: boolean;
-    /** Net migrated S1 (`s1-import`) non-payment rows in the month. */
+    /** Net migrated S1 (`s1-import`) charge rows in the month (non-payment, positive payment-referenced, or charge-directed payment rows). */
     importedChargeCents: number;
-    /** Net migrated S1 payment credits in the month. */
+    /** Net migrated S1 credit-payment rows in the month (negative non-charge payment rows). */
     importedPaymentCents: number;
   } | null>;
   /**
@@ -1214,14 +1214,21 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
                   AND l.amount < 0
                   AND NULLIF(l.data->>'allocationId', '') IS NOT NULL) AS has_allocation,
           SUM(CASE WHEN l.charge_plugin = 's1-import'
-                    AND l.reference_type IS DISTINCT FROM 'payment'
+                    AND (l.reference_type IS DISTINCT FROM 'payment'
+                         OR l.amount > 0
+                         OR pt.direction = 'charge')
                    THEN l.amount * 100 ELSE 0 END)::bigint AS imported_charge_cents,
-          SUM(CASE WHEN l.charge_plugin = 's1-import' AND l.reference_type = 'payment'
+          SUM(CASE WHEN l.charge_plugin = 's1-import'
+                    AND l.reference_type = 'payment'
+                    AND l.amount < 0
+                    AND pt.direction IS DISTINCT FROM 'charge'
                    THEN -l.amount * 100 ELSE 0 END)::bigint AS imported_payment_cents
         FROM ledger_ea ea
         JOIN ledger l ON l.ea_id = ea.id
           AND l.statement_ymd >= ${`${ym}-01`}::date
           AND l.statement_ymd < ${`${nextYm}-01`}::date
+        LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
+        LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
         WHERE ea.entity_type = 'worker'
           AND ea.entity_id = ${workerId}
           AND ea.account_id = ${accountId}
@@ -1321,10 +1328,18 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
                     AND p.status = 'cleared' AND pt.direction = 'credit'
                    THEN -l.amount * 100 ELSE 0 END)::bigint AS payment_cents,
           -- Migrated S1 rows name no case; attribution happens in the caller.
+          -- Positive payment-backed rows (e.g. S1 COBRA Charge / Adjustment - Charge,
+          -- or payment reversals) and charge-directed payment rows are imported
+          -- charges; only negative non-charge payment rows are imported payments.
           SUM(CASE WHEN l.charge_plugin = 's1-import'
-                    AND l.reference_type IS DISTINCT FROM 'payment'
+                    AND (l.reference_type IS DISTINCT FROM 'payment'
+                         OR l.amount > 0
+                         OR pt.direction = 'charge')
                    THEN l.amount * 100 ELSE 0 END)::bigint AS imported_charge_cents,
-          SUM(CASE WHEN l.charge_plugin = 's1-import' AND l.reference_type = 'payment'
+          SUM(CASE WHEN l.charge_plugin = 's1-import'
+                    AND l.reference_type = 'payment'
+                    AND l.amount < 0
+                    AND pt.direction IS DISTINCT FROM 'charge'
                    THEN -l.amount * 100 ELSE 0 END)::bigint AS imported_payment_cents
         FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
         LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id

@@ -220,6 +220,47 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
     expect(result.targetStatusName).toBe("Enrolled");
     expect((await state()).payment_status).toBe("paid");
   });
+  it("classifies positive s1-import payment rows as charges so unpaid migrated cases evaluate delinquent or grace", async () => {
+    const { evaluateCobraCasePayment } = await import("../../server/modules/sitespecific/bao/cobra-payment-state");
+    await fixture.pool.query("DELETE FROM ledger");
+    await fixture.pool.query("UPDATE sitespecific_bao_cobra_cases SET source='migrated', initial_payment_deadline_ymd=NULL, status_id='enrolled'");
+    await fixture.pool.query("INSERT INTO options_ledger_payment_type (id,name,direction,currency_code) VALUES ('cobra-charge','COBRA Charge','charge','USD')");
+    await fixture.pool.query("INSERT INTO ledger_payments (id,status,allocated,amount,payment_type,ledger_ea_id) VALUES ('p-charge','cleared',true,2519.68,'cobra-charge','ea'),('p-rev','cleared',true,50,'credit','ea'),('p-oct','cleared',true,946.93,'cobra-charge','ea')");
+    // Overdue August COBRA Charge, overdue September positive credit-type row, and current-month October COBRA Charge.
+    await fixture.pool.query("INSERT INTO ledger (charge_plugin,charge_plugin_key,amount,ea_id,reference_type,reference_id,statement_ymd) VALUES ('s1-import','ar-1',2519.68,'ea','payment','p-charge','2026-08-01'),('s1-import','ar-2',50.00,'ea','payment','p-rev','2026-09-01'),('s1-import','ar-3',946.93,'ea','payment','p-oct','2026-10-01')");
+
+    const evidence = await fixture.storage.ledger.entries.getCobraLifecycleEvidence("worker", "cobra", "case");
+    expect(evidence).toEqual([
+      { ym: "2026-08", caseChargeCents: 0, paymentCents: 0, hasOtherObligation: false, importedChargeCents: 251968, importedPaymentCents: 0 },
+      { ym: "2026-09", caseChargeCents: 0, paymentCents: 0, hasOtherObligation: false, importedChargeCents: 5000, importedPaymentCents: 0 },
+      { ym: "2026-10", caseChargeCents: 0, paymentCents: 0, hasOtherObligation: false, importedChargeCents: 94693, importedPaymentCents: 0 },
+    ]);
+    const theCase = await fixture.storage.baoCobraCases.get("case");
+    const evalOverdue = await evaluateCobraCasePayment(theCase, "2026-10-15", "cobra");
+    expect(evalOverdue).toMatchObject({ status: "Delinquent", paymentStatus: "delinquent", balance: "3516.61", blockers: [] });
+    const reconciled = await lifecycle.reconcileCobraCaseStatus("case", { mode: "live" });
+    expect(reconciled.targetStatusName).toBe("Delinquent");
+    expect((await state()).payment_status).toBe("delinquent");
+
+    // Current-month-only unpaid positive payment row (within 30-day grace) evaluates as Enrolled/grace, never paid.
+    await fixture.pool.query("DELETE FROM ledger WHERE charge_plugin_key IN ('ar-1','ar-2')");
+    const evalGrace = await evaluateCobraCasePayment(theCase, "2026-10-15", "cobra");
+    expect(evalGrace).toMatchObject({ status: "Enrolled", paymentStatus: "grace", balance: "946.93", blockers: [] });
+
+    // Matching negative credit payment settles the month in both lifecycle and statement-month evidence.
+    await fixture.pool.query("INSERT INTO ledger (charge_plugin,charge_plugin_key,amount,ea_id,reference_type,reference_id,statement_ymd) VALUES ('s1-import','ar-4',-946.93,'ea','payment','payment','2026-10-01')");
+    const evalPaid = await evaluateCobraCasePayment(theCase, "2026-10-15", "cobra");
+    expect(evalPaid).toMatchObject({ status: "Enrolled", paymentStatus: "paid", balance: "0.00", blockers: [] });
+    expect(await fixture.storage.ledger.entries.getCobraStatementMonthEvidence("worker", "cobra", "case", "2026-10")).toEqual({
+      balanceCents: 0, caseChargeCents: 0, hasAllocation: false, importedChargeCents: 94693, importedPaymentCents: 94693,
+    });
+
+    // A negative entry on a charge-directed payment type reverses the charge rather than faking a payment.
+    await fixture.pool.query("INSERT INTO ledger (charge_plugin,charge_plugin_key,amount,ea_id,reference_type,reference_id,statement_ymd) VALUES ('s1-import','ar-5',500.00,'ea','payment','p-charge','2026-07-01'),('s1-import','ar-6',-500.00,'ea','payment','p-charge','2026-07-01')");
+    expect(await fixture.storage.ledger.entries.getCobraStatementMonthEvidence("worker", "cobra", "case", "2026-07")).toEqual({
+      balanceCents: 0, caseChargeCents: 0, hasAllocation: false, importedChargeCents: 0, importedPaymentCents: 0,
+    });
+  });
   it("refuses migrated case saves that collide with another case under the lock", async () => {
     const entry = {
       source: "migrated", statusId: "closed", coveredPersonWorkerId: "worker", subscriberWorkerId: "worker",
