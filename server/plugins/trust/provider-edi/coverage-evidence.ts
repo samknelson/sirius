@@ -33,7 +33,6 @@ export const coverageColumns = {
   employerSiriusId: employers.siriusId,
 };
 const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
-const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
 function* pages<T>(values: readonly T[]): Generator<T[]> {
   for (let offset = 0; offset < values.length; offset += COVERAGE_LIMITS.page)
     yield values.slice(offset, offset + COVERAGE_LIMITS.page);

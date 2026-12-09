@@ -314,7 +314,7 @@ describe("coverage start from lifecycle events", () => {
     expect(behind).toMatchObject({ coverageStartYmd: null, problem: "inconsistent-event" });
     expect(() => requireSegmentStart(missing, "parent-10")).toThrow(/no coverage lifecycle event/);
     expect(() => requireSegmentStart(behind, "behind")).toThrow(/behind their coverage records/);
-    expect(() => requireSegmentStart(undefined, "gone")).toThrow(/coverage changed or is missing/);
+    expect(() => requireSegmentStart(undefined, "gone")).toThrow(/no computed coverage span is available, or coverage changed/);
   });
 });
 
