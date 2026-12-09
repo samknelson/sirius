@@ -150,25 +150,21 @@ describe("invoice placement by S1 statement month (spec 14)", () => {
   });
 });
 
-describe("DP payment state with 2026-11 DP payment routing cutoff", () => {
-  it("prevents pre-2026-11 DP payments from creating phantom negative credits on the DP account", () => {
-    // Historical pre-2026-11 DP charges had no category stamp (stayed on EE),
-    // while their matching DP payments carried domestic_partnership.
+describe("DP payment state with all DP charges and payments routed to DP", () => {
+  it("routes pre-2026-11 and 2026-11+ DP charges and payments to the DP account cleanly", () => {
+    // Both DP Adjustment - Charge nodes and DP payments carry domestic_partnership.
     const s1Rows: Array<{
       ym: string;
       cents: number;
       json: string | null;
       paymentFields?: Record<string, unknown>;
     }> = [
-      { ym: "2026-08", cents: 20000, json: null },
-      { ym: "2026-08", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_datetime_created: [{ value: "2026-08-15 18:00:00" }] } },
-      { ym: "2026-09", cents: 20000, json: null },
-      { ym: "2026-09", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_datetime_created: [{ value: "2026-09-15 18:00:00" }] } },
-      { ym: "2026-10", cents: 20000, json: null },
-      { ym: "2026-10", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-10-01 00:00:00" }], field_sirius_datetime_created: [{ value: "2026-10-15 18:00:00" }] } },
-      // 2026-11+ DP charges carry the category stamp; 2026-11 is paid, 2026-12 is unpaid.
+      { ym: "2026-09", cents: 20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-09-01 00:00:00" }] } },
+      { ym: "2026-09", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-09-01 00:00:00" }] } },
+      { ym: "2026-10", cents: 20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-10-01 00:00:00" }] } },
+      { ym: "2026-10", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-10-01 00:00:00" }] } },
       { ym: "2026-11", cents: 20000, json: '{"category":"domestic_partnership"}' },
-      { ym: "2026-11", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-11-01 00:00:00" }], field_sirius_datetime_created: [{ value: "2026-11-10 18:00:00" }] } },
+      { ym: "2026-11", cents: -20000, json: null, paymentFields: { field_sirius_payment_category: [{ value: "domestic_partnership" }], field_sirius_statement_month: [{ value: "2026-11-01 00:00:00" }] } },
       { ym: "2026-12", cents: 20000, json: '{"category":"domestic_partnership"}' },
     ];
 
@@ -177,7 +173,6 @@ describe("DP payment state with 2026-11 DP payment routing cutoff", () => {
       account: routeCategoryAr(routing, {
         json: r.json,
         paymentFields: r.paymentFields ? readPaymentStatementFields(r.paymentFields) : undefined,
-        fallbackMonth: r.ym,
       }).accountId,
     }));
 
@@ -187,7 +182,7 @@ describe("DP payment state with 2026-11 DP payment routing cutoff", () => {
     expect(dpBalanceCents).toBe(20000);
 
     const importedDpCharges = routed
-      .filter((r) => r.account === "dp" && !r.paymentFields)
+      .filter((r) => r.account === "dp" && r.cents > 0)
       .map((r) => ({ ym: r.ym, cents: r.cents }));
 
     const state = calculateDpPaymentState({
@@ -203,6 +198,8 @@ describe("DP payment state with 2026-11 DP payment routing cutoff", () => {
 
     expect(state.balance).toBe("200.00");
     expect(state.months.map((m) => ({ month: m.month, status: m.status, paid: m.paidAmount }))).toEqual([
+      { month: "2026-09", status: "paid", paid: "200.00" },
+      { month: "2026-10", status: "paid", paid: "200.00" },
       { month: "2026-11", status: "paid", paid: "200.00" },
       { month: "2026-12", status: "unpaid", paid: "0.00" },
     ]);

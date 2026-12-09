@@ -29,9 +29,7 @@ Native DP billing skips any month where the subscriber's DP account carries a po
 ## S1 COBRA election identification
 S1's `field_sirius_trust_election_type` holds coverage tiers (Single, Single +1, Family, Waived), never `cobra`. Real S1 COBRA elections carry the mapped `COBRA` policy (`policies.sirius_id = 'COBRA'`), which `load-elections` translates to `enrollment_type = 'cobra'` so `load-cobra-cases` and S2 COBRA payment/eligibility rules see them.
 
-## DP payment routing cutoff (user ruling, Dec 2026)
-S1 only started stamping `ledger_json.category = 'domestic_partnership'` on DP charges in 2026-11, while pre-2026-11 DP payments already carried `field_sirius_payment_category = 'domestic_partnership'`. Pre-2026-11 `domestic_partnership` payments (and their referencing AR allocations) stay on Employee Contributions based on effective month (`field_sirius_statement_month` when valid, else the `America/Los_Angeles` month of `field_sirius_datetime_created`); only 2026-11+ DP payments route to the DP account. Raw `s1Category` is still preserved on the row.
+## S1 DP charges are `sirius_payment` nodes (no date cutoff)
+All `domestic_partnership` payments and referencing AR allocations route to the S2 DP account regardless of statement month or created date, matching COBRA and ECHP.
 
-**Why:** routing pre-2026-11 DP payments onto the DP account without their uncategorized pre-2026-11 DP charges created large negative DP credit balances (falsely marking 2026-11+ DP months paid via FIFO) and matching un-offset debits on Employee Contributions.
-
-**How to apply:** T19, T18, balance parity, and financial-link inventory must all apply the same cutoff using the payment's effective month so payments and their AR allocations never split across accounts.
+**Why:** S1 DP charges are also `sirius_payment` nodes (`Adjustment - Charge`), not uncategorized Employee Contributions rows; a date cutoff misroutes both historical DP payments and cleared DP charges onto Employee Contributions.

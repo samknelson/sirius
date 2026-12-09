@@ -84,7 +84,7 @@ import { sameFinancialCoordinate } from "./lib/financial-identity-plan";
 import { acquireMigrationSeedLock } from "./lib/migration-lock";
 import { inventoryFinancialLinks, publicFinancialInventory } from "./lib/financial-link-inventory";
 import { authorizeFinancialSyncLinks, isApprovedFinancialRebind } from "./lib/financial-sync-approval";
-import { readPaymentStatementFields, routingCategoryForPayment } from "./lib/s1-payment-fields";
+import { readPaymentStatementFields } from "./lib/s1-payment-fields";
 import { preflightCategoryAccounts, targetAccountForCategory, isQualifyingCategoryMove } from "./lib/category-accounts";
 import {
   type SyncFinding,
@@ -101,7 +101,7 @@ import {
 const LOADER = "t19-payments";
 const BUNDLE = "sirius_payment";
 const ENTITY = "payment";
-const LOGIC_VERSION = 4; // DP payment routing cutoff at 2026-11 (pre-2026-11 DP payments stay on Employee Contributions).
+const LOGIC_VERSION = 5; // Remove 2026-11 DP payment routing cutoff: all domestic_partnership payments route to DP account.
 const DRY_RUN = process.argv.includes("--dry-run");
 const FORCE_RECONCILE = parseForceReconcile();
 const ALLOWED_FINDINGS = parseAllowedFindings();
@@ -212,7 +212,6 @@ async function main() {
   const byCategory: Record<string, number> = {};
   const unknownCategoryValues: Record<string, number> = {};
   const categoryAccountMoves: Record<string, number> = {};
-  let dpPaymentsHeldOnEeByCutoff = 0;
   const perStatus: Record<string, number> = {};
   const eaCache = new Map<string, string>();
   let pages = 0;
@@ -320,12 +319,10 @@ async function main() {
     }
     // S1 statement fields (shared read rule) + category account routing (R2):
     // only payments on the S1 category account move; uncategorized/unknown
-    // and pre-2026-11 DP payments stay on Employee Contributions. Dates are
-    // never derived from these (R1).
+    // stay on Employee Contributions. Dates are never derived from these (R1).
     const stmt = readPaymentStatementFields(f);
     const onCategoryAccount = accountNid === routing.s1AccountNid;
-    const routed = onCategoryAccount ? routingCategoryForPayment(stmt.category, stmt.effectiveMonth) : null;
-    const route = onCategoryAccount ? targetAccountForCategory(routing, routed!.category) : null;
+    const route = onCategoryAccount ? targetAccountForCategory(routing, stmt.category) : null;
     const accountId = route ? route.accountId : s1AccountId;
 
     const payerRefs = financialReferenceNids(f.field_sirius_payer);
@@ -372,7 +369,6 @@ async function main() {
       findings.push({ kind: "statement_month_invalid", entity: ENTITY, s1Id: nid });
     }
     if (stmt.category) byCategory[stmt.category] = (byCategory[stmt.category] ?? 0) + 1;
-    if (routed?.heldOnEeByCutoff) dpPaymentsHeldOnEeByCutoff++;
     if (route?.unknown && stmt.category) {
       unknownCategoryValues[stmt.category] = (unknownCategoryValues[stmt.category] ?? 0) + 1;
       findings.push({ kind: "category_unknown", entity: ENTITY, s1Id: nid, detail: { category: stmt.category } });
@@ -400,7 +396,7 @@ async function main() {
     // for the current routing category) is approved by the routing itself;
     // every other account/payer change still needs the reviewed approval.
     const categoryMove = !!current && identityDrift && isQualifyingCategoryMove({
-      routing, s1AccountNid: accountNid, category: routed?.category ?? stmt.category,
+      routing, s1AccountNid: accountNid, category: stmt.category,
       sameEntity: current.entityType === entity.entityType && current.entityId === entity.entityId,
       newAccountId: accountId, oldAccountId: current.accountId,
     });
@@ -627,7 +623,6 @@ async function main() {
   detail.fingerprintsAdvanced = fingerprintsAdvanced;
   detail.statementMonths = statementMonths;
   detail.byCategory = byCategory;
-  detail.dpPaymentsHeldOnEeByCutoff = dpPaymentsHeldOnEeByCutoff;
   detail.unknownCategoryValues = unknownCategoryValues;
   detail.categoryAccountMoves = categoryAccountMoves;
 

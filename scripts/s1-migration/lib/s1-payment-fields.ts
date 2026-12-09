@@ -6,39 +6,11 @@
  *
  * Pure: no database, no clock, no time zone.
  */
-import { parseUtcInstant, scalarOf } from "./loader-utils";
-import { MIGRATION_SYSTEM_TIME_ZONE } from "./timezone-pin";
+import { scalarOf } from "./loader-utils";
 
 export const STATEMENT_MONTH_FIELD = "field_sirius_statement_month";
 export const STATEMENT_DEFER_FIELD = "field_sirius_statement_defer";
 export const PAYMENT_CATEGORY_FIELD = "field_sirius_payment_category";
-export const PAYMENT_CREATED_FIELD = "field_sirius_datetime_created";
-
-/**
- * First month (`YYYY-MM`) in which S1 stamped `ledger_json.category =
- * 'domestic_partnership'` on DP charges. Historical pre-2026-11 S1 DP payments
- * already carried `field_sirius_payment_category = 'domestic_partnership'`
- * while their matching charges remained uncategorized on Employee Contributions;
- * keeping pre-cutoff DP payments (and their referencing AR allocations) on
- * Employee Contributions preserves both accounts' balances without synthetic
- * adjustments (operator ruling, Dec 2026).
- */
-export const DP_PAYMENT_ROUTING_CUTOFF_MONTH = "2026-11";
-
-const LA_YMD = new Intl.DateTimeFormat("en-CA", {
-  timeZone: MIGRATION_SYSTEM_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** S1 UTC site-datetime field → America/Los_Angeles calendar month ("YYYY-MM"). */
-export function laMonthOfUtcInstant(raw: unknown): string | null {
-  const value = scalarOf(raw);
-  if (value === undefined || value === null) return null;
-  const d = parseUtcInstant(String(value));
-  return d ? LA_YMD.format(d).slice(0, 7) : null;
-}
 
 /** S1 category machine names (the S1 field's allowed values). */
 export const KNOWN_CATEGORIES = ["cobra", "domestic_partnership", "ee_contribution", "ee_hours_purchase"] as const;
@@ -88,15 +60,9 @@ export interface S1PaymentStatementFields {
   monthInvalid: boolean;
   /** Category machine name as stored (any value), or null when unset. */
   category: string | null;
-  /**
-   * Effective calendar month ("YYYY-MM") for account-routing cutoffs: valid
-   * `field_sirius_statement_month` when set, else the LA calendar month of
-   * `field_sirius_datetime_created`, or null when neither is present/valid.
-   */
-  effectiveMonth: string | null;
 }
 
-/** Read the statement, category and created-date fields from a staged sirius_payment payload. */
+/** Read the statement and category fields from a staged sirius_payment payload. */
 export function readPaymentStatementFields(fields: Record<string, unknown>): S1PaymentStatementFields {
   const { month, invalid } = parseStatementMonth(fields[STATEMENT_MONTH_FIELD]);
   const deferFlag = trimmedString(fields[STATEMENT_DEFER_FIELD]) === "Yes";
@@ -105,29 +71,7 @@ export function readPaymentStatementFields(fields: Record<string, unknown>): S1P
     deferred: month == null && deferFlag,
     monthInvalid: invalid,
     category: trimmedString(fields[PAYMENT_CATEGORY_FIELD]),
-    effectiveMonth: month ?? laMonthOfUtcInstant(fields[PAYMENT_CREATED_FIELD]),
   };
-}
-
-/**
- * Effective account-routing category for a payment (or an A/R row referencing
- * that payment). Pre-2026-11 `domestic_partnership` payments stay on
- * `ee_contribution` alongside their uncategorized pre-2026-11 DP charges;
- * 2026-11+ DP payments route to `domestic_partnership`. Other categories are
- * unaffected.
- */
-export function routingCategoryForPayment(
-  category: string | null,
-  effectiveMonth: string | null | undefined,
-): { category: string | null; heldOnEeByCutoff: boolean } {
-  if (
-    category === "domestic_partnership" &&
-    effectiveMonth != null &&
-    effectiveMonth < DP_PAYMENT_ROUTING_CUTOFF_MONTH
-  ) {
-    return { category: "ee_contribution", heldOnEeByCutoff: true };
-  }
-  return { category, heldOnEeByCutoff: false };
 }
 
 /**
@@ -160,26 +104,24 @@ export function resolveEntryCategory(stamp: string | null, paymentCategory: stri
 
 /**
  * The category that decides an A/R row's ACCOUNT. A row referencing a payment
- * must sit on that payment's account, so a referenced payment's category (with
- * the DP payment cutoff applied) wins over a disagreeing stamp (counted as
- * `category_conflict`). Without a referenced payment, the read rule applies.
+ * must sit on that payment's account, so a referenced payment's category wins
+ * over a disagreeing stamp (counted as `category_conflict`). Without a
+ * referenced payment, the read rule applies.
  */
 export function accountCategoryForEntry(params: {
   stamp: string | null;
   referencesPayment: boolean;
   paymentCategory: string | null;
-  paymentEffectiveMonth?: string | null;
-}): { category: string | null; conflict: boolean; heldOnEeByCutoff: boolean } {
+}): { category: string | null; conflict: boolean } {
   if (params.referencesPayment) {
     const conflict = params.stamp != null && params.stamp !== params.paymentCategory;
-    const routed = routingCategoryForPayment(params.paymentCategory, params.paymentEffectiveMonth);
-    return { category: routed.category, conflict, heldOnEeByCutoff: routed.heldOnEeByCutoff };
+    return { category: params.paymentCategory, conflict };
   }
-  return { category: params.stamp, conflict: false, heldOnEeByCutoff: false };
+  return { category: params.stamp, conflict: false };
 }
 
 /** Fingerprint component of a referenced payment's statement fields. */
 export function paymentStatementFingerprint(fields: S1PaymentStatementFields | null | undefined): string {
   if (!fields) return "none";
-  return `m=${fields.month ?? ""};d=${fields.deferred ? 1 : 0};c=${fields.category ?? ""};em=${fields.effectiveMonth ?? ""}`;
+  return `m=${fields.month ?? ""};d=${fields.deferred ? 1 : 0};c=${fields.category ?? ""}`;
 }

@@ -148,7 +148,7 @@ beforeEach(() => {
     const row = entries.find(row => row.id === id)!; Object.assign(row, patch); return row;
   });
   const mapping = (id: string, fingerprint: string) => ({
-    s2Id: id, consumedFingerprint: fingerprint, logicVersion: stream === "payment" ? 4 : 5, stub: false,
+    s2Id: id, consumedFingerprint: fingerprint, logicVersion: stream === "payment" ? 5 : 6, stub: false,
   });
   io.put.mockImplementation(async (kind, nid, id, fingerprint) => { maps[kind as "payment"].set(nid, mapping(id, fingerprint)); return id; });
   io.putMany.mockImplementation(async (kind, rows) => {
@@ -340,49 +340,48 @@ describe("T18 account routing (spec 8, 9, 10)", () => {
     expect(entries.reduce((s, e) => s + Number(e.amount), 0)).toBe(total);
   });
 
-  it("keeps pre-2026-11 DP payments and allocations on EE and moves previously routed DP rows back cleanly", async () => {
-    // 1) Pre-2026-11 DP payment (created 2026-01-01, no statement month) stays on EE in T19 and T18,
-    //    while preserving s1Category = "domestic_partnership" in details/data.
+  it("routes pre-2026-11 DP payments and allocations to DP and moves previously cutoff-held EE rows back cleanly", async () => {
+    // 1) Pre-2026-11 DP payment (created 2026-01-01, no statement month) routes directly to DP in T19 and T18,
+    //    preserving s1Category = "domestic_partnership" in details/data.
     paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }] };
     const payRes = await load("payment");
     expect(payRes.verify.status).toBe("pass");
-    expect(accountOf(payments[0])).toBe("ee");
+    expect(accountOf(payments[0])).toBe("dp");
     expect(payments[0].details.s1Category).toBe("domestic_partnership");
-    expect(payRes.detail.dpPaymentsHeldOnEeByCutoff).toBe(1);
+    expect(payRes.detail.dpPaymentsHeldOnEeByCutoff).toBeUndefined();
 
     const arRes = await load("ar");
     expect(arRes.verify.status).toBe("pass");
-    expect(accountOf(allocation())).toBe("ee");
+    expect(accountOf(allocation())).toBe("dp");
     expect(allocation().data.s1Category).toBe("domestic_partnership");
-    expect(arRes.detail.categories.dpHeldOnEeByCutoff).toBe(1);
+    expect(arRes.detail.categories.dpHeldOnEeByCutoff).toBeUndefined();
 
-    // 2) Simulate a pre-cutoff DP payment and AR allocation previously loaded onto the DP account
-    //    at the old logic versions (3 / 4): next run moves both back to EE as auto-approved category moves.
-    payments[0].ledgerEaId = "worker:w1:dp";
-    maps.payment.get(1001)!.logicVersion = 3;
+    // 2) Simulate a pre-2026-11 DP payment and AR allocation previously held on EE under the old cutoff
+    //    logic versions (4 / 5): next run moves both back to DP as auto-approved category moves.
+    payments[0].ledgerEaId = "worker:w1:ee";
+    maps.payment.get(1001)!.logicVersion = 4;
     const payMovedBack = await load("payment");
     expect(payMovedBack.verify.status).toBe("pass");
-    expect(accountOf(payments[0])).toBe("ee");
-    expect(payMovedBack.detail.categoryAccountMoves).toEqual({ ee_contribution: 1 });
+    expect(accountOf(payments[0])).toBe("dp");
+    expect(payMovedBack.detail.categoryAccountMoves).toEqual({ domestic_partnership: 1 });
 
-    allocation().eaId = "worker:w1:dp";
-    maps["ledger-ar"].get(1)!.logicVersion = 4;
+    allocation().eaId = "worker:w1:ee";
+    maps["ledger-ar"].get(1)!.logicVersion = 5;
     const arMovedBack = await load("ar");
     expect(arMovedBack.verify.status).toBe("pass");
-    expect(accountOf(allocation())).toBe("ee");
-    expect(arMovedBack.detail.categoryAccountMoves).toEqual({ ee_contribution: 1 });
-
-    // 3) Setting statement month to 2026-11 moves both onto the DP account.
-    paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }], [MONTH]: [{ value: "2026-11-01 00:00:00" }] };
-    const payNov = await load("payment");
-    expect(payNov.verify.status).toBe("pass");
-    expect(accountOf(payments[0])).toBe("dp");
-    expect(payNov.detail.dpPaymentsHeldOnEeByCutoff).toBe(0);
-
-    const arNov = await load("ar");
-    expect(arNov.verify.status).toBe("pass");
     expect(accountOf(allocation())).toBe("dp");
-    expect(arNov.detail.categories.dpHeldOnEeByCutoff).toBe(0);
+    expect(arMovedBack.detail.categoryAccountMoves).toEqual({ domestic_partnership: 1 });
+
+    // 3) Pre-2026-11 explicit statement month (e.g. 2026-09) also stays on the DP account.
+    paymentFields = { [CATEGORY]: [{ value: "domestic_partnership" }], [MONTH]: [{ value: "2026-09-01 00:00:00" }] };
+    const paySep = await load("payment");
+    expect(paySep.verify.status).toBe("pass");
+    expect(accountOf(payments[0])).toBe("dp");
+
+    const arSep = await load("ar");
+    expect(arSep.verify.status).toBe("pass");
+    expect(accountOf(allocation())).toBe("dp");
+    expect(allocation().statementYmd).toBe("2026-09-01");
   });
 
   it("a stamp that disagrees with its payment follows the payment and counts a conflict", async () => {

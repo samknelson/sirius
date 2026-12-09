@@ -7,9 +7,8 @@ import { sameFinancialCoordinate, type FinancialEntity } from "./financial-ident
 import { toCents } from "./parity";
 import type { CategoryRouting } from "./category-accounts";
 import { routeCategoryAr, routeCategoryPayment } from "./category-parity";
-import { laStatementYmd } from "./resolvers";
 import {
-  readPaymentStatementFields, STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, PAYMENT_CREATED_FIELD,
+  readPaymentStatementFields, STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
 } from "./s1-payment-fields";
 
 export interface FinancialRebind {
@@ -161,8 +160,7 @@ export async function inventoryFinancialLinks(
         SELECT nid, jsonb_build_object(
             ${STATEMENT_MONTH_FIELD}::text, fields->${STATEMENT_MONTH_FIELD}::text,
             ${STATEMENT_DEFER_FIELD}::text, fields->${STATEMENT_DEFER_FIELD}::text,
-            ${PAYMENT_CATEGORY_FIELD}::text, fields->${PAYMENT_CATEGORY_FIELD}::text,
-            ${PAYMENT_CREATED_FIELD}::text, fields->${PAYMENT_CREATED_FIELD}::text) AS fields
+            ${PAYMENT_CATEGORY_FIELD}::text, fields->${PAYMENT_CATEGORY_FIELD}::text) AS fields
         FROM s1_staging.records WHERE bundle = 'sirius_payment' AND nid IN (${inList(refNids)})
         ORDER BY nid
       `)).map((r) => [Number(r.nid), r.fields] as const) : []);
@@ -172,12 +170,9 @@ export async function inventoryFinancialLinks(
         if (stream === "payment") return routeCategoryPayment(routing, (row as unknown as { fields: Record<string, unknown> }).fields).accountId;
         const ref = snap(row).ledger_reference;
         const pf = ref != null ? refPayments.get(Number(ref)) : undefined;
-        const tsRaw = snap(row).ledger_ts;
-        const tsNum = tsRaw != null ? Number(tsRaw) : NaN;
         return routeCategoryAr(routing, {
           json: (snap(row).ledger_json as string | null) ?? null,
           paymentFields: pf ? readPaymentStatementFields(pf) : undefined,
-          fallbackMonth: Number.isFinite(tsNum) ? laStatementYmd(tsNum).slice(0, 7) : null,
         }).accountId;
       };
       for (const row of staged) {

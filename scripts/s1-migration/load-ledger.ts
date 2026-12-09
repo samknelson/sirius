@@ -71,7 +71,7 @@ import { drainStorageSideEffects } from "../../server/storage/drain-storage-side
 import { sql } from "drizzle-orm";
 import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, ensureRawLedgerTable, stagedFieldValues } from "./lib/staging";
 import {
-  STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, PAYMENT_CREATED_FIELD,
+  STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
   readPaymentStatementFields, readLedgerJsonCategory, resolveEntryCategory, accountCategoryForEntry,
   paymentStatementFingerprint, statementYmdOfMonth, parseStatementMonth, type S1PaymentStatementFields,
 } from "./lib/s1-payment-fields";
@@ -101,7 +101,7 @@ import {
 
 const LOADER = "t18-ledger";
 const ENTITY = "ledger-ar";
-const LOGIC_VERSION = 5; // DP payment routing cutoff at 2026-11 (pre-2026-11 DP payment allocations stay on Employee Contributions).
+const LOGIC_VERSION = 6; // Remove 2026-11 DP payment routing cutoff: all domestic_partnership payment allocations route to DP account.
 const CHARGE_PLUGIN = "s1-import";
 const KEY_RE = /^ar-(\d+)$/;
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -358,7 +358,6 @@ async function main() {
   let paymentMonthInvalidRows = 0; // referenced payment carries an invalid month (T19 reports the finding)
   let ledgerJsonUnparsed = 0;
   let categoryConflicts = 0;
-  let dpHeldOnEeByCutoff = 0;
   let skippedEqual = 0; // mapped rows re-evaluated (bump / payment change) whose desired content already matched
   const unknownCategoryValues: Record<string, number> = {};
   const statementMonthMoves = { worker: 0, employer: 0, other: 0 };
@@ -486,10 +485,10 @@ async function main() {
     };
 
     // ---- referenced sirius_payment statement fields (shared read rule).
-    // A payment's month/defer/category/created-date can change without the AR
-    // row changing, so they join the fingerprint below.
+    // A payment's month/defer/category can change without the AR row changing,
+    // so they join the fingerprint below.
     const paymentPayloads = await stagedFieldValues(
-      "sirius_payment", refNids, [STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, PAYMENT_CREATED_FIELD],
+      "sirius_payment", refNids, [STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD],
     );
     const paymentFields = new Map<number, S1PaymentStatementFields>();
     for (const [nid, fields] of paymentPayloads) paymentFields.set(nid, readPaymentStatementFields(fields));
@@ -601,9 +600,7 @@ async function main() {
         stamp: stamp.category,
         referencesPayment: !!pf,
         paymentCategory: pf?.category ?? null,
-        paymentEffectiveMonth: pf ? (pf.effectiveMonth ?? laStatementYmd(tsEpoch).slice(0, 7)) : null,
       });
-      if (acct.heldOnEeByCutoff) dpHeldOnEeByCutoff++;
       if (acct.conflict) {
         categoryConflicts++;
         findings.push({ kind: "category_conflict", entity: ENTITY, s1Id: id });
@@ -812,7 +809,6 @@ async function main() {
   detail.categories = {
     byBucket: Object.fromEntries([...categoryExpected].map(([k, v]) => [k, { count: v.count, sum: centsToStr(v.cents) }])),
     categoryAccountTotal: { count: categoryTotal.count, sum: centsToStr(categoryTotal.cents) },
-    dpHeldOnEeByCutoff,
     unknownCategoryValues,
     conflicts: categoryConflicts,
     ledgerJsonUnparsed,
