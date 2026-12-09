@@ -102,16 +102,16 @@ import {
 import { type WorkerWshStorage, createWorkerWshStorage, workerWshLoggingConfig } from "./worker-wsh";
 import { type WorkerMshStorage, createWorkerMshStorage, workerMshLoggingConfig } from "./worker-msh";
 import { type MemberStatusScanStorage, createMemberStatusScanStorage } from "./member-status-scan";
-import { type WorkerHoursStorage, createWorkerHoursStorage, workerHoursLoggingConfig } from "./worker-hours";
+import { type WorkerHoursStorage, createWorkerHoursStorageImpl, workerHoursLoggingConfig } from "./worker-hours";
 import { type PolicyStorage, createPolicyStorage, policyLoggingConfig } from "./policies";
-import { type BargainingUnitStorage, createBargainingUnitStorage, bargainingUnitLoggingConfig } from "./bargaining-units";
+import { type BargainingUnitStorage, createBargainingUnitStorageImpl, bargainingUnitLoggingConfig } from "./bargaining-units";
 import { type BusinessCalendarStorage, createBusinessCalendarStorage } from "./business-calendars";
 import { type HelpStorage, createHelpStorage } from "./helps";
 import { type TokenEntitiesStorage, createTokenEntitiesStorage } from "./token-entities";
 import { type EmployerPolicyHistoryStorage, createEmployerPolicyHistoryStorage, employerPolicyHistoryLoggingConfig } from "./employers/policy-history";
 import { notifyWorkerEvidenceChanged } from "./workers/evidence-changed";
 import { type EsigStorage, createEsigStorage, esigLoggingConfig } from "./esigs";
-import { type SessionStorage, createSessionStorage, sessionLoggingConfig } from "./system/sessions";
+import { type SessionStorage, createSessionStorageImpl, sessionLoggingConfig } from "./system/sessions";
 import { type ProcessesStorage, createProcessesStorage } from "./system/processes";
 import { type FloodStorage, createFloodStorage } from "./system/flood";
 import { type EventStorage, createEventStorage, eventLoggingConfig, type EventOccurrenceStorage, createEventOccurrenceStorage, eventOccurrenceLoggingConfig, type EventParticipantStorage, createEventParticipantStorage, eventParticipantLoggingConfig } from "./events";
@@ -119,6 +119,7 @@ import { type DispatchJobStorage, createDispatchJobStorageImpl, dispatchJobLoggi
 import { type DispatchJobGroupStorage, createDispatchJobGroupStorage, dispatchJobGroupLoggingConfig } from "./dispatch/job-groups";
 import { type FacilityStorage, createFacilityStorage, facilityLoggingConfig } from "./facility/facilities";
 import { type DispatchStorage, createDispatchStorageImpl, dispatchLoggingConfig } from "./dispatch/dispatches";
+import { type WorkerDispatchStatusStorage, createWorkerDispatchStatusStorageImpl, workerDispatchStatusLoggingConfig } from "./dispatch/worker-status";
 import { type DispatchJobFacilityStorage, createDispatchJobFacilityStorageImpl, dispatchJobFacilityLoggingConfig } from "./dispatch/facility";
 import { type BtuCsgStorage, createBtuCsgStorage, btuCsgLoggingConfig } from "./sitespecific/btu/csg";
 import { type BtuEmployerMapStorage, createBtuEmployerMapStorage, btuEmployerMapLoggingConfig } from "./sitespecific/btu/employer-map";
@@ -139,8 +140,26 @@ import { type WcStatsStorage, createWcStatsStorage } from "./wc-stats";
 import { type WsStatsStorage, createWsStatsStorage } from "./ws-stats";
 import { type CompanyStorage, createCompanyStorage, companyLoggingConfig, type EmployerCompanyStorage, createEmployerCompanyStorageImpl, employerCompanyLoggingConfig } from "./employers/companies";
 import { type ContactLinkStorage, createContactLinkStorage } from "./contact-links";
-import { type CommTagsStorage, createCommTagsStorage, commTagsLoggingConfig } from "./comm-tags";
-import { type CommStorage, createCommStorage, commLoggingConfig } from "./comm";
+import { type CommTagsStorage, createCommTagsStorageImpl, commTagsLoggingConfig } from "./comm-tags";
+import {
+  type CommStorage,
+  createCommStorageImpl,
+  commLoggingConfig,
+  type CommSmsStorage,
+  createCommSmsStorageImpl,
+  type CommSmsOptinStorage,
+  createCommSmsOptinStorageImpl,
+  type CommEmailStorage,
+  createCommEmailStorageImpl,
+  type CommEmailOptinStorage,
+  createCommEmailOptinStorageImpl,
+  type CommPostalStorage,
+  createCommPostalStorageImpl,
+  type CommPostalOptinStorage,
+  createCommPostalOptinStorageImpl,
+  type CommInappStorage,
+  createCommInappStorageImpl,
+} from "./comm";
 import {
   type EntityFilesStorage,
   createEntityFilesStorage,
@@ -204,6 +223,7 @@ export interface IStorage extends ComponentStorage {
   dispatchJobs: DispatchJobStorage;
   dispatchJobGroups: DispatchJobGroupStorage;
   dispatches: DispatchStorage;
+  workerDispatchStatus: WorkerDispatchStatusStorage;
   dispatchJobFacility: DispatchJobFacilityStorage;
   dispatchJobEmployerContacts: DispatchJobEmployerContactsStorage;
   btuCsg: BtuCsgStorage;
@@ -237,6 +257,13 @@ export interface IStorage extends ComponentStorage {
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
   comm: CommStorage;
+  commSms: CommSmsStorage;
+  commSmsOptin: CommSmsOptinStorage;
+  commEmail: CommEmailStorage;
+  commEmailOptin: CommEmailOptinStorage;
+  commPostal: CommPostalStorage;
+  commPostalOptin: CommPostalOptinStorage;
+  commInapp: CommInappStorage;
   letterTemplates: LetterTemplateStorage;
   options: UnifiedOptionsStorage;
 }
@@ -284,6 +311,7 @@ export class DatabaseStorage implements IStorage {
   dispatchJobs: DispatchJobStorage;
   dispatchJobGroups: DispatchJobGroupStorage;
   dispatches: DispatchStorage;
+  workerDispatchStatus: WorkerDispatchStatusStorage;
   dispatchJobFacility: DispatchJobFacilityStorage;
   dispatchJobEmployerContacts: DispatchJobEmployerContactsStorage;
   btuCsg: BtuCsgStorage;
@@ -317,6 +345,13 @@ export class DatabaseStorage implements IStorage {
   contactLinks: ContactLinkStorage;
   commTags: CommTagsStorage;
   comm: CommStorage;
+  commSms: CommSmsStorage;
+  commSmsOptin: CommSmsOptinStorage;
+  commEmail: CommEmailStorage;
+  commEmailOptin: CommEmailOptinStorage;
+  commPostal: CommPostalStorage;
+  commPostalOptin: CommPostalOptinStorage;
+  commInapp: CommInappStorage;
   letterTemplates: LetterTemplateStorage;
   options: UnifiedOptionsStorage;
 
@@ -432,7 +467,7 @@ export class DatabaseStorage implements IStorage {
       workerMshLoggingConfig
     );
     this.workerHours = withStorageLogging(
-      createWorkerHoursStorage(
+      createWorkerHoursStorageImpl(
         async (workerId: string) => {
           await notifyWorkerEvidenceChanged(workerId);
         },
@@ -445,7 +480,7 @@ export class DatabaseStorage implements IStorage {
       policyLoggingConfig,
     );
     this.bargainingUnits = withStorageLogging(
-      createBargainingUnitStorage(),
+      createBargainingUnitStorageImpl(),
       bargainingUnitLoggingConfig,
     );
     this.employerPolicyHistory = withStorageLogging(
@@ -459,7 +494,7 @@ export class DatabaseStorage implements IStorage {
       esigLoggingConfig,
     );
     this.sessions = withStorageLogging(
-      createSessionStorage(),
+      createSessionStorageImpl(),
       sessionLoggingConfig,
     );
     // Internal observations: no audit logging and no entity metadata.
@@ -473,6 +508,7 @@ export class DatabaseStorage implements IStorage {
     );
     this.dispatchJobGroups = withStorageLogging(createDispatchJobGroupStorage(), dispatchJobGroupLoggingConfig);
     this.dispatches = withStorageLogging(createDispatchStorageImpl(), dispatchLoggingConfig);
+    this.workerDispatchStatus = withStorageLogging(createWorkerDispatchStatusStorageImpl(), workerDispatchStatusLoggingConfig);
     this.dispatchJobFacility = withStorageLogging(createDispatchJobFacilityStorageImpl(), dispatchJobFacilityLoggingConfig);
     this.dispatchJobEmployerContacts = withStorageLogging(createDispatchJobEmployerContactsStorage(), dispatchJobEmployerContactsLoggingConfig);
     this.btuCsg = withStorageLogging(createBtuCsgStorage(), btuCsgLoggingConfig);
@@ -519,12 +555,12 @@ export class DatabaseStorage implements IStorage {
     this.facilities = withStorageLogging(createFacilityStorage(this.contacts), facilityLoggingConfig);
     this.contactLinks = createContactLinkStorage();
     this.commTags = withStorageLogging(
-      createCommTagsStorage({
+      createCommTagsStorageImpl({
         resolveCommLabel: (id) => this.comm.getLogLabel(id),
       }),
       commTagsLoggingConfig,
     );
-    const rawComm = createCommStorage(this.commTags);
+    const rawComm = createCommStorageImpl(this.commTags);
     const baseComm = withStorageLogging(rawComm, commLoggingConfig);
     const commTags = this.commTags;
     this.comm = withStorageLogging(
@@ -600,6 +636,16 @@ export class DatabaseStorage implements IStorage {
         },
       },
     );
+
+    // Per-medium comm records and opt-ins: plain rows under a comm, with no
+    // logging config of their own — the comm itself carries the audit line.
+    this.commSms = createCommSmsStorageImpl();
+    this.commSmsOptin = createCommSmsOptinStorageImpl();
+    this.commEmail = createCommEmailStorageImpl();
+    this.commEmailOptin = createCommEmailOptinStorageImpl();
+    this.commPostal = createCommPostalStorageImpl();
+    this.commPostalOptin = createCommPostalOptinStorageImpl();
+    this.commInapp = createCommInappStorageImpl();
 
     // Last: every field above is assigned, so the lazy accessors in
     // ./composed can hand out any of them.

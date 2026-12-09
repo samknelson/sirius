@@ -66,7 +66,7 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
   let lifecycle: typeof import("../../server/services/bao-cobra-lifecycle");
   let createLedgerEntries: typeof import("../../../../server/plugins/ledger/charge/executor").createLedgerEntries;
   let bus: typeof import("../../../../server/services/event-bus");
-  let createWorkerBenefit: ReturnType<typeof import("../../../trust.benefits/server/storage/trust/wmb").createTrustWmbStorage>["createWorkerBenefit"];
+  let createWorkerBenefit: ReturnType<typeof import("../../../trust.benefits/server/storage/trust/wmb").createTrustWmbStorageImpl>["createWorkerBenefit"];
   const events: unknown[] = [];
   const tables = [
     "ledger_ea", "ledger", "ledger_payments", "options_ledger_payment_type",
@@ -128,8 +128,8 @@ describe.skipIf(!resolveDatabaseUrlOptional())("COBRA committed allocation lifec
     lifecycle.initBaoCobraLifecycle();
     const { initBaoCobraAutoCase } = await import("../../server/services/bao-cobra-auto-case");
     initBaoCobraAutoCase();
-    const { createTrustWmbStorage } = await import("../../../trust.benefits/server/storage/trust/wmb");
-    createWorkerBenefit = createTrustWmbStorage().createWorkerBenefit;
+    const { createTrustWmbStorageImpl } = await import("../../../trust.benefits/server/storage/trust/wmb");
+    createWorkerBenefit = createTrustWmbStorageImpl().createWorkerBenefit;
     await import("../../../../server/plugins/ledger/charge/plugins/paymentSimpleAllocation");
     ({ createLedgerEntries } = await import("../../../../server/plugins/ledger/charge/executor"));
     const { alterHooks } = await import("@shared/alter");

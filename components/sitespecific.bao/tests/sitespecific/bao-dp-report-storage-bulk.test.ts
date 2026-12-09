@@ -26,7 +26,7 @@ vi.mock("../../../../server/services/component/cache", () => ({
 }));
 
 import { createWorkerTrustElectionsStorage } from "../../../trust.elections/server/storage/trust/elections";
-import { createTrustWmbStorage } from "../../../trust.benefits/server/storage/trust/wmb";
+import { createTrustWmbStorageImpl } from "../../../trust.benefits/server/storage/trust/wmb";
 import { createWorkerStorage } from "../../../../server/storage/workers";
 import { createBaoDpRatesStorage } from "../../server/storage/sitespecific/bao/dp-rates";
 
@@ -67,7 +67,7 @@ describe("BAO DP report bulk storage inputs", () => {
 
       const presenceSelect = vi.fn(() => queryChain([], "where"));
       mocks.getClient.mockReturnValue({ selectDistinct: presenceSelect });
-      await createTrustWmbStorage().getWorkersBenefitPresenceForMonth(
+      await createTrustWmbStorageImpl().getWorkersBenefitPresenceForMonth(
         [...ids, ids[0]],
         2026,
         3,
@@ -88,7 +88,7 @@ describe("BAO DP report bulk storage inputs", () => {
   it("returns no-query empty results from every ID-based bulk input", async () => {
     const elections = await createWorkerTrustElectionsStorage()
       .getActiveByWorkersAsOf([], "2026-03-15");
-    const presence = await createTrustWmbStorage()
+    const presence = await createTrustWmbStorageImpl()
       .getWorkersBenefitPresenceForMonth([], 2026, 3);
     const names = await createWorkerStorage({} as never).getWorkerDisplayNames([]);
 

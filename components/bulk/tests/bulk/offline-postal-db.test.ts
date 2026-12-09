@@ -14,13 +14,14 @@ vi.mock("../../../../server/storage/system/entity-metadata", () => ({
   entityMetadataStorage: { recordMutation: vi.fn(), recordDeletion: vi.fn(), recordSubrecordTouch: captures.touch },
 }));
 vi.mock("../../../../server/storage", async () => {
-  const { createCommTagsStorage } = await import("../../../../server/storage/comm-tags");
-  return { storage: { commTags: createCommTagsStorage({
+  const { createCommTagsStorageImpl } = await import("../../../../server/storage/comm-tags");
+  const tags: ReturnType<typeof createCommTagsStorageImpl> = createCommTagsStorageImpl({
     resolveCommLabel: async id => {
-      const { createCommStorage } = await import("../../../../server/storage/comm");
-      return createCommStorage().getLogLabel(id);
+      const { createCommStorageImpl } = await import("../../../../server/storage/comm");
+      return createCommStorageImpl(tags).getLogLabel(id);
     },
-  }) } };
+  });
+  return { storage: { commTags: tags } };
 });
 // The legacy single-recipient comparator goes through sendPostal, which on
 // main refuses before its offline branch when no postal vendor is configured.
@@ -49,8 +50,13 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
     const { createBulkMessageStorage } = await import("../../server/storage/bulk/messages");
     const { createBulkParticipantStorageImpl, bulkParticipantLoggingConfig } = await import("../../server/storage/bulk/participants");
     const { createBulkMessagesPostalStorage } = await import("../../server/storage/bulk/messages/postal");
-    const { createCommTagsStorage } = await import("../../../../server/storage/comm-tags");
-    const { createCommStorage } = await import("../../../../server/storage/comm");
+    const { createCommTagsStorageImpl } = await import("../../../../server/storage/comm-tags");
+    const {
+      createCommStorageImpl,
+      createCommPostalStorageImpl,
+      createCommPostalOptinStorageImpl,
+    } = await import("../../../../server/storage/comm");
+    const { publishComposedStorage } = await import("../../../../server/storage/composed");
     const { withStorageLogging } = await import("../../../../server/storage/middleware/logging");
     const { downloadMailCsv } = await import("../../server/modules/bulk/mail-csv");
     const { legacyMailCsv } = await import("./legacy-mail-csv-benchmark");
@@ -79,13 +85,21 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
           VALUES ('fixture-message','Fixture SPD',ARRAY['postal'],'draft','{"offline":true,"tagIds":["fixture-tag"]}')`);
         await client.execute(sql`INSERT INTO bulk_participants(message_id,contact_id,medium)
           SELECT 'fixture-message',id,'postal' FROM contacts`);
-        const tags = createCommTagsStorage({ resolveCommLabel: id => createCommStorage().getLogLabel(id) });
+        const tags: ReturnType<typeof createCommTagsStorageImpl> = createCommTagsStorageImpl({
+          resolveCommLabel: id => createCommStorageImpl(tags).getLogLabel(id),
+        });
         const storage = {
           bulkMessages: createBulkMessageStorage(),
           bulkMessagesPostal: createBulkMessagesPostalStorage(),
           bulkParticipants: withStorageLogging(createBulkParticipantStorageImpl(), bulkParticipantLoggingConfig),
           commTags: tags,
+          comm: createCommStorageImpl(tags),
+          commPostal: createCommPostalStorageImpl(),
+          commPostalOptin: createCommPostalOptinStorageImpl(),
         } as unknown as IStorage;
+        // The postal sender reaches its comm storages through the composed
+        // object; this fixture composes the handful of parts it exercises.
+        publishComposedStorage(storage);
         const counts = async () => {
           const result = await client.execute(sql`SELECT
             (SELECT count(*)::int FROM comm) AS comms,
@@ -151,13 +165,19 @@ describe.skipIf(!hasDevelopmentDb)("offline mailing database integration", () =>
           await getClient().execute(sql.raw(`SET LOCAL search_path = ${fixtureSchema}, public`));
           return fn();
         });
-        const tags = createCommTagsStorage();
+        const tags = createCommTagsStorageImpl();
         const storage = {
           bulkMessages: createBulkMessageStorage(),
           bulkMessagesPostal: createBulkMessagesPostalStorage(),
           bulkParticipants: withStorageLogging(createBulkParticipantStorageImpl(), bulkParticipantLoggingConfig),
           commTags: tags,
+          comm: createCommStorageImpl(tags),
+          commPostal: createCommPostalStorageImpl(),
+          commPostalOptin: createCommPostalOptinStorageImpl(),
         } as unknown as IStorage;
+        // The postal sender reaches its comm storages through the composed
+        // object; this fixture composes the handful of parts it exercises.
+        publishComposedStorage(storage);
         await inFixture(async () => {
           const client = getClient();
           for (const table of ["contacts", "contact_postal", "bulk_messages", "bulk_messages_postal", "bulk_participants", "comm", "comm_postal", "comm_tags", "options_comm_tags"]) {

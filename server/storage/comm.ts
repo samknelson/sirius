@@ -3,7 +3,8 @@ import { comm, commSms, commSmsOptin, commEmail, commEmailOptin, commPostal, com
 import { eq, desc, and, SQL, inArray, sql } from "drizzle-orm";
 import { phoneValidationService } from "../services/comm/validators/phone";
 
-import { createCommTagsStorage, type CommTagsStorage } from "./comm-tags";
+import { type CommTagsStorage } from "./comm-tags";
+import { composedStoragePart } from "./composed";
 import type { StorageLoggingConfig } from "./middleware/logging";
 import { type ValidationError, createAsyncStorageValidator } from "./utils/validation";
 
@@ -197,8 +198,13 @@ export interface CommEmailStorage {
   // deleteCommEmail(id: string): Promise<boolean>;
 }
 
-export function createCommStorage(
-  commTagsStorage: CommTagsStorage = createCommTagsStorage(),
+/**
+ * Assembly-only. The tags storage is required rather than defaulted: a
+ * default would either build a second unwrapped tags storage or reach for the
+ * composed one, and neither belongs in a raw constructor.
+ */
+export function createCommStorageImpl(
+  commTagsStorage: CommTagsStorage,
 ): CommStorage {
   return {
     async getComm(id: string): Promise<Comm | undefined> {
@@ -388,7 +394,7 @@ export function createCommStorage(
   };
 }
 
-export function createCommSmsStorage(): CommSmsStorage {
+export function createCommSmsStorageImpl(): CommSmsStorage {
   return {
     // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
     // async getCommSms(id: string): Promise<CommSms | undefined> {
@@ -493,7 +499,7 @@ export interface CommSmsOptinStorage {
   // deleteSmsOptin(id: string): Promise<boolean>;
 }
 
-export function createCommSmsOptinStorage(): CommSmsOptinStorage {
+export function createCommSmsOptinStorageImpl(): CommSmsOptinStorage {
   return {
     async getSmsOptinByPhoneNumber(phoneNumber: string): Promise<CommSmsOptin | undefined> {
       const client = getClient();
@@ -632,7 +638,7 @@ export function createCommSmsOptinStorage(): CommSmsOptinStorage {
   };
 }
 
-export function createCommEmailStorage(): CommEmailStorage {
+export function createCommEmailStorageImpl(): CommEmailStorage {
   return {
     // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
     // async getCommEmail(id: string): Promise<CommEmail | undefined> {
@@ -711,7 +717,7 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function createCommEmailOptinStorage(): CommEmailOptinStorage {
+export function createCommEmailOptinStorageImpl(): CommEmailOptinStorage {
   return {
     async getEmailOptinByEmail(email: string): Promise<CommEmailOptin | undefined> {
       const client = getClient();
@@ -833,7 +839,7 @@ export interface CommPostalStorage {
   // deleteCommPostal(id: string): Promise<boolean>;
 }
 
-export function createCommPostalStorage(): CommPostalStorage {
+export function createCommPostalStorageImpl(): CommPostalStorage {
   return {
     async getCommPostal(id: string): Promise<CommPostal | undefined> {
       const client = getClient();
@@ -919,7 +925,7 @@ export interface CommPostalOptinStorage {
   // deletePostalOptin(id: string): Promise<boolean>;
 }
 
-export function createCommPostalOptinStorage(): CommPostalOptinStorage {
+export function createCommPostalOptinStorageImpl(): CommPostalOptinStorage {
   return {
     async getPostalOptinByCanonicalAddress(canonicalAddress: string): Promise<CommPostalOptin | undefined> {
       const client = getClient();
@@ -1014,7 +1020,7 @@ export interface CommInappStorage {
   // deleteCommInapp(id: string): Promise<boolean>;
 }
 
-export function createCommInappStorage(): CommInappStorage {
+export function createCommInappStorageImpl(): CommInappStorage {
   return {
     async getCommInapp(id: string): Promise<CommInapp | undefined> {
       const client = getClient();
@@ -1080,4 +1086,49 @@ export function createCommInappStorage(): CommInappStorage {
     //   return result.length > 0;
     // },
   };
+}
+
+/**
+ * The composed `storage.comm`.
+ *
+ * Lazy: nothing resolves until a method runs, so a module-scope
+ * `const comms = createCommStorage();` is safe however early the module loads.
+ */
+export function createCommStorage(): CommStorage {
+  return composedStoragePart("comm");
+}
+
+/** The composed `storage.commSms`. */
+export function createCommSmsStorage(): CommSmsStorage {
+  return composedStoragePart("commSms");
+}
+
+/** The composed `storage.commSmsOptin`. */
+export function createCommSmsOptinStorage(): CommSmsOptinStorage {
+  return composedStoragePart("commSmsOptin");
+}
+
+/** The composed `storage.commEmail`. */
+export function createCommEmailStorage(): CommEmailStorage {
+  return composedStoragePart("commEmail");
+}
+
+/** The composed `storage.commEmailOptin`. */
+export function createCommEmailOptinStorage(): CommEmailOptinStorage {
+  return composedStoragePart("commEmailOptin");
+}
+
+/** The composed `storage.commPostal`. */
+export function createCommPostalStorage(): CommPostalStorage {
+  return composedStoragePart("commPostal");
+}
+
+/** The composed `storage.commPostalOptin`. */
+export function createCommPostalOptinStorage(): CommPostalOptinStorage {
+  return composedStoragePart("commPostalOptin");
+}
+
+/** The composed `storage.commInapp`. */
+export function createCommInappStorage(): CommInappStorage {
+  return composedStoragePart("commInapp");
 }

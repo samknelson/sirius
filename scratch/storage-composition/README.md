@@ -15,3 +15,15 @@ object the only way to reach a storage. The maintained write-up is
 The remaining bypasses are listed in
 `scripts/dev/storage-composition-baseline.json` and belong to the follow-on
 work that routes those callers through `storage.x`.
+
+## 2026-12-09 — baseline emptied
+
+`full-suite-2465.log` is the full Vitest run after the last callers moved onto
+the composed storage. 72 failing files against 67 in `full-suite-2.log` (the
+run on the same tree before this change); the five extra are
+`tests/bringup/half-migrated-report`, `tests/components/configuration-multiprocess`,
+`tests/migrations/local-rename-guard`,
+`components/sitespecific.bao/tests/sitespecific/bao-dp-report-routes` and
+`components/trust.providers.edi/tests/edi/coverage-spans-postgres` — all hook or
+test timeouts and one throughput assertion, all passing when run on their own.
+A typecheck was running alongside the suite, which is the likely cause.

@@ -42,7 +42,7 @@ import { registerEntityNoteContexts } from "../../../../server/modules/entity-no
 import { LobStatusHandler } from "../../../../server/services/comm/callback-handlers/lob";
 import { approveBaoAppealRequestSchema, denyBaoAppealRequestSchema } from "@shared/schema";
 import { canonicalAppealResolutionName } from "../../server/storage/sitespecific/bao/cases";
-import { createCommPostalStorage } from "../../../../server/storage/comm";
+import { createCommPostalStorageImpl } from "../../../../server/storage/comm";
 import { registerCommRoutes } from "../../../../server/modules/comm";
 import {
   buildOptionUpdateData,
@@ -1002,7 +1002,7 @@ describe("BAO transactional case invariants", () => {
       })).rejects.toThrow("MAILING_CONFIRMATION_REQUIRED");
       expect((await storage.baoCases.get(appeal.id))?.statusId).toBe(submitted.id);
 
-      const postalStorage = createCommPostalStorage();
+      const postalStorage = createCommPostalStorageImpl();
       const postal = await postalStorage.getCommPostalByComm(letterComm.id);
       if (!postal) throw new Error("Postal communication was not created");
       // Main verifies Lob callbacks against the vendor configuration's named

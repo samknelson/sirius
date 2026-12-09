@@ -17,15 +17,24 @@ vi.mock("../../server/storage/transaction-context", () => ({
   onAfterCommit: (fn: () => void) => state.afterCommit.push(fn),
 }));
 vi.mock("../../server/storage/maintenance", () => ({ allowInMaintenanceMode: (fn: () => unknown) => fn() }));
-vi.mock("../../server/middleware/request-context", () => ({ getRequestContext: () => undefined }));
+vi.mock("../../server/middleware/request-context", () => ({
+  getRequestContext: () => undefined,
+  // The composed sessions storage is audited, so its logging wrapper asks.
+  isFrameworkWrite: () => false,
+}));
 vi.mock("../../server/services/event-bus", () => ({
   eventBus: { emit: state.emit },
   EventType: { SESSION_SAVE_AFTER: "session.save.after", SESSION_DELETE_AFTER: "session.delete.after" },
   // The storage aggregate loads component event declarations; preserve their names.
   registerComponentEvent: (name: string) => name,
 }));
-vi.mock("../../server/logger", () => ({ logger: { error: vi.fn() } }));
-import { createSessionStorage } from "../../server/storage/system/sessions";
+// storageLogger too: the composed sessions storage defers its audit writes
+// through it, and an absent export surfaces as a rejected deferred task.
+vi.mock("../../server/logger", () => ({
+  logger: { error: vi.fn() },
+  storageLogger: { info: vi.fn(), error: vi.fn() },
+}));
+import { createSessionStorageImpl } from "../../server/storage/system/sessions";
 import { createUserStorage } from "../../server/storage/users";
 import { onSessionAuthorityEnded } from "../../server/auth/socket-authority";
 
@@ -67,13 +76,13 @@ describe("serialized account and session writes", () => {
         sess.masqueradeUserId = "target";
         state.rows[1].session_version = 1;
       }
-      await expect(createSessionStorage().upsertSession("late-save", sess, new Date())).rejects.toThrow("authority has ended");
+      await expect(createSessionStorageImpl().upsertSession("late-save", sess, new Date())).rejects.toThrow("authority has ended");
       expect(state.queries.some(query => /^(insert|update)/i.test(query.sql))).toBe(false);
       expect(state.afterCommit).toEqual([]);
     },
   );
   it("accepts legacy generation zero and locks accounts before the session row", async () => {
-    await createSessionStorage().upsertSession("legacy", session(), new Date());
+    await createSessionStorageImpl().upsertSession("legacy", session(), new Date());
     const account = state.queries.findIndex(query => query.sql.includes("FROM users"));
     const sessionLock = state.queries.findIndex(query => query.sql.includes("FROM sessions"));
     expect(account).toBeLessThan(sessionLock);
@@ -81,12 +90,12 @@ describe("serialized account and session writes", () => {
   });
   it("allows a fresh generation while refusing old late saves after reactivation", async () => {
     state.rows[0].session_version = 2;
-    await expect(createSessionStorage().upsertSession("old", session(1), new Date())).rejects.toThrow();
-    await expect(createSessionStorage().upsertSession("fresh", session(2), new Date())).resolves.toMatchObject({ created: false });
+    await expect(createSessionStorageImpl().upsertSession("old", session(1), new Date())).rejects.toThrow();
+    await expect(createSessionStorageImpl().upsertSession("fresh", session(2), new Date())).resolves.toMatchObject({ created: false });
   });
   it("resolves legacy provider subjects before acquiring account locks", async () => {
     const legacy = { passport: { user: { providerType: "saml", claims: { sub: "external-subject" } } } };
-    await createSessionStorage().upsertSession("legacy", legacy, new Date());
+    await createSessionStorageImpl().upsertSession("legacy", legacy, new Date());
     expect(state.queries[0].params).toEqual(["saml", "external-subject"]);
     expect(state.queries[1].params).toEqual(["owner", "owner"]);
   });

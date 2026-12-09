@@ -1,17 +1,14 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { insertWorkerDispatchStatusSchema, workerDispatchStatusEnum } from "@shared/schema";
-import { createWorkerDispatchStatusStorage, workerDispatchStatusLoggingConfig, WorkerOnPrimaryDispatchError } from "../../storage/dispatch/worker-status";
-import { withStorageLogging } from "../../storage/middleware/logging";
+import { createWorkerDispatchStatusStorage, WorkerOnPrimaryDispatchError } from "../../storage/dispatch/worker-status";
 import { requireComponent } from "../components";
 import { z } from "zod";
 
 type RequireAccess = (policy: string, getEntityId?: (req: Request) => string | Promise<string | undefined> | undefined) => (req: Request, res: Response, next: () => void) => void;
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
 
-const storage = withStorageLogging(
-  createWorkerDispatchStatusStorage(),
-  workerDispatchStatusLoggingConfig
-);
+// The composed instance, already carrying its logging wrapper.
+const storage = createWorkerDispatchStatusStorage();
 
 export function registerWorkerDispatchStatusRoutes(
   app: Express,

@@ -43,7 +43,7 @@ vi.mock("../../server/storage/session-account-authority", async (importOriginal)
   ...(await importOriginal<typeof import("../../server/storage/session-account-authority")>()),
   lockSessionAccounts: async () => {},
 }));
-import { createSessionStorage } from "../../server/storage/system/sessions";
+import { createSessionStorageImpl } from "../../server/storage/system/sessions";
 
 const dialect = new PgDialect();
 const session = () => ({ passport: { user: { dbUser: { id: "fictional-presenter" } } } });
@@ -88,7 +88,7 @@ beforeEach(() => {
 
 describe("actual session storage methods, SQL/CAS and preservation contracts", () => {
   it("initializes OFF only on a newly authenticated SID, not anonymous/legacy saves", async () => {
-    const storage = createSessionStorage();
+    const storage = createSessionStorageImpl();
     await storage.upsertSession("new", session(), expire);
     expect(fake.rows.get("new").sess.maskMode).toEqual({ version: 1, mode: "off", revision: 1 });
     await storage.upsertSession("anonymous", { maskMode: { version: 1, mode: "off", revision: 10 } }, expire);
@@ -98,7 +98,7 @@ describe("actual session storage methods, SQL/CAS and preservation contracts", (
     expect(readMaskState(fake.rows.get("legacy").sess.maskMode).mode).toBe("unknown");
   });
   it("serializes competing compare-and-set transitions and preserves ON across stale passport/rolling saves", async () => {
-    const storage = createSessionStorage();
+    const storage = createSessionStorageImpl();
     await storage.upsertSession("sid", session(), expire);
     const stale = structuredClone(fake.rows.get("sid").sess);
     const results = await Promise.all([
@@ -115,7 +115,7 @@ describe("actual session storage methods, SQL/CAS and preservation contracts", (
     expect(JSON.stringify(fake.audit)).not.toContain("fictional-canary");
   });
   it("keeps mode and advances generation through masquerade start/stop and attributes its audit honestly", async () => {
-    const storage = createSessionStorage();
+    const storage = createSessionStorageImpl();
     await storage.upsertSession("sid", session(), expire);
     await storage.transitionMaskMode("sid", 1, "on");
     await storage.upsertSession("sid", { ...session(), masqueradeUserId: "fictional-target" }, expire);
@@ -128,7 +128,7 @@ describe("actual session storage methods, SQL/CAS and preservation contracts", (
     expect(fake.rows.get("sid").sess.maskMode).toEqual({ version: 1, mode: "on", revision: 5 });
   });
   it("will not resurrect a missing or expired session or emit an audit for a refusal", async () => {
-    const storage = createSessionStorage();
+    const storage = createSessionStorageImpl();
     expect(await storage.transitionMaskMode("missing", 0, "off")).toBeNull();
     fake.rows.set("expired", { sess: session(), expire, expired: true });
     expect(await storage.transitionMaskMode("expired", 0, "off")).toBeNull();

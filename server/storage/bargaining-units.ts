@@ -1,4 +1,5 @@
 import { createNoopValidator } from './utils/validation';
+import { composedStoragePart } from "./composed";
 import { getClient } from './transaction-context';
 import { bargainingUnits, type BargainingUnit, type InsertBargainingUnit } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -50,7 +51,7 @@ export interface BargainingUnitStorage {
   removeAccountRate(id: string, accountId: string): Promise<BargainingUnit | undefined>;
 }
 
-export function createBargainingUnitStorage(): BargainingUnitStorage {
+export function createBargainingUnitStorageImpl(): BargainingUnitStorage {
   const storage: BargainingUnitStorage = {
     async getAllBargainingUnits(): Promise<BargainingUnit[]> {
       const client = getClient();
@@ -310,3 +311,13 @@ export const bargainingUnitLoggingConfig: StorageLoggingConfig<BargainingUnitSto
     },
   }
 };
+
+/**
+ * The composed `storage.bargainingUnits`.
+ *
+ * Lazy: nothing resolves until a method runs, so a module-scope
+ * `const x = createBargainingUnitStorage();` is safe however early the module loads.
+ */
+export function createBargainingUnitStorage(): BargainingUnitStorage {
+  return composedStoragePart("bargainingUnits");
+}

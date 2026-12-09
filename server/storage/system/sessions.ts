@@ -1,4 +1,5 @@
 import { createNoopValidator } from '../utils/validation';
+import { composedStoragePart } from "../composed";
 import { storageLogger } from "../../logger";
 import { getClient, runInTransaction, onAfterCommit, runOutsideTransaction } from '../transaction-context';
 import { allowInMaintenanceMode } from '../maintenance';
@@ -78,7 +79,7 @@ export interface SessionStorage {
   deleteExpiredSession(sid: string): Promise<{ deleted: boolean; userId?: string }>;
 }
 
-export function createSessionStorage(): SessionStorage {
+export function createSessionStorageImpl(): SessionStorage {
   const storage: SessionStorage = {
 
     async transitionMaskMode(sid, expectedRevision, mode) {
@@ -458,3 +459,13 @@ export const sessionLoggingConfig: StorageLoggingConfig<SessionStorage> = {
     },
   },
 };
+
+/**
+ * The composed `storage.sessions`.
+ *
+ * Lazy: nothing resolves until a method runs, so a module-scope
+ * `const x = createSessionStorage();` is safe however early the module loads.
+ */
+export function createSessionStorage(): SessionStorage {
+  return composedStoragePart("sessions");
+}

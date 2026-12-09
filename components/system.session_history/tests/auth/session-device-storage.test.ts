@@ -16,13 +16,17 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
 vi.mock("../../../../server/storage/maintenance", () => ({
   allowInMaintenanceMode: (fn: () => unknown) => fn(),
 }));
-vi.mock("../../../../server/middleware/request-context", () => ({ getRequestContext: () => state.context }));
+vi.mock("../../../../server/middleware/request-context", () => ({
+  getRequestContext: () => state.context,
+  // The composed sessions storage is audited, so its logging wrapper asks.
+  isFrameworkWrite: () => false,
+}));
 vi.mock("../../../../server/services/event-bus", () => ({
   EventType: { SESSION_SAVE_AFTER: "session.save.after", SESSION_TOUCH_AFTER: "session.touch.after" },
   eventBus: { emit: state.emit },
 }));
 vi.mock("../../../../server/logger", () => ({ logger: { error: vi.fn() } }));
-import { createSessionStorage } from "../../../../server/storage/system/sessions";
+import { createSessionStorageImpl } from "../../../../server/storage/system/sessions";
 import { createSessionHistoryStorage } from "../../server/storage/system/session-history";
 import { insertSessionHistorySchema, type InsertSessionHistory } from "../../shared/schema/system/session-history-schema";
 import { onSessionAuthorityEnded } from "../../../../server/auth/socket-authority";
@@ -62,7 +66,7 @@ describe("live-session device observations", () => {
     const invalidated = vi.fn();
     const unsubscribe = onSessionAuthorityEnded("renewal", invalidated);
     try {
-      await createSessionStorage().upsertSession("renewal", { ...saved, _socketAuthorityVersion: "stale-caller" }, new Date());
+      await createSessionStorageImpl().upsertSession("renewal", { ...saved, _socketAuthorityVersion: "stale-caller" }, new Date());
       const stored = JSON.parse(queries.find(query => query.sql.startsWith("update"))!.params[0] as string);
       expect(stored._socketAuthorityVersion).toBe(generation ?? null);
       expect(invalidated).not.toHaveBeenCalled();
@@ -85,7 +89,7 @@ describe("live-session device observations", () => {
       const invalidated = vi.fn();
       const unsubscribe = onSessionAuthorityEnded("changing", invalidated);
       try {
-        await createSessionStorage().upsertSession("changing", next, new Date());
+        await createSessionStorageImpl().upsertSession("changing", next, new Date());
         const stored = JSON.parse(queries.find(query => query.sql.startsWith("update"))!.params[0] as string);
         expect(typeof stored._socketAuthorityVersion).toBe("string");
         expect(stored._socketAuthorityVersion).not.toBe("old-generation");
@@ -106,7 +110,7 @@ describe("live-session device observations", () => {
     const invalidated = vi.fn();
     const unsubscribe = onSessionAuthorityEnded("deleted", invalidated);
     try {
-      expect(await createSessionStorage()[method]("deleted")).toEqual({ deleted: true, userId: "owner" });
+      expect(await createSessionStorageImpl()[method]("deleted")).toEqual({ deleted: true, userId: "owner" });
       expect(invalidated).not.toHaveBeenCalled();
       state.afterCommit.forEach(fn => fn());
       expect(invalidated).toHaveBeenCalledOnce();
@@ -117,7 +121,7 @@ describe("live-session device observations", () => {
 
   it("reports a device-only touch while keeping the idle expiry unchanged", async () => {
     const queries = database("Browser/1");
-    await createSessionStorage().touchSession("synthetic", new Date(), { ipOnly: true });
+    await createSessionStorageImpl().touchSession("synthetic", new Date(), { ipOnly: true });
     expect(state.emit).toHaveBeenCalledWith("session.touch.after", expect.objectContaining({
       previousUserAgent: "Browser/1", userAgent: "Browser/2", previousIp: "192.0.2.1", ip: "192.0.2.1",
     }));
@@ -130,14 +134,14 @@ describe("live-session device observations", () => {
   it.each([null, undefined, "", "Browser/1"])("unchanged or absent device does not write or renew: %s", async userAgent => {
     const queries = database("Browser/1");
     state.context.userAgent = userAgent;
-    await createSessionStorage().touchSession("synthetic", new Date(), { ipOnly: true });
+    await createSessionStorageImpl().touchSession("synthetic", new Date(), { ipOnly: true });
     expect(queries).toHaveLength(1);
     expect(state.emit).not.toHaveBeenCalled();
   });
 
   it("ignores a caller's stale reserved value and carries authoritative previous details", async () => {
     const queries = database("Browser/1");
-    await createSessionStorage().upsertSession("synthetic", {
+    await createSessionStorageImpl().upsertSession("synthetic", {
       _sessionClientUserAgent: "Stale/1", cookie: {}, applicationData: { kept: true },
     }, new Date());
     const update = queries.find(query => query.sql.startsWith("update"))!;
@@ -152,7 +156,7 @@ describe("live-session device observations", () => {
   it("a background save preserves the device already observed on the live row", async () => {
     const queries = database("Browser/1");
     state.context = {};
-    await createSessionStorage().upsertSession("synthetic", { cookie: {} }, new Date());
+    await createSessionStorageImpl().upsertSession("synthetic", { cookie: {} }, new Date());
     const update = queries.find(query => query.sql.startsWith("update"))!;
     expect(JSON.parse(update.params[0] as string)._sessionClientUserAgent).toBe("Browser/1");
     expect(state.emit).toHaveBeenCalledWith("session.save.after", expect.objectContaining({

@@ -1,4 +1,5 @@
 import { WMB_SAVED } from "../../events";
+import { composedStoragePart } from "../../../../../server/storage/composed";
 import { getClient, runInTransaction } from '../../../../../server/storage/transaction-context';
 import {
   trustWmb,
@@ -111,7 +112,7 @@ export interface TrustWmbStorage {
   workerBenefitExists(workerId: string, benefitId: string, month: number, year: number): Promise<boolean>;
 }
 
-export function createTrustWmbStorage(): TrustWmbStorage {
+export function createTrustWmbStorageImpl(): TrustWmbStorage {
   async function persistRoleHistoryInvalidations(workerIds: string[]): Promise<void> {
     await enqueueWorkerBenefitRoleHistoryInvalidations(workerIds);
   }
@@ -562,3 +563,14 @@ export const trustWmbLoggingConfig: StorageLoggingConfig<TrustWmbStorage> = {
     },
   },
 };
+
+/**
+ * The composed `storage.trust.wmb`.
+ *
+ * Lazy: nothing resolves until a method runs, so a module-scope
+ * `const wmb = createTrustWmbStorage();` is safe however early the module
+ * loads.
+ */
+export function createTrustWmbStorage(): TrustWmbStorage {
+  return composedStoragePart<TrustWmbStorage>("trust.wmb");
+}

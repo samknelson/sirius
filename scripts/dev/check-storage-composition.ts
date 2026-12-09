@@ -47,7 +47,8 @@ import ts from "typescript";
 const BASELINE_FILE = "scripts/dev/storage-composition-baseline.json";
 const CONFIG_NAME_RE = /(LoggingConfig|ReadCacheConfig)$/;
 const FACTORY_NAME_RE = /^create[A-Z]\w*Storage\w*$/;
-const ACCESSOR_CALL = "composedStoragePart(";
+/** `composedStoragePart("key")`, with or without an explicit type argument. */
+const ACCESSOR_CALL = /composedStoragePart\s*[<(]/;
 
 const SCANNED_PREFIXES = ["server/", "components/", "scripts/", "tests/", "shared/"];
 
@@ -58,9 +59,25 @@ export interface Bypass {
   line: number;
 }
 
+/**
+ * Composite storage modules that assemble their own namespace.
+ *
+ * `storage.contacts.*` and `storage.ledger.*` have no top-level key of their
+ * own: the composite module builds each sub-storage, applies the logging
+ * config its namespace declares, and hands the finished object to
+ * `server/storage/database.ts`. That makes the composite the assembly for its
+ * parts, exactly as `database.ts` is for everything else. Calls to those
+ * sub-factories from anywhere ELSE are still bypasses.
+ */
+const NAMESPACE_ASSEMBLIES = new Set([
+  "server/storage/contacts.ts",
+  "server/storage/ledger.ts",
+]);
+
 function isAssembly(file: string): boolean {
   return (
     file === "server/storage/database.ts" ||
+    NAMESPACE_ASSEMBLIES.has(file) ||
     /^components\/[^/]+\/server\/storage\.ts$/.test(file)
   );
 }
@@ -114,7 +131,7 @@ export function rawFactoriesIn(source: ts.SourceFile): string[] {
     if (!ts.isFunctionDeclaration(stmt) || !stmt.name || !isExported(stmt)) continue;
     if (!FACTORY_NAME_RE.test(stmt.name.text)) continue;
     const body = stmt.body ? stmt.body.getText(source) : "";
-    if (body.includes(ACCESSOR_CALL)) continue;
+    if (ACCESSOR_CALL.test(body)) continue;
     raw.push(stmt.name.text);
   }
   return raw;

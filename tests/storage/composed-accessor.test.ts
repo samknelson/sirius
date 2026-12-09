@@ -85,6 +85,29 @@ function storageSourceFiles(): string[] {
   return files.sort();
 }
 
+
+/**
+ * A factory and the config that belongs to it share a name:
+ * `createWorkerHoursStorage(Impl)` ↔ `workerHoursLoggingConfig`. A module can
+ * hold several storages and declare a config for only some of them — the comm
+ * module audits the comm itself, not the per-medium rows hanging off it — so
+ * the pairing is by name, never "this module declares a config somewhere".
+ */
+function factoryBase(name: string): string {
+  return name.replace(/^create/, "").replace(/Impl$/, "").replace(/Storage$/, "").toLowerCase();
+}
+
+function configBase(name: string): string {
+  return name.replace(/LoggingConfig$/, "").toLowerCase();
+}
+
+/** The logging-config bases a module declares. */
+function declaredConfigBases(text: string): Set<string> {
+  return new Set(
+    [...text.matchAll(/export const (\w*LoggingConfig)\b/g)].map((m) => configBase(m[1])),
+  );
+}
+
 interface Accessor {
   file: string;
   exportName: string;
@@ -97,18 +120,18 @@ function discoverAccessors(): Accessor[] {
   const found: Accessor[] = [];
   for (const file of storageSourceFiles()) {
     const text = fs.readFileSync(file, "utf8");
-    if (!text.includes("composedStoragePart(")) continue;
-    const declaresLogging = /export const \w*LoggingConfig\b/.test(text);
+    if (!/composedStoragePart\s*[<(]/.test(text)) continue;
+    const configBases = declaredConfigBases(text);
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     for (const stmt of source.statements) {
       if (!ts.isFunctionDeclaration(stmt) || !stmt.name || !stmt.body) continue;
-      const key = /composedStoragePart\(\s*"([^"]+)"/.exec(stmt.body.getText(source))?.[1];
+      const key = /composedStoragePart\s*(?:<[^>]*>)?\(\s*"([^"]+)"/.exec(stmt.body.getText(source))?.[1];
       if (!key) continue;
       found.push({
         file: path.relative(REPO_ROOT, file),
         exportName: stmt.name.text,
         key,
-        declaresLogging,
+        declaresLogging: configBases.has(factoryBase(stmt.name.text)),
       });
     }
   }
@@ -133,7 +156,11 @@ describe("composed storage accessors", () => {
       >;
       const factory = mod[accessor.exportName] as () => Record<PropertyKey, unknown>;
       const part = factory();
-      const composed = (storage as unknown as Record<string, object | undefined>)[accessor.key];
+      // A part under a namespace is named by its dotted path, e.g. "trust.wmb".
+      const composed = accessor.key.split(".").reduce<Record<string, any> | undefined>(
+        (value, segment) => (value ? value[segment] : undefined),
+        storage as unknown as Record<string, any>,
+      ) as object | undefined;
       if (!composed) {
         unreachable.push(`${accessor.file} → storage.${accessor.key}`);
         continue;
@@ -168,8 +195,10 @@ describe("composed storage accessors", () => {
     const loggingFactories = new Map<string, string>();
     for (const file of storageSourceFiles()) {
       const text = fs.readFileSync(file, "utf8");
-      if (!/export const \w*LoggingConfig\b/.test(text)) continue;
+      const configBases = declaredConfigBases(text);
+      if (configBases.size === 0) continue;
       for (const match of text.matchAll(/export function (create\w*Storage\w*)\s*\(/g)) {
+        if (!configBases.has(factoryBase(match[1]))) continue;
         loggingFactories.set(match[1], path.relative(REPO_ROOT, file));
       }
     }
@@ -222,6 +251,39 @@ describe("composed storage accessors", () => {
       bare,
       "A storage module declares a logging config that its assembly never applies — the writes " +
         "look audited in the module and are not. Wrap the instance with withStorageLogging().",
+    ).toEqual([]);
+  });
+
+  it("applies every declared logging config somewhere", () => {
+    // The pairing above is by name, so a config whose factory is named
+    // differently would otherwise go unchecked. Every declared config must at
+    // least be handed to withStorageLogging, or passed to a composite that
+    // applies it, in an assembly or a composite storage module.
+    const declared = new Map<string, string>();
+    for (const file of storageSourceFiles()) {
+      const text = fs.readFileSync(file, "utf8");
+      for (const match of text.matchAll(/export const (\w*LoggingConfig)\b/g)) {
+        declared.set(match[1], path.relative(REPO_ROOT, file));
+      }
+    }
+    expect(declared.size).toBeGreaterThan(0);
+
+    const appliers = [path.join(REPO_ROOT, "server/storage/database.ts")];
+    const componentsDir = path.join(REPO_ROOT, "components");
+    for (const entry of fs.readdirSync(componentsDir, { withFileTypes: true })) {
+      const file = path.join(componentsDir, entry.name, "server/storage.ts");
+      if (entry.isDirectory() && fs.existsSync(file)) appliers.push(file);
+    }
+    const applied = appliers.map((file) => fs.readFileSync(file, "utf8")).join("\n");
+
+    const dormant = [...declared]
+      .filter(([name]) => !new RegExp(`\\b${name}\\b`).test(applied))
+      .map(([name, file]) => `${name} — declared in ${file}`);
+
+    expect(
+      dormant,
+      "A declared logging config is never applied by an assembly, so the module reads as " +
+        "audited while its writes are not. Apply it where the storage is composed.",
     ).toEqual([]);
   });
 

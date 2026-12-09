@@ -1,4 +1,5 @@
 import { createNoopValidator } from "../utils/validation";
+import { composedStoragePart } from "../composed";
 import {
   getClient,
   onAfterCommit,
@@ -178,7 +179,7 @@ export const workerDispatchStatusLoggingConfig: StorageLoggingConfig<WorkerDispa
     },
   };
 
-export function createWorkerDispatchStatusStorage(): WorkerDispatchStatusStorage {
+export function createWorkerDispatchStatusStorageImpl(): WorkerDispatchStatusStorage {
   return {
     // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
     // async getAll(): Promise<WorkerDispatchStatus[]> {
@@ -335,4 +336,15 @@ export function createWorkerDispatchStatusStorage(): WorkerDispatchStatusStorage
       });
     },
   };
+}
+
+/**
+ * The composed `storage.workerDispatchStatus`.
+ *
+ * Lazy: nothing resolves until a method runs, so a module-scope
+ * `const s = createWorkerDispatchStatusStorage();` is safe however early the
+ * module loads.
+ */
+export function createWorkerDispatchStatusStorage(): WorkerDispatchStatusStorage {
+  return composedStoragePart("workerDispatchStatus");
 }

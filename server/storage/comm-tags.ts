@@ -1,4 +1,5 @@
 import { getClient } from './transaction-context';
+import { composedStoragePart } from "./composed";
 import { commTags, optionsCommTags, type CommTagLink, type OptionsCommTag } from '@shared/schema';
 import { eq, and, inArray } from 'drizzle-orm';
 import { runInTransaction } from './transaction-context';
@@ -51,7 +52,7 @@ export interface CommTagsStorageDeps {
   resolveCommLabel?: (commId: string) => Promise<string | undefined>;
 }
 
-export function createCommTagsStorage(deps: CommTagsStorageDeps = {}): CommTagsStorage {
+export function createCommTagsStorageImpl(deps: CommTagsStorageDeps = {}): CommTagsStorage {
   return {
     async listForComm(commId: string): Promise<OptionsCommTag[]> {
       const client = getClient();
@@ -223,4 +224,15 @@ export function createCommTagsStorage(deps: CommTagsStorageDeps = {}): CommTagsS
       return raced;
     },
   };
+}
+
+/**
+ * The composed `storage.commTags`.
+ *
+ * Lazy: nothing resolves until a method runs, so a module-scope
+ * `const tags = createCommTagsStorage();` is safe however early the module
+ * loads.
+ */
+export function createCommTagsStorage(): CommTagsStorage {
+  return composedStoragePart("commTags");
 }

@@ -29,7 +29,7 @@ vi.mock("../../../../server/storage/database", () => ({
 vi.mock("../../server/storage/trust/worker-benefit-role-history-invalidation", () => ({
   enqueueWorkerBenefitRoleHistoryInvalidations: vi.fn(),
 }));
-import { createTrustWmbStorage } from "../../server/storage/trust/wmb";
+import { createTrustWmbStorageImpl } from "../../server/storage/trust/wmb";
 import { invalidateTableExists } from "../../../../server/storage/utils";
 
 // Executes the real storage SQL against an isolated temporary PostgreSQL
@@ -38,7 +38,7 @@ describe.skipIf(process.env.WORKER_DEPENDENT_HISTORY_PG !== "1" || !relationship
   let root: string;
   let pool: pg.Pool;
   let started = false;
-  const storage = createTrustWmbStorage();
+  const storage = createTrustWmbStorageImpl();
   beforeAll(async () => {
     root = mkdtempSync(path.join(tmpdir(), "dependent-history-pg-"));
     execFileSync("initdb", ["-D", `${root}/data`, "-A", "trust", "-U", "postgres"], { stdio: "ignore" });

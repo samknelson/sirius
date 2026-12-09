@@ -63,22 +63,35 @@ const parts = new Map<string, unknown>();
  * module-scope `const jobs = createDispatchJobStorage();` is safe no matter
  * how early the module is imported: nothing is resolved until a method on it
  * actually runs.
+ *
+ * A part that lives under a namespace rather than at the top level is named
+ * by its dotted path, with the type given explicitly:
+ * `composedStoragePart<TrustWmbStorage>("trust.wmb")`.
  */
-export function composedStoragePart<K extends keyof IStorage>(key: K): IStorage[K] {
-  const cached = parts.get(key as string);
-  if (cached) return cached as IStorage[K];
+export function composedStoragePart<K extends keyof IStorage>(key: K): IStorage[K];
+// Dotted only, so a typoed top-level key still fails against `keyof IStorage`
+// instead of quietly matching this overload.
+export function composedStoragePart<T>(path: `${string}.${string}`): T;
+export function composedStoragePart(key: string): unknown {
+  const cached = parts.get(key);
+  if (cached) return cached;
 
   const resolve = (): Record<PropertyKey, unknown> => {
-    const part = getComposedStorage()[key] as Record<PropertyKey, unknown> | undefined;
-    if (part == null) {
-      throw new Error(
-        `storage.${String(key)} is not part of the composed storage. A storage ` +
-          `module is reachable only once an assembly composes it: core modules in ` +
-          `server/storage/database.ts, component modules in ` +
-          `components/<id>/server/storage.ts.`,
-      );
+    let value: unknown = getComposedStorage();
+    const walked: string[] = [];
+    for (const segment of key.split(".")) {
+      walked.push(segment);
+      value = (value as Record<string, unknown> | undefined)?.[segment];
+      if (value == null) {
+        throw new Error(
+          `storage.${walked.join(".")} is not part of the composed storage. A storage ` +
+            `module is reachable only once an assembly composes it: core modules in ` +
+            `server/storage/database.ts, component modules in ` +
+            `components/<id>/server/storage.ts.`,
+        );
+      }
     }
-    return part;
+    return value as Record<PropertyKey, unknown>;
   };
 
   const handle = new Proxy(Object.create(null) as Record<PropertyKey, unknown>, {
@@ -101,8 +114,8 @@ export function composedStoragePart<K extends keyof IStorage>(key: K): IStorage[
       const descriptor = Reflect.getOwnPropertyDescriptor(resolve(), prop);
       return descriptor ? { ...descriptor, configurable: true } : undefined;
     },
-  }) as IStorage[K];
+  });
 
-  parts.set(key as string, handle);
+  parts.set(key, handle);
   return handle;
 }

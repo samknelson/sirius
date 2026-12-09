@@ -2394,7 +2394,7 @@ function buildInvoiceNumber(entityKey: string, accountName: string, year: number
   return `${entityKey}-${acct}-${period}`;
 }
 
-function createLedgerInvoiceStorage(): LedgerInvoiceStorage {
+function createLedgerInvoiceStorage(entryStorage: LedgerEntryStorage): LedgerInvoiceStorage {
   return {
     async listForEa(eaId: string): Promise<InvoiceSummary[]> {
       const client = getClient();
@@ -2526,7 +2526,6 @@ function createLedgerInvoiceStorage(): LedgerInvoiceStorage {
         return undefined;
       }
 
-      const entryStorage = createLedgerEntryStorage();
       const allDetailedEntries = await entryStorage.getTransactions({ eaId });
       
       const entryIds = new Set(bucket.entries.map(e => e.id));
@@ -2848,7 +2847,7 @@ export function createLedgerStorage(
     ? withStorageLogging(createLedgerEntryStorage(), entryLoggingConfig)
     : createLedgerEntryStorage();
 
-  const invoiceStorage = createLedgerInvoiceStorage();
+  const invoiceStorage = createLedgerInvoiceStorage(entryStorage);
 
   const paymentBatchStorage = paymentBatchLoggingConfig
     ? withStorageLogging(createLedgerPaymentBatchStorage(), paymentBatchLoggingConfig)

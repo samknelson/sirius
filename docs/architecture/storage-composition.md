@@ -23,6 +23,14 @@ property on the shared `storage` object:
 | --- | --- |
 | core | `server/storage/database.ts` |
 | a component | `components/<component-id>/server/storage.ts` |
+| a namespace | `server/storage/contacts.ts`, `server/storage/ledger.ts` |
+
+A **namespace assembly** is the third case. `storage.contacts.*` and
+`storage.ledger.*` have no top-level key of their own: the composite module
+builds each sub-storage, applies the config its namespace declares, and hands
+the finished object to `database.ts`, which composes it like any other part.
+That makes the composite the assembly for its own parts. Calling one of those
+sub-factories from anywhere else is still a bypass, and the lint rule says so.
 
 There is exactly one wrapped instance per module. That matters for more than
 tidiness: the read cache holds per-request state, so a second instance is its
@@ -37,6 +45,15 @@ export function createWorkerBanStorageImpl(): WorkerBanStorage { … }
 /** The composed `storage.workerBans`. */
 export function createWorkerBanStorage(): WorkerBanStorage {
   return composedStoragePart("workerBans");
+}
+```
+
+A part that lives under a namespace is named by its dotted path, with the type
+given explicitly:
+
+```ts
+export function createTrustWmbStorage(): TrustWmbStorage {
+  return composedStoragePart<TrustWmbStorage>("trust.wmb");
 }
 ```
 
@@ -70,10 +87,15 @@ lint rule cannot see:
 
 - Every published accessor resolves to the part it names on the composed
   object, and that part carries the logging wrapper its module declares.
-- Every factory in a module that declares a logging config is assembled with
+- Every factory whose module declares the matching config is assembled with
   that config applied — wrapped at the assembly, or handed the config to apply
   itself. A declared-but-never-applied config is the failure this catches: the
-  module reads as audited and the writes are not.
+  module reads as audited and the writes are not. The pairing is by name
+  (`createWorkerHoursStorage` ↔ `workerHoursLoggingConfig`), because one module
+  can hold several storages and audit only some of them: `server/storage/comm.ts`
+  audits the comm itself, not the per-medium rows hanging off it.
+- Every declared logging config is applied by some assembly, which catches a
+  config whose factory is named differently from the config.
 
 ## Unwrapped by design
 
@@ -93,9 +115,10 @@ These are not oversights and will never appear in the baseline:
 ## The baseline
 
 `scripts/dev/storage-composition-baseline.json` lists the call sites that still
-build a config-declaring storage directly. It only shrinks: the rule fails on a
-new entry, and also on an entry that no longer bypasses anything, so the fix and
-the baseline edit land together.
+build a config-declaring storage directly. **It is empty as of 2026-12-09**:
+every caller now reaches a storage through the composed object. It only
+shrinks: the rule fails on a new entry, and also on an entry that no longer
+bypasses anything, so the fix and the baseline edit land together.
 
 Clearing one is mechanical:
 
@@ -110,6 +133,17 @@ storage **changes behavior**:
 - **Audit volume.** A write that was invisible starts producing admin-log rows.
   That is usually the point, but say so in the change. The known example is
   BAO case notes, which create notes through an unwrapped notes storage.
+
+  **Decision, 2026-12-09 (owner):** automatic message sends ARE logged. The
+  comm senders (`server/services/comm/senders/*`, the callback handlers and
+  `server/modules/comm.ts`) used to build their own unwrapped comm storage, so
+  an automatic send left no admin-log entry. They now use the composed
+  `storage.comm`, which carries `commLoggingConfig`: creating a comm, updating
+  one (including a delivery-status change from a vendor callback) and deleting
+  one each write a log line. Bulk sends therefore write one line per recipient.
+  The per-medium rows (`storage.commSms`, `commEmail`, `commPostal`,
+  `commInapp`) and the opt-in stores stay unlogged — they are detail rows under
+  a comm that already has its own entry.
 - **Read caching.** A read that always hit the database starts sharing a
   request-scoped answer with its siblings. For a caller that writes and then
   re-reads inside one request, check that the write path invalidates.

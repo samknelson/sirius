@@ -14,6 +14,8 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool as pgPool } from "../../../../server/storage/db";
+// Composes the shared storage object the accessors below resolve to.
+import "../../../../server/storage";
 import { createTrustWmbStorage } from "../../../trust.benefits/server/storage/trust/wmb";
 import { recomputeStaleDenorm } from "../../../../server/plugins/system/denorm/recompute";
 import "../../../trust.benefits/server/plugins/system/denorm/plugins/workerBenefitRoleHistory";

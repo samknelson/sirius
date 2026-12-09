@@ -19,8 +19,8 @@ import {
 } from "@shared/schema";
 import { eq, desc, and, inArray, ne, arrayContains } from "drizzle-orm";
 import { eventBus, EventType } from "../../services/event-bus";
-import { defineLoggingConfig, withStorageLogging } from "../middleware/logging";
-import { createWorkerDispatchStatusStorage, workerDispatchStatusLoggingConfig } from "./worker-status";
+import { defineLoggingConfig } from "../middleware/logging";
+import { createWorkerDispatchStatusStorage } from "./worker-status";
 import { composedStoragePart } from "../composed";
 
 /**
@@ -176,13 +176,11 @@ async function workerHasAcceptedPrimary(workerId: string, excludeDispatchId?: st
  * "available". Called from the same transaction context that accepted the
  * dispatch, so the status flip commits (or rolls back) atomically with the
  * acceptance. Convergent no-op when the status is already `not_available`.
- * Uses the logging-wrapped status storage so the change is audit-logged.
+ * Uses the composed status storage, which carries its logging wrapper, so
+ * the change is audit-logged.
  */
 async function setWorkerNotAvailableForAcceptedPrimary(workerId: string): Promise<void> {
-  const statusStorage = withStorageLogging(
-    createWorkerDispatchStatusStorage(),
-    workerDispatchStatusLoggingConfig,
-  );
+  const statusStorage = createWorkerDispatchStatusStorage();
   const current = await statusStorage.getByWorker(workerId);
   if (current?.status === "not_available") return;
   await statusStorage.upsertByWorker(workerId, { status: "not_available" });

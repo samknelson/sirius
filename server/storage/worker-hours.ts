@@ -1,4 +1,5 @@
 import { createNoopValidator } from './utils/validation';
+import { composedStoragePart } from "./composed";
 import { getClient } from './transaction-context';
 import { workerHours, employers, optionsEmploymentStatus, type WorkerHours } from "@shared/schema";
 import { eq, sql, and, desc, inArray } from "drizzle-orm";
@@ -92,7 +93,7 @@ export interface WorkerHoursStorage {
   ): Promise<Array<{ year: number; month: number; employerId: string }>>;
 }
 
-export function createWorkerHoursStorage(
+export function createWorkerHoursStorageImpl(
   onWorkerDataChanged?: (workerId: string) => Promise<void>
 ): WorkerHoursStorage {
   async function notifyWorkerDataChanged(workerId: string): Promise<void> {
@@ -1036,3 +1037,13 @@ export const workerHoursLoggingConfig: StorageLoggingConfig<WorkerHoursStorage> 
     }
   }
 };
+
+/**
+ * The composed `storage.workerHours`.
+ *
+ * Lazy: nothing resolves until a method runs, so a module-scope
+ * `const x = createWorkerHoursStorage();` is safe however early the module loads.
+ */
+export function createWorkerHoursStorage(): WorkerHoursStorage {
+  return composedStoragePart("workerHours");
+}
