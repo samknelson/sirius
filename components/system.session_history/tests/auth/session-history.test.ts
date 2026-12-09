@@ -233,7 +233,7 @@ describe("session address normalization", () => {
       socket: { remoteAddress: "127.0.0.1" },
     } as unknown as Parameters<typeof captureRequestIpContext>[0];
     captureRequestIpContext(req, {} as Parameters<typeof captureRequestIpContext>[1], () => {
-      expect(getRequestContext()).toEqual({ ipAddress: "192.0.2.1", userAgent: null });
+      expect(getRequestContext()).toMatchObject({ ipAddress: "192.0.2.1", userAgent: null });
     });
     expect(getRequestContext()).toBeUndefined();
   });

@@ -9,9 +9,17 @@ const state = vi.hoisted(() => ({
   identity: vi.fn(),
   work: vi.fn(),
 }));
-vi.mock("../../server/storage", () => ({
+vi.mock("../../server/storage", async () => ({
   storage: {
-    users: { getUser: state.getUser },
+    // Wrapped exactly as the real users module is, so the request-scoped
+    // dedup of getUser is the mechanism's and not a stub's.
+    users: await (async () => {
+      const { withStorageReadCache, cachedRead } = await import("../../server/storage/middleware/read-cache");
+      return withStorageReadCache({ getUser: state.getUser } as any, {
+        module: "users",
+        methods: { getUser: cachedRead() },
+      });
+    })(),
     authIdentities: { getByProviderAndExternalId: state.identity },
     variables: { getByName: async () => undefined },
     sessions: {
@@ -24,6 +32,7 @@ vi.mock("../../server/storage", () => ({
 }));
 vi.mock("../../server/storage/transaction-context", () => ({
   runOutsideTransaction: (fn: () => unknown) => fn(),
+  isInTransaction: () => false,
 }));
 vi.mock("../../server/logger", () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -40,7 +49,8 @@ vi.mock("../../server/auth/config", () => ({
 vi.mock("../../server/auth/device-cookie", () => ({
   createDeviceCookieMiddleware: () => (_req: any, _res: any, next: any) => next(),
 }));
-vi.mock("../../server/middleware/request-context", () => ({
+vi.mock("../../server/middleware/request-context", async importOriginal => ({
+  ...(await importOriginal<typeof import("../../server/middleware/request-context")>()),
   captureRequestIpContext: (_req: any, _res: any, next: any) => next(),
   getRequestContext: () => undefined,
 }));
@@ -67,7 +77,7 @@ vi.mock("../../server/auth/provider-loader", () => ({
 
 import { setupAuth, isAuthenticated } from "../../server/auth";
 import { resolveDbUser } from "../../server/auth/helpers";
-import { currentSessionAccounts, withRequestAccounts } from "../../server/auth/account-authority";
+import { currentSessionAccounts } from "../../server/auth/account-authority";
 import { buildContext, initAccessControl } from "../../server/services/access-policy-evaluator";
 import { getEffectiveUser } from "../../server/modules/masquerade";
 
@@ -151,7 +161,7 @@ describe("owner and masqueraded account boundary", () => {
   });
   it("uses the target as actor and keeps the owner as provenance", async () => {
     const sess = { ...payload(), masqueradeUserId: "target", masqueradeSessionVersion: 0 };
-    const result = await withRequestAccounts(() => getEffectiveUser(sess, sess.passport.user));
+    const result = await getEffectiveUser(sess, sess.passport.user);
     expect(result.dbUser?.id).toBe("target");
     expect(result.originalUser?.id).toBe("owner");
     expect(state.getUser).toHaveBeenCalledTimes(2);

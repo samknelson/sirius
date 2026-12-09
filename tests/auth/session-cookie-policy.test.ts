@@ -13,7 +13,10 @@ vi.mock("../../server/auth/session-store", async () => {
 });
 vi.mock("../../server/auth/provider-loader", () => ({ loadProvider: vi.fn() }));
 vi.mock("../../server/logger", () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
-vi.mock("../../server/middleware/request-context", () => ({ captureRequestIpContext: vi.fn() }));
+vi.mock("../../server/middleware/request-context", () => ({
+  captureRequestIpContext: vi.fn(),
+  ensureStorageReadCacheScope: (fn: () => unknown) => fn(),
+}));
 vi.mock("../../server/auth/sign-in-events", () => ({ observeSuccessfulSignIns: vi.fn() }));
 vi.mock("../../server/auth/device-cookie", () => ({ createDeviceCookieMiddleware: vi.fn() }));
 import { getSession } from "../../server/auth";

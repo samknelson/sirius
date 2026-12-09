@@ -1,5 +1,6 @@
 import { getClient } from './transaction-context';
 import { sql as drizzleSql } from "drizzle-orm";
+import type { StorageReadCacheConfig } from './middleware/read-cache';
 
 export interface RawSqlStorage {
   execute(rawSql: string): Promise<void>;
@@ -11,6 +12,18 @@ export interface RawSqlStorage {
    */
   dropTableIfEmpty(tableName: string): Promise<void>;
 }
+
+/**
+ * Raw SQL is the one module whose statements can change anything, and it
+ * changes it without passing through any module's wrappers — so a request
+ * that executes raw SQL throws away every cached read it has, not just this
+ * module's. Blunt on purpose: the alternative is parsing the statement.
+ */
+export const rawSqlReadCacheConfig: StorageReadCacheConfig<RawSqlStorage> = {
+  module: 'rawSql',
+  invalidateScope: 'all',
+  methods: {},
+};
 
 const SAFE_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 

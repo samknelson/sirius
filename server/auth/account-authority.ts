@@ -1,27 +1,22 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import type { User } from "@shared/schema";
 
-// A request's reads are shared by restoration, Passport and policy helpers.
-// Never serialize this cache or reuse it between requests / socket deliveries.
-const accounts = new AsyncLocalStorage<Map<string, Promise<User | undefined>>>();
-export function withRequestAccounts<T>(fn: () => T): T {
-  return accounts.run(new Map(), fn);
-}
-
+/**
+ * The account a session's authority is judged against.
+ *
+ * Read OUTSIDE any open transaction on purpose: authority is a question about
+ * committed state, and an account deactivated-then-rolled-back inside the
+ * caller's transaction must not decide whether this request is allowed.
+ *
+ * Restoration, Passport and the policy helpers all ask for the same account
+ * within one request; the storage read cache collapses that into one query
+ * for the lifetime of the request's scope, and no longer.
+ */
 export async function getCurrentAccount(id: string): Promise<User | undefined> {
-  const cache = accounts.getStore();
-  let read = cache?.get(id);
-  if (!read) {
-    read = (async () => {
-      const { runOutsideTransaction } = await import("../storage/transaction-context");
-      return runOutsideTransaction(async () => {
-        const { storage } = await import("../storage");
-        return storage.users.getUser(id);
-      });
-    })();
-    cache?.set(id, read);
-  }
-  return read;
+  const { runOutsideTransaction } = await import("../storage/transaction-context");
+  return runOutsideTransaction(async () => {
+    const { storage } = await import("../storage");
+    return storage.users.getUser(id);
+  });
 }
 
 /** A legacy session predates revocation and therefore belongs to generation 0. */

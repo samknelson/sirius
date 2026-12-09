@@ -1,6 +1,6 @@
 import type { Express, RequestHandler, Request } from "express";
 import passport from "passport";
-import { captureRequestIpContext } from "../middleware/request-context";
+import { captureRequestIpContext, ensureStorageReadCacheScope } from "../middleware/request-context";
 import session from "express-session";
 import { StorageSessionStore } from "./session-store";
 import { loadAuthConfig, getProviderConfig } from "./config";
@@ -20,7 +20,7 @@ import { installMaskMode } from "../privacy";
 import { observeSuccessfulSignIns } from "./sign-in-events";
 import { createDeviceCookieMiddleware } from "./device-cookie";
 import { endSessionSocketAuthority } from "./socket-authority";
-import { withRequestAccounts, currentSessionAccounts } from "./account-authority";
+import { currentSessionAccounts } from "./account-authority";
 import { developmentAssets } from "../development-assets";
 
 const getStorage = () => require("../storage").storage;
@@ -114,7 +114,7 @@ export function getSession(): RequestHandler {
       isProduction: getEnvironmentVariable("NODE_ENV") === "production",
     }),
   );
-  return (req, res, next) => withRequestAccounts(() => restoreSession(req, res, (error?: unknown) => {
+  return (req, res, next) => ensureStorageReadCacheScope(() => restoreSession(req, res, (error?: unknown) => {
     if (error) return next(error);
     // Restored cookies use the stored Cookie options, not the new defaults.
     // Apply the policy to existing sessions too, without rotating their IDs.

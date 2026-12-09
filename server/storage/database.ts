@@ -1,7 +1,7 @@
 import { runInTransaction } from "./transaction-context";
 import { type VariableStorage, createVariableStorage, variableLoggingConfig } from "./system/variables";
 import { type SnapshotsStorage, createSnapshotsStorage, snapshotsLoggingConfig } from "./system/snapshots";
-import { type UserStorage, createUserStorage, userLoggingConfig } from "./users";
+import { type UserStorage, createUserStorage, userLoggingConfig, userReadCacheConfig } from "./users";
 import { type WorkerStorage, createWorkerStorage, workerLoggingConfig } from "./workers";
 import { type EmployerStorage, createEmployerStorage, employerLoggingConfig } from "./employers/employers";
 import { type ContactsStorage, createContactsStorage, type AddressStorage, type PhoneNumberStorage, contactLoggingConfig, addressLoggingConfig, phoneNumberLoggingConfig } from "./contacts";
@@ -129,7 +129,7 @@ import { type BtuSchoolAttributesStorage, createBtuSchoolAttributesStorage } fro
 import { type WorkerBanStorage, createWorkerBanStorage, workerBanLoggingConfig } from "./worker-bans";
 import { type EntityNotesStorage, type EntityNoteWithDetails, createEntityNotesStorage, entityNotesLoggingConfig } from "./entity-notes";
 import { type WorkerDispatchEligDenormStorage, createWorkerDispatchEligDenormStorage } from "./dispatch/worker-elig-denorm";
-import { type RawSqlStorage, createRawSqlStorage } from "./raw-sql";
+import { type RawSqlStorage, createRawSqlStorage, rawSqlReadCacheConfig } from "./raw-sql";
 import { type ReadOnlyStorage, createReadOnlyStorage } from "./read-only";
 import { type BtuPoliticalStorage, createBtuPoliticalStorage, btuPoliticalLoggingConfig } from "./sitespecific/btu/political";
 import { type WcCacheStorage, createWcCacheStorage } from "./wc-cache";
@@ -145,6 +145,7 @@ import {
   entityFilesLoggingConfig,
 } from "./entity-files";
 import { withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
+import { withStorageReadCache } from "./middleware/read-cache";
 import { db } from "./db";
 import { employers, workers, contacts } from "@shared/schema";
 import { eq } from "drizzle-orm";
@@ -326,7 +327,10 @@ export class DatabaseStorage implements IStorage {
       addresses: contactsBase.addresses,
       phoneNumbers: contactsBase.phoneNumbers,
     };
-    this.users = withStorageLogging(createUserStorage(this.contacts), userLoggingConfig);
+    this.users = withStorageLogging(
+      withStorageReadCache(createUserStorage(this.contacts), userReadCacheConfig),
+      userLoggingConfig,
+    );
     this.workers = withStorageLogging(
       createWorkerStorage(this.contacts),
       workerLoggingConfig,
@@ -463,7 +467,7 @@ export class DatabaseStorage implements IStorage {
     this.snapshots = withStorageLogging(createSnapshotsStorage(), snapshotsLoggingConfig);
     this.authIdentities = withStorageLogging(createAuthIdentitiesStorage(), authIdentitiesLoggingConfig);
     this.workerDispatchEligDenorm = createWorkerDispatchEligDenormStorage();
-    this.rawSql = createRawSqlStorage();
+    this.rawSql = withStorageReadCache(createRawSqlStorage(), rawSqlReadCacheConfig);
     this.advisoryLock = createAdvisoryLockStorage();
     this.readOnly = createReadOnlyStorage();
     this.wsClients = withStorageLogging(createWsClientStorage(), wsClientLoggingConfig);

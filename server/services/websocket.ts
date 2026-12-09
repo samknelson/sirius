@@ -6,7 +6,8 @@ import { logger } from "../logger";
 import { hasTrustedExplicitOrigin } from "../middleware/browser-request-protection";
 import { onSessionAuthorityEnded, sessionSocketIdentity } from "../auth/socket-authority";
 import { runOutsideTransaction } from "../storage/transaction-context";
-import { currentSessionAccounts, withRequestAccounts } from "../auth/account-authority";
+import { currentSessionAccounts } from "../auth/account-authority";
+import { openStorageReadCacheScope } from "../middleware/request-context";
 import { ParserBudget } from "../middleware/parser-budget";
 
 interface SocketAuthority {
@@ -389,7 +390,7 @@ async function validateAuthority(connection: SocketAuthority): Promise<boolean> 
       return false;
     }
     // Each delivery observes live database state, not the HTTP request's cache.
-    const authority = await withRequestAccounts(() => currentSessionAccounts(sess));
+    const authority = await openStorageReadCacheScope(() => currentSessionAccounts(sess));
     if (!authority) {
       return false;
     }

@@ -4,8 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import {
   captureRequestContext,
   captureRequestIpContext,
-  withRequestUserPermissions,
-  withRequestUserRoles,
+  openStorageReadCacheScope,
 } from "../../server/middleware/request-context";
 import type { Role } from "../../shared/schema";
 
@@ -149,6 +148,7 @@ function extractUserId(condition: unknown): string {
 vi.mock("../../server/storage/transaction-context", () => ({
   getClient: () => makeFakeClient(),
   isInTransaction: () => state.inTransaction,
+  onAfterCommit: (callback: () => void) => callback(),
   runInTransaction: async <T>(fn: () => Promise<T>) => {
     const prev = state.inTransaction;
     state.inTransaction = true;
@@ -165,10 +165,11 @@ vi.mock("../../server/logger", () => ({
   storageLogger: { info: vi.fn() },
 }));
 
-import { createUserStorage } from "../../server/storage/users";
+import { createUserStorage, userReadCacheConfig } from "../../server/storage/users";
+import { withStorageReadCache } from "../../server/storage/middleware/read-cache";
 
 describe("per-request user permission memoization", () => {
-  const userStorage = createUserStorage();
+  const userStorage = withStorageReadCache(createUserStorage(), userReadCacheConfig);
   let server: Server;
   let origin: string;
 
@@ -310,7 +311,7 @@ describe("per-request user permission memoization", () => {
     state.permissionsByUser.set("u1", ["staff"]);
     state.permissionsByUser.set("u2", ["admin"]);
 
-    await withRequestUserPermissions(async () => {
+    await openStorageReadCacheScope(async () => {
       expect(await userStorage.userHasPermission("u1", "admin")).toBe(false);
       expect(await userStorage.userHasPermission("u2", "admin")).toBe(true);
       expect(state.totalPermissionQueries).toBe(2);
@@ -338,7 +339,7 @@ describe("per-request user permission memoization", () => {
     state.permissionsByUser.set("u1", ["staff"]);
     state.permissionsByUser.set("u2", ["staff"]);
 
-    await withRequestUserPermissions(async () => {
+    await openStorageReadCacheScope(async () => {
       expect(await userStorage.userHasPermission("u1", "admin")).toBe(false);
       expect(await userStorage.userHasPermission("u2", "admin")).toBe(false);
       expect(state.totalPermissionQueries).toBe(2);
@@ -370,7 +371,7 @@ describe("per-request user permission memoization", () => {
     state.permissionsByUser.set("u1", ["admin"]);
     state.failNextQuery = true;
 
-    await withRequestUserPermissions(async () => {
+    await openStorageReadCacheScope(async () => {
       await expect(userStorage.userHasPermission("u1", "admin")).rejects.toThrow("transient db failure");
       expect(await userStorage.userHasPermission("u1", "admin")).toBe(true);
       expect(state.totalPermissionQueries).toBe(2);
@@ -380,7 +381,7 @@ describe("per-request user permission memoization", () => {
   it("bypasses the request cache inside an open transaction", async () => {
     state.permissionsByUser.set("u1", ["staff"]);
 
-    await withRequestUserPermissions(async () => {
+    await openStorageReadCacheScope(async () => {
       state.inTransaction = true;
       expect(await userStorage.userHasPermission("u1", "staff")).toBe(true);
       state.permissionsByUser.set("u1", ["staff", "admin"]);
@@ -448,7 +449,7 @@ describe("per-request user permission memoization", () => {
       state.rolesByUser.set("u1", [staffRole]);
       state.rolesByUser.set("u2", [adminRole]);
 
-      await withRequestUserRoles(async () => {
+      await openStorageReadCacheScope(async () => {
         expect(await userStorage.userHasAnyRole("u1", ["r-admin"])).toBe(false);
         expect(await userStorage.userHasAnyRole("u2", ["r-admin"])).toBe(true);
         expect(state.totalRoleQueries).toBe(2);
@@ -486,7 +487,7 @@ describe("per-request user permission memoization", () => {
       state.rolesByUser.set("u1", [staffRole]);
       state.rolesByUser.set("u2", [adminRole]);
 
-      await withRequestUserRoles(async () => {
+      await openStorageReadCacheScope(async () => {
         expect((await userStorage.getUserRoles("u1"))[0].name).toBe("Staff");
         expect((await userStorage.getUserRoles("u2"))[0].name).toBe("Admin");
         expect(state.totalRoleQueries).toBe(2);
@@ -512,7 +513,7 @@ describe("per-request user permission memoization", () => {
     it("returns defensive copies so caller mutations do not corrupt cached roles", async () => {
       state.rolesByUser.set("u1", [adminRole]);
 
-      await withRequestUserRoles(async () => {
+      await openStorageReadCacheScope(async () => {
         const first = await userStorage.getUserRoles("u1");
         first[0].name = "Mutated";
         first.push(workerRole);
@@ -527,7 +528,7 @@ describe("per-request user permission memoization", () => {
       state.rolesByUser.set("u1", [adminRole]);
       state.failNextQuery = true;
 
-      await withRequestUserRoles(async () => {
+      await openStorageReadCacheScope(async () => {
         await expect(userStorage.getUserRoles("u1")).rejects.toThrow("transient db failure");
         expect(await userStorage.getUserRoles("u1")).toEqual([adminRole]);
         expect(state.totalRoleQueries).toBe(2);
@@ -537,7 +538,7 @@ describe("per-request user permission memoization", () => {
     it("bypasses the request role cache inside an open transaction", async () => {
       state.rolesByUser.set("u1", [staffRole]);
 
-      await withRequestUserRoles(async () => {
+      await openStorageReadCacheScope(async () => {
         state.inTransaction = true;
         expect(await userStorage.userHasAnyRole("u1", ["r-staff"])).toBe(true);
         state.rolesByUser.set("u1", [staffRole, adminRole]);

@@ -3,7 +3,6 @@ import type { Request, Response, NextFunction } from 'express';
 import { logger } from '../logger';
 import { SUPPRESS_NOTIFICATIONS_HEADER } from '../../shared/notification-headers';
 import { suppliedSessionUserAgent } from '../../shared/session-device';
-import type { Role } from '../../shared/schema';
 
 export interface RequestContext {
   /**
@@ -108,22 +107,86 @@ export interface RequestContext {
    */
   frameworkWrite?: boolean;
   /**
-   * Per-request memoization cache for user permission key lookups, keyed by
-   * `userId`. Stores the in-flight `Promise<Set<string>>` so concurrent checks
-   * for the same user within one HTTP request coalesce into a single DB query.
-   * Automatically discarded when the request completes; invalidated on
-   * in-request role or role-permission mutations. Never shared across requests.
+   * The open storage read-cache scope, if any. Declared storage reads are
+   * memoized here for the lifetime of the scope — one HTTP request, or one
+   * WebSocket delivery — and nowhere else. See
+   * `server/storage/middleware/read-cache.ts` for the mechanism; this module
+   * only owns the container and its lifetime, so the two never need to import
+   * each other in both directions.
    */
-  userPermissionsCache?: Map<string, Promise<Set<string>>>;
-  /**
-   * Per-request memoization cache for user role lookups, keyed by `userId`.
-   * Stores the in-flight `Promise<Role[]>` so concurrent `getUserRoles` and
-   * `userHasAnyRole` checks for the same user within one HTTP request coalesce
-   * into a single DB query. Automatically discarded when the request completes;
-   * invalidated on in-request role assignment/unassignment, role update, or
-   * role/user deletion. Never shared across requests.
-   */
-  userRolesCache?: Map<string, Promise<Role[]>>;
+  storageReadCache?: StorageReadCacheScope;
+}
+
+/**
+ * The entries and counters of one open storage read-cache scope.
+ *
+ * Deliberately plain data: the policy that decides what goes in it, what
+ * evicts it and how results are handed out lives with the storage middleware.
+ * Nothing here outlives the async scope it was created for, so no entry is
+ * ever shared between two requests.
+ */
+export interface StorageReadCacheScope {
+  /** Cached reads keyed `<module>.<method>#<arguments>`, holding the in-flight read. */
+  entries: Map<string, Promise<unknown>>;
+  /** Whether caching is on for this scope; resolved once, on first use. */
+  enabled?: boolean;
+  hits: number;
+  misses: number;
+  /** Per `<module>.<method>` counts, for diagnosing one request. */
+  byMethod: Map<string, { hits: number; misses: number }>;
+}
+
+export function createStorageReadCacheScope(): StorageReadCacheScope {
+  return { entries: new Map(), hits: 0, misses: 0, byMethod: new Map() };
+}
+
+/** The scope cached reads may use right now, or undefined when none is open. */
+export function getStorageReadCacheScope(): StorageReadCacheScope | undefined {
+  return requestContext.getStore()?.storageReadCache;
+}
+
+/**
+ * Run `fn` with a FRESH storage read-cache scope, discarded when `fn`'s async
+ * work settles. Use this where reuse would be wrong — a WebSocket delivery
+ * must observe live database state rather than an HTTP request's reads.
+ */
+export function openStorageReadCacheScope<T>(fn: () => T): T {
+  const current = requestContext.getStore();
+  const next: RequestContext = { ...(current ?? {}), storageReadCache: createStorageReadCacheScope() };
+  return requestContext.run(next, fn);
+}
+
+/**
+ * Run `fn` with a storage read-cache scope open, reusing the ambient one when
+ * there already is one. For entry points that may be reached with or without
+ * an outer scope (session restoration runs inside the request context, but
+ * must not depend on middleware ordering to get a scope).
+ */
+export function ensureStorageReadCacheScope<T>(fn: () => T): T {
+  const current = requestContext.getStore();
+  if (current?.storageReadCache) return fn();
+  return openStorageReadCacheScope(fn);
+}
+
+/**
+ * Log what the scope saved, once, when the response is done. Debug level: it
+ * is diagnostic material for one request, not an operational event.
+ */
+function reportStorageReadCache(res: Response, scope: StorageReadCacheScope): void {
+  res.once('finish', () => {
+    if (scope.hits + scope.misses === 0) return;
+    logger.debug('Storage read cache scope closed', {
+      source: 'storage-read-cache',
+      hits: scope.hits,
+      misses: scope.misses,
+      methods: Object.fromEntries(
+        Array.from(scope.byMethod.entries()).map(([method, counts]) => [
+          method,
+          `${counts.hits} hit / ${counts.misses} miss`,
+        ]),
+      ),
+    });
+  });
 }
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();
@@ -136,71 +199,30 @@ export function getRequestContext(): RequestContext | undefined {
 }
 
 /**
- * Run `fn` in a nested request context with a fresh per-request user
- * permissions cache. Automatically discarded when `fn` completes.
- */
-export function withRequestUserPermissions<T>(fn: () => T): T {
-  const current = requestContext.getStore();
-  const next: RequestContext = { ...(current ?? {}), userPermissionsCache: new Map() };
-  return requestContext.run(next, fn);
-}
-
-/**
- * Invalidate memoized user permission lookups in the current request context.
- * Pass `userId` to drop a single user's entry (role assignment/removal on one
- * user), or omit it to clear all entries (role deletion or role-permission
- * changes that can affect any user).
- */
-export function invalidateRequestUserPermissions(userId?: string): void {
-  const cache = requestContext.getStore()?.userPermissionsCache;
-  if (!cache) return;
-  if (userId !== undefined) {
-    cache.delete(userId);
-  } else {
-    cache.clear();
-  }
-}
-
-/**
- * Run `fn` in a nested request context with a fresh per-request user
- * roles cache. Automatically discarded when `fn` completes.
- */
-export function withRequestUserRoles<T>(fn: () => T): T {
-  const current = requestContext.getStore();
-  const next: RequestContext = { ...(current ?? {}), userRolesCache: new Map() };
-  return requestContext.run(next, fn);
-}
-
-/**
- * Invalidate memoized user role lookups in the current request context.
- * Pass `userId` to drop a single user's entry (role assignment/removal or user
- * deletion on one user), or omit it to clear all entries (role updates,
- * sequence updates, or role deletion that can affect any user).
- */
-export function invalidateRequestUserRoles(userId?: string): void {
-  const cache = requestContext.getStore()?.userRolesCache;
-  if (!cache) return;
-  if (userId !== undefined) {
-    cache.delete(userId);
-  } else {
-    cache.clear();
-  }
-}
-
-/**
  * Session loading and auth-provider routes run before effective-user context
  * capture. Give those paths the same client-IP source without resolving an
  * actor early or mutating/creating an express-session payload.
  */
-export function captureRequestIpContext(req: Request, _res: Response, next: NextFunction): void {
+export function captureRequestIpContext(req: Request, res: Response, next: NextFunction): void {
   const existing = getRequestContext();
   requestContext.run({
     ...existing,
     ipAddress: getClientIp(req),
     userAgent: suppliedSessionUserAgent(req.headers['user-agent']),
-    userPermissionsCache: existing?.userPermissionsCache ?? new Map(),
-    userRolesCache: existing?.userRolesCache ?? new Map(),
+    storageReadCache: existing?.storageReadCache ?? openedReadCacheScope(res),
   }, next);
+}
+
+/**
+ * Create the request's read-cache scope and arrange for it to report itself
+ * once the response is done. Only the middleware that CREATES the scope
+ * reports it, so a request that passes through both context middlewares still
+ * logs one line.
+ */
+function openedReadCacheScope(res: Response | undefined): StorageReadCacheScope {
+  const scope = createStorageReadCacheScope();
+  if (res && typeof res.once === 'function') reportStorageReadCache(res, scope);
+  return scope;
 }
 
 /**
@@ -366,8 +388,7 @@ export async function captureRequestContext(req: Request, res: Response, next: N
     ipAddress: getClientIp(req),
     userAgent: suppliedSessionUserAgent(req.headers['user-agent']),
     deviceId: existing?.deviceId,
-    userPermissionsCache: existing?.userPermissionsCache ?? new Map(),
-    userRolesCache: existing?.userRolesCache ?? new Map(),
+    storageReadCache: existing?.storageReadCache ?? openedReadCacheScope(res),
   };
 
   // Client opt-in (e.g. bulk-update flows): suppress notifications that this

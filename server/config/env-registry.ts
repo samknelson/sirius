@@ -684,6 +684,7 @@ registerEnvironmentVariables([
     changeTakesEffect: "immediate",
     transform: resolvePublicUrl,
   },
+  { name: "STORAGE_READ_CACHE_DISABLED", description: "Set to true to switch off the per-request storage read cache process-wide, so every declared read goes to the database. For ruling a suspected stale read in or out without a deploy; each request reads this once when it opens its scope, so a change applies from the next request.", secret: false, category: "core", changeTakesEffect: "immediate", },
   // Auth (multi-provider) configuration.
   { name: "AUTH_PROVIDER", description: "Comma-separated list of enabled auth providers (replit,okta,saml,oauth,local,clerk).", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "AUTH_DEFAULT_PROVIDER", description: "Which configured auth provider is the default.", secret: false, category: "core", changeTakesEffect: "restart", },

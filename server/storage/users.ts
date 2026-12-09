@@ -1,11 +1,17 @@
 import { createNoopValidator } from './utils/validation';
-import { getClient, isInTransaction, runInTransaction } from './transaction-context';
-import { getRequestContext, invalidateRequestUserPermissions, invalidateRequestUserRoles } from '../middleware/request-context';
+import { getClient, runInTransaction } from './transaction-context';
 import { users, roles, userRoles, rolePermissions, entityMetadata, pluginConfigsDashboard, pluginConfigsQuicksearch, type User, type InsertUser, type UpsertUser, type Role, type InsertRole, type UserRole, type RolePermission, type AssignRole, type AssignPermission } from "@shared/schema";
 import { initializePermissions, permissionRegistry, type PermissionDefinition } from "@shared/permissions";
 import { eq, and, sql, inArray, ilike, exists, count, arrayContains } from "drizzle-orm";
 import { esigs } from "@shared/schema";
 import { defineLoggingConfig } from "./middleware/logging";
+import {
+  cachedRead,
+  invalidatingWrite,
+  isStorageReadCacheActive,
+  uncachedRead,
+  type StorageReadCacheConfig,
+} from "./middleware/read-cache";
 import type { ContactsStorage } from "./contacts";
 import { createUserContactSyncService } from "../services/user-contact-sync";
 import { createSessionStorage } from "./system/sessions";
@@ -96,6 +102,12 @@ export interface UserStorage {
   getAllRolePermissions(): Promise<(RolePermission & { role: Role })[]>;
   
   // Authorization helpers
+  /**
+   * A user's distinct permission keys, across all of their roles. The one
+   * read both `getUserPermissions` and `userHasPermission` resolve from, and
+   * the one declared cacheable for a request.
+   */
+  getUserPermissionKeys(userId: string): Promise<string[]>;
   getUserPermissions(userId: string): Promise<PermissionDefinition[]>;
   userHasPermission(userId: string, permissionKey: string): Promise<boolean>;
   getUsersWithAnyPermission(permissionKeys: string[]): Promise<User[]>;
@@ -106,87 +118,11 @@ export interface UserStorage {
 export function createUserStorage(contactsStorage?: ContactsStorage): UserStorage {
   const contactSync = contactsStorage ? createUserContactSyncService(contactsStorage) : null;
 
-  async function fetchUserPermissionKeys(userId: string): Promise<Set<string>> {
-    const client = getClient();
-    const result = await client
-      .select({
-        permissionKey: rolePermissions.permissionKey,
-      })
-      .from(userRoles)
-      .innerJoin(roles, eq(userRoles.roleId, roles.id))
-      .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
-      .where(eq(userRoles.userId, userId));
-    return new Set(result.map(row => row.permissionKey));
-  }
-
-  /**
-   * Resolve a user's permission keys, memoized per HTTP request when running
-   * inside a request context outside an open transaction. Inside a transaction
-   * we always query the transaction client directly so uncommitted writes are
-   * visible and rolled-back state can never leak into the request cache.
-   */
-  function getUserPermissionKeys(userId: string): Promise<Set<string>> {
-    const cache = !isInTransaction()
-      ? getRequestContext()?.userPermissionsCache
-      : undefined;
-    if (!cache) {
-      return fetchUserPermissionKeys(userId);
-    }
-    let pending = cache.get(userId);
-    if (!pending) {
-      pending = fetchUserPermissionKeys(userId);
-      cache.set(userId, pending);
-      pending.catch(() => {
-        if (cache.get(userId) === pending) {
-          cache.delete(userId);
-        }
-      });
-    }
-    return pending;
-  }
-
-  async function fetchUserRoles(userId: string): Promise<Role[]> {
-    const client = getClient();
-    return client
-      .select({
-        id: roles.id,
-        name: roles.name,
-        description: roles.description,
-        sequence: roles.sequence,
-      })
-      .from(userRoles)
-      .innerJoin(roles, eq(userRoles.roleId, roles.id))
-      .where(eq(userRoles.userId, userId))
-      .orderBy(roles.sequence, roles.name);
-  }
-
-  /**
-   * Resolve a user's roles, memoized per HTTP request when running inside a
-   * request context outside an open transaction. Inside a transaction we
-   * always query the transaction client directly so uncommitted writes are
-   * visible and rolled-back state can never leak into the request cache.
-   */
-  function getUserRolesCached(userId: string): Promise<Role[]> {
-    const cache = !isInTransaction()
-      ? getRequestContext()?.userRolesCache
-      : undefined;
-    if (!cache) {
-      return fetchUserRoles(userId);
-    }
-    let pending = cache.get(userId);
-    if (!pending) {
-      pending = fetchUserRoles(userId);
-      cache.set(userId, pending);
-      pending.catch(() => {
-        if (cache.get(userId) === pending) {
-          cache.delete(userId);
-        }
-      });
-    }
-    return pending;
-  }
-
-  return {
+  // `self` is the object this factory returns, and the read-cache middleware
+  // replaces its declared methods in place. Calling a cacheable read through
+  // `self` is therefore how the authorization helpers below share one
+  // permission-key / role read per request without knowing a cache exists.
+  const self: UserStorage = {
     // User operations
     async getUser(id: string): Promise<User | undefined> {
       const client = getClient();
@@ -327,10 +263,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
     async deleteUser(id: string): Promise<boolean> {
       const client = getClient();
       const result = await client.delete(users).where(eq(users.id, id)).returning();
-      if (result.length > 0) {
-        invalidateRequestUserPermissions(id);
-        invalidateRequestUserRoles(id);
-      }
       return result.length > 0;
     },
 
@@ -366,10 +298,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
                  OR sess #>> '{passport,user,claims,sub}' = ${id}`,
         );
         const result = await client.delete(users).where(eq(users.id, id)).returning();
-        if (result.length > 0) {
-          invalidateRequestUserPermissions(id);
-          invalidateRequestUserRoles(id);
-        }
         return result.length > 0;
       });
     },
@@ -503,8 +431,8 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
 
     async userHasAnyRole(userId: string, roleIds: string[]): Promise<boolean> {
       if (roleIds.length === 0) return false;
-      if (!isInTransaction() && getRequestContext()?.userRolesCache) {
-        const assignedRoles = await getUserRolesCached(userId);
+      if (isStorageReadCacheActive()) {
+        const assignedRoles = await self.getUserRoles(userId);
         const targetIds = new Set(roleIds);
         return assignedRoles.some(role => targetIds.has(role.id));
       }
@@ -590,9 +518,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .set(roleUpdate)
         .where(eq(roles.id, id))
         .returning();
-      if (role) {
-        invalidateRequestUserRoles();
-      }
       return role || undefined;
     },
 
@@ -624,10 +549,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
       }
       // user_roles and role_permissions rows cascade automatically via FK.
       const result = await client.delete(roles).where(eq(roles.id, id)).returning();
-      if (result.length > 0) {
-        invalidateRequestUserPermissions();
-        invalidateRequestUserRoles();
-      }
       return result.length > 0;
     },
 
@@ -638,9 +559,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .set({ sequence })
         .where(eq(roles.id, id))
         .returning();
-      if (role) {
-        invalidateRequestUserRoles();
-      }
       return role || undefined;
     },
 
@@ -670,8 +588,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .insert(userRoles)
         .values(assignment)
         .returning();
-      invalidateRequestUserPermissions(assignment.userId);
-      invalidateRequestUserRoles(assignment.userId);
       return userRole;
     },
 
@@ -681,16 +597,22 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .delete(userRoles)
         .where(and(eq(userRoles.userId, userId), eq(userRoles.roleId, roleId)))
         .returning();
-      if (result.length > 0) {
-        invalidateRequestUserPermissions(userId);
-        invalidateRequestUserRoles(userId);
-      }
       return result.length > 0;
     },
 
     async getUserRoles(userId: string): Promise<Role[]> {
-      const result = await getUserRolesCached(userId);
-      return result.map(role => ({ ...role }));
+      const client = getClient();
+      return client
+        .select({
+          id: roles.id,
+          name: roles.name,
+          description: roles.description,
+          sequence: roles.sequence,
+        })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .where(eq(userRoles.userId, userId))
+        .orderBy(roles.sequence, roles.name);
     },
 
     async getUsersWithRole(roleId: string): Promise<User[]> {
@@ -727,7 +649,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .insert(rolePermissions)
         .values(assignment)
         .returning();
-      invalidateRequestUserPermissions();
       return rolePermission;
     },
 
@@ -766,7 +687,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .insert(rolePermissions)
         .values(values)
         .returning();
-      invalidateRequestUserPermissions();
       return result;
     },
 
@@ -776,9 +696,6 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
         .delete(rolePermissions)
         .where(and(eq(rolePermissions.roleId, roleId), eq(rolePermissions.permissionKey, permissionKey)))
         .returning();
-      if (result.length > 0) {
-        invalidateRequestUserPermissions();
-      }
       return result.length > 0;
     },
 
@@ -840,18 +757,35 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
     },
 
     // Authorization helpers
+    async getUserPermissionKeys(userId: string): Promise<string[]> {
+      const client = getClient();
+      const result = await client
+        .select({
+          permissionKey: rolePermissions.permissionKey,
+        })
+        .from(userRoles)
+        .innerJoin(roles, eq(userRoles.roleId, roles.id))
+        .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
+        .where(eq(userRoles.userId, userId));
+      // A permission reachable through two roles is still one permission.
+      return Array.from(new Set(result.map(row => row.permissionKey)));
+    },
+
     async getUserPermissions(userId: string): Promise<PermissionDefinition[]> {
       initializePermissions();
-      const keys = await getUserPermissionKeys(userId);
-      return Array.from(keys)
+      const keys = await self.getUserPermissionKeys(userId);
+      return keys
         .map(key => permissionRegistry.getByKey(key))
         .filter((permission): permission is PermissionDefinition => permission !== undefined);
     },
 
     async userHasPermission(userId: string, permissionKey: string): Promise<boolean> {
-      if (!isInTransaction() && getRequestContext()?.userPermissionsCache) {
-        const keys = await getUserPermissionKeys(userId);
-        return keys.has(permissionKey);
+      // With a read cache open, the whole key set is the cheaper read: the
+      // request is almost always going to ask about another permission too.
+      // Without one, stay with the single-permission query.
+      if (isStorageReadCacheActive()) {
+        const keys = await self.getUserPermissionKeys(userId);
+        return keys.includes(permissionKey);
       }
       const client = getClient();
       const result = await client
@@ -942,7 +876,97 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
       return client.select().from(users).where(inArray(users.id, unique));
     },
   };
+
+  return self;
 }
+
+/**
+ * Which user reads are memoized for the lifetime of one request.
+ *
+ * THE THREE CACHED READS are the identity reads an authenticated request asks
+ * for over and over: the account itself (effective-user resolution, dashboard
+ * target-user checks, access policies and the storage audit hooks each want
+ * it), the user's roles, and the user's permission keys. Everything else is
+ * either a search whose arguments rarely repeat within one request, or a
+ * registry lookup that never touches the database.
+ *
+ * WHAT IS NOT LISTED IS A WRITE. The mechanism's conservative default means a
+ * method this declaration forgets clears the module's cached reads instead of
+ * serving stale ones — so the reads above are listed explicitly, and the
+ * writes that can name exactly whom they affect are listed to keep one user's
+ * change from discarding every other user's reads.
+ */
+export const userReadCacheConfig: StorageReadCacheConfig<UserStorage> = {
+  module: 'users',
+  methods: {
+    // The cached reads.
+    getUser: cachedRead(),
+    getUserRoles: cachedRead(),
+    getUserPermissionKeys: cachedRead(),
+
+    // Reads that pass through untouched: they neither cache nor invalidate.
+    getUserByEmail: uncachedRead(),
+    hasOtherUserWithEmail: uncachedRead(),
+    getAllUsers: uncachedRead(),
+    getAllUsersWithRoles: uncachedRead(),
+    searchUsers: uncachedRead(),
+    userHasAnyRole: uncachedRead(),
+    hasAnyUsers: uncachedRead(),
+    countUsers: uncachedRead(),
+    countUsersLoggedInSince: uncachedRead(),
+    getUserData: uncachedRead(),
+    getAllRoles: uncachedRead(),
+    getRole: uncachedRead(),
+    getRoleByName: uncachedRead(),
+    getAllPermissions: uncachedRead(),
+    getPermissionByKey: uncachedRead(),
+    permissionExists: uncachedRead(),
+    getUsersWithRole: uncachedRead(),
+    getRolePermissions: uncachedRead(),
+    getRolesWithPermission: uncachedRead(),
+    getAllRolePermissions: uncachedRead(),
+    getUserPermissions: uncachedRead(),
+    userHasPermission: uncachedRead(),
+    getUsersWithAnyPermission: uncachedRead(),
+    getUsersWithAnyPermissionInRole: uncachedRead(),
+    getUsersByIds: uncachedRead(),
+
+    // Writes that affect one account.
+    updateUser: invalidatingWrite([{ read: 'getUser', key: args => args[0] }]),
+    updateUserLastLogin: invalidatingWrite([{ read: 'getUser', key: args => args[0] }]),
+    updateUserData: invalidatingWrite([{ read: 'getUser', key: args => args[0] }]),
+    deleteUser: invalidatingWrite([
+      { read: 'getUser', key: args => args[0] },
+      { read: 'getUserRoles', key: args => args[0] },
+      { read: 'getUserPermissionKeys', key: args => args[0] },
+    ]),
+    deleteUserAccount: invalidatingWrite([
+      { read: 'getUser', key: args => args[0] },
+      { read: 'getUserRoles', key: args => args[0] },
+      { read: 'getUserPermissionKeys', key: args => args[0] },
+    ]),
+    assignRoleToUser: invalidatingWrite([
+      { read: 'getUserRoles', key: args => args[0]?.userId },
+      { read: 'getUserPermissionKeys', key: args => args[0]?.userId },
+    ]),
+    unassignRoleFromUser: invalidatingWrite([
+      { read: 'getUserRoles', key: args => args[0] },
+      { read: 'getUserPermissionKeys', key: args => args[0] },
+    ]),
+
+    // Writes to a role or its permissions: whose reads they affect depends on
+    // who holds the role, so they drop that read for every user.
+    updateRole: invalidatingWrite([{ read: 'getUserRoles' }]),
+    updateRoleSequence: invalidatingWrite([{ read: 'getUserRoles' }]),
+    deleteRole: invalidatingWrite([
+      { read: 'getUserRoles' },
+      { read: 'getUserPermissionKeys' },
+    ]),
+    assignPermissionToRole: invalidatingWrite([{ read: 'getUserPermissionKeys' }]),
+    assignPermissionsToRoleBulk: invalidatingWrite([{ read: 'getUserPermissionKeys' }]),
+    unassignPermissionFromRole: invalidatingWrite([{ read: 'getUserPermissionKeys' }]),
+  },
+};
 
 /**
  * Logging configuration for user storage operations
