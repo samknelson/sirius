@@ -2,18 +2,24 @@
  * Caching, key-normalization, and invalidation tests for
  * `baoDisabilityCreditReadCacheConfig`.
  */
-import { describe, expect, it } from "vitest";
-import "../../../../server/storage/database";
+import { beforeAll, describe, expect, it } from "vitest";
+import { storage } from "../../../../server/storage";
+import type {
+  DashboardContentContext,
+  DashboardContentResolver,
+} from "../../../../server/plugins/dashboard/types";
 import {
   getStorageReadCacheStats,
   withStorageReadCache,
 } from "../../../../server/storage/middleware/read-cache";
 import { openStorageReadCacheScope } from "../../../../server/middleware/request-context";
+import { baoDcSummaryPlugin } from "../../server/plugins/dashboard/plugins/bao-dc-summary";
 import {
   baoDisabilityCreditReadCacheConfig,
   createBaoDisabilityCreditStorage,
   type BaoDisabilityCreditStorage,
 } from "../../server/storage/sitespecific/bao/disability-credit";
+import { ensureBaoDcSchema } from "./fixtures/bao-schema";
 
 describe("baoDisabilityCreditReadCacheConfig", () => {
   it("declares every method on BaoDisabilityCreditStorage explicitly", () => {
@@ -145,6 +151,112 @@ describe("baoDisabilityCreditReadCacheConfig", () => {
       await fake.ensureDcFundIdentities();
       await fake.listCasesByStatus("draft");
       expect(counts.listCasesByStatus).toBe(4);
+    });
+  });
+});
+
+describe("bao-dc-summary dashboard read-cache integration", () => {
+  beforeAll(async () => {
+    await ensureBaoDcSchema();
+    if (!(await storage.baoDisabilityCredit.tableExists())) {
+      throw new Error("DC migration did not create its tables");
+    }
+  });
+
+  it("collapses repeated storage.baoDisabilityCredit queries when invoking baoDcSummaryPlugin.content[''] inside a read-cache scope", async () => {
+    const contentMap = baoDcSummaryPlugin.content as Record<string, DashboardContentResolver>;
+    const defaultContent = contentMap[""];
+    expect(typeof defaultContent).toBe("function");
+
+    const ctx = { storage } as unknown as DashboardContentContext;
+
+    await openStorageReadCacheScope(async () => {
+      const payload = await defaultContent(ctx);
+      const afterFirst = getStorageReadCacheStats();
+      expect(afterFirst).toBeDefined();
+      const firstByMethod = afterFirst!.byMethod;
+
+      // tableExists is invoked by every requireTables() guard across the six
+      // reporting queries; all calls must collapse to a single miss.
+      expect(firstByMethod["baoDisabilityCredit.tableExists"]).toBeDefined();
+      expect(firstByMethod["baoDisabilityCredit.tableExists"].misses).toBe(1);
+      expect(firstByMethod["baoDisabilityCredit.tableExists"].hits).toBeGreaterThanOrEqual(1);
+
+      // listCasesByStatus is called for draft (x2), ready_for_review (x1), and
+      // in_queue (x2) across openCaseWorkerIds + draft/approval queues:
+      // 3 distinct statuses -> 3 misses and at least 2 hits.
+      expect(firstByMethod["baoDisabilityCredit.listCasesByStatus"]).toBeDefined();
+      expect(firstByMethod["baoDisabilityCredit.listCasesByStatus"].misses).toBe(3);
+      expect(firstByMethod["baoDisabilityCredit.listCasesByStatus"].hits).toBeGreaterThanOrEqual(2);
+
+      // listApplicableMonthCountsByWorkerYear is called by both activeGrants
+      // and maxedOut: 1 miss, 1 hit.
+      expect(firstByMethod["baoDisabilityCredit.listApplicableMonthCountsByWorkerYear"]).toEqual({
+        misses: 1,
+        hits: 1,
+      });
+
+      // getWorkerRefs is called by all six reporting sections; verify it went
+      // through the wrapped cache and collapses matching worker-id sets.
+      expect(firstByMethod["baoDisabilityCredit.getWorkerRefs"]).toBeDefined();
+      expect(firstByMethod["baoDisabilityCredit.getWorkerRefs"].misses).toBeGreaterThanOrEqual(1);
+      if (
+        payload.draftCount === 0 &&
+        payload.recentlyDeniedCount === 0 &&
+        payload.activeGrants.length === 0 &&
+        payload.queue.length === 0 &&
+        payload.maxedOut.length === 0
+      ) {
+        expect(firstByMethod["baoDisabilityCredit.getWorkerRefs"].hits).toBeGreaterThanOrEqual(4);
+        if (payload.fmlaEligibleCount === 0) {
+          expect(firstByMethod["baoDisabilityCredit.getWorkerRefs"].misses).toBe(1);
+        }
+      }
+
+      // getLatestEventPerWorker is called by activeGrants and maxedOut; when
+      // both pass the same canonical worker-id set they collapse to 1 miss + 1 hit.
+      expect(firstByMethod["baoDisabilityCredit.getLatestEventPerWorker"]).toBeDefined();
+      const activeWorkerKey = JSON.stringify(
+        Array.from(
+          new Set((payload.activeGrants as Array<{ worker: { workerId: string } }>).map((g) => g.worker.workerId)),
+        ).sort(),
+      );
+      const maxedWorkerKey = JSON.stringify(
+        Array.from(
+          new Set((payload.maxedOut as Array<{ worker: { workerId: string } }>).map((m) => m.worker.workerId)),
+        ).sort(),
+      );
+      if (activeWorkerKey === maxedWorkerKey) {
+        expect(firstByMethod["baoDisabilityCredit.getLatestEventPerWorker"]).toEqual({
+          misses: 1,
+          hits: 1,
+        });
+      } else {
+        expect(firstByMethod["baoDisabilityCredit.getLatestEventPerWorker"].misses).toBe(2);
+      }
+
+      // Invoking the default dashboard content a second time in the same scope
+      // must serve every outer read from cache with zero additional misses (and
+      // because outer reads return from cache, internal tableExists is not
+      // called again either).
+      await defaultContent(ctx);
+      const afterSecond = getStorageReadCacheStats();
+      expect(afterSecond).toBeDefined();
+      const secondByMethod = afterSecond!.byMethod;
+
+      expect(secondByMethod["baoDisabilityCredit.tableExists"]).toEqual(
+        firstByMethod["baoDisabilityCredit.tableExists"],
+      );
+
+      for (const method of [
+        "baoDisabilityCredit.listCasesByStatus",
+        "baoDisabilityCredit.listApplicableMonthCountsByWorkerYear",
+        "baoDisabilityCredit.getWorkerRefs",
+        "baoDisabilityCredit.getLatestEventPerWorker",
+      ]) {
+        expect(secondByMethod[method].misses).toBe(firstByMethod[method].misses);
+        expect(secondByMethod[method].hits).toBeGreaterThan(firstByMethod[method].hits);
+      }
     });
   });
 });
