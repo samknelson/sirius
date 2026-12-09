@@ -144,6 +144,34 @@ export const s1WithholdingAllocations = {
     return new Map(found.map(r => [Number(r.s1_id), r.id]));
   },
 
+  /**
+   * Event Center employers (operator ruling 2026-12-09: only Event Center
+   * employers do contribution withholding; Hospitality `allocate` blocks hold
+   * employer-side hourly contributions). Fails closed if the Event Center
+   * industry option does not exist so a misconfigured DB cannot wipe rows.
+   */
+  async eventCenterEmployers(): Promise<{ byEmployerId: Set<string>; byEmployerNid: Set<number> }> {
+    const industries = await rows<{ id: string }>(sql`
+      SELECT id FROM options_industries WHERE lower(btrim(name)) = 'event center'`);
+    if (!industries.length) {
+      throw new Error("Event Center industry option is missing from options_industries; cannot scope withholding allocations.");
+    }
+    const found = await rows<{ id: string; s1_id: string | null }>(sql`
+      SELECT e.id, m.s1_id
+      FROM employers e
+      JOIN options_industries i ON i.id = e.industry_id
+      LEFT JOIN s1_staging.id_map m
+        ON m.entity = 'employer' AND m.s2_id = e.id AND NOT m.stub
+      WHERE lower(btrim(i.name)) = 'event center'`);
+    const byEmployerId = new Set<string>();
+    const byEmployerNid = new Set<number>();
+    for (const r of found) {
+      byEmployerId.add(r.id);
+      if (r.s1_id != null && /^\d+$/.test(r.s1_id)) byEmployerNid.add(Number(r.s1_id));
+    }
+    return { byEmployerId, byEmployerNid };
+  },
+
   /** Every migrated payment S1 marked allocated, with its migrated worker credits. */
   async paymentEvidence(): Promise<PaymentEvidence[]> {
     const payments = await rows<{ id: string; amount: string; employer_id: string }>(sql`

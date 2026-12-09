@@ -76,3 +76,16 @@ was subsequently confirmed by successful operator results on MariaDB 10.6.
 **How to apply:** do not change source table collations or session defaults.
 Keep the fix within the read-only query, and explicitly roll back a failed
 inspection transaction before retrying.
+
+## Direct S1 inspection is SELECT-only
+
+The operator's S1 connection is read-only. Supply standalone SELECT/CTE
+queries, not temporary tables with inserts, DDL, session variables, or
+procedures. A read-only transaction does not make those commands acceptable.
+
+**Why:** the operator explicitly rejected a source-review query pack that
+created and populated a connection-local temporary table; S1 is read-only.
+
+**How to apply:** represent review cohorts inline in each query (for example,
+`JSON_TABLE` inside a CTE). Keep requested worker NIDs visible in authorized
+source-review output; do not invent an NID for a blank source key.

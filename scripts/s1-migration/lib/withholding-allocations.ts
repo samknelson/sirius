@@ -72,14 +72,21 @@ export type Consumption =
  * migrated worker credits, and either its credits match the month's workers
  * exactly, or its amount / credited total equals the month's header total or
  * worker sum (S1 only lets staff pick an upload whose total equals the
- * payment; header and worker sums can disagree in S1). Exact = every worker
- * and amount matches; any other relevant payment is partial.
+ * payment; header and worker sums can disagree in S1).
+ *
+ * Operator ruling 2026-12-09 (proven by S1 payment notes):
+ * - A unique exact worker-vector match beats coincidental same-total partial
+ *   matches from other months (unless an unheld partial has unresolved worker
+ *   entries, which could hide a second exact match).
+ * - A partial match already consumed by another upload (`consumingWizards`
+ *   contains a wizard other than `wizardId`) does not block an unconsumed month.
  */
 export function classifyConsumption(
-  employerId: string, totals: number[], desired: Map<string, number>, payments: PaymentEvidence[],
+  employerId: string, wizardId: string, totals: number[], desired: Map<string, number>, payments: PaymentEvidence[],
 ): Consumption {
   const exact: string[] = [];
   let partial = 0;
+  let unresolvedPartial = 0;
   for (const p of payments) {
     if (p.employerId !== employerId) continue;
     if (p.workers.size === 0 && p.unresolvedWorkerEntries === 0) continue;
@@ -87,10 +94,15 @@ export function classifyConsumption(
     const matches = p.unresolvedWorkerEntries === 0 && p.workers.size === desired.size &&
       [...desired].every(([w, c]) => p.workers.get(w) === c);
     if (matches) { exact.push(p.paymentId); continue; }
-    if (totals.includes(p.amountCents) || totals.includes(credited)) partial++;
+    const heldByOther = [...p.consumingWizards].some(w => w !== wizardId);
+    if (heldByOther) continue;
+    if (totals.includes(p.amountCents) || totals.includes(credited)) {
+      partial++;
+      if (p.unresolvedWorkerEntries > 0) unresolvedPartial++;
+    }
   }
   if (exact.length === 0 && partial === 0) return { kind: "none" };
-  if (exact.length === 1 && partial === 0) return { kind: "exact", paymentId: exact[0] };
+  if (exact.length === 1 && unresolvedPartial === 0) return { kind: "exact", paymentId: exact[0] };
   return { kind: "ambiguous", exact: exact.length, partial };
 }
 
@@ -117,12 +129,13 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
   const { parents, mergeLogs } = await target.sourceNodes();
   const resolveMerge = mergeResolver(mergeLogs as any);
   const handlerNids = [...new Set(parents.flatMap(p => references(p.fields.field_sirius_log_handler)))];
-  const [feeds, wizards, workers, payments] = await Promise.all([
+  const [feeds, wizards, workers, payments, ecEmployers] = await Promise.all([
     target.feeds(handlerNids), target.mainWizards(), target.workerMappings(), target.paymentEvidence(),
+    target.eventCenterEmployers(),
   ]);
   const summary = emptySummary(), rejects = new RejectLog();
   const counts = {
-    parentsWithAllocate: parents.length, zeroTotal: 0, allocationPossiblyWiped: 0,
+    parentsWithAllocate: parents.length, nonEventCenterSkipped: 0, zeroTotal: 0, allocationPossiblyWiped: 0,
     monthsPlanned: 0, monthsWritten: 0, monthsHandedOff: 0, monthsConsumedKept: 0,
     consumedKeptDiffers: 0, consumedInferred: 0, unconsumed: 0, eaMissingInDryRun: 0,
     workersMerged: 0, totalMismatch: 0, monthsEmptied: 0, staleRowsKept: 0, rowsCreated: 0, rowsUpdated: 0, rowsUnchanged: 0, rowsDeleted: 0,
@@ -143,6 +156,21 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
   for (const parent of parents) {
     const handlers = references(parent.fields.field_sirius_log_handler);
     const handlerFeeds = handlers.map(n => feeds.get(n)).filter((f): f is StagedFeed => !!f);
+    const mains = handlerFeeds.filter(f => f.type === MAIN_FEED_TYPE);
+    const mainWizards = mains.map(f => wizards.get(f.nid)).filter((w): w is MigratedMainWizard => !!w);
+    const pKey = parentKey(parent);
+    // Operator ruling 2026-12-09: only Event Center employers do contribution
+    // withholding. Non-Event-Center parents (e.g. Hospitality employer-hourly
+    // allocate blocks) are skipped before parsing, and any previously imported
+    // unconsumed rows for them converge to empty.
+    const isEventCenter = mainWizards.length > 0
+      ? mainWizards.some(w => ecEmployers.byEmployerId.has(w.employerId))
+      : (pKey != null && ecEmployers.byEmployerNid.has(pKey.employerNid));
+    if (!isEventCenter) {
+      counts.nonEventCenterSkipped++;
+      for (const wizardId of rowsByParent.get(parent.nid) ?? []) emptyPlans.push({ parentNid: parent.nid, wizardId });
+      continue;
+    }
     const allocation = parseAllocation(parent);
     if (allocation.kind === "invalid") { rejects.add("allocation_invalid", { parentNid: parent.nid }, parent.nid); continue; }
     if (allocation.kind === "absent" || allocation.kind === "zero") {
@@ -156,8 +184,6 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
       for (const wizardId of rowsByParent.get(parent.nid) ?? []) emptyPlans.push({ parentNid: parent.nid, wizardId });
       continue;
     }
-    const mains = handlerFeeds.filter(f => f.type === MAIN_FEED_TYPE);
-    const mainWizards = mains.map(f => wizards.get(f.nid)).filter((w): w is MigratedMainWizard => !!w);
     if (mainWizards.length !== 1) {
       rejects.add("wizard_missing", { parentNid: parent.nid, mainUploads: mains.length, migrated: mainWizards.length }, parent.nid);
       continue;
@@ -210,7 +236,7 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
       rows.push({ workerId, workerEaId: ea ?? `dry-run:${workerId}`, amount: centsToStr(cents),
         parentNid: parent.nid, workerNid: workerNidOf.get(workerId)! });
     }
-    const consumption = classifyConsumption(wizard.employerId, [allocation.totalCents, sum], byWorker, payments);
+    const consumption = classifyConsumption(wizard.employerId, wizard.id, [allocation.totalCents, sum], byWorker, payments);
     candidates.push({ parentNid: parent.nid, wizard, totalCents: allocation.totalCents, rows, byWorker, consumption });
   }
 

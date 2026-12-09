@@ -85,7 +85,7 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequenti
       vid bigint, title text, uid bigint, status integer, created bigint, changed bigint,
       fields jsonb NOT NULL DEFAULT '{}'::jsonb, content_hash text, extracted_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (bundle, nid))`);
-    const [industry] = await db.insert(schema.optionsIndustry).values({ name: "Synthetic Industry" }).returning();
+    const [industry] = await db.insert(schema.optionsIndustry).values({ name: "Event Center" }).returning();
     const [employer] = await db.insert(schema.employers).values({ name: "Synthetic Employer", industryId: industry.id }).returning();
     employerId = employer.id;
     const [fund] = await db.insert(schema.ledgerAccounts).values({ name: "Synthetic Fund" }).returning();
@@ -218,5 +218,82 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequenti
     const run = await syncWithholdingAllocations({ dryRun: false });
     expect(run.detail.counts).toMatchObject({ monthsHandedOff: 1 });
     expect(await allocations(id)).toEqual(before);
+  });
+
+  it("skips non-Event-Center (Hospitality) allocations before parsing and empties previously imported unconsumed rows", async () => {
+    const HOSP_EMPLOYER_NID = 7201, HOSP_FEED = 8201, HOSP_PARENT_INVALID = 9201, HOSP_PARENT_PRIOR = 9202, HOSP_FEED_PRIOR = 8202;
+    const [hospInd] = await db.insert(schema.optionsIndustry).values({ name: "Hospitality" }).returning();
+    const [hospEmp] = await db.insert(schema.employers).values({ name: "Synthetic Hospitality", industryId: hospInd.id }).returning();
+    await db.execute(sql`INSERT INTO s1_staging.id_map (entity, s1_id, s2_id, loader)
+      VALUES ('employer', ${HOSP_EMPLOYER_NID}, ${hospEmp.id}, 'fixture')`);
+    for (const [feedNid, month] of [[HOSP_FEED, 6], [HOSP_FEED_PRIOR, 7]] as const) {
+      await stage("sirius_feed", feedNid, { field_sirius_type: v("sirius_smf_feed_ehrs"), field_sirius_feed_status: v("complete") });
+      await s1EmployerWizards.reconcile({
+        s1Import: { kind: "s1-employer-upload", version: 2, feedNid, parentNid: 9200, employerNid: HOSP_EMPLOYER_NID,
+          sourceType: "sirius_smf_feed_ehrs", sourceStatus: "complete", createdEpoch: 1700000000, changedEpoch: null,
+          postComplete: true, reviewComplete: null },
+        year: YEAR, month, wizardType: "bao_monthly_hours", siblingFeedNids: [],
+      }, 2, false);
+    }
+    // Invalid Hospitality parent (blank key + sub-cent amount) — must skip without raising allocation_invalid.
+    await stage("sirius_log", HOSP_PARENT_INVALID, {
+      field_sirius_category: v("smf:ehrs"), field_sirius_notes: v(`${HOSP_EMPLOYER_NID}/${YEAR}/6`),
+      field_sirius_log_handler: [{ target_id: HOSP_EMPLOYER_NID }, { target_id: HOSP_FEED }],
+      field_sirius_json: v(JSON.stringify({ allocate: { total: "100.00", workers: { "": "50.00", [W1]: "50.005" } } })),
+    });
+    // Previously imported unconsumed Hospitality row — must be emptied on reconcile.
+    await stage("sirius_log", HOSP_PARENT_PRIOR, {
+      field_sirius_category: v("smf:ehrs"), field_sirius_notes: v(`${HOSP_EMPLOYER_NID}/${YEAR}/7`),
+      field_sirius_log_handler: [{ target_id: HOSP_EMPLOYER_NID }, { target_id: HOSP_FEED_PRIOR }],
+      field_sirius_json: v(JSON.stringify({ allocate: { total: "500.00", workers: { [W1]: "500.00" } } })),
+    });
+    const priorWizId = migratedUploadWizardId(HOSP_FEED_PRIOR);
+    const worker1Ea = (await storage.ledger.ea.getOrCreate("worker", worker1, fixture.accountId)).id;
+    await db.execute(sql`
+      INSERT INTO sitespecific_bao_withholding_allocations
+        (wizard_id, employer_id, year, month, worker_id, worker_ea_id, amount, data)
+      VALUES (${priorWizId}, ${hospEmp.id}, ${YEAR}, 7, ${worker1}, ${worker1Ea}, '500.00',
+        ${JSON.stringify({ s1: { parentNid: HOSP_PARENT_PRIOR, workerNid: W1 } })}::jsonb)`);
+    expect(await allocations(priorWizId)).toHaveLength(1);
+
+    const run = await syncWithholdingAllocations({ dryRun: false });
+    expect(run.rejects.counts).toEqual({});
+    expect(run.verifyFailures).toBe(0);
+    expect(run.detail.counts).toMatchObject({ nonEventCenterSkipped: 2, monthsEmptied: 1, rowsDeleted: 1 });
+    expect(await allocations(migratedUploadWizardId(HOSP_FEED))).toEqual([]);
+    expect(await allocations(priorWizId)).toEqual([]);
+
+    // Identical rerun deletes nothing further.
+    const rerun = await syncWithholdingAllocations({ dryRun: false });
+    expect(rerun.rejects.counts).toEqual({});
+    expect(rerun.detail.counts).toMatchObject({ nonEventCenterSkipped: 2, monthsEmptied: 0, rowsDeleted: 0 });
+  });
+
+  it("lets a unique exact match beat a coincidental same-total partial, and ignores already-consumed partials", async () => {
+    const FEED_EXACT = 8301, PARENT_EXACT = 9301;
+    const FEED_UNCONSUMED = 8302, PARENT_UNCONSUMED = 9302;
+    for (const [feedNid, month] of [[FEED_EXACT, 8], [FEED_UNCONSUMED, 9]] as const) {
+      await stage("sirius_feed", feedNid, { field_sirius_type: v("sirius_smf_feed_ehrs"), field_sirius_feed_status: v("complete") });
+      await s1EmployerWizards.reconcile(source(feedNid, month), 2, false);
+    }
+    // Two $75 payments with different worker splits: exactMatch matches PARENT_EXACT;
+    // otherMonthSplit has the same $75 total but different workers (coincidental partial).
+    const exactPay = await migratedPayment("75.00", [[worker1, "50.00"], [worker2, "25.00"]]);
+    await migratedPayment("75.00", [[worker1, "25.00"], [worker2, "50.00"]]);
+    await stageParent(PARENT_EXACT, FEED_EXACT, 8, { [W1]: "50.00", [W2]: "25.00" });
+
+    // PARENT_UNCONSUMED totals $12.00 (different split from FEED.b's already-consumed $12.00 payment).
+    // Because FEED.b's $12.00 payment is already consumed by FEED.b, it must not block PARENT_UNCONSUMED.
+    await stageParent(PARENT_UNCONSUMED, FEED_UNCONSUMED, 9, { [W1]: "12.00" });
+
+    const run = await syncWithholdingAllocations({ dryRun: false });
+    expect(run.rejects.counts).toEqual({});
+    expect(run.verifyFailures).toBe(0);
+    const exactRows = await allocations(migratedUploadWizardId(FEED_EXACT));
+    expect(exactRows).toHaveLength(2);
+    expect(exactRows.every(r => r.consumed_by_payment_id === exactPay)).toBe(true);
+    const unconsumedRows = await allocations(migratedUploadWizardId(FEED_UNCONSUMED));
+    expect(unconsumedRows).toHaveLength(1);
+    expect(unconsumedRows[0].consumed_by_payment_id).toBeNull();
   });
 });
