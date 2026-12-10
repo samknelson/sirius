@@ -2,6 +2,9 @@
  * Caching, key-normalization and invalidation tests for each storage module's
  * explicit `StorageReadCacheConfig` declaration.
  */
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // Load database.ts first so component-storage's back-reference to storage
 // initializes in the same order as application boot (avoids Vite SSR cycles).
@@ -18,9 +21,9 @@ import { dispatchJobReadCacheConfig, type DispatchJobStorage } from "../../serve
 import { wizardReadCacheConfig, type WizardStorage } from "../../server/storage/wizards";
 import { userReadCacheConfig, type UserStorage } from "../../server/storage/users";
 import {
-  checkCoreReadCacheWiring,
+  checkReadCacheWiring,
   findExportedReadCacheConfigsInSource,
-  findWiredReadCacheConfigsInSource,
+  findSelfWiredReadCacheConfigsInSource,
 } from "../../scripts/dev/check-read-cache-wiring";
 
 import { flushDeferredStorageWork } from "../../server/storage/middleware/logging";
@@ -450,44 +453,142 @@ describe("DatabaseStorage read-cache wiring", () => {
     });
   });
 
-  it("wires every *ReadCacheConfig exported under server/storage/ through withStorageReadCache in database.ts", () => {
-    const result = checkCoreReadCacheWiring();
+  it("wires every *ReadCacheConfig across core and component storages through defineStorage({ readCache })", () => {
+    const result = checkReadCacheWiring();
 
+    expect(result.discovered.some((cfg) => cfg.file.startsWith("server/storage/"))).toBe(true);
+    expect(result.discovered.some((cfg) => cfg.file.startsWith("components/"))).toBe(true);
     expect(result.discovered.length).toBeGreaterThanOrEqual(wiredCoreModules.length + 1);
     expect(result.violations).toEqual([]);
   });
 
-  it("flags an exported *ReadCacheConfig that is not passed to withStorageReadCache", () => {
-    const exported = findExportedReadCacheConfigsInSource(
-      "server/storage/example.ts",
-      `
-        export type ExampleReadCacheConfig = { module: string };
-        export const exampleReadCacheConfig = { module: "example", methods: {} };
-        const secondary = { module: "secondary", methods: {} };
-        export { secondary as secondaryReadCacheConfig };
-      `,
-    );
+  it("distinguishes wired and dormant *ReadCacheConfig declarations in a module", () => {
+    const file = "server/storage/example.ts";
+    const source = `
+      import { defineStorage } from "./registry";
+      export type ExampleReadCacheConfig = { module: string };
+      export const exampleReadCacheConfig = { module: "example", methods: {} };
+      const secondary = { module: "secondary", methods: {} };
+      export { secondary as secondaryReadCacheConfig };
+      export const dormantReadCacheConfig = { module: "dormant", methods: {} };
+
+      export const exampleStorage = defineStorage({
+        name: "example",
+        readCache: exampleReadCacheConfig,
+        build: () => ({}),
+      });
+
+      export const secondaryStorage = defineStorage({
+        name: "secondary",
+        readCache: secondary,
+        build: () => ({}),
+      });
+    `;
+
+    const exported = findExportedReadCacheConfigsInSource(file, source);
     expect(exported.map((e) => e.name)).toEqual([
       "exampleReadCacheConfig",
       "secondaryReadCacheConfig",
+      "dormantReadCacheConfig",
     ]);
 
-    const { importedKeys, wired } = findWiredReadCacheConfigsInSource(
-      "server/storage/database.ts",
-      `
-        import { withStorageReadCache as wrapCache } from "./middleware/read-cache";
-        import { exampleReadCacheConfig as exCfg, secondaryReadCacheConfig } from "./example";
-        const a = wrapCache(createExample(), exCfg);
-        // secondaryReadCacheConfig is imported but never passed to withStorageReadCache
-        void secondaryReadCacheConfig;
-      `,
-      process.cwd(),
-    );
-
-    expect(importedKeys.has("server/storage/example.ts::secondaryReadCacheConfig")).toBe(true);
+    const wired = findSelfWiredReadCacheConfigsInSource(file, source);
     expect(wired).toEqual([
-      { file: "server/storage/example.ts", name: "exampleReadCacheConfig" },
+      { file, name: "exampleReadCacheConfig" },
+      { file, name: "secondaryReadCacheConfig" },
     ]);
+  });
+
+  it("flags dormant *ReadCacheConfig exports in both core and optional component storages", () => {
+    const tmpRoot = mkdtempSync(join(tmpdir(), "read-cache-wiring-"));
+    try {
+      mkdirSync(join(tmpRoot, "server/storage"), { recursive: true });
+      mkdirSync(join(tmpRoot, "components/demo/server/storage"), { recursive: true });
+
+      writeFileSync(
+        join(tmpRoot, "server/storage/wired-core.ts"),
+        `
+          import { defineStorage } from "./registry";
+          export const wiredCoreReadCacheConfig = { module: "wiredCore", methods: {} };
+          export const wiredCoreStorage = defineStorage({
+            name: "wiredCore",
+            readCache: wiredCoreReadCacheConfig,
+            build: () => ({}),
+          });
+        `,
+      );
+      writeFileSync(
+        join(tmpRoot, "server/storage/dormant-core.ts"),
+        `
+          import { defineStorage } from "./registry";
+          export const dormantCoreReadCacheConfig = { module: "dormantCore", methods: {} };
+          export const dormantCoreStorage = defineStorage({
+            name: "dormantCore",
+            build: () => ({}),
+          });
+        `,
+      );
+      writeFileSync(
+        join(tmpRoot, "components/demo/server/storage/wired-component.ts"),
+        `
+          import { defineStorage } from "../../../../server/storage/registry";
+          export const wiredComponentReadCacheConfig = { module: "wiredComponent", methods: {} };
+          export const wiredComponentStorage = defineStorage({
+            name: "wiredComponent",
+            readCache: wiredComponentReadCacheConfig,
+            build: () => ({}),
+          });
+        `,
+      );
+      writeFileSync(
+        join(tmpRoot, "components/demo/server/storage/dormant-component.ts"),
+        `
+          import { defineStorage } from "../../../../server/storage/registry";
+          export const dormantComponentReadCacheConfig = { module: "dormantComponent", methods: {} };
+          export const dormantComponentStorage = defineStorage({
+            name: "dormantComponent",
+            build: () => ({}),
+          });
+        `,
+      );
+
+      const result = checkReadCacheWiring(tmpRoot);
+      expect(result.discovered.map((cfg) => `${cfg.file}::${cfg.name}`)).toEqual([
+        "components/demo/server/storage/dormant-component.ts::dormantComponentReadCacheConfig",
+        "components/demo/server/storage/wired-component.ts::wiredComponentReadCacheConfig",
+        "server/storage/dormant-core.ts::dormantCoreReadCacheConfig",
+        "server/storage/wired-core.ts::wiredCoreReadCacheConfig",
+      ]);
+      expect(result.wired).toEqual([
+        {
+          file: "components/demo/server/storage/wired-component.ts",
+          name: "wiredComponentReadCacheConfig",
+        },
+        {
+          file: "server/storage/wired-core.ts",
+          name: "wiredCoreReadCacheConfig",
+        },
+      ]);
+      expect(result.violations).toHaveLength(2);
+      expect(result.violations.map((v) => ({ file: v.file, name: v.name }))).toEqual([
+        {
+          file: "components/demo/server/storage/dormant-component.ts",
+          name: "dormantComponentReadCacheConfig",
+        },
+        {
+          file: "server/storage/dormant-core.ts",
+          name: "dormantCoreReadCacheConfig",
+        },
+      ]);
+      for (const violation of result.violations) {
+        expect(violation.message).toContain("defineStorage");
+        expect(violation.message).toContain("readCache");
+        expect(violation.message).not.toContain("withStorageReadCache");
+        expect(violation.message).not.toContain("database.ts");
+      }
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 
   const wiredWriteInvalidationCases: Array<{

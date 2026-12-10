@@ -77,7 +77,7 @@ const RULES: Rule[] = [
   {
     id: "read-cache-wiring",
     script: "scripts/dev/check-read-cache-wiring.ts",
-    summary: "every core *ReadCacheConfig under server/storage/ is wired in database.ts",
+    summary: "every *ReadCacheConfig in core and component storages is wired in defineStorage({ readCache })",
   },
   {
     id: "storage-composition",
