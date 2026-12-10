@@ -4,7 +4,7 @@ import { logger, storageLogger } from "../../../../../server/logger";
 import { getOptionsType } from "../../../../../server/modules/options-registry";
 import { onAfterCommit, runInTransaction, runOutsideTransaction } from "../../../../../server/storage/transaction-context";
 import { getRequestContext, requestContext } from "../../../../../server/middleware/request-context";
-import { t631IdentityValues } from "../../../shared/t631-identity";
+import { t631CanonicalKey, t631IdentityValues, t631IdsMatchAcrossPrefix } from "../../../shared/t631-identity";
 import { getTodayYmd } from "@shared/utils/date";
 import { isMaintenanceModeError } from "../../../../../server/services/maintenance-flag";
 import { SyncInterrupted, SyncRunRefusal, type SyncUnit, type WorkerEinSyncResult } from "../../../../../server/services/worker-sync-types";
@@ -412,7 +412,7 @@ export async function syncWorkerEins(
     }
     const id = String(row.worker_id ?? "").trim();
     if (!id) continue;
-    const key = t631IdentityValues(id).sort()[0];
+    const key = t631CanonicalKey(id);
     const values = sourceEins.get(key) ?? new Set<string>();
     values.add(String(row.worker_ein ?? "").trim());
     sourceEins.set(key, values);
@@ -455,7 +455,7 @@ export async function syncWorkerEins(
         result.details.push({ remoteWorkerId, action: "skipped", error: "conflicting_source_t631_ids: EIN claimed by multiple T631 identities; no identity changes made" });
         return;
       }
-      if (sourceEins.get(t631IdentityValues(remoteWorkerId).sort()[0])!.size > 1) {
+      if (sourceEins.get(t631CanonicalKey(remoteWorkerId))!.size > 1) {
         result.skipped++;
         result.details.push({ remoteWorkerId, action: "skipped", error: "conflicting_source_eins: repeated worker_id has different EINs" });
         return;
@@ -481,7 +481,7 @@ export async function syncWorkerEins(
       try {
         t631Row = await storage.freemanWorkerIdentities.resolveT631Identity(t631TypeId, remoteWorkerId, einTypeId, rawEin, dryRun);
         if (t631Row && plannedLinks.has(t631Row.workerId) &&
-            !t631IdentityValues(remoteWorkerId).includes(plannedLinks.get(t631Row.workerId)!)) {
+            !t631IdsMatchAcrossPrefix(remoteWorkerId, plannedLinks.get(t631Row.workerId)!)) {
           throw new Error("t631_conflict: EIN-matched worker already has a proposed T631 ID");
         }
       } catch (error) {
@@ -497,6 +497,14 @@ export async function syncWorkerEins(
         if (t631Row.linked) {
           if (dryRun) plannedLinks.set(t631Row.workerId, remoteWorkerId);
           result.details.push({ workerId: t631Row.workerId, remoteWorkerId, action: dryRun ? "would_link_t631" : "linked_t631" });
+        } else if (t631Row.updated) {
+          if (dryRun) plannedLinks.set(t631Row.workerId, remoteWorkerId);
+          result.details.push({
+            workerId: t631Row.workerId,
+            remoteWorkerId,
+            action: dryRun ? "would_update_t631" : "updated_t631",
+            ...(t631Row.previousValue ? { error: `${t631Row.previousValue} -> ${remoteWorkerId}` } : {}),
+          });
         }
       }
       if (!t631Row) {
@@ -587,9 +595,9 @@ export async function syncWorkerEins(
 
       seenEins.set(ein, remoteWorkerId);
 
-      // A preview-only link has no persisted source ID yet. Its EIN already
-      // matched exactly; do not weaken reconciliation's source-identity guard.
-      const repaired = dryRun && t631Row.linked ? { deleted: 0, created: 0 } :
+      // A preview-only link or T631 ID update has not been persisted yet. Its
+      // EIN already matched; do not weaken reconciliation's source-identity guard.
+      const repaired = dryRun && (t631Row.linked || t631Row.updated) ? { deleted: 0, created: 0 } :
         await storage.freemanWorkerIdentities.reconcileWorkerId(
           localWorkerId, einTypeId, ein, dryRun, { typeId: t631TypeId, value: t631Row.value },
         );
@@ -626,7 +634,10 @@ export async function syncWorkerEins(
       if (result.skipped === before.skipped) {
         const changed = (["created", "deleted", "workersCreated", "phonesCreated", "phonesDeleted",
           "optins", "statusesSet", "edlsActivated"] as const).some(key => result[key] !== before[key]) ||
-          result.details.slice(detailCount).some(d => d.action === "linked_t631" || d.action === "would_link_t631");
+          result.details.slice(detailCount).some(d =>
+            d.action === "linked_t631" || d.action === "would_link_t631" ||
+            d.action === "updated_t631" || d.action === "would_update_t631",
+          );
         if (changed) result.rowCounts.changed++;
         else result.rowCounts.unchanged++;
       }

@@ -4,7 +4,7 @@ import { workers } from "@shared/schema";
 import { getClient, runInTransaction } from "../../../../server/storage/transaction-context";
 import { lockWorkerIdentities } from "../../../../server/storage/workers/identity-read-scope";
 import type { WorkerIdStorage } from "../../../../server/storage/workers/ids";
-import { t631IdentityValues } from "../../shared/t631-identity";
+import { t631IdentityValues, t631IdsMatchAcrossPrefix } from "../../shared/t631-identity";
 
 /** Keep identity resolution/attachment atomic; callers may inject reads in tests. */
 export function createFreemanWorkerIdentityStorage(getIds?: () => WorkerIdStorage) {
@@ -25,21 +25,38 @@ export function createFreemanWorkerIdentityStorage(getIds?: () => WorkerIdStorag
         const holder = ein ? await reads.getWorkerIdByTypeAndValue(einTypeId, ein) : undefined;
         if (match) {
           if (holder && holder.workerId !== match.workerId) throw new Error("ein_conflict: incoming EIN belongs to another worker");
-          return { workerId: match.workerId, value: match.value, linked: false };
+          return { workerId: match.workerId, value: match.value, linked: false, updated: false };
         }
         if (!holder) return null;
         const query = client.select({ id: workers.id }).from(workers).where(eq(workers.id, holder.workerId));
         const [worker] = await (dryRun ? query : query.for("update"));
         if (!worker) throw new Error("Worker no longer exists.");
         const identities = await reads.getWorkerIdsByWorkerId(holder.workerId);
-        if (identities.some(row => row.typeId === typeId)) {
-          throw new Error("t631_conflict: EIN-matched worker already has a different T631 ID");
+        const existingT631 = identities.filter(row => row.typeId === typeId);
+        if (existingT631.length > 1) {
+          throw new Error("ambiguous_t631_identity: EIN-matched worker has multiple T631 IDs");
+        }
+        if (existingT631.length === 1) {
+          const current = existingT631[0];
+          if (!t631IdsMatchAcrossPrefix(current.value, value)) {
+            throw new Error("t631_conflict: EIN-matched worker already has a different T631 ID");
+          }
+          if (current.value === value) {
+            return { workerId: holder.workerId, value: current.value, linked: false, updated: false };
+          }
+          const previousValue = current.value;
+          if (!dryRun) {
+            const { storage } = await import("../../../../server/storage/database");
+            const updatedRow = await storage.workerIds.updateWorkerId(current.id, { value });
+            if (!updatedRow) throw new Error("Worker T631 ID no longer exists.");
+          }
+          return { workerId: holder.workerId, value, previousValue, linked: false, updated: true };
         }
         if (!dryRun) {
           const { storage } = await import("../../../../server/storage/database");
           await storage.workerIds.createWorkerId({ workerId: holder.workerId, typeId, value });
         }
-        return { workerId: holder.workerId, value, linked: true };
+        return { workerId: holder.workerId, value, linked: true, updated: false };
       });
     },
     async reconcileWorkerId(workerId: string, typeId: string, value: string, dryRun: boolean, source: { typeId: string; value: string }) {

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   ids: [] as Array<{ id: string; workerId: string; typeId: string; value: string }>,
   failInsert: false,
+  failUpdate: false,
   deleted: [] as string[],
   reconcile: vi.fn(),
   syncStatus: false,
@@ -36,6 +37,13 @@ vi.mock("../../../../server/storage/database", () => ({
     createWorkerId: async (row: any) => {
       if (state.failInsert) throw new Error("insert failed");
       state.ids.push({ id: "new", ...row });
+    },
+    updateWorkerId: async (id: string, patch: { value?: string }) => {
+      if (state.failUpdate) throw new Error("update failed");
+      const existing = state.ids.find(r => r.id === id);
+      if (!existing) return undefined;
+      if (patch.value !== undefined) existing.value = patch.value;
+      return { ...existing };
     },
   } },
 }));
@@ -75,6 +83,7 @@ vi.mock("../../../../server/modules/options-registry", () => ({ getOptionsType: 
 import { createWorkerIdStorage } from "../../../../server/storage/workers/ids";
 import { createFreemanWorkerIdentityStorage } from "../../server/storage/worker-identities";
 import { syncWorkerEins } from "../../server/modules/t631/sync-workers";
+import { t631CanonicalKey, t631IdsMatchAcrossPrefix } from "../../shared/t631-identity";
 
 const row = (id: string, value: string, typeId = "freeman_ein", workerId = "w") => ({ id, value, typeId, workerId });
 const ids = createWorkerIdStorage();
@@ -87,6 +96,7 @@ beforeEach(() => {
   state.ids = [row("source", "123", "t631")];
   state.deleted = [];
   state.failInsert = false;
+  state.failUpdate = false;
   state.syncStatus = state.currentStatus = false;
   state.deactivate.mockReset();
   state.candidates.mockReset().mockResolvedValue([{ workerId: "w", msId: "ms" }]);
@@ -179,13 +189,13 @@ describe("T631 EIN fallback", () => {
   const resolve = (value = "I123", dry = false, ein = "correct") =>
     target.resolveT631Identity("t631", value, "freeman_ein", ein, dry);
   it("reuses numeric identity without changing its spelling", async () => {
-    expect(await resolve()).toEqual({ workerId: "w", value: "123", linked: false });
+    expect(await resolve()).toEqual({ workerId: "w", value: "123", linked: false, updated: false });
     expect(state.ids).toHaveLength(1);
   });
   it("links an EIN owner and is idempotent", async () => {
     state.ids = [row("ein", "correct")];
-    expect(await resolve()).toEqual({ workerId: "w", value: "I123", linked: true });
-    expect(await resolve()).toMatchObject({ linked: false });
+    expect(await resolve()).toEqual({ workerId: "w", value: "I123", linked: true, updated: false });
+    expect(await resolve()).toMatchObject({ linked: false, updated: false });
     expect(state.ids.filter(r => r.typeId === "t631")).toHaveLength(1);
   });
   it("previews attachment without writing", async () => {
@@ -249,6 +259,143 @@ describe("T631 EIN fallback", () => {
       { worker_id: "I123", worker_ein: "correct" }, { worker_id: "123", worker_ein: "correct" },
     ] } }, false);
     expect(result.details.filter(d => d.action === "linked_t631")).toHaveLength(1);
+    expect(result.details.some(d => d.error?.startsWith("conflicting_source_t631_ids"))).toBe(false);
+  });
+});
+
+describe("T631 prefix-agnostic EIN matching", () => {
+  const resolve = (value = "I1001145", dry = false, ein = "1009298") =>
+    target.resolveT631Identity("t631", value, "freeman_ein", ein, dry);
+
+  it("normalizes trailing numeric cores across any non-digit prefix and preserves non-numeric IDs", () => {
+    expect(t631CanonicalKey("1001145")).toBe("1001145");
+    expect(t631CanonicalKey("I1001145")).toBe("1001145");
+    expect(t631CanonicalKey("OA1001145")).toBe("1001145");
+    expect(t631CanonicalKey("Whatever1001145")).toBe("1001145");
+    expect(t631CanonicalKey("ABC")).toBe("ABC");
+    expect(t631CanonicalKey("A1B2")).toBe("A1B2");
+    expect(t631IdsMatchAcrossPrefix("I1001145", "1001145")).toBe(true);
+    expect(t631IdsMatchAcrossPrefix("I1001145", "I1001145")).toBe(true);
+    expect(t631IdsMatchAcrossPrefix("I1001145", "OA1001145")).toBe(true);
+    expect(t631IdsMatchAcrossPrefix("I1001145", "Whatever1001145")).toBe(true);
+    expect(t631IdsMatchAcrossPrefix("I456", "123")).toBe(false);
+    expect(t631IdsMatchAcrossPrefix("I456", "OA123")).toBe(false);
+    expect(t631IdsMatchAcrossPrefix("ABC", "ABC")).toBe(true);
+    expect(t631IdsMatchAcrossPrefix("ABC", "DEF")).toBe(false);
+  });
+
+  it.each(["1001145", "I1001145"])("accepts direct alias %s on EIN match without mutating", async existing => {
+    state.ids = [row("src", existing, "t631"), row("ein", "1009298")];
+    expect(await resolve("I1001145", false, "1009298")).toEqual({
+      workerId: "w", value: existing, linked: false, updated: false,
+    });
+    expect(state.ids.find(r => r.id === "src")?.value).toBe(existing);
+  });
+
+  it.each(["OA1001145", "Whatever1001145"])("updates %s to I1001145 on EIN match and is idempotent", async existing => {
+    state.ids = [row("src", existing, "t631"), row("ein", "1009298")];
+    expect(await resolve("I1001145", false, "1009298")).toEqual({
+      workerId: "w", value: "I1001145", previousValue: existing, linked: false, updated: true,
+    });
+    expect(state.ids.find(r => r.id === "src")?.value).toBe("I1001145");
+    expect(await resolve("I1001145", false, "1009298")).toEqual({
+      workerId: "w", value: "I1001145", linked: false, updated: false,
+    });
+  });
+
+  it.each(["1001145", "I1001145"])("updates %s to OA1001145 when incoming uses a non-I prefix", async existing => {
+    state.ids = [row("src", existing, "t631"), row("ein", "1009298")];
+    expect(await resolve("OA1001145", false, "1009298")).toEqual({
+      workerId: "w", value: "OA1001145", previousValue: existing, linked: false, updated: true,
+    });
+    expect(state.ids.find(r => r.id === "src")?.value).toBe("OA1001145");
+  });
+
+  it("previews T631 ID prefix update in dry-run without mutating", async () => {
+    state.ids = [row("src", "OA1001145", "t631"), row("ein", "1009298")];
+    const before = structuredClone(state.ids);
+    expect(await resolve("I1001145", true, "1009298")).toEqual({
+      workerId: "w", value: "I1001145", previousValue: "OA1001145", linked: false, updated: true,
+    });
+    expect(state.ids).toEqual(before);
+  });
+
+  it("rolls back a failed T631 ID update", async () => {
+    state.ids = [row("src", "OA1001145", "t631"), row("ein", "1009298")];
+    state.failUpdate = true;
+    await expect(resolve("I1001145", false, "1009298")).rejects.toThrow("update failed");
+    expect(state.ids.find(r => r.id === "src")?.value).toBe("OA1001145");
+  });
+
+  it("preserves t631_conflict when numeric core differs", async () => {
+    state.ids = [row("src", "OA123", "t631"), row("ein", "1009298")];
+    await expect(resolve("I456", false, "1009298")).rejects.toThrow("t631_conflict");
+    expect(state.ids.find(r => r.id === "src")?.value).toBe("OA123");
+  });
+
+  it("rejects cross-worker conflict when incoming T631 ID already belongs to another worker", async () => {
+    state.ids = [
+      row("src", "OA1001145", "t631", "w"),
+      row("ein", "1009298", "freeman_ein", "w"),
+      row("other", "I1001145", "t631", "other"),
+    ];
+    await expect(resolve("I1001145", false, "1009298")).rejects.toThrow("ein_conflict");
+    expect(state.ids.find(r => r.id === "src")?.value).toBe("OA1001145");
+  });
+
+  it("rejects ambiguous T631 identity when EIN-matched worker has multiple T631 IDs", async () => {
+    state.ids = [
+      row("src1", "OA1001145", "t631"),
+      row("src2", "X1001145", "t631"),
+      row("ein", "1009298"),
+    ];
+    await expect(resolve("I1001145", false, "1009298")).rejects.toThrow("ambiguous_t631_identity");
+  });
+
+  it.each([true, false])("updates T631 ID in sync, reports change, and prevents EDLS deactivation (dry=%s)", async dry => {
+    state.ids = [row("src", "OA1001145", "t631"), row("ein", "1009298")];
+    state.syncStatus = state.currentStatus = true;
+    state.reconcile.mockResolvedValue({ deleted: 0, created: 0 });
+    const result = await syncWorkerEins({ success: true, data: { workers: [
+      { worker_id: "I1001145", worker_ein: "1009298", worker_ms: "APP" },
+    ] } }, dry);
+    expect(result.errors).toBe(0);
+    expect(result.skipped).toBe(0);
+    expect(result.rowCounts).toEqual({ received: 1, changed: 1, unchanged: 0 });
+    expect(result.edlsDeactivated).toBe(0);
+    expect(state.deactivate).not.toHaveBeenCalled();
+    expect(result.details).toContainEqual({
+      workerId: "w",
+      remoteWorkerId: "I1001145",
+      action: dry ? "would_update_t631" : "updated_t631",
+      error: "OA1001145 -> I1001145",
+    });
+    if (dry) {
+      expect(state.ids.find(r => r.id === "src")?.value).toBe("OA1001145");
+      expect(state.reconcile).not.toHaveBeenCalled();
+    } else {
+      expect(state.ids.find(r => r.id === "src")?.value).toBe("I1001145");
+      expect(state.reconcile).toHaveBeenCalledWith("w", "freeman_ein", "1009298", false, { typeId: "t631", value: "I1001145" });
+    }
+  });
+
+  it("prevalidates conflicting EINs across arbitrary T631 prefixes", async () => {
+    const result = await syncWorkerEins({ success: true, data: { workers: [
+      { worker_id: "OA1001145", worker_ein: "a" },
+      { worker_id: "I1001145", worker_ein: "b" },
+    ] } }, false);
+    expect(result.skipped).toBe(2);
+    expect(state.reconcile).not.toHaveBeenCalled();
+  });
+
+  it("treats arbitrary prefix variants with the same numeric core as one incoming EIN claimant", async () => {
+    state.ids = [row("src", "OA1001145", "t631"), row("ein", "1009298")];
+    state.reconcile.mockResolvedValue({ deleted: 0, created: 0 });
+    const result = await syncWorkerEins({ success: true, data: { workers: [
+      { worker_id: "I1001145", worker_ein: "1009298" },
+      { worker_id: "Whatever1001145", worker_ein: "1009298" },
+    ] } }, false);
+    expect(result.details.filter(d => d.action === "updated_t631")).toHaveLength(1);
     expect(result.details.some(d => d.error?.startsWith("conflicting_source_t631_ids"))).toBe(false);
   });
 });
