@@ -17,6 +17,14 @@
  * created: the ledger loader already migrated the credits); none leaves the
  * month selectable; several or a partial match rejects
  * `allocation_consumption_ambiguous` and writes nothing for the month.
+ * Period date floor: for non-`kind: "payment"` months, candidate payments
+ * dated strictly before the first day of the month's period (`paidOn <
+ * YYYY-MM-01`, derived from `COALESCE(date_received, date_cleared)`) are
+ * excluded before exact/partial matching (payments with `paidOn = null` are
+ * never skipped). Explicit `kind: "payment"` rulings still apply even if the
+ * named payment predates the period (`rulingPaymentBeforePeriod`); floor
+ * activity is reported in `paymentsSkippedBeforePeriod` and
+ * `monthsResolvedByDateFloor`.
  * Sync: idempotent on (wizard, worker). Once S2 work starts on the wizard
  * (the employer-wizards handoff rule) its allocations are left alone; before
  * that S1 changes update or remove unconsumed rows; a consumed upload is
@@ -34,7 +42,7 @@ import { buildLoaderResult, emitLoaderResult, formatLoaderAbortMessage, loaderEx
 import { syncWithholdingAllocations, WITHHOLDING_LOADER as LOADER, WITHHOLDING_REJECTS } from "./lib/withholding-allocations";
 
 // Fleet preflight reads this literal without importing executable loaders.
-const LOGIC_VERSION = 3;
+const LOGIC_VERSION = 4;
 let phase = "CLI arguments";
 
 async function main() {

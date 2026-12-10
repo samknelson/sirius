@@ -112,6 +112,15 @@ function isExactWorkerMatch(p: PaymentEvidence, desired: Map<string, number>): b
     [...desired].every(([w, c]) => p.workers.get(w) === c);
 }
 
+export interface ConsumptionStats {
+  paymentsSkippedBeforePeriod: number;
+  rulingPaymentBeforePeriod: number;
+}
+
+export function periodStartYmd(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}-01`;
+}
+
 /**
  * A payment is relevant to a month when it is the same employer's, has
  * migrated worker credits, and either its credits match the month's workers
@@ -129,17 +138,29 @@ function isExactWorkerMatch(p: PaymentEvidence, desired: Map<string, number>): b
  *   the 14 identical-roster Event Center months while still failing closed if
  *   the named payment is missing, held elsewhere, or no longer matches the
  *   month's exact worker-credit vector.
+ * - Period date floor: because withholding is collected from a month's
+ *   paychecks, any candidate payment dated strictly before the first day of
+ *   the month's work period (`paidOn != null && paidOn < periodStart`) is
+ *   excluded from non-`kind: "payment"` consumption matching. Payments with
+ *   no date (`paidOn == null`) are never skipped (fail closed). Explicit
+ *   `kind: "payment"` rulings still apply even if the named payment predates
+ *   `periodStart`, recording the occurrence in `rulingPaymentBeforePeriod`.
  */
 export function classifyConsumption(
   employerId: string, wizardId: string, totals: number[], desired: Map<string, number>, payments: PaymentEvidence[],
-  ruling?: ExplicitConsumptionRuling, parentNid?: number,
+  ruling?: ExplicitConsumptionRuling, parentNid?: number, periodStart?: string, stats?: ConsumptionStats,
 ): Consumption {
   if (ruling?.kind === "payment") {
     const matched = payments.filter(p => p.employerId === employerId && p.s1Nid === ruling.paymentS1Nid);
     if (matched.length === 1) {
       const p = matched[0];
       const heldByOther = [...p.consumingWizards].some(w => w !== wizardId);
-      if (!heldByOther && isExactWorkerMatch(p, desired)) return { kind: "exact", paymentId: p.paymentId };
+      if (!heldByOther && isExactWorkerMatch(p, desired)) {
+        if (periodStart && p.paidOn != null && p.paidOn < periodStart && stats) {
+          stats.rulingPaymentBeforePeriod++;
+        }
+        return { kind: "exact", paymentId: p.paymentId };
+      }
     }
     return { kind: "ambiguous", exact: matched.length, partial: 0 };
   }
@@ -153,6 +174,10 @@ export function classifyConsumption(
     if (p.employerId !== employerId) continue;
     if (excludedNids && p.s1Nid != null && excludedNids.has(p.s1Nid)) continue;
     if (p.workers.size === 0 && p.unresolvedWorkerEntries === 0) continue;
+    if (periodStart && p.paidOn != null && p.paidOn < periodStart) {
+      if (stats) stats.paymentsSkippedBeforePeriod++;
+      continue;
+    }
     const credited = [...p.workers.values()].reduce((a, b) => a + b, 0);
     if (isExactWorkerMatch(p, desired)) { exact.push(p.paymentId); continue; }
     const heldByOther = [...p.consumingWizards].some(w => w !== wizardId);
@@ -199,6 +224,7 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
     parentsWithAllocate: parents.length, nonEventCenterSkipped: 0, zeroTotal: 0, allocationPossiblyWiped: 0,
     monthsPlanned: 0, monthsWritten: 0, monthsHandedOff: 0, monthsConsumedKept: 0,
     consumedKeptDiffers: 0, consumedInferred: 0, explicitRulingsApplied: 0, unconsumed: 0, eaMissingInDryRun: 0,
+    paymentsSkippedBeforePeriod: 0, monthsResolvedByDateFloor: 0, rulingPaymentBeforePeriod: 0,
     workersMerged: 0, totalMismatch: 0, monthsEmptied: 0, staleRowsKept: 0, rowsCreated: 0, rowsUpdated: 0, rowsUnchanged: 0, rowsDeleted: 0,
   };
   let totalCents = 0, verifyFailures = 0;
@@ -207,6 +233,7 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
   interface Candidate {
     parentNid: number; wizard: MigratedMainWizard; totalCents: number;
     rows: DesiredRow[]; byWorker: Map<string, number>; consumption: Consumption;
+    resolvedByDateFloor: boolean;
   }
   const candidates: Candidate[] = [];
   const wizardClaims = new Map<string, number>();
@@ -300,10 +327,25 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
     const rKey = rulingKey(parentKey(parent));
     const ruling = rKey ? EXPLICIT_CONSUMPTION_RULINGS[rKey] : undefined;
     if (ruling) counts.explicitRulingsApplied++;
+    const periodStart = periodStartYmd(wizard.year, wizard.month);
+    const monthStats: ConsumptionStats = { paymentsSkippedBeforePeriod: 0, rulingPaymentBeforePeriod: 0 };
     const consumption = classifyConsumption(
       wizard.employerId, wizard.id, [allocation.totalCents, sum], byWorker, payments, ruling, parent.nid,
+      periodStart, monthStats,
     );
-    candidates.push({ parentNid: parent.nid, wizard, totalCents: allocation.totalCents, rows, byWorker, consumption });
+    counts.paymentsSkippedBeforePeriod += monthStats.paymentsSkippedBeforePeriod;
+    counts.rulingPaymentBeforePeriod += monthStats.rulingPaymentBeforePeriod;
+    let resolvedByDateFloor = false;
+    if (monthStats.paymentsSkippedBeforePeriod > 0 && consumption.kind !== "ambiguous") {
+      const withoutFloor = classifyConsumption(
+        wizard.employerId, wizard.id, [allocation.totalCents, sum], byWorker, payments, ruling, parent.nid,
+      );
+      if (withoutFloor.kind === "ambiguous") resolvedByDateFloor = true;
+    }
+    candidates.push({
+      parentNid: parent.nid, wizard, totalCents: allocation.totalCents, rows, byWorker, consumption,
+      resolvedByDateFloor,
+    });
   }
 
   // A payment can fund only one month: an exact match claimed by several
@@ -322,6 +364,7 @@ export async function syncWithholdingAllocations(opts: { dryRun: boolean }): Pro
       rejects.add("allocation_consumption_ambiguous", { parentNid: c.parentNid }, c.parentNid);
       continue;
     }
+    if (c.resolvedByDateFloor) counts.monthsResolvedByDateFloor++;
     counts.monthsPlanned++;
     try {
       const outcome = await target.reconcileMonth({

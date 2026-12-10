@@ -25,6 +25,8 @@ export interface PaymentEvidence {
   s1Nid: number | null;
   employerId: string;
   amountCents: number;
+  /** America/Los_Angeles YYYY-MM-DD calendar date from COALESCE(date_received, date_cleared), or null when both are null. */
+  paidOn: string | null;
   /** S2 worker id → credited cents (positive), from s1-import entries referencing the payment. */
   workers: Map<string, number>;
   /** Entries whose participant does not resolve to exactly one worker. */
@@ -175,8 +177,9 @@ export const s1WithholdingAllocations = {
 
   /** Every migrated payment S1 marked allocated, with its migrated worker credits. */
   async paymentEvidence(): Promise<PaymentEvidence[]> {
-    const payments = await rows<{ id: string; amount: string; employer_id: string; s1_nid: string | null }>(sql`
-      SELECT p.id, p.amount::text AS amount, ea.entity_id AS employer_id, p.details->>'s1Nid' AS s1_nid
+    const payments = await rows<{ id: string; amount: string; employer_id: string; s1_nid: string | null; paid_on: string | null }>(sql`
+      SELECT p.id, p.amount::text AS amount, ea.entity_id AS employer_id, p.details->>'s1Nid' AS s1_nid,
+        to_char(COALESCE(p.date_received, p.date_cleared), 'YYYY-MM-DD') AS paid_on
       FROM ledger_payments p JOIN ledger_ea ea ON ea.id = p.ledger_ea_id
       WHERE p.details->>'source' = 's1-migration' AND p.details->>'s1LedgerAllocated' = 'Yes'
         AND ea.entity_type = 'employer'`);
@@ -184,6 +187,7 @@ export const s1WithholdingAllocations = {
       paymentId: p.id,
       s1Nid: p.s1_nid != null && /^\d+$/.test(p.s1_nid) ? Number(p.s1_nid) : null,
       employerId: p.employer_id, amountCents: toCents(p.amount),
+      paidOn: p.paid_on ?? null,
       workers: new Map(), unresolvedWorkerEntries: 0, consumingWizards: new Set(),
     }]));
     if (!byId.size) return [];

@@ -310,7 +310,7 @@ export const FLEET: FleetStep[] = [
     id: "withholding-allocations",
     script: "load-withholding-allocations.ts",
     loader: "s1-withholding-allocations",
-    logicVersion: 3,
+    logicVersion: 4,
     supportsForceReconcile: true,
     supportsAllowFindings: false,
     supportsAllowRejects: true,
