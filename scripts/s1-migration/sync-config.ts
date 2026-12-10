@@ -251,7 +251,7 @@ export const FLEET: FleetStep[] = [
     id: "elections",
     script: "load-elections.ts",
     loader: "t16-elections",
-    logicVersion: 3,
+    logicVersion: 4,
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,
