@@ -82,6 +82,7 @@ import "./../../components/sitespecific.bao/scripts/migrate/components/sitespeci
 import "./../../components/sitespecific.bao/scripts/migrate/components/sitespecific.bao/1147_create_ee_contribution_rates";
 import "./../../components/sitespecific.bao/scripts/migrate/components/sitespecific.bao/1148_open_enrollment_windows";
 import "./../../components/sitespecific.bao/scripts/migrate/components/sitespecific.bao/1149_note_delete_policy";
+import "./../../components/sitespecific.bao/scripts/migrate/components/sitespecific.bao/1150_bao_monthly_withholding_flag";
 import "./../../components/sitespecific.freeman/scripts/migrate/core/1024_drop_freeman_crewleads";
 import "./../../components/sitespecific.freeman/scripts/migrate/components/sitespecific.freeman/001_create_crewleads";
 import "./../../components/sitespecific.freeman.edls_migrate/scripts/migrate/components/sitespecific.freeman.edls_migrate/001_create_staging";

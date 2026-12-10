@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { db } from "../../../server/db";
-import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
+import { db } from "../../../../../../server/db";
+import { registerComponentMigration, type Migration } from "../../../../../../server/services/boot/migration-runner";
 
 /**
  * Employee withholding is no longer collected on monthly-hours uploads created
@@ -11,7 +11,7 @@ import { registerMigration, type Migration } from "../../../server/services/boot
  * only rows without the key are written.
  */
 const migration: Migration = {
-  version: 1228,
+  version: 1150,
   name: "bao_monthly_withholding_flag",
   description: "Mark existing native BAO monthly-hours uploads as collecting employee withholding.",
   async up() {
@@ -26,5 +26,5 @@ const migration: Migration = {
   },
 };
 
-registerMigration(migration);
+registerComponentMigration("sitespecific.bao", migration);
 export default migration;

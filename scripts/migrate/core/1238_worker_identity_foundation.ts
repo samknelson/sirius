@@ -23,7 +23,7 @@ import { SSN_DOCUMENT_FILE_TYPE, SYSTEM_WORKER_ID_TYPES } from "../../../shared/
  * Idempotent: IF NOT EXISTS / ON CONFLICT DO NOTHING / guarded copy.
  */
 const migration: Migration = {
-  version: 1232,
+  version: 1238,
   name: "worker_identity_foundation",
   description:
     "Add worker_ids.data; seed system worker ID types (Reported SSN (unconfirmed), Incorrectly reported SSN, Previous SSN, Alternate Tax ID) and the SSN document file type; create contact_names, worker_ssn_history and worker_identity_review; copy worker_match_review into worker_identity_review and drop it.",

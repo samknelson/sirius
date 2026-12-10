@@ -114,6 +114,33 @@ All paths are relative to the component directory and must resolve to existing f
 
 ---
 
+## Phase 2: Core Migration Numbers & Bridge
+
+- **Date:** 2026-12-10
+- **Collision resolution:**
+  - Moved BAO's `1228_bao_monthly_withholding_flag.ts` out of core to `components/sitespecific.bao/scripts/migrate/components/sitespecific.bao/1150_bao_monthly_withholding_flag.ts` (registered under `sitespecific.bao` at component version `1150`, idempotent).
+  - Moved BAO's four worker-match/identity migrations out of the colliding `1228`–`1233` range to core `1235`–`1238` (`1235_create_worker_match_tables.ts`, `1236_create_worker_duplicate_candidates.ts`, `1237_create_worker_match_review.ts`, `1238_worker_identity_foundation.ts`; all idempotent, ready to move into `worker.duplicates` / `worker.identity` in Phase 3).
+  - Removed the orphan `1227_coverage_readiness_work` import from `scripts/migrate/index.ts` (owned by `components/trust.benefits` via `generated-components.ts`).
+  - Added core migration `scripts/migrate/core/1234_bridge_bao_main_1228_1233.ts`, modeled on `1228_bridge_bao_lineage.ts`. For each of `origin/main`'s `1228`–`1233`, it checks a concrete database marker (`processes`/`semaphores`/`users.session_version` for `1228`, postal `content ? 'body'` for `1229`, non-CASCADE `sitespecific_bao_case_notes_note_id_fkey` for `1230`, `files.trusted`/`trusted_content_hash` for `1231`, `log_entry_retention` variable / legacy `log-cleanup` cron for `1232`, `idx_winston_logs_retention` for `1233`) and replays only the missing main migrations in ascending order. Never runs BAO-only migrations; idempotent no-op on main-lineage or already-bridged databases.
+- **What boot does on a DB stamped `1228` (with BAO's withholding flag, before BAO 1229–1232):**
+  1. Core runner runs `1229` (`postal_template_body_html`), `1230` (`bao_note_delete_policy`), `1231` (`file_inline_trust`), `1232` (`log_entry_retention`), and `1233` (`log_retention_index`).
+  2. Core runner runs `1234` (`bridge_bao_main_1228_1233`): detects missing `1228` markers (`processes`, `semaphores`, `users.session_version`) and replays `1228_bridge_bao_lineage` (which drops `contacts_email_lower_unique` and replays main `1121`–`1136`). Sees `1229`–`1233` markers already present and skips them.
+  3. Core runner runs `1235`–`1238`, creating the worker-match, duplicate-candidates, and worker-identity tables and seeding the system worker ID / SSN document file types; stamps `migrations_version = 1238`.
+  4. Component migration runner runs `sitespecific.bao` `1150_bao_monthly_withholding_flag` (idempotent; leaves already-flagged uploads untouched and flags any unflagged native uploads).
+  5. Startup drift check (`checkAggregateSchemaDrift`) passes with zero drift.
+- **What boot does on a DB stamped `1232` (with BAO's withholding flag and BAO's 1229–1232 worker tables, e.g. `bao-stg` / `bao-prd`):**
+  1. Core runner skips `1228`–`1232` (already at stamp `1232`) and runs `1233` (`log_retention_index`).
+  2. Core runner runs `1234` (`bridge_bao_main_1228_1233`): detects missing markers for main `1228`, `1229` (if any legacy postal template exists), `1230` (if `sitespecific_bao_case_notes` FK is not `ON DELETE CASCADE`), `1231`, and `1232`, and replays each missing main migration in ascending order (`1228` → `1229` → `1230` → `1231` → `1232`).
+  3. Core runner runs `1235`–`1238` idempotently (`IF NOT EXISTS` / `ON CONFLICT DO NOTHING`) over the already-existing BAO worker tables without error or data loss; stamps `migrations_version = 1238`.
+  4. Component migration runner runs `sitespecific.bao` `1150_bao_monthly_withholding_flag` (idempotent no-op for already-flagged uploads).
+  5. Startup drift check (`checkAggregateSchemaDrift`) passes with zero drift.
+- **Verification:**
+  - `tests/migrations/core-migration-versions.test.ts` (expanded to check both `scripts/migrate/core` and `components/*/scripts/migrate/core`): passed.
+  - `tests/migrations/bao-bridge-1228-1233-postgres.test.ts` (isolated PostgreSQL cluster testing both `1228` and `1232` upgrades + `1234` re-run idempotency + `checkAggregateSchemaDrift`): passed (0 drift on both).
+  - `npm run check`: passed with zero errors.
+
+---
+
 ## Phase 1: Merge & Conflict Resolution
 
 - **Date:** 2026-12-10

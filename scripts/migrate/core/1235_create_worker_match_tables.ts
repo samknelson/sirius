@@ -16,7 +16,7 @@ import { registerMigration, type Migration } from "../../../server/services/boot
  * Idempotent: every statement is IF NOT EXISTS.
  */
 const migration: Migration = {
-  version: 1229,
+  version: 1235,
   name: "create_worker_match_tables",
   description:
     "Create worker_ssn_keys, worker_name_tokens and worker_match_index_state (duplicate-worker candidate side tables, cascade with the worker), worker_not_duplicate (ordered pair, unique, cascade with either worker, decided_by/at/note), and index contacts.birth_date.",

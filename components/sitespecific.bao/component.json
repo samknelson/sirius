@@ -89,6 +89,7 @@
     "scripts/migrate/components/sitespecific.bao/1146_case_comm_notice_deadline.ts",
     "scripts/migrate/components/sitespecific.bao/1147_create_ee_contribution_rates.ts",
     "scripts/migrate/components/sitespecific.bao/1148_open_enrollment_windows.ts",
-    "scripts/migrate/components/sitespecific.bao/1149_note_delete_policy.ts"
+    "scripts/migrate/components/sitespecific.bao/1149_note_delete_policy.ts",
+    "scripts/migrate/components/sitespecific.bao/1150_bao_monthly_withholding_flag.ts"
   ]
 }

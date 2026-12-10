@@ -14,7 +14,7 @@ import { registerMigration, type Migration } from "../../../server/services/boot
  * Starts empty; the first scan fills it. Idempotent (IF NOT EXISTS).
  */
 const migration: Migration = {
-  version: 1230,
+  version: 1236,
   name: "create_worker_duplicate_candidates",
   description:
     "Create worker_duplicate_candidates (ordered unique worker pair, level, reasons, first/last seen, status open|merged|not_duplicate|worker_deleted, closed_at/by, merged_into_worker_id) for the nightly Possible Duplicate Workers scan.",
