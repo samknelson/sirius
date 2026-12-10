@@ -39,9 +39,12 @@ import * as startup34 from "./../../components/trust.providers.login/server/star
 import * as startup35 from "./../../components/worker.aat/server/startup";
 import * as startup36 from "./../../components/worker.badges/server/startup";
 import * as startup37 from "./../../components/worker.certifications/server/startup";
-import * as startup38 from "./../../components/worker.ratings/server/startup";
-import * as startup39 from "./../../components/worker.relations/server/startup";
-import * as startup40 from "./../../components/worker.skills/server/startup";
-import * as startup41 from "./../../components/worker.steward/server/startup";
-import * as startup42 from "./../../components/worker.tos/server/startup";
-export const componentStartups: ComponentStartup[] = [startup0, startup1, startup2, startup3, startup4, startup5, startup6, startup7, startup8, startup9, startup10, startup11, startup12, startup13, startup14, startup15, startup16, startup17, startup18, startup19, startup20, startup21, startup22, startup23, startup24, startup25, startup26, startup27, startup28, startup29, startup30, startup31, startup32, startup33, startup34, startup35, startup36, startup37, startup38, startup39, startup40, startup41, startup42];
+import * as startup38 from "./../../components/worker.duplicates/server/startup";
+import * as startup39 from "./../../components/worker.identity/server/startup";
+import * as startup40 from "./../../components/worker.merge/server/startup";
+import * as startup41 from "./../../components/worker.ratings/server/startup";
+import * as startup42 from "./../../components/worker.relations/server/startup";
+import * as startup43 from "./../../components/worker.skills/server/startup";
+import * as startup44 from "./../../components/worker.steward/server/startup";
+import * as startup45 from "./../../components/worker.tos/server/startup";
+export const componentStartups: ComponentStartup[] = [startup0, startup1, startup2, startup3, startup4, startup5, startup6, startup7, startup8, startup9, startup10, startup11, startup12, startup13, startup14, startup15, startup16, startup17, startup18, startup19, startup20, startup21, startup22, startup23, startup24, startup25, startup26, startup27, startup28, startup29, startup30, startup31, startup32, startup33, startup34, startup35, startup36, startup37, startup38, startup39, startup40, startup41, startup42, startup43, startup44, startup45];

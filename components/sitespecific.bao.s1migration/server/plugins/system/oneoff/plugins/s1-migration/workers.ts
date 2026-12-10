@@ -6,7 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { advanceWorkerSequenceSafely, applySiriusIdOwnershipPlan, readSiriusIdOwnershipSnapshot, type ApplySiriusIdOwnershipPlanInput, type ApplySiriusIdOwnershipPlanResult } from "./sirius-id-ownership";
 import type { SiriusIdOwnershipSnapshot } from "./sirius-id-ownership-plan";
 import { stripWorkerData } from '../../../../../../../../server/storage/workers/row-projection';
-import { lockWorkerMatchIdentity, refreshWorkerMatchIndex } from '../../../../../../../../server/storage/workers/match-index';
+import { lockWorkerMatchIdentity, refreshWorkerMatchIndex } from '../../../../../../../worker.duplicates/server/storage/workers/match-index';
 
 export interface S1WorkerOperations {
 

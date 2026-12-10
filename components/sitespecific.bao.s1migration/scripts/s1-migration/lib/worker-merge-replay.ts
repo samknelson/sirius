@@ -30,7 +30,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "../../../../../server/storage/db";
-import { previewWorkerMerge, runWorkerMerge, WorkerMergeError } from "../../../../../server/services/worker-merge/merge";
+import { previewWorkerMerge, runWorkerMerge, WorkerMergeError } from "../../../../worker.merge/server/storage/merge";
 import { RejectLog } from "./loader-utils";
 import { getMappings, markSourceDeleted } from "./idmap";
 import { emptySummary, type SyncSummary } from "./sync";

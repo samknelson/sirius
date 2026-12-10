@@ -12,8 +12,8 @@
 import {
   s1WithholdingAllocations as target,
   type DesiredRow, type MigratedMainWizard, type PaymentEvidence, type StagedFeed, type StagedNode,
-} from "../../../server/plugins/system/oneoff/plugins/s1-migration/withholding-allocations";
-import { resolveBaoWithholdingAccount } from "../../../../../server/plugins/wizards/engine/types/bao-withholding-account";
+} from "../../../server/storage/withholding-allocations";
+import { resolveBaoWithholdingAccount } from "../../../../sitespecific.bao/server/plugins/wizards/engine/types/bao-withholding-account";
 import { mergeResolver, references, sourceJson } from "./file-candidates";
 import { RejectLog } from "./loader-utils";
 import { emptySummary, type SyncSummary } from "./sync";

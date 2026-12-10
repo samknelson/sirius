@@ -1,11 +1,11 @@
 import { and, sql, type SQL } from "drizzle-orm";
 import { wizards } from "@shared/schema";
 import type { WizardMutationContext, WizardMutationPolicy } from "../../../../server/storage/wizard-mutation-policy";
-import { s1ImportedUpload, carriesS1Provenance, S1_MIGRATED_DELETE_REFUSAL, S1_PROVENANCE_WRITE_REFUSAL } from "@shared/s1-imported-upload";
+import { s1ImportedUpload, carriesS1Provenance, S1_MIGRATED_DELETE_REFUSAL, S1_PROVENANCE_WRITE_REFUSAL } from "../../shared/s1-imported-upload";
 import { isBaoProcessAdmitted, BAO_PROCESS_DELETE_REFUSAL, PROCESS_PROTOCOL } from "../../shared/wizard-process-lifecycle";
 
 function noHistory(): SQL {
-  return sql`coalesce(${wizards.data}->'historicalEmployerUpload'->>'kind', '') <> 's1-employer-upload'`;
+  return sql`NOT (jsonb_typeof(coalesce(${wizards.data}, 'null'::jsonb)) = 'object' AND (${wizards.data} ? 's1Import' OR ${wizards.data} ? 'historicalEmployerUpload'))`;
 }
 function notManaged(): SQL {
   return sql`coalesce(${wizards.data} #>> '{progress,process,protocol}', '') <> ${PROCESS_PROTOCOL}`;

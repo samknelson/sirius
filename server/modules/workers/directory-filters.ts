@@ -1,5 +1,5 @@
 import { normalizeWorkerDirectoryFilters } from "@shared/worker-directory-filters";
-import { normalizeWorkerBenefitRoleFilters } from "../../../components/trust.benefits/shared/worker-benefit-role-filters";
+import { normalizeWorkerFilterExtensions } from "../../storage/workers/query-extensions";
 import { isCacheInitialized, isComponentEnabledSync } from "../../services/component/cache";
 import type { WorkersExportParams } from "../../storage/workers";
 
@@ -22,6 +22,6 @@ export function parseWorkersWithDetailsFilters(query: Record<string, unknown>): 
     memberStatusId: scalar("memberStatusId"),
     representativeId: scalar("representativeId"),
     ...normalizeWorkerDirectoryFilters(query),
-    ...normalizeWorkerBenefitRoleFilters(query, isCacheInitialized() && isComponentEnabledSync("trust.benefits")),
+    ...(normalizeWorkerFilterExtensions(query) as Record<string, unknown>),
   };
 }

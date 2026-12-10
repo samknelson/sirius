@@ -96,7 +96,7 @@ import { registerEntityFileRoutes } from "../../../../server/modules/entity-file
 import { enforceWizardRecordAccess } from "../../../../server/plugins/wizards/entity-access";
 import { deleteWizardWithAttachments, S1_ATTACHMENT_REFUSAL } from "../../../../server/plugins/wizards/attachments";
 import { createWizardStorage } from "../../../../server/storage/wizards";
-import { S1_MIGRATED_DELETE_REFUSAL, S1_PROVENANCE_WRITE_REFUSAL } from "../../../../shared/s1-imported-upload";
+import { S1_MIGRATED_DELETE_REFUSAL, S1_PROVENANCE_WRITE_REFUSAL } from "../../shared/s1-imported-upload";
 
 const MIGRATED = "s1-employer-upload-3000";
 const NATIVE = "native-wizard";

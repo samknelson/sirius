@@ -29,7 +29,7 @@ import { parseYmdParts } from '@shared/utils/date';
 import { tableExists } from "./utils";
 // Name edits re-derive the duplicate-worker name tokens. (A birth-date edit
 // needs nothing: the DOB candidate block reads contacts.birth_date directly.)
-import { refreshWorkerMatchIndexForContacts } from "./workers/match-index";
+import { refreshWorkerMatchIndexForContactsIfRegistered } from "./worker-match-hooks";
 import { normalizeContactEmail } from "@shared/utils/contact-email";
 
 async function invalidateContactIdentityAccess(): Promise<void> {
@@ -1055,7 +1055,7 @@ export function createContactStorage(): ContactStorage {
           })
           .where(eq(contacts.id, contactId))
           .returning();
-        if (row) await refreshWorkerMatchIndexForContacts([row.id]);
+        if (row) await refreshWorkerMatchIndexForContactsIfRegistered([row.id]);
         return row;
       });
       
@@ -1105,7 +1105,7 @@ export function createContactStorage(): ContactStorage {
           })
           .where(eq(contacts.id, contactId))
           .returning();
-        if (row) await refreshWorkerMatchIndexForContacts([row.id]);
+        if (row) await refreshWorkerMatchIndexForContactsIfRegistered([row.id]);
         return row;
       });
       

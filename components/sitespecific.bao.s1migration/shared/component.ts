@@ -7,7 +7,7 @@ export const component: ComponentDefinition = {
   enabledByDefault: false,
   category: "site-specific",
   dependsOnComponents: [
-    "sitespecific.bao", "cardcheck", "trust.benefits",
+    "sitespecific.bao", "worker.merge", "worker.duplicates", "cardcheck", "trust.benefits",
     "trust.benefits.eligibility.exemptions", "trust.elections", "trust.benefits.scan", "worker.relations",
   ],
 };

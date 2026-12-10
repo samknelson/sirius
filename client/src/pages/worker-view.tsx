@@ -2,7 +2,6 @@ import { Mail, Phone, MapPin, Calendar, IdCard, Building2, Home, Briefcase, User
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ContactPostal, PhoneNumber as PhoneNumberType, WorkerId, WorkerIdType, Employer, WorkerWs, EmploymentStatus, BargainingUnit } from "@shared/schema";
-import { ComponentSlot } from "@/lib/component-contributions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { WorkerLayout, useWorkerLayout } from "@/components/layouts/WorkerLayout";
@@ -13,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatYmd } from "@shared/utils/date";
 import { isSystemWorkerIdType, systemWorkerIdTypeById } from "@shared/worker-identity";
-import { WorkerNames } from "@/components/worker/WorkerNames";
+import { ComponentSlot } from "@/lib/component-contributions";
 
 interface CurrentEmploymentEntry {
   id: string;
@@ -155,7 +154,7 @@ function WorkerDetailsContent() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {isStaff ? (
               <div className="md:col-span-2">
-                <WorkerNames workerId={worker.id} legalName={contact?.displayName || 'Loading...'} />
+                <ComponentSlot name="worker.view.names" props={{ workerId: worker.id, legalName: contact?.displayName || "Loading..." }} />
               </div>
             ) : (
               <div className="space-y-2">

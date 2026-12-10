@@ -3,7 +3,6 @@ import { sanitizeHtml } from "@shared/utils/html";
 import { likePatternMatches } from "../path-match";
 import { alterHooks } from "@shared/alter";
 import { oneoffHelp } from "./oneoff";
-import { baoStaleEmploymentHelp } from "./bao-stale-employment";
 import { richEditorFormattingHelp } from "./editor-formatting";
 import { adminUserPermissionsHelp } from "./admin-user-permissions";
 import { emailMessageDefaultsHelp, postalMessageDefaultsHelp, composeMessageDefaultsHelp } from "./message-defaults";
@@ -25,8 +24,6 @@ import { reportTypeHelp } from "./report-types";
 import { maskModeHelp } from "./mask-mode";
 import { denormStatusHelp, denormRelationshipsHelp } from "./denorm";
 import { postalAddressLinesHelp } from "./postal-address-lines";
-import { workerPossibleDuplicatesHelp } from "./worker-possible-duplicates";
-import { workerIdentityReviewHelp } from "./worker-identity-review";
 
 /**
  * A "system" help entry ships as source code and is always present,
@@ -51,7 +48,6 @@ export const systemHelpEntriesHook = alterHooks.declareSync<SystemHelpEntry[], R
 });
 
 const entries: SystemHelpEntry[] = [
-  baoStaleEmploymentHelp,
   postalAddressLinesHelp,
   richEditorFormattingHelp,
   maskModeHelp,
@@ -70,8 +66,6 @@ const entries: SystemHelpEntry[] = [
   uploadLimitsHelp,
   ...messagingConfigurationHelp,
   ...workerRecordHelp,
-  ...workerPossibleDuplicatesHelp,
-  ...workerIdentityReviewHelp,
   ...organizationRecordHelp,
   ...conditionalDomainHelp,
   ...importsPensionReportsHelp,

@@ -164,9 +164,9 @@ export function findViolationsInSource(file: string, source: string): Violation[
 }
 
 function listWorkingTreeFiles(): string[] {
-  const tracked = execSync("git ls-files", { encoding: "utf8" });
+  const tracked = execSync("git ls-files", { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
   const untracked = execSync("git ls-files --others --exclude-standard", {
-    encoding: "utf8",
+    encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
   });
   return Array.from(
     new Set(

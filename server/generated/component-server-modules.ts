@@ -106,6 +106,7 @@ import "./../../components/sitespecific.bao/server/plugins/system/cron/plugins/b
 import "./../../components/sitespecific.bao/server/plugins/system/cron/plugins/baoCobraCaseReconcile";
 import "./../../components/sitespecific.bao/server/plugins/system/cron/plugins/baoDcReleaseQueued";
 import "./../../components/sitespecific.bao/server/plugins/system/cron/plugins/baoCaseDeadlineLapse";
+import "./../../components/sitespecific.bao/server/plugins/system/cron/plugins/baoStaleEmploymentTermination";
 import "./../../components/sitespecific.bao/server/plugins/tokens/plugins/sitespecific-bao-case";
 import "./../../components/sitespecific.bao/server/plugins/tokens/plugins/sitespecific-bao-appeal";
 import "./../../components/sitespecific.bao/server/plugins/trust/eligibility/plugins/sitespecific-bao-start-delta";
@@ -175,4 +176,7 @@ import "./../../components/trust.providers/server/plugins/tokens/plugins/trust-p
 import "./../../components/trust.providers.edi/server/plugins/wizards/plugins/trust-provider-edi";
 import "./../../components/trust.providers.edi/server/plugins/dashboard/plugins/edi-summary";
 import "./../../components/trust.providers.edi/server/plugins/wizards/plugins/report-trust-coverage-conflicts";
+import "./../../components/worker.duplicates/server/plugins/system/cron/plugins/workerDuplicateScan";
+import "./../../components/worker.duplicates/server/plugins/system/cron/plugins/workerMatchIndexSync";
+import "./../../components/worker.duplicates/server/plugins/wizards/plugins/report-workers-duplicate-calibration";
 export {};

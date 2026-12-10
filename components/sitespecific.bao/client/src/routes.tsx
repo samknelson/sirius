@@ -18,6 +18,7 @@ const admin: Access = { permission: "admin", component: "sitespecific.bao" };
 
 /** Stable public addresses and their original page-level access gates. */
 export const routes: OwnedRoute[] = [
+  route("/ledger/payments/deferred-from-s1", lazy(() => import("./pages/ledger/s1-deferred-payments")), { policy: "staff", component: "ledger" }),
   route("/wizards/bao-exemptions/:id", lazy(() => import("@/pages/wizard-view")), {}),
   route("/trust/provider/:id/premium-files", lazy(() => import("./pages/trust-provider-premium-files")), { tabId: "premium-files", entityType: "provider" }),
   route("/workers/:id/cases", lazy(() => import("./pages/workers/cases")), { tabId: "cases", entityType: "worker" }),

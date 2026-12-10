@@ -9,7 +9,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import {
   Select,
   SelectContent,
@@ -195,7 +194,7 @@ export default function EmployerComplianceDashboard() {
   const monthlyWizardTypes = useMemo(
     // Corrections are counted inside their monthly upload's cell; they
     // never stand in for (or count against) a month's own upload.
-    () => wizardTypes.filter((wt) => wt.isMonthly === true && wt.name !== BAO_MONTHLY_HOURS_CORRECTION_TYPE),
+    () => wizardTypes.filter((wt) => wt.isMonthly === true && wt.name !== "bao_monthly_hours_correction"),
     [wizardTypes],
   );
 

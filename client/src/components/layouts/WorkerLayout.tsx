@@ -1,6 +1,5 @@
 import { createContext, useContext, ReactNode, useMemo } from "react";
-import { User, GitMerge } from "lucide-react";
-import { WORKER_MERGE_PERMISSION, workerMergeUrl } from "@shared/worker-merge";
+import { User } from "lucide-react";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Worker, Contact } from "@shared/schema";
@@ -12,7 +11,6 @@ import { RECORD_ACTIONS_SLOT, type RecordActionsProps } from "@/lib/record-actio
 import { useWorkerTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { usePersonalDisplay } from "@/privacy/MaskMode";
-import { useAuth } from "@/contexts/AuthContext";
 import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
 import {
   RecordTitleBar,
@@ -51,8 +49,6 @@ interface WorkerLayoutProps {
 
 export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
   const { id } = useParams<{ id: string }>();
-  const { hasPermission } = useAuth();
-  const canMerge = hasPermission(WORKER_MERGE_PERMISSION);
   const [location] = useLocation();
   // The payment page is shared by the account payment flow and the saved
   // payment-methods tab. Its page component predates the split tab and still
@@ -206,14 +202,6 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
           }
           actions={
             <>
-              {canMerge && (
-                <Button asChild variant="outline" size="sm" data-testid="button-merge-duplicate">
-                  <Link href={workerMergeUrl(worker.id, null)}>
-                    <GitMerge className="h-4 w-4 mr-1" />
-                    Merge duplicate
-                  </Link>
-                </Button>
-              )}
               <ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: worker, entityLabel: "Worker" } satisfies RecordActionsProps} />
             </>
           }

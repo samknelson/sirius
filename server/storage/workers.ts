@@ -4,7 +4,6 @@ import { prepareRecordDeletion, finishRecordDeletion } from "./deletion-effects"
 import { getClient, onAfterCommit, runInTransaction } from './transaction-context';
 import { stripWorkerData } from "./workers/row-projection";
 import { workers, contacts, employers, workerHours, workerMshDenorm, workerWshDenorm, workerEmploymentDenorm, denorm, type Worker } from "@shared/schema";
-import type { WorkerBenefitRoleFilters } from "../../components/trust.benefits/shared/worker-benefit-role-filters";
 import type { WorkerDirectoryFilters, WorkerDirectoryRecordExtensions } from "@shared/worker-directory-filters";
 import type { WorkerExportGroup } from "@shared/worker-export";
 import { eq, sql, and, or, ne, isNull, inArray, type SQL } from "drizzle-orm";
@@ -17,20 +16,8 @@ import { isComponentEnabledSync } from "../services/component/cache";
 import { provenanceCreatedDate } from "./system/entity-metadata-order";
 import { eventBus, EventType } from "../services/event-bus";
 import { tableExists } from "./utils";
-import {
-  WORKER_MATCH_CONFIG,
-  compareMatchScores,
-  indexableNameTokens,
-  normalizeIdentity,
-  scoreWorkerMatch,
-  ssnBlockingKeys,
-  type WorkerIdentityInput,
-  type WorkerMatchConfig,
-  type WorkerMatchScore,
-} from "../services/worker-match";
-import { getCommonNameTokens, loadWorkerMatchExtras, lockWorkerMatchIdentity, refreshWorkerMatchIndex } from "./workers/match-index";
 import { SYSTEM_WORKER_ID_TYPES } from "@shared/worker-identity";
-import { insertWorkerSsnHistory } from "./workers/ssn-identity";
+import { findPossibleDuplicateWorkersIfRegistered, lockWorkerMatchIdentityIfRegistered, recordWorkerSsnHistoryIfRegistered, refreshWorkerMatchIndexIfRegistered } from "./worker-match-hooks";
 
 
 
@@ -94,7 +81,14 @@ export const ssnValidate = createAsyncStorageValidator<{ ssn: string | null; wor
 );
 
 /** An incoming identity to find duplicate-worker candidates for. */
-export interface WorkerMatchCandidateRow extends WorkerIdentityInput {
+export interface WorkerMatchCandidateRow {
+  given?: string | null;
+  middle?: string | null;
+  family?: string | null;
+  ssn?: string | null;
+  birthDate?: string | null;
+  aliases?: Array<{ given?: string | null; middle?: string | null; family?: string | null }>;
+  altSsns?: Array<{ value: string; kind: string }>;
   /** Set when the identity IS an existing worker (self and not-duplicate pairs are skipped). */
   workerId?: string | null;
 }
@@ -103,7 +97,7 @@ export type WorkerMatchCandidateOptions = {
   /** Calendar "today" for DOB validity (defaults to the site's today). */
   today?: string;
   /** Calibration override; defaults to WORKER_MATCH_CONFIG. */
-  config?: WorkerMatchConfig;
+  config?: any;
   /**
    * Whole-database pair scan (the nightly duplicate report). Requires
    * `row.workerId`; only candidates whose id sorts AFTER that worker are
@@ -122,7 +116,7 @@ export interface WorkerMatchCandidate {
   family: string | null;
   birthDate: string | null;
   ssnLast4: string | null;
-  score: WorkerMatchScore;
+  score: any;
 }
 
 export interface WorkerEmployerSummary {
@@ -182,7 +176,7 @@ export interface PaginatedWorkersResult {
   totalPages: number;
 }
 
-export interface WorkersExportParams extends WorkerBenefitRoleFilters, WorkerDirectoryFilters {
+export interface WorkersExportParams extends Record<string, unknown>, WorkerDirectoryFilters {
   exportGroups?: WorkerExportGroup[];
   includeSensitive?: boolean;
   ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
@@ -1174,104 +1168,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       row: WorkerMatchCandidateRow,
       options: WorkerMatchCandidateOptions,
     ): Promise<WorkerMatchCandidate[]> {
-      const config = options.config ?? WORKER_MATCH_CONFIG;
-      const employerId = options.scope === "employer" ? options.employerId?.trim() || null : null;
-      if (options.scope === "employer" && !employerId) {
-        throw new Error("findWorkerMatchCandidates: scope \"employer\" requires an employerId");
-      }
-      const incoming = normalizeIdentity(row, { today: options.today, config });
-      const ssnKeys = ssnBlockingKeys(incoming.ssn);
-      const common = await getCommonNameTokens();
-      // Short and very common tokens never drive the name block on their
-      // own; a candidate sharing only those is still found through the DOB
-      // block when the date of birth matches.
-      const tokens = indexableNameTokens(incoming.tokens, config).filter((t) => !common.has(t));
-      if (!incoming.birthDate && ssnKeys.length === 0 && tokens.length === 0 && !incoming.ssnDigits) return [];
-
-      const blocks: SQL[] = [];
-      if (incoming.birthDate) {
-        blocks.push(sql`SELECT w.id AS worker_id, 2 AS weight FROM workers w
-          JOIN contacts c ON c.id = w.contact_id WHERE c.birth_date = ${incoming.birthDate}`);
-      }
-      if (ssnKeys.length) {
-        blocks.push(sql`SELECT worker_id, 3 AS weight FROM worker_ssn_keys
-          WHERE key IN (${sql.join(ssnKeys.map((k) => sql`${k}`), sql`, `)})`);
-      }
-      if (tokens.length) {
-        blocks.push(sql`SELECT worker_id, 1 AS weight FROM worker_name_tokens
-          WHERE token IN (${sql.join(tokens.map((t) => sql`${t}`), sql`, `)})`);
-      }
-      // v2 section 7: an exact hit on a system id value (Reported SSN
-      // (unconfirmed), Incorrectly reported SSN, Previous SSN, Alternate tax
-      // ID) counts like an SSN match. Values are stored as nine digits.
-      if (incoming.ssnDigits) {
-        blocks.push(sql`SELECT worker_id, 4 AS weight FROM worker_ids
-          WHERE value = ${incoming.ssnDigits}
-            AND type_id IN (${sql.join(SYSTEM_WORKER_ID_TYPES.map((t) => sql`${t.id}`), sql`, `)})`);
-      }
-      const selfId = row.workerId ?? null;
-      if (options.pairScan && !selfId) {
-        throw new Error("findWorkerMatchCandidates: pairScan requires row.workerId");
-      }
-      const result = await getClient().execute(sql`
-        WITH hits AS (${sql.join(blocks, sql` UNION ALL `)}),
-        ranked AS (SELECT worker_id, SUM(weight) AS strength FROM hits GROUP BY worker_id)
-        SELECT w.id, w.sirius_id, w.ssn, c.display_name, c.given, c.middle, c.family,
-               c.birth_date::text AS birth_date
-        FROM ranked r
-        JOIN workers w ON w.id = r.worker_id
-        JOIN contacts c ON c.id = w.contact_id
-        WHERE TRUE
-          ${employerId
-            ? sql`AND EXISTS (SELECT 1 FROM worker_hours wh WHERE wh.worker_id = w.id AND wh.employer_id = ${employerId})`
-            : sql``}
-          ${options.pairScan ? sql`AND w.id > ${selfId}` : sql``}
-          ${selfId
-            ? sql`AND w.id <> ${selfId}
-                AND NOT EXISTS (SELECT 1 FROM worker_not_duplicate nd
-                  WHERE nd.worker_a_id = LEAST(w.id, ${selfId}::varchar)
-                    AND nd.worker_b_id = GREATEST(w.id, ${selfId}::varchar))`
-            : sql``}
-        ORDER BY r.strength DESC, w.id
-        LIMIT ${config.candidateCap}
-      `);
-      const rows = result.rows as Array<{
-        id: string;
-        sirius_id: string | null;
-        ssn: string | null;
-        display_name: string | null;
-        given: string | null;
-        middle: string | null;
-        family: string | null;
-        birth_date: string | null;
-      }>;
-
-      const extras = await loadWorkerMatchExtras(rows.map((r) => r.id));
-      const scored: WorkerMatchCandidate[] = [];
-      for (const r of rows) {
-        const extra = extras.get(r.id);
-        const existing = normalizeIdentity(
-          { given: r.given, middle: r.middle, family: r.family, ssn: r.ssn, birthDate: r.birth_date,
-            aliases: extra?.aliases, altSsns: extra?.altSsns },
-          { today: options.today, config },
-        );
-        const score = scoreWorkerMatch(incoming, existing, config);
-        if (score.level === "none") continue;
-        const digits = (r.ssn || "").replace(/\D/g, "");
-        scored.push({
-          workerId: r.id,
-          siriusId: r.sirius_id,
-          displayName: r.display_name,
-          given: r.given,
-          middle: r.middle,
-          family: r.family,
-          birthDate: r.birth_date,
-          ssnLast4: digits.length >= 4 ? digits.slice(-4) : null,
-          score,
-        });
-      }
-      scored.sort((a, b) => compareMatchScores(a.score, b.score));
-      return options.pairScan ? scored : scored.slice(0, config.topN);
+      return findPossibleDuplicateWorkersIfRegistered(row, options);
     },
 
     async findPotentialSsnMatches(criteria: {
@@ -1482,7 +1379,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
           .insert(workers)
           .values({ contactId: contact.id })
           .returning();
-        await refreshWorkerMatchIndex([created.id]);
+        await refreshWorkerMatchIndexIfRegistered([created.id]);
         return created;
       });
       
@@ -1500,7 +1397,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
           .insert(workers)
           .values({ contactId: contact.id })
           .returning();
-        await refreshWorkerMatchIndex([created.id]);
+        await refreshWorkerMatchIndexIfRegistered([created.id]);
         return created;
       });
 
@@ -1592,7 +1489,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       
       // The SSN and its duplicate-match keys commit together.
       const updatedWorker = await runInTransaction(async () => {
-        await lockWorkerMatchIdentity([workerId]);
+        await lockWorkerMatchIdentityIfRegistered([workerId]);
         const [before] = await getClient().select({ ssn: workers.ssn }).from(workers).where(eq(workers.id, workerId));
         const [row] = await getClient()
           .update(workers)
@@ -1602,12 +1499,12 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         if (row) {
           // Every actual-SSN change is recorded with the change (v2 §7).
           if ((before?.ssn ?? null) !== (row.ssn ?? null)) {
-            await insertWorkerSsnHistory({
+            await recordWorkerSsnHistoryIfRegistered({
               workerId, oldSsn: before?.ssn ?? null, newSsn: row.ssn,
               reason: options?.reason ?? "edited", employerId: options?.employerId ?? null,
             });
           }
-          await refreshWorkerMatchIndex([row.id]);
+          await refreshWorkerMatchIndexIfRegistered([row.id]);
         }
         return row;
       });

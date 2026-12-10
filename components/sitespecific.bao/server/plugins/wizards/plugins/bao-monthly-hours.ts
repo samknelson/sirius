@@ -23,10 +23,10 @@ import {
   uploadLaunchArguments,
   S1_MIGRATED_PROCESS_GATE_REFUSAL,
   WITHHOLDING_NOT_COLLECTED_REFUSAL,
-} from "@shared/s1-imported-upload";
+} from "../../../../shared/s1-imported-upload";
 import { getEnvironmentVariable } from "../../../../../../server/config/env-registry";
 import { logger } from "../../../../../../server/logger";
-import { baoEmployerHoursLock } from "../../../../../../server/services/bao-stale-employment-calendar";
+import { baoEmployerHoursLock } from "../../../services/bao-stale-employment-calendar";
 import {
   BAO_MONTHLY_HOURS_CORRECTION_TYPE,
   CORRECTION_REQUIRES_COMPLETED_MONTHLY,
@@ -40,9 +40,9 @@ import {
   prepareFeedDataUpdate,
 } from "../../../../../../server/plugins/wizards/plugins/feed-steps";
 
-import { buildVerifyStep } from "../../../../../../server/plugins/wizards/plugins/bao-verify-step";
-import { currentVerifyMode, verifyProcessBlocker } from "../../../../../../server/plugins/wizards/engine/types/bao-verify-workers";
-import { reconcileResolvedReviews } from "../../../../../../server/plugins/wizards/plugins/bao-verify-step";
+import { buildVerifyStep } from "./bao-verify-step";
+import { currentVerifyMode, verifyProcessBlocker } from "../engine/types/bao-verify-workers";
+import { reconcileResolvedReviews } from "./bao-verify-step";
 
 /** Registered in the environment-variable registry; in-app overridable. */
 const S1_MIGRATED_UPLOAD_PROCESSING_ENABLED = "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED";

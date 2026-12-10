@@ -57,7 +57,7 @@ if (!lstatSync("docker", { throwIfNoEntry: false })?.isDirectory()) {
   errors.push("docker/ must exist as an ordinary directory (not a symlink).");
 }
 // Include new, untracked source files, but not ignored dependencies/working copies.
-const sourceFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+const sourceFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).split("\0").filter(Boolean);
 const allowed = new Set([
   ...variants.flatMap(v => [v.path, `${v.path}.dockerignore`]),
   "Dockerfile", ".dockerignore",

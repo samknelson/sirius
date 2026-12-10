@@ -1,4 +1,4 @@
-import { CORRECTION_UPLOAD_TYPE, s1ImportedUpload } from "../../../shared/s1-imported-upload";
+import { CORRECTION_UPLOAD_TYPE, s1ImportedUpload } from "./s1-imported-upload";
 
 export const PROCESS_PROTOCOL = "bao-process-v1";
 

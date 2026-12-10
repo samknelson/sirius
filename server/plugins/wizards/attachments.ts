@@ -2,8 +2,6 @@ import { insertFileSchema, type File } from "@shared/schema";
 import { storage } from "../../storage";
 import { fileSystemService } from "../../services/files";
 import { logger } from "../../logger";
-import { BAO_PROCESS_DELETE_REFUSAL, isBaoMonthlyHoursType, isBaoProcessAdmitted } from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
-import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
 import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 import {
   expandDirectoryTemplate,
@@ -188,15 +186,12 @@ export async function deleteWizardWithAttachments(
     `wizard-attachments:${wizardId}`,
     async () => {
       const current = await storage.wizards.getById(wizardId);
-      if (current && s1ImportedUpload(current.data)) return S1_MIGRATED_DELETE_REFUSAL;
-      if (current && isBaoProcessAdmitted(current)) return BAO_PROCESS_DELETE_REFUSAL;
       const refusal = await getWizardMutationRefusal(current, "delete");
       if (refusal) return refusal;
       if (current && current.status !== "deleting") {
         // A failed atomic admission must never be followed by file cleanup.
         if (!await storage.wizards.update(wizardId, { status: "deleting" })) {
-          return (isBaoMonthlyHoursType(current.type) ? BAO_PROCESS_DELETE_REFUSAL : null) ??
-            await getWizardMutationRefusal(await storage.wizards.getById(wizardId), "delete") ??
+          return await getWizardMutationRefusal(await storage.wizards.getById(wizardId), "delete") ??
             "The wizard changed or cannot be deleted. Refresh before trying again.";
         }
       }

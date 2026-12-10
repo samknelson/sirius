@@ -122,17 +122,11 @@ import { isAuthenticated } from "./auth";
 import { sendIfMaintenanceRefusal } from "./services/maintenance-flag";
 import { normalizeWorkerFilterExtensions } from "./storage/workers/query-extensions";
 import {
-  WorkerBenefitRoleFilterError,
-} from "../components/trust.benefits/shared/worker-benefit-role-filters";
-import {
   isCacheInitialized,
   isComponentEnabledSync,
 } from "./services/component/cache";
 import { requirePermission, requirePermissionOrAdmin } from "./middleware/require-permission";
 import { registerWorkerDeleteRoute } from "./modules/workers/delete";
-import { registerWorkerMergeRoutes } from "./modules/workers/merge";
-import { registerPossibleDuplicateWorkerRoutes } from "./modules/workers/possible-duplicates";
-import { registerWorkerIdentityReviewRoutes } from "./modules/workers/identity-review";
 import { toPublicWorker, toPublicWorkerListRow } from "./storage/workers/row-projection";
 import { registerWorkerDetailRoute, savePublicWorkerSsn } from "./modules/workers/public-record";
 
@@ -936,9 +930,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   });
 
   registerWorkerDeleteRoute(app, requireAuth, requirePermissionOrAdmin);
-  registerWorkerMergeRoutes(app, requireAuth, requirePermission);
-  registerPossibleDuplicateWorkerRoutes(app, requireAuth, requirePermission);
-  registerWorkerIdentityReviewRoutes(app, requireAuth, requirePermission);
 
   // Employer routes (protected with authentication and permissions)
 

@@ -1,4 +1,4 @@
-import { CORRECTION_UPLOAD_TYPE, type S1ImportedUpload } from "../../../../../shared/s1-imported-upload";
+import { CORRECTION_UPLOAD_TYPE, type S1ImportedUpload } from "../../../../sitespecific.bao/shared/s1-imported-upload";
 
 export const EMPLOYER_WIZARD_LOADER = "s1-employer-wizards";
 export const EMPLOYER_WIZARD_ENTITY = "s1_employer_wizard";

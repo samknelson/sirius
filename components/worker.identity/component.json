@@ -1,0 +1,7 @@
+{
+  "definition": "shared/component.ts",
+  "storage": "server/storage.ts",
+  "startup": "server/startup.ts",
+  "metadata": "server/metadata.ts",
+  "client": "client/src/contributions.tsx"
+}

@@ -54,9 +54,9 @@ const SCANNED_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs", ".cjs"];
 function listWorkingTreeFiles(): string[] {
   // Tracked files plus untracked-but-not-ignored files, mirroring the
   // check-migrations approach so pre-commit files are covered.
-  const tracked = execSync("git ls-files", { encoding: "utf8" });
+  const tracked = execSync("git ls-files", { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
   const untracked = execSync("git ls-files --others --exclude-standard", {
-    encoding: "utf8",
+    encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
   });
   return Array.from(
     new Set(

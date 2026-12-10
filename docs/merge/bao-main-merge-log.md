@@ -207,8 +207,37 @@ All paths are relative to the component directory and must resolve to existing f
 
 ## Phase 2: Migration Numbering & Boot Verification
 
-*(To be populated during Phase 2.)*
+- **Commit:** `57af004ba` on `bao-merge-main`.
+- Relocated BAO's `1228_bao_withholding_accounts.ts` into `components/sitespecific.bao/scripts/migrate/1150_bao_withholding_accounts.ts` and registered it in `components/sitespecific.bao/component.json`.
+- Renumbered BAO core migrations `1229`–`1232` to `1235`–`1238` (above `origin/main`'s `1228`–`1233`).
+- Added idempotent bridge migration `1234_bridge_bao_main_1228_1233.ts` (`scripts/migrate/1234_bridge_bao_main_1228_1233.ts`) so existing `bao-stg` and `bao-prd` databases stamped at `1228`–`1232` safely acquire `origin/main`'s `1228`–`1233` changes without collision or drift.
+- Verified against isolated Postgres databases simulating stamps `1228` and `1232`: zero drift, clean boot, and `npx tsx scripts/check-migrations.ts --base=origin/main` passed.
 
-## Phase 3–5 Notes
+## Phase 3: Component Relocation & Non-BAO Component Extraction
 
-*(To be populated during Phases 3–5.)*
+- **Date:** 2026-12-10
+- **Optional components discovered:** 57 (`npm run components:discover`).
+- **BAO-specific files relocated into `components/sitespecific.bao/` and `components/sitespecific.bao.s1migration/`:**
+  - Server cron/services/storage/routes/help: `baoStaleEmploymentTermination`, `bao-stale-employment*`, `bao-verify-*`, `bao-withholding-account`, `s1-leftovers.ts` (moved to `components/sitespecific.bao/server/storage/`), `move-upload-hours.ts` (moved to `components/sitespecific.bao/server/storage/`), `s1-leftovers-and-move-hours.ts`, and `withholding-allocations.ts` (moved to `components/sitespecific.bao.s1migration/server/storage/`).
+  - Client UI: `BaoCorrections`, `MigratedUploadBanner`, `MoveHoursDialog`, `s1-deferred-payments`, and `BaoWizardSlots.tsx` contributing to `wizard.view.banners`, `employer-wizard.labels`, and `worker-identity-review.move-hours`.
+  - Shared/tests/oneoffs: `shared/s1-imported-upload.ts`, all 11 BAO tests, and 4 S1 SQL oneoff scripts.
+- **Three new non-BAO optional components extracted:**
+  - `components/worker.merge/` — Worker Merge engine (`server/storage/merge.ts`, `catalog.ts`), routes, client dialog (`WorkerMergeAction.tsx`), and Postgres tests. Schema-introspection queries for optional component tables remain guarded by `schema.has(...)` with parameterized identifiers so `worker.merge` has no undeclared component coupling.
+  - `components/worker.identity/` — Worker Identity Review & SSN History (non-BAO component depending on `worker.merge` and `worker.duplicates`), with `server/startup.ts`, `server/storage.ts`, `server/metadata.ts`, client pages/components, and `registerIdentityReviewUploadBridge` hook for optional upload-hours integration.
+  - `components/worker.duplicates/` — Possible Duplicate Workers scan, match index, duplicate-candidate storage, settings variable rules (registered via `registerVariableRule`), routes, help, metadata, and client UI (depending on `worker.merge`).
+  - `components/sitespecific.bao` declares dependencies on `worker.merge`, `worker.identity`, and `worker.duplicates`; `components/sitespecific.bao.s1migration` declares dependencies on `worker.merge` and `worker.duplicates`.
+  - Added core hook bridge `server/storage/worker-match-hooks.ts` so core `workers.ts`, `contacts.ts`, `btu/worker-import.ts`, and `worker.merge` invoke match-index and duplicate-candidate hooks without importing optional components.
+  - Retained `shared/worker-identity.ts` in core `shared/` as the generic system-ID vocabulary contract (zero BAO references).
+- **Core cleanup & lint infrastructure:**
+  - Removed all remaining core imports of optional components (`employer-compliance-dashboard.tsx`, `wizards.ts`, `dispatcher.ts`, `directory-filters.ts`, `export.ts`, `routes.ts`, `workers.ts`, and moved `employer-access-policies.test.ts` into `components/worker.steward/tests/employers/`).
+  - Moved legacy root working directories (`generated-artifacts/`, `screenshots/`) into `scratch/` and ran `scripts/tools/retain-uploads.ts` to clear `attached_assets/` into untracked `scratch/uploads/`.
+  - Raised `maxBuffer` to 16 MiB on `git ls-files` calls in 8 `scripts/dev/check-*.ts` lint scripts after the merged repo exceeded Node's default 1 MiB `execSync`/`execFileSync` buffer.
+- **Verification:**
+  - `npm run components:discover` — 57 optional components discovered.
+  - `npm run check` — 0 TypeScript errors across `tsconfig.server.json` and `tsconfig.client.json`.
+  - `npx tsx scripts/dev/lint.ts` — 20 of 20 blocking rules PASS (1 advisory `route-consumers` clean).
+  - `git grep` confirmed zero core files import optional components and zero new BAO code files remain in core.
+
+## Phase 4–5 Notes
+
+*(To be populated during Phases 4–5.)*

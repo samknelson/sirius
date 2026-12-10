@@ -4,16 +4,12 @@ import { wizards, wizardReportData, wizardEmployerMonthly, type Wizard, type Ins
 import { eq, and, desc, or, ne, sql, getTableColumns } from "drizzle-orm";
 import { type StorageLoggingConfig } from "./middleware/logging";
 import { db } from './db';
-import { carriesS1Provenance, S1_PROVENANCE_WRITE_REFUSAL } from "@shared/s1-imported-upload";
 
 /**
  * S1 provenance (`s1Import`, or the first loader's marker) is loader-owned.
  * The loader writes it with its own SQL; every write through this storage
  * refuses it in a patch, and whole-data replacements keep the stored block.
  */
-function refuseProvenanceWrite(data: unknown) {
-  if (carriesS1Provenance(data)) throw new Error(S1_PROVENANCE_WRITE_REFUSAL);
-}
 /**
  * Replacement data with the stored provenance re-applied (never the caller's).
  * A non-object replacement (null, scalar, array) cannot carry the block, so a
@@ -195,7 +191,6 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async create(insertWizard: InsertWizard): Promise<Wizard> {
-      refuseProvenanceWrite(insertWizard.data);
       await validateContributedWizardInput(insertWizard.data);
       validate.validateOrThrow(insertWizard);
       const client = getClient();
@@ -208,7 +203,6 @@ export function createWizardStorage(): WizardStorage {
 
     async createMonthlyWizard(params: MonthlyWizardCreateParams): Promise<Wizard> {
       const { wizard: wizardData, employerId, year, month } = params;
-      refuseProvenanceWrite(wizardData.data);
       await validateContributedWizardInput(wizardData.data);
       return db.transaction(async (tx) => {
         const [wizard] = await tx
@@ -308,7 +302,6 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async mergeData(id, patch, activeStep, runId) {
-      refuseProvenanceWrite(patch);
       await validateContributedWizardInput(patch);
       const [wizard] = await getClient().update(wizards)
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
@@ -325,7 +318,6 @@ export function createWizardStorage(): WizardStorage {
     },
 
     async writeStepProgress(id, step, runId, patch, start = false, dataPatch = {}, wizardStatus, leasePid, expectedType, startPolicy = "initial", expectedData) {
-      refuseProvenanceWrite(dataPatch);
       await validateContributedWizardInput(dataPatch);
       const current = sql`coalesce(${wizards.data}, '{}'::jsonb)`;
       // A Parameters save deliberately writes JSON null. SQL COALESCE alone

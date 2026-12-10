@@ -1,7 +1,7 @@
 import { lazy } from "react";
 import type { ComponentBrowserContributions, WizardRecordViewContext } from "../../../../client/src/lib/component-contributions";
 import { isBaoProcessAdmitted, BAO_PROCESS_DELETE_REFUSAL } from "../../shared/wizard-process-lifecycle";
-import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
+import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "../../shared/s1-imported-upload";
 import { routes } from "./routes";
 import { navigation } from "./configuration";
 
@@ -12,7 +12,16 @@ const deleteRefusal = (wizard: WizardRecordViewContext): string | null =>
 export const contributions: ComponentBrowserContributions = {
   routes,
   navigation,
-  slots: [{ slot: "wizard.schema-step", component: "sitespecific.bao",
+  slots: [{
+    slot: "wizard.view.banners", component: "sitespecific.bao",
+    section: lazy(() => import("./BaoWizardSlots").then(m => ({ default: m.BaoWizardBanners }))),
+  }, {
+    slot: "employer-wizard.labels", component: "sitespecific.bao",
+    section: lazy(() => import("./BaoWizardSlots").then(m => ({ default: m.BaoEmployerWizardLabels }))),
+  }, {
+    slot: "worker-identity-review.move-hours", component: "sitespecific.bao",
+    section: lazy(() => import("./components/worker-identity-review/MoveHoursDialog").then(m => ({ default: m.MoveHoursDialog }))),
+  }, { slot: "wizard.schema-step", component: "sitespecific.bao",
     section: lazy(() => import("./EnrollmentSchemaStep")),
   }, { slot: "policy-benefits.rate-inputs", component: "sitespecific.bao",
     section: lazy(() => import("./components/sitespecific/bao/PolicyContributionRatesCard").then(m => ({ default: m.PolicyContributionRatesCard }))),

@@ -14,6 +14,17 @@ import { baoEntityCasesHelp } from "./help/system/bao-entity-cases";
 import { baoMaskModeHelp } from "./help/system/bao-mask-mode";
 import { baoMonthlyHoursHelp } from "./help/system/bao-monthly-hours";
 import { baoHistoricalEmployerUploadsHelp } from "./help/system/bao-historical-employer-uploads";
+import { baoStaleEmploymentHelp } from "./help/system/bao-stale-employment";
+import { registerIdentityReviewUploadBridge } from "../../worker.identity/server/services/worker-identity-review";
+import { previewUploadHoursMove, runUploadHoursMove } from "./storage/move-upload-hours";
+import { baoMonthlyHours } from "./plugins/wizards/engine/types/bao_monthly_hours";
+import {
+  REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON,
+  leavesSsnQuestion,
+  readDecisions,
+  readScan,
+  ssnQuestionReviewReason,
+} from "./plugins/wizards/engine/types/bao-verify-workers";
 import { tabEntityPolicyHook } from "@shared/tab-visibility";
 import { registerNotes } from "./notes";
 import { registerEnrollment } from "./enrollment";
@@ -34,6 +45,16 @@ import { registerCoverageSourceClassification } from "./coverage-source-classifi
 import { withBaoEdiCoverageGuidance } from "./help/system/bao-edi-coverage";
 
 export function register(): void {
+  registerIdentityReviewUploadBridge({
+    previewUploadHoursMove,
+    runUploadHoursMove,
+    normalizeUploadedDate: (raw) => baoMonthlyHours.normalizeUploadedDate(raw),
+    reportedSsnBelongsToOtherReason: REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON,
+    readScan,
+    readDecisions,
+    leavesSsnQuestion,
+    ssnQuestionReviewReason,
+  });
   registerCoverageSourceClassification();
   registerNotes();
   registerEnrollment();
@@ -58,7 +79,7 @@ export function register(): void {
       baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp, baoOpenEnrollmentHelp,
       baoOpenEnrollmentWindowsHelp, workerBenefitsSummaryHelp, ...baoBenefitsWorkflowHelp,
       ...baoReportHelp, baoEntityCasesHelp, baoMaskModeHelp,
-      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp,
+      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp, baoStaleEmploymentHelp,
     ]),
   });
 }

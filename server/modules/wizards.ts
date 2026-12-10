@@ -4,14 +4,12 @@ import { storage } from "../storage";
 import { insertWizardSchema, wizardDataSchema, type WizardData } from "@shared/schema";
 import { requireAccess, buildContext, checkAccess, getAccessStorage } from "../services/access-policy-evaluator";
 import { createLargeJsonBodyParser } from "../middleware/bounded-body";
-import { BAO_STATUS_SERVER_OWNED, isBaoMonthlyHoursType } from "../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import { wizardPluginRegistry } from "../plugins/wizards";
 import { enforceWizardEntityAccess, enforceWizardRecordAccess } from "../plugins/wizards/entity-access";
 import { enforcePluginGating } from "../plugins/_core";
 import { createUnifiedOptionsStorage } from "../storage/unified-options.js";
 import { validateAgainstSchema } from "../utils/json-schema-validator";
 import { deleteWizardWithAttachments, listWizardAttachments } from "../plugins/wizards/attachments";
-import { carriesS1Provenance, S1_PROVENANCE_WRITE_REFUSAL } from "@shared/s1-imported-upload";
 import { getWizardMutationRefusal, wizardManifestData } from "../storage/wizard-mutation-policy";
 
 const upload = multer({
@@ -285,9 +283,6 @@ export function registerWizardRoutes(
       if (validatedData.data !== undefined && (validatedData.data === null || typeof validatedData.data !== "object" || Array.isArray(validatedData.data))) {
         return res.status(400).json({ message: "Wizard data must be an object." });
       }
-      if (carriesS1Provenance(validatedData.data)) {
-        return res.status(400).json({ message: S1_PROVENANCE_WRITE_REFUSAL });
-      }
 
       // Framework (plugin-based) wizard creation path. Gating (component →
       // access policy) is enforced here from the plugin declaration alone.
@@ -418,9 +413,6 @@ export function registerWizardRoutes(
       if (validatedData.data !== undefined && (validatedData.data === null || typeof validatedData.data !== "object" || Array.isArray(validatedData.data))) {
         return res.status(400).json({ message: "Wizard data must be an object." });
       }
-      if (carriesS1Provenance(validatedData.data)) {
-        return res.status(400).json({ message: S1_PROVENANCE_WRITE_REFUSAL });
-      }
       const recordPlugin = wizardPluginRegistry.get(existing.type);
       if (validatedData.type && validatedData.type !== existing.type &&
           wizardPluginRegistry.get(validatedData.type)?.allowedRecordUpdates) {
@@ -443,8 +435,8 @@ export function registerWizardRoutes(
       // BAO upload status is server-owned (processing sets "completed");
       // demoting it would reopen admin-only reruns and correction creation.
       if (validatedData.status !== undefined && validatedData.status !== existing.status &&
-          isBaoMonthlyHoursType(existing.type) && !(await checkAccess('admin', (await buildContext(req as any)).user)).granted) {
-        return res.status(403).json({ message: BAO_STATUS_SERVER_OWNED });
+          ((type: string) => type === "bao_monthly_hours" || type === "bao_monthly_hours_correction")(existing.type) && !(await checkAccess('admin', (await buildContext(req as any)).user)).granted) {
+        return res.status(403).json({ message: "Status for this wizard is managed by the server." });
       }
 
       if (validatedData.type) {

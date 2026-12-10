@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from "express";
 import { stringify } from "csv-stringify/sync";
 import type { EmployerStorage } from "../../storage/employers/employers";
-import type { CardcheckStorage } from "../../../components/cardcheck/server/storage/cardchecks";
+type CardcheckStorage = { getLatestSignedDatesByWorkerIds: (ids: string[]) => Promise<Array<{ workerId: string; signedDate: string | null }>> };
 import type {
   WorkerIdStorage,
   ShowOnListsIdType,
@@ -17,9 +17,6 @@ import {
   isCacheInitialized,
   isComponentEnabledSync,
 } from "../../services/component/cache";
-import {
-  WorkerBenefitRoleFilterError,
-} from "../../../components/trust.benefits/shared/worker-benefit-role-filters";
 import { parseWorkerSsnFilter, WorkerSsnFilterError } from "./ssn-filter";
 import { WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
 import { getWorkerExportSets, resolveWorkerExportGroups, WorkerExportGroupError, type WorkerExportGroup } from "@shared/worker-export";
@@ -340,7 +337,7 @@ export function registerWorkerExportRoute(
             employerRecords.map((employer: { id: string; name: string }) => [employer.id, employer.name] as [string, string]),
           );
           const cardcheckDates = includeCardchecks
-            ? new Map<string, string | null>(signedDates.map((record: { workerId: string; signedDate: string | null }) => [record.workerId, record.signedDate]))
+            ? new Map<string, string>(signedDates.map((record: { workerId: string; signedDate: string | null }) => [record.workerId, record.signedDate ?? ""]))
             : null;
           const csvRows = workers.map((worker: WorkerWithDetails) =>
             workerToCsvRow(
@@ -401,7 +398,7 @@ export function registerWorkerExportRoute(
           }
         }
       } catch (error) {
-        if (!streamingStarted && (error instanceof WorkerExportGroupError || error instanceof WorkerBenefitRoleFilterError || error instanceof WorkerSsnFilterError || error instanceof WorkerDirectoryFilterError)) {
+        if (!streamingStarted && (error instanceof WorkerExportGroupError || error instanceof WorkerSsnFilterError || error instanceof WorkerDirectoryFilterError)) {
           return res.status(400).json({ message: error.message });
         }
         // SQL errors may carry prepared-statement parameters, including a

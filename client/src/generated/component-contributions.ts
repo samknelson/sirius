@@ -40,9 +40,12 @@ import { contributions as contribution36 } from "./../../../components/trust.pro
 import { contributions as contribution37 } from "./../../../components/worker.aat/client/src/contributions";
 import { contributions as contribution38 } from "./../../../components/worker.badges/client/src/contributions";
 import { contributions as contribution39 } from "./../../../components/worker.certifications/client/src/contributions";
-import { contributions as contribution40 } from "./../../../components/worker.ratings/client/src/contributions";
-import { contributions as contribution41 } from "./../../../components/worker.relations/client/src/contributions";
-import { contributions as contribution42 } from "./../../../components/worker.skills/client/src/contributions";
-import { contributions as contribution43 } from "./../../../components/worker.steward/client/src/contributions";
-import { contributions as contribution44 } from "./../../../components/worker.tos/client/src/contributions";
-export const componentBrowserContributions: ComponentBrowserContributions[] = [contribution0, contribution1, contribution2, contribution3, contribution4, contribution5, contribution6, contribution7, contribution8, contribution9, contribution10, contribution11, contribution12, contribution13, contribution14, contribution15, contribution16, contribution17, contribution18, contribution19, contribution20, contribution21, contribution22, contribution23, contribution24, contribution25, contribution26, contribution27, contribution28, contribution29, contribution30, contribution31, contribution32, contribution33, contribution34, contribution35, contribution36, contribution37, contribution38, contribution39, contribution40, contribution41, contribution42, contribution43, contribution44];
+import { contributions as contribution40 } from "./../../../components/worker.duplicates/client/src/contributions";
+import { contributions as contribution41 } from "./../../../components/worker.identity/client/src/contributions";
+import { contributions as contribution42 } from "./../../../components/worker.merge/client/src/contributions";
+import { contributions as contribution43 } from "./../../../components/worker.ratings/client/src/contributions";
+import { contributions as contribution44 } from "./../../../components/worker.relations/client/src/contributions";
+import { contributions as contribution45 } from "./../../../components/worker.skills/client/src/contributions";
+import { contributions as contribution46 } from "./../../../components/worker.steward/client/src/contributions";
+import { contributions as contribution47 } from "./../../../components/worker.tos/client/src/contributions";
+export const componentBrowserContributions: ComponentBrowserContributions[] = [contribution0, contribution1, contribution2, contribution3, contribution4, contribution5, contribution6, contribution7, contribution8, contribution9, contribution10, contribution11, contribution12, contribution13, contribution14, contribution15, contribution16, contribution17, contribution18, contribution19, contribution20, contribution21, contribution22, contribution23, contribution24, contribution25, contribution26, contribution27, contribution28, contribution29, contribution30, contribution31, contribution32, contribution33, contribution34, contribution35, contribution36, contribution37, contribution38, contribution39, contribution40, contribution41, contribution42, contribution43, contribution44, contribution45, contribution46, contribution47];

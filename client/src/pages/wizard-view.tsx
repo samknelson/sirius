@@ -2,7 +2,6 @@ import { ComponentSlot, ComponentWrappers, useWizardRecordView } from "@/lib/com
 import { useParams, useLocation, Link } from "wouter";
 import { useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted, isBaoUploadCompleted } from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,9 +20,6 @@ import type { WizardData } from "@shared/schema";
 import type { ReportData } from "@shared/wizard-types";
 import { Wizard, WizardType } from "@/lib/wizard-types";
 import { Employer } from "@/lib/employer-types";
-import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
-import { MigratedUploadBanner } from "@/components/wizards/MigratedUploadBanner";
-import { CorrectionBanner, MonthlyUploadCorrections } from "@/components/wizards/BaoCorrections";
 
 export default function WizardView() {
   const { id } = useParams<{ id: string }>();
@@ -46,7 +42,7 @@ export default function WizardView() {
   const manifest = (wizard as any)?.manifest as WizardManifest | undefined;
   const recordView = useWizardRecordView(wizard);
   const redirect = wizard ? recordView?.redirect?.(wizard) : undefined;
-  const deleteRefusal = wizard ? (s1ImportedUpload(wizard.data) ? S1_MIGRATED_DELETE_REFUSAL : isBaoProcessAdmitted(wizard) ? BAO_PROCESS_DELETE_REFUSAL : recordView?.deleteRefusal?.(wizard) ?? null) : null;
+  const deleteRefusal = wizard ? recordView?.deleteRefusal?.(wizard) ?? null : null;
   useEffect(() => {
     if (redirect && redirect !== location && location === `/wizards/${id}`) {
       setLocation(redirect, { replace: true });
@@ -107,7 +103,6 @@ export default function WizardView() {
   });
 
   const wizardData = wizard?.data as WizardData | undefined;
-  const migrated = s1ImportedUpload(wizard?.data);
   const isCancelled = wizard?.status === "cancelled";
 
   if (wizardError && !wizard) {
@@ -191,11 +186,7 @@ export default function WizardView() {
         </div>
       </div>
 
-      {migrated && <MigratedUploadBanner wizard={wizard} provenance={migrated} />}
-      <CorrectionBanner wizard={wizard} />
-      {wizard.type === "bao_monthly_hours" && isBaoUploadCompleted(wizard) && (
-        <MonthlyUploadCorrections wizard={wizard} />
-      )}
+      <ComponentSlot name="wizard.view.banners" props={{ wizard }} />
 
       <Tabs defaultValue="wizard" className="w-full">
         <TabsList className="mb-6">

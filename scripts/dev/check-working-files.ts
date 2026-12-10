@@ -47,7 +47,7 @@ for (const file of ["REPORT.md", "evidence.json", "REPORT.html", "evidence.tar.g
     if ((error as { status?: number }).status !== 1) throw error;
   }
 }
-const tracked = execFileSync("git", ["ls-files", "--stage", "-z", "--", "scratch"], { encoding: "utf8" });
+const tracked = execFileSync("git", ["ls-files", "--stage", "-z", "--", "scratch"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 if (tracked.split("\0").some(line => line.startsWith("160000 "))) {
   errors.push("scratch contains a Git link. Retain actual report/evidence blobs, not nested-repository pointers.");
 }

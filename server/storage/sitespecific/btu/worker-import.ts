@@ -16,7 +16,7 @@ import {
 import { sitespecificBtuEmployerMap } from "@shared/schema/sitespecific/btu/schema";
 import { eq, and, sql, inArray, not } from "drizzle-orm";
 import { storage } from "../../index";
-import { refreshWorkerMatchIndex } from "../../workers/match-index";
+import { refreshWorkerMatchIndexIfRegistered } from "../../worker-match-hooks";
 import { getClient, runInTransaction } from "../../transaction-context";
 import { createUnifiedOptionsStorage } from "../../unified-options";
 import { schedulePhoneRevalidation } from "../../../services/comm/validators/phone";
@@ -254,7 +254,7 @@ export function createBtuWorkerImportStorage(): BtuWorkerImportStorage {
             bargainingUnitId: data.bargainingUnitId || null,
           })
           .returning();
-        await refreshWorkerMatchIndex([created.id]);
+        await refreshWorkerMatchIndexIfRegistered([created.id]);
         return created;
       });
       
@@ -333,7 +333,7 @@ export function createBtuWorkerImportStorage(): BtuWorkerImportStorage {
             .update(contacts)
             .set(updateData)
             .where(eq(contacts.id, worker.contactId));
-          if (data.firstName || data.lastName) await refreshWorkerMatchIndex([worker.id]);
+          if (data.firstName || data.lastName) await refreshWorkerMatchIndexIfRegistered([worker.id]);
         });
       }
 

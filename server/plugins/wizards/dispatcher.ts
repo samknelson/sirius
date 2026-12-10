@@ -24,13 +24,6 @@ import { startValidationRun, validationProgressWriter } from "./validation-run";
 import { withWizardValidationWrite } from "../../storage/wizard-validation-lock";
 import { startProcessRun } from "./process-run";
 import { checkAccessInline } from "../../services/access-policy-evaluator";
-import {
-  BAO_MONTHLY_HOURS_CORRECTION_TYPE,
-  CORRECTION_RERUN_ADMIN_ONLY,
-  isBaoMonthlyHoursType,
-  isBaoUploadCompleted,
-  PROCESS_PROTOCOL,
-} from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 
 type AuthMiddleware = (
@@ -95,16 +88,16 @@ async function loadRegisteredWizard(
     }
   }
   if (req.method === "POST" && !req.path.endsWith("/navigate") &&
-      isBaoMonthlyHoursType(wizard.type) && (wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL) {
+      ((type: string) => type === "bao_monthly_hours" || type === "bao_monthly_hours_correction")(wizard.type) && (wizard.data as any)?.progress?.process?.protocol === "bao-process-v1") {
     res.status(409).json({ message: "This upload has already entered Process. Its inputs and runs are locked. Do not resubmit; ask an administrator to reconcile any partial posting." });
     return null;
   }
   // A completed correction (e.g. one migrated as complete) can only have its
   // steps re-run by an administrator.
   if (req.method === "POST" && !req.path.endsWith("/navigate") &&
-      wizard.type === BAO_MONTHLY_HOURS_CORRECTION_TYPE && isBaoUploadCompleted(wizard) &&
+      wizard.type === "bao_monthly_hours_correction" && ((w: { status?: string }) => w.status === "completed")(wizard) &&
       !(await checkAccessInline(req, "admin")).granted) {
-    res.status(403).json({ message: CORRECTION_RERUN_ADMIN_ONLY });
+    res.status(403).json({ message: "Only an administrator can re-run a correction upload." });
     return null;
   }
   const refusal = await getWizardMutationRefusal(wizard, "dispatch", req);
@@ -392,15 +385,15 @@ export function registerWizardDispatcherRoutes(
         }
       }
 
-      if (isBaoMonthlyHoursType(loaded.plugin.id) && step.id === "process") {
+      if (((type: string) => type === "bao_monthly_hours" || type === "bao_monthly_hours_correction")(loaded.plugin.id) && step.id === "process") {
         const processBlocker = step.getRunBlocker?.(loaded.wizard);
         if (processBlocker) return res.status(400).json({ message: processBlocker });
         try {
           const started = await startProcessRun(loaded.wizard, step, (wizard, runId) =>
             buildStepContext(wizard, step.id, (req.body?.input ?? {}) as Record<string, unknown>, req, undefined, runId),
-            loaded.plugin.managedProcess?.protocol ?? PROCESS_PROTOCOL);
+            loaded.plugin.managedProcess?.protocol ?? "bao-process-v1");
           return started
-            ? res.status(202).json({ started: true, protocol: loaded.plugin.managedProcess?.protocol ?? PROCESS_PROTOCOL })
+            ? res.status(202).json({ started: true, protocol: loaded.plugin.managedProcess?.protocol ?? "bao-process-v1" })
             : res.status(409).json({ message: "Process is running or has already been attempted. A stale heartbeat does not authorize retry. Do not resubmit; ask an administrator to reconcile this run." });
         } catch {
           return res.status(503).json({ message: "Process admission could not be confirmed. Refresh status before taking any action; do not automatically resubmit." });

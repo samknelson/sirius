@@ -171,7 +171,6 @@ const baseConfigSections: NavSection[] = [
     icon: Users,
     items: [
       { path: "/config/workers/user-settings", label: "Worker User Settings", icon: Settings, testId: "nav-config-users-worker-settings", permission: "admin" },
-      { path: "/config/duplicate-worker-uploads", label: "Duplicate worker uploads", icon: Shield, testId: "nav-config-duplicate-worker-uploads", permission: "admin" },
     ],
   },
   {

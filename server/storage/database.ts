@@ -128,9 +128,6 @@ import { type BtuSchoolTypesStorage, createBtuSchoolTypesStorage } from "./sites
 import { type BtuRegionsStorage, createBtuRegionsStorage } from "./sitespecific/btu/regions";
 import { type BtuSchoolAttributesStorage, createBtuSchoolAttributesStorage } from "./sitespecific/btu/school-attributes";
 import { type WorkerBanStorage, createWorkerBanStorage, workerBanLoggingConfig } from "./worker-bans";
-import { type WorkerIdentityReviewStorage, createWorkerIdentityReviewStorage, workerIdentityReviewLoggingConfig } from "./workers/identity-review";
-import { type WorkerSsnIdentityStorage, createWorkerSsnIdentityStorage, workerSsnIdentityLoggingConfig } from "./workers/ssn-identity";
-import { type ContactNameStorage, createContactNameStorage, contactNameLoggingConfig } from "./contact-names";
 import { type EntityNotesStorage, type EntityNoteWithDetails, createEntityNotesStorage, entityNotesLoggingConfig } from "./entity-notes";
 import { type WorkerDispatchEligDenormStorage, createWorkerDispatchEligDenormStorage } from "./dispatch/worker-elig-denorm";
 import { type RawSqlStorage, createRawSqlStorage } from "./raw-sql";
@@ -209,9 +206,6 @@ export interface IStorage extends ComponentStorage {
   btuRegions: BtuRegionsStorage;
   btuSchoolAttributes: BtuSchoolAttributesStorage;
   workerBans: WorkerBanStorage;
-  workerIdentityReview: WorkerIdentityReviewStorage;
-  workerSsnIdentity: WorkerSsnIdentityStorage;
-  contactNames: ContactNameStorage;
   entityNotes: EntityNotesStorage;
   snapshots: SnapshotsStorage;
   authIdentities: AuthIdentitiesStorage;
@@ -292,9 +286,6 @@ export class DatabaseStorage implements IStorage {
   btuRegions: BtuRegionsStorage;
   btuSchoolAttributes: BtuSchoolAttributesStorage;
   workerBans: WorkerBanStorage;
-  workerIdentityReview: WorkerIdentityReviewStorage;
-  workerSsnIdentity: WorkerSsnIdentityStorage;
-  contactNames: ContactNameStorage;
   entityNotes: EntityNotesStorage;
   snapshots: SnapshotsStorage;
   authIdentities: AuthIdentitiesStorage;
@@ -472,9 +463,6 @@ export class DatabaseStorage implements IStorage {
     this.btuRegions = createBtuRegionsStorage();
     this.btuSchoolAttributes = createBtuSchoolAttributesStorage();
     this.workerBans = withStorageLogging(createWorkerBanStorage(), workerBanLoggingConfig);
-    this.workerIdentityReview = withStorageLogging(createWorkerIdentityReviewStorage(), workerIdentityReviewLoggingConfig);
-    this.workerSsnIdentity = withStorageLogging(createWorkerSsnIdentityStorage(), workerSsnIdentityLoggingConfig);
-    this.contactNames = withStorageLogging(createContactNameStorage(), contactNameLoggingConfig);
     this.entityNotes = withStorageLogging(createEntityNotesStorage(), entityNotesLoggingConfig);
     this.snapshots = withStorageLogging(createSnapshotsStorage(), snapshotsLoggingConfig);
     this.authIdentities = withStorageLogging(createAuthIdentitiesStorage(), authIdentitiesLoggingConfig);

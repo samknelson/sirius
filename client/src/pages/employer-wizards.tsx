@@ -12,7 +12,6 @@ import { Wand2, Plus } from "lucide-react";
 import { format } from "@/lib/date-format";
 import { WizardLauncher } from "@/components/wizards/WizardLauncher";
 import { Wizard, WizardType } from "@/lib/wizard-types";
-import { s1ImportedUpload, isCorrectionUpload, uploadLaunchArguments } from "@shared/s1-imported-upload";
 import { ComponentWrappers } from "@/lib/component-contributions";
 
 function EmployerWizardsContent() {
@@ -147,14 +146,13 @@ function EmployerWizardsContent() {
           <div className="space-y-3">
             {orderCorrectionsAfterOriginals(wizards).map((wizard) => {
               const wizardType = wizardTypes?.find(wt => wt.name === wizard.type);
-              const migrated = s1ImportedUpload(wizard.data);
-              const launchArgs = uploadLaunchArguments(wizard.data);
+              const launchArgs = (wizard.data as any)?.launchArguments as { year?: number; month?: number } | undefined;
               const monthName = launchArgs?.month ? new Date(2000, launchArgs.month - 1).toLocaleString('default', { month: 'long' }) : null;
 
               return (
                 <div
                   key={wizard.id}
-                  className={`flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors${isCorrectionUpload(wizard) ? " ml-6" : ""}`}
+                  className={`flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors${Boolean((wizard.data as any)?.correctionOfWizardId) ? " ml-6" : ""}`}
                   onClick={() => setLocation(`/wizards/${wizard.id}`)}
                   data-testid={`wizard-item-${wizard.id}`}
                 >
@@ -172,8 +170,7 @@ function EmployerWizardsContent() {
                       <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground">
                         {wizard.status}
                       </span>
-                      {migrated && <span className="text-xs text-muted-foreground" data-testid={`badge-migrated-${wizard.id}`}>Migrated from S1</span>}
-                      {isCorrectionUpload(wizard) &&
+                      {Boolean((wizard.data as any)?.correctionOfWizardId) &&
                         <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground" data-testid={`badge-correction-${wizard.id}`}>Correction</span>}
                       </ComponentWrappers>
                     </div>
@@ -206,7 +203,17 @@ function EmployerWizardsContent() {
  * they correct (by `correctsWizardId`, else the same employer/month upload),
  * oldest correction first. Other wizards keep the server's order.
  */
-export function orderCorrectionsAfterOriginals(list: Wizard[]): Wizard[] {
+export 
+function uploadLaunchArguments(data: unknown): { year?: number; month?: number; originalWizardId?: string } {
+  if (!data || typeof data !== "object") return {};
+  const la = (data as Record<string, unknown>).launchArguments;
+  return la && typeof la === "object" ? (la as { year?: number; month?: number; originalWizardId?: string }) : {};
+}
+function isCorrectionUpload(wizard: { type?: string; data?: unknown }): boolean {
+  return wizard.type === "bao_monthly_hours_correction" || Boolean(uploadLaunchArguments(wizard.data)?.originalWizardId);
+}
+
+function orderCorrectionsAfterOriginals(list: Wizard[]): Wizard[] {
   const monthKey = (w: Wizard) => {
     const la = uploadLaunchArguments(w.data);
     return la.year && la.month ? `${la.year}-${la.month}` : null;

@@ -3,7 +3,7 @@ import { getClient, runInTransaction } from "../../../../../../../../server/stor
 import { createHash } from "node:crypto";
 import {
   CORRECTION_UPLOAD_TYPE, S1_IMPORT_KIND, s1ImportedUpload, uploadLaunchArguments, type S1ImportedUpload,
-} from "../../../../../../../../shared/s1-imported-upload";
+} from "../../../../../../../sitespecific.bao/shared/s1-imported-upload";
 
 // Migration-only SQL belongs to the S1 Oneoff. No HTTP execution route.
 const ENTITY = "s1_employer_wizard";

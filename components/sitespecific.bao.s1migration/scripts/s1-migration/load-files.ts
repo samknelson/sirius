@@ -26,7 +26,7 @@ import { loadFileSource } from "./lib/file-source";
 import { ensureFileTypes } from "./lib/file-options";
 import { LocalArchive, S3Archive, archiveKey } from "./lib/file-archive";
 import { D7_CATEGORIES, feedSourceKind, type Candidate, type FileContext } from "./lib/file-candidates";
-import { s1ImportedUpload } from "../../../../shared/s1-imported-upload";
+import { s1ImportedUpload } from "../../../sitespecific.bao/shared/s1-imported-upload";
 import { emptyUploadPointerCounts, isRunnableUploadMime, setMigratedUploadPointer } from "./lib/upload-pointer";
 import { makeProgressLogger } from "./lib/progress";
 import { fileLoaderLock } from "./lib/file-loader-lock";

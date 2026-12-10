@@ -31,15 +31,6 @@ import {
   onlinePaymentAuthorizationTextsSchema,
 } from "@shared/ledger/online-payments";
 import { emailMessageDefaultsSchema, postalMessageDefaultsSchema } from "@shared/message-defaults";
-import { WORKER_MATCH_SETTING_VARIABLES } from "@shared/worker-identity";
-import {
-  invalidateWorkerMatchSettings,
-  workerMatchAllowInvalidTaxIdSchema,
-  workerMatchFundContactEmailSchema,
-  workerMatchFundContactPhoneSchema,
-  workerMatchStopLevelsSchema,
-  workerMatchUploadModeSchema,
-} from "../../services/worker-match/settings";
 import { LOG_RETENTION_VARIABLE, logRetentionPolicySchema } from "@shared/log-retention";
 
 /**
@@ -92,23 +83,6 @@ const terminologyValueSchema = terminologySchema.transform((terms) => {
 });
 
 const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
-  // Duplicate-worker upload handling (v2): admin read/write. One source of
-  // truth for upload behaviour (replaced WORKER_MATCH_UPLOAD_BLOCKING_ENABLED).
-  [WORKER_MATCH_SETTING_VARIABLES.uploadMode]: {
-    readTier: "admin", writeTier: "admin", schema: workerMatchUploadModeSchema, onWrite: invalidateWorkerMatchSettings,
-  },
-  [WORKER_MATCH_SETTING_VARIABLES.stopLevels]: {
-    readTier: "admin", writeTier: "admin", schema: workerMatchStopLevelsSchema, onWrite: invalidateWorkerMatchSettings,
-  },
-  [WORKER_MATCH_SETTING_VARIABLES.allowInvalidTaxId]: {
-    readTier: "admin", writeTier: "admin", schema: workerMatchAllowInvalidTaxIdSchema, onWrite: invalidateWorkerMatchSettings,
-  },
-  [WORKER_MATCH_SETTING_VARIABLES.fundContactPhone]: {
-    readTier: "admin", writeTier: "admin", schema: workerMatchFundContactPhoneSchema, onWrite: invalidateWorkerMatchSettings,
-  },
-  [WORKER_MATCH_SETTING_VARIABLES.fundContactEmail]: {
-    readTier: "admin", writeTier: "admin", schema: workerMatchFundContactEmailSchema, onWrite: invalidateWorkerMatchSettings,
-  },
   [LOG_RETENTION_VARIABLE]: { readTier: "admin", writeTier: "admin", schema: logRetentionPolicySchema },
   "message_defaults:email": { readTier: "admin", writeTier: "admin", schema: emailMessageDefaultsSchema },
   "message_defaults:postal": { readTier: "admin", writeTier: "admin", schema: postalMessageDefaultsSchema },
@@ -368,4 +342,8 @@ export function redactVariableForRead<T extends { name: string; value: unknown }
 
 export async function runVariableOnWrite(name: string): Promise<void> {
   await resolveEntry(name)?.onWrite?.();
+}
+
+export function registerVariableRule(name: string, rule: VariableRegistryEntry): void {
+  VARIABLE_REGISTRY[name] = rule;
 }

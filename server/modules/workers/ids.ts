@@ -6,7 +6,6 @@ import { checkAccessInline, requireAccess } from "../../services/access-policy-e
 import { getEffectiveUser } from "../masquerade";
 import { ALTERNATE_TAX_ID, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
 import { isSystemWorkerIdType } from "@shared/worker-identity";
-import { WorkerSsnIdentityError } from "../../storage/workers/ssn-identity";
 const SYSTEM_ID_REFUSAL = "This ID is maintained by the system (SSN handling) and cannot be added, edited or deleted here.";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
@@ -290,8 +289,9 @@ export function registerWorkerIdsRoutes(
     ssn_belongs_to_other_worker: 409, value_held_by_other_worker: 409, document_required: 400,
   };
   const sendSsnError = (res: any, error: unknown, fallback: string) => {
-    if (error instanceof WorkerSsnIdentityError) {
-      return res.status(ssnErrorStatus[error.code] ?? 400).json({ message: error.message, code: error.code });
+    if (error instanceof Error && error.name === "WorkerSsnIdentityError" && "code" in error) {
+      const code = String((error as { code: unknown }).code);
+      return res.status(ssnErrorStatus[code] ?? 400).json({ message: error.message, code });
     }
     console.error(fallback, error);
     return res.status(500).json({ message: fallback });

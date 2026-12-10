@@ -17,6 +17,7 @@ import { registerBaoDpRoutes } from "./modules/sitespecific/bao/dp";
 import { registerBaoPremiumRatesRoutes } from "./modules/sitespecific/bao/premium-rates";
 import { registerBaoPremiumFilesRoutes } from "./modules/sitespecific/bao/premium-files";
 import { registerBaoWithholdingUploadsRoutes } from "./modules/sitespecific/bao/withholding-uploads";
+import { registerBaoWorkerMergeAndLeftoversRoutes } from "./modules/sitespecific/bao/s1-leftovers-and-move-hours";
 import { registerOpenEnrollmentWindowsRoutes } from "./modules/trust/open-enrollment-windows";
 import { registerOpenEnrollmentEligibilityRoute } from "./modules/trust/open-enrollment-eligibility";
 
@@ -40,4 +41,5 @@ export const registerRoutes: NonNullable<ComponentStartup["registerRoutes"]> = (
   registerBaoPremiumRatesRoutes(app, requireAuth, requirePermission, access);
   registerBaoPremiumFilesRoutes(app, requireAuth, requirePermission, access);
   registerBaoWithholdingUploadsRoutes(app, requireAuth, requirePermission, access);
+  registerBaoWorkerMergeAndLeftoversRoutes(app, requireAuth, requirePermission);
 };

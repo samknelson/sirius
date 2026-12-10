@@ -96,11 +96,6 @@ const CommEdit = lazy(() => import("@/pages/comm-edit"));
 const EntityFilesConfigPage = lazy(() => import("@/pages/config/entity-files"));
 const EntityNotesConfigPage = lazy(() => import("@/pages/config/entity-notes"));
 const WorkerDelete = lazy(() => import("@/pages/worker-delete"));
-const WorkerMerge = lazy(() => import("@/pages/worker-merge"));
-const WorkerPossibleDuplicates = lazy(() => import("@/pages/worker-possible-duplicates"));
-const WorkerIdentityReview = lazy(() => import("@/pages/worker-identity-review"));
-const WorkerIdentityReviewItem = lazy(() => import("@/pages/worker-identity-review-item"));
-const WorkerSsnChanges = lazy(() => import("@/pages/worker-ssn-changes"));
 const Companies = lazy(() => import("@/pages/companies"));
 const CompanyView = lazy(() => import("@/pages/company-view"));
 const CompanyEdit = lazy(() => import("@/pages/company-edit"));
@@ -191,7 +186,6 @@ const DynamicOptionsPage = lazy(() => import("@/pages/config/options"));
 
 const OptionsExportPage = lazy(() => import("@/pages/config/options-export"));
 const OptionsIndexPage = lazy(() => import("@/pages/config/options-index"));
-const DuplicateWorkerUploadsSettingsPage = lazy(() => import("@/pages/config/duplicate-worker-uploads"));
 const EventTypesPage = lazy(() => import("@/pages/config/event-types"));
 const DispatchJobTypesPage = lazy(() => import("@/pages/config/dispatch-job-types"));
 const DispatchJobTypeViewPage = lazy(() => import("@/pages/config/dispatch-job-type-view"));
@@ -282,7 +276,6 @@ const ConfigurationLandingPage = lazy(() => import("@/pages/config/index"));
 const EmailConfigPage = lazy(() => import("@/pages/config/email"));
 const PostalConfigPage = lazy(() => import("@/pages/config/postal"));
 const LedgerAccountsPage = lazy(() => import("@/pages/config/ledger/accounts"));
-const S1DeferredPaymentsPage = lazy(() => import("@/pages/ledger/s1-deferred-payments"));
 const LedgerAccountView = lazy(() => import("@/pages/config/ledger/account-view"));
 const LedgerAccountEdit = lazy(() => import("@/pages/config/ledger/account-edit"));
 const AccountPayments = lazy(() => import("@/pages/config/ledger/account-payments"));
@@ -461,46 +454,6 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <RecordGoPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/merge">
-        <ProtectedRoute permission="worker.merge">
-          <AuthenticatedLayout>
-            <WorkerMerge />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/possible-duplicates">
-        <ProtectedRoute policy="staff">
-          <AuthenticatedLayout>
-            <WorkerPossibleDuplicates />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/identity-review">
-        <ProtectedRoute policy="staff">
-          <AuthenticatedLayout>
-            <WorkerIdentityReview />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/identity-review/:id">
-        <ProtectedRoute policy="staff">
-          <AuthenticatedLayout>
-            <WorkerIdentityReviewItem />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/ssn-changes">
-        <ProtectedRoute policy="staff">
-          <AuthenticatedLayout>
-            <WorkerSsnChanges />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1868,16 +1821,6 @@ function Router() {
         {(params) => <Redirect to={`/config/options/${params.type}/list`} />}
       </Route>
 
-      <Route path="/config/duplicate-worker-uploads">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <DuplicateWorkerUploadsSettingsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/config/event-types">
         <ProtectedRoute permission="admin" component="event">
           <AuthenticatedLayout>
@@ -2866,14 +2809,6 @@ function Router() {
         <ProtectedRoute tabId="view" entityType="ledger_account">
           <AuthenticatedLayout>
             <LedgerAccountView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/ledger/payments/deferred-from-s1">
-        <ProtectedRoute policy="staff" component="ledger">
-          <AuthenticatedLayout>
-            <S1DeferredPaymentsPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

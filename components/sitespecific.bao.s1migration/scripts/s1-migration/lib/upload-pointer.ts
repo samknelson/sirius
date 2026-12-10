@@ -8,7 +8,7 @@
 import { sql } from "drizzle-orm";
 import { getClient } from "../../../../../server/storage/transaction-context";
 import { migratedUploadHandedOff } from "../../../server/plugins/system/oneoff/plugins/s1-migration/employer-wizards";
-import { s1ImportedUpload } from "../../../../../shared/s1-imported-upload";
+import { s1ImportedUpload } from "../../../../sitespecific.bao/shared/s1-imported-upload";
 import { FEED_UPLOAD_MIME_TYPES } from "../../../../../shared/feed-upload-mime";
 import { feedUploadMapMetadata } from "../../../../../server/plugins/wizards/feed-upload-rows";
 

@@ -41,6 +41,7 @@
     "server/plugins/system/cron/plugins/baoCobraCaseReconcile.ts",
     "server/plugins/system/cron/plugins/baoDcReleaseQueued.ts",
     "server/plugins/system/cron/plugins/baoCaseDeadlineLapse.ts",
+    "server/plugins/system/cron/plugins/baoStaleEmploymentTermination.ts",
     "server/plugins/tokens/plugins/sitespecific-bao-case.ts",
     "server/plugins/tokens/plugins/sitespecific-bao-appeal.ts",
     "server/plugins/trust/eligibility/plugins/sitespecific-bao-start-delta.ts",

@@ -1,0 +1,11 @@
+{
+  "definition": "shared/component.ts",
+  "server": [
+    "server/plugins/system/cron/plugins/workerDuplicateScan.ts",
+    "server/plugins/system/cron/plugins/workerMatchIndexSync.ts",
+    "server/plugins/wizards/plugins/report-workers-duplicate-calibration.ts"
+  ],
+  "startup": "server/startup.ts",
+  "metadata": "server/metadata.ts",
+  "client": "client/src/contributions.tsx"
+}
