@@ -146,6 +146,11 @@ let rates: Record<
     },
   },
 };
+(storage as any).baoLedger = {
+  async getS1ImportedChargesByMonth(workerIds: string[], _accountId: string) {
+    return s1Imported.filter((r) => workerIds.includes(r.workerId));
+  },
+};
 (storage as any).ledger = {
   ea: {
     async getOrCreate(entityType: string, entityId: string, accountId: string) {
@@ -157,9 +162,6 @@ let rates: Record<
       return entries.filter(
         (e) => e.referenceId === referenceId && e.chargePluginConfigId === configId,
       );
-    },
-    async getS1ImportedChargesByMonth(workerIds: string[], _accountId: string) {
-      return s1Imported.filter((r) => workerIds.includes(r.workerId));
     },
     async listReferenceIdsByConfigAndType(configId: string, referenceType: string) {
       return Array.from(

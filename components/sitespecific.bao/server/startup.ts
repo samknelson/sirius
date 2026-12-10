@@ -15,6 +15,7 @@ import { baoMaskModeHelp } from "./help/system/bao-mask-mode";
 import { baoMonthlyHoursHelp } from "./help/system/bao-monthly-hours";
 import { baoHistoricalEmployerUploadsHelp } from "./help/system/bao-historical-employer-uploads";
 import { baoStaleEmploymentHelp } from "./help/system/bao-stale-employment";
+import { baoS1DeferredPaymentsHelp } from "./help/system/s1-deferred-payments";
 import { registerIdentityReviewUploadBridge } from "../../worker.identity/server/services/worker-identity-review";
 import { previewUploadHoursMove, runUploadHoursMove } from "./storage/move-upload-hours";
 import { baoMonthlyHours } from "./plugins/wizards/engine/types/bao_monthly_hours";
@@ -79,7 +80,7 @@ export function register(): void {
       baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp, baoOpenEnrollmentHelp,
       baoOpenEnrollmentWindowsHelp, workerBenefitsSummaryHelp, ...baoBenefitsWorkflowHelp,
       ...baoReportHelp, baoEntityCasesHelp, baoMaskModeHelp,
-      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp, baoStaleEmploymentHelp,
+      baoMonthlyHoursHelp, baoHistoricalEmployerUploadsHelp, baoStaleEmploymentHelp, baoS1DeferredPaymentsHelp,
     ]),
   });
 }

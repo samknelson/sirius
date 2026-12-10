@@ -69,7 +69,7 @@ function withExportTimeout<T>(
 }
 
 function workerToCsvRow(
-  worker: Omit<WorkerWithDetails, "ssn">,
+  worker: Omit<WorkerWithDetails, "ssn"> & { ssn?: string | null },
   showOnListsTypes: ShowOnListsIdType[],
   workerIdMap: Map<string, Map<string, string>>,
   employerNameMap: Map<string, string>,
@@ -87,6 +87,11 @@ function workerToCsvRow(
     "Middle Name": worker.middle || "",
     "Last Name": worker.family || "",
   };
+  if (includeSsn) {
+    const rawSsn = (worker as { ssn?: string | null }).ssn;
+    const digits = rawSsn ? rawSsn.replace(/\D/g, "") : "";
+    row.SSN = digits.length === 9 ? `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}` : (rawSsn || "");
+  }
 
   for (const idType of showOnListsTypes) {
     row[`identifier:${idType.id}`] = workerIdMap.get(worker.id)?.get(idType.id) || "";
@@ -341,7 +346,7 @@ export function registerWorkerExportRoute(
             : null;
           const csvRows = workers.map((worker: WorkerWithDetails) =>
             workerToCsvRow(
-              toPublicWorkerListRow(worker),
+              includeSensitive ? { ...toPublicWorkerListRow(worker), ssn: worker.ssn } : toPublicWorkerListRow(worker),
               showOnListsTypes,
               workerIdMap,
               employerNameMap,

@@ -88,16 +88,9 @@ async function loadRegisteredWizard(
     }
   }
   if (req.method === "POST" && !req.path.endsWith("/navigate") &&
-      ((type: string) => type === "bao_monthly_hours" || type === "bao_monthly_hours_correction")(wizard.type) && (wizard.data as any)?.progress?.process?.protocol === "bao-process-v1") {
-    res.status(409).json({ message: "This upload has already entered Process. Its inputs and runs are locked. Do not resubmit; ask an administrator to reconcile any partial posting." });
-    return null;
-  }
-  // A completed correction (e.g. one migrated as complete) can only have its
-  // steps re-run by an administrator.
-  if (req.method === "POST" && !req.path.endsWith("/navigate") &&
-      wizard.type === "bao_monthly_hours_correction" && ((w: { status?: string }) => w.status === "completed")(wizard) &&
+      plugin.managedProcess?.rerunCompletedAdminOnly && wizard.status === "completed" &&
       !(await checkAccessInline(req, "admin")).granted) {
-    res.status(403).json({ message: "Only an administrator can re-run a correction upload." });
+    res.status(403).json({ message: "Only an administrator can re-run a completed upload." });
     return null;
   }
   const refusal = await getWizardMutationRefusal(wizard, "dispatch", req);
@@ -385,15 +378,16 @@ export function registerWizardDispatcherRoutes(
         }
       }
 
-      if (((type: string) => type === "bao_monthly_hours" || type === "bao_monthly_hours_correction")(loaded.plugin.id) && step.id === "process") {
+      if (loaded.plugin.managedProcess && loaded.plugin.managedProcess.stepId === step.id) {
         const processBlocker = step.getRunBlocker?.(loaded.wizard);
         if (processBlocker) return res.status(400).json({ message: processBlocker });
         try {
+          const protocol = loaded.plugin.managedProcess.protocol;
           const started = await startProcessRun(loaded.wizard, step, (wizard, runId) =>
             buildStepContext(wizard, step.id, (req.body?.input ?? {}) as Record<string, unknown>, req, undefined, runId),
-            loaded.plugin.managedProcess?.protocol ?? "bao-process-v1");
+            protocol);
           return started
-            ? res.status(202).json({ started: true, protocol: loaded.plugin.managedProcess?.protocol ?? "bao-process-v1" })
+            ? res.status(202).json({ started: true, protocol })
             : res.status(409).json({ message: "Process is running or has already been attempted. A stale heartbeat does not authorize retry. Do not resubmit; ask an administrator to reconcile this run." });
         } catch {
           return res.status(503).json({ message: "Process admission could not be confirmed. Refresh status before taking any action; do not automatically resubmit." });

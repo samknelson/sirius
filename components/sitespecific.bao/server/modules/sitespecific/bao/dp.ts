@@ -94,7 +94,7 @@ export function registerBaoDpRoutes(
       try {
         const config = await resolveDpChargeConfig();
         if (!config?.account) return res.json({ configured: false, data: [] });
-        const rows = await storage.ledger.entries.listDpS1DuplicateMonths(
+        const rows = await storage.baoLedger.listDpS1DuplicateMonths(
           config.account,
           config.id,
         );

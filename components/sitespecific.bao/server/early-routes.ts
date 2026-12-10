@@ -14,4 +14,20 @@ export const registerEarlyRoutes: NonNullable<ComponentStartup["registerEarlyRou
         res.status(500).json({ message: "Failed to fetch policies" });
       }
     });
+
+    // Payments S1 marked "Defer to S2" (no statement month). Literal path:
+    // registered in early-routes before core's /api/ledger/payments/:id.
+    app.get(
+      "/api/ledger/payments/s1-deferred",
+      requireComponent("sitespecific.bao"),
+      requireComponent("ledger"),
+      access("staff"),
+      async (_req, res) => {
+        try {
+          res.json(await storage.baoLedger.getS1DeferredPayments());
+        } catch {
+          res.status(500).json({ message: "Failed to fetch deferred payments" });
+        }
+      },
+    );
   };

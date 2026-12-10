@@ -364,7 +364,7 @@ class BaoDpChargePlugin extends ChargePlugin {
         ),
       );
       for (let offset = 0; offset < targetWorkerIds.length; offset += 5_000) {
-        const rows = await storage.ledger.entries.getS1ImportedChargesByMonth(
+        const rows = await storage.baoLedger.getS1ImportedChargesByMonth(
           targetWorkerIds.slice(offset, offset + 5_000),
           config.account,
         );

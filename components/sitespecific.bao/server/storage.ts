@@ -17,9 +17,11 @@ import { createBaoPremiumFilesStorage, baoPremiumFilesLoggingConfig } from "./st
 import { createBaoWithholdingAllocationsStorage, baoWithholdingAllocationsLoggingConfig } from "./storage/sitespecific/bao/withholding-allocations";
 import { createOpenEnrollmentWindowsStorage } from "./storage/trust/open-enrollment-windows";
 import { createBaoLedgerStorage } from "./storage/ledger-evidence";
+import { createBaoStaleEmploymentStorage } from "./storage/stale-employment";
 
 export interface BaoStorage {
   baoLedger: ReturnType<typeof createBaoLedgerStorage>;
+  baoStaleEmployment: ReturnType<typeof createBaoStaleEmploymentStorage>;
   baoImmediateEligibility: ReturnType<typeof createBaoImmediateEligibilityStorage>;
   baoEmployerRates: ReturnType<typeof createBaoEmployerRatesStorage>;
   baoRateSources: ReturnType<typeof createBaoRateSourcesStorage>;
@@ -42,6 +44,7 @@ export function createStorage(): BaoStorage {
   return {
     baoLedger: createBaoLedgerStorage((entityType, entityId, accountIds) =>
       storage.ledger.entries.hasNonzeroBalanceHistory(entityType, entityId, accountIds)),
+    baoStaleEmployment: createBaoStaleEmploymentStorage(),
     baoImmediateEligibility: withStorageLogging(createBaoImmediateEligibilityStorage(), baoImmediateEligibilityLoggingConfig),
     baoEmployerRates: withStorageLogging(createBaoEmployerRatesStorage(), baoEmployerRatesLoggingConfig),
     baoRateSources: withStorageLogging(createBaoRateSourcesStorage(), baoRateSourcesLoggingConfig),

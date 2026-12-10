@@ -27,6 +27,10 @@ export interface WizardMutationPolicy {
   }) => string | null;
   /** Protect plugin-owned input namespaces without teaching storage their names. */
   validateInput?: (data: unknown) => void | Promise<void>;
+  /** Top-level data keys preserved across whole-data replacements (e.g. migration provenance). */
+  preserveDataKeys?: readonly string[];
+  /** Optional attachment-level refusal evaluated on file metadata. */
+  fileRefusal?: (file: { metadata?: unknown } | null | undefined) => string | null;
   /** Navigation may move the cursor without replacing runner-owned data. */
   preserveDataOnNavigate?: (wizard: Wizard) => boolean;
   /** Restrict progress reads in SQL, before large/private payloads leave the database. */
@@ -83,4 +87,29 @@ export async function getWizardMutationRefusal(
   if (!wizard) return null;
   const plugin = (await enabledPolicies()).find(candidate => candidate.id === wizard.type);
   return plugin?.mutationPolicy?.refusal?.({ wizard, action, request }) ?? null;
+}
+
+export async function getWizardPreservedDataKeys(): Promise<string[]> {
+  const keys = new Set<string>();
+  for (const plugin of await enabledPolicies()) {
+    for (const k of plugin.mutationPolicy?.preserveDataKeys ?? []) keys.add(k);
+  }
+  return [...keys];
+}
+
+export async function getWizardAttachmentFileRefusal(
+  wizard: Wizard | undefined,
+  file: { metadata?: unknown } | null | undefined,
+): Promise<string | null> {
+  if (!file) return null;
+  const policies = await enabledPolicies();
+  if (wizard) {
+    const plugin = policies.find(candidate => candidate.id === wizard.type);
+    return plugin?.mutationPolicy?.fileRefusal?.(file) ?? null;
+  }
+  for (const plugin of policies) {
+    const refusal = plugin.mutationPolicy?.fileRefusal?.(file);
+    if (refusal) return refusal;
+  }
+  return null;
 }

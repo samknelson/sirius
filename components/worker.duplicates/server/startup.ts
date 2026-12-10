@@ -11,6 +11,7 @@ import { findPossibleDuplicateWorkersImpl } from "./storage/workers/find-duplica
 import { closeDuplicateCandidatesForMergedWorker } from "./storage/workers/duplicate-candidates";
 import { registerPossibleDuplicateWorkerRoutes } from "./modules/workers/possible-duplicates";
 import { workerPossibleDuplicatesHelp } from "./help/system/worker-possible-duplicates";
+import { duplicateWorkerUploadsSettingsHelp } from "./help/system/duplicate-worker-uploads-settings";
 import { registerVariableRule } from "../../../server/modules/system/variable-registry";
 import { WORKER_MATCH_SETTING_VARIABLES } from "@shared/worker-identity";
 import {
@@ -41,7 +42,7 @@ export function register(): void {
     priority: 10,
     metadata: {},
     description: "Offer Possible Duplicate Workers built-in guidance while the component is enabled",
-    alter: (entries) => [...entries, ...(Array.isArray(workerPossibleDuplicatesHelp) ? workerPossibleDuplicatesHelp : [workerPossibleDuplicatesHelp])],
+    alter: (entries) => [...entries, ...(Array.isArray(workerPossibleDuplicatesHelp) ? workerPossibleDuplicatesHelp : [workerPossibleDuplicatesHelp]), duplicateWorkerUploadsSettingsHelp],
   });
 }
 

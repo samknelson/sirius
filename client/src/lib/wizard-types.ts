@@ -21,6 +21,7 @@ export interface WizardType {
   isFeed?: boolean;
   isReport?: boolean;
   isMonthly?: boolean;
+  isCorrection?: boolean;
   entityType?: string;
   category?: string;
 }

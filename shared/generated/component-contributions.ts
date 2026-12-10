@@ -31,9 +31,11 @@ import { contributions as contribution27 } from "./../../components/trust.provid
 import { contributions as contribution28 } from "./../../components/worker.aat/shared/contributions";
 import { contributions as contribution29 } from "./../../components/worker.badges/shared/contributions";
 import { contributions as contribution30 } from "./../../components/worker.certifications/shared/contributions";
-import { contributions as contribution31 } from "./../../components/worker.ratings/shared/contributions";
-import { contributions as contribution32 } from "./../../components/worker.relations/shared/contributions";
-import { contributions as contribution33 } from "./../../components/worker.skills/shared/contributions";
-import { contributions as contribution34 } from "./../../components/worker.steward/shared/contributions";
-import { contributions as contribution35 } from "./../../components/worker.tos/shared/contributions";
-export const componentContributions: ComponentContributions[] = [contribution0, contribution1, contribution2, contribution3, contribution4, contribution5, contribution6, contribution7, contribution8, contribution9, contribution10, contribution11, contribution12, contribution13, contribution14, contribution15, contribution16, contribution17, contribution18, contribution19, contribution20, contribution21, contribution22, contribution23, contribution24, contribution25, contribution26, contribution27, contribution28, contribution29, contribution30, contribution31, contribution32, contribution33, contribution34, contribution35];
+import { contributions as contribution31 } from "./../../components/worker.duplicates/shared/contributions";
+import { contributions as contribution32 } from "./../../components/worker.identity/shared/contributions";
+import { contributions as contribution33 } from "./../../components/worker.ratings/shared/contributions";
+import { contributions as contribution34 } from "./../../components/worker.relations/shared/contributions";
+import { contributions as contribution35 } from "./../../components/worker.skills/shared/contributions";
+import { contributions as contribution36 } from "./../../components/worker.steward/shared/contributions";
+import { contributions as contribution37 } from "./../../components/worker.tos/shared/contributions";
+export const componentContributions: ComponentContributions[] = [contribution0, contribution1, contribution2, contribution3, contribution4, contribution5, contribution6, contribution7, contribution8, contribution9, contribution10, contribution11, contribution12, contribution13, contribution14, contribution15, contribution16, contribution17, contribution18, contribution19, contribution20, contribution21, contribution22, contribution23, contribution24, contribution25, contribution26, contribution27, contribution28, contribution29, contribution30, contribution31, contribution32, contribution33, contribution34, contribution35, contribution36, contribution37];

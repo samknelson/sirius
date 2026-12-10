@@ -240,6 +240,8 @@ export interface WizardPlugin extends BasePluginMetadata {
   isReport?: boolean;
   /** Monthly feed wizard: surfaced by the employer monthly uploads dashboard. */
   isMonthly?: boolean;
+  /** Correction feed wizard: excluded from primary monthly-upload columns. */
+  isCorrection?: boolean;
   /** Guided enrollment display metadata; access is declared independently below. */
   isEnrollment?: boolean;
   /** Use saved-record authority at every read/dispatch/list boundary. */
@@ -301,7 +303,7 @@ export interface WizardPlugin extends BasePluginMetadata {
   allowedRecordUpdates?: string[];
   mutationPolicy?: import("../../storage/wizard-mutation-policy").WizardMutationPolicy;
   /** Leased, non-repeatable processing with a plugin-owned persisted protocol identifier. */
-  managedProcess?: { stepId: string; protocol: string };
+  managedProcess?: { stepId: string; protocol: string; serverOwnedStatus?: boolean; rerunCompletedAdminOnly?: boolean };
   /** Compare the loaded data snapshot when admitting writes and avoid public response caching. */
   optimisticDataWrites?: boolean;
   /** Scope the framework's own run-lifecycle writes, never arbitrary plugin writes. */

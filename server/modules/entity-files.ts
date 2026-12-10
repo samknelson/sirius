@@ -268,9 +268,9 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
         if (!context) return;
         if (context.publishedAsset) return res.status(409).json({ message: "Published template images are retained and immutable." });
         if (context.id === "wizard") {
-          const { wizardAttachmentMutationRefusal, s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+          const { wizardAttachmentMutationRefusal } = await import("../plugins/wizards/attachments");
           const attached = await storage.entityFiles.get(context.id, req.params.entityId, req.params.attachmentId);
-          const refusal = s1WizardAttachmentRefusal(attached?.file) ?? await wizardAttachmentMutationRefusal(req.params.entityId);
+          const refusal = await wizardAttachmentMutationRefusal(req.params.entityId, attached?.file);
           if (refusal) return res.status(409).json({ message: refusal });
         }
         const parsed = updateSchema.safeParse(req.body);
@@ -315,9 +315,9 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
         if (!context) return;
         if (context.publishedAsset) return res.status(409).json({ message: "Published template images are retained and immutable." });
         if (context.id === "wizard") {
-          const { wizardAttachmentMutationRefusal, s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+          const { wizardAttachmentMutationRefusal } = await import("../plugins/wizards/attachments");
           const attached = await storage.entityFiles.get(context.id, req.params.entityId, req.params.attachmentId);
-          const refusal = s1WizardAttachmentRefusal(attached?.file) ?? await wizardAttachmentMutationRefusal(req.params.entityId);
+          const refusal = await wizardAttachmentMutationRefusal(req.params.entityId, attached?.file);
           if (refusal) return res.status(409).json({ message: refusal });
         }
         const removed = context.adapter

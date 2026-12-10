@@ -49,6 +49,12 @@ export const contributions: ComponentBrowserContributions = {
   }, {
     slot: "ledger-payment.allocation-origin", component: "sitespecific.bao",
     section: lazy(() => import("./components/ledger/PaymentAllocation").then(m => ({ default: m.PaymentAllocationOrigin }))),
+  }, {
+    slot: "ledger.accounts.actions", component: "sitespecific.bao",
+    section: lazy(() => import("./BaoWizardSlots").then(m => ({ default: m.BaoLedgerAccountsActions }))),
+  }, {
+    slot: "ledger.payment.details", component: "sitespecific.bao",
+    section: lazy(() => import("./BaoWizardSlots").then(m => ({ default: m.BaoPaymentS1Details }))),
   }],
   pluginViews: {
     wizardRecords: {

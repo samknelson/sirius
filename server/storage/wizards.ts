@@ -6,30 +6,25 @@ import { type StorageLoggingConfig } from "./middleware/logging";
 import { db } from './db';
 
 /**
- * S1 provenance (`s1Import`, or the first loader's marker) is loader-owned.
- * The loader writes it with its own SQL; every write through this storage
- * refuses it in a patch, and whole-data replacements keep the stored block.
+ * Preserve plugin-declared protected data keys (such as migration provenance)
+ * across whole-data replacements without teaching core their names.
  */
-/**
- * Replacement data with the stored provenance re-applied (never the caller's).
- * A non-object replacement (null, scalar, array) cannot carry the block, so a
- * record that has provenance keeps only the provenance instead.
- */
-function dataKeepingProvenance(data: unknown) {
+function dataPreservingKeys(data: unknown, keys: readonly string[]) {
+  if (keys.length === 0) {
+    return data === null ? sql`NULL` : sql`${JSON.stringify(data)}::jsonb`;
+  }
   const stored = sql`coalesce(${wizards.data}, 'null'::jsonb)`;
-  const kept = (key: string) => sql`CASE WHEN jsonb_typeof(${stored}) = 'object' AND ${stored} ? ${key}
-    THEN jsonb_build_object(${key}::text, ${stored}->${key}) ELSE '{}'::jsonb END`;
-  const provenance = sql`(${kept("s1Import")} || ${kept("historicalEmployerUpload")})`;
+  const keptParts = keys.map(
+    (key) => sql`CASE WHEN jsonb_typeof(${stored}) = 'object' AND ${stored} ? ${key}
+      THEN jsonb_build_object(${key}::text, ${stored}->${key}) ELSE '{}'::jsonb END`,
+  );
+  const preserved = sql`(${sql.join(keptParts, sql` || `)})`;
   if (data === null || typeof data !== "object" || Array.isArray(data)) {
     const replacement = data === null ? sql`NULL` : sql`${JSON.stringify(data)}::jsonb`;
-    return sql`CASE WHEN ${provenance} = '{}'::jsonb THEN ${replacement} ELSE ${provenance} END`;
+    return sql`CASE WHEN ${preserved} = '{}'::jsonb THEN ${replacement} ELSE ${preserved} END`;
   }
-  return sql`((${JSON.stringify(data)}::jsonb - 's1Import' - 'historicalEmployerUpload') || ${provenance})`;
-}
-/** Migrated uploads stay while S1 is the source; the next sync would recreate them. */
-function migratedDeletionAllowed() {
-  return sql`NOT (jsonb_typeof(coalesce(${wizards.data}, 'null'::jsonb)) = 'object'
-    AND (${wizards.data} ? 's1Import' OR ${wizards.data} ? 'historicalEmployerUpload'))`;
+  const stripClauses = keys.map((key) => sql`- ${key}::text`);
+  return sql`((${JSON.stringify(data)}::jsonb ${sql.join(stripClauses, sql` `)}) || ${preserved})`;
 }
 
 // NOTE: Do NOT statically import from ../plugins/wizards here. The wizard
@@ -42,26 +37,12 @@ async function getWizardDisplayName(type: string | undefined | null): Promise<st
   return type ? wizardPluginRegistry.get(type)?.name : undefined;
 }
 import { runInTransaction } from './transaction-context';
-import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal, wizardProgressData } from "./wizard-mutation-policy";
+import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal, wizardProgressData, getWizardPreservedDataKeys } from "./wizard-mutation-policy";
 
 /**
  * Stub validator - add validation logic here when needed
  */
 export const validate = createNoopValidator<InsertWizard, Wizard>();
-
-function processDeletionAllowed() {
-  return sql`${migratedDeletionAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction', 'bao_exemptions') AND (
-    coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''
-    OR coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1'
-    OR coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults'))`;
-}
-
-/** Exemption inputs freeze on Process admission, including failed attempts. */
-function exemptionsMutationAllowed() {
-  return sql`NOT (${wizards.type} = 'bao_exemptions' AND (
-    coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
-    OR coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''))`;
-}
 
 export interface MonthlyWizardCreateParams {
   wizard: InsertWizard;
@@ -269,7 +250,7 @@ export function createWizardStorage(): WizardStorage {
       const client = getClient();
       const [wizard] = await client
         .update(wizards)
-        .set(updates.data !== undefined ? { ...updates, data: dataKeepingProvenance(updates.data) } : updates)
+        .set(updates.data !== undefined ? { ...updates, data: dataPreservingKeys(updates.data, await getWizardPreservedDataKeys()) } : updates)
         .where(and(
           await wizardMutationAllowed({ operation: "update", updates }),
           expectedData !== undefined ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
@@ -285,13 +266,8 @@ export function createWizardStorage(): WizardStorage {
           expectedType ? eq(wizards.type, expectedType) : undefined,
           typeMixedUpdate && !expectedType ? eq(wizards.type, updates.type!) : undefined,
           updates.status === "deleting"
-            ? and(eq(wizards.id, id), processDeletionAllowed())
-            : and(eq(wizards.id, id), ne(wizards.status, "deleting"),
-                // A stale whole-data snapshot must never erase a managed run,
-                // even after its terminal write. Navigation/status-only edits
-                // remain available; BAO inputs are immutable after admission.
-                updates.data !== undefined ? sql`NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
-                  AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')` : undefined),
+            ? eq(wizards.id, id)
+            : and(eq(wizards.id, id), ne(wizards.status, "deleting")),
         ))
         .returning();
       return wizard || undefined;
@@ -307,8 +283,6 @@ export function createWizardStorage(): WizardStorage {
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
         .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
           await wizardMutationAllowed({ operation: "merge", patch, activeStep, runId }),
-          sql`NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
-            AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')`,
           activeStep && runId
             ? sql`${wizards.data} #>> ARRAY['progress', ${activeStep}::text, 'runId']::text[] = ${runId}
                 AND ${wizards.data} #>> ARRAY['progress', ${activeStep}::text, 'status']::text[] = 'in_progress'`
@@ -339,10 +313,6 @@ export function createWizardStorage(): WizardStorage {
         ...(wizardStatus ? { status: wizardStatus } : {}),
       })
         .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
-          start ? sql`NOT (${wizards.type} = 'bao_exemptions' AND (
-            coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
-            OR coalesce(${wizards.data} #>> '{progress,process,status}', '') = 'in_progress'
-            OR (${step} <> 'process' AND coalesce(${wizards.data} #>> '{progress,process,status}', '') <> '')))` : undefined,
           await wizardMutationAllowed({ operation: "progress", step, patch, start, startPolicy }),
           start && expectedData !== undefined
             ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
@@ -350,12 +320,9 @@ export function createWizardStorage(): WizardStorage {
           leasePid !== undefined ? sql`exists (select 1 from pg_locks where locktype = 'advisory'
             and pid = ${leasePid} and granted and classid = 1350
             and objid = hashtext(${'wizard-validation:' + id})::oid and objsubid = 2)` : undefined,
-          step !== "process" ? sql`NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
-            AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')` : undefined,
           start
-            ? startPolicy === "process-once" || patch.protocol === "bao-process-v1"
+            ? startPolicy === "process-once"
               ? sql`coalesce(${entry}->>'status', '') = ''
-                  AND ${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
                   AND NOT (coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults')`
               // drizzle's and() does not parenthesize its operands: an OR
               // here must carry its own parentheses or it escapes the id filter.

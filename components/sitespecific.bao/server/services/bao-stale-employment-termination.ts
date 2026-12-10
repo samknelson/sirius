@@ -1,6 +1,6 @@
 import { storage } from "../../../../server/storage";
 import { baoEmployerHoursLock } from "./bao-stale-employment-calendar";
-import { TERMINATION_STATUS_REFUSAL } from "../../../../server/storage/worker-hours";
+import { TERMINATION_STATUS_REFUSAL } from "../storage/stale-employment";
 
 export interface StaleEmploymentSummary {
   candidates: number;
@@ -15,13 +15,13 @@ export async function terminateStaleBaoEmployment(
   mode: "live" | "test", configuredStatus: unknown, asOf = new Date(),
 ): Promise<StaleEmploymentSummary> {
   // Both preview and live refuse bad configuration before selecting/writing.
-  const statusId = await storage.workerHours.assertTerminationStatus(configuredStatus);
+  const statusId = await storage.baoStaleEmployment.assertTerminationStatus(configuredStatus);
   const summary: StaleEmploymentSummary = {
     candidates: 0, prospective: 0, created: 0, skipped: 0, conflicted: 0, failed: 0,
   };
   let after: { workerId: string; employerId: string } | undefined;
   for (;;) {
-    const batch = await storage.workerHours.getStaleEmploymentCandidates(asOf, after).catch(() => {
+    const batch = await storage.baoStaleEmployment.getStaleEmploymentCandidates(asOf, after).catch(() => {
       throw new Error(`Unable to read stale-employment candidates; check database availability and retry. Run stopped: ${JSON.stringify(summary)}`);
     });
     if (!batch.length) break;
@@ -41,7 +41,7 @@ export async function terminateStaleBaoEmployment(
         }
         try {
           if (lease.isHeld?.() === false) throw new Error("Hours posting lease lost");
-          const outcome = await storage.workerHours.withStaleEmploymentRecheck(candidate, statusId, asOf, async data => {
+          const outcome = await storage.baoStaleEmployment.withStaleEmploymentRecheck(candidate, statusId, asOf, async data => {
             if (lease.isHeld?.() === false) throw new Error("Hours posting lease lost");
             await storage.workerHours.createWorkerHours(data, { strictCharges: true });
             if (lease.isHeld?.() === false) throw new Error("Hours posting lease lost");

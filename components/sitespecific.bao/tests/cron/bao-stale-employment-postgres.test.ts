@@ -53,6 +53,7 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
   let root: string;
   let started = false;
   let hours: import("../../../../server/storage/worker-hours").WorkerHoursStorage;
+  let stale: import("../../server/storage/stale-employment").BaoStaleEmploymentStorage;
   let service: typeof import("../../server/services/bao-stale-employment-termination").terminateStaleBaoEmployment;
   const asOf = new Date(2025, 1, 1);
   const query = async (sql: string, values: unknown[] = []) => (await state.pool.query(sql, values)).rows;
@@ -81,7 +82,9 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
     const { createWorkerHoursStorage } = await import("../../../../server/storage/worker-hours");
     hours = createWorkerHoursStorage(state.scan);
     const { createAdvisoryLockStorage } = await import("../../../../server/storage/advisory-lock");
-    Object.assign(state.storage, { workerHours: hours, advisoryLock: createAdvisoryLockStorage(state.pool) });
+    const { createBaoStaleEmploymentStorage } = await import("../../server/storage/stale-employment");
+    stale = createBaoStaleEmploymentStorage();
+    Object.assign(state.storage, { workerHours: hours, baoStaleEmployment: stale, advisoryLock: createAdvisoryLockStorage(state.pool) });
     service = (await import("../../server/services/bao-stale-employment-termination")).terminateStaleBaoEmployment;
   });
   beforeEach(async () => {
@@ -97,7 +100,7 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
 
   it("counts zero-hour reports, respects full months, catches up on day one and preserves home/job title", async () => {
     await report();
-    expect(await hours.getStaleEmploymentCandidates(new Date(2025, 0, 31))).toHaveLength(0);
+    expect(await stale.getStaleEmploymentCandidates(new Date(2025, 0, 31))).toHaveLength(0);
     expect((await service("test", "term", asOf)).prospective).toBe(1);
     expect(await query("SELECT * FROM worker_hours")).toHaveLength(1);
     expect(state.charges).not.toHaveBeenCalled();
@@ -123,20 +126,20 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
     await report("c", "e1", 2024, 1, "term", 0, 2); await report("c", "e1");
     await report("d", "e1", 2024, 1, "unknown");
     await report("f", "e1", 2024, 1, "missing");
-    expect((await hours.getStaleEmploymentCandidates(asOf)).map(row => [row.workerId, row.employerId])).toEqual([["a", "e1"]]);
-    expect(await hours.getStaleEmploymentCandidates(asOf, { workerId: "a", employerId: "e1" }, 1)).toEqual([]);
+    expect((await stale.getStaleEmploymentCandidates(asOf)).map(row => [row.workerId, row.employerId])).toEqual([["a", "e1"]]);
+    expect(await stale.getStaleEmploymentCandidates(asOf, { workerId: "a", employerId: "e1" }, 1)).toEqual([]);
     expect((await service("live", "term", asOf)).created).toBe(1);
     expect((await hours.getWorkerHoursCurrent("a")).find(row => row.employerId === "e2").employmentStatus.employed).toBe(true);
   });
 
   it("rechecks a later report and refuses occupied target identities without writes or events", async () => {
     await report();
-    const [candidate] = await hours.getStaleEmploymentCandidates(asOf);
+    const [candidate] = await stale.getStaleEmploymentCandidates(asOf);
     await report("a", "e1", 2024, 2);
     const insert = vi.fn();
-    expect(await hours.withStaleEmploymentRecheck(candidate, "term", asOf, insert)).toBe("skipped");
+    expect(await stale.withStaleEmploymentRecheck(candidate, "term", asOf, insert)).toBe("skipped");
     await report("a", "e1", 2025, 2, "active", 80);
-    expect(await hours.withStaleEmploymentRecheck(candidate, "term", asOf, insert)).toBe("conflicted");
+    expect(await stale.withStaleEmploymentRecheck(candidate, "term", asOf, insert)).toBe("conflicted");
     expect(insert).not.toHaveBeenCalled();
     expect((await query("SELECT hours FROM worker_hours WHERE year=2025"))[0].hours).toBe(80);
     expect(state.emit).not.toHaveBeenCalled();
@@ -144,12 +147,12 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
 
   it("rejects missing, employed, unknown, deleted, and reclassified target status in test, live and transactional recheck", async () => {
     await report();
-    const [candidate] = await hours.getStaleEmploymentCandidates(asOf);
+    const [candidate] = await stale.getStaleEmploymentCandidates(asOf);
     for (const status of [undefined, "", "absent", "active", "unknown"]) {
       for (const mode of ["test", "live"] as const) await expect(service(mode, status, asOf)).rejects.toThrow("Employed=false");
     }
     await query("UPDATE options_employment_status SET employed=true WHERE id='term'");
-    await expect(hours.withStaleEmploymentRecheck(candidate, "term", asOf, vi.fn())).rejects.toThrow("Employed=false");
+    await expect(stale.withStaleEmploymentRecheck(candidate, "term", asOf, vi.fn())).rejects.toThrow("Employed=false");
     expect(await query("SELECT * FROM worker_hours")).toHaveLength(1);
     expect(state.charges).not.toHaveBeenCalled();
   });
@@ -179,14 +182,14 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
 
   it("waits for a competing real hours transaction before rechecking its latest report", async () => {
     await report();
-    const [candidate] = await hours.getStaleEmploymentCandidates(asOf);
+    const [candidate] = await stale.getStaleEmploymentCandidates(asOf);
     const writer = await state.pool.connect();
     try {
       await writer.query("BEGIN");
       await writer.query(`INSERT INTO worker_hours(worker_id,employer_id,year,month,day,employment_status_id,hours)
         VALUES ('a','e1',2024,12,1,'active',40)`);
       const insert = vi.fn();
-      const attempt = hours.withStaleEmploymentRecheck(candidate, "term", asOf, insert);
+      const attempt = stale.withStaleEmploymentRecheck(candidate, "term", asOf, insert);
       await writer.query("COMMIT");
       expect(await attempt).toBe("skipped");
       expect(insert).not.toHaveBeenCalled();

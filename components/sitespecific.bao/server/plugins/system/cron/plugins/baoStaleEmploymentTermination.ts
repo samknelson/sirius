@@ -27,7 +27,7 @@ registerCronPlugin({
   },
   async validateSettings(data) {
     try {
-      await storage.workerHours.assertTerminationStatus(data.terminationStatusId);
+      await storage.baoStaleEmployment.assertTerminationStatus(data.terminationStatusId);
       return { valid: true };
     } catch {
       return { valid: false, errors: ["Select an existing Termination status with Employed=false."] };

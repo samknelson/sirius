@@ -287,7 +287,7 @@ export async function computeDpPaymentState(
     entriesByElection.set(election.id, entries);
   }
 
-  const importedMonths = await storage.ledger.entries.getS1ImportedChargesByMonth([workerId], accountId);
+  const importedMonths = await storage.baoLedger.getS1ImportedChargesByMonth([workerId], accountId);
   // Relations matter only for attributing imported months.
   const dpRelations = importedMonths.length
     ? await storage.workerRelations.searchWorkerRelations({
@@ -341,7 +341,7 @@ export async function computeDpPaymentStates(
       ),
       // listByWorker delegates to this exact sort, preserving per-worker order.
       storage.workerTrustElections.search({ workerIds: chunk, sort: "startDesc" }),
-      storage.ledger.entries.getS1ImportedChargesByMonth(chunk, accountId),
+      storage.baoLedger.getS1ImportedChargesByMonth(chunk, accountId),
     ]);
     for (const balance of chunkBalances) balances.push(balance);
     for (const election of chunkElections) elections.push(election);

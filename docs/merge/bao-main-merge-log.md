@@ -238,6 +238,47 @@ All paths are relative to the component directory and must resolve to existing f
   - `npx tsx scripts/dev/lint.ts` — 20 of 20 blocking rules PASS (1 advisory `route-consumers` clean).
   - `git grep` confirmed zero core files import optional components and zero new BAO code files remain in core.
 
-## Phase 4–5 Notes
+## Phase 4: Component Seams, Core Cleanup & Removal Verification
 
-*(To be populated during Phases 4–5.)*
+- **Date:** 2026-12-10
+- **Goal:** Convert all remaining BAO-specific core behavior into component-owned hooks, registrations, slots, and storage; verify every Phase 1 core-file disposition; prove clean discovery, typecheck, build, and empty-database startup with BAO components removed and with `worker.merge`, `worker.duplicates`, and `worker.identity` also removed.
+
+### Component Seams Implemented
+
+1. **Ledger & S1 Deferred Payments (`sitespecific.bao`):**
+   - Moved `S1DeferredPaymentRow`, `getS1DeferredPayments`, `getS1ImportedChargesByMonth`, and `listDpS1DuplicateMonths` out of `server/storage/ledger.ts` into `components/sitespecific.bao/server/storage/ledger-evidence.ts` (`storage.baoLedger`). Updated all BAO callers and DP test mocks.
+   - Moved `GET /api/ledger/payments/s1-deferred` out of `server/modules/ledger/payments.ts` into `components/sitespecific.bao/server/early-routes.ts`.
+   - Replaced S1-specific UI blocks in `client/src/pages/config/ledger/accounts.tsx` and `client/src/pages/payment-view.tsx` with generic `<ComponentSlot>` mount points (`ledger.accounts.actions`, `ledger.payment.details`), populated by `components/sitespecific.bao/client/src/components/BaoWizardSlots.tsx`.
+2. **Wizards & Employer Compliance (`sitespecific.bao`):**
+   - Extended core `WizardPlugin` (`isCorrection`, `managedProcess.serverOwnedStatus`, `managedProcess.rerunCompletedAdminOnly`) and `WizardMutationPolicy` (`preserveDataKeys`, `fileRefusal`).
+   - Wired `baoMonthlyMutationPolicy` and `managedProcess` onto both `baoMonthlyHoursPlugin` and `baoMonthlyHoursCorrectionPlugin`, and moved `S1_ATTACHMENT_REFUSAL`/`s1WizardAttachmentRefusal` into `components/sitespecific.bao/server/storage/wizard-policy.ts`.
+   - Removed all hardcoded BAO wizard type names, process protocols, and S1 provenance checks from `server/storage/wizards.ts`, `server/plugins/wizards/dispatcher.ts`, `server/modules/wizards.ts`, `server/plugins/wizards/attachments.ts`, `server/modules/files.ts`, `server/modules/entity-files.ts`, `client/src/pages/employer-wizards.tsx`, and `client/src/pages/employer-compliance-dashboard.tsx`.
+   - Fixed `baoMonthlyMutationPolicy.refusal` so migrated S1 uploads remain runnable and keep app-uploaded replacement files editable while still refusing deletion of migrated uploads and mutations on S1-sourced files (`metadata.s1`).
+3. **Menu & Help Contributions (`sitespecific.bao`, `worker.duplicates`, `worker.identity`, `worker.merge`):**
+   - Moved `workers-possible-duplicates` menu entry into `components/worker.duplicates/shared/contributions.ts`, and `workers-identity-review` + `workers-ssn-changes` into `components/worker.identity/shared/contributions.ts` (declared via `contributions` in `component.json`); removed them from `server/plugins/menu/plugins/default.ts`.
+   - Moved `system:s1-deferred-payments` help into `components/sitespecific.bao`, `system:duplicate-worker-uploads-settings` into `components/worker.duplicates`, and `system:worker-merge` into `components/worker.merge` via `systemHelpEntriesHook`.
+4. **Stale Employment Storage (`sitespecific.bao`):**
+   - Moved `assertTerminationStatus`, `getStaleEmploymentCandidates`, `withStaleEmploymentRecheck`, and stale-employment calendar helpers out of `server/storage/worker-hours.ts` into `components/sitespecific.bao/server/storage/stale-employment.ts` (`storage.baoStaleEmployment`), keeping generic `getPostedHoursForEmployerMonth` in core.
+5. **Worker Identity & Duplicate Plugin Cleanup (`worker.identity`, `worker.duplicates`):**
+   - Moved `GET /api/workers/:workerId/names`, `GET /api/workers/:workerId/ssn-history`, `POST /api/workers/:workerId/ssn/confirm`, and `POST /api/workers/:workerId/ssn/replace` out of core `server/modules/workers/ids.ts` into `components/worker.identity/server/modules/workers/identity-review.ts` (which owns `storage.contactNames` and `storage.workerSsnIdentity`).
+   - Added `contact_names` to `components/worker.identity/server/metadata.ts` so `assertEntityMetadataRecordTablesComplete` passes at boot.
+   - Removed stale core side-effect imports of moved `worker.duplicates` plugins from `server/plugins/wizards/index.ts` (`report-workers-duplicate-calibration`) and `server/plugins/system/cron/index.ts` (`workerMatchIndexSync`, `workerDuplicateScan`).
+   - Restored formatted SSN output in `server/modules/workers/export.ts` when `includeSensitive` is explicitly requested and no SSN search filter is active.
+
+### Core-File Disposition Review (Phase 1 Rework Targets)
+
+- **Moved to optional components via hooks/slots/storage:** `server/storage/ledger.ts`, `server/modules/ledger/payments.ts`, `client/src/pages/config/ledger/accounts.tsx`, `client/src/pages/payment-view.tsx`, `server/storage/wizards.ts`, `server/plugins/wizards/dispatcher.ts`, `server/modules/wizards.ts`, `server/plugins/wizards/attachments.ts`, `server/modules/files.ts`, `server/modules/entity-files.ts`, `client/src/pages/employer-wizards.tsx`, `client/src/pages/employer-compliance-dashboard.tsx`, `client/src/pages/wizard-view.tsx`, `server/plugins/menu/plugins/default.ts`, `server/help/system/finance-uploads.ts`, `server/help/system/index.ts`, `server/storage/worker-hours.ts`, `server/modules/workers/ids.ts`, `server/plugins/wizards/index.ts`, `server/plugins/system/cron/index.ts`, `client/src/App.tsx`, `client/src/config/navigation-registry.ts`, `client/src/components/layouts/WorkerLayout.tsx`, `server/modules/system/variable-registry.ts`, `server/storage/entity-metadata-record-tables.ts`.
+- **Kept in core as generic platform improvements (zero BAO or optional-component coupling):** `client/src/components/layout/Header.tsx` (generic `<CountBadge>` menu badges), `client/src/components/worker/IDsManagement.tsx` & `shared/worker-identity.ts` (generic system worker ID contract), `client/src/components/workers/workers-table.tsx` & `server/modules/workers/export.ts` (generic configurable column-group CSV export), `server/modules/options-write-rules.ts` (generic `systemOptionRefusal`), `server/help/system/denorm.ts` (generic EDI stale-span help), `server/storage/worker-hours.ts` (`getPostedHoursForEmployerMonth`), `server/storage/workers/ids.ts` (`getExportIdTypes`), `shared/access-policies/employer/view.ts` (`diagnoseEmployerContactDenial`), `server/storage/system/entity-metadata-policy.ts` (`worker_aat` exclusion), `tests/wizards/feed-date-validation.test.ts` (Excel serial dates).
+
+### Verification Results
+
+- **Core reference scan:** Zero BAO-specific references and zero `worker.merge`/`worker.duplicates`/`worker.identity` route/menu/help references remain in `server/`, `client/`, or `shared/`.
+- **Automated checks:** `npm run components:discover` (57 components), `npm run check` (`tsconfig.server.json` + `tsconfig.client.json`, 0 errors), `npx tsx scripts/dev/lint.ts` (20/20 blocking rules PASS, 1 advisory clean), `npx tsx scripts/check-migrations.ts --base=origin/main` (OK).
+- **Focused Vitest suite:** 10/10 files, 146/146 tests passed (`bao-dp-reporting`, `bao-dp-payment-state-bulk`, `bao-dp-eligibility`, `bao-dp-billing`, `migrated-s1-uploads`, `bao-monthly-hours-correction`, `stale-employment-calendar`, `match-library`, `scenario`, `worker-export`).
+- **Running application:** `Start application` booted cleanly (`status: "ready"`, `driftCheck: "passed"`); verified `/` sign-in page renders via app preview screenshot.
+- **Scratch-copy removal test A (removed `components/sitespecific.bao` and `components/sitespecific.bao.s1migration`):** `npm run components:discover` (55 components), `npm run check` (0 errors), `npm run build` (clean), and empty-database startup (`ALLOW_EMPTY_DB_BOOTSTRAP=1`) reached `status: "ready"` with `driftCheck: "passed"` (109 core tables + 1 enabled component).
+- **Scratch-copy removal test B (also removed `components/worker.merge`, `components/worker.duplicates`, and `components/worker.identity`):** `npm run components:discover` (52 components), `npm run check` (0 errors), `npm run build` (clean), and empty-database startup (`ALLOW_EMPTY_DB_BOOTSTRAP=1`) reached `status: "ready"` with `driftCheck: "passed"` (109 core tables + 1 enabled component).
+
+## Phase 5 Notes
+
+*(To be populated during Phase 5.)*

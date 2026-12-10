@@ -130,6 +130,14 @@ externalPort = 3000
 exposeLocalhost = true
 
 [[ports]]
+localPort = 5510
+externalPort = 4200
+
+[[ports]]
+localPort = 5511
+externalPort = 3003
+
+[[ports]]
 localPort = 23636
 externalPort = 3002
 

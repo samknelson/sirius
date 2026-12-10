@@ -47,8 +47,8 @@ const storage = {
       balances.filter((b) => ids.includes(b.entityId))),
     getByReferenceAndConfig: vi.fn(async (id: string) => entries.filter((e) => e.referenceId === id)),
     getByReferencesAndConfig: vi.fn(async (ids: string[]) => entries.filter((e) => ids.includes(e.referenceId))),
-    getS1ImportedChargesByMonth: vi.fn(async () => []),
   } },
+  baoLedger: { getS1ImportedChargesByMonth: vi.fn(async () => []) },
 };
 vi.mock("../../../../server/storage", () => ({ storage }));
 vi.mock("../../../../server/storage/database", () => ({ storage }));

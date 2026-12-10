@@ -144,53 +144,59 @@ function EmployerWizardsContent() {
           </div>
         ) : (
           <div className="space-y-3">
-            {orderCorrectionsAfterOriginals(wizards).map((wizard) => {
-              const wizardType = wizardTypes?.find(wt => wt.name === wizard.type);
-              const launchArgs = (wizard.data as any)?.launchArguments as { year?: number; month?: number } | undefined;
-              const monthName = launchArgs?.month ? new Date(2000, launchArgs.month - 1).toLocaleString('default', { month: 'long' }) : null;
+            {(() => {
+              const correctionTypes = new Set(
+                wizardTypes?.filter((wt) => wt.isCorrection).map((wt) => wt.name) ?? [],
+              );
+              return orderCorrectionsAfterOriginals(wizards, correctionTypes).map((wizard) => {
+                const wizardType = wizardTypes?.find(wt => wt.name === wizard.type);
+                const launchArgs = (wizard.data as any)?.launchArguments as { year?: number; month?: number } | undefined;
+                const monthName = launchArgs?.month ? new Date(2000, launchArgs.month - 1).toLocaleString('default', { month: 'long' }) : null;
+                const isCorrection = isCorrectionUpload(wizard, correctionTypes);
 
-              return (
-                <div
-                  key={wizard.id}
-                  className={`flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors${Boolean((wizard.data as any)?.correctionOfWizardId) ? " ml-6" : ""}`}
-                  onClick={() => setLocation(`/wizards/${wizard.id}`)}
-                  data-testid={`wizard-item-${wizard.id}`}
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-medium text-foreground">
-                        {wizardType?.displayName || wizard.type}
-                      </h4>
-                      <ComponentWrappers name="employer-wizard.labels" props={{ wizard }}>
-                      {launchArgs?.year && launchArgs?.month && (
-                        <span className="text-xs px-2 py-1 rounded bg-primary/10 text-primary font-medium">
-                          {monthName} {launchArgs.year}
+                return (
+                  <div
+                    key={wizard.id}
+                    className={`flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors${isCorrection ? " ml-6" : ""}`}
+                    onClick={() => setLocation(`/wizards/${wizard.id}`)}
+                    data-testid={`wizard-item-${wizard.id}`}
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-medium text-foreground">
+                          {wizardType?.displayName || wizard.type}
+                        </h4>
+                        <ComponentWrappers name="employer-wizard.labels" props={{ wizard }}>
+                        {launchArgs?.year && launchArgs?.month && (
+                          <span className="text-xs px-2 py-1 rounded bg-primary/10 text-primary font-medium">
+                            {monthName} {launchArgs.year}
+                          </span>
+                        )}
+                        <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground">
+                          {wizard.status}
                         </span>
-                      )}
-                      <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground">
-                        {wizard.status}
-                      </span>
-                      {Boolean((wizard.data as any)?.correctionOfWizardId) &&
-                        <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground" data-testid={`badge-correction-${wizard.id}`}>Correction</span>}
-                      </ComponentWrappers>
-                    </div>
-                    <div className="flex items-center gap-2 mt-1">
-                      <p className="text-sm text-muted-foreground">
-                        Created: {format(new Date(wizard.date), 'PPP')}
-                      </p>
-                      {wizard.currentStep && (
-                        <>
-                          <span className="text-muted-foreground">•</span>
-                          <p className="text-sm text-muted-foreground">
-                            Step: {wizard.currentStep}
-                          </p>
-                        </>
-                      )}
+                        {isCorrection &&
+                          <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground" data-testid={`badge-correction-${wizard.id}`}>Correction</span>}
+                        </ComponentWrappers>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <p className="text-sm text-muted-foreground">
+                          Created: {format(new Date(wizard.date), 'PPP')}
+                        </p>
+                        {wizard.currentStep && (
+                          <>
+                            <span className="text-muted-foreground">•</span>
+                            <p className="text-sm text-muted-foreground">
+                              Step: {wizard.currentStep}
+                            </p>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              });
+            })()}
           </div>
         )}
       </CardContent>
@@ -203,30 +209,36 @@ function EmployerWizardsContent() {
  * they correct (by `correctsWizardId`, else the same employer/month upload),
  * oldest correction first. Other wizards keep the server's order.
  */
-export 
-function uploadLaunchArguments(data: unknown): { year?: number; month?: number; originalWizardId?: string } {
+function uploadLaunchArguments(data: unknown): { year?: number; month?: number } {
   if (!data || typeof data !== "object") return {};
   const la = (data as Record<string, unknown>).launchArguments;
-  return la && typeof la === "object" ? (la as { year?: number; month?: number; originalWizardId?: string }) : {};
+  return la && typeof la === "object" ? (la as { year?: number; month?: number }) : {};
 }
-function isCorrectionUpload(wizard: { type?: string; data?: unknown }): boolean {
-  return wizard.type === "bao_monthly_hours_correction" || Boolean(uploadLaunchArguments(wizard.data)?.originalWizardId);
+function isCorrectionUpload(
+  wizard: { type?: string; data?: unknown },
+  correctionTypes?: ReadonlySet<string>,
+): boolean {
+  if (wizard.type && correctionTypes?.has(wizard.type)) return true;
+  return Boolean((wizard.data as { correctsWizardId?: unknown } | null)?.correctsWizardId);
 }
 
-function orderCorrectionsAfterOriginals(list: Wizard[]): Wizard[] {
+export function orderCorrectionsAfterOriginals(
+  list: Wizard[],
+  correctionTypes?: ReadonlySet<string>,
+): Wizard[] {
   const monthKey = (w: Wizard) => {
     const la = uploadLaunchArguments(w.data);
     return la.year && la.month ? `${la.year}-${la.month}` : null;
   };
-  const originals = list.filter((w) => !isCorrectionUpload(w));
+  const originals = list.filter((w) => !isCorrectionUpload(w, correctionTypes));
   const byMonth = new Map<string, string>();
   for (const w of originals) {
     const key = monthKey(w);
-    if (w.type === "bao_monthly_hours" && key && !byMonth.has(key)) byMonth.set(key, w.id);
+    if (!isCorrectionUpload(w, correctionTypes) && key && !byMonth.has(key)) byMonth.set(key, w.id);
   }
   const children = new Map<string, Wizard[]>();
   const orphans: Wizard[] = [];
-  for (const c of list.filter((w) => isCorrectionUpload(w))) {
+  for (const c of list.filter((w) => isCorrectionUpload(w, correctionTypes))) {
     const linked = (c.data as { correctsWizardId?: string } | null)?.correctsWizardId;
     const key = monthKey(c);
     const parent = linked && originals.some((o) => o.id === linked) ? linked : key ? byMonth.get(key) : undefined;
@@ -236,7 +248,7 @@ function orderCorrectionsAfterOriginals(list: Wizard[]): Wizard[] {
   const byDate = (a: Wizard, b: Wizard) => new Date(a.date).getTime() - new Date(b.date).getTime();
   const ordered: Wizard[] = [];
   for (const w of list) {
-    if (isCorrectionUpload(w)) {
+    if (isCorrectionUpload(w, correctionTypes)) {
       if (orphans.includes(w)) ordered.push(w);
       continue;
     }

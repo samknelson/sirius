@@ -666,16 +666,6 @@ export function registerLedgerPaymentRoutes(app: Express) {
     }
   });
 
-  // GET /api/ledger/payments/s1-deferred - payments S1 marked "Defer to S2"
-  // (no statement month). Literal path: registered before /payments/:id.
-  app.get("/api/ledger/payments/s1-deferred", requireComponent("ledger"), requireAccess('staff'), async (_req, res) => {
-    try {
-      res.json(await storage.ledger.payments.getS1Deferred());
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch deferred payments" });
-    }
-  });
-
   // GET /api/ledger/accounts/:accountId/payments - Get all payments for a specific account with entity data
   app.get("/api/ledger/accounts/:accountId/payments", requireComponent("ledger"), requireAccess('staff'), async (req, res) => {
     try {

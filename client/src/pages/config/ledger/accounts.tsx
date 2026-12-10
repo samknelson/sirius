@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { Link } from "wouter";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -151,11 +152,7 @@ export default function LedgerAccountsPage() {
           </Link>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/ledger/payments/deferred-from-s1">
-            <Button variant="outline" data-testid="link-s1-deferred-payments">
-              Payments deferred from S1
-            </Button>
-          </Link>
+          <ComponentSlot name="ledger.accounts.actions" props={{}} />
           <Button onClick={() => setIsAddDialogOpen(true)} data-testid="button-add-account">
             <Plus className="h-4 w-4 mr-2" />
             Add Account

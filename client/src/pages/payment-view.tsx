@@ -1,6 +1,7 @@
 import { PaymentLayout, usePaymentLayout } from "@/components/layouts/PaymentLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import type { LedgerPayment } from "@shared/schema";
@@ -13,36 +14,16 @@ import { EMPLOYER_SUBMITTED, paymentStatusLabel } from "@shared/ledger-payment";
 import { Link } from "wouter";
 import { EntityFileManager } from "@/components/entity-files/EntityFileManager";
 
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
-/** S1 category machine names → their S1 labels; unknown values show as stored. */
-const S1_CATEGORY_LABELS: Record<string, string> = {
-  cobra: "COBRA",
-  domestic_partnership: "Domestic Partnership",
-  ee_contribution: "EE Contribution",
-  ee_hours_purchase: "EE Hours Purchase",
-};
-
-function s1CategoryLabel(value: string): string {
-  return S1_CATEGORY_LABELS[value] ?? value;
-}
-
-/** "YYYY-MM" → "October 2026" (calendar label; no time zone involved). */
-function formatS1Month(value: string): string {
-  const m = /^(\d{4})-(\d{2})$/.exec(value);
-  if (!m) return value;
-  const name = MONTH_NAMES[Number(m[2]) - 1];
-  return name ? `${name} ${m[1]}` : value;
-}
-
 interface ProposedAllocationEntry {
   eaId: string;
   amount: string;
   statementYmd: string;
 }
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 function PaymentViewContent() {
   const { id } = useParams<{ id: string }>();
@@ -161,26 +142,7 @@ function PaymentViewContent() {
               </div>
             )}
 
-            {(typeof details.s1StatementMonth === "string" || details.s1StatementDefer === true) && (
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Statement month (S1)</label>
-                <div className="mt-1" data-testid="text-s1-statement-month">
-                  {typeof details.s1StatementMonth === "string" ? formatS1Month(details.s1StatementMonth) : "Not set"}
-                  {details.s1StatementDefer === true && (
-                    <Badge className="ml-2" variant="outline" data-testid="badge-s1-deferred">
-                      Deferred from S1: split across months after cutover
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {typeof details.s1Category === "string" && (
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Category (S1)</label>
-                <p className="mt-1" data-testid="text-s1-category">{s1CategoryLabel(details.s1Category)}</p>
-              </div>
-            )}
+            <ComponentSlot name="ledger.payment.details" props={{ details }} />
 
             {!!details.checkTransactionNumber && (
               <div>

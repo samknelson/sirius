@@ -51,6 +51,7 @@ export function registerWizardRoutes(
           description: plugin.description,
           isFeed: !!plugin.getFields,
           isMonthly: plugin.isMonthly ?? false,
+          isCorrection: plugin.isCorrection ?? false,
           isReport: plugin.isReport ?? false,
           entityType: plugin.entityType,
           category: plugin.category,
@@ -432,10 +433,9 @@ export function registerWizardRoutes(
         return res.status(400).json({ message: recordUpdateRefusal });
       }
       
-      // BAO upload status is server-owned (processing sets "completed");
-      // demoting it would reopen admin-only reruns and correction creation.
       if (validatedData.status !== undefined && validatedData.status !== existing.status &&
-          ((type: string) => type === "bao_monthly_hours" || type === "bao_monthly_hours_correction")(existing.type) && !(await checkAccess('admin', (await buildContext(req as any)).user)).granted) {
+          wizardPluginRegistry.get(existing.type)?.managedProcess?.serverOwnedStatus &&
+          !(await checkAccess('admin', (await buildContext(req as any)).user)).granted) {
         return res.status(403).json({ message: "Status for this wizard is managed by the server." });
       }
 

@@ -2,7 +2,7 @@ import { insertFileSchema, type File } from "@shared/schema";
 import { storage } from "../../storage";
 import { fileSystemService } from "../../services/files";
 import { logger } from "../../logger";
-import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
+import { getWizardAttachmentFileRefusal, getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 import {
   expandDirectoryTemplate,
   isExtensionAllowed,
@@ -91,28 +91,17 @@ export async function createWizardAttachmentRecord(input: {
   return attachment;
 }
 
-export const S1_ATTACHMENT_REFUSAL =
-  "This file was migrated from S1 and can't be renamed or deleted here. Upload a new file to replace it in the Upload step.";
-
-/**
- * S1-sourced wizard files (any `files.metadata.s1`, written by the S1 file
- * loader) are kept as the source evidence: refuse every app-side change
- * (rename, data, delete) to one. Other attachments on the same wizard, and
- * non-S1 wizards, are unaffected.
- */
-export function s1WizardAttachmentRefusal(file: Pick<File, "metadata"> | null | undefined): string | null {
-  const metadata = file?.metadata;
-  return metadata && typeof metadata === "object" && (metadata as Record<string, unknown>).s1 != null
-    ? S1_ATTACHMENT_REFUSAL : null;
-}
-
 /**
  * Ask the enabled wizard owner before changing attachment bytes or metadata.
  * Returns a refusal only; ordinary file authorization still applies.
  */
-export async function wizardAttachmentMutationRefusal(wizardId: string | null | undefined): Promise<string | null> {
-  if (!wizardId) return null;
-  return getWizardMutationRefusal(await storage.wizards.getById(wizardId), "attachment-write");
+export async function wizardAttachmentMutationRefusal(
+  wizardId: string | null | undefined,
+  file?: Pick<File, "metadata"> | null,
+): Promise<string | null> {
+  const wizard = wizardId ? await storage.wizards.getById(wizardId) : undefined;
+  return (await getWizardAttachmentFileRefusal(wizard, file)) ??
+    await getWizardMutationRefusal(wizard, "attachment-write");
 }
 
 export async function listWizardAttachments(wizardId: string): Promise<File[]> {

@@ -11,7 +11,7 @@ import { getWorkerExportSets, resolveWorkerExportGroups } from "../../shared/wor
 import { SYSTEM_WORKER_ID_TYPES } from "../../shared/worker-identity";
 
 const cardcheckFeature = vi.hoisted(() => ({ enabled: false }));
-vi.mock("../../server/services/component-cache", () => ({
+vi.mock("../../server/services/component/cache", () => ({
   isCacheInitialized: () => true,
   isComponentEnabledSync: (id: string) => id === "trust.benefits" || (id === "cardcheck" && cardcheckFeature.enabled),
 }));
@@ -282,7 +282,7 @@ describe("GET /api/workers/export", () => {
   it("forwards all normalized directory fields through GET and secure POST without changing streaming", async () => {
     const filters = {
       employerIds: ["A", "B"], employmentMode: "custom", employmentStatusIds: ["leave"],
-      bargainingUnitIds: ["unit"], memberStatusIds: ["member"], workStatusIds: ["ws"],
+      bargainingUnitIds: ["unit"], workStatusIds: ["ws"],
       workStatusActive: "yes", representativeIds: ["official"],
       fieldRepIds: ["rep-contact"], isSteward: "yes",
     };

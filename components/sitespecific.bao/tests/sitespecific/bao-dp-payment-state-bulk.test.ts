@@ -94,9 +94,11 @@ const charge = (
       calls.bulkEntries += 1;
       return entries.filter((entry) => referenceIds.includes(entry.referenceId));
     },
-    async getS1ImportedChargesByMonth(workerIds: string[]) {
-      return imported.filter((row) => workerIds.includes(row.workerId));
-    },
+  },
+};
+(storage as any).baoLedger = {
+  async getS1ImportedChargesByMonth(workerIds: string[]) {
+    return imported.filter((row) => workerIds.includes(row.workerId));
   },
 };
 

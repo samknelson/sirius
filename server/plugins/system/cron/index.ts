@@ -202,6 +202,4 @@ import "./plugins/entityNotesOrphanSweep";
 import "./plugins/entityFilesOrphanSweep";
 import "./plugins/entityMetadataOrphanSweep";
 import "./plugins/wcCacheSweep";
-import "./plugins/workerMatchIndexSync";
-import "./plugins/workerDuplicateScan";
 import "./plugins/cronTickEmitter";

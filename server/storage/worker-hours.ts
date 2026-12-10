@@ -7,37 +7,9 @@ import { type StorageLoggingConfig } from "./middleware/logging";
 import { storageLogger as logger } from "../logger";
 import type { LedgerNotification } from "../plugins/ledger/charge/types";
 import { eventBus, EventType } from "../services/event-bus";
-/** Work months, not elapsed days: twelve FULL intervening months, then day 1. */
-function staleEmploymentMonth(year: number, month: number): { year: number; month: number; day: 1 } {
-  const target = year * 12 + month - 1 + 13;
-  return { year: Math.floor(target / 12), month: target % 12 + 1, day: 1 };
-}
 
-/** The process uses the site's boot-configured time zone. */
-function siteWorkMonth(now: Date): number {
-  return now.getFullYear() * 12 + now.getMonth();
-}
-
-/** Shared across every month of a BAO employer's upload/correction posting. */
-function baoEmployerHoursLock(employerId: string): string {
-  return `bao-employer-hours:${employerId}`;
-}
-
-
-export interface StaleEmploymentCandidate {
-  id: string;
-  workerId: string;
-  employerId: string;
-  year: number;
-  month: number;
-  day: number;
-}
 
 export type TerminationHoursInput = Parameters<WorkerHoursStorage["createWorkerHours"]>[0];
-
-export const TERMINATION_STATUS_REFUSAL =
-  "Choose an existing Termination status with Employed=false in BAO Stale Employment Termination settings, then retry.";
-
 
 /**
  * Stub validator - add validation logic here when needed
@@ -60,12 +32,6 @@ export interface EmployerWorkerCount {
 }
 
 export interface WorkerHoursStorage {
-  assertTerminationStatus(statusId: unknown): Promise<string>;
-  getStaleEmploymentCandidates(asOf: Date, after?: { workerId: string; employerId: string }, limit?: number): Promise<StaleEmploymentCandidate[]>;
-  withStaleEmploymentRecheck(
-    candidate: StaleEmploymentCandidate, statusId: string, asOf: Date,
-    insert: (data: TerminationHoursInput) => Promise<unknown>,
-  ): Promise<"created" | "skipped" | "conflicted">;
   getDistinctWorkerCountsByEmployer(): Promise<EmployerWorkerCount[]>;
   /**
    * Compute a worker's current employment from hours history: one row per
@@ -198,70 +164,6 @@ export function createWorkerHoursStorage(
   }
 
   const storage: WorkerHoursStorage = {
-    async assertTerminationStatus(statusId) {
-      if (typeof statusId !== "string" || !statusId.trim()) throw new Error(TERMINATION_STATUS_REFUSAL);
-      const [status] = await getClient().select({ employed: optionsEmploymentStatus.employed })
-        .from(optionsEmploymentStatus).where(eq(optionsEmploymentStatus.id, statusId));
-      if (status?.employed !== false) throw new Error(TERMINATION_STATUS_REFUSAL);
-      return statusId;
-    },
-
-    async getStaleEmploymentCandidates(asOf, after, limit = 200) {
-      const result = await getClient().execute(sql`
-        WITH latest AS (
-          SELECT DISTINCT ON (worker_id, employer_id)
-            id, worker_id, employer_id, year, month, day, employment_status_id
-          FROM worker_hours
-          ${after ? sql`WHERE (worker_id, employer_id) > (${after.workerId}, ${after.employerId})` : sql``}
-          ORDER BY worker_id, employer_id, year DESC, month DESC, day DESC
-        )
-        SELECT l.id, l.worker_id AS "workerId", l.employer_id AS "employerId", l.year, l.month, l.day
-        FROM latest l JOIN options_employment_status s ON s.id = l.employment_status_id
-        WHERE s.employed IS TRUE AND l.year * 12 + l.month - 1 + 13 <= ${siteWorkMonth(asOf)}
-        ORDER BY l.worker_id, l.employer_id LIMIT ${Math.max(1, Math.min(500, limit))}
-      `);
-      return result.rows as unknown as StaleEmploymentCandidate[];
-    },
-
-    async withStaleEmploymentRecheck(candidate, statusId, asOf, insert) {
-      return runInTransaction(async () => {
-        const client = getClient();
-        await client.execute(sql`SET LOCAL lock_timeout = '5s'`);
-        // PostgreSQL's DML lock protocol covers ALL hours writers, including
-        // hand edits and imports that do not take our employer advisory lease.
-        // Kept to one insert/transaction; do not hold across a batch.
-        await client.execute(sql`LOCK TABLE worker_hours IN SHARE ROW EXCLUSIVE MODE`);
-        // A status edit/delete cannot invalidate its authority mid-insert.
-        const status = await client.execute(sql`
-          SELECT id FROM options_employment_status
-          WHERE id = ${statusId} AND employed IS FALSE FOR SHARE
-        `);
-        if (!status.rows.length) throw new Error(TERMINATION_STATUS_REFUSAL);
-        const [latest] = await client.select().from(workerHours)
-          .where(and(eq(workerHours.workerId, candidate.workerId), eq(workerHours.employerId, candidate.employerId)))
-          .orderBy(desc(workerHours.year), desc(workerHours.month), desc(workerHours.day)).limit(1);
-        const effective = staleEmploymentMonth(candidate.year, candidate.month);
-        const [collision] = await client.select({ id: workerHours.id }).from(workerHours).where(and(
-          eq(workerHours.workerId, candidate.workerId), eq(workerHours.employerId, candidate.employerId),
-          eq(workerHours.year, effective.year), eq(workerHours.month, effective.month), eq(workerHours.day, 1),
-        ));
-        if (collision) return "conflicted";
-        if (!latest || latest.id !== candidate.id || latest.year !== candidate.year ||
-          latest.month !== candidate.month || latest.day !== candidate.day ||
-          effective.year * 12 + effective.month - 1 > siteWorkMonth(asOf)) return "skipped";
-        const [sourceStatus] = await client.select({ employed: optionsEmploymentStatus.employed })
-          .from(optionsEmploymentStatus).where(eq(optionsEmploymentStatus.id, latest.employmentStatusId)).for("share");
-        if (sourceStatus?.employed !== true) return "skipped";
-        await insert({
-          workerId: candidate.workerId, employerId: candidate.employerId, ...effective,
-          hours: 0, employmentStatusId: statusId,
-          // Non-employed is not the same thing as changing the home employer.
-          home: latest.home, jobTitle: latest.jobTitle,
-        });
-        return "created";
-      });
-    },
-
     async getDistinctWorkerCountsByEmployer(): Promise<EmployerWorkerCount[]> {
       const client = getClient();
       const result = await client.execute(sql`

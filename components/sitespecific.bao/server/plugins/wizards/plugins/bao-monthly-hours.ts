@@ -457,7 +457,7 @@ const LAUNCH_SCHEMA: JsonSchema = {
 export const baoMonthlyHoursPlugin: WizardPlugin = {
   id: "bao_monthly_hours",
   mutationPolicy: baoMonthlyMutationPolicy,
-  managedProcess: { stepId: "process", protocol: PROCESS_PROTOCOL },
+  managedProcess: { stepId: "process", protocol: PROCESS_PROTOCOL, serverOwnedStatus: true },
   name: "BAO Monthly Hours Upload",
   description:
     "Monthly hours upload for a BAO employer, with new-worker verification and optional employee withholding payments",
@@ -487,6 +487,9 @@ const CORRECTION_LAUNCH_SCHEMA: JsonSchema = {
 
 export const baoMonthlyHoursCorrectionPlugin: WizardPlugin = {
   id: CORRECTION_TYPE,
+  mutationPolicy: baoMonthlyMutationPolicy,
+  managedProcess: { stepId: "process", protocol: PROCESS_PROTOCOL, serverOwnedStatus: true, rerunCompletedAdminOnly: true },
+  isCorrection: true,
   name: "BAO Monthly Hours Correction",
   description:
     "Corrected monthly totals for workers in a completed BAO monthly hours upload; replaces only the listed workers' hours for that month",

@@ -194,7 +194,7 @@ export default function EmployerComplianceDashboard() {
   const monthlyWizardTypes = useMemo(
     // Corrections are counted inside their monthly upload's cell; they
     // never stand in for (or count against) a month's own upload.
-    () => wizardTypes.filter((wt) => wt.isMonthly === true && wt.name !== "bao_monthly_hours_correction"),
+    () => wizardTypes.filter((wt) => wt.isMonthly === true && !wt.isCorrection),
     [wizardTypes],
   );
 
