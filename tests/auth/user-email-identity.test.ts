@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   queries: [] as { sql: string; params: unknown[] }[],
   error: undefined as unknown,
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => state.client,
   runInTransaction: (fn: () => unknown) => fn(),
   runOutsideTransaction: (fn: () => unknown) => fn(),

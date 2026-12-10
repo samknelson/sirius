@@ -11,7 +11,7 @@ vi.mock("../../server/storage/configuration-revisions", () => ({
   readConfigurationSnapshot: (fn: () => unknown) => fn(),
 }));
 vi.mock("../../server/storage/db", () => ({ registerPoolCheckoutInitializer: mocks.acquire }));
-vi.mock("../../server/storage/transaction-context", () => ({ runOutsideTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ runOutsideTransaction: (fn: () => unknown) => fn() }));
 vi.mock("../../server/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("../../server/services/system-mode", () => ({
   getSystemMode: mocks.mode, isMaintenanceMode: (mode: string) => mode === "maintenance",

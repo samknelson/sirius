@@ -7,23 +7,26 @@ const fixture = vi.hoisted(() => ({
   emit: vi.fn().mockResolvedValue(undefined),
   rowExists: true,
 }));
-vi.mock("../server/storage/transaction-context", () => ({
-  getClient: () => fixture.client,
-  onAfterCommit: (fn: () => void) => fixture.callbacks.push(fn),
-}));
-vi.mock("../server/storage/middleware/logging", () => ({
-  defineLoggingConfig: (config: unknown) => config,
-  registerLoggedTables: vi.fn(),
-  withStorageLogging: (storage: unknown) => storage,
-}));
+vi.mock("../server/storage/transaction-context", async () =>
+  (await import("./storage/fixtures/storage-mocks")).createTransactionContextMock({
+    getClient: () => fixture.client,
+    onAfterCommit: (fn: () => void) => fixture.callbacks.push(fn),
+  }),
+);
+vi.mock("../server/storage/middleware/logging", async () =>
+  (await import("./storage/fixtures/storage-mocks")).createStorageLoggingMock(),
+);
 vi.mock("../server/services/event-bus", async importOriginal => ({
   ...await importOriginal<typeof import("../server/services/event-bus")>(),
   eventBus: { emit: fixture.emit },
 }));
 vi.mock("../server/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("../server/storage", () => ({ storage: {} }));
+import { alterHooks } from "../shared/alter";
 import { createEntityNotesStorageImpl } from "../server/storage/entity-notes";
 import { EventType } from "../server/services/event-bus";
+
+alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 
 beforeEach(() => {
   fixture.callbacks = [];

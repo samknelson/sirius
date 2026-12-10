@@ -11,7 +11,7 @@ import { alterHooks } from "@shared/alter";
 import { relationshipOwnersQueryHook } from "../../../../server/storage/workers/relationship-owners";
 
 const context = vi.hoisted(() => ({ getClient: vi.fn(), transaction: null as AsyncLocalStorage<any> | null }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: context.getClient,
   runWithTransaction: (client: unknown, fn: () => Promise<unknown>) => context.transaction!.run(client, fn),
   runOutsideTransaction: (fn: () => Promise<unknown>) => fn(),

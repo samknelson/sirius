@@ -69,7 +69,7 @@ const stubClient = {
   }),
 };
 
-vi.mock('../../server/storage/transaction-context', () => ({
+vi.mock('../../server/storage/transaction-context', async () => (await import("./fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => stubClient,
 }));
 

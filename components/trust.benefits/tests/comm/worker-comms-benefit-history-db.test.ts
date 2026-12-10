@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { getEnvironmentVariable } from "../../../../server/config/env-registry";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn(), components: null as Record<string, boolean> | null }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ getClient: () => ({ execute: mocks.execute }), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => ({ execute: mocks.execute }), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
 vi.mock("../../../../server/services/component/cache", () => ({ isCacheInitialized: () => true, isComponentEnabledSync: (id: string) => mocks.components?.[id] ?? (mocks.components === null) }));
 vi.mock("../../../../server/services/event-bus", () => ({ eventBus: {}, EventType: {}, registerComponentEvent: (name: string) => name }));
 vi.mock("../../../../server/storage/system/entity-metadata-order", () => ({ provenanceCreatedDate: vi.fn() }));

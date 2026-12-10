@@ -17,7 +17,7 @@ vi.mock("../../../../server/plugins/ledger/charge/index", () => ({
 }));
 vi.mock("../../../../server/plugins/ledger/charge/executor", () => ({ executeChargePlugins: state.execute }));
 vi.mock("../../../../server/plugins/ledger/charge/execution-observer", () => ({ reportChargeResult: vi.fn() }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   onAfterCommit: (callback: () => void) => state.afterCommit.push(callback),
   runOutsideTransaction: (callback: () => void) => callback(),
 }));

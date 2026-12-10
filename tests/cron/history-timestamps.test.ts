@@ -4,7 +4,7 @@ import { getTableColumns } from "drizzle-orm";
 import { jobRuns } from "@shared/schema";
 
 const f = vi.hoisted(() => ({ query: vi.fn(), db: undefined as any }));
-vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => f.db }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => f.db }));
 import { createJobRunStorage } from "../../server/storage/system/cron";
 
 const storage = createJobRunStorage();

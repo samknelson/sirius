@@ -23,7 +23,7 @@ vi.mock("../../../../server/storage", () => ({ storage: {
 } }));
 vi.mock("../../../../server/services/access-policy-evaluator", () => ({ requireAccess: () => () => {} }));
 vi.mock("../../../../server/modules/components", () => ({ requireComponent: () => () => {} }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: async (fn: () => unknown) => fn(),
 }));
 vi.mock("../../../../server/plugins/wizards/registry", () => ({

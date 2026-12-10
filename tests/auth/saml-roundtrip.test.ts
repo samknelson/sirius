@@ -15,7 +15,7 @@ vi.mock("../../server/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   storageLogger: { info: f.info, error: f.error },
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (fn: () => unknown) => fn(),
 }));
 vi.mock("../../server/storage", () => ({

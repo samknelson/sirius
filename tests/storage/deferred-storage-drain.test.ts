@@ -22,7 +22,7 @@ vi.mock("../../server/storage/system/entity-metadata", () => ({
   },
 }));
 
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("./fixtures/storage-mocks")).createTransactionContextMock({
   isInTransaction: () => false,
   onAfterCommit: (callback: () => void) => callback(),
   runOutsideTransaction: async (callback: () => unknown) => callback(),

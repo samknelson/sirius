@@ -23,7 +23,7 @@ const state = vi.hoisted(() => ({
   db: null as any, als: null as any, storage: null as any, gateway: null as any,
   intent: null as any, failSaveStamp: false, failAllocation: false, customerCreates: 0, creates: [] as any[],
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => state.als.getStore() ?? state.db,
   runInTransaction: (fn: () => Promise<unknown>) => state.als.getStore() ? fn()
     : state.db.transaction((tx: any) => state.als.run(tx, fn)),
@@ -39,7 +39,7 @@ vi.mock("../../server/logger", () => {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   return { logger: log, storageLogger: log };
 });
-vi.mock("../../server/storage/middleware/logging", () => ({
+vi.mock("../../server/storage/middleware/logging", async () => (await import("../storage/fixtures/storage-mocks")).createStorageLoggingMock({
   defineLoggingConfig: (v: unknown) => v,
   registerLoggedTables: vi.fn(),
   withStorageLogging: (s: unknown) => s,

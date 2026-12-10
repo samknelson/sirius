@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getTableName } from "drizzle-orm";
 
 const state = vi.hoisted(() => ({ type: {} as any, cleared: false, writes: 0 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: async (fn: any) => fn(),
   getClient: () => ({
     select: () => ({ from: (table: any) => ({ where: () => {
@@ -14,7 +14,7 @@ vi.mock("../../server/storage/transaction-context", () => ({
     } }) }) }),
   }),
 }));
-vi.mock("../../server/storage/middleware/logging", () => ({
+vi.mock("../../server/storage/middleware/logging", async () => (await import("../storage/fixtures/storage-mocks")).createStorageLoggingMock({
   defineLoggingConfig: (config: any) => config,
   registerLoggedTables: vi.fn(),
   withStorageLogging: (storage: any) => storage,

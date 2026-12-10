@@ -7,7 +7,7 @@ const { execute, componentEnabled } = vi.hoisted(() => ({
   execute: vi.fn(),
   componentEnabled: vi.fn((_name?: string) => true),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => ({ execute }), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => ({ execute }), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
 vi.mock("../../server/services/component/cache", () => ({ isComponentEnabledSync: componentEnabled }));
 vi.mock("../../server/services/event-bus", () => ({ eventBus: {}, EventType: {}, registerComponentEvent: (name: string) => name }));
 vi.mock("../../server/storage/system/entity-metadata-order", () => ({ provenanceCreatedDate: vi.fn() }));

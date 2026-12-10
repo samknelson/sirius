@@ -6,7 +6,7 @@ import { winstonLogs } from "@shared/schema";
 const f = vi.hoisted(() => ({
   query: vi.fn(), emit: vi.fn(), db: undefined as any,
 }));
-vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => f.db }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => f.db }));
 vi.mock("../../server/services/event-bus", () => ({ eventBus: { emit: f.emit }, EventType: { LOG: "log" } }));
 import { createLogsStorage } from "../../server/storage/system/logs";
 

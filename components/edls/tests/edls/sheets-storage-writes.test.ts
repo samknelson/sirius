@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   },
   release: vi.fn(),
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: mocks.getClient,
   runInTransaction: (callback: () => unknown) => callback(),
   runInSavepoint: (callback: () => unknown) => callback(),
@@ -38,7 +38,7 @@ vi.mock("../../../../server/services/event-bus", () => ({
 vi.mock("../../../../server/services/component/cache", () => ({
   isComponentEnabledSync: () => false,
 }));
-vi.mock("../../../../server/storage/middleware/logging", () => ({
+vi.mock("../../../../server/storage/middleware/logging", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createStorageLoggingMock({
   defineLoggingConfig: (config: unknown) => config,
   registerLoggedTables: vi.fn(),
   withStorageLogging: (storage: unknown) => storage,

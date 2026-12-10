@@ -6,7 +6,7 @@ const fixture = vi.hoisted(() => ({
   capture: vi.fn(),
   invalidate: vi.fn(),
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: fixture.getClient,
   runInTransaction: fixture.transaction,
 }));

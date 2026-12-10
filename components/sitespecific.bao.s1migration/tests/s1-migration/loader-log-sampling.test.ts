@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const io = vi.hoisted(() => ({ sample: vi.fn(), env: vi.fn() }));
 vi.mock("../../../../server/storage/db", () => ({ db: {} }));
-vi.mock("../../../../server/storage/middleware/logging", () => ({ setStorageLogSampling: io.sample }));
+vi.mock("../../../../server/storage/middleware/logging", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createStorageLoggingMock({ setStorageLogSampling: io.sample }));
 vi.mock("../../scripts/s1-migration/lib/script-env", () => ({ getEnvironmentVariable: io.env }));
 
 beforeEach(() => {

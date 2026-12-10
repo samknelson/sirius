@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../../../server/storage", () => ({
   storage: { wmbScanQueue: { getWorkerQueueEntry: mocks.getWorkerQueueEntry, enqueueWorker: mocks.enqueueWorker } },
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ onAfterCommit: (callback: () => void) => callback() }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ onAfterCommit: (callback: () => void) => callback() }));
 vi.mock("../../../../server/logger", () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 vi.mock("../../../../server/services/event-bus", () => ({
   registerComponentEvent: (key: string) => key,

@@ -30,7 +30,7 @@ vi.mock("../../../../server/storage/db", () => ({ db: new Proxy({}, {
     return typeof value === "function" ? value.bind(state.db) : value;
   },
 }) }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => state.context.getStore() ?? state.db,
   runWithTransaction: (tx: unknown, fn: () => Promise<unknown>) => state.context.run(tx, fn),
   runInTransaction: (fn: () => Promise<unknown>) => state.context.getStore()

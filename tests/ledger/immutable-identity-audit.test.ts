@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   account: {} as any, writes: 0, recordMutation: vi.fn(), afterCommit: vi.fn(), audit: vi.fn(),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({
     select: () => ({ from: (table: any) => ({ where: async () =>
       getTableName(table) === "ledger_accounts" ? [{ ...state.account }] : [] }) }),

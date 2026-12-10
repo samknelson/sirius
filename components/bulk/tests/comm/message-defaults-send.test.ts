@@ -59,7 +59,7 @@ vi.mock("../../../../server/middleware/request-context", () => ({
   areNotificationsSuppressed: () => false, getRequestContext: () => undefined,
 }));
 vi.mock("../../../../server/plugins/event-notifier/flash-summary", () => ({ recordSentNotification: vi.fn() }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ runInTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ runInTransaction: (fn: () => unknown) => fn() }));
 vi.mock("../../../../server/storage/comm", () => ({
   createCommStorage: () => ({
     createComm: async (data: Record<string, any>) => {

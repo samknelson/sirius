@@ -40,7 +40,7 @@ vi.mock("../../server/storage", () => ({
   },
 }));
 
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: async (fn: () => Promise<unknown>) => fn(),
 }));
 

@@ -30,7 +30,7 @@ vi.mock("../../server/storage", async () => ({
     },
   },
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (fn: () => unknown) => fn(),
   isInTransaction: () => false,
 }));

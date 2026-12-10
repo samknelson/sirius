@@ -10,7 +10,7 @@ const fakes = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: fakes.enabled }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ runOutsideTransaction: fakes.outside }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ runOutsideTransaction: fakes.outside }));
 vi.mock("../../../../server/logger", () => ({ logger: { error: fakes.error } }));
 vi.mock("../../../../server/services/event-bus", () => ({
   EventType: { SESSION_SAVE_AFTER: "session.save.after", SESSION_TOUCH_AFTER: "session.touch.after", AUTH_SIGN_IN_AFTER: "auth.sign-in.after" },

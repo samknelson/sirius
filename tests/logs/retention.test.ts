@@ -6,7 +6,7 @@ import {
 } from "@shared/log-retention";
 
 const f = vi.hoisted(() => ({ query: vi.fn(), db: undefined as any, emit: vi.fn() }));
-vi.mock("../../server/storage/transaction-context", () => ({ getClient: () => f.db }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => f.db }));
 vi.mock("../../server/services/event-bus", () => ({ eventBus: { emit: f.emit }, EventType: { LOG: "log" } }));
 import { createLogsStorage } from "../../server/storage/system/logs";
 const storage = createLogsStorage();

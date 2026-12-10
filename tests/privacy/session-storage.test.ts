@@ -20,7 +20,7 @@ vi.mock("../../server/logger", () => ({
 vi.mock("../../server/storage/maintenance", () => ({
   allowInMaintenanceMode: (fn: () => Promise<unknown>) => fn(),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => fake.client,
   runOutsideTransaction: async (fn: () => Promise<unknown>) => fn(),
   onAfterCommit: (fn: () => void) => fake.callbacks.push(fn),

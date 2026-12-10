@@ -19,7 +19,7 @@ vi.mock("../../../server/logger", () => ({ storageLogger: { log: state.log } }))
 vi.mock("../../../server/middleware/request-context", () => ({ getRequestContext: () => undefined }));
 // Keep collection database-free: no pool, no storage barrel, no route graph.
 vi.mock("../../../server/storage", () => ({ storage: {} }));
-vi.mock("../../../server/storage/transaction-context", () => ({ getClient: () => { throw new Error("no database in this suite"); } }));
+vi.mock("../../../server/storage/transaction-context", async () => (await import("../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => { throw new Error("no database in this suite"); } }));
 vi.mock("../server/modules/sftp-client-destinations", () => ({ registerSftpClientDestinationRoutes: vi.fn() }));
 
 vi.mock("ssh2-sftp-client", () => ({

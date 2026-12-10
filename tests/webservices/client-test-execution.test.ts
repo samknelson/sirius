@@ -13,7 +13,7 @@ vi.mock("../../server/modules/webservices/test-request-http", () => ({ executeWs
 vi.mock("../../server/config/env-registry", () => ({
   getEnvironmentVariable: (name: string) => name === "PORT" ? "5000" : undefined,
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => unknown) => fn(),
 }));
 

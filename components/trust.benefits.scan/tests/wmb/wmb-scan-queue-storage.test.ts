@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   getClient: vi.fn(),
 }));
 
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: mocks.getClient,
   runWithTransaction: async (_tx: unknown, fn: () => Promise<unknown>) => fn(),
   runOutsideTransaction: (fn: () => Promise<unknown>) => fn(),

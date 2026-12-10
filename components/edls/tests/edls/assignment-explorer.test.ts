@@ -5,7 +5,7 @@ import { assignmentExplorerQuerySchema, assignmentNotification } from "../../sha
 import { assignmentCsvLine } from "../../server/modules/edls/assignment-explorer-csv";
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({ execute: mocks.execute }),
   runInTransaction: (fn: () => unknown) => fn(),
 }));

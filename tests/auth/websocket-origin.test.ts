@@ -7,7 +7,7 @@ import { setEnvironmentVariableOverride } from "../../server/config/env-registry
 vi.mock("../../server/logger", () => ({
   logger: { info: vi.fn(), debug: vi.fn(), error: vi.fn() },
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (fn: () => unknown) => fn(),
 }));
 const liveAccounts = vi.hoisted(() => ({

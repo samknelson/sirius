@@ -18,13 +18,14 @@ vi.mock("../../server/storage", () => ({
     markEventProcessed: mocks.processed,
   } } },
 }));
-vi.mock("../../server/storage/transaction-context", () => {
+vi.mock("../../server/storage/transaction-context", async () => {
+  const { createTransactionContextMock } = await import("../storage/fixtures/storage-mocks");
   let serial = Promise.resolve();
-  return { runInTransaction: (fn: () => Promise<unknown>) => {
+  return createTransactionContextMock({ runInTransaction: (fn: () => Promise<unknown>) => {
     const next = serial.then(fn);
     serial = next.then(() => {}, () => {});
     return next;
-  } };
+  } });
 });
 const { initiatePayment } = await import("../../server/modules/ledger/payment-initiation");
 const resolved = {

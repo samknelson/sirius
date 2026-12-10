@@ -48,7 +48,7 @@ vi.mock("../../server/middleware/request-context", () => ({
   getStorageReadCacheScope: () => mocks.readCacheScope,
 }));
 
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("./fixtures/storage-mocks")).createTransactionContextMock({
   isInTransaction: () => false,
   onAfterCommit: (cb: () => void) => cb(),
   runOutsideTransaction: <T>(fn: () => T) => fn(),
@@ -61,6 +61,10 @@ import {
   findDirectWrapperCallsInSource,
   findDisallowedGetStorageOptionsInSource,
 } from "../../scripts/dev/check-storage-composition";
+import {
+  createStorageLoggingMock,
+  createTransactionContextMock,
+} from "./fixtures/storage-mocks";
 
 const LOGGING_WRAPPED = Symbol.for("sirius.storage.loggingWrapped");
 
@@ -289,5 +293,35 @@ describe("storage-composition lint rules for registry", () => {
         "tests/storage/example.test.ts",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("shared storage mock helpers", () => {
+  it("covers every runtime export of middleware/logging and survives resetAllMocks", async () => {
+    const actualLogging = await import("../../server/storage/middleware/logging");
+    const stub = createStorageLoggingMock();
+    expect(Object.keys(stub).sort()).toEqual(Object.keys(actualLogging).sort());
+
+    vi.resetAllMocks();
+    const impl = { ping: () => "ok" };
+    expect((stub.withStorageLogging as (s: unknown) => unknown)(impl)).toBe(impl);
+    expect((stub.defineLoggingConfig as (c: unknown) => unknown)({ module: "m" })).toEqual({ module: "m" });
+    expect((stub.getLoggedTableNames as () => string[])()).toEqual([]);
+  });
+
+  it("covers every runtime export of transaction-context and survives resetAllMocks", async () => {
+    const actualTx = await vi.importActual<typeof import("../../server/storage/transaction-context")>(
+      "../../server/storage/transaction-context",
+    );
+    const stub = createTransactionContextMock();
+    expect(Object.keys(stub).sort()).toEqual(Object.keys(actualTx).sort());
+
+    vi.resetAllMocks();
+    await expect((stub.runInTransaction as <T>(fn: () => Promise<T>) => Promise<T>)(async () => 42)).resolves.toBe(42);
+    expect((stub.runOutsideTransaction as <T>(fn: () => T) => T)(() => "ok")).toBe("ok");
+    let committed = false;
+    (stub.onAfterCommit as (fn: () => void) => void)(() => { committed = true; });
+    expect(committed).toBe(true);
+    expect((stub.isInTransaction as () => boolean)()).toBe(false);
   });
 });

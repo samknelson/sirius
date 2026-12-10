@@ -78,16 +78,17 @@ vi.mock("../../server/storage", () => ({
     },
   },
 }));
-vi.mock("../../server/storage/transaction-context", () => {
+vi.mock("../../server/storage/transaction-context", async () => {
+  const { createTransactionContextMock } = await import("../storage/fixtures/storage-mocks");
   let serial = Promise.resolve();
-  return {
+  return createTransactionContextMock({
     // Simulates the database's FOR UPDATE serialization for one attempt.
     runInTransaction: (fn: () => Promise<unknown>) => {
       const next = serial.then(fn);
       serial = next.then(() => {}, () => {});
       return next;
     },
-  };
+  });
 });
 vi.mock("../../server/storage/unified-options", () => ({
   unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },

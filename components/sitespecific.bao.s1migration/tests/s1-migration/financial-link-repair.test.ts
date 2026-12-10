@@ -7,7 +7,7 @@ const fake = vi.hoisted(() => ({
   suppress: vi.fn(async (fn: () => Promise<unknown>) => fn()),
   transaction: vi.fn(), queries: [] as string[],
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({ execute: fake.execute }), runInTransaction: fake.transaction,
 }));
 vi.mock("../../server/plugins/system/oneoff/plugins/s1-migration/payments", () => ({

@@ -6,7 +6,7 @@ vi.mock("../../server/storage/system/component-ownership", () => ({
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), ownership: vi.fn(), outside: vi.fn((fn: () => unknown) => fn()) }));
 vi.mock("../../server/storage", () => ({ storage: { variables: { getJsonState: mocks.read } } }));
-vi.mock("../../server/storage/transaction-context", () => ({ runOutsideTransaction: mocks.outside }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ runOutsideTransaction: mocks.outside }));
 vi.mock("../../server/storage/configuration-revisions", () => ({ readConfigurationSnapshot: mocks.outside }));
 vi.mock("../../server/services/component/cache", () => ({
   loadComponentCache: () => { throw new Error("Broken runtime cache"); },

@@ -18,7 +18,7 @@ vi.mock("../../../../server/services/event-bus", () => ({
     off: vi.fn(),
   },
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   onAfterCommit: (callback: () => void) => callback(),
 }));
 vi.mock("../../../trust.benefits.scan/server/services/write-context", () => ({

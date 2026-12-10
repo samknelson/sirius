@@ -12,7 +12,7 @@ vi.mock("../../server/middleware/request-context", () => ({
 vi.mock("../../server/storage/system/plugin-configs", () => ({
   SingletonViolationError: state.SingletonError,
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (fn: () => unknown) => fn(),
   runInTransaction: async (fn: () => Promise<unknown>) => {
     state.transactions++;

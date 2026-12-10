@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({
   getClient: vi.fn(), callbacks: [] as Array<() => void>, emit: vi.fn(async () => undefined),
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: f.getClient, onAfterCommit: (fn: () => void) => f.callbacks.push(fn),
 }));
 vi.mock("../../../../server/services/event-bus", () => ({

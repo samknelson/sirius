@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 const mocks = vi.hoisted(() => ({ enabled: vi.fn(() => true) }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ getClient: vi.fn(), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: vi.fn(), onAfterCommit: vi.fn(), runOutsideTransaction: (fn: () => unknown) => fn() }));
 vi.mock("../../../../server/services/component/cache", () => ({ isCacheInitialized: () => true, isComponentEnabledSync: mocks.enabled }));
 vi.mock("../../../../server/services/event-bus", () => ({ eventBus: {}, EventType: {}, registerComponentEvent: (name: string) => name }));
 vi.mock("../../../../server/storage/system/entity-metadata-order", () => ({ provenanceCreatedDate: vi.fn() }));

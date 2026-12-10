@@ -16,7 +16,7 @@ const relationshipFixtures = import.meta.glob<{
 const relationships = Object.values(relationshipFixtures)[0];
 
 const context = vi.hoisted(() => ({ getClient: vi.fn() }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: context.getClient, runInTransaction: vi.fn(),
 }));
 vi.mock("../../../../server/services/event-bus", () => ({

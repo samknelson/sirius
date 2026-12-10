@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({
   emit: vi.fn(), values: vi.fn(), returning: vi.fn(), transportCreate: vi.fn(),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({ insert: () => ({ values: f.values }) }),
 }));
 vi.mock("../../server/services/event-bus", () => ({ EventType: { LOG: "log" }, eventBus: { emit: f.emit } }));

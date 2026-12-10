@@ -14,7 +14,7 @@ vi.mock("../../server/storage/db", async () => {
   return { db: drizzle(f.client as any), pool: {} };
 });
 vi.mock("../../server/logger", () => ({ logger: {} }));
-vi.mock("../../server/storage/middleware/logging", () => ({
+vi.mock("../../server/storage/middleware/logging", async () => (await import("../storage/fixtures/storage-mocks")).createStorageLoggingMock({
   defineLoggingConfig: (config: unknown) => config,
   withStorageLogging: (storage: unknown) => storage,
   registerLoggedTables: vi.fn(),

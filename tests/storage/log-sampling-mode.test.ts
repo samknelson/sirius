@@ -13,7 +13,7 @@ vi.mock("../../server/storage/system/entity-metadata", () => ({
     recordMutation: io.mutation, recordDeletion: io.deletion, recordSubrecordTouch: io.touch,
   },
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("./fixtures/storage-mocks")).createTransactionContextMock({
   isInTransaction: () => false,
   onAfterCommit: (fn: () => void) => fn(),
   runOutsideTransaction: (fn: () => unknown) => fn(),

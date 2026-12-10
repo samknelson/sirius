@@ -35,7 +35,7 @@ vi.mock("../../../server/logger", () => ({
 vi.mock("../../../server/services/component/cache", () => ({
   isCacheInitialized: () => state.initialized,
 }));
-vi.mock("../../../server/storage/transaction-context", () => ({
+vi.mock("../../../server/storage/transaction-context", async () => (await import("../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: async (fn: () => Promise<unknown>) => {
     if (state.afterCommit) return fn();
     const statuses = new Map(state.statuses);

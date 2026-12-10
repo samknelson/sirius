@@ -46,7 +46,7 @@ vi.mock("../../server/storage", () => ({
   storage: { commTags: { setTags: vi.fn() }, variables: { getByName: vi.fn(async () => undefined) } },
 }));
 
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => unknown) => { mocks.transaction(); return fn(); },
 }));
 

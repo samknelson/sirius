@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   contextLookup: vi.fn(() => ({ contextId: "plugin_configs" })),
 }));
 
-vi.mock("../server/storage/transaction-context", () => ({
+vi.mock("../server/storage/transaction-context", async () => (await import("./storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({
     execute: async (query: { queryChunks: unknown[] }) => {
       const sql = new PgDialect().sqlToQuery(query as never).sql;

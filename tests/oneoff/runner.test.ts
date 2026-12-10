@@ -116,7 +116,7 @@ const { state, db, columns } = vi.hoisted(() => {
 
 vi.mock("@shared/schema", () => ({ jobRuns: columns }));
 vi.mock("../../server/storage/db", () => ({ db }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => db,
   runInTransaction: (fn: () => unknown) => fn(),
   runOutsideTransaction: (fn: () => unknown) => fn(),

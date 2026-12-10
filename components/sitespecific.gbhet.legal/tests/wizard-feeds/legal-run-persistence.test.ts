@@ -11,7 +11,7 @@ vi.mock("../../../../server/plugins/wizards/registry", () => ({
 }));
 vi.mock("../../../../server/plugins/_core/index", () => ({ enforcePluginGating: async () => ({ ok: true }) }));
 vi.mock("../../../../server/logger", () => ({ logger: { error: mocks.error } }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   onAfterCommit: (fn: () => void) => fn(), runOutsideTransaction: (fn: () => unknown) => fn(),
 }));
 import { registerWizardDispatcherRoutes } from "../../../../server/plugins/wizards/dispatcher";

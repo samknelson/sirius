@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ inTransaction: false, afterCommit: [] as Array<() => void> }));
 
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("./fixtures/storage-mocks")).createTransactionContextMock({
   isInTransaction: () => state.inTransaction,
   onAfterCommit: (callback: () => void) => {
     if (state.inTransaction) state.afterCommit.push(callback);

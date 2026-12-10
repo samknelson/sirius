@@ -145,7 +145,7 @@ function extractUserId(condition: unknown): string {
   return extractStrings(condition)[0] ?? "unknown";
 }
 
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => makeFakeClient(),
   isInTransaction: () => state.inTransaction,
   onAfterCommit: (callback: () => void) => callback(),

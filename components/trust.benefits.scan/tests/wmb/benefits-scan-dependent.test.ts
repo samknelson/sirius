@@ -10,7 +10,7 @@ vi.mock("../../../trust.benefits/server/plugins/trust/eligibility/executor", () 
   }),
 }));
 vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => Promise<unknown>) => fn(),
   runInSavepoint: (fn: () => Promise<unknown>) => fn(),
 }));

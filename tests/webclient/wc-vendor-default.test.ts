@@ -43,7 +43,7 @@ vi.mock("../../server/plugins/_core/gating", () => ({
 // Resolving a connection reads no table and makes no request, but the module
 // it lives in sits next to the ones that do. These stand in for the storage
 // the framework core imports, so this suite needs no database.
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (fn: () => unknown) => fn(),
   runInTransaction: vi.fn(),
 }));

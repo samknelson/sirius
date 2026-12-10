@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../../../server/storage", () => ({ storage: {} }));
 vi.mock("../../../../server/logger", () => ({ logger: { info: vi.fn(), error: mocks.error } }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   onAfterCommit: (callback: () => void) => { mocks.commits.push(callback); },
 }));
 vi.mock("../../../../server/services/event-bus", () => ({

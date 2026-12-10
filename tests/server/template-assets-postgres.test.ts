@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ db: null as any, als: null as any }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => state.als.getStore() ?? state.db,
   runInTransaction: (fn: () => Promise<unknown>) => state.als.getStore() ? fn()
     : state.db.transaction((tx: any) => state.als.run(tx, fn)),

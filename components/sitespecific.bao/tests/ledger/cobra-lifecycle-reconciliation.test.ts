@@ -13,7 +13,7 @@ vi.mock("../../../../server/storage/database", () => ({
     hasActiveMedicalOrDentalBenefits: mocks.restored,
   } },
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => Promise<any>) => fn(),
   runOutsideTransaction: (fn: () => Promise<any>) => fn(),
 }));

@@ -24,7 +24,7 @@ const hash = "a".repeat(64);
 vi.mock("../../../../server/storage/db", () => ({
   db: { execute: io.execute }, pool: { end: async () => {} },
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ getClient: () => ({ execute: io.execute }) }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => ({ execute: io.execute }) }));
 vi.mock("../../server/plugins/system/oneoff/plugins/s1-migration/payments", () => ({
   s1Payments: { createForMigration: io.createPayment, updateForMigration: io.updatePayment },
 }));
@@ -36,7 +36,7 @@ vi.mock("../../../../server/storage/database", () => ({
   } },
 }));
 vi.mock("../../../../server/storage/drain-storage-side-effects", () => ({ drainStorageSideEffects: async () => {} }));
-vi.mock("../../../../server/storage/middleware/logging", () => ({ setStorageLogSampling: io.sampling }));
+vi.mock("../../../../server/storage/middleware/logging", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createStorageLoggingMock({ setStorageLogSampling: io.sampling }));
 vi.mock("../../../../server/middleware/request-context", () => ({
   withNotificationsSuppressed: io.notifications, withChargePluginsSuppressed: io.charges,
 }));

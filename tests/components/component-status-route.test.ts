@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(), refresh: vi.fn(), enabled: vi.fn(() => { throw new Error("Broken cache getter"); }),
 }));
 vi.mock("../../server/storage", () => ({ storage: { variables: { getJsonState: mocks.read } } }));
-vi.mock("../../server/storage/transaction-context", () => ({ runOutsideTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ runOutsideTransaction: (fn: () => unknown) => fn() }));
 vi.mock("../../server/storage/configuration-revisions", () => ({ readConfigurationSnapshot: (fn: () => unknown) => fn() }));
 vi.mock("../../server/services/component/cache", () => ({
   loadComponentCache: mocks.refresh, isComponentEnabledSync: mocks.enabled,

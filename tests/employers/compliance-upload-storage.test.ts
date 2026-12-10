@@ -4,7 +4,7 @@ import type { PgTable, SelectedFields } from "drizzle-orm/pg-core";
 import { createWizardEmployerMonthlyStorage } from "../../server/storage/wizard_employer_monthly";
 
 const mocks = vi.hoisted(() => ({ getClient: vi.fn() }));
-vi.mock("../../server/storage/transaction-context", () => ({ getClient: mocks.getClient }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: mocks.getClient }));
 
 const employerId = "11111111-1111-4111-8111-111111111111";
 const otherId = "22222222-2222-4222-8222-222222222222";

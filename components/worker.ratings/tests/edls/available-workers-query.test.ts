@@ -7,7 +7,7 @@ registerEdlsRatingQueryPlan();
 alterHooks.close({ isKnown: () => true, isEnabled: async () => true });
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({ execute: mocks.execute }),
 }));
 

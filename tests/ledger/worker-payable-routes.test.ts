@@ -52,7 +52,7 @@ vi.mock("../../server/storage/unified-options", async (importOriginal) => ({
   createUnifiedOptionsStorage: () => ({ list: mocks.optionList }),
   createUnifiedOptionsStorageImpl: () => ({ list: mocks.optionList }),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (callback: () => unknown) => callback(),
   runOutsideTransaction: (callback: () => unknown) => callback(),
 }));

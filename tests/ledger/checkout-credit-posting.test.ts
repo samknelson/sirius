@@ -8,7 +8,7 @@ const fixture = vi.hoisted(() => ({
   client: null as any, ledger: null as any, attempt: null as any,
   tables: {} as Record<string, Array<Record<string, any>>>, depth: 0, failCashPosting: false,
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => fixture.client,
   onAfterCommit: vi.fn(),
   runInTransaction: async (fn: () => Promise<any>) => {

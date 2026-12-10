@@ -26,7 +26,7 @@ vi.mock("../../server/plugins/tokens/plugins/bulk-participant", () => ({
   BULK_PARTICIPANT_ROOT_NAME: "bulk_participant",
   composeBulkParticipantEntity: (participant: unknown) => participant,
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => Promise<unknown>) => fn(),
 }));
 

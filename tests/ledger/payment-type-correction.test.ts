@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   state: {} as any, audit: [] as any[], execute: vi.fn(), reconcile: vi.fn(), access: vi.fn(), component: vi.fn(),
   tail: Promise.resolve(),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({
     execute: mocks.execute,
     select: () => ({

@@ -17,7 +17,7 @@ vi.mock("../../../server/storage", () => ({
 vi.mock("../../../server/plugins/_core/gating", () => ({
   isPluginComponentEnabledAsync: async () => state.component,
 }));
-vi.mock("../../../server/storage/transaction-context", () => ({
+vi.mock("../../../server/storage/transaction-context", async () => (await import("../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (fn: () => unknown) => fn(),
 }));
 vi.mock("../../../server/storage/wc-cache", () => ({

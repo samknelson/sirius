@@ -11,8 +11,8 @@ const state = vi.hoisted(() => ({
   enabled: true, admin: true, signedIn: true,
   queries: [] as { query: string; params: unknown[] }[],
 }));
-vi.mock("../../../server/storage/transaction-context", () => ({ getClient: () => state.client }));
-vi.mock("../../../server/storage/middleware/logging", () => ({
+vi.mock("../../../server/storage/transaction-context", async () => (await import("../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => state.client }));
+vi.mock("../../../server/storage/middleware/logging", async () => (await import("../../../tests/storage/fixtures/storage-mocks")).createStorageLoggingMock({
   defineLoggingConfig: (config: unknown) => config,
   registerLoggedTables: vi.fn(),
   withStorageLogging: (storage: unknown) => storage,

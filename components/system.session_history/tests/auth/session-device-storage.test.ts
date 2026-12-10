@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   emit: vi.fn().mockResolvedValue(undefined),
   afterCommit: undefined as Array<() => void> | undefined,
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => state.client,
   runInTransaction: (fn: () => unknown) => fn(),
   runOutsideTransaction: (fn: () => unknown) => fn(),

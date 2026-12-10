@@ -22,7 +22,7 @@ vi.mock("../../server/modules/components", () => ({
   requireComponent: () => (_req: unknown, _res: unknown, next: () => void) => next(),
   isComponentEnabled: vi.fn(async () => true),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => Promise<unknown>) => fn(),
   onAfterCommit: vi.fn(),
   runOutsideTransaction: (fn: () => Promise<unknown>) => fn(),

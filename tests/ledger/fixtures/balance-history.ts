@@ -7,7 +7,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 const context = vi.hoisted(() => ({ getClient: vi.fn() }));
-vi.mock("../../../server/storage/transaction-context", () => ({
+vi.mock("../../../server/storage/transaction-context", async () => (await import("../../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: context.getClient, onAfterCommit: vi.fn(), runInTransaction: vi.fn(),
 }));
 vi.mock("../../../server/services/event-bus", () => ({ eventBus: {}, EventType: {} }));

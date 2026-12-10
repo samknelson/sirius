@@ -21,7 +21,7 @@ vi.mock("../../../../server/storage", () => ({ storage: {
     updateLastUsed: f.lastUsed, create: f.createIdentity,
   },
 } }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => unknown) => fn(),
 }));
 vi.mock("../../../../server/logger", () => ({

@@ -8,7 +8,7 @@ vi.mock("../../server/storage", () => ({ storage: {
   users: { createUser: f.createUser, getUser: f.getUser },
   authIdentities: { create: f.createIdentity, getByProviderAndExternalId: f.findIdentity },
 } }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => unknown) => fn(),
 }));
 vi.mock("../../server/auth/auth-settings", async importOriginal => ({

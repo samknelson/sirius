@@ -65,7 +65,7 @@ vi.mock("../../server/logger", () => ({
   },
 }));
 
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: (fn: () => Promise<unknown>) => {
     const run = state.transactionTail.then(fn);
     state.transactionTail = run.catch(() => undefined);

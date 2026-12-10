@@ -4,7 +4,7 @@ import { sessionHistoryPagingSchema } from "../../shared/session-history";
 import { getTabAccessRequirements, userTabTree } from "@shared/tabRegistry";
 
 const context = vi.hoisted(() => ({ client: undefined as unknown }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ getClient: () => context.client }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: () => context.client }));
 import { createSessionHistoryStorage } from "../../server/storage/system/session-history";
 
 describe("safe user session history pages", () => {

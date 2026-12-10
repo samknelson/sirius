@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({ rows: [] as any[] }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({ select: () => ({ from: () => ({ where: async () => fixture.rows }) }) }),
   onAfterCommit: vi.fn(), runInTransaction: vi.fn(), runOutsideTransaction: vi.fn(),
 }));
-vi.mock("../../server/storage/middleware/logging", () => ({
+vi.mock("../../server/storage/middleware/logging", async () => (await import("../storage/fixtures/storage-mocks")).createStorageLoggingMock({
   withStorageLogging: (impl: unknown) => impl,
   registerLoggedTables: vi.fn(),
 }));

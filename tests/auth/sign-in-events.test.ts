@@ -17,7 +17,7 @@ vi.mock("../../server/services/event-bus", () => ({
   EventType: { AUTH_SIGN_IN_AFTER: "auth.sign-in.after" },
   eventBus: { emit: vi.fn().mockResolvedValue(undefined) },
 }));
-vi.mock("../../server/storage/transaction-context", () => ({ runOutsideTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({ runOutsideTransaction: (fn: () => unknown) => fn() }));
 vi.mock("../../server/middleware/request-context", () => ({
   getRequestContext: () => ({ ipAddress: "::ffff:192.0.2.10", userId: "not-the-session-owner", userAgent: "Browser/1 (supplied)", ...fakes.context }),
 }));

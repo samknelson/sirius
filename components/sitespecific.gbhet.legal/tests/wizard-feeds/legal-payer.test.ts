@@ -25,7 +25,7 @@ vi.mock("../../../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: async (_req: unknown, policy: string) => ({ granted: policy === "employer.manage" ? state.manage : state.view }),
 }));
 vi.mock("../../../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "actor" } }) }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   onAfterCommit: (callback: () => void) => state.callbacks.push(callback),
   runOutsideTransaction: (callback: () => void) => callback(),
 }));

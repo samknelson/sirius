@@ -6,12 +6,12 @@ const state = vi.hoisted(() => ({
   afterCommit: [] as (() => void)[],
   getClient: vi.fn(),
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: state.getClient,
   onAfterCommit: (callback: () => void) => state.afterCommit.push(callback),
   runOutsideTransaction: (callback: () => unknown) => callback(),
 }));
-vi.mock("../../../../server/storage/middleware/logging", () => ({
+vi.mock("../../../../server/storage/middleware/logging", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createStorageLoggingMock({
   withStorageLogging: (implementation: unknown) => implementation,
   registerLoggedTables: vi.fn(),
 }));

@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   deactivate: vi.fn(),
   candidates: vi.fn(),
 }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({
     execute: async () => ({}),
     select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([{ id: "w" }]), { for: async () => [{ id: "w" }] }) }) }),
@@ -22,7 +22,7 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
     try { return await fn(); } catch (error) { state.ids = before; throw error; }
   },
 }));
-vi.mock("../../../../server/storage/middleware/logging", () => ({
+vi.mock("../../../../server/storage/middleware/logging", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createStorageLoggingMock({
   registerLoggedTables: vi.fn(),
   withStorageLogging: (storage: unknown) => storage,
 }));

@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/pg-proxy";
 const state = vi.hoisted(() => ({ client: undefined as unknown, exception: vi.fn() }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => state.client,
   runOutsideTransaction: (fn: () => unknown) => fn(),
   runInTransaction: (fn: () => unknown) => fn(),

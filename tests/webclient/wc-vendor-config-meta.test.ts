@@ -47,7 +47,7 @@ vi.mock("../../server/storage", () => ({ storage: {} }));
 vi.mock("../../server/storage/system/plugin-configs", () => ({
   SingletonViolationError: class SingletonViolationError extends Error {},
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runInTransaction: vi.fn(),
 }));
 

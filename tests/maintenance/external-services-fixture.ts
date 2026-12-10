@@ -67,7 +67,7 @@ vi.mock("../../server/storage/wc-cache", async () => {
 vi.mock("../../server/storage/wc-stats", () => ({
   wcStatsStorage: { recordCall: fixture.recordCall },
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (run: () => unknown) => run(),
 }));
 vi.mock("../../server/storage/db", () => ({

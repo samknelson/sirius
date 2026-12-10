@@ -4,7 +4,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { createBulkParticipantStorageImpl } from "../../server/storage/bulk/participants";
 
 const mocks = vi.hoisted(() => ({ getClient: vi.fn() }));
-vi.mock("../../../../server/storage/transaction-context", () => ({ getClient: mocks.getClient }));
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({ getClient: mocks.getClient }));
 
 describe("bulk participant insert-once storage", () => {
   it("claims the contact/channel pair atomically without updating existing delivery state", async () => {

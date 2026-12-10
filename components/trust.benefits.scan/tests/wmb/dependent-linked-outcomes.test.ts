@@ -36,7 +36,7 @@ vi.mock("../../../../server/storage/unified-options", () => ({
   createUnifiedOptionsStorageImpl: () => ({ get: async () => ({ name: "Child" }) }),
 }));
 vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
-vi.mock("../../../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", async () => (await import("../../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => state.transaction?.getStore() ?? state.client,
   runWithTransaction: (client: unknown, fn: () => Promise<unknown>) =>
     state.transaction ? state.transaction.run(client, fn) : fn(),

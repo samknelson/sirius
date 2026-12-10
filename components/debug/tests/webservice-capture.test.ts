@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
 vi.mock("../../../server/logger", () => ({ storageLogger: { info: state.log } }));
 vi.mock("../../../server/plugins/_core/plugin-config-cache", () => ({ getEnabledConfigsForKind: state.configs }));
 vi.mock("../../../server/plugins/system/oneoff/registry", () => ({ registerOneoffPlugin: state.register }));
-vi.mock("../../../server/storage/transaction-context", () => ({
+vi.mock("../../../server/storage/transaction-context", async () => (await import("../../../tests/storage/fixtures/storage-mocks")).createTransactionContextMock({
   runOutsideTransaction: (fn: () => unknown) => fn(),
 }));
 

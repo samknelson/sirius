@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   immutable: false,
   signed: vi.fn(),
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => ({
     insert: () => ({
       values: (value: any) => {
