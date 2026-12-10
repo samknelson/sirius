@@ -113,7 +113,7 @@
 - Verification runs — [browser transport](browser-verification-transport.md) (pipe when discovery stalls; isolate test identities) and [long services](detached-shell-process-reaping.md) (managed background processes; startup ≠ survival).
 - [Queued task completion](task-queue-completion.md) — direct chat work can leave a queued entry; verify available controls, avoid duplicate background work, and check dependencies before cleanup.
 - [Browser identifier scope](browser-identifier-scope.md) — copyable profile label, never a credential; existing variable-path initialization only, without new coordination or logging changes.
-- [Primary repository intent](primary-repository-intent.md) — origin targets samknelson/sirius, superseding the older grievance instruction; keep Freeman separate.
+- [Primary repository intent](primary-repository-intent.md) — origin targets samknelson/sirius, superseding the older grievance instruction; keep Freeman separate and NEVER push to the freeman remote.
 - [Okta app-launch URLs](saml-app-launch-urls.md) — a /home URL alone does not diagnose broken SAML; the user’s working UAT uses this pattern too.
 - [Node runtime target](node-runtime-target.md) — user chose Node 24 LTS for the upgrade from 20; keep development, CI, and production aligned rather than following the newest major.
 - [Vendor destination policy](webclient-destination-policy-direction.md) — manifest defaults and deployment overrides; enforce within existing webclient, not a parallel framework.

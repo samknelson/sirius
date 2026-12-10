@@ -325,6 +325,8 @@ Preferred communication style: Simple, everyday language.
 something needs to be pushed to either branch, stop and ask the user —
 they will do the push themselves.
 
+**Never push to the `freeman` repository (`Freeman-DevOps-Organization/fm-application-fls`), ever.** You may commit to Freeman branches locally when asked, but never run `git push` to the `freeman` remote under any circumstances — the owner always pushes to `freeman` manually.
+
 Diagnostic logging: do NOT redact or truncate diagnostic details in
 admin-gated log entries (e.g. SAML failure logs). The admin log viewer is the
 only debugging surface on external deployments — persist the full raw error
