@@ -49,7 +49,7 @@ export async function assertCoverageEventsReady(
         count(*) FILTER (WHERE d.status = 'stale')::int AS stale,
         count(*) FILTER (WHERE d.status = 'error')::int AS failed,
         md5(coalesce(string_agg(
-          w.id || ':' || coalesce(d.generation::text, 'missing') || ':' || coalesce(d.status, 'missing'),
+          w.id || ':' || coalesce(d.generation::text, 'missing') || ':' || coalesce(d.status::text, 'missing'),
           ',' ORDER BY w.id
         ), '')) AS revision
       FROM workers w LEFT JOIN denorm d ON d.entity_id = w.id

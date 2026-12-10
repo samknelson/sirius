@@ -89,9 +89,10 @@ describe("maintained coverage on isolated PostgreSQL", () => {
       INSERT INTO plugin_configs VALUES ('terminate-config', 'denorm', 'trust-wmb-terminate', true);
       CREATE TABLE workers (id varchar PRIMARY KEY);
       INSERT INTO workers VALUES ('worker');
+      CREATE TYPE denorm_status AS ENUM ('ok', 'stale', 'error');
       CREATE TABLE denorm (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), entity_id varchar NOT NULL,
         entity_type varchar NOT NULL, config_id varchar REFERENCES plugin_configs(id) ON DELETE CASCADE,
-        status varchar NOT NULL, computed_at timestamp, stale_at timestamp, message varchar,
+        status denorm_status NOT NULL, computed_at timestamp, stale_at timestamp, message varchar,
         generation integer NOT NULL DEFAULT 1, claim_token varchar, claim_at timestamp,
         UNIQUE(entity_id, config_id));
       CREATE TABLE employers (id varchar PRIMARY KEY, sirius_id varchar);
