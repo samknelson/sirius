@@ -20,7 +20,6 @@ export const EXCLUDED_METADATA_TABLES = [
   "grievance_status_history",
   "sessions",
   "snapshots",
-  "trust_wmb",
   "worker_aat",
   "worker_msh",
   "worker_wsh",

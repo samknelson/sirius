@@ -107,6 +107,7 @@ export const entityMetadataContexts: Record<string, MetadataRecordContext> = {
   trust_benefits: context(coreSchema.trustBenefits, "Trust Benefits", "/trust-benefits/{id}"),
   trust_provider_contacts: context(coreSchema.trustProviderContacts, "Trust Provider Contacts", "/trust-provider-contacts/{id}"),
   trust_providers: context(coreSchema.trustProviders, "Trust Providers", "/trust/provider/{id}"),
+  trust_wmb: context(coreSchema.trustWmb, "Worker Monthly Benefits", null),
   user_roles: context(coreSchema.userRoles, "User Roles", null),
   users: context(coreSchema.users, "Users", "/users/{id}"),
   variables: context(coreSchema.variables, "Configuration Variables", null),
