@@ -8,6 +8,7 @@ import { watchedFieldsDiffer, watchedFieldsFor } from "../../scripts/s1-migratio
 import {
   parseStatementMonth, statementYmdOfMonth, readPaymentStatementFields,
   readLedgerJsonCategory, resolveEntryCategory,
+  serializeRawLedgerJson, assertValidStagedLedgerJson,
 } from "../../scripts/s1-migration/lib/s1-payment-fields";
 import {
   parseCategoryAccountSetting, validateCategoryRouting, type PluginAccountResolution, type CategoryAccountRow,
@@ -36,6 +37,53 @@ describe("watched-field staging (spec 1)", () => {
   it("refreshes when a field is removed in S1 or newly added", () => {
     expect(watchedFieldsDiffer(fields, {}, { [DEFER]: [{ value: "Yes" }] })).toBe(true);
     expect(watchedFieldsDiffer(fields, { [DEFER]: [{ value: "Yes" }] }, {})).toBe(true);
+    expect(watchedFieldsDiffer(fields, { [CATEGORY]: [{ value: "cobra" }] }, {})).toBe(true);
+    expect(watchedFieldsDiffer(fields, {}, { [CATEGORY]: [{ value: "cobra" }] })).toBe(true);
+    expect(watchedFieldsDiffer(fields, { [CATEGORY]: [{ value: "domestic_partnership" }] }, { [CATEGORY]: [{ value: "cobra" }] })).toBe(true);
+  });
+});
+
+describe("raw ledger_json verbatim staging and fail-closed defect guards", () => {
+  it("serializes mysql2-parsed JSON objects, arrays, and primitives to valid JSON text", () => {
+    const serialized = serializeRawLedgerJson({ category: "cobra", meta: { source: "s1", ok: true } });
+    expect(serialized).toBe('{"category":"cobra","meta":{"source":"s1","ok":true}}');
+    expect(readLedgerJsonCategory(serialized)).toEqual({ category: "cobra", unparsed: false });
+
+    expect(serializeRawLedgerJson(["a", 1])).toBe('["a",1]');
+    expect(serializeRawLedgerJson(true)).toBe("true");
+    expect(serializeRawLedgerJson(42)).toBe("42");
+  });
+
+  it("preserves already-string JSON verbatim and decodes Buffer / Uint8Array as UTF-8", () => {
+    const rawStr = '{  "category" : "domestic_partnership", "note": "kept" }';
+    expect(serializeRawLedgerJson(rawStr)).toBe(rawStr);
+    expect(readLedgerJsonCategory(rawStr)).toEqual({ category: "domestic_partnership", unparsed: false });
+
+    const buf = Buffer.from('{"category":"ee_hours_purchase"}', "utf8");
+    expect(serializeRawLedgerJson(buf)).toBe('{"category":"ee_hours_purchase"}');
+    expect(readLedgerJsonCategory(serializeRawLedgerJson(buf))).toEqual({ category: "ee_hours_purchase", unparsed: false });
+
+    const u8 = new TextEncoder().encode('{"category":"cobra"}');
+    expect(serializeRawLedgerJson(u8)).toBe('{"category":"cobra"}');
+
+    expect(serializeRawLedgerJson(null)).toBeNull();
+    expect(serializeRawLedgerJson(undefined)).toBeNull();
+  });
+
+  it("fails closed on '[object Object]' and non-string ledger_json values", () => {
+    expect(() => serializeRawLedgerJson("[object Object]")).toThrow(/Staging defect.*\[object Object\]/);
+    expect(() => serializeRawLedgerJson("  [object Object]  ")).toThrow(/Staging defect.*\[object Object\]/);
+    expect(() => serializeRawLedgerJson(Buffer.from("[object Object]", "utf8"))).toThrow(/Staging defect.*\[object Object\]/);
+
+    expect(() => assertValidStagedLedgerJson("[object Object]")).toThrow(/Staging defect.*\[object Object\]/);
+    expect(() => assertValidStagedLedgerJson({ category: "cobra" })).toThrow(/Staging defect.*non-string/);
+    expect(() => readLedgerJsonCategory("[object Object]")).toThrow(/Staging defect.*\[object Object\]/);
+    expect(() => readLedgerJsonCategory({ category: "cobra" } as unknown as string)).toThrow(/Staging defect.*non-string/);
+  });
+
+  it("preserves genuine malformed S1 JSON strings at staging so the loader counts ledger_json_unparsed", () => {
+    expect(serializeRawLedgerJson("{not json")).toBe("{not json");
+    expect(readLedgerJsonCategory("{not json")).toEqual({ category: null, unparsed: true });
   });
 });
 

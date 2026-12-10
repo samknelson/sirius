@@ -72,6 +72,7 @@ import { sql } from "drizzle-orm";
 import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, ensureRawLedgerTable, stagedFieldValues } from "./lib/staging";
 import {
   STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
+  assertValidStagedLedgerJson,
   readPaymentStatementFields, readLedgerJsonCategory, resolveEntryCategory, accountCategoryForEntry,
   paymentStatementFingerprint, statementYmdOfMonth, parseStatementMonth, type S1PaymentStatementFields,
 } from "./lib/s1-payment-fields";
@@ -367,6 +368,12 @@ async function main() {
   // category-account rows by routed bucket (cents-exact) + conserved total
   const categoryExpected = new Map<string, { count: number; cents: number }>();
   const categoryTotal = { count: 0, cents: 0 };
+  // Backfill burndown: uncategorized rows on the S1 category account, split by
+  // charges (no referenced payment) vs payment allocations (aggregates only).
+  const uncategorizedOnCategoryAccount = {
+    charges: { count: 0, cents: 0 },
+    payments: { count: 0, cents: 0 },
+  };
 
   // ---- degraded-reference heal pre-pass. Rows loaded while their reference
   // target was unmapped carry referenceType='s1-unknown' (nid preserved in
@@ -527,6 +534,9 @@ async function main() {
     for (const r of staged) {
     progress.add(1);
     const id = r.ledgerId;
+    // Fail closed on coerced "[object Object]" or non-string ledger_json
+    // anywhere in s1_staging.raw_ledger_ar before any row is skipped or written.
+    assertValidStagedLedgerJson(r.json);
 
     if ((r.status ?? "").trim().toLowerCase() !== "cleared") {
       rejects.add("non_cleared_status", { ledgerId: id, status: r.status }, id);
@@ -664,6 +674,13 @@ async function main() {
       categoryExpected.set(bucket, c);
       categoryTotal.count++; categoryTotal.cents += cents;
     }
+    const uncategorizedKind = onCategoryAccount && accountCategory == null
+      ? (pf ? "payments" : "charges")
+      : null;
+    if (uncategorizedKind) {
+      uncategorizedOnCategoryAccount[uncategorizedKind].count++;
+      uncategorizedOnCategoryAccount[uncategorizedKind].cents += cents;
+    }
     if (existingTarget && disposition !== "unchanged") {
       // Size of the change before any write (reported in --dry-run too).
       if ((existingTarget.statementYmd ?? null) !== statementYmd) {
@@ -799,6 +816,10 @@ async function main() {
         c.count--; c.cents -= cents;
         categoryTotal.count--; categoryTotal.cents -= cents;
       }
+      if (uncategorizedKind) {
+        uncategorizedOnCategoryAccount[uncategorizedKind].count--;
+        uncategorizedOnCategoryAccount[uncategorizedKind].cents -= cents;
+      }
     }
     }
 
@@ -826,6 +847,16 @@ async function main() {
   detail.categories = {
     byBucket: Object.fromEntries([...categoryExpected].map(([k, v]) => [k, { count: v.count, sum: centsToStr(v.cents) }])),
     categoryAccountTotal: { count: categoryTotal.count, sum: centsToStr(categoryTotal.cents) },
+    uncategorizedOnCategoryAccount: {
+      charges: {
+        count: uncategorizedOnCategoryAccount.charges.count,
+        sum: centsToStr(uncategorizedOnCategoryAccount.charges.cents),
+      },
+      payments: {
+        count: uncategorizedOnCategoryAccount.payments.count,
+        sum: centsToStr(uncategorizedOnCategoryAccount.payments.cents),
+      },
+    },
     unknownCategoryValues,
     conflicts: categoryConflicts,
     ledgerJsonUnparsed,

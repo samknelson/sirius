@@ -11,6 +11,7 @@ import { db } from "../../../server/storage/db";
 import { sql, type SQL } from "drizzle-orm";
 import { contentHashOf } from "./sync";
 import { assertMigrationTimeZone } from "./timezone-contract";
+import { assertValidStagedLedgerJson } from "./s1-payment-fields";
 
 /**
  * Postgres cannot represent NUL (\u0000) in text or jsonb (error 22P05) —
@@ -729,6 +730,7 @@ export async function upsertRawLedger(rows: RawLedgerRow[]): Promise<void> {
   const flush = async () => {
     if (chunk.length === 0) return;
     const values = chunk.map((raw) => {
+      assertValidStagedLedgerJson(raw.json);
       const r: RawLedgerRow = {
         ...raw,
         amount: stripNulNullable(raw.amount),
@@ -791,6 +793,7 @@ export async function loadRawLedger(): Promise<RawLedgerRow[]> {
 }
 
 function mapRawLedgerRow(r: Record<string, unknown>): RawLedgerRow {
+  assertValidStagedLedgerJson(r.ledger_json);
   return {
     ledgerId: Number(r.ledger_id),
     amount: r.ledger_amount == null ? null : String(r.ledger_amount),
@@ -801,7 +804,7 @@ function mapRawLedgerRow(r: Record<string, unknown>): RawLedgerRow {
     ts: r.ledger_ts == null ? null : Number(r.ledger_ts),
     memo: r.ledger_memo == null ? null : String(r.ledger_memo),
     key: r.ledger_key == null ? null : String(r.ledger_key),
-    json: r.ledger_json == null ? null : String(r.ledger_json),
+    json: r.ledger_json ?? null,
     contentHash: r.content_hash == null ? null : String(r.content_hash),
   };
 }

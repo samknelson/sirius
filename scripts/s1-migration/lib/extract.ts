@@ -87,11 +87,17 @@ function aggregateShardIdentityHash(
   return hasher.digest("hex");
 }
 
+function normalizeFieldValue(val: unknown): unknown {
+  if (Buffer.isBuffer(val)) return val.toString("utf8");
+  if (val instanceof Uint8Array) return Buffer.from(val.buffer, val.byteOffset, val.byteLength).toString("utf8");
+  return val;
+}
+
 function rowPayload(field: S1FieldInstance, row: RowDataPacket): unknown {
-  if (field.dataColumns.length === 1) return row[field.dataColumns[0]];
+  if (field.dataColumns.length === 1) return normalizeFieldValue(row[field.dataColumns[0]]);
   const obj: Record<string, unknown> = {};
   for (let i = 0; i < field.dataColumns.length; i++) {
-    obj[field.shortColumns[i]] = row[field.dataColumns[i]];
+    obj[field.shortColumns[i]] = normalizeFieldValue(row[field.dataColumns[i]]);
   }
   return obj;
 }

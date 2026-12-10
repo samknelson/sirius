@@ -415,6 +415,158 @@ describe("T18 account routing (spec 8, 9, 10)", () => {
     expect(accountOf(charge())).toBe("ee");
     expect(result.detail.categories.ledgerJsonUnparsed).toBe(1);
   });
+
+  it("fails closed with a staging-defect error when raw_ledger_ar.ledger_json is '[object Object]' or non-string", async () => {
+    async function expectAbort(badJson: unknown, account = 301) {
+      rawRows[1].account = account;
+      rawRows[1].json = badJson as string;
+      stream = "ar";
+      vi.resetModules();
+      vi.mocked(process.exit).mockClear();
+      vi.mocked(console.error).mockClear();
+      io.result.mockClear();
+      io.createEntry.mockClear();
+      process.argv = ["node", "loader.ts"];
+      await import("../../scripts/s1-migration/load-ledger");
+      await vi.waitFor(() => expect(process.exit).toHaveBeenCalledWith(1));
+      expect(io.result).not.toHaveBeenCalled();
+      const errText = vi.mocked(console.error).mock.calls.flat().join(" ");
+      expect(errText).toMatch(/Staging defect/);
+    }
+
+    await expectAbort("[object Object]", 301);
+    await expectAbort({ category: "cobra" }, 301);
+    // Even on a non-category account, a coerced "[object Object]" still aborts.
+    await expectAbort("[object Object]", 302);
+  });
+
+  it("routes COBRA and DP charges and moves backfilled charges in place on add and remove with no duplicates", async () => {
+    rawRows = [
+      { ledgerId: 10, account: 301, amount: "500.00", ts: TS, reference: null, json: null },
+      { ledgerId: 11, account: 301, amount: "200.00", ts: TS, reference: null, json: null },
+      { ledgerId: 12, account: 301, amount: "75.00", ts: TS, reference: null, json: null },
+    ];
+    const initial = await load("ar");
+    expect(initial.verify.status).toBe("pass");
+    expect(entries).toHaveLength(3);
+    const id10 = entries.find(e => e.chargePluginKey === "ar-10")!.id;
+    const id11 = entries.find(e => e.chargePluginKey === "ar-11")!.id;
+    const id12 = entries.find(e => e.chargePluginKey === "ar-12")!.id;
+    expect(entries.every(e => accountOf(e) === "ee")).toBe(true);
+    expect(initial.detail.categories.uncategorizedOnCategoryAccount).toEqual({
+      charges: { count: 3, sum: "775.00" },
+      payments: { count: 0, sum: "0.00" },
+    });
+
+    // Staff backfill adds category stamps on all three charges.
+    rawRows[0].json = '{"category":"cobra"}';
+    rawRows[1].json = '{"category":"domestic_partnership"}';
+    rawRows[2].json = '{"category":"ee_hours_purchase"}';
+    const added = await load("ar");
+    expect(added.verify.status).toBe("pass");
+    expect(entries).toHaveLength(3); // moved in place — no duplicates
+    expect(entries.find(e => e.chargePluginKey === "ar-10")!.id).toBe(id10);
+    expect(entries.find(e => e.chargePluginKey === "ar-11")!.id).toBe(id11);
+    expect(entries.find(e => e.chargePluginKey === "ar-12")!.id).toBe(id12);
+    expect(accountOf(entries.find(e => e.chargePluginKey === "ar-10")!)).toBe("cobra");
+    expect(accountOf(entries.find(e => e.chargePluginKey === "ar-11")!)).toBe("dp");
+    expect(accountOf(entries.find(e => e.chargePluginKey === "ar-12")!)).toBe("echp");
+    expect(added.detail.categoryAccountMoves).toEqual({
+      cobra: 1,
+      domestic_partnership: 1,
+      ee_hours_purchase: 1,
+    });
+    expect(added.detail.categories.byBucket).toEqual({
+      cobra: { count: 1, sum: "500.00" },
+      domestic_partnership: { count: 1, sum: "200.00" },
+      ee_hours_purchase: { count: 1, sum: "75.00" },
+    });
+    expect(added.detail.categories.uncategorizedOnCategoryAccount).toEqual({
+      charges: { count: 0, sum: "0.00" },
+      payments: { count: 0, sum: "0.00" },
+    });
+
+    // Staff backfill removes COBRA and DP stamps — rows move back to EE in place.
+    rawRows[0].json = null;
+    rawRows[1].json = "{}";
+    const removed = await load("ar");
+    expect(removed.verify.status).toBe("pass");
+    expect(entries).toHaveLength(3);
+    expect(entries.find(e => e.chargePluginKey === "ar-10")!.id).toBe(id10);
+    expect(entries.find(e => e.chargePluginKey === "ar-11")!.id).toBe(id11);
+    expect(accountOf(entries.find(e => e.chargePluginKey === "ar-10")!)).toBe("ee");
+    expect(accountOf(entries.find(e => e.chargePluginKey === "ar-11")!)).toBe("ee");
+    expect(entries.find(e => e.chargePluginKey === "ar-10")!.data.s1Category).toBeUndefined();
+    expect(entries.find(e => e.chargePluginKey === "ar-11")!.data.s1Category).toBeUndefined();
+    expect(removed.detail.categoryAccountMoves).toEqual({ ee_contribution: 2 });
+    expect(removed.detail.categories.byBucket).toEqual({
+      ee_contribution: { count: 2, sum: "700.00" },
+      ee_hours_purchase: { count: 1, sum: "75.00" },
+    });
+    expect(removed.detail.categories.uncategorizedOnCategoryAccount).toEqual({
+      charges: { count: 2, sum: "700.00" },
+      payments: { count: 0, sum: "0.00" },
+    });
+  });
+
+  it("moves stub-saved payment and its allocation together when category is added or removed", async () => {
+    paymentFields = {};
+    expect((await load("payment")).verify.status).toBe("pass");
+    expect((await load("ar")).verify.status).toBe("pass");
+    expect(accountOf(payments[0])).toBe("ee");
+    expect(accountOf(allocation())).toBe("ee");
+    const payId = payments[0].id;
+    const allocId = allocation().id;
+
+    // Stub-saved category update on sirius_payment: payment and allocation move together.
+    paymentFields = { [CATEGORY]: [{ value: "cobra" }] };
+    const payMoved = await load("payment");
+    expect(payMoved.verify.status).toBe("pass");
+    expect(payments).toHaveLength(1);
+    expect(payments[0].id).toBe(payId);
+    expect(accountOf(payments[0])).toBe("cobra");
+
+    const arMoved = await load("ar");
+    expect(arMoved.verify.status).toBe("pass");
+    expect(allocation().id).toBe(allocId);
+    expect(accountOf(allocation())).toBe("cobra");
+
+    // Removing the category moves both back to EE together.
+    paymentFields = {};
+    expect((await load("payment")).verify.status).toBe("pass");
+    expect((await load("ar")).verify.status).toBe("pass");
+    expect(accountOf(payments[0])).toBe("ee");
+    expect(accountOf(allocation())).toBe("ee");
+  });
+
+  it("reports uncategorizedOnCategoryAccount split by charges vs payments and rolls back on write failure", async () => {
+    paymentFields = {};
+    rawRows = [
+      { ledgerId: 1, account: 301, amount: "-10.00", ts: TS, reference: 1001, json: null }, // uncategorized payment allocation
+      { ledgerId: 2, account: 301, amount: "25.00", ts: TS, reference: null, json: null }, // uncategorized charge
+      { ledgerId: 3, account: 301, amount: "40.00", ts: TS, reference: null, json: '{"category":"ee_contribution"}' }, // explicitly categorized
+      { ledgerId: 4, account: 301, amount: "50.00", ts: TS, reference: null, json: '{"category":"cobra"}' }, // categorized
+      { ledgerId: 5, account: 302, amount: "99.00", ts: TS, reference: null, json: null }, // non-category account
+    ];
+    const first = await load("ar");
+    expect(first.verify.status).toBe("pass");
+    expect(first.detail.categories.uncategorizedOnCategoryAccount).toEqual({
+      charges: { count: 1, sum: "25.00" },
+      payments: { count: 1, sum: "-10.00" },
+    });
+    // Aggregates only — no IDs or memos.
+    expect(Object.keys(first.detail.categories.uncategorizedOnCategoryAccount.charges).sort()).toEqual(["count", "sum"]);
+    expect(Object.keys(first.detail.categories.uncategorizedOnCategoryAccount.payments).sort()).toEqual(["count", "sum"]);
+
+    // Write failure on a new uncategorized charge rolls back its count/sum.
+    rawRows.push({ ledgerId: 6, account: 301, amount: "33.00", ts: TS, reference: null, json: null });
+    io.createEntry.mockRejectedValueOnce(new Error("simulated write failure"));
+    const failed = await load("ar", ["--allow-rejects", "entry_create_failed"]);
+    expect(failed.detail.categories.uncategorizedOnCategoryAccount).toEqual({
+      charges: { count: 1, sum: "25.00" },
+      payments: { count: 1, sum: "-10.00" },
+    });
+  });
 });
 
 describe("employer payer corrections follow S1 automatically (2026-12-09 ruling)", () => {

@@ -13,6 +13,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   rows: [] as Array<{ account: string; ymd: string; cents: number }>,
   queue: [] as unknown[][],
+  cobraElections: [] as any[],
+  cobraCases: [] as any[],
+  cobraEvidence: [] as any[],
 }));
 
 vi.mock("../../server/storage/database", () => ({
@@ -33,12 +36,19 @@ vi.mock("../../server/storage/database", () => ({
             .sort((a, b) => a.year - b.year || a.month - b.month);
           return { count: months.length, months };
         }),
+        getCobraLifecycleEvidence: vi.fn(async () => h.cobraEvidence),
       },
     },
     workers: { getWorker: vi.fn(async (id: string) => ({ id, contactId: null })) },
     contacts: { getContact: vi.fn(async () => undefined) },
     employers: { getEmployer: vi.fn(async (id: string) => ({ id })) },
-    workerTrustElections: { getActiveByWorkerAsOf: vi.fn() },
+    workerTrustElections: {
+      getActiveByWorkerAsOf: vi.fn(),
+      listByWorker: vi.fn(async () => h.cobraElections),
+    },
+    baoCobraCases: {
+      search: vi.fn(async () => h.cobraCases),
+    },
     workerRelations: { findActiveBetween: vi.fn() },
   },
 }));
@@ -62,8 +72,9 @@ import { evaluateEligibilityRules } from "../../server/plugins/trust/eligibility
 import { registerTrustEligibilityKind } from "../../server/plugins/trust/eligibility";
 import { validateCategoryRouting, parseCategoryAccountSetting, targetAccountForCategory } from "../../scripts/s1-migration/lib/category-accounts";
 import { routeCategoryAr } from "../../scripts/s1-migration/lib/category-parity";
-import { readPaymentStatementFields } from "../../scripts/s1-migration/lib/s1-payment-fields";
+import { readPaymentStatementFields, serializeRawLedgerJson } from "../../scripts/s1-migration/lib/s1-payment-fields";
 import { calculateDpPaymentState } from "../../server/modules/sitespecific/bao/dp-payment-state";
+import { evaluateCobraCasePayment, computeCobraCasePaymentState } from "../../server/modules/sitespecific/bao/cobra-payment-state";
 import { createLedgerStorage } from "../../server/storage/ledger";
 
 registerTrustEligibilityKind();
@@ -203,5 +214,117 @@ describe("DP payment state with all DP charges and payments routed to DP", () =>
       { month: "2026-11", status: "paid", paid: "200.00" },
       { month: "2026-12", status: "unpaid", paid: "0.00" },
     ]);
+  });
+
+  it("attributes mysql2-object-staged DP charges to the worker's Domestic Partner tab", () => {
+    const stagedJson = serializeRawLedgerJson({ category: "domestic_partnership" });
+    const routedCharge = routeCategoryAr(routing, { json: stagedJson, paymentFields: undefined });
+    expect(routedCharge.accountId).toBe("dp");
+
+    const state = calculateDpPaymentState({
+      accountId: "dp",
+      configId: "cfg-dp",
+      balance: 200,
+      elections: [{
+        id: "elec-1",
+        workerId: "w1",
+        startYmd: "2026-01-01",
+        endYmd: null,
+        relationshipIds: ["rel-dp-1"],
+      } as any],
+      entriesByElection: new Map(),
+      importedMonths: [{ ym: "2026-11", cents: 20000 }],
+      dpRelations: [{
+        id: "rel-dp-1",
+        worker1: "w1",
+        worker2: "w-dp",
+        startYmd: "2026-01-01",
+        endYmd: null,
+      } as any],
+      workerId: "w1",
+    });
+
+    expect(state.balance).toBe("200.00");
+    expect(state.months).toEqual([
+      {
+        month: "2026-11",
+        electionId: "elec-1",
+        dpRelationshipId: "rel-dp-1",
+        dpWorkerId: "w-dp",
+        source: "s1-import",
+        netCharge: "200.00",
+        paidAmount: "0.00",
+        status: "unpaid",
+      },
+    ]);
+  });
+});
+
+describe("migrated COBRA case obligations from mysql2-object-staged charges", () => {
+  beforeEach(() => {
+    h.cobraElections = [{
+      id: "cobra-elec-1",
+      workerId: "w1",
+      enrollmentType: "cobra",
+      startYmd: "2026-10-01",
+      endYmd: null,
+      benefitIds: ["ben-health"],
+      data: { cobraCaseId: "case-1" },
+    }];
+    h.cobraCases = [{
+      id: "case-1",
+      coveredPersonWorkerId: "w1",
+      source: "migrated",
+      cobraEffectiveYmd: "2026-10-01",
+      electionMadeYmd: "2026-10-05",
+      initialPaymentDeadlineYmd: "2026-11-19",
+      maxPeriodYmd: "2028-03-31",
+    }];
+    h.cobraEvidence = [];
+  });
+
+  it("surfaces routed COBRA charges as migrated case obligations and clears them when COBRA payment arrives", async () => {
+    // 1) mysql2 returns a parsed object for ledger_json; staging serializes it verbatim and T18 routes to COBRA.
+    const stagedChargeJson = serializeRawLedgerJson({ category: "cobra" });
+    const chargeRoute = routeCategoryAr(routing, { json: stagedChargeJson, paymentFields: undefined });
+    expect(chargeRoute).toEqual({ accountId: COBRA, bucket: "cobra" });
+
+    // Unpaid October COBRA charge visible on migrated case obligation.
+    h.cobraEvidence = [{
+      ym: "2026-10",
+      caseChargeCents: 0,
+      paymentCents: 0,
+      importedChargeCents: 50000,
+      importedPaymentCents: 0,
+      hasOtherObligation: false,
+    }];
+    const unpaid = await evaluateCobraCasePayment(h.cobraCases[0], "2026-10-20", COBRA);
+    expect(unpaid.blockers).toEqual([]);
+    expect(unpaid.balance).toBe("500.00");
+
+    // 2) Once the COBRA payment allocation also lands on the COBRA account, case state becomes paid.
+    const payRoute = routeCategoryAr(routing, {
+      json: null,
+      paymentFields: readPaymentStatementFields({
+        field_sirius_payment_category: [{ value: "cobra" }],
+        field_sirius_statement_month: [{ value: "2026-10-01 00:00:00" }],
+      }),
+    });
+    expect(payRoute).toEqual({ accountId: COBRA, bucket: "cobra" });
+
+    h.cobraEvidence = [{
+      ym: "2026-10",
+      caseChargeCents: 0,
+      paymentCents: 0,
+      importedChargeCents: 50000,
+      importedPaymentCents: 50000,
+      hasOtherObligation: false,
+    }];
+    const paidState = await computeCobraCasePaymentState(h.cobraCases[0], "2026-10-20", COBRA);
+    expect(paidState).toEqual({
+      state: "paid",
+      balance: "0.00",
+      accountId: COBRA,
+    });
   });
 });

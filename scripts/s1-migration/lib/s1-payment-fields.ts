@@ -74,12 +74,72 @@ export function readPaymentStatementFields(fields: Record<string, unknown>): S1P
   };
 }
 
+const OBJECT_OBJECT_SENTINEL = "[object Object]";
+
+/**
+ * Fail closed if a staged `raw_ledger_ar.ledger_json` value is non-string or
+ * the coerced JS literal `"[object Object]"` (the signature of `String(obj)` on
+ * a mysql2-parsed JSON column). Never logs raw row values (HIPAA-safe).
+ */
+export function assertValidStagedLedgerJson(json: unknown): asserts json is string | null | undefined {
+  if (json == null) return;
+  if (typeof json !== "string") {
+    throw new Error(
+      `Staging defect: raw_ledger_ar.ledger_json is non-string (${typeof json}); restage sirius_ledger_ar before loading`,
+    );
+  }
+  if (json.trim() === OBJECT_OBJECT_SENTINEL) {
+    throw new Error(
+      `Staging defect: raw_ledger_ar.ledger_json is "${OBJECT_OBJECT_SENTINEL}" (coerced JSON object); restage sirius_ledger_ar before loading`,
+    );
+  }
+}
+
+/**
+ * Verbatim serializer for `sirius_ledger_ar.ledger_json` at extraction time:
+ * - null / undefined -> null
+ * - string -> preserved verbatim (fails closed on `"[object Object]"`)
+ * - Buffer / Uint8Array -> decoded as UTF-8 (fails closed on `"[object Object]"`)
+ * - mysql2-parsed JSON value (object / array / number / boolean) -> JSON.stringify
+ * Anything else fails closed with a staging-defect error.
+ */
+export function serializeRawLedgerJson(raw: unknown): string | null {
+  if (raw == null) return null;
+  if (typeof raw === "string") {
+    assertValidStagedLedgerJson(raw);
+    return raw;
+  }
+  if (Buffer.isBuffer(raw) || raw instanceof Uint8Array) {
+    const text = Buffer.isBuffer(raw)
+      ? raw.toString("utf8")
+      : Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString("utf8");
+    assertValidStagedLedgerJson(text);
+    return text;
+  }
+  if (typeof raw === "object" || typeof raw === "number" || typeof raw === "boolean") {
+    let text: string | undefined;
+    try {
+      text = JSON.stringify(raw);
+    } catch {
+      throw new Error("Staging defect: sirius_ledger_ar.ledger_json could not be serialized to JSON text");
+    }
+    if (typeof text !== "string") {
+      throw new Error("Staging defect: sirius_ledger_ar.ledger_json did not serialize to JSON text");
+    }
+    assertValidStagedLedgerJson(text);
+    return text;
+  }
+  throw new Error(`Staging defect: sirius_ledger_ar.ledger_json has unsupported type ${typeof raw}`);
+}
+
 /**
  * `ledger_json.category`, parsed defensively. Missing/blank JSON → no stamp.
- * JSON that does not parse → no stamp AND unparsed=true (counted as
+ * Staging defects (`"[object Object]"` or non-string) fail closed. Other JSON
+ * that does not parse → no stamp AND unparsed=true (counted as
  * `ledger_json_unparsed`, never rejected).
  */
 export function readLedgerJsonCategory(json: string | null | undefined): { category: string | null; unparsed: boolean } {
+  assertValidStagedLedgerJson(json);
   if (json == null || json.trim() === "") return { category: null, unparsed: false };
   let parsed: unknown;
   try {

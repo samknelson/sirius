@@ -69,6 +69,7 @@ import {
 } from "./lib/staging";
 import { assessCountEvidence, formatShardLogSummary, type CountEvidence, type StageMode } from "./lib/stage-evidence";
 import { shouldRefreshNodePayload, watchedFieldsDiffer, watchedFieldsFor } from "./lib/incremental-node";
+import { serializeRawLedgerJson } from "./lib/s1-payment-fields";
 import { isValidTimeZone } from "../../shared/utils/timezone";
 import { pool as pgPool } from "../../server/storage/db";
 import type { Pool } from "mysql2/promise";
@@ -244,7 +245,7 @@ async function stageRawLedgerAr(
       ts: r.ledger_ts == null ? null : Number(r.ledger_ts),
       memo: r.ledger_memo == null ? null : String(r.ledger_memo),
       key: r.ledger_key == null ? null : String(r.ledger_key),
-      json: r.ledger_json == null ? null : String(r.ledger_json),
+      json: serializeRawLedgerJson(r.ledger_json),
     }));
     await upsertRawLedger(mapped);
     extracted += rows.length;
@@ -326,7 +327,13 @@ async function stageRawUserTables(s1: Pool, batch: number): Promise<RawTableRepo
           login: r.login == null ? null : Number(r.login),
           status: Number(r.status ?? 0),
           timezone: r.timezone == null ? null : String(r.timezone),
-          data: r.data == null ? null : String(r.data),
+          data: r.data == null
+            ? null
+            : Buffer.isBuffer(r.data)
+              ? r.data.toString("utf8")
+              : r.data instanceof Uint8Array
+                ? Buffer.from(r.data.buffer, r.data.byteOffset, r.data.byteLength).toString("utf8")
+                : String(r.data),
         })),
       );
       for (const r of rows) {
