@@ -458,7 +458,9 @@ doesn't match. It must never point at production.
   policy is derived) — stashed as `data.s1PolicyNid`. Relations resolve via
   id_map `relation`. `active=No` with no end date end-dates from
   `node.changed` (T15 convention). Verify = full field equality on every
-  created/adopted row. Dev: `--allow-rejects worker_ref_missing` (synthetic
+  created/adopted row. An appeal election moved to a non-appeal policy in S1 is
+  a lifted appeal. Its S2 exemption is removed (`appealExemptions.lifted`).
+  Ruled by Mitchell 2026-12-09. Dev: `--allow-rejects worker_ref_missing` (synthetic
   elections stage no worker field — all 40 reject; smoke covers the real
   paths).
 

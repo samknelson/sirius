@@ -4,6 +4,7 @@ import {
   appealForPolicyTitle,
   benefitKindForExactName,
   classifyAppealExemption,
+  classifyElectionAppealPolicy,
   deletedAppealElectionNids,
   resolveAppealBenefitKinds,
   type AppealOwnedRow,
@@ -110,6 +111,72 @@ describe("S1 appeal catalog", () => {
     expect(deletedAppealElectionNids([10, 20, 30], stagedElectionNids, true)).toEqual([]);
     expect(deletedAppealElectionNids([10, 20, 30], new Set([10, 30]), true)).toEqual([20]);
     expect(deletedAppealElectionNids([10, 20, 30], new Set(), false)).toEqual([]);
+  });
+
+  it("classifies catalog, lifted, rejected, and ignored election policies", () => {
+    expect(classifyElectionAppealPolicy({
+      policyNid: 100,
+      policyMatches: [{ title: "UNITE HERE Plan - Delta Appeal" }],
+      owned: false,
+    })).toEqual({
+      kind: "catalog",
+      catalog: { benefit: "delta", plugin: "sitespecific-bao-start-delta" },
+      policyTitle: "UNITE HERE Plan - Delta Appeal",
+    });
+
+    // Owned election moved to a single staged non-appeal policy -> lifted
+    expect(classifyElectionAppealPolicy({
+      policyNid: 200,
+      policyMatches: [{ title: "UNITE HERE Plan" }],
+      owned: true,
+    })).toEqual({ kind: "lifted", policyTitle: "UNITE HERE Plan" });
+
+    // Non-owned election on a normal policy -> ignored
+    expect(classifyElectionAppealPolicy({
+      policyNid: 200,
+      policyMatches: [{ title: "UNITE HERE Plan" }],
+      owned: false,
+    })).toEqual({ kind: "ignore" });
+
+    // Unknown title containing "appeal" after normalization -> rejected (owned and non-owned)
+    expect(classifyElectionAppealPolicy({
+      policyNid: 201,
+      policyMatches: [{ title: "UNITE HERE Plan - Vision Appeal" }],
+      owned: true,
+    })).toEqual({ kind: "reject", reason: "policy_name_unmapped" });
+    expect(classifyElectionAppealPolicy({
+      policyNid: 201,
+      policyMatches: [{ title: "Special Ap-peal" }],
+      owned: false,
+    })).toEqual({ kind: "reject", reason: "policy_name_unmapped" });
+
+    // Missing policy ref, unstaged policy node, ambiguous policy node -> rejected when owned
+    expect(classifyElectionAppealPolicy({ policyNid: null, policyMatches: [], owned: true }))
+      .toEqual({ kind: "reject", reason: "policy_ref_missing" });
+    expect(classifyElectionAppealPolicy({ policyNid: 999, policyMatches: [], owned: true }))
+      .toEqual({ kind: "reject", reason: "policy_source_missing" });
+    expect(classifyElectionAppealPolicy({
+      policyNid: 202,
+      policyMatches: [{ title: "UNITE HERE Plan" }, { title: "Restaurant Plan" }],
+      owned: true,
+    })).toEqual({ kind: "reject", reason: "policy_source_ambiguous" });
+
+    // Missing/unstaged/ambiguous non-appeal policy on non-owned election -> ignored
+    expect(classifyElectionAppealPolicy({ policyNid: null, policyMatches: [], owned: false }))
+      .toEqual({ kind: "ignore" });
+    expect(classifyElectionAppealPolicy({ policyNid: 999, policyMatches: [], owned: false }))
+      .toEqual({ kind: "ignore" });
+    expect(classifyElectionAppealPolicy({
+      policyNid: 202,
+      policyMatches: [{ title: "UNITE HERE Plan" }, { title: "Restaurant Plan" }],
+      owned: false,
+    })).toEqual({ kind: "ignore" });
+    // Ambiguous policy containing an appeal title on non-owned election -> rejected
+    expect(classifyElectionAppealPolicy({
+      policyNid: 203,
+      policyMatches: [{ title: "UNITE HERE Plan - Delta Appeal" }, { title: "UNITE HERE Plan" }],
+      owned: false,
+    })).toEqual({ kind: "reject", reason: "policy_source_ambiguous" });
   });
 
   it("validates truthful migration provenance without exposing provenance on staff create", () => {

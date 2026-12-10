@@ -789,6 +789,9 @@ Key ordering facts:
 - Appeal elections are reconciled by T16 using the nine-title catalog in
   `docs/s1-migration/02-mapping.md`. The exemption row keeps its identity when
   the worker, benefit, or dates are corrected; a valid withdrawal is end-dated.
+  An appeal election moved to a non-appeal policy in S1 is a lifted appeal. Its
+  S2 exemption is removed (`appealExemptions.lifted`). Ruled by Mitchell
+  2026-12-09.
   Empty or partial election or policy staging never sweeps migration-owned exemptions. Operators
   must resolve `appeal_*` reject classes before final-freeze **except**
   `appeal_end_not_after_start`: the user explicitly approved skipping those

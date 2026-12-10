@@ -1,3 +1,5 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { s1Elections } from '../../server/plugins/system/oneoff/plugins/s1-migration/elections';
 import { s1EligibilityExemptions } from '../../server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions';
 /**
@@ -101,6 +103,7 @@ import {
   appealForPolicyTitle,
   benefitKindForExactName,
   classifyAppealExemption,
+  classifyElectionAppealPolicy,
   deletedAppealElectionNids,
   normalizeAppealName,
   resolveAppealBenefitKinds,
@@ -109,10 +112,11 @@ import {
 const LOADER = "t16-elections";
 const BUNDLE = "sirius_trust_worker_election";
 const DRY_RUN = process.argv.includes("--dry-run");
+const LIFTED_SAMPLE_CAP = 25;
 /** Loader logic version — BUMP whenever resolution logic (type map, date
  * conventions, data stash shape) changes so mapped rows re-reconcile on
  * their next run. */
-const LOGIC_VERSION = 3;
+const LOGIC_VERSION = 4;
 const FORCE_RECONCILE = parseForceReconcile();
 const ALLOWED_FINDINGS = parseAllowedFindings();
 const ALLOWED_REJECTS: string[] = (() => {
@@ -185,6 +189,7 @@ function classifyError(e: unknown): string {
   if (/worker/i.test(msg)) return "worker_fk";
   if (/employer/i.test(msg)) return "employer_fk";
   if (/start|end|date/i.test(msg)) return "date_contract";
+  if (/duplicate/i.test(msg)) return "duplicate_owned_rows";
   return "error";
 }
 
@@ -241,17 +246,18 @@ function rowMatches(row: CurrentRow, w: ResolvedElection): boolean {
   );
 }
 
-async function reconcileAppealExemptions(
+export async function reconcileAppealExemptions(
   report: Record<string, unknown>,
   rejects: RejectLog,
   summary: ReturnType<typeof emptySummary>,
   stagedCount: number,
+  dryRun = DRY_RUN,
 ): Promise<void> {
   const stagedBenefits = await loadStaged("sirius_trust_benefit");
   const policyRows = [...await loadStaged("sirius_json_definition"), ...await loadStaged("sirius_trust_policy")];
   const policyByNid = new Map<number, typeof policyRows>();
   for (const p of policyRows) policyByNid.set(p.nid, [...(policyByNid.get(p.nid) ?? []), p]);
-  const benefitRes = await resolveBenefitNidMap(LOADER, DRY_RUN);
+  const benefitRes = await resolveBenefitNidMap(LOADER, dryRun);
   const benefitByKind = resolveAppealBenefitKinds(stagedBenefits, benefitRes.map);
   const ownedNids = (await db.execute(sql`
     SELECT DISTINCT (data->'source'->>'electionNid')::int AS nid
@@ -261,12 +267,14 @@ async function reconcileAppealExemptions(
   const ownedNidSet = new Set(ownedNids);
   const stagedElectionNids = new Set<number>();
   const seenAppeals = new Set<number>();
-  const ownedForDry = DRY_RUN
+  const ownedForDry = dryRun
     ? await s1EligibilityExemptions.listByS1AppealElectionNids(ownedNids)
     : [];
   let created = 0;
   let updated = 0;
   let unchanged = 0;
+  let lifted = 0;
+  const liftedSamples: number[] = [];
   const expected = new Map<number, { worker: string; benefitId: string; plugin: string; start: string; end: string | null }>();
   for await (const appealRows of pagedStaged(BUNDLE)) {
     const pageWorkerNids = appealRows
@@ -282,21 +290,42 @@ async function reconcileAppealExemptions(
     stagedElectionNids.add(row.nid);
     const policyNid = targetNidOf(row.fields, "field_sirius_trust_policy");
     const policyMatches = policyNid == null ? [] : (policyByNid.get(policyNid) ?? []);
-    const policyTitles = [...new Set(policyMatches.map((p) => normalizeTypeName(p.title ?? "")))];
-    const catalog = policyMatches.length === 1 && policyTitles.length === 1 ? appealForPolicyTitle(policyMatches[0]?.title) : undefined;
-    if (!catalog) {
-      if (policyTitles.some((t) => t.includes("appeal")) || ownedNidSet.has(row.nid)) {
-        const reason = policyNid == null
-          ? "policy_ref_missing"
-          : policyMatches.length === 0
-            ? "policy_source_missing"
-            : policyMatches.length > 1
-              ? "policy_source_ambiguous"
-              : "policy_name_unmapped";
-        rejects.add("appeal_name_unmapped", { nid: row.nid, policyNid, reason }, row.nid);
+    const classification = classifyElectionAppealPolicy({
+      policyNid,
+      policyMatches,
+      owned: ownedNidSet.has(row.nid),
+    });
+    if (classification.kind === "ignore") continue;
+    if (classification.kind === "reject") {
+      rejects.add("appeal_name_unmapped", { nid: row.nid, policyNid, reason: classification.reason }, row.nid);
+      continue;
+    }
+    if (classification.kind === "lifted") {
+      // Positive evidence: the election and its single non-appeal policy are
+      // both staged, so lifting runs independently of deletionSweepComplete.
+      if (dryRun) {
+        const dryMatches = ownedForDry.filter(
+          (e) => e.source?.kind === "s1_appeal_election" && Number(e.source.electionNid) === row.nid,
+        );
+        if (dryMatches.length > 1) {
+          rejects.add("appeal_exemption_write_failed", { nid: row.nid, code: "duplicate_owned_rows" }, row.nid);
+        } else if (dryMatches.length === 1) {
+          lifted++;
+          if (liftedSamples.length < LIFTED_SAMPLE_CAP) liftedSamples.push(row.nid);
+        }
+      } else {
+        try {
+          if (await s1EligibilityExemptions.deleteForS1AppealElection(row.nid)) {
+            lifted++;
+            if (liftedSamples.length < LIFTED_SAMPLE_CAP) liftedSamples.push(row.nid);
+          }
+        } catch (e) {
+          rejects.add("appeal_exemption_write_failed", { nid: row.nid, code: classifyError(e) }, row.nid);
+        }
       }
       continue;
     }
+    const catalog = classification.catalog;
     seenAppeals.add(row.nid);
     const workerNid = targetNidOf(row.fields, "field_sirius_worker");
     const worker = workerNid == null ? undefined : pageWorkerMap.get(workerNid)?.s2Id;
@@ -339,7 +368,7 @@ async function reconcileAppealExemptions(
       continue;
     }
     expected.set(row.nid, { worker, benefitId, plugin: catalog.plugin, start, end });
-    if (DRY_RUN) {
+    if (dryRun) {
       const disposition = classifyAppealExemption(
         ownedForDry.map((exemption) => ({
           sourceKind: exemption.source?.kind ?? null,
@@ -380,7 +409,7 @@ async function reconcileAppealExemptions(
     }
     }
   }
-  if (!DRY_RUN && expected.size > 0) {
+  if (!dryRun && expected.size > 0) {
     const owned = await s1EligibilityExemptions.listByS1AppealElectionNids([...expected.keys()]);
     for (const nid of expected.keys()) {
       const matches = owned.filter((e) => e.source?.kind === "s1_appeal_election" && Number(e.source.electionNid) === nid);
@@ -435,7 +464,7 @@ async function reconcileAppealExemptions(
     && plannedPolicies.length > 0
     && plannedPolicies.every((entry) => entry.complete);
   const deletedNids = deletedAppealElectionNids(ownedNids, stagedElectionNids, completeness);
-  if (DRY_RUN) {
+  if (dryRun) {
     deleted = deletedNids.length;
   } else {
     for (const nid of deletedNids) {
@@ -445,13 +474,15 @@ async function reconcileAppealExemptions(
   summary.created += created;
   summary.updated += updated;
   summary.unchanged += unchanged;
-  summary.deleted += deleted;
+  summary.deleted += deleted + lifted;
   report.appealExemptions = {
     catalogSize: Object.keys(APPEAL_CATALOG).length,
     created,
     updated,
     unchanged,
     deleted,
+    lifted,
+    liftedSamples,
     stagedAppeals: seenAppeals.size,
     stagedElections: stagedElectionNids.size,
     deletionSweepComplete: completeness,
@@ -1002,11 +1033,13 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
-main().catch((err) => {
-  // HIPAA: never echo raw driver/storage errors (they can embed row values).
-  // S1_MIGRATION_DEBUG=1 restores full errors for local debugging.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((err) => {
+    // HIPAA: never echo raw driver/storage errors (they can embed row values).
+    // S1_MIGRATION_DEBUG=1 restores full errors for local debugging.
     if (getEnvironmentVariable("S1_MIGRATION_DEBUG") === "1") console.error(err);
-  else if (err instanceof Error) console.error(`FATAL ${err.constructor.name}: ${String(err.message).split("\n")[0]}`);
-  else console.error("FATAL: unknown_error");
-  process.exit(1);
-});
+    else if (err instanceof Error) console.error(`FATAL ${err.constructor.name}: ${String(err.message).split("\n")[0]}`);
+    else console.error("FATAL: unknown_error");
+    process.exit(1);
+  });
+}
