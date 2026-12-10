@@ -1,0 +1,21 @@
+
+
+
+Dear Okta Customer, 
+
+We've identified and patched a confirmed set of vulnerabilities discovered after using advanced [AI Frontier models](https://gsnlink.okta.com/ls/click?upn=u001.TKxr8PD-2BtzfxQWvcAAvYGzFTWxwm6xWnYBtiHPTTy2sWHs6rJ9KCThbECPlOm8gr87ayV-2F1sEYmhaXc63PReHdT-2B9Br61r6AsCzv7m8vV3fPzVNXcF-2FI2FNLScgD6ejw6G97_qdu20mgLoeTPX-2FYXoROu83uolSWIH2YCUz7dXXK4rmvMXFjOVj-2FK-2FoUuqJkrBa2xsMZe53hhOURgAWuLB-2Fdc7Um32rso0NMrrTUMZszPwg4lkkgUOpUhwsSceOsT0E91QIV3AWtWs6pBxJ7fLK-2BU2LWaOfsCLGDlzNsh7Yhwfc-2FAHXA3XQlQFkWLxCvldwIRyedoW-2FzngtkPleGwKDALh-2Fzxl67Y4l3LY0rz22O-2BfaYvq-2BOJxHa5Rd3UTFo5wZRS1ruezhYzkLiDvasQY-2Fde0ehIUmFFB5Ww6g1WyUsuljcPk5QN9YBdkTwvR6hMPCN0VbLxPnEcxLo-2FT3XluvgdIvYchZ1oCHMmh8mLyZ-2F4lsWr0tz-2BO9h7FmLzcsH-2Fjy7k9kWYGC3zi1WdJYy-2FRDCjHQDFi2r93f3Wp-2F79bf4HGUhwpQFAtvuhbRXzeVs1ifrWBhLRXRUi0b1Z5-2BIAywmkMIWZvDjwaXjyq8EZRFNfJqDUw1NHp7AS-2BX2RfBRtCvEmOY30xHCTQVyJN8NbflYAVA-3D-3D) to proactively scan our code as part of our continuous security hardening work, in addition to ongoing security patching. 
+
+Our monitoring telemetry shows no evidence of exploitation, with discovered vulnerabilities ranging from Medium to High severity (CVSS 4.7–8.7). 
+
+To help you quickly identify any actions you need to take, we've put together [Security Advisory Summary: November 2026](https://gsnlink.okta.com/ls/click?upn=u001.TKxr8PD-2BtzfxQWvcAAvYG7SmvYN-2BqyO-2FIsZUDxO-2FtZmgMWe0PCIdW1yR1iSsJMZgI7pegXVll9wlVFqGjTgDTmTWUUkSjWcnXSn1CgNkY-2BOvOnOaYYQycwG20sYU0R7frTdLBjlvu1F3Zlt46BAwdQ-3D-3DOtxY_qdu20mgLoeTPX-2FYXoROu83uolSWIH2YCUz7dXXK4rmvMXFjOVj-2FK-2FoUuqJkrBa2xsMZe53hhOURgAWuLB-2Fdc7Um32rso0NMrrTUMZszPwg4lkkgUOpUhwsSceOsT0E91QIV3AWtWs6pBxJ7fLK-2BU2LWaOfsCLGDlzNsh7Yhwfc-2FAHXA3XQlQFkWLxCvldwIRyedoW-2FzngtkPleGwKDALh-2Fzxl67Y4l3LY0rz22O-2BfaYvq-2BOJxHa5Rd3UTFo5wZRS1ruezhYzkLiDvasQY-2Fde0ehIUmFFB5Ww6g1WyUsuljcPk5QN9YBdkTwvR6hMPCN0VbLxPnEcxLo-2FT3XluvgdIvYchZ1oCHMmh8mLyZ-2F4lsWr0tz-2BO9h7FmLzcsH-2Fjy7kRi709xxAreawQvlnlKzmpGlXei-2FGuizRy2zuYJhazZkyBM3raxuzB6QLMEJl2pbSUK8Gwnb0RJFy6UioKNgzT2-2FKkcfr4JYgIWvCl0WIuOxFtbIIxeRUOAkUKnnadJV-2B7nmHnhw-2FCycX4C5yJ980LQ-3D-3D) with actionable guidance.
+
+What is in scope? 
+Security enhancements and patches have been released for the following products: 
+Okta SDK
+okta-client-python
+okta-sdk-abstractions-dotnet
+okta-sdk-swift
+okta-sdk-nodejs.
+
+What action do you need to take? 
+Administrators must perform appropriate version upgrades to maintain a secure environment. Review the security advisories and apply the necessary updates.

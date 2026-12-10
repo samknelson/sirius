@@ -1,0 +1,84 @@
+---------------------------------------------------
+|                  ListSchedules                  |
++-----------------------------+----------+--------+
+|  sirius-s1-daily-late-check |  ENABLED |  None  |
+|  sirius-s1-daily            |  ENABLED |  None  |
++-----------------------------+----------+--------+
+~ $ 
+~ $ for name in sirius-s1-daily sirius-s1-daily-late-check; do
+>   aws scheduler get-schedule --region us-west-2 \
+>     --group-name sirius-migration --name "$name" \
+>     --query '{Name:Name,State:State,Expression:ScheduleExpression,Timezone:ScheduleExpressionTimezone,Target:Target}'
+> done
+{
+    "Name": "sirius-s1-daily",
+    "State": "ENABLED",
+    "Expression": "cron(1 0 ? * MON-FRI *)",
+    "Timezone": "America/Los_Angeles",
+    "Target": {
+        "Arn": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww",
+        "DeadLetterConfig": {
+            "Arn": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+        },
+        "EcsParameters": {
+            "LaunchType": "FARGATE",
+            "NetworkConfiguration": {
+                "awsvpcConfiguration": {
+                    "AssignPublicIp": "ENABLED",
+                    "SecurityGroups": [
+                        "sg-0efb70f1b05b295b4"
+                    ],
+                    "Subnets": [
+                        "subnet-0e7af2a6b4647bd81",
+                        "subnet-03699c6ad5e18300d"
+                    ]
+                }
+            },
+            "TaskCount": 1,
+            "TaskDefinitionArn": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:35"
+        },
+        "Input": "{\"containerOverrides\":[{\"name\":\"migration\",\"command\":[\"npx\",\"tsx\",\"scripts/s1-migration/run-scheduled-daily.ts\"],\"environment\":[{\"name\":\"S1_SYNC_ALERT_TOPIC_ARN\",\"value\":\"arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts\"}]}]}",
+        "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 60,
+            "MaximumRetryAttempts": 0
+        },
+        "RoleArn": "arn:aws:iam::142403088251:role/sirius-s1-daily-scheduler"
+    }
+}
+
+
+{
+    "Name": "sirius-s1-daily-late-check",
+    "State": "ENABLED",
+    "Expression": "cron(0 9 ? * MON-FRI *)",
+    "Timezone": "America/Los_Angeles",
+    "Target": {
+        "Arn": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww",
+        "DeadLetterConfig": {
+            "Arn": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+        },
+        "EcsParameters": {
+            "LaunchType": "FARGATE",
+            "NetworkConfiguration": {
+                "awsvpcConfiguration": {
+                    "AssignPublicIp": "ENABLED",
+                    "SecurityGroups": [
+                        "sg-0efb70f1b05b295b4"
+                    ],
+                    "Subnets": [
+                        "subnet-0e7af2a6b4647bd81",
+                        "subnet-03699c6ad5e18300d"
+                    ]
+                }
+            },
+            "TaskCount": 1,
+            "TaskDefinitionArn": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:35"
+        },
+        "Input": "{\"containerOverrides\":[{\"name\":\"migration\",\"command\":[\"npx\",\"tsx\",\"scripts/s1-migration/check-scheduled-daily-late.ts\"],\"environment\":[{\"name\":\"S1_SYNC_ALERT_TOPIC_ARN\",\"value\":\"arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts\"}]}]}",
+        "RetryPolicy": {
+            "MaximumEventAgeInSeconds": 60,
+            "MaximumRetryAttempts": 0
+        },
+        "RoleArn": "arn:aws:iam::142403088251:role/sirius-s1-daily-scheduler"
+    }
+}

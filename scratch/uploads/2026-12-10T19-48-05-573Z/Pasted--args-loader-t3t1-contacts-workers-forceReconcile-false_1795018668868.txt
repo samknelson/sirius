@@ -1,0 +1,1494 @@
+{
+  "args": {
+    "loader": "t3t1-contacts-workers",
+    "forceReconcile": false
+  },
+  "report": {
+    "detail": {
+      "workers": {
+        "created": 37,
+        "matched": 17568,
+        "updated": 0,
+        "absorbedStubs": 0,
+        "workerIdsCreated": 60,
+        "workerIdsRemoved": 0,
+        "oldSiriusIdRowsRemoved": 0
+      },
+      "contacts": {
+        "created": 37,
+        "matched": 274,
+        "updated": 98,
+        "phonesCreated": 37,
+        "phonesRemoved": 2,
+        "addressesMatched": 244,
+        "addressesRemoved": 19,
+        "addressesUpserted": 52,
+        "adoptedStubContact": 0
+      },
+      "sharedEmails": {
+        "entries": [
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 1,
+            "winnerNid": null,
+            "memberNids": [
+              2513462,
+              2896202,
+              18941618
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2524112,
+              14357757
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2544572,
+              2962814
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2550797,
+              13670352
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 167593,
+            "winnerNid": 2581919,
+            "memberNids": [
+              2571703,
+              2581919
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2605006,
+              14939606
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2655588,
+              17642761
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2663758,
+              2999305
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2674524,
+              18565530
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 171771,
+            "winnerNid": 17754346,
+            "memberNids": [
+              2708361,
+              17754346
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              2919139,
+              3088499
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 2,
+            "winnerNid": null,
+            "memberNids": [
+              3012226,
+              12775476
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              3018774,
+              18661032
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 173778,
+            "winnerNid": 13681399,
+            "memberNids": [
+              3031404,
+              13681399
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 2,
+            "winnerNid": null,
+            "memberNids": [
+              3079620,
+              15269615
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              3084516,
+              3101938
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              5962733,
+              6313263
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              5976857,
+              13380959
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              6513008,
+              18463112
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 2,
+            "winnerNid": null,
+            "memberNids": [
+              6727198,
+              18941740
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              6737058,
+              17869433
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              6743444,
+              12774298
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              7317729,
+              16484995
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 170052,
+            "winnerNid": 8152243,
+            "memberNids": [
+              8152243,
+              15403523
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              8982287,
+              11461566
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              12423720,
+              17405679
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 163897,
+            "winnerNid": 12662184,
+            "memberNids": [
+              12662184,
+              13255109
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 163942,
+            "winnerNid": 12992918,
+            "memberNids": [
+              12992918,
+              13255083
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              13107051,
+              18919875
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 62680,
+            "winnerNid": 14357929,
+            "memberNids": [
+              13254742,
+              14357929
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164316,
+            "winnerNid": 14622397,
+            "memberNids": [
+              13254981,
+              14622397
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 166586,
+            "winnerNid": 16626744,
+            "memberNids": [
+              13254984,
+              16626744
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164304,
+            "winnerNid": 14579582,
+            "memberNids": [
+              13254987,
+              14579582
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164450,
+            "winnerNid": 13254991,
+            "memberNids": [
+              13254991,
+              13670378
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164362,
+            "winnerNid": 14753552,
+            "memberNids": [
+              13254992,
+              14753552
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164498,
+            "winnerNid": 15033336,
+            "memberNids": [
+              13254997,
+              15033336
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164437,
+            "winnerNid": 14794018,
+            "memberNids": [
+              13255005,
+              14794018
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164488,
+            "winnerNid": 14868526,
+            "memberNids": [
+              13255008,
+              14868526
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164319,
+            "winnerNid": 14622466,
+            "memberNids": [
+              13255009,
+              14622466
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164268,
+            "winnerNid": 14492573,
+            "memberNids": [
+              13255014,
+              14492573
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164281,
+            "winnerNid": 14494582,
+            "memberNids": [
+              13255016,
+              14494582
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164240,
+            "winnerNid": 13255018,
+            "memberNids": [
+              13255018,
+              18168843
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164373,
+            "winnerNid": 14766573,
+            "memberNids": [
+              13255021,
+              14766573
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164401,
+            "winnerNid": 14772996,
+            "memberNids": [
+              13255022,
+              14772996
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164402,
+            "winnerNid": 14773043,
+            "memberNids": [
+              13255028,
+              14773043
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164410,
+            "winnerNid": 14778362,
+            "memberNids": [
+              13255035,
+              14778362
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164444,
+            "winnerNid": 14794027,
+            "memberNids": [
+              13255072,
+              14794027
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164313,
+            "winnerNid": 14621637,
+            "memberNids": [
+              13255075,
+              14621637
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164273,
+            "winnerNid": 14492599,
+            "memberNids": [
+              13255076,
+              14492599
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164497,
+            "winnerNid": 15033304,
+            "memberNids": [
+              13255077,
+              15033304
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164279,
+            "winnerNid": 14492613,
+            "memberNids": [
+              13255078,
+              14492613
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 62752,
+            "winnerNid": 14363218,
+            "memberNids": [
+              13255084,
+              14363218
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164727,
+            "winnerNid": 13255086,
+            "memberNids": [
+              13255086,
+              13670358,
+              15827110
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164451,
+            "winnerNid": 14795120,
+            "memberNids": [
+              13255089,
+              14795120
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164325,
+            "winnerNid": 14622937,
+            "memberNids": [
+              13255091,
+              14622937
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164432,
+            "winnerNid": 14794013,
+            "memberNids": [
+              13255094,
+              14794013
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164369,
+            "winnerNid": 14765269,
+            "memberNids": [
+              13255095,
+              14765269
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164290,
+            "winnerNid": 14494631,
+            "memberNids": [
+              13255097,
+              14494631
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164282,
+            "winnerNid": 14494583,
+            "memberNids": [
+              13255099,
+              14494583
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164256,
+            "winnerNid": 14488636,
+            "memberNids": [
+              13255106,
+              14488636
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164383,
+            "winnerNid": 14770692,
+            "memberNids": [
+              13255107,
+              14770692
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164291,
+            "winnerNid": 14494935,
+            "memberNids": [
+              13255108,
+              14494935
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164811,
+            "winnerNid": 15547120,
+            "memberNids": [
+              13255112,
+              15547120
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164259,
+            "winnerNid": 14491264,
+            "memberNids": [
+              13255115,
+              14491264
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164411,
+            "winnerNid": 14778427,
+            "memberNids": [
+              13255116,
+              14778427
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164425,
+            "winnerNid": 14785765,
+            "memberNids": [
+              13255117,
+              14785765
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164278,
+            "winnerNid": 14492612,
+            "memberNids": [
+              13255118,
+              14492612
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 170291,
+            "winnerNid": 13255120,
+            "memberNids": [
+              13255120,
+              17369878
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164230,
+            "winnerNid": 14377705,
+            "memberNids": [
+              13255123,
+              14377705
+            ]
+          },
+          {
+            "rule": "deferredNoOwner",
+            "nulled": 0,
+            "winnerNid": null,
+            "memberNids": [
+              13382280,
+              16663759
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164346,
+            "winnerNid": 14631081,
+            "memberNids": [
+              13670356,
+              14631081
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164241,
+            "winnerNid": 14422616,
+            "memberNids": [
+              13670360,
+              14422616
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164310,
+            "winnerNid": 14598454,
+            "memberNids": [
+              13670364,
+              14598454
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164413,
+            "winnerNid": 14778813,
+            "memberNids": [
+              13670368,
+              14778813
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164342,
+            "winnerNid": 14628775,
+            "memberNids": [
+              13670372,
+              14628775
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164397,
+            "winnerNid": 14771414,
+            "memberNids": [
+              13670392,
+              14771414
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164345,
+            "winnerNid": 14631080,
+            "memberNids": [
+              13670396,
+              14631080
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 173321,
+            "winnerNid": 18249933,
+            "memberNids": [
+              13670398,
+              18249933
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164503,
+            "winnerNid": 15234781,
+            "memberNids": [
+              13761891,
+              15234781
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 165541,
+            "winnerNid": 16267045,
+            "memberNids": [
+              13762028,
+              16267045
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164257,
+            "winnerNid": 14490490,
+            "memberNids": [
+              13910808,
+              14490490
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164338,
+            "winnerNid": 14626721,
+            "memberNids": [
+              13910813,
+              14626721
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164311,
+            "winnerNid": 14599719,
+            "memberNids": [
+              13910815,
+              14599719
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164271,
+            "winnerNid": 14492588,
+            "memberNids": [
+              13910826,
+              14492588
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164260,
+            "winnerNid": 14491265,
+            "memberNids": [
+              13910832,
+              14491265
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164404,
+            "winnerNid": 14774756,
+            "memberNids": [
+              13910834,
+              14774756
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164248,
+            "winnerNid": 14429331,
+            "memberNids": [
+              13910838,
+              14429331
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164812,
+            "winnerNid": 15547121,
+            "memberNids": [
+              13910840,
+              15547121
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164321,
+            "winnerNid": 14622468,
+            "memberNids": [
+              13910856,
+              14622468
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164320,
+            "winnerNid": 14622467,
+            "memberNids": [
+              13910858,
+              14622467
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164405,
+            "winnerNid": 14775331,
+            "memberNids": [
+              13910862,
+              14775331
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164364,
+            "winnerNid": 14761422,
+            "memberNids": [
+              13910864,
+              14761422
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164434,
+            "winnerNid": 14794015,
+            "memberNids": [
+              13910874,
+              14794015
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164438,
+            "winnerNid": 14794019,
+            "memberNids": [
+              13910882,
+              14794019
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164440,
+            "winnerNid": 14794021,
+            "memberNids": [
+              13910884,
+              14794021
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164441,
+            "winnerNid": 14794022,
+            "memberNids": [
+              13910886,
+              14794022
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164422,
+            "winnerNid": 14785760,
+            "memberNids": [
+              13910888,
+              14785760
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164507,
+            "winnerNid": 15234964,
+            "memberNids": [
+              13910890,
+              15234964
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164508,
+            "winnerNid": 15234965,
+            "memberNids": [
+              13910892,
+              15234965
+            ]
+          },
+          {
+            "rule": "byUserAccount",
+            "nulled": 0,
+            "ownerUid": 164400,
+            "winnerNid": 13910894,
+            "memberNids": [
+              13910894,
+              13910950
+            ]
+          },
+          "[181 more]"
+        ],
+        "addresses": 281,
+        "clearPlanned": 3,
+        "byUserAccount": 249,
+        "clearedOnRerun": 3,
+        "contactsNulled": 7,
+        "deferredNoOwner": 32,
+        "deferredMultipleOwners": 0
+      },
+      "sweep_worker": {
+        "candidates": 11,
+        "alreadyHandled": 0
+      },
+      "fastPathSkips": 236314,
+      "rejectSamples": {
+        "duplicate_email": [
+          {
+            "nid": 2655709
+          },
+          {
+            "nid": 2959348
+          },
+          {
+            "nid": 13321522
+          },
+          {
+            "nid": 16978624
+          },
+          {
+            "nid": 17107712
+          },
+          {
+            "nid": 17293157
+          },
+          {
+            "nid": 17754719
+          },
+          {
+            "nid": 17754958
+          },
+          {
+            "nid": 17866882
+          },
+          {
+            "nid": 17867829
+          },
+          {
+            "nid": 18022235
+          }
+        ],
+        "address_incomplete": [
+          {
+            "nid": 3181459
+          },
+          {
+            "nid": 3183660
+          },
+          {
+            "nid": 3183664
+          },
+          {
+            "nid": 15963610
+          }
+        ],
+        "worker_id_value_collision": [
+          {
+            "label": "AAT",
+            "workerNid": 2503293
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2505101
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2505355
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2508806
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2509602
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2509905
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2510108
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2511615
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2511810
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2513165
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2518214
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2518538
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2518598
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2520605
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2521368
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2521725
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2522690
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2523064
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2524022
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2524453
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2524544
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2524771
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2524911
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2524982
+          },
+          {
+            "label": "AAT",
+            "workerNid": 2525283
+          }
+        ]
+      },
+      "stagedWorkers": 120343,
+      "sweep_contact": {
+        "candidates": 10,
+        "alreadyHandled": 0
+      },
+      "stagedContacts": 133887,
+      "siriusIdOwnership": {
+        "actions": {
+          "correct": 120306,
+          "new_claim_reserved": 37
+        },
+        "hardBlockers": 0,
+        "reservations": 120343,
+        "pendingRekeys": 0,
+        "sourceMissing": 0,
+        "snapshotPresent": true,
+        "sourceNonNumeric": 0,
+        "sourceDuplicateClaims": 0
+      },
+      "ssnOwnershipRepairs": {
+        "applied": 0,
+        "eligible": 0,
+        "dryRunPlanned": 0
+      }
+    },
+    "dryRun": false,
+    "loader": "t3t1-contacts-workers",
+    "verify": {
+      "status": "fail",
+      "failures": 1
+    },
+    "runtime": {
+      "timeZone": {
+        "tz": "2025c",
+        "icu": "78.2",
+        "node": "v20.20.2",
+        "source": "environment",
+        "expected": "America/Los_Angeles",
+        "configured": "America/Los_Angeles",
+        "runtimeOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "storedOverride": "America/Los_Angeles",
+        "expectedOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "runtimeTimeZone": "America/Los_Angeles",
+        "dbSessionTimeZone": "America/Los_Angeles"
+      }
+    },
+    "summary": {
+      "created": 74,
+      "deleted": 0,
+      "updated": 103,
+      "rejected": 17519,
+      "unchanged": 254053,
+      "reportOnly": 21,
+      "deactivated": 0
+    },
+    "findings": [
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 2988618,
+        "s2Id": "5bfde6e0-40bf-41b2-ab13-456f539a9e52",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 2998950,
+        "s2Id": "d0cee5de-c6f1-4586-a3f6-b5a87aefd0f4",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 3103285,
+        "s2Id": "37a20562-2993-4071-9ac2-3bb95cf1654a",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 3206408,
+        "s2Id": "32891a9f-a8ea-40b1-8926-b0a002eae5e6",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 6319733,
+        "s2Id": "8fa62f29-f172-49b5-848b-c43b672275ea",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 6329442,
+        "s2Id": "bf5b79e5-4db6-4718-8bbd-8154d77fc000",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 6334983,
+        "s2Id": "4b34c71f-39d7-426e-b976-3c4e1fdc3a28",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 7735683,
+        "s2Id": "8b1c6279-3484-46fb-b173-3df70ec66540",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 12316405,
+        "s2Id": "f01c8e35-0cc2-4091-af5c-222154115fcf",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 18175377,
+        "s2Id": "bbb568ab-a0fc-48eb-92e5-9fd273d8408a",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"
+        },
+        "entity": "contact"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 2988619,
+        "s2Id": "58229cd5-2173-46cc-89f6-cf4e04a55d28",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 2998951,
+        "s2Id": "b3ed246c-194f-49d4-b80a-5e4175228e2c",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 3103286,
+        "s2Id": "acec2e6b-bc03-4eba-80a8-6c4a66315bd3",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 3124407,
+        "s2Id": "c2d87472-8ef2-4c71-a0e3-082eb2ad904b",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 3206409,
+        "s2Id": "f43951fe-5460-4565-b52a-c0c8f7f3fa1c",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 6319734,
+        "s2Id": "6266728f-1955-4444-a737-b6dd418a6b64",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 6329443,
+        "s2Id": "0759fd83-efa7-48eb-8ab2-a406a1c4804d",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 6334984,
+        "s2Id": "b951545a-2f95-4613-a358-9eeaaffec2d1",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 7735684,
+        "s2Id": "5537e988-a0f1-4952-86cd-1593d41e6c20",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 12316406,
+        "s2Id": "40f1ffd5-03ab-45bd-b383-b88b3d6df7df",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      },
+      {
+        "kind": "deleted_in_s1",
+        "s1Id": 18175378,
+        "s2Id": "088fa313-62c6-4a47-9f0c-7653ec984a8f",
+        "detail": {
+          "action": "report-only",
+          "loader": "t3t1-contacts-workers",
+          "reason": "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"
+        },
+        "entity": "worker"
+      }
+    ],
+    "rejectGate": {
+      "counts": {
+        "duplicate_email": 11,
+        "address_incomplete": 4,
+        "worker_id_value_collision": 17504
+      },
+      "status": "pass",
+      "allowed": [
+        "worker_id_value_collision",
+        "duplicate_email",
+        "address_incomplete",
+        "phone_invalid",
+        "contact_no_name",
+        "ssn_collision_q36",
+        "worker_contact_unresolved",
+        "worker_gender_unresolved",
+        "sirius_id_assigned"
+      ],
+      "disallowed": []
+    },
+    "logicVersion": 3,
+    "forceReconcile": false,
+    "blockingFindings": []
+  }
+}

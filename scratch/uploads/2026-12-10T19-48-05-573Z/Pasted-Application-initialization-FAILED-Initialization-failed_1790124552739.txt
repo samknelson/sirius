@@ -1,0 +1,73 @@
+Application initialization FAILED
+Initialization failed and this process will NOT recover. Waiting will not help; the deployment needs a fix and a redeploy.
+
+state	init-failed
+blocked on	migrations
+drift check	not-run
+boot id	c3d786ea-e29a-4966-93e2-53bb992e5391
+started at	2026-09-23T00:42:24.113Z
+answered at	/ledger/accounts
+Error
+Core migration 1198 (index_wmb_worker_queue) FAILED and stopped the boot. error: canceling statement due to lock timeout It was the last pending migration. The database is half-migrated; the app refuses to serve traffic against it. Fix the cause of the error above (it is the real fault — the schema drift a later gate would report is only its symptom) and redeploy.
+
+CoreMigrationFailedError: Core migration 1198 (index_wmb_worker_queue) FAILED and stopped the boot.
+
+  error: canceling statement due to lock timeout
+
+It was the last pending migration.
+The database is half-migrated; the app refuses to serve traffic against it.
+Fix the cause of the error above (it is the real fault — the schema drift a
+later gate would report is only its symptom) and redeploy.
+    at file:///app/dist/app-init.js:51937:15
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async withBootDeadline (file:///app/dist/app-init.js:50975:12)
+    at async runSchemaBringUp (file:///app/dist/app-init.js:51924:26)
+    at async bootstrapApp (file:///app/dist/app-init.js:59607:3)
+    at async startApp (file:///app/dist/app-init.js:59797:3)
+    at async Server.<anonymous> (file:///app/dist/production-entry.js:206:5)
+Schema bring-up report
+==============================================================================
+SCHEMA BRING-UP REPORT
+==============================================================================
+
+-- Database ------------------------------------------------------------------
+  host:       ep-calm-resonance-afztvdhc.c-2.us-west-2.aws.neon.tech:5432
+  database:   neondb
+  user:       neondb_owner
+  driver:     neon (serverless/WebSocket)
+  tls:        TLS terminated by the Neon WebSocket proxy
+  url source: DATABASE_URL supplied directly
+  state:      INITIALIZED (this app's `variables` table is present)
+  tables:     170 in the public schema
+
+-- Core migrations (migrations_version) --------------------------------------
+  stored version:            1197
+  highest registered:        1198
+  highest baseline script:   1042
+  pending (1):
+    - 1198  index_wmb_worker_queue
+  applied this boot:         0
+
+-- Component migrations ------------------------------------------------------
+  (component cache was not loaded)
+
+-- Concurrent boot (schema bring-up lock) ------------------------------------
+  outcome: SOLE — the lock was free; this task did the bring-up alone
+  waited:  10 ms for the lock
+
+-- Schema drift gate ---------------------------------------------------------
+  status: not-run
+
+-- BRING-UP FAILED -----------------------------------------------------------
+  phase: core-migrations
+  Core migration 1198 (index_wmb_worker_queue) FAILED and stopped the boot.
+  
+    error: canceling statement due to lock timeout
+  
+  It was the last pending migration.
+  The database is half-migrated; the app refuses to serve traffic against it.
+  Fix the cause of the error above (it is the real fault — the schema drift a
+  later gate would report is only its symptom) and redeploy.
+
+==============================================================================
+Status addresses: /health, /boot-status, /api/health, /api/boot-status — the /api/… spellings answer from the API service.

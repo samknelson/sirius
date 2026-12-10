@@ -1,0 +1,54 @@
+sirius $ for TASK_ARN in $STOPPED_TASKS; do
+>   aws ecs describe-tasks \
+>     --region "$AWS_REGION" \
+>     --cluster "$CLUSTER" \
+>     --tasks "$TASK_ARN" \
+>     --query 'tasks[0].{
+>       task:taskArn,
+>       stoppedAt:stoppedAt,
+>       stoppedReason:stoppedReason,
+>       exitCode:containers[?name==`migration`].exitCode | [0],
+>       imageDigest:containers[?name==`migration`].imageDigest | [0]
+>     }' \
+>     --output json
+> done
+{
+    "task": "arn:aws:ecs:us-west-2:142403088251:task/fc-web-server-4bcead-s7vk0xww/4b1bf562ee3249b0b7d6096033f50f1e",
+    "stoppedAt": "2026-09-11T19:28:19.925000+00:00",
+    "stoppedReason": "Essential container in task exited",
+    "exitCode": 0,
+    "imageDigest": "sha256:6290be3d95ea453d3072e38d648409c838f07a1a3d70b521782f9881a32f90a8"
+}
+{
+    "task": "arn:aws:ecs:us-west-2:142403088251:task/fc-web-server-4bcead-s7vk0xww/7b2a489cf55a4da0a92c636f54e299db",
+    "stoppedAt": "2026-09-11T19:33:12.908000+00:00",
+    "stoppedReason": "Essential container in task exited",
+    "exitCode": 0,
+    "imageDigest": "sha256:6290be3d95ea453d3072e38d648409c838f07a1a3d70b521782f9881a32f90a8"
+}
+
+
+{
+    "task": "arn:aws:ecs:us-west-2:142403088251:task/fc-web-server-4bcead-s7vk0xww/7e626b9ad13d40aba5ea86d3a059cb02",
+    "stoppedAt": "2026-09-11T20:17:49.245000+00:00",
+    "stoppedReason": "Essential container in task exited",
+    "exitCode": 0,
+    "imageDigest": "sha256:f8fb5edd3dda756dcdb3b1f31c29dd8f8d8d2d07c71edd9fd0f29ed367234f9e"
+}
+
+{
+    "task": "arn:aws:ecs:us-west-2:142403088251:task/fc-web-server-4bcead-s7vk0xww/94ba5ff67cad4d6896f74c32818d9668",
+    "stoppedAt": "2026-09-11T19:53:22.187000+00:00",
+    "stoppedReason": "Essential container in task exited",
+    "exitCode": 1,
+    "imageDigest": "sha256:6290be3d95ea453d3072e38d648409c838f07a1a3d70b521782f9881a32f90a8"
+}
+
+{
+    "task": "arn:aws:ecs:us-west-2:142403088251:task/fc-web-server-4bcead-s7vk0xww/cae194a24fac437b9ee58b43fc29b7ea",
+    "stoppedAt": "2026-09-11T19:39:34.092000+00:00",
+    "stoppedReason": "Essential container in task exited",
+    "exitCode": 0,
+    "imageDigest": "sha256:6290be3d95ea453d3072e38d648409c838f07a1a3d70b521782f9881a32f90a8"
+}
+sirius $ 

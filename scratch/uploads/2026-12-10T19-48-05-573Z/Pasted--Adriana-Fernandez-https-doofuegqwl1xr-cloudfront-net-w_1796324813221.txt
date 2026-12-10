@@ -1,0 +1,19 @@
+[Adriana Fernandez](https://doofuegqwl1xr.cloudfront.net/workers/ec942ea6-3941-4982-8517-349b4658af79) · [Delta](https://doofuegqwl1xr.cloudfront.net/trust-benefits/3396e51c-b83a-42e3-a7c9-b179d70a70c7) · 2024-11
+
+Earlier conflict in the current coverage run
+An earlier month of the person's current coverage run has conflicting records. A record of the member's own class exists in that month, so the coverage start date is unchanged and the member stays in the file.
+
+Person ID [ec942ea6-3941-4982-8517-349b4658af79](https://doofuegqwl1xr.cloudfront.net/workers/ec942ea6-3941-4982-8517-349b4658af79) · Benefit ID [3396e51c-b83a-42e3-a7c9-b179d70a70c7](https://doofuegqwl1xr.cloudfront.net/trust-benefits/3396e51c-b83a-42e3-a7c9-b179d70a70c7)
+
+Coverage record ID	Employer	Source	COBRA
+[81642731-c420-483a-b555-3e82c2c585a4](https://doofuegqwl1xr.cloudfront.net/workers/ec942ea6-3941-4982-8517-349b4658af79/benefits/history?coverageRecord=81642731-c420-483a-b555-3e82c2c585a4)	[SHERATON PARK HOTEL](https://doofuegqwl1xr.cloudfront.net/employers/c2723649-86ec-4e0a-bd6d-932fbe29b64d)
+[Sirius ID 2470189](https://doofuegqwl1xr.cloudfront.net/employers/c2723649-86ec-4e0a-bd6d-932fbe29b64d)
+Dependent of [Raciel Garcia](https://doofuegqwl1xr.cloudfront.net/workers/0054800a-12a7-430b-9726-e80112040fb7)
+Subscriber worker ID [0054800a-12a7-430b-9726-e80112040fb7](https://doofuegqwl1xr.cloudfront.net/workers/0054800a-12a7-430b-9726-e80112040fb7)
+Relationship [b1e60a90-f352-41f9-ba1e-cc1181826c19](https://doofuegqwl1xr.cloudfront.net/workers/0054800a-12a7-430b-9726-e80112040fb7/relations)
+Non-COBRA
+[fca922ec-5775-4aa5-9e10-7a72f3b13f53](https://doofuegqwl1xr.cloudfront.net/workers/ec942ea6-3941-4982-8517-349b4658af79/benefits/history?coverageRecord=fca922ec-5775-4aa5-9e10-7a72f3b13f53)	[ANAHEIM HILTON](https://doofuegqwl1xr.cloudfront.net/employers/b42bafd7-1657-47d3-b5d5-4e5d018087f1)
+[Sirius ID 2470172](https://doofuegqwl1xr.cloudfront.net/employers/b42bafd7-1657-47d3-b5d5-4e5d018087f1)
+Subscriber (own coverage)
+[Adriana Fernandez](https://doofuegqwl1xr.cloudfront.net/workers/ec942ea6-3941-4982-8517-349b4658af79) · Worker ID [ec942ea6-3941-4982-8517-349b4658af79](https://doofuegqwl1xr.cloudfront.net/workers/ec942ea6-3941-4982-8517-349b4658af79)
+Non-COBRA

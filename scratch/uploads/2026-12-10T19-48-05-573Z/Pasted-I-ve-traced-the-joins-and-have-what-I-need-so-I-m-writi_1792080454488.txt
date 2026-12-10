@@ -1,0 +1,43 @@
+I've traced the joins and have what I need, so I'm writing up the summary now.
+
+Both paths use the contact node as the link, but the AR fetch joins in the opposite direction from the worker list and the payments lookup. The code is in `sites/all/modules/_custom/sirius_ledger/`. I only read the code. I didn't run any queries or touch any records.
+
+## Worker → `field_sirius_contact` → `ledger_participant`
+
+**`ledger_participant` holds the contact nid, not the worker nid.** Three places show it:
+- The worker list reads the worker's `field_sirius_contact` and joins `sirius_ledger_balance` and `sirius_ledger_ar` on that contact nid.
+- `ea->participant_node()` loads the worker's contact node when the entity is a `sirius_worker`.
+- `sirius_ledger_payment_allocate_simple` writes the payer nid into `ledger_participant`, and a worker payer is a contact.
+
+**AR fetch, reverse direction** ([sirius_ledger.ar.inc:3-20](sites/all/modules/_custom/sirius_ledger/sirius_ledger.ar.inc:3)): `sirius_ledger_ar_fetch()` goes from the ledger row to the worker.
+- `sirius_ledger_ar.ledger_participant` is joined to `node participant_node`.
+- `participant_node.nid` is then matched to `field_data_field_sirius_contact.field_sirius_contact_target_id`, restricted to `bundle = 'sirius_worker'`.
+- The result is exposed as `worker_nid` (the `entity_id` of that field row).
+- Both joins are `left join`s, so a ledger row with no worker still returns, with `worker_nid` null.
+- The balance-only mode skips these joins.
+- If more than one worker points at the same contact, the join would duplicate the ledger row.
+
+**Worker list, forward direction** ([sirius_ledger.page_list_workers.inc:170-171](sites/all/modules/_custom/sirius_ledger/sirius_ledger.page_list_workers.inc:170)): `sirius_ledger_page_list_workers` starts from `node` where `type = 'sirius_worker'`.
+- It joins `field_data_field_sirius_contact` on `entity_id = node.nid`, then `node contact_node` on the target id.
+- The `last_payment` subselect uses `ledger_participant = contact_node.nid` ([line 150](sites/all/modules/_custom/sirius_ledger/sirius_ledger.page_list_workers.inc:150)).
+- It joins `sirius_ledger_balance` on `balance_participant = contact_node.nid`.
+
+**Per-worker view** ([sirius_ledger.ea.inc:114-121](sites/all/modules/_custom/sirius_ledger/sirius_ledger.ea.inc:114)): `participant_node()` returns the worker's `field_sirius_contact['und'][0]['target_id']` node. That contact node is used as the ledger participant. For other entity types, such as an employer, it returns the entity itself.
+
+## Payments whose payer is a contact
+
+**`sirius_payment` stores the payer in `field_sirius_payer`.**
+- `sirius_ledger_payer_type()` ([sirius_ledger.payments.inc:49](sites/all/modules/_custom/sirius_ledger/sirius_ledger.payments.inc:49)) maps `sirius_contact` to `'worker'` and `grievance_shop` to `'employer'`.
+- When a payment is allocated, `sirius_ledger_payment_allocate_simple` ([lines 74-98](sites/all/modules/_custom/sirius_ledger/sirius_ledger.payments.inc:74)) writes `ledger_participant = payer_node->nid`. For a contact payer, that is the contact nid.
+
+**Payments search** ([sirius_ledger.payments.inc:296](sites/all/modules/_custom/sirius_ledger/sirius_ledger.payments.inc:296)): `sirius_ledger_payments_search` has no worker or contact join.
+- It filters directly on `field_sirius_payer_target_id = :payer_nid`.
+- The worker view passes `participant_node($ea_node)->nid`, which is the contact nid. See [sirius_ledger.page_ea.inc:38-42](sites/all/modules/_custom/sirius_ledger/sirius_ledger.page_ea.inc:38) and [sirius_ledger.page_ea_payments.inc:16](sites/all/modules/_custom/sirius_ledger/sirius_ledger.page_ea_payments.inc:16).
+- A payment is therefore matched only if its payer is the worker's contact. A payment recorded against the worker node itself would not show.
+
+## Things to check
+- **Bugs in `sirius_ledger_payments_search`:**
+  - The `before_ts` and `after_ts` filters compare the join table name `field_data_field_sirius_datetime_created` rather than its `_value` column.
+  - `after_ts` uses `<=`.
+  - `after_ts` also writes to `:before`, not `:after_ts`.
+- **Duplicate-row risk:** the AR fetch join isn't constrained to one contact per worker, so a contact shared by two workers would duplicate ledger rows.

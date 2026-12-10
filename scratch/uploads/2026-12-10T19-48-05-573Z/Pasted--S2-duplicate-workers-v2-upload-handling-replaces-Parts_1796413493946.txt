@@ -1,0 +1,201 @@
+# S2 duplicate workers, v2: upload handling (replaces Parts D, E, F)
+
+For: Replit (S2, samknelson/sirius, branch bao-replit-main)
+Written: Dec 4 2026, after John's review. Mitchell and John review a working version on **Tuesday Dec 8** and then pick the workflow.
+
+**Already built, keep as is:** Part A (match library, 457929603), Part B (merge engine and wizard, 3ec7a09f2), Part C (S1 merge replay, 9537658c0). Part G (nightly report) and H (calibration) are unchanged.
+
+**Replaced by this file:** Parts D (Verify Workers step), E (review queue), F (employer SSN change) of `replit-duplicate-workers.md`. Don't build the old versions. In particular, **don't build "held rows"**: John's point is that the employer must know what it owes when it finishes the upload.
+
+The goal for Tuesday is not a final workflow. It is a working Verify Workers step where, for every flagged row, the screen shows what will happen to the worker record, the hours, the benefits, and the employer's balance, and where the handling can be switched between two modes so Mitchell and John can compare.
+
+---
+
+## 1. What changed from v1, and why
+
+| v1 | v2 | Why (John) |
+|---|---|---|
+| Flagged rows from unknown workers were held and billed later | No row is ever held. Every row either posts or stops the upload. | The employer can't tie out its financials if some hours are missing. |
+| A changed SSN needed an SSN document | A near-match SSN is first treated as a possible keying error. It's recorded as an alternate ID and the hours post. A document is only needed to replace the worker's actual SSN. | A transposition is probably a typo on this file or an earlier one, and the employer won't have a document. |
+| No place for a suspect SSN | New alternate ID types hold reported SSNs that aren't confirmed, invalid tax IDs, and SSNs found to be wrong | Hours and benefits keep flowing while the fund works out which SSN is right. |
+| Name differences scored as possible duplicates | A name difference on a matching SSN is the same worker with another name. It's saved as an alias. Aliases also feed matching. | A worker can have more than one name. That isn't a duplicate. |
+| Strong match always blocked | Handled by the mode setting (section 3) | Undecided. Reviewed Tuesday. |
+
+---
+
+## 2. The money fact this rests on
+
+The BAO hourly charge (`server/plugins/ledger/charge/plugins/sitespecific-bao-hourly.ts`) is hours × the employer's effective rate for the account on the work date, gated by employment status. **It doesn't depend on which worker the hours belong to.** So the employer's balance for an upload is the same whether a flagged row goes to worker A, worker B, or a new worker. Fixing the attribution later moves hours between workers, and the merge engine's ledger guard already proves that leaves balances alone.
+
+Replit: confirm this for every charge plugin that runs on upload hours (ECHP, care incentive, ER-report-to-EE allocation). For any plugin where the worker does change the amount, list it on the row's impact panel (section 5) and in the Tuesday notes.
+
+---
+
+## 3. One setting, two modes
+
+New setting `workerMatch.uploadMode` (BAO site settings, admin only), values `post_and_flag` and `stop_and_resolve`. Default `post_and_flag` on dev and staging, so both can be tried on Tuesday. Production stays on today's behavior until Mitchell picks one.
+
+### Mode `post_and_flag`
+
+- Every row gets a **provisional decision** by the rules in section 4. The upload submits, posts every hour, and bills the full amount. The employer's total on the confirmation page is final.
+- Each provisional decision opens an item in the **Worker Identity Review** list for staff (section 6). Staff confirm or change it later. A change moves the hours and benefits between workers through the merge or reassign engine. The employer balance doesn't change (section 2).
+- The employer sees a plain note on each flagged row ("We matched this row to an existing worker. The fund may follow up.") and never sees another employer's worker.
+
+### Mode `stop_and_resolve`
+
+- The upload can't be submitted while any row is flagged at a level the setting `workerMatch.stopLevels` lists (default: Strong only).
+- The employer gets a clear path for each stopped row, in this order:
+  1. **Fix the row in your file and re-upload** (shown first, with the reason, e.g. "SSN differs by one digit from a worker you reported last month").
+  2. **Pick the worker:** only when the match is a worker this employer already reports.
+  3. **Upload an SSN document:** only for a genuinely changed SSN (scenario B).
+  4. **Contact the fund:** the fund's phone and email from settings, plus a reference number for the upload row. Staff see the row in the review list and can resolve it for the employer, which unblocks the upload.
+- Nothing posts until the whole upload is clean, so nothing is ever half-billed.
+
+Both modes use the same scenario rules and the same impact panel. Only "what happens when the employer presses Submit" differs.
+
+---
+
+## 4. The scenarios
+
+Use exactly these four names in the UI, the review list, and the Tuesday walkthrough.
+
+### Scenario A: apparent SSN keying error
+
+**When:** the match library gives `one_digit` or `transposed` SSN, a name level of exact, swapped, or subset, and DOB exact or missing. Either this file or an earlier one probably has a typo.
+
+**Provisional decision (post_and_flag):** attach the row to the existing worker.
+
+| | What happens |
+|---|---|
+| Worker record | Unchanged. The worker's actual SSN stays as it is. The SSN on this row is saved as an alternate ID of type **Reported SSN (unconfirmed)**, with the employer and upload. |
+| Hours | Post to the existing worker |
+| Benefits | Count toward the existing worker's eligibility as usual |
+| Employer balance | Billed in full now. Same amount as if the SSN had matched. |
+| Follow-up | A review item: "Which SSN is right?" (section 6) |
+
+**Later fix:** a staff action **Confirm correct SSN** picks one of the two:
+- The actual SSN is right: the reported one becomes type **Incorrectly reported SSN**. If the same wrong SSN comes in on a later file, it matches this worker automatically, with no new flag.
+- The reported SSN is right: it becomes the actual SSN. The old actual SSN becomes **Incorrectly reported SSN**. History is kept in `worker_ssn_history`. This resolves John's open question about an old SSN that was reported wrong: it stays findable but is never the worker's SSN.
+
+No document is required for either choice. Staff are confirming a typo, not changing someone's identity.
+
+### Scenario B: genuinely changed SSN
+
+**When:** the employer says the worker's SSN changed (for example an ITIN replaced by an SSN, or an SSA correction), or staff decide it on review. On the screen it starts as scenario A or D. The employer or staff then choose "This worker's SSN changed".
+
+| | What happens |
+|---|---|
+| Worker record | **With a document** (SSN card or SSA letter, stored as a staff-only worker file): the actual SSN is replaced right away, and the old SSN is kept as alternate ID **Previous SSN**. **Without a document:** treated exactly like scenario A, and the reported SSN waits as unconfirmed. |
+| Hours | Post to the existing worker |
+| Benefits | Unchanged, same worker |
+| Employer balance | Billed in full now |
+| Follow-up | With a document: listed on Recent SSN changes for spot-checks. Without one: a review item. |
+
+The new SSN can't already belong to another worker. If it does, that's a duplicate pair and goes to the merge wizard instead.
+
+### Scenario C: invalid tax ID
+
+**When:** the row's SSN fails SSN validation (A1: all same digit, 123456789, area 000 or 666, wrong length), or it's an ITIN (starts with 9).
+
+| | What happens |
+|---|---|
+| Worker record | Matched by name and DOB (match library with SSN missing). If nothing matches, a new worker is created with **no actual SSN**. Either way the value is saved as alternate ID **Alternate tax ID**, typed ITIN when it starts with 9, otherwise "Invalid SSN as reported". |
+| Hours | Post to the matched or new worker |
+| Benefits | Count as usual. A worker with no actual SSN shows a "needs SSN" badge for staff. |
+| Employer balance | Billed in full now |
+| Follow-up | A review item "Worker has no valid SSN", resolved when a valid SSN arrives on a later file or staff enter one |
+
+Later files with the same alternate tax ID match the same worker automatically.
+
+In `stop_and_resolve`, an invalid SSN with no name/DOB match stops the row ("This SSN isn't valid. Please check your file.") unless the setting `workerMatch.allowInvalidTaxId` is on.
+
+### Scenario D: name variation
+
+**When:** the SSN matches an existing worker exactly but the name is different (swapped, subset, initial, close, or even none). Or a Strong/Medium match from the library whose only difference is the name.
+
+| | What happens |
+|---|---|
+| Worker record | Same worker. The name on the row is saved as an **alias**. The worker's legal name and preferred name don't change. |
+| Hours | Post to the existing worker (exact SSN match, as today) |
+| Benefits | Unchanged |
+| Employer balance | Billed in full now |
+| Follow-up | None for subset, swapped, initial, or close names. A review item only when the name level is `none` and DOB is different ("SSN belongs to someone with a different name and birth date"), because that can be a typo landing on another person. In `stop_and_resolve` that case stops the row. |
+
+**Aliases and preferred name:** John has built alias and preferred-name support for BTU. It isn't in `bao-replit-main` or `main` today (checked Dec 4, no alias, preferred name, or nickname columns in `shared/schema`). **Replit: ask John where it lives and reuse it.** If it can't be brought over before Tuesday, add a minimal `contact_names(contact_id, given, middle, family, kind legal|preferred|alias, source, employer_id, first_seen, last_seen)` table shaped so it can be swapped for John's later. Either way:
+- The match library adds every alias's tokens to `worker_name_tokens` and scores names against the best of legal name and aliases.
+- The worker page shows the legal name, the preferred name, and the aliases with which employer reported each one.
+
+---
+
+## 5. Impact panel (the "reviewable, not assumed" part)
+
+On the Verify Workers step, every flagged row has a panel that shows, before Submit:
+
+- **Scenario:** A, B, C, or D, with the plain reasons from the match library
+- **Worker record:** "No change", or "Adds Reported SSN ending 1113 as an alternate ID", or "Creates a new worker", and so on
+- **Hours:** "143.5 hours for Nov 2026 go to WORKER" (staff see the worker's name; an employer sees it only for workers they already report)
+- **Benefits:** "Counts toward WORKER's eligibility for Dec 2026" (from the eligibility rule the hours feed)
+- **Employer balance:** "$X billed now. Same as if this row had matched exactly." List any charge plugin from section 2 where that isn't true.
+- **Follow-up:** what review item will open, if any
+- **Mode:** in `stop_and_resolve`, why this row stops and the four ways to resolve it
+
+A summary bar at the top of the step: rows by scenario, the total hours and dollars affected, and in `stop_and_resolve` how many rows are blocking.
+
+Staff can override the provisional decision on the panel (attach to another worker, create new, choose scenario B). An employer can choose only among the options section 3 allows them.
+
+---
+
+## 6. Worker Identity Review list (staff)
+
+Replaces v1's Worker Match Review queue. Nothing in it is holding hours. It's a list of decisions to confirm.
+
+- Columns: scenario, employer, upload month, uploaded name / SSN last 4 / DOB, worker it went to, days open
+- Actions per item: **Confirm**, **Confirm correct SSN** (A, B without a document), **Move these hours to another worker** (uses the merge engine's reassign path with the ledger guard), **Merge workers** (opens the merge wizard), **Not the same person** (moves the hours to a new worker and records the pair in `worker_not_duplicate`)
+- In `stop_and_resolve`, items from blocked uploads sort to the top with "Employer is waiting".
+- Permission: view `staff`. Moving hours or merging also needs `worker.merge`.
+- Table: `worker_identity_review(id, scenario, wizard_id, row_index, employer_id, worker_id, payload jsonb, provisional jsonb, status open|confirmed|changed, resolved_by, resolved_at, note)`
+
+**Move hours to another worker** is new: a merge-engine operation that moves one upload row's hours (and the benefit recalculation that follows) from one worker to another without deleting either. It runs under the same ledger guard and charge suppression as a merge. Show a preview of the employer balance before and after, which must match.
+
+**Recent SSN changes** (from v1 Part F) stays: last 90 days of `worker_ssn_history` with the document link and a Checked button.
+
+---
+
+## 7. Alternate ID types to add
+
+Use the existing `worker_ids` table and `options_worker_id_type`. Seed these types (system types, not editable or deletable):
+
+| Type | Holds | Matches future files? |
+|---|---|---|
+| Reported SSN (unconfirmed) | scenario A and B values waiting for staff | yes, as a Strong match to this worker |
+| Incorrectly reported SSN | an SSN confirmed wrong for this worker | yes, automatic attach, no flag |
+| Previous SSN | the old SSN after a documented change | yes, automatic attach, no flag |
+| Alternate tax ID | ITINs and invalid SSNs as reported | yes, automatic attach, no flag |
+
+`worker_ids` is unique on (type, value). Two workers reported under the same wrong SSN can't both hold it. In that case the second one goes to review instead of erroring.
+
+Update the match library (A6) so an exact hit on any of these types counts like an SSN match for that worker. Update the merge engine catalog so these rows move with a merge (worker_ids is already a worker FK; just confirm the collision rule keeps both values).
+
+---
+
+## 8. Test data for Tuesday
+
+Seed on staging, at one test employer, one upload file that has a row for each case:
+
+1. Scenario A: Mitchell McTester, SSN 199-11-1113, where the worker on file has 199-11-1112, same DOB
+2. Scenario A reversed: a worker on file whose SSN is the typo, then confirm the reported SSN is right
+3. Scenario B with a document, and B without one
+4. Scenario C: an ITIN (9xx), and an all-zeros SSN with a name/DOB match, and one with no match
+5. Scenario D: Alvarez Michael vs Michael Alvarez on the same SSN; Maricruz Murillo vs Maricruz Hernandez Murillo on the same SSN; same SSN with a totally different name and DOB
+6. A Strong match to a worker at **another** employer, viewed as an employer user, to show what they do and don't see
+
+Run the file in both modes. For each mode, produce one page (or a printout of the summary bar plus each panel) showing the worker record, hours, benefits, and employer balance outcome per row, and the employer's total before and after staff resolve the review items. The totals must match.
+
+---
+
+## 9. Not decided yet (Tuesday)
+
+- Which mode production uses, and which levels stop an upload in `stop_and_resolve`
+- Whether employers may pick "Different person: create new worker" for Medium matches
+- Whether an invalid tax ID with no match should create a worker or stop the row
+- Whether John's BTU alias model is used as is or adapted

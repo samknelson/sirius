@@ -1,0 +1,204 @@
+November 21, 2026, 10:59
+{
+migration
+November 21, 2026, 10:59
+"loader": "s1-employer-wizards",
+migration
+November 21, 2026, 10:59
+"logicVersion": 1,
+migration
+November 21, 2026, 10:59
+"dryRun": true,
+migration
+November 21, 2026, 10:59
+"forceReconcile": false,
+migration
+November 21, 2026, 10:59
+"summary": {
+migration
+November 21, 2026, 10:59
+"created": 0,
+migration
+November 21, 2026, 10:59
+"updated": 0,
+migration
+November 21, 2026, 10:59
+"unchanged": 0,
+migration
+November 21, 2026, 10:59
+"deleted": 0,
+migration
+November 21, 2026, 10:59
+"deactivated": 0,
+migration
+November 21, 2026, 10:59
+"reportOnly": 0,
+migration
+November 21, 2026, 10:59
+"rejected": 0
+migration
+November 21, 2026, 10:59
+},
+migration
+November 21, 2026, 10:59
+"rejectGate": {
+migration
+November 21, 2026, 10:59
+"status": "pass",
+migration
+November 21, 2026, 10:59
+"counts": {},
+migration
+November 21, 2026, 10:59
+"allowed": [
+migration
+November 21, 2026, 10:59
+"missing_upload_parent",
+migration
+November 21, 2026, 10:59
+"missing_employer_node"
+migration
+November 21, 2026, 10:59
+],
+migration
+November 21, 2026, 10:59
+"disallowed": []
+migration
+November 21, 2026, 10:59
+},
+migration
+November 21, 2026, 10:59
+"verify": {
+migration
+November 21, 2026, 10:59
+"status": "pass",
+migration
+November 21, 2026, 10:59
+"failures": 0
+migration
+November 21, 2026, 10:59
+},
+migration
+November 21, 2026, 10:59
+"findings": [],
+migration
+November 21, 2026, 10:59
+"blockingFindings": [],
+migration
+November 21, 2026, 10:59
+"detail": {
+migration
+November 21, 2026, 10:59
+"scanned": 100,
+migration
+November 21, 2026, 10:59
+"candidates": 0,
+migration
+November 21, 2026, 10:59
+"outOfScope": 100,
+migration
+November 21, 2026, 10:59
+"reasons": {},
+migration
+November 21, 2026, 10:59
+"correspondence": {},
+migration
+November 21, 2026, 10:59
+"missingSource": 0,
+migration
+November 21, 2026, 10:59
+"scope": "bounded-dry-run-no-deletion-check",
+migration
+November 21, 2026, 10:59
+"verification": "source-and-target-plan-only",
+migration
+November 21, 2026, 10:59
+"historicalFiles": "unavailable",
+migration
+November 21, 2026, 10:59
+"notificationsSent": 0,
+migration
+November 21, 2026, 10:59
+"processedUploads": 0
+migration
+November 21, 2026, 10:59
+},
+migration
+November 21, 2026, 10:59
+"runtime": {
+migration
+November 21, 2026, 10:59
+"timeZone": {
+migration
+November 21, 2026, 10:59
+"expected": "America/Los_Angeles",
+migration
+November 21, 2026, 10:59
+"runtimeTimeZone": "America/Los_Angeles",
+migration
+November 21, 2026, 10:59
+"source": "environment",
+migration
+November 21, 2026, 10:59
+"configured": "America/Los_Angeles",
+migration
+November 21, 2026, 10:59
+"storedOverride": "America/Los_Angeles",
+migration
+November 21, 2026, 10:59
+"dbSessionTimeZone": "America/Los_Angeles",
+migration
+November 21, 2026, 10:59
+"runtimeOffsets": {
+migration
+November 21, 2026, 10:59
+"standard": -480,
+migration
+November 21, 2026, 10:59
+"daylight": -420
+migration
+November 21, 2026, 10:59
+},
+migration
+November 21, 2026, 10:59
+"expectedOffsets": {
+migration
+November 21, 2026, 10:59
+"standard": -480,
+migration
+November 21, 2026, 10:59
+"daylight": -420
+migration
+November 21, 2026, 10:59
+},
+migration
+November 21, 2026, 10:59
+"node": "v20.20.2",
+migration
+November 21, 2026, 10:59
+"icu": "78.2",
+migration
+November 21, 2026, 10:59
+"tz": "2025c"
+migration
+November 21, 2026, 10:59
+}
+migration
+November 21, 2026, 10:59
+}
+migration
+November 21, 2026, 10:59
+}
+migration
+November 21, 2026, 10:59
+Employer upload history: 100 staged feeds inspected
+migration
+November 21, 2026, 10:58
+[db] driver=neon (serverless/WebSocket)
+migration
+November 21, 2026, 10:58
+[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+migration
+November 21, 2026, 10:58
+[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+migration

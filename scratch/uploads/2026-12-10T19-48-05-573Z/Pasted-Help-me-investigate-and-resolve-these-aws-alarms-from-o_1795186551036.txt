@@ -1,0 +1,152 @@
+Help me investigate and resolve these aws alarms from our daily migration.
+
+You are receiving this email because your Amazon CloudWatch Alarm "sirius-s1-daily-TargetErrorCount" in the US West (Oregon) region has entered the ALARM state, because "Threshold Crossed: 1 out of the last 1 datapoints [1.0 (19/11/26 16:56:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition)." at "Thursday 19 November, 2026 17:01:24 UTC".
+
+View this alarm in the AWS Management Console: https://us-west-2.console.aws.amazon.com/cloudwatch/deeplink.js?region=us-west-2#alarmsV2:alarm/sirius-s1-daily-TargetErrorCount
+
+Alarm Details:
+
+Name: sirius-s1-daily-TargetErrorCount
+Description: EventBridge Scheduler could not launch the S1 daily ECS task
+State Change: OK -> ALARM
+Reason for State Change: Threshold Crossed: 1 out of the last 1 datapoints [1.0 (19/11/26 16:56:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).
+Timestamp: Thursday 19 November, 2026 17:01:24 UTC
+AWS Account: 142403088251
+Alarm Arn: arn:aws:cloudwatch:us-west-2:142403088251:alarm:sirius-s1-daily-TargetErrorCount
+Threshold:
+
+The alarm is in the ALARM state when the metric is GreaterThanOrEqualToThreshold 1.0 for at least 1 of the last 1 period(s) of 300 seconds.
+Monitored Metric:
+
+MetricNamespace: AWS/Scheduler
+MetricName: TargetErrorCount
+Dimensions: [ScheduleGroup = sirius-migration]
+Period: 300 seconds
+Statistic: Sum
+Unit: not specified
+TreatMissingData: notBreaching
+State Change Actions:
+
+OK:
+ALARM: [arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts]
+INSUFFICIENT_DATA:
+You are receiving this email because your Amazon CloudWatch Alarm "sirius-s1-daily-InvocationDroppedCount" in the US West (Oregon) region has entered the ALARM state, because "Threshold Crossed: 1 out of the last 1 datapoints [1.0 (19/11/26 16:56:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition)." at "Thursday 19 November, 2026 17:01:44 UTC".
+
+View this alarm in the AWS Management Console: https://us-west-2.console.aws.amazon.com/cloudwatch/deeplink.js?region=us-west-2#alarmsV2:alarm/sirius-s1-daily-InvocationDroppedCount
+
+Alarm Details:
+
+Name: sirius-s1-daily-InvocationDroppedCount
+Description: EventBridge Scheduler could not launch the S1 daily ECS task
+State Change: OK -> ALARM
+Reason for State Change: Threshold Crossed: 1 out of the last 1 datapoints [1.0 (19/11/26 16:56:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).
+Timestamp: Thursday 19 November, 2026 17:01:44 UTC
+AWS Account: 142403088251
+Alarm Arn: arn:aws:cloudwatch:us-west-2:142403088251:alarm:sirius-s1-daily-InvocationDroppedCount
+Threshold:
+
+The alarm is in the ALARM state when the metric is GreaterThanOrEqualToThreshold 1.0 for at least 1 of the last 1 period(s) of 300 seconds.
+Monitored Metric:
+
+MetricNamespace: AWS/Scheduler
+MetricName: InvocationDroppedCount
+Dimensions: [ScheduleGroup = sirius-migration]
+Period: 300 seconds
+Statistic: Sum
+Unit: not specified
+TreatMissingData: notBreaching
+State Change Actions:
+
+OK:
+ALARM: [arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts]
+INSUFFICIENT_DATA:
+You are receiving this email because your Amazon CloudWatch Alarm "sirius-s1-daily-scheduler-dlq-not-empty" in the US West (Oregon) region has entered the ALARM state, because "Threshold Crossed: 1 out of the last 1 datapoints [1.0 (19/11/26 17:02:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition)." at "Thursday 19 November, 2026 17:08:42 UTC".
+
+View this alarm in the AWS Management Console: https://us-west-2.console.aws.amazon.com/cloudwatch/deeplink.js?region=us-west-2#alarmsV2:alarm/sirius-s1-daily-scheduler-dlq-not-empty
+
+Alarm Details:
+
+Name: sirius-s1-daily-scheduler-dlq-not-empty
+Description: EventBridge Scheduler exhausted delivery for an S1 automation task
+State Change: OK -> ALARM
+Reason for State Change: Threshold Crossed: 1 out of the last 1 datapoints [1.0 (19/11/26 17:02:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).
+Timestamp: Thursday 19 November, 2026 17:08:42 UTC
+AWS Account: 142403088251
+Alarm Arn: arn:aws:cloudwatch:us-west-2:142403088251:alarm:sirius-s1-daily-scheduler-dlq-not-empty
+Threshold:
+
+The alarm is in the ALARM state when the metric is GreaterThanOrEqualToThreshold 1.0 for at least 1 of the last 1 period(s) of 300 seconds.
+Monitored Metric:
+
+MetricNamespace: AWS/SQS
+MetricName: ApproximateNumberOfMessagesVisible
+Dimensions: [QueueName = sirius-s1-daily-scheduler-dlq]
+Period: 300 seconds
+Statistic: Maximum
+Unit: not specified
+TreatMissingData: notBreaching
+State Change Actions:
+
+OK:
+ALARM: [arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts]
+INSUFFICIENT_DATA:
+You are receiving this email because your Amazon CloudWatch Alarm "sirius-s1-daily-TargetErrorCount" in the US West (Oregon) region has entered the ALARM state, because "Threshold Crossed: 1 out of the last 1 datapoints [1.0 (20/11/26 07:57:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition)." at "Friday 20 November, 2026 08:02:24 UTC".
+
+View this alarm in the AWS Management Console: https://us-west-2.console.aws.amazon.com/cloudwatch/deeplink.js?region=us-west-2#alarmsV2:alarm/sirius-s1-daily-TargetErrorCount
+
+Alarm Details:
+
+Name: sirius-s1-daily-TargetErrorCount
+Description: EventBridge Scheduler could not launch the S1 daily ECS task
+State Change: OK -> ALARM
+Reason for State Change: Threshold Crossed: 1 out of the last 1 datapoints [1.0 (20/11/26 07:57:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).
+Timestamp: Friday 20 November, 2026 08:02:24 UTC
+AWS Account: 142403088251
+Alarm Arn: arn:aws:cloudwatch:us-west-2:142403088251:alarm:sirius-s1-daily-TargetErrorCount
+Threshold:
+
+The alarm is in the ALARM state when the metric is GreaterThanOrEqualToThreshold 1.0 for at least 1 of the last 1 period(s) of 300 seconds.
+Monitored Metric:
+
+MetricNamespace: AWS/Scheduler
+MetricName: TargetErrorCount
+Dimensions: [ScheduleGroup = sirius-migration]
+Period: 300 seconds
+Statistic: Sum
+Unit: not specified
+TreatMissingData: notBreaching
+State Change Actions:
+
+OK:
+ALARM: [arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts]
+INSUFFICIENT_DATA:
+You are receiving this email because your Amazon CloudWatch Alarm "sirius-s1-daily-InvocationDroppedCount" in the US West (Oregon) region has entered the ALARM state, because "Threshold Crossed: 1 out of the last 1 datapoints [1.0 (20/11/26 07:57:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition)." at "Friday 20 November, 2026 08:02:44 UTC".
+
+View this alarm in the AWS Management Console: https://us-west-2.console.aws.amazon.com/cloudwatch/deeplink.js?region=us-west-2#alarmsV2:alarm/sirius-s1-daily-InvocationDroppedCount
+
+Alarm Details:
+
+Name: sirius-s1-daily-InvocationDroppedCount
+Description: EventBridge Scheduler could not launch the S1 daily ECS task
+State Change: OK -> ALARM
+Reason for State Change: Threshold Crossed: 1 out of the last 1 datapoints [1.0 (20/11/26 07:57:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).
+Timestamp: Friday 20 November, 2026 08:02:44 UTC
+AWS Account: 142403088251
+Alarm Arn: arn:aws:cloudwatch:us-west-2:142403088251:alarm:sirius-s1-daily-InvocationDroppedCount
+Threshold:
+
+The alarm is in the ALARM state when the metric is GreaterThanOrEqualToThreshold 1.0 for at least 1 of the last 1 period(s) of 300 seconds.
+Monitored Metric:
+
+MetricNamespace: AWS/Scheduler
+MetricName: InvocationDroppedCount
+Dimensions: [ScheduleGroup = sirius-migration]
+Period: 300 seconds
+Statistic: Sum
+Unit: not specified
+TreatMissingData: notBreaching
+State Change Actions:
+
+OK:
+ALARM: [arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts]
+INSUFFICIENT_DATA:

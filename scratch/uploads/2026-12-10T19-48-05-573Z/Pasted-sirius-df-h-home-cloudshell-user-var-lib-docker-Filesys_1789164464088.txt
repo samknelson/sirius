@@ -1,0 +1,48 @@
+sirius $ df -h / /home/cloudshell-user /var/lib/docker
+Filesystem      Size  Used Avail Use% Mounted on
+overlay          16G   10G  4.9G  68% /
+/dev/loop0      974M  136M  771M  15% /home/cloudshell-user
+overlay          16G   10G  4.9G  68% /var/lib/docker
+sirius $ 
+sirius $ docker buildx ls
+NAME/NODE               DRIVER/ENDPOINT             STATUS  BUILDKIT    PLATFORMS
+s1-migration-builder *  docker-container                                
+  s1-migration-builder0 unix:///var/run/docker.sock running v0.32.2     linux/amd64, linux/amd64/v2, linux/amd64/v3, linux/amd64/v4, linux/386
+default                 docker                                          
+  default               default                     running v0.12.6-m.1 linux/amd64, linux/amd64/v2, linux/amd64/v3, linux/amd64/v4, linux/386
+sirius $ 
+sirius $ docker buildx du
+ID                                              RECLAIMABLE     SIZE            LAST ACCESSED
+zoyfq3kmt2bsdhm4uswdah8o8                       true            543.7MB         10 minutes ago
+tshhnvxg3tnw1hhazagfjt3rl                       true            510.6MB         35 minutes ago
+n183vrnvig9hbkd011ejvzax0                       true            251.1MB         51 minutes ago
+ig4kufhvjc5hu78jpimw3tzac                       true            216.9MB         51 minutes ago
+otzvkko2ych5ouwthyv0krx40                       true            215.2MB         35 minutes ago
+2zzam5omltogfkvcysf10pocz                       true            113.5MB         51 minutes ago
+rlgtgt74jde5cd9yy3snf287y                       true            85.29MB         51 minutes ago
+Reclaimable:    1.936GB
+Total:          1.936GB
+sirius $ 
+sirius $ docker system df -v
+
+Images space usage:
+
+REPOSITORY      TAG               IMAGE ID       CREATED       SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+moby/buildkit   buildx-stable-1   260cc297a47c   5 weeks ago   242MB     0B            241.9MB       1
+
+Containers space usage:
+
+CONTAINER ID   IMAGE                           COMMAND                  LOCAL VOLUMES   SIZE      CREATED          STATUS          NAMES
+ff06059a91fd   moby/buildkit:buildx-stable-1   "/usr/bin/buildkitd-…"   1               0B        51 minutes ago   Up 51 minutes   buildx_buildkit_s1-migration-builder0
+
+Local Volumes space usage:
+
+VOLUME NAME                                   LINKS     SIZE
+buildx_buildkit_s1-migration-builder0_state   1         1.802GB
+
+Build cache usage: 0B
+
+CACHE ID   CACHE TYPE   SIZE      CREATED   LAST USED   USAGE     SHARED
+sirius $ 
+sirius $ 
+sirius $ 

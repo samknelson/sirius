@@ -1,0 +1,45 @@
+2026-09-16T19:43:54.252Z	}
+2026-09-16T19:43:54.252Z	}
+2026-09-16T19:43:54.252Z	}
+2026-09-16T19:43:54.252Z	"tz": "2025c"
+2026-09-16T19:43:54.252Z	"icu": "78.2",
+2026-09-16T19:43:54.252Z	"node": "v20.20.2",
+2026-09-16T19:43:54.252Z	},
+2026-09-16T19:43:54.252Z	"daylight": -420
+2026-09-16T19:43:54.252Z	"standard": -480,
+2026-09-16T19:43:54.252Z	"expectedOffsets": {
+2026-09-16T19:43:54.252Z	},
+2026-09-16T19:43:54.252Z	"daylight": -420
+2026-09-16T19:43:54.252Z	"standard": -480,
+2026-09-16T19:43:54.252Z	"runtimeOffsets": {
+2026-09-16T19:43:54.252Z	"dbSessionTimeZone": "America/Los_Angeles",
+2026-09-16T19:43:54.252Z	"storedOverride": "America/Los_Angeles",
+2026-09-16T19:43:54.252Z	"configured": "America/Los_Angeles",
+2026-09-16T19:43:54.252Z	"source": "environment",
+2026-09-16T19:43:54.252Z	"runtimeTimeZone": "America/Los_Angeles",
+2026-09-16T19:43:54.252Z	"expected": "America/Los_Angeles",
+2026-09-16T19:43:54.252Z	"timeZone": {
+2026-09-16T19:43:54.252Z	"runtime": {
+2026-09-16T19:43:54.252Z	},
+2026-09-16T19:43:54.252Z	"rejectSamples": {}
+2026-09-16T19:43:54.252Z	},
+2026-09-16T19:43:54.252Z	"alreadyHandled": 0
+2026-09-16T19:43:54.252Z	"deleted": 0,
+2026-09-16T19:43:54.252Z	"candidates": 0,
+2026-09-16T19:43:54.252Z	"sweep": {
+2026-09-16T19:43:54.252Z	"fastPathSkips": 145,
+2026-09-16T19:43:54.252Z	"entriesPerYear": {},
+2026-09-16T19:43:54.252Z	"employersLoaded": 0,
+2026-09-16T19:43:54.252Z	"ratesRemoved": 0,
+2026-09-16T19:43:54.252Z	"ratesAdopted": 0,
+2026-09-16T19:43:54.252Z	"ratesUpdated": 0,
+2026-09-16T19:43:54.252Z	"ratesCreated": 0,
+2026-09-16T19:43:54.252Z	"tiesResolvedByPrecedence": 2,
+2026-09-16T19:43:54.252Z	"entriesDeduped": 12,
+2026-09-16T19:43:54.252Z	"entriesNonHourlySkipped": 101,
+2026-09-16T19:43:54.252Z	"entriesSeen": 727,
+2026-09-16T19:43:54.252Z	"shopsWithoutRates": 105,
+2026-09-16T19:43:54.252Z	"shopsWithRates": 145,
+2026-09-16T19:43:54.252Z	"shopsWithJson": 250,
+2026-09-16T19:43:54.252Z	"shopsStaged": 256,
+2026-09-16T19:43:54.252Z	"chargeConfigName": null,

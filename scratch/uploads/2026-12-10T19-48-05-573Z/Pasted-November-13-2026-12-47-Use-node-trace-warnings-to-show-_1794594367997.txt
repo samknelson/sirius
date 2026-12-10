@@ -1,0 +1,1482 @@
+November 13, 2026, 12:47
+(Use `node --trace-warnings ...` to show where the warning was created)
+migration
+November 13, 2026, 12:47
+[scheduled-daily] SANITIZED_SUMMARY {"event":"s1-daily-sync-completed","completedAt":"2026-11-13T17:47:07.610Z","status":"failure","result":"FAIL","durationSec":7176.4,"gates":{"stage":"pass","fleet":"fail","findingsMode":"pass (daily: ruled findings surface for triage)","parity":"skipped","financialIdentity":"not-run","wmbEvents":"skipped"},"counters":{"created":417,"updated":149,"unchanged":679465,"deleted":0,"deactivated":0,"reportOnly":33,"rejected":19811},"findingsByKind":{"deleted_in_s1":32,"source_worker_missing":1},"wmbEvents":{"status":"skipped","reason":"coverage-not-completed","mode":"live","basis":"stored-coverage","policy":"accepted-import-stored-coverage","sourceHistory":null,"cutoff":null,"durationSec":0,"pages":0,"workers":0,"complete":false,"totals":{"created":0,"unchanged":0,"removed":0,"skipped":0,"failed":0},"byType":{"start":{"created":0,"unchanged":0,"removed":0,"skipped":0},"restart":{"created":0,"unchanged":0,"removed":0,"skipped":0},"terminate":{"created":0,"unchanged":0,"removed":0,"skipped":0}}},"financialIdentity":null}
+migration
+November 13, 2026, 12:47
+[sync] FINAL RESULT after fence cleanup: FAIL
+migration
+November 13, 2026, 12:47
+[sync] app write fence: RELEASED — writes and background work may resume
+migration
+November 13, 2026, 12:47
+[sync] gates: stage=pass fleet=fail findings[daily]=pass (daily: ruled findings surface for triage) parity=skipped
+migration
+November 13, 2026, 12:47
+[sync] RESULT: FAIL (7176.4s)
+migration
+November 13, 2026, 12:47
+[sync] failures:
+migration
+November 13, 2026, 12:47
+- elections: process exit 1; disallowed rejects: employer_ref_missing=1
+migration
+November 13, 2026, 12:47
+[sync] ════════════════════════════════════════════════
+migration
+November 13, 2026, 12:47
+[sync] ✗ elections FAILED — process exit 1; disallowed rejects: employer_ref_missing=1
+migration
+November 13, 2026, 12:47
+[sync] aborting fleet (run with --keep-going to collect all loader results for triage)
+migration
+November 13, 2026, 12:47
+[sync] report-only findings surfaced for triage (daily mode): {"deleted_in_s1":32,"source_worker_missing":1}
+migration
+November 13, 2026, 12:47
+[sync] historical WMB event phase: evaluating accepted-import stored-coverage evidence (not source-history completeness)
+migration
+November 13, 2026, 12:47
+[sync] historical WMB event phase: {"status":"skipped","reason":"coverage-not-completed","mode":"live","basis":"stored-coverage","policy":"accepted-import-stored-coverage","sourceHistory":null,"cutoff":null,"durationSec":0,"pages":0,"workers":0,"totals":{"created":0,"unchanged":0,"removed":0,"skipped":0,"failed":0},"byType":{"start":{"created":0,"unchanged":0,"removed":0,"skipped":0},"restart":{"created":0,"unchanged":0,"removed":0,"skipped":0},"terminate":{"created":0,"unchanged":0,"removed":0,"skipped":0}},"complete":false}
+migration
+November 13, 2026, 12:47
+FAIL: reject reason(s) not allowed for this run: employer_ref_missing=1. Every expected reject class must be explicitly allowed via --allow-rejects.
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"loader": "t16-elections",
+migration
+November 13, 2026, 12:47
+"logicVersion": 2,
+migration
+November 13, 2026, 12:47
+"dryRun": false,
+migration
+November 13, 2026, 12:47
+"forceReconcile": false,
+migration
+November 13, 2026, 12:47
+"summary": {
+migration
+November 13, 2026, 12:47
+"created": 18,
+migration
+November 13, 2026, 12:47
+"updated": 53,
+migration
+November 13, 2026, 12:47
+"unchanged": 247221,
+migration
+November 13, 2026, 12:47
+"deleted": 0,
+migration
+November 13, 2026, 12:47
+"deactivated": 0,
+migration
+November 13, 2026, 12:47
+"reportOnly": 0,
+migration
+November 13, 2026, 12:47
+"rejected": 1723
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"rejectGate": {
+migration
+November 13, 2026, 12:47
+"status": "fail",
+migration
+November 13, 2026, 12:47
+"counts": {
+migration
+November 13, 2026, 12:47
+"worker_unmapped": 104,
+migration
+November 13, 2026, 12:47
+"end_not_after_start": 1598,
+migration
+November 13, 2026, 12:47
+"employer_ref_missing": 1,
+migration
+November 13, 2026, 12:47
+"appeal_end_not_after_start": 20
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"allowed": [
+migration
+November 13, 2026, 12:47
+"end_not_after_start",
+migration
+November 13, 2026, 12:47
+"worker_unmapped",
+migration
+November 13, 2026, 12:47
+"benefit_unmapped",
+migration
+November 13, 2026, 12:47
+"appeal_end_not_after_start"
+migration
+November 13, 2026, 12:47
+],
+migration
+November 13, 2026, 12:47
+"disallowed": [
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"reason": "employer_ref_missing",
+migration
+November 13, 2026, 12:47
+"count": 1
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+]
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"verify": {
+migration
+November 13, 2026, 12:47
+"status": "pass",
+migration
+November 13, 2026, 12:47
+"failures": 0
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"findings": [],
+migration
+November 13, 2026, 12:47
+"blockingFindings": [],
+migration
+November 13, 2026, 12:47
+"detail": {
+migration
+November 13, 2026, 12:47
+"loader": "t16-elections",
+migration
+November 13, 2026, 12:47
+"dryRun": false,
+migration
+November 13, 2026, 12:47
+"allowedRejects": [
+migration
+November 13, 2026, 12:47
+"end_not_after_start",
+migration
+November 13, 2026, 12:47
+"worker_unmapped",
+migration
+November 13, 2026, 12:47
+"benefit_unmapped",
+migration
+November 13, 2026, 12:47
+"appeal_end_not_after_start"
+migration
+November 13, 2026, 12:47
+],
+migration
+November 13, 2026, 12:47
+"staged": 247481,
+migration
+November 13, 2026, 12:47
+"benefitResolution": {
+migration
+November 13, 2026, 12:47
+"stagedBenefits": 20,
+migration
+November 13, 2026, 12:47
+"viaIdMap": 20,
+migration
+November 13, 2026, 12:47
+"viaSiriusId": 0,
+migration
+November 13, 2026, 12:47
+"viaName": 0,
+migration
+November 13, 2026, 12:47
+"ambiguousNames": 0,
+migration
+November 13, 2026, 12:47
+"unresolved": 0
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"electionTypeTerms": 4,
+migration
+November 13, 2026, 12:47
+"sweep": {
+migration
+November 13, 2026, 12:47
+"candidates": 0,
+migration
+November 13, 2026, 12:47
+"alreadyHandled": 0,
+migration
+November 13, 2026, 12:47
+"deleted": 0
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"appealExemptions": {
+migration
+November 13, 2026, 12:47
+"catalogSize": 9,
+migration
+November 13, 2026, 12:47
+"created": 0,
+migration
+November 13, 2026, 12:47
+"updated": 2,
+migration
+November 13, 2026, 12:47
+"unchanged": 1512,
+migration
+November 13, 2026, 12:47
+"deleted": 0,
+migration
+November 13, 2026, 12:47
+"stagedAppeals": 1534,
+migration
+November 13, 2026, 12:47
+"stagedElections": 247481,
+migration
+November 13, 2026, 12:47
+"deletionSweepComplete": true,
+migration
+November 13, 2026, 12:47
+"deletionEvidence": {
+migration
+November 13, 2026, 12:47
+"elections": {
+migration
+November 13, 2026, 12:47
+"planned": true,
+migration
+November 13, 2026, 12:47
+"complete": true
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"policies": [
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"bundle": "sirius_json_definition",
+migration
+November 13, 2026, 12:47
+"planned": true,
+migration
+November 13, 2026, 12:47
+"complete": true
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"bundle": "sirius_trust_policy",
+migration
+November 13, 2026, 12:47
+"planned": false,
+migration
+November 13, 2026, 12:47
+"complete": false
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+]
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"pages": 124,
+migration
+November 13, 2026, 12:47
+"resolved": 69,
+migration
+November 13, 2026, 12:47
+"fastPathSkips": 245709,
+migration
+November 13, 2026, 12:47
+"typedElections": 0,
+migration
+November 13, 2026, 12:47
+"untypedElections": 46,
+migration
+November 13, 2026, 12:47
+"typedButIrrelevant": 23,
+migration
+November 13, 2026, 12:47
+"perEnrollmentType": {},
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": 0,
+migration
+November 13, 2026, 12:47
+"created": 18,
+migration
+November 13, 2026, 12:47
+"updated": 51,
+migration
+November 13, 2026, 12:47
+"reconciledDriftFree": 0,
+migration
+November 13, 2026, 12:47
+"adopted": 51,
+migration
+November 13, 2026, 12:47
+"adoptedByProvenance": 0,
+migration
+November 13, 2026, 12:47
+"rejects": {
+migration
+November 13, 2026, 12:47
+"worker_unmapped": 104,
+migration
+November 13, 2026, 12:47
+"end_not_after_start": 1598,
+migration
+November 13, 2026, 12:47
+"employer_ref_missing": 1,
+migration
+November 13, 2026, 12:47
+"appeal_end_not_after_start": 20
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"rejectSamples": {
+migration
+November 13, 2026, 12:47
+"worker_unmapped": [
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2519462,
+migration
+November 13, 2026, 12:47
+"workerNid": 2519460
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2519463,
+migration
+November 13, 2026, 12:47
+"workerNid": 2519460
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2554301,
+migration
+November 13, 2026, 12:47
+"workerNid": 2554299
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2554302,
+migration
+November 13, 2026, 12:47
+"workerNid": 2554299
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2554303,
+migration
+November 13, 2026, 12:47
+"workerNid": 2554299
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2587223,
+migration
+November 13, 2026, 12:47
+"workerNid": 2587221
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2587224,
+migration
+November 13, 2026, 12:47
+"workerNid": 2587221
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2638975,
+migration
+November 13, 2026, 12:47
+"workerNid": 2638973
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2638976,
+migration
+November 13, 2026, 12:47
+"workerNid": 2638973
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2638977,
+migration
+November 13, 2026, 12:47
+"workerNid": 2638973
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2658019,
+migration
+November 13, 2026, 12:47
+"workerNid": 2658017
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2658020,
+migration
+November 13, 2026, 12:47
+"workerNid": 2658017
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2658021,
+migration
+November 13, 2026, 12:47
+"workerNid": 2658017
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2658022,
+migration
+November 13, 2026, 12:47
+"workerNid": 2658017
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2658023,
+migration
+November 13, 2026, 12:47
+"workerNid": 2658017
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2658024,
+migration
+November 13, 2026, 12:47
+"workerNid": 2658017
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2680943,
+migration
+November 13, 2026, 12:47
+"workerNid": 2680941
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2784056,
+migration
+November 13, 2026, 12:47
+"workerNid": 2784054
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2784057,
+migration
+November 13, 2026, 12:47
+"workerNid": 2784054
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2824949,
+migration
+November 13, 2026, 12:47
+"workerNid": 2824947
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2824950,
+migration
+November 13, 2026, 12:47
+"workerNid": 2824947
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2826677,
+migration
+November 13, 2026, 12:47
+"workerNid": 2826675
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2826678,
+migration
+November 13, 2026, 12:47
+"workerNid": 2826675
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2899698,
+migration
+November 13, 2026, 12:47
+"workerNid": 2899696
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 2899699,
+migration
+November 13, 2026, 12:47
+"workerNid": 2899696
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+],
+migration
+November 13, 2026, 12:47
+"end_not_after_start": [
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 3016129,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 13254750,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 13254752,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15442635,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15478049,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15485210,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15518939,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15520598,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15534719,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15577111,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15826839,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15834971,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15837981,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15838013,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15840819,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15841044,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15841077,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15841689,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15842276,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": true
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15844281,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15847003,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15847418,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15847422,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15847515,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 15847620,
+migration
+November 13, 2026, 12:47
+"endDatedFromChanged": false
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+],
+migration
+November 13, 2026, 12:47
+"employer_ref_missing": [
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18923910
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+],
+migration
+November 13, 2026, 12:47
+"appeal_end_not_after_start": [
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 16277677
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 16778090
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 16793619
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 16928328
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 17039195
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 17039204
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 17039343
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 17108643
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18152144
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18661538
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18872216
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18876563
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18911186
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18911267
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18912103
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18912197
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18915875
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18918457
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18923910
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+{
+migration
+November 13, 2026, 12:47
+"nid": 18924427
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+]
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"verifyFailures": 0
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"runtime": {
+migration
+November 13, 2026, 12:47
+"timeZone": {
+migration
+November 13, 2026, 12:47
+"expected": "America/Los_Angeles",
+migration
+November 13, 2026, 12:47
+"runtimeTimeZone": "America/Los_Angeles",
+migration
+November 13, 2026, 12:47
+"source": "environment",
+migration
+November 13, 2026, 12:47
+"configured": "America/Los_Angeles",
+migration
+November 13, 2026, 12:47
+"storedOverride": "America/Los_Angeles",
+migration
+November 13, 2026, 12:47
+"dbSessionTimeZone": "America/Los_Angeles",
+migration
+November 13, 2026, 12:47
+"runtimeOffsets": {
+migration
+November 13, 2026, 12:47
+"standard": -480,
+migration
+November 13, 2026, 12:47
+"daylight": -420
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"expectedOffsets": {
+migration
+November 13, 2026, 12:47
+"standard": -480,
+migration
+November 13, 2026, 12:47
+"daylight": -420
+migration
+November 13, 2026, 12:47
+},
+migration
+November 13, 2026, 12:47
+"node": "v20.20.2",
+migration
+November 13, 2026, 12:47
+"icu": "78.2",
+migration
+November 13, 2026, 12:47
+"tz": "2025c"
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:47
+}
+migration
+November 13, 2026, 12:46
+storage-operation logging SUPPRESSED for this run (default) — winston_logs will not reflect this run; failures surface via the RejectLog/run report. Re-enable with S1_LOADER_LOG_SAMPLE=1 (full) or N>1 (sampled)
+migration
+November 13, 2026, 12:46
+[db] driver=neon (serverless/WebSocket)
+migration
+November 13, 2026, 12:46
+[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+migration
+November 13, 2026, 12:46
+[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+migration
+November 13, 2026, 12:46
+[sync] ✓ employee-ids 5.4s created=0 updated=0 unchanged=462 deleted=0 deactivated=0 reportOnly=0 rejected=0
+migration
+November 13, 2026, 12:46
+[sync] ── elections (load-elections.ts --allow-rejects end_not_after_start,worker_unmapped,benefit_unmapped,appeal_end_not_after_start --allow-findings deleted_in_s1,source_worker_missing,pending_retention)
+migration
+November 13, 2026, 12:46
+{
+migration
+November 13, 2026, 12:46
+"loader": "n4-employee-ids",
+migration
+November 13, 2026, 12:46
+"logicVersion": 1,
+migration
+November 13, 2026, 12:46
+"dryRun": false,
+migration
+November 13, 2026, 12:46
+"forceReconcile": false,
+migration
+November 13, 2026, 12:46
+"summary": {
+migration
+November 13, 2026, 12:46
+"created": 0,
+migration
+November 13, 2026, 12:46
+"updated": 0,
+migration
+November 13, 2026, 12:46
+"unchanged": 462,
+migration
+November 13, 2026, 12:46
+"deleted": 0,
+migration
+November 13, 2026, 12:46
+"deactivated": 0,
+migration
+November 13, 2026, 12:46
+"reportOnly": 0,
+migration
+November 13, 2026, 12:46
+"rejected": 0
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"rejectGate": {
+migration
+November 13, 2026, 12:46
+"status": "pass",
+migration
+November 13, 2026, 12:46
+"counts": {},
+migration
+November 13, 2026, 12:46
+"allowed": [],
+migration
+November 13, 2026, 12:46
+"disallowed": []
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"verify": {
+migration
+November 13, 2026, 12:46
+"status": "pass",
+migration
+November 13, 2026, 12:46
+"failures": 0
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"findings": [],
+migration
+November 13, 2026, 12:46
+"blockingFindings": [],
+migration
+November 13, 2026, 12:46
+"detail": {
+migration
+November 13, 2026, 12:46
+"stagedEmployees": 462,
+migration
+November 13, 2026, 12:46
+"employeeIds": {
+migration
+November 13, 2026, 12:46
+"matched": 0,
+migration
+November 13, 2026, 12:46
+"created": 0,
+migration
+November 13, 2026, 12:46
+"updated": 0,
+migration
+November 13, 2026, 12:46
+"adopted": 0,
+migration
+November 13, 2026, 12:46
+"typesCreated": 0,
+migration
+November 13, 2026, 12:46
+"typesReused": 0
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"sweep": {
+migration
+November 13, 2026, 12:46
+"candidates": 0,
+migration
+November 13, 2026, 12:46
+"deleted": 0,
+migration
+November 13, 2026, 12:46
+"alreadyHandled": 0
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"fastPathSkips": 462,
+migration
+November 13, 2026, 12:46
+"rejectSamples": {}
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"runtime": {
+migration
+November 13, 2026, 12:46
+"timeZone": {
+migration
+November 13, 2026, 12:46
+"expected": "America/Los_Angeles",
+migration
+November 13, 2026, 12:46
+"runtimeTimeZone": "America/Los_Angeles",
+migration
+November 13, 2026, 12:46
+"source": "environment",
+migration
+November 13, 2026, 12:46
+"configured": "America/Los_Angeles",
+migration
+November 13, 2026, 12:46
+"storedOverride": "America/Los_Angeles",
+migration
+November 13, 2026, 12:46
+"dbSessionTimeZone": "America/Los_Angeles",
+migration
+November 13, 2026, 12:46
+"runtimeOffsets": {
+migration
+November 13, 2026, 12:46
+"standard": -480,
+migration
+November 13, 2026, 12:46
+"daylight": -420
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"expectedOffsets": {
+migration
+November 13, 2026, 12:46
+"standard": -480,
+migration
+November 13, 2026, 12:46
+"daylight": -420
+migration
+November 13, 2026, 12:46
+},
+migration
+November 13, 2026, 12:46
+"node": "v20.20.2",
+migration
+November 13, 2026, 12:46
+"icu": "78.2",
+migration
+November 13, 2026, 12:46
+"tz": "2025c"
+migration
+November 13, 2026, 12:46
+}
+migration

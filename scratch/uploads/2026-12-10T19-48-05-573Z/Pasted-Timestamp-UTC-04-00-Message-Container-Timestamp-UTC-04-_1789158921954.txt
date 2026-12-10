@@ -1,0 +1,233 @@
+Timestamp (UTC-04:00)
+	
+Message
+	
+Container
+
+Timestamp (UTC-04:00)
+	
+Message
+	
+Container
+
+September 11, 2026, 16:30
+file:///app/node_modules/@neondatabase/serverless/index.mjs:1384
+migration
+September 11, 2026, 16:30
+connect",o),this._clients=this._clients.filter(u=>u!==t),s&&(o.message="Connect\
+migration
+September 11, 2026, 16:30
+^
+migration
+September 11, 2026, 16:30
+TypeError: Cannot set property message of #<ErrorEvent> which has only a getter
+migration
+September 11, 2026, 16:30
+at An._connectionCallback (file:///app/node_modules/@neondatabase/serverless/index.mjs:1384:72)
+migration
+September 11, 2026, 16:30
+at An._handleErrorWhileConnecting (file:///app/node_modules/@neondatabase/serverless/index.mjs:1290:38)
+migration
+September 11, 2026, 16:30
+at An._handleErrorEvent (file:///app/node_modules/@neondatabase/serverless/index.mjs:1291:33)
+migration
+September 11, 2026, 16:30
+at fn.emit (file:///app/node_modules/@neondatabase/serverless/index.mjs:397:12)
+migration
+September 11, 2026, 16:30
+at v.reportStreamError (file:///app/node_modules/@neondatabase/serverless/index.mjs:1201:46)
+migration
+September 11, 2026, 16:30
+at v.emit (file:///app/node_modules/@neondatabase/serverless/index.mjs:397:12)
+migration
+September 11, 2026, 16:30
+at WebSocket.<anonymous> (file:///app/node_modules/@neondatabase/serverless/index.mjs:986:42)
+migration
+September 11, 2026, 16:30
+at callListener (/app/node_modules/ws/lib/event-target.js:290:14)
+migration
+September 11, 2026, 16:30
+at WebSocket.onError (/app/node_modules/ws/lib/event-target.js:230:9)
+migration
+September 11, 2026, 16:30
+at WebSocket.emit (node:events:524:28)
+migration
+September 11, 2026, 16:30
+Node.js v20.20.2
+migration
+September 11, 2026, 16:30
+Error in deferred logging: DrizzleQueryError: Failed query: select "id", "email", "first_name", "last_name", "profile_image_url", "account_status", "is_active", "last_login", "timezone", "data" from "users" where "users"."id" = $1
+migration
+September 11, 2026, 16:30
+params: ce9c8221-cf5f-4879-966a-d0eb48462f50
+migration
+September 11, 2026, 16:30
+at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+migration
+September 11, 2026, 16:30
+at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:152:18)
+migration
+September 11, 2026, 16:30
+... 2 lines matching cause stack trace ...
+migration
+September 11, 2026, 16:30
+at async Immediate.<anonymous> (/app/server/storage/middleware/logging.ts:1059:29) {
+migration
+September 11, 2026, 16:30
+query: 'select "id", "email", "first_name", "last_name", "profile_image_url", "account_status", "is_active", "last_login", "timezone", "data" from "users" where "users"."id" = $1',
+migration
+September 11, 2026, 16:30
+params: [ 'ce9c8221-cf5f-4879-966a-d0eb48462f50' ],
+migration
+September 11, 2026, 16:30
+cause: Error: Cannot use a pool after calling end on the pool
+migration
+September 11, 2026, 16:30
+at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+migration
+September 11, 2026, 16:30
+at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:153:11)
+migration
+September 11, 2026, 16:30
+at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+migration
+September 11, 2026, 16:30
+at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:152:18)
+migration
+September 11, 2026, 16:30
+at async Object.getUser (/app/server/storage/users.ts:131:22)
+migration
+September 11, 2026, 16:30
+at async Object.getDescription (/app/server/storage/users.ts:960:22)
+migration
+September 11, 2026, 16:30
+at async Immediate.<anonymous> (/app/server/storage/middleware/logging.ts:1059:29)
+migration
+September 11, 2026, 16:30
+}
+migration
+September 11, 2026, 16:30
+call reasons present: 6
+migration
+September 11, 2026, 16:30
+[db] driver=neon (serverless/WebSocket)
+migration
+September 11, 2026, 16:30
+[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+migration
+September 11, 2026, 16:30
+[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+migration
+September 11, 2026, 16:30
+=== call reasons: npx tsx /app/scripts/s1-migration/dev/seed-call-reasons.ts ===
+migration
+September 11, 2026, 16:30
+[LogsTransport] Failed to write log: DrizzleQueryError: Failed query: insert into "winston_logs" ("id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address") values (default, $1, $2, default, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning "id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address"
+migration
+September 11, 2026, 16:30
+params: warn,Entity metadata: logged table has no eligible metadata context,storage,{"service":"sirius","meta":{"tableName":"options_gender","operation":"mutation"}},entityMetadata,refused,,,logged table has no eligible metadata context,,,
+migration
+September 11, 2026, 16:30
+at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+migration
+September 11, 2026, 16:30
+at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:152:18)
+migration
+September 11, 2026, 16:30
+at async Object.create (/app/server/storage/system/logs.ts:212:21)
+migration
+September 11, 2026, 16:30
+at async LogsTransport.log (/app/server/services/logs-transport.ts:66:7) {
+migration
+September 11, 2026, 16:30
+query: 'insert into "winston_logs" ("id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address") values (default, $1, $2, default, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning "id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address"',
+migration
+September 11, 2026, 16:30
+params: [
+migration
+September 11, 2026, 16:30
+'warn',
+migration
+September 11, 2026, 16:30
+'Entity metadata: logged table has no eligible metadata context',
+migration
+September 11, 2026, 16:30
+'storage',
+migration
+September 11, 2026, 16:30
+'{"service":"sirius","meta":{"tableName":"options_gender","operation":"mutation"}}',
+migration
+September 11, 2026, 16:30
+'entityMetadata',
+migration
+September 11, 2026, 16:30
+'refused',
+migration
+September 11, 2026, 16:30
+null,
+migration
+September 11, 2026, 16:30
+null,
+migration
+September 11, 2026, 16:30
+'logged table has no eligible metadata context',
+migration
+September 11, 2026, 16:30
+null,
+migration
+September 11, 2026, 16:30
+null,
+migration
+September 11, 2026, 16:30
+null
+migration
+September 11, 2026, 16:30
+],
+migration
+September 11, 2026, 16:30
+cause: Error: Cannot use a pool after calling end on the pool
+migration
+September 11, 2026, 16:30
+at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+migration
+September 11, 2026, 16:30
+at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:153:11)
+migration
+September 11, 2026, 16:30
+at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+migration
+September 11, 2026, 16:30
+at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:152:18)
+migration
+September 11, 2026, 16:30
+at async Object.create (/app/server/storage/system/logs.ts:212:21)
+migration
+September 11, 2026, 16:30
+at async LogsTransport.log (/app/server/services/logs-transport.ts:66:7)
+migration
+September 11, 2026, 16:30
+}
+migration
+September 11, 2026, 16:30
+01:30:48 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {"service":"sirius","module":"entityMetadata","operation":"refused","description":"logged table has no eligible metadata context","meta":{"tableName":"options_gender","operation":"mutation"}}
+migration
+September 11, 2026, 16:30
+[LogsTransport] Failed to write log: DrizzleQueryError: Failed query: insert into "winston_logs" ("id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address") values (default, $1, $2, default, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning "id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address"
+migration
+September 11, 2026, 16:30
+params: warn,Entity metadata: logged table has no eligible metadata context,storage,{"service":"sirius","meta":{"tableName":"options_gender","operation":"mutation"}},entityMetadata,refused,,,logged table has no eligible metadata context,,,
+migration
+September 11, 2026, 16:30
+at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+migration
+September 11, 2026, 16:30
+at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:152:18)
+migration
+September 11, 2026, 16:30
+at async Object.create (/app/server/storage/system/logs.ts:212:21)
+migration
+September 11, 2026, 16:30
+at async LogsTransport.log (/app/server/services/logs-transport.ts:66:7) {
+migration
+September 11, 2026, 16:30
+query: 'insert into "winston_logs" ("id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address") values (default, $1, $2, default, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning "id", "level", "message", "timestamp", "source", "meta", "module", "operation", "entity_id", "host_entity_id", "description", "user_id", "user_email", "ip_address"',

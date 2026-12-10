@@ -1,0 +1,236 @@
+September 16, 2026, 11:35
+{
+migration
+September 16, 2026, 11:35
+"loader": "t-employer-rates",
+migration
+September 16, 2026, 11:35
+"logicVersion": 1,
+migration
+September 16, 2026, 11:35
+"dryRun": false,
+migration
+September 16, 2026, 11:35
+"forceReconcile": false,
+migration
+September 16, 2026, 11:35
+"summary": {
+migration
+September 16, 2026, 11:35
+"created": 0,
+migration
+September 16, 2026, 11:35
+"updated": 0,
+migration
+September 16, 2026, 11:35
+"unchanged": 145,
+migration
+September 16, 2026, 11:35
+"deleted": 0,
+migration
+September 16, 2026, 11:35
+"deactivated": 0,
+migration
+September 16, 2026, 11:35
+"reportOnly": 0,
+migration
+September 16, 2026, 11:35
+"rejected": 0
+migration
+September 16, 2026, 11:35
+},
+migration
+September 16, 2026, 11:35
+"rejectGate": {
+migration
+September 16, 2026, 11:35
+"status": "pass",
+migration
+September 16, 2026, 11:35
+"counts": {},
+migration
+September 16, 2026, 11:35
+"allowed": [
+migration
+September 16, 2026, 11:35
+"bad_rate"
+migration
+September 16, 2026, 11:35
+],
+migration
+September 16, 2026, 11:35
+"disallowed": []
+migration
+September 16, 2026, 11:35
+},
+migration
+September 16, 2026, 11:35
+"verify": {
+migration
+September 16, 2026, 11:35
+"status": "pass",
+migration
+September 16, 2026, 11:35
+"failures": 0
+migration
+September 16, 2026, 11:35
+},
+migration
+September 16, 2026, 11:35
+"findings": [],
+migration
+September 16, 2026, 11:35
+"blockingFindings": [],
+migration
+September 16, 2026, 11:35
+"detail": {
+migration
+September 16, 2026, 11:35
+"accountId": "6a23cea9-06ed-4ed0-b1fa-6f8c8d35e7e4",
+migration
+September 16, 2026, 11:35
+"chargeConfigName": null,
+migration
+September 16, 2026, 11:35
+"shopsStaged": 256,
+migration
+September 16, 2026, 11:35
+"shopsWithJson": 250,
+migration
+September 16, 2026, 11:35
+"shopsWithRates": 145,
+migration
+September 16, 2026, 11:35
+"shopsWithoutRates": 105,
+migration
+September 16, 2026, 11:35
+"entriesSeen": 727,
+migration
+September 16, 2026, 11:35
+"entriesNonHourlySkipped": 101,
+migration
+September 16, 2026, 11:35
+"entriesDeduped": 12,
+migration
+September 16, 2026, 11:35
+"tiesResolvedByPrecedence": 2,
+migration
+September 16, 2026, 11:35
+"ratesCreated": 0,
+migration
+September 16, 2026, 11:35
+"ratesUpdated": 0,
+migration
+September 16, 2026, 11:35
+"ratesAdopted": 0,
+migration
+September 16, 2026, 11:35
+"ratesRemoved": 0,
+migration
+September 16, 2026, 11:35
+"employersLoaded": 0,
+migration
+September 16, 2026, 11:35
+"entriesPerYear": {},
+migration
+September 16, 2026, 11:35
+"fastPathSkips": 145,
+migration
+September 16, 2026, 11:35
+"sweep": {
+migration
+September 16, 2026, 11:35
+"candidates": 0,
+migration
+September 16, 2026, 11:35
+"deleted": 0,
+migration
+September 16, 2026, 11:35
+"alreadyHandled": 0
+migration
+September 16, 2026, 11:35
+},
+migration
+September 16, 2026, 11:35
+"rejectSamples": {}
+migration
+September 16, 2026, 11:35
+},
+migration
+September 16, 2026, 11:35
+"runtime": {
+migration
+September 16, 2026, 11:35
+"timeZone": {
+migration
+September 16, 2026, 11:35
+"expected": "America/Los_Angeles",
+migration
+September 16, 2026, 11:35
+"runtimeTimeZone": "America/Los_Angeles",
+migration
+September 16, 2026, 11:35
+"source": "environment",
+migration
+September 16, 2026, 11:35
+"configured": "America/Los_Angeles",
+migration
+September 16, 2026, 11:35
+"storedOverride": "America/Los_Angeles",
+migration
+September 16, 2026, 11:35
+"dbSessionTimeZone": "America/Los_Angeles",
+migration
+September 16, 2026, 11:35
+"runtimeOffsets": {
+migration
+September 16, 2026, 11:35
+"standard": -480,
+migration
+September 16, 2026, 11:35
+"daylight": -420
+migration
+September 16, 2026, 11:35
+},
+migration
+September 16, 2026, 11:35
+"expectedOffsets": {
+migration
+September 16, 2026, 11:35
+"standard": -480,
+migration
+September 16, 2026, 11:35
+"daylight": -420
+migration
+September 16, 2026, 11:35
+},
+migration
+September 16, 2026, 11:35
+"node": "v20.20.2",
+migration
+September 16, 2026, 11:35
+"icu": "78.2",
+migration
+September 16, 2026, 11:35
+"tz": "2025c"
+migration
+September 16, 2026, 11:35
+}
+migration
+September 16, 2026, 11:35
+}
+migration
+September 16, 2026, 11:35
+}
+migration
+September 16, 2026, 11:35
+storage-operation logging SUPPRESSED for this run (default) — winston_logs will not reflect this run; failures surface via the RejectLog/run report. Re-enable with S1_LOADER_LOG_SAMPLE=1 (full) or N>1 (sampled)
+migration
+September 16, 2026, 11:35
+[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+migration
+September 16, 2026, 11:35
+[db] driver=neon (serverless/WebSocket)
+migration
+September 16, 2026, 11:35
+[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)

@@ -1,0 +1,143 @@
+I reviewed the current payment form, API, allocation plugin, and relevant history. There are **two different things that can “disappear”: the saved allocation selections and the ledger entries generated from them.** The handoff below distinguishes them so the other Replit fixes the right layer.
+
+## Copy/paste handoff for the other Replit
+
+### Goal
+Preserve ledger payment allocations throughout **Create → Edit → Update/Apply**, including allocations split between participants and statement periods.
+
+### 1. Use one persistent allocation format
+
+Store the complete allocation plan in:
+
+```ts
+payment.details.proposedAllocation
+```
+
+Format:
+
+```json
+{
+  "proposedAllocation": [
+    {
+      "eaId": "entity-account-id-1",
+      "amount": "75.00",
+      "statementYmd": "2026-09-01"
+    },
+    {
+      "eaId": "entity-account-id-2",
+      "amount": "25.00",
+      "statementYmd": "2026-09-01"
+    }
+  ]
+}
+```
+
+`eaId` is the ledger entity-account ID—not the underlying worker or employer ID.
+
+The top-level `ledgerEaId` identifies the primary participant; it **does not replace the allocation list**.
+
+### 2. Restore the saved allocations when opening Edit
+
+The edit form must initialize its participant boxes from `details.proposedAllocation`.
+
+- Group entries by `eaId`.
+- Sum each participant’s allocated amounts.
+- Restore each participant’s statement month/year and amount.
+- Keep the original primary participant first.
+- Hydrate only once after the payment loads; subsequent query refreshes must not overwrite unsaved edits.
+- Only use the legacy single-participant fallback when no saved allocation list exists.
+
+**Reference:**  
+`client/src/components/ledger/PaymentForm.tsx`  
+`client/src/components/ledger/ParticipantAllocationBox.tsx`
+
+### 3. Submit allocations on both Create and Update/Apply
+
+Both operations must serialize the current participant boxes back into `details.proposedAllocation`.
+
+- Emit a separate entry for each participant/statement-period combination.
+- Preserve unrelated payment details.
+- Do not replace the allocation list with only the primary `ledgerEaId`.
+- Validate that statement allocations equal the participant total and participant totals equal the payment amount.
+
+Our shared payment form uses this format for both POST and PUT.
+
+### 4. Preserve allocations on partial updates
+
+The update API must distinguish **omitted details** from **explicitly supplied details**.
+
+Our current validation uses:
+
+```ts
+const effectiveAmount =
+  validatedData.amount ?? existingPayment.amount;
+
+const effectiveDetails =
+  validatedData.details !== undefined
+    ? validatedData.details
+    : existingPayment.details;
+```
+
+Validate the effective allocation plan before saving. A status-only update must not silently clear existing allocations.
+
+Important: this preserves details when the field is **omitted**. Sending `details: {}` or `details: null` is not equivalent. If an Apply action supplies details, it must retain the allocation plan unless clearing it is intentional.
+
+Server validation should reject:
+- Invalid or missing entity-account references.
+- Invalid amounts or statement dates.
+- Duplicate participant/statement-period combinations.
+- Allocation totals that do not match the payment amount.
+
+**Reference:**  
+`server/modules/ledger/payments.ts`
+
+### 5. Generate ledger entries from the saved allocation plan
+
+After saving, execute allocation processing using the **returned, persisted payment**, not an incomplete request body.
+
+For each allocation:
+- Resolve its entity account.
+- Use its allocated amount and statement date.
+- Use a stable identity incorporating payment, plugin configuration, participant, and statement period.
+- Reconcile entries removed or changed by the edit.
+- Reapplying an unchanged payment must not create duplicates.
+
+**References:**  
+`server/modules/ledger/payments.ts` — `triggerPaymentChargePlugins`  
+`server/plugins/ledger/charge/plugins/paymentSimpleAllocation.ts`
+
+### 6. Protect against a separate ledger-entry disappearance risk
+
+**This remains a weakness in the current reference implementation; it is not a completed fix to copy.**
+
+The allocation plugin currently deletes an existing ledger entry before the replacement transaction is persisted. If replacement creation fails, the saved allocation plan can remain intact while its ledger entry disappears.
+
+The durable improvement is:
+
+- Update a matching entry in place where possible.
+- Otherwise perform replacement and stale-entry cleanup in one database transaction.
+- Roll back reconciliation if any entry write fails.
+- Report failure to the UI rather than indicating successful application.
+
+Do not delete the existing entries first and assume later insertion will succeed.
+
+### Acceptance tests
+
+1. Create a payment split across two participants; reopen Edit and confirm both allocations remain.
+2. Split one participant across two statement periods; reopen and confirm both periods and amounts remain.
+3. Update only status or memo; allocations remain unchanged.
+4. Apply the same payment twice; no duplicate ledger entries appear.
+5. Change an amount, participant, or statement period; the resulting entries match the revised plan.
+6. Reject invalid totals without changing the payment.
+7. Simulate an entry-write failure during replacement; existing entries remain and the user sees an error.
+8. Verify cleared/non-cleared status transitions reconcile entries correctly.
+
+---
+
+### What I could confirm from history
+
+This project already contains the shared create/edit allocation persistence described above. It also gained failure reporting and an administrator **resave/rebuild charge entries** operation for missing or outdated generated entries.
+
+I **could not confirm a historical change that made payment allocation replacement atomic**. The other Replit should not assume that protection already exists.
+
+No application code was changed during this review.

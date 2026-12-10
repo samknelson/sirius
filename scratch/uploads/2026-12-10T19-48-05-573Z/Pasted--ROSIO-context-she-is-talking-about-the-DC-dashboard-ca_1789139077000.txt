@@ -1,0 +1,108 @@
+
+
+
+ROSIO:
+[
+context: she is talking about the DC dashboard card
+Currently on Disability Credit 2
+Zana [dc test] Brown 1 month (s) • 60h total • 2026: 2/6 used
+]
+The portion in yellow doesnt match and I think it should. Would there be any reason why it wouldnt? 
+
+ME:
+There is a lot going on in this example.
+
+In the system, we have multiple statuses for a DC credit month. The first number shows how many have been "granted"
+The second number shows us effectively how many WILL be granted eventually, or how many 
+
+Zana initially approved for 3 months of DC credit
+At that moment, she was granted 2 months of DC credit for Jun 2026 work month and Jul 2026 work month.
+The hours for work month Aug 2026 (which grant Nov 2026 coverage) were APPROVE but set to "queued"
+To avoid too much moving back and forth, we approve a month of DC but don't approve it until the release window is met.
+
+The employer later changed the reported hours for 2026 so the previously granted month was removed.
+So now they are only set to receive 2 out of 6 months of their DC for this period.
+But only 1 month has been granted.
+
+So what you are seeing is
+"1 month granted"
+"2/6 months approved and WILL be granted IF no ER changes reporting to send them past the threshold"
+
+
+ROSIO:
+Also, I don't see where I could easily click to go to the members on DC hours from the DC section. 
+
+ME:
+If  you are referring to the "Disibality Credit" tab on a specific owrker record, that is scoped to an individual worker and you cannot go to ALL members on DC hours from that section.
+
+If you want to see ALL members on DC hours, that is on the "Disability Credit" dashboard card under "Currently on Disability Credit"
+
+
+ROSIO:
+On Coverage months, we are used to the set up showing the work month contribution month to coverage month, can we reverse this? 
+
+It would be nice if it was numbered to by the month that they are on DC. 
+Example- 1. June 2026 hours -> Sept 2026 coverage.  
+If it's DC I don't think it matters if it says "hours" or not. 
+
+I would understand it better if it just said; 
+1. June 2026 DC or credit -> Sept 2026 coverage.
+Or 
+June 2026-> Sept 2026 coverage (Disability Credit) 
+
+
+ME:
+Yes, we will start a case to implement this improvement! Thanks for the feedback!
+
+
+ROSIO:
+To the far right, where it says "Open" what is this function supposed to be for? 
+
+ME:
+You are seeing a list of cases, if you click "Open" that takes you into the details of a specific case.
+
+
+ROSIO:
+Can this say "Credit months instead?" Same we would like it reversed to the month of the credit showing on top and the coverage month in the bottom in the smaller font. 
+
+ME: 
+Yes, we will start a case to implement this improvement! Thanks for the feedback!
+
+ROSIO:
+I don't think we need this extra language "0 of 60 hours reported — Disability Credit adds 60" or why would it be there? 
+
+ME:
+We thought it would be useful to see their hours history and how many hours would be added just for context. That way you can be sure you aren't granting DC for a month that already has sufficient hours reported. It can go away if you'd like.
+
+
+ROSIO:
+Also, based on this, I don't think DC is allowing retro DC or is it? I don't have a problem either way, I just want to know. Or is it just allowing it for the months with 0 hours after FMLA req is met? 
+
+ME:
+That is not correct. You can absolutely grant retro DC, but you can't (and wouldn't want to) if the member already has coverage for that month. That is what you are seeing in this example. Look at the case I just opened for Concepcion Perez and you will see this in action:
+https://doofuegqwl1xr.cloudfront.net/bao/dc/cases/202ee6bd-dd19-494d-9fc7-0c679918facd
+
+
+ROSIO:
+This says hours 225, I do not understand why? If members min hours are 60, 80, 100, how could 225 hours be used?
+
+ME:
+The ER reported hours so we only granted the difference.
+In this Example,
+Feb: ER reported 0, we granted 60 DC
+Mar: ER reported 0, we granted 60 DC
+Apr: ER reported 0, we granted 60 DC
+Jun: ER reported 15, we granted 45 DC
+Total = 225
+
+ROSIO:
+I tried opening a new case just to see the process from scratch. What happens when there is no prior FMLA, but there's an FMLA denial letter? How would we add that? I didn't see a section for that. I saw "open exception case" but shouldn't it be an option, not an exception case? 
+
+ME:
+Currently, opening an exception case is the path to open a DC case when there is a denial letter. What other "exceptions" would exist?
+
+ROSIO:
+As the reviewer, is there a section where I confirm that it truly is an exception case? 
+
+ME:
+What do you mean be "truly an exception case" - is that different than an FMLA Denial Letter case?

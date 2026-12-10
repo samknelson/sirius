@@ -1,0 +1,66 @@
+# Fixes from Mitchell's first test round (Dec 9)
+
+For: Replit (S2, bao-replit-main, tested at e827ab9ef on staging, post_and_flag mode)
+Spec: `replit-duplicate-workers-v2-upload.md`. Tests: `upload-duplicate-test-edits.md`.
+
+Passed: baseline, A1 to A7, C1, C8, D1 to D9, F1, F2, G1, G3. The fixes below are in priority order.
+
+---
+
+## 1. Strong match with a different SSN: attach, don't create (E1, E2, B2)
+
+**Now:** in `classifyUploadRowScenario` (`server/services/worker-match/scenario.ts`), a row whose SSN is unrelated to the worker's, but whose name and DOB match at Strong (same name or swapped or subset, same DOB), falls to "Any other possible duplicate". The provisional decision is **create a new worker**, plus a "Possible duplicate" review item. In post_and_flag that creates a duplicate worker that someone then has to merge.
+
+**Change:** for a Strong candidate with `ssnSource = actual` and SSN level `different`, use the same provisional decision as scenario B without a document:
+- attach to that worker
+- save the row's SSN as **Reported SSN (unconfirmed)**
+- open a review item titled **"New SSN reported for this worker: SSN changed or a different person?"**
+
+Resolving it offers:
+- **SSN changed:** confirm the new SSN, optionally with a document. This uses the existing confirm/replace service.
+- **The SSN on file is right:** mark the reported SSN as Incorrectly reported.
+- **Different person:** move the hours to a new worker and record the pair as not a duplicate.
+
+Label it scenario B on the panel ("Possible changed SSN"). The employer balance is unchanged either way.
+
+**Medium** matches with a different SSN (E4 to E8) keep today's behavior: create a new worker, with a "Possible duplicate" review item. Those passed: they showed "Possible new worker" with a review item.
+
+Tests: E1, E2, E3 and B2 attach to the existing worker, with a Reported SSN and the new review item. E4 to E8 are unchanged.
+
+## 2. Offer "SSN changed" on every flagged row for staff (B1)
+
+**Now:** the staff buttons "Scenario B: SSN changed" and "Scenario B with SSN document" appear only when the row's effective decision is already attach (`row.target`, and `canUploadDocument` requires `effective.action === "attach"`). On a "Possible new worker" row, staff have to attach first before the B options appear, so B1 looked like it never offered a document.
+
+**Change:** for each candidate worker on a flagged row, offer staff "SSN changed: WORKER (no document)" and "SSN changed: WORKER, upload SSN document" directly, whatever the current decision is. After fix 1, most of these rows will already be attach.
+
+## 3. Show the refusal when the new SSN belongs to someone else (B3)
+
+The classifier already refuses B onto another worker's SSN ("This SSN belongs to another worker…"). Make sure staff see that refusal text on the panel when they try it, with a **Open merge wizard** button for the pair. Mitchell's B3 run showed only the employer note, so re-test as staff after fixes 1 and 2.
+
+## 4. Invalid SSN on a worker who already has a valid SSN (C2 to C6)
+
+**Now:** an invalid SSN that matches a worker by name and DOB opens a review item **"Worker has no valid SSN"**. That's wrong when the matched worker already has a valid actual SSN. Only the uploaded number is bad.
+
+**Change:**
+- If the matched worker has a valid actual SSN: title the review item **"Employer reported an invalid SSN for this worker"**. The panel line should read "Worker's SSN on file is kept. The reported number is saved as an alternate tax ID." These items must not be auto-closed by the "valid SSN arrives" rule (`identity-review.ts` ~line 299), since the worker already has one. Staff close them by hand after contacting the employer.
+- Keep "Worker has no valid SSN" only for workers that truly have no valid actual SSN (C8 and new workers).
+
+## 5. Stop mode: don't stop scenario C rows that matched (4.12 / C1)
+
+In stop_and_resolve, a scenario C row matched by name and DOB sets `level: "strong"` with `openReview: true`, so `levelStops` stops it. A matched row has a worker and its hours are attributed, so it shouldn't stop. Only unmatched invalid tax IDs stop, unless allowInvalidTaxId is on. Fix: give the matched C branch `level: null` (or a dedicated flag) so it opens its review item without stopping.
+
+## 6. DOB placeholders and future dates (F3, F4)
+
+The upload accepts DOB 1/1/1900 and future dates. Matching already treats them as missing, so no wrong match happens. Add a **validation warning** (not a block) on the upload's validation step for any row with a future DOB or 1900-01-01: "Date of birth looks like a placeholder or is in the future. Please check your file." Make it a block in stop_and_resolve.
+
+## 7. Employer view check (H1)
+
+As an employer user, Mitchell saw a name, SSN last 4 and DOB on a row matched to a worker at another employer. The panel said "Posts to an existing worker. Saves 'NAME' as another name the worker is known by", so the row's SSN matched that worker exactly (scenario D).
+
+Check and confirm in writing:
+- whether the name, last 4 and DOB on the employer panel are the **uploaded row's** values or the **matched worker's**. The matched worker's name, SSN and DOB must never appear for a worker with no hours at this employer (`visibleWorker` looks right; check the other lines on the panel, such as the reasons and the alias line).
+- **Scenario D across employers:** an exact SSN that belongs to another employer's worker, with a different name, posts silently and saves an alias. Add a review item **"SSN matches a worker this employer hasn't reported before, under a different name"**, so the fund sees it. The employer panel says only "We matched this row to an existing worker. The fund may follow up." If the name is exact, no review item is needed (the worker changed jobs).
+
+## 8. Re-run after the fixes
+
+Re-run B1 to B3, C2 to C6, E1 to E8, F3, F4 and H1 in post_and_flag. Then re-run the whole file in stop_and_resolve.

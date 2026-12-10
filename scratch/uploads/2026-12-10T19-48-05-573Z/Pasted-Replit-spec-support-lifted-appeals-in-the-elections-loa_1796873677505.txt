@@ -1,0 +1,45 @@
+Replit spec: support lifted appeals in the elections loader (t16-elections)
+Branch: bao-replit-main. Files: scripts/s1-migration/load-elections.ts (reconcileAppealExemptions), scripts/s1-migration/lib/appeal-catalog.ts, tests.
+
+Problem
+The Dec 9 daily sync failed with appeal_name_unmapped = 1 (election nid 16654634, policy nid 8868661, reason policy_name_unmapped). That election was imported earlier as an appeal eligibility exemption (data.source.kind = 's1_appeal_election'). On 2026-11-30 staff moved it in S1 from an appeal policy to the regular "UNITE HERE Plan" (8868661, 163k elections). In other words, the appeal was lifted.
+
+Today the loader can't handle this. A row in ownedNidSet whose policy no longer maps to the appeal catalog is rejected (appeal_name_unmapped). That reject is not allowed, so the fleet fails every night until someone edits S1 back.
+
+Ruling (Mitchell, 2026-12-09): exemptions can be lifted, and S2 must support it.
+
+Change
+In reconcileAppealExemptions, when an election is NOT in the catalog:
+
+Lifted appeal (new). All of these are true:
+
+ownedNidSet.has(row.nid) (S2 already holds an exemption for this election),
+the policy resolves to exactly one staged policy node (policyMatches.length === 1, one distinct title),
+that title does NOT contain "appeal" after normalizeTypeName.
+Then remove the owned exemption with s1EligibilityExemptions.deleteForS1AppealElection(row.nid), the same call the vanished-election sweep uses. Do this under the same DRY_RUN handling as the sweep (dry run: count only, no write). No reject. Count it in a new report.appealExemptions.lifted (and in summary.deleted). Put the election nid in a capped sample list liftedSamples (S1 nids only, max 25).
+
+If the delete throws (for example, duplicate owned rows), reject appeal_exemption_write_failed with { nid, code } as today. Don't swallow it.
+Lifting doesn't depend on deletionSweepComplete. The evidence here is a staged election that is present and points at a staged non-appeal policy. That's positive evidence, not missing evidence.
+Still reject appeal_name_unmapped (unchanged) when:
+
+the policy title contains "appeal" but isn't in APPEAL_CATALOG (unknown appeal name),
+or the election is owned and the policy ref is missing, the policy node isn't staged, or it's ambiguous (policy_ref_missing / policy_source_missing / policy_source_ambiguous). We can't prove a lift from missing evidence.
+If a lifted election later goes back to an appeal policy, the normal path recreates the exemption (upsertForS1AppealElection). No extra work.
+
+The regular election import path for this election is unchanged. It already loads as an ordinary election on its new policy.
+
+Bump LOGIC_VERSION so every election re-classifies once.
+
+Tests (add to the existing elections/appeal tests)
+Owned election moves to a non-appeal policy: exemption deleted, lifted = 1, no reject. A rerun is a no-op (lifted = 0, nothing owned).
+Same with --dry-run: lifted = 1, the exemption still exists.
+Owned election moves to a policy whose title contains "appeal" but isn't in the catalog: still appeal_name_unmapped with policy_name_unmapped, exemption untouched.
+Owned election whose policy ref is removed, or points at an unstaged nid: still rejected, exemption untouched.
+Non-owned election on a normal policy: ignored as today (no reject, no count).
+Lifted, then moved back to a catalog appeal policy: exemption recreated.
+Docs
+Add a line to scripts/s1-migration/RUNBOOK.md / README.md where appeal exemptions are described: "An appeal election moved to a non-appeal policy in S1 is a lifted appeal. Its S2 exemption is removed (appealExemptions.lifted). Ruled by Mitchell 2026-12-09."
+
+Acceptance
+On the next production daily run, elections passes. appealExemptions.lifted >= 1 includes election 16654634, and trust_benefit_eligibility_exemptions has no row with data->'source'->>'electionNid' = '16654634'.
+

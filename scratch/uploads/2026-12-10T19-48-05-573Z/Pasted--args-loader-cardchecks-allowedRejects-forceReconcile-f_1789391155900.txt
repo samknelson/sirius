@@ -1,0 +1,148 @@
+{
+  "args": {
+    "loader": "cardchecks",
+    "allowedRejects": [],
+    "forceReconcile": false
+  },
+  "report": {
+    "detail": {
+      "stats": {
+        "adopted": 0,
+        "created": 1169,
+        "updated": 0,
+        "fastPathSkips": 0,
+        "noWorkerHandler": 3,
+        "multiWorkerTargets": 0
+      },
+      "sweep": {
+        "records": {
+          "candidates": 0,
+          "alreadyHandled": 0,
+          "pendingRetentionByStatus": {}
+        },
+        "definitions": {
+          "candidates": 0,
+          "alreadyHandled": 0
+        }
+      },
+      "dryRun": false,
+      "loader": "cardchecks",
+      "inScope": 1172,
+      "rejects": {},
+      "stagedLogs": 1992047,
+      "definitions": {
+        "staged": 4,
+        "adopted": 0,
+        "created": 4,
+        "skipped": 0,
+        "updated": 0,
+        "fastPathSkips": 0
+      },
+      "defectClasses": {
+        "noWorkerHandler": 3,
+        "signedWithoutEsig": 0,
+        "offlineKeysPresent": 0,
+        "acceptanceTsInvalid": 0,
+        "dualAcceptanceMismatch": 67
+      },
+      "fastPathSkips": 0,
+      "rejectSamples": {},
+      "allowedRejects": [],
+      "cellMismatches": [],
+      "elapsedSeconds": 238,
+      "verifyFailures": 801,
+      "recordsWithEsig": 801,
+      "recordsWithJson": 803,
+      "loadedByDefinition": {
+        "13230404 (Payroll Deduction Form - Kaiser)": {
+          "signed": 597,
+          "revoked": 63,
+          "unsigned": 157
+        },
+        "13230405 (Payroll Deduction Form - Health Net)": {
+          "signed": 110,
+          "revoked": 28,
+          "unsigned": 202
+        },
+        "13231606 (Health Net Binding Arbitration Agreement)": {
+          "signed": 1,
+          "unsigned": 5
+        },
+        "13231607 (Kaiser Foundation Health Plan Arbitration Agreement)": {
+          "signed": 2,
+          "unsigned": 4
+        }
+      },
+      "stagedByDefinition": {
+        "13230404 (Payroll Deduction Form - Kaiser)": {
+          "signed": 597,
+          "revoked": 63,
+          "unsigned": 158
+        },
+        "13230405 (Payroll Deduction Form - Health Net)": {
+          "signed": 110,
+          "revoked": 29,
+          "unsigned": 202
+        },
+        "13231606 (Health Net Binding Arbitration Agreement)": {
+          "signed": 1,
+          "unsigned": 6
+        },
+        "13231607 (Kaiser Foundation Health Plan Arbitration Agreement)": {
+          "signed": 2,
+          "unsigned": 4
+        }
+      },
+      "unresolvedHandlerNids": {
+        "notStaged": 0,
+        "byStagedBundle": {}
+      }
+    },
+    "dryRun": false,
+    "loader": "cardchecks",
+    "verify": {
+      "status": "fail",
+      "failures": 801
+    },
+    "runtime": {
+      "timeZone": {
+        "tz": "2025c",
+        "icu": "78.2",
+        "node": "v20.20.2",
+        "source": "environment",
+        "expected": "America/Los_Angeles",
+        "configured": "America/Los_Angeles",
+        "runtimeOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "storedOverride": "America/Los_Angeles",
+        "expectedOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "runtimeTimeZone": "America/Los_Angeles",
+        "dbSessionTimeZone": "America/Los_Angeles"
+      }
+    },
+    "summary": {
+      "created": 1173,
+      "deleted": 0,
+      "updated": 0,
+      "rejected": 0,
+      "unchanged": 0,
+      "reportOnly": 0,
+      "deactivated": 0
+    },
+    "findings": [],
+    "rejectGate": {
+      "counts": {},
+      "status": "pass",
+      "allowed": [],
+      "disallowed": []
+    },
+    "logicVersion": 1,
+    "forceReconcile": false,
+    "blockingFindings": []
+  }
+}

@@ -1,0 +1,1376 @@
+{
+  "args": {
+    "mode": "daily",
+    "dryRun": false,
+    "command": "sync",
+    "profile": "production",
+    "keepGoing": true,
+    "skipStage": false,
+    "forceReconcile": false
+  },
+  "report": {
+    "mode": "daily",
+    "fleet": [
+      {
+        "id": "seed-trust-config",
+        "reason": "operator ran daily sync with --skip-seeders",
+        "script": "seed-trust-config.ts",
+        "status": "skipped"
+      },
+      {
+        "id": "seed-policy-benefits",
+        "reason": "operator ran daily sync with --skip-seeders",
+        "script": "seed-policy-benefits.ts",
+        "status": "skipped"
+      },
+      {
+        "id": "options",
+        "loader": "t4-options",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 0,
+          "unchanged": 40,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 5.8,
+        "logicVersion": 2,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "contacts-workers",
+        "loader": "t3t1-contacts-workers",
+        "status": "fail",
+        "verify": {
+          "status": "fail",
+          "failures": 1
+        },
+        "summary": {
+          "created": 74,
+          "deleted": 0,
+          "updated": 103,
+          "rejected": 17519,
+          "unchanged": 254053,
+          "reportOnly": 21,
+          "deactivated": 0
+        },
+        "exitCode": 1,
+        "failures": [
+          "process exit 1",
+          "verifyFailures=1"
+        ],
+        "rejectGate": {
+          "counts": {
+            "duplicate_email": 11,
+            "address_incomplete": 4,
+            "worker_id_value_collision": 17504
+          },
+          "status": "pass",
+          "allowed": [
+            "worker_id_value_collision",
+            "duplicate_email",
+            "address_incomplete",
+            "phone_invalid",
+            "contact_no_name",
+            "ssn_collision_q36",
+            "worker_contact_unresolved",
+            "worker_gender_unresolved",
+            "sirius_id_assigned"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 1440,
+        "logicVersion": 3,
+        "findingsByKind": {
+          "deleted_in_s1": 21
+        },
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "users",
+        "loader": "t27-users",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 8,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 364,
+          "unchanged": 4255,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {
+            "no_resolvable_worker": 364
+          },
+          "status": "pass",
+          "allowed": [
+            "no_resolvable_worker",
+            "no_resolvable_worker",
+            "ambiguous_worker_email"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 120.6,
+        "logicVersion": 2,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "log-notes",
+        "loader": "s1-log-notes",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 381,
+          "deleted": 2,
+          "updated": 6,
+          "rejected": 0,
+          "unchanged": 64279,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 399.6,
+        "logicVersion": 3,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "beneficiaries",
+        "loader": "t-bao-beneficiaries",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 15,
+          "deleted": 0,
+          "updated": 2,
+          "rejected": 0,
+          "unchanged": 3741,
+          "reportOnly": 1,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 19.6,
+        "logicVersion": 1,
+        "findingsByKind": {
+          "source_worker_missing": 1
+        },
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "member-statuses",
+        "loader": "t6-member-statuses",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 18,
+          "deleted": 0,
+          "updated": 7,
+          "rejected": 0,
+          "unchanged": 69343,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 24.9,
+        "logicVersion": 1,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "employers",
+        "loader": "t7t24-employers",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 91,
+          "unchanged": 766,
+          "reportOnly": 14,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {
+            "duplicate_email": 13,
+            "shopcontact_no_name": 73,
+            "shopcontact_employer_unresolved": 5
+          },
+          "status": "pass",
+          "allowed": [
+            "duplicate_email",
+            "shopcontact_no_name",
+            "phone_invalid",
+            "shopcontact_employer_unresolved"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 6.4,
+        "logicVersion": 1,
+        "findingsByKind": {
+          "deleted_in_s1": 14
+        },
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "policies",
+        "loader": "t-policies",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 138,
+          "unchanged": 16,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {
+            "policy_unmatched_unreferenced": 138
+          },
+          "status": "pass",
+          "allowed": [
+            "policy_unmatched_unreferenced"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 63.5,
+        "logicVersion": 1,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "employer-policies",
+        "loader": "t-employer-policies",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 0,
+          "unchanged": 256,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 5.2,
+        "logicVersion": 1,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "employer-rates",
+        "loader": "t-employer-rates",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 0,
+          "unchanged": 154,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [
+            "bad_rate"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 6,
+        "logicVersion": 2,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "relationships",
+        "loader": "t15-relationships",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 13,
+          "deleted": 0,
+          "updated": 1,
+          "rejected": 0,
+          "unchanged": 36245,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [
+            "future_start_date"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 23.9,
+        "logicVersion": 2,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "employee-ids",
+        "loader": "n4-employee-ids",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 0,
+          "unchanged": 462,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 5.2,
+        "logicVersion": 1,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "elections",
+        "loader": "t16-elections",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 52,
+          "deleted": 0,
+          "updated": 58,
+          "rejected": 1852,
+          "unchanged": 247366,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {
+            "worker_unmapped": 104,
+            "end_not_after_start": 1726,
+            "appeal_end_not_after_start": 22
+          },
+          "status": "pass",
+          "allowed": [
+            "end_not_after_start",
+            "worker_unmapped",
+            "benefit_unmapped",
+            "appeal_end_not_after_start"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 61.8,
+        "logicVersion": 2,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "benefit-history",
+        "loader": "t17-benefit-history",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 426,
+          "deleted": 318,
+          "updated": 0,
+          "rejected": 84376,
+          "unchanged": 574193,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {
+            "start_missing": 18,
+            "worker_unmapped": 276,
+            "benefit_unmapped": 6863,
+            "end_before_start": 5359,
+            "relation_unmapped": 71857,
+            "benefit_ref_missing": 3
+          },
+          "status": "pass",
+          "allowed": [
+            "start_missing",
+            "end_before_start",
+            "benefit_unmapped",
+            "benefit_ref_missing",
+            "subscriber_worker_mismatch",
+            "worker_unmapped",
+            "relation_unmapped"
+          ],
+          "disallowed": []
+        },
+        "durationSec": 401.2,
+        "logicVersion": 3,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "payments",
+        "loader": "t19-payments",
+        "status": "fail",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 26,
+          "deleted": 12,
+          "updated": 13,
+          "rejected": 43,
+          "unchanged": 4743,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 1,
+        "failures": [
+          "process exit 1",
+          "disallowed rejects: status_missing=10"
+        ],
+        "rejectGate": {
+          "counts": {
+            "amount_missing": 33,
+            "status_missing": 10
+          },
+          "status": "fail",
+          "allowed": [
+            "amount_missing",
+            "account_unensured"
+          ],
+          "disallowed": [
+            {
+              "count": 10,
+              "reason": "status_missing"
+            }
+          ]
+        },
+        "durationSec": 28.5,
+        "remediation": "Review stream-specific repair-financial-links read-only inventory at the retained checkpoint; resolve blockers and separately approve exact evidence before reconciliation. Force does not authorize reassignment.",
+        "logicVersion": 2,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0,
+        "financialIdentity": {
+          "counts": {
+            "payment_staged": 4825,
+            "payment_matched": 4782,
+            "payment_employer": 3132,
+            "attribution_mismatches": 0,
+            "payment_missing_target": 43,
+            "attribution_coordinates": 903,
+            "payment_proven_contact_worker": 1693
+          },
+          "status": "pass",
+          "blocked": 0,
+          "mismatched": 0,
+          "attributionMismatches": 0
+        }
+      },
+      {
+        "id": "hours",
+        "loader": "t20-hours",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 3703669,
+          "rejected": 0,
+          "unchanged": 0,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 2244.5,
+        "logicVersion": 2,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "ledger",
+        "loader": "t18-ledger",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 2833,
+          "deleted": 2,
+          "updated": 0,
+          "rejected": 0,
+          "unchanged": 402220,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 463.3,
+        "logicVersion": 3,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0,
+        "financialIdentity": {
+          "counts": {
+            "ar_staged": 405053,
+            "ar_matched": 405053,
+            "ar_employer": 398489,
+            "attribution_mismatches": 0,
+            "attribution_coordinates": 1198,
+            "ar_proven_contact_worker": 6564
+          },
+          "status": "pass",
+          "blocked": 0,
+          "mismatched": 0,
+          "attributionMismatches": 0
+        }
+      },
+      {
+        "id": "cardchecks",
+        "loader": "cardchecks",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 2,
+          "deleted": 0,
+          "updated": 1,
+          "rejected": 0,
+          "unchanged": 1492,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 357.5,
+        "logicVersion": 1,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      },
+      {
+        "id": "enrollment-packet-tags",
+        "loader": "t29-enrollment-packet-tags",
+        "status": "pass",
+        "verify": {
+          "status": "pass",
+          "failures": 0
+        },
+        "summary": {
+          "created": 0,
+          "deleted": 0,
+          "updated": 0,
+          "rejected": 0,
+          "unchanged": 14791,
+          "reportOnly": 0,
+          "deactivated": 0
+        },
+        "exitCode": 0,
+        "failures": [],
+        "rejectGate": {
+          "counts": {},
+          "status": "pass",
+          "allowed": [],
+          "disallowed": []
+        },
+        "durationSec": 22.1,
+        "logicVersion": 1,
+        "findingsByKind": {},
+        "forceReconcile": false,
+        "blockingFindings": 0
+      }
+    ],
+    "gates": {
+      "fleet": "fail",
+      "stage": "pass",
+      "parity": "fail",
+      "wmbEvents": "skipped",
+      "findingsMode": "pass (daily: ruled findings surface for triage)",
+      "financialIdentity": "pass"
+    },
+    "stage": {
+      "status": "pass",
+      "exitCode": 0,
+      "mismatches": 0,
+      "durationSec": 5081.1,
+      "resultError": null,
+      "countEvidence": [
+        {
+          "source": "terms",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 642,
+          "staleRemoved": 0,
+          "payloadExtracted": 642,
+          "sourceCountAfter": 642,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 642,
+          "sourceCountBefore": 642,
+          "extractionStartedAt": "2026-11-18T08:02:44.918Z",
+          "extractionFinishedAt": "2026-11-18T08:02:45.596Z"
+        },
+        {
+          "source": "sirius_contact",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 133887,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 296,
+          "sourceCountAfter": 133887,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 133887,
+          "sourceCountBefore": 133887,
+          "extractionStartedAt": "2026-11-18T08:02:45.598Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:05:56.629Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_worker",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 120343,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 150,
+          "sourceCountAfter": 120343,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 120343,
+          "sourceCountBefore": 120343,
+          "extractionStartedAt": "2026-11-18T08:02:45.598Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:05:54.374Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_contact_relationship",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 36259,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 14,
+          "sourceCountAfter": 36259,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 36259,
+          "sourceCountBefore": 36259,
+          "extractionStartedAt": "2026-11-18T08:05:56.631Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:06:16.274Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "grievance_shop",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 264,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 8,
+          "sourceCountAfter": 264,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 264,
+          "sourceCountBefore": 264,
+          "extractionStartedAt": "2026-11-18T08:05:56.631Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:06:04.178Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "grievance_shop_contact",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 580,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 0,
+          "sourceCountAfter": 580,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 580,
+          "sourceCountBefore": 580,
+          "extractionStartedAt": "2026-11-18T08:06:16.275Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:06:21.379Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_trust_provider",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 13,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 0,
+          "sourceCountAfter": 13,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 13,
+          "sourceCountBefore": 13,
+          "extractionStartedAt": "2026-11-18T08:06:16.275Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:06:20.780Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_trust_benefit",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 20,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 0,
+          "sourceCountAfter": 20,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 20,
+          "sourceCountBefore": 20,
+          "extractionStartedAt": "2026-11-18T08:06:21.379Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:06:26.015Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_trust_worker_election",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 247791,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 148,
+          "sourceCountAfter": 247791,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 247791,
+          "sourceCountBefore": 247791,
+          "extractionStartedAt": "2026-11-18T08:06:21.379Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:09:13.188Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_trust_worker_benefit",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 659154,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 693,
+          "sourceCountAfter": 659154,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 659154,
+          "sourceCountBefore": 659154,
+          "extractionStartedAt": "2026-11-18T08:09:13.189Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:13:54.341Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_json_definition",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 154,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 25,
+          "sourceCountAfter": 154,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 154,
+          "sourceCountBefore": 154,
+          "extractionStartedAt": "2026-11-18T08:09:13.189Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:09:19.170Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_payperiod",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 3708067,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 8736,
+          "sourceCountAfter": 3708067,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 3708067,
+          "sourceCountBefore": 3708067,
+          "extractionStartedAt": "2026-11-18T08:14:14.804Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:53:53.643Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "smf_worker_month",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 2639218,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 1402,
+          "sourceCountAfter": 2639218,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 2639218,
+          "sourceCountBefore": 2639218,
+          "extractionStartedAt": "2026-11-18T08:53:53.644Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T09:12:23.763Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_employee",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 462,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 0,
+          "sourceCountAfter": 462,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 462,
+          "sourceCountBefore": 462,
+          "extractionStartedAt": "2026-11-18T08:13:54.342Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:13:59.093Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_payment",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 4825,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 49,
+          "sourceCountAfter": 4825,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 4825,
+          "sourceCountBefore": 4825,
+          "extractionStartedAt": "2026-11-18T08:13:54.342Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:14:01.331Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_ledger_account",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 3,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 0,
+          "sourceCountAfter": 3,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 3,
+          "sourceCountBefore": 3,
+          "extractionStartedAt": "2026-11-18T08:14:01.341Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:14:07.162Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_phonenumber",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 4203,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 34,
+          "sourceCountAfter": 4203,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 4203,
+          "sourceCountBefore": 4203,
+          "extractionStartedAt": "2026-11-18T08:14:01.341Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:14:10.121Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_log",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 2345949,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 1630,
+          "sourceCountAfter": 2345949,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 2345949,
+          "sourceCountBefore": 2345949,
+          "extractionStartedAt": "2026-11-18T09:12:23.764Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T09:26:08.694Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "sirius_bulk",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 46,
+          "staleRemoved": 0,
+          "identityVerified": true,
+          "payloadExtracted": 0,
+          "sourceCountAfter": 46,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 46,
+          "sourceCountBefore": 46,
+          "extractionStartedAt": "2026-11-18T08:14:10.121Z",
+          "deferredOutsideRange": true,
+          "extractionFinishedAt": "2026-11-18T08:14:14.803Z",
+          "identityVerificationAttempts": 1
+        },
+        {
+          "source": "raw:sirius_ledger_ar",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 405053,
+          "staleRemoved": 4,
+          "payloadExtracted": 405053,
+          "sourceCountAfter": 405053,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 405053,
+          "sourceCountBefore": 405053,
+          "extractionStartedAt": "2026-11-18T09:26:08.695Z",
+          "extractionFinishedAt": "2026-11-18T09:26:49.209Z"
+        },
+        {
+          "source": "raw:users",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 4305,
+          "staleRemoved": 0,
+          "payloadExtracted": 4305,
+          "sourceCountAfter": 4305,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 4305,
+          "sourceCountBefore": 4305,
+          "extractionStartedAt": "2026-11-18T09:26:49.209Z",
+          "extractionFinishedAt": "2026-11-18T09:26:55.061Z"
+        },
+        {
+          "source": "raw:users_roles",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 8790,
+          "staleRemoved": 0,
+          "payloadExtracted": 8790,
+          "sourceCountAfter": 8790,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 8790,
+          "sourceCountBefore": 8790,
+          "extractionStartedAt": "2026-11-18T09:26:49.209Z",
+          "extractionFinishedAt": "2026-11-18T09:26:55.061Z"
+        },
+        {
+          "source": "raw:role",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 15,
+          "staleRemoved": 0,
+          "payloadExtracted": 15,
+          "sourceCountAfter": 15,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 15,
+          "sourceCountBefore": 15,
+          "extractionStartedAt": "2026-11-18T09:26:49.209Z",
+          "extractionFinishedAt": "2026-11-18T09:26:55.061Z"
+        },
+        {
+          "source": "raw:authmap",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 3589,
+          "staleRemoved": 0,
+          "payloadExtracted": 3589,
+          "sourceCountAfter": 3589,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 3589,
+          "sourceCountBefore": 3589,
+          "extractionStartedAt": "2026-11-18T09:26:49.209Z",
+          "extractionFinishedAt": "2026-11-18T09:26:55.061Z"
+        },
+        {
+          "source": "raw:field_data_field_sirius_contact (entity_type='user')",
+          "status": "pass",
+          "integrity": "pass",
+          "sourceDrift": false,
+          "stagedCount": 63391,
+          "staleRemoved": 0,
+          "payloadExtracted": 63391,
+          "sourceCountAfter": 63391,
+          "acceptedLiveDrift": false,
+          "identitiesScanned": 63391,
+          "sourceCountBefore": 63391,
+          "extractionStartedAt": "2026-11-18T09:26:49.209Z",
+          "extractionFinishedAt": "2026-11-18T09:26:55.061Z"
+        }
+      ],
+      "failureReason": null,
+      "contractErrors": [],
+      "acceptedLiveDrifts": 0
+    },
+    "dryRun": false,
+    "parity": {
+      "months": [
+        {
+          "month": "2025-06",
+          "status": "pass",
+          "exitCode": 0,
+          "durationSec": 87.8
+        },
+        {
+          "month": "2026-08",
+          "status": "pass",
+          "exitCode": 0,
+          "durationSec": 72.2
+        },
+        {
+          "month": "2026-11",
+          "status": "pass",
+          "exitCode": 0,
+          "durationSec": 68.6
+        }
+      ],
+      "status": "fail",
+      "balance": {
+        "status": "fail",
+        "exitCode": 1,
+        "durationSec": 376.8,
+        "identityError": null,
+        "toleranceCents": 0,
+        "financialIdentity": {
+          "counts": {
+            "ar_staged": 405053,
+            "ar_matched": 405053,
+            "ar_employer": 398489,
+            "payment_staged": 4825,
+            "payment_matched": 4782,
+            "payment_employer": 3132,
+            "attribution_mismatches": 0,
+            "payment_missing_target": 43,
+            "attribution_coordinates": 2101,
+            "ar_proven_contact_worker": 6564,
+            "payment_proven_contact_worker": 1693
+          },
+          "status": "pass",
+          "blocked": 0,
+          "mismatched": 0,
+          "attributionMismatches": 0
+        }
+      },
+      "allowUnresolved": [
+        "start_missing",
+        "end_before_start",
+        "benefit_unmapped",
+        "benefit_ref_missing",
+        "subscriber_worker_mismatch",
+        "worker_unmapped",
+        "relation_unmapped"
+      ]
+    },
+    "result": "FAIL",
+    "target": "ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)",
+    "command": "sync",
+    "profile": "production",
+    "failures": [
+      "contacts-workers: process exit 1; verifyFailures=1",
+      "payments: process exit 1; disallowed rejects: status_missing=10",
+      "balance parity FAILED (exit 1)"
+    ],
+    "timeZone": {
+      "tz": "2025c",
+      "icu": "78.2",
+      "node": "v20.20.2",
+      "source": "environment",
+      "expected": "America/Los_Angeles",
+      "configured": "America/Los_Angeles",
+      "runtimeOffsets": {
+        "daylight": -420,
+        "standard": -480
+      },
+      "storedOverride": "America/Los_Angeles",
+      "expectedOffsets": {
+        "daylight": -420,
+        "standard": -480
+      },
+      "runtimeTimeZone": "America/Los_Angeles",
+      "dbSessionTimeZone": "America/Los_Angeles"
+    },
+    "keepGoing": true,
+    "skipStage": false,
+    "wmbEvents": {
+      "mode": "live",
+      "basis": "stored-coverage",
+      "pages": 0,
+      "byType": {
+        "start": {
+          "created": 0,
+          "removed": 0,
+          "skipped": 0,
+          "unchanged": 0
+        },
+        "restart": {
+          "created": 0,
+          "removed": 0,
+          "skipped": 0,
+          "unchanged": 0
+        },
+        "terminate": {
+          "created": 0,
+          "removed": 0,
+          "skipped": 0,
+          "unchanged": 0
+        }
+      },
+      "cutoff": null,
+      "policy": "accepted-import-stored-coverage",
+      "reason": "coverage-not-completed",
+      "status": "skipped",
+      "totals": {
+        "failed": 0,
+        "created": 0,
+        "removed": 0,
+        "skipped": 0,
+        "unchanged": 0
+      },
+      "workers": 0,
+      "complete": false,
+      "durationSec": 0,
+      "sourceHistory": null
+    },
+    "writeFence": {
+      "status": "acquired",
+      "waitSec": 0,
+      "released": true,
+      "releaseStatus": "released",
+      "heldThroughAggregateRecord": true
+    },
+    "durationSec": 11388.8,
+    "fleetTotals": {
+      "created": 3848,
+      "deleted": 334,
+      "updated": 3703860,
+      "rejected": 104383,
+      "unchanged": 1678415,
+      "reportOnly": 36,
+      "deactivated": 0
+    },
+    "skipSeeders": true,
+    "parityMonths": [
+      "2025-06",
+      "2026-08",
+      "2026-11"
+    ],
+    "findingsByKind": {
+      "deleted_in_s1": 35,
+      "source_worker_missing": 1
+    },
+    "forceReconcile": false,
+    "openEndThrough": "2026-11",
+    "financialIdentity": {
+      "counts": {
+        "ar_staged": 405053,
+        "ar_matched": 405053,
+        "ar_employer": 398489,
+        "payment_staged": 4825,
+        "payment_matched": 4782,
+        "payment_employer": 3132,
+        "attribution_mismatches": 0,
+        "payment_missing_target": 43,
+        "attribution_coordinates": 2101,
+        "ar_proven_contact_worker": 6564,
+        "payment_proven_contact_worker": 1693
+      },
+      "status": "pass",
+      "blocked": 0,
+      "mismatched": 0,
+      "attributionMismatches": 0
+    },
+    "stageResumeGeneration": null,
+    "employerRateDurability": {
+      "status": "pass",
+      "target": "ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)",
+      "failures": [],
+      "accountId": "6a23cea9-06ed-4ed0-b1fa-6f8c8d35e7e4",
+      "actualSnapshot": {
+        "digest": "7738a8269d63b1d3703ffa6ed4e7edc528c169e460a7c8be6d89622013969bd4",
+        "rowCount": 744,
+        "migrationOwnedRows": 744
+      },
+      "expectedSnapshot": "[redacted]",
+      "loaderLogicVersion": 2,
+      "expectedLogicVersion": 2
+    },
+    "financialLinkApprovals": {
+      "ar": false,
+      "payment": false
+    }
+  }
+}

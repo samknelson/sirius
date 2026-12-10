@@ -1,0 +1,100 @@
+# Migration Performance Investigation Report
+**Generated:** 2026-12-03T17:03:20 UTC  
+**Migration run:** `e7f937c7142840a8bbfe89209af8b540`  
+**Log group:** `/sirius-migration`  
+**Log stream:** `run/migration/e7f937c7142840a8bbfe89209af8b540`  
+**AWS Region:** `us-west-2`
+
+---
+
+## Summary
+
+The `t17-benefit-history` loader in the daily Sirius migration run is taking significantly longer than expected. The run started at **2026-12-03 10:16:35 UTC** and has been active for **6.8 hours**. At the current rate it will not complete for another **8h29m**, making the total runtime approximately **~15 hours** for this loader alone.
+
+---
+
+## Current State (as of 2026-12-03 17:02:35 UTC)
+
+| Field | Value |
+|---|---|
+| Loader | `t17-benefit-history` |
+| Current phase | `diff-rel-repair` |
+| Rows completed | 248,764 / 578,484 (43.0%) |
+| Rows remaining | 329,720 |
+| Current processing rate | **11.0 rows/s** |
+| ETA | **8h29m** |
+| Elapsed | 6.8 hours |
+
+---
+
+## Phase Breakdown
+
+| Phase | Started at (UTC) | % at start | Avg rate | Samples |
+|---|---|---|---|---|
+| `diff-create` | 2026-12-03 10:16:35 | 1.9% | 23.1 rows/s | 22 |
+| `diff-rel-repair` | 2026-12-03 10:38:35 | 0.0% | 11.0 rows/s | 385 |
+
+---
+
+## Key Finding: Rate Drop at Phase Transition
+
+The loader started in `diff-create` phase at **~23.0 rows/s**, then transitioned to `diff-rel-repair` at **11.0 rows/s** — a **2.1x slowdown**. The `diff-rel-repair` rate has been almost completely flat at 11.0 rows/s for the entire ~6.7 hours it has been running (385 samples, min=10, max=11 rows/s), suggesting a structural bottleneck rather than a transient one.
+
+**Phase transition timeline:**
+- `diff-create` ran from **2026-12-03 10:16:35** to **2026-12-03 10:38:35** (~22 minutes, 22 samples)
+- `diff-rel-repair` started at **2026-12-03 10:38:35** and is still running (6.4 hours so far)
+
+---
+
+## Hypotheses to Investigate
+
+1. **`diff-rel-repair` is doing relational repair work that scales non-linearly with data volume.**  
+   The `t17-benefit-history` table has 578,484 rows. If repair involves cross-referencing related tables (e.g. joining against a large parent table), the per-row cost may be much higher than `diff-create`. Check whether the repair query is doing a full table scan or missing an index.
+
+2. **Database index missing or not being used for the repair phase.**  
+   The flat, unvarying rate of exactly 11.0 rows/s over 6+ hours suggests the process is I/O-bound at a fixed throughput ceiling — consistent with a sequential scan. Check query plans for the repair queries in this phase.
+
+3. **`trust_wmb` table contention.**  
+   The logs are saturated with `WARN: Entity metadata: logged table has no eligible metadata context` for `trust_wmb` (both mutation and deletion operations). While individually non-fatal, the sheer volume (hundreds per second) suggests the migration is repeatedly attempting and failing to write metadata for `trust_wmb` rows. This could be causing overhead or lock contention.
+
+4. **`sirius-s1-daily-scheduler-dlq-not-empty` alarm is firing.**  
+   A CloudWatch alarm on the `sirius-s1-daily-scheduler` Dead Letter Queue has been in ALARM state since **2026-11-19** (2 weeks). This indicates the scheduler has been failing to process messages. If the migration task is triggered or coordinated by this scheduler, a backlog of failed messages could be causing the task to run against a larger-than-normal dataset today.
+
+5. **ECS web server scaling down (low traffic alarms).**  
+   Multiple ECS `fc-web-server` target tracking alarms are in ALARM (low CPU, low memory, low request count). This is likely unrelated to the migration but worth noting in case the migration shares compute resources with the web tier.
+
+---
+
+## Errors & Warnings
+
+No ERROR-level log entries were found in the migration log stream (excluding the high-volume `trust_wmb` metadata context warnings which are filtered as noise).
+
+The `trust_wmb` metadata warnings are present at extremely high frequency throughout the `diff-rel-repair` phase. A sample:
+```
+WARN: Entity metadata: logged table has no eligible metadata context
+  service: sirius
+  module: entityMetadata
+  operation: refused
+  meta.tableName: trust_wmb
+  meta.operation: deletion | mutation
+```
+
+---
+
+## Recommended Investigation Steps
+
+1. **Check the query plan** for the `diff-rel-repair` phase SQL against `t17-benefit-history`. Run `EXPLAIN ANALYZE` on the repair query and look for sequential scans on large tables.
+2. **Check indexes** on `t17-benefit-history` and any related tables it joins during repair. A missing FK index is the most likely cause of a 2x throughput drop.
+3. **Investigate `trust_wmb`** — why does it have no eligible metadata context, and why is the migration generating so many mutation/deletion events against it? Is this expected for this loader, or is it a regression?
+4. **Investigate the `sirius-s1-daily-scheduler` DLQ** — the alarm has been firing for 2 weeks. Pull the DLQ messages and determine what scheduler jobs are failing. If the migration is driven by this scheduler, a backlog could explain the larger-than-normal row count today.
+5. **Compare row count against previous runs** — 578,484 rows in `t17-benefit-history` may be larger than usual. Check if the table has grown unexpectedly or if a previous migration run failed to clean up.
+6. **Profile the `diff-rel-repair` phase** — if possible, add timing instrumentation around the per-row repair logic to identify which sub-operation is the bottleneck.
+
+---
+
+## Raw Data Reference
+
+- **Log group:** `/sirius-migration` (us-west-2)
+- **Log stream:** `run/migration/e7f937c7142840a8bbfe89209af8b540`
+- **CloudWatch console:** https://us-west-2.console.aws.amazon.com/cloudwatch/home?region=us-west-2#logsV2:log-groups/log-group/%2Fsirius-migration/log-events/run%2Fmigration%2Fe7f937c7142840a8bbfe89209af8b540
+- **DLQ alarm:** `sirius-s1-daily-scheduler-dlq-not-empty` (in ALARM since 2026-11-19)

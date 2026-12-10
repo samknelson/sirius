@@ -1,0 +1,504 @@
+-- =====================================================================================
+-- S1 benefit scan: coverage transition fix (dependent/own/subscriber/employer changes).
+-- Who will the patch touch?   (v3, Dec 8: read-only, no temporary tables)
+--
+-- Plain SELECTs only. Works on a read-only connection.
+-- Each query stands alone: run them one at a time (select the query and run it), so one slow
+-- query cannot hold up the rest. Always run the SET line first, in the same tab.
+-- Start with Q0. If Q0 is quick, the others will be too.
+--
+-- Set @as_of to the 15th of the month the scan runs for (the scan checks the 15th).
+-- "Self" record = wmb with no relationship.  "Dep" record = wmb with a relationship.
+-- Stub records (start = end, written by the election save) are ignored as coverage.
+--
+-- How it is built: each query first collects "open wmb records" and "elections in effect" as
+-- small inner result sets (the indented sub-selects), then joins those. The odd-looking LIMIT
+-- inside each sub-select only stops MySQL from merging everything back into one huge join.
+-- =====================================================================================
+SET @as_of = '2026-12-15 00:00:00';
+
+-- -------------------------------------------------------------------------------------
+-- Q0. SPEED AND SANITY CHECK. Counts of open records and elections in effect.
+-- -------------------------------------------------------------------------------------
+SELECT 'open self records' AS what, COUNT(*) AS n FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NULL
+  LIMIT 18446744073709551615) x
+UNION ALL
+SELECT 'open dependent records', COUNT(*) FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NOT NULL
+  LIMIT 18446744073709551615) x
+UNION ALL
+SELECT 'election + benefit rows in effect', COUNT(*) FROM
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS worker_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, eb.field_sirius_trust_benefits_target_id AS benefit_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_trust_benefits eb ON eb.entity_type='node' AND eb.entity_id=n.nid AND eb.deleted=0
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) x
+UNION ALL
+SELECT 'election + dependent rows in effect', COUNT(*) FROM
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS subscriber_nid,
+         er.field_sirius_contact_relations_target_id AS relation_nid, wc.entity_id AS dep_worker_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_contact_relations er ON er.entity_type='node' AND er.entity_id=n.nid AND er.deleted=0
+  JOIN field_data_field_sirius_contact_alt ra ON ra.entity_type='node' AND ra.entity_id=er.field_sirius_contact_relations_target_id AND ra.deleted=0
+  JOIN field_data_field_sirius_contact wc ON wc.entity_type='node' AND wc.bundle='sirius_worker' AND wc.deleted=0
+       AND wc.field_sirius_contact_target_id = ra.field_sirius_contact_alt_target_id
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) x;
+
+-- -------------------------------------------------------------------------------------
+-- Q1. DEPENDENT -> OWN ("Heidi" cases).
+-- Worker has an open dependent record for a benefit AND their own election (as subscriber)
+-- includes that benefit, but they have NO self record for it. After the patch, the scan
+-- starts their own record (if they pass eligibility) and ends the dependent record.
+-- -------------------------------------------------------------------------------------
+SELECT d.worker_nid, w.title AS worker, b.title AS benefit,
+       d.wb_nid AS dep_wmb_nid, d.start_date AS dep_start, d.end_date AS dep_end,
+       d.subscriber_nid AS dep_subscriber_nid, sub.title AS dep_subscriber,
+       eb.el_nid AS own_election_nid, eb.start_date AS own_election_start
+FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NOT NULL
+  LIMIT 18446744073709551615) d
+JOIN
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS worker_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, eb.field_sirius_trust_benefits_target_id AS benefit_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_trust_benefits eb ON eb.entity_type='node' AND eb.entity_id=n.nid AND eb.deleted=0
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) eb ON eb.worker_nid = d.worker_nid AND eb.benefit_nid = d.benefit_nid
+LEFT JOIN
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NULL
+  LIMIT 18446744073709551615) s ON s.worker_nid = d.worker_nid AND s.benefit_nid = d.benefit_nid
+JOIN node w ON w.nid = d.worker_nid
+JOIN node b ON b.nid = d.benefit_nid
+LEFT JOIN node sub ON sub.nid = d.subscriber_nid
+WHERE s.wb_nid IS NULL
+ORDER BY b.title, w.title;
+
+-- -------------------------------------------------------------------------------------
+-- Q2. DOUBLE COVERAGE: worker has BOTH a self record and a dependent record for the same
+-- benefit open at @as_of. After the patch the scan ends the dependent record on the 1st of
+-- the scan month. Look at self_start: if it is well before that, the dependent record may
+-- need a hand-entered earlier end date (the scan will not backdate it).
+-- -------------------------------------------------------------------------------------
+SELECT d.worker_nid, w.title AS worker, b.title AS benefit,
+       d.wb_nid AS dep_wmb_nid, d.start_date AS dep_start, d.end_date AS dep_end, sub.title AS dep_subscriber,
+       s.wb_nid AS self_wmb_nid, s.start_date AS self_start, s.end_date AS self_end
+FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NOT NULL
+  LIMIT 18446744073709551615) d
+JOIN
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NULL
+  LIMIT 18446744073709551615) s ON s.worker_nid = d.worker_nid AND s.benefit_nid = d.benefit_nid
+JOIN node w ON w.nid = d.worker_nid
+JOIN node b ON b.nid = d.benefit_nid
+LEFT JOIN node sub ON sub.nid = d.subscriber_nid
+ORDER BY b.title, w.title;
+
+-- -------------------------------------------------------------------------------------
+-- Q3. HISTORY CHECK for a few workers from Q1/Q2 (the highest-value check).
+-- Every wmb and election for the listed workers, side by side, oldest first.
+-- Put worker nids in the IN (...) list.
+-- -------------------------------------------------------------------------------------
+SELECT 'wmb' AS kind, w.title AS worker, n.nid, b.title AS benefit,
+       IF(r.field_sirius_contact_relation_target_id IS NULL, 'SELF', CONCAT('DEP of ', IFNULL(sub.title,'?'))) AS role,
+       s.field_sirius_date_start_value AS start_date, e.field_sirius_date_end_value AS end_date,
+       FROM_UNIXTIME(n.created) AS created, n.uid
+FROM node n
+JOIN field_data_field_sirius_worker ww ON ww.entity_type='node' AND ww.bundle='sirius_trust_worker_benefit' AND ww.deleted=0 AND ww.entity_id=n.nid
+JOIN node w ON w.nid = ww.field_sirius_worker_target_id
+LEFT JOIN field_data_field_sirius_trust_benefit wb ON wb.entity_type='node' AND wb.bundle='sirius_trust_worker_benefit' AND wb.deleted=0 AND wb.entity_id=n.nid
+LEFT JOIN node b ON b.nid = wb.field_sirius_trust_benefit_target_id
+LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.bundle='sirius_trust_worker_benefit' AND r.deleted=0 AND r.entity_id=n.nid
+LEFT JOIN field_data_field_sirius_trust_subscriber ws ON ws.entity_type='node' AND ws.bundle='sirius_trust_worker_benefit' AND ws.deleted=0 AND ws.entity_id=n.nid
+LEFT JOIN node sub ON sub.nid = ws.field_sirius_trust_subscriber_target_id
+LEFT JOIN field_data_field_sirius_date_start s ON s.entity_type='node' AND s.bundle='sirius_trust_worker_benefit' AND s.deleted=0 AND s.entity_id=n.nid
+LEFT JOIN field_data_field_sirius_date_end e ON e.entity_type='node' AND e.bundle='sirius_trust_worker_benefit' AND e.deleted=0 AND e.entity_id=n.nid
+WHERE n.type='sirius_trust_worker_benefit' AND w.nid IN (0 /* worker nids here */)
+UNION ALL
+SELECT 'election', w.title, n.nid, GROUP_CONCAT(b.title ORDER BY b.title SEPARATOR ', '), 'SUBSCRIBER',
+       s.field_sirius_date_start_value, e.field_sirius_date_end_value, FROM_UNIXTIME(n.created), n.uid
+FROM node n
+JOIN field_data_field_sirius_worker ww ON ww.entity_type='node' AND ww.bundle='sirius_trust_worker_election' AND ww.deleted=0 AND ww.entity_id=n.nid
+JOIN node w ON w.nid = ww.field_sirius_worker_target_id
+LEFT JOIN field_data_field_sirius_trust_benefits eb ON eb.entity_type='node' AND eb.bundle='sirius_trust_worker_election' AND eb.deleted=0 AND eb.entity_id=n.nid
+LEFT JOIN node b ON b.nid = eb.field_sirius_trust_benefits_target_id
+LEFT JOIN field_data_field_sirius_date_start s ON s.entity_type='node' AND s.bundle='sirius_trust_worker_election' AND s.deleted=0 AND s.entity_id=n.nid
+LEFT JOIN field_data_field_sirius_date_end e ON e.entity_type='node' AND e.bundle='sirius_trust_worker_election' AND e.deleted=0 AND e.entity_id=n.nid
+WHERE n.type='sirius_trust_worker_election' AND w.nid IN (0 /* same worker nids */)
+GROUP BY n.nid
+ORDER BY worker, start_date;
+
+-- -------------------------------------------------------------------------------------
+-- Q5. OWN -> DEPENDENT CANDIDATES.
+-- Worker has an open SELF record for a benefit, and another worker's election in effect at
+-- @as_of lists them as a dependent for that same benefit. After the patch, when the
+-- subscriber is scanned the worker's own record is re-checked: if the worker is no longer
+-- eligible on their own it ends and dependent coverage starts the same month. If they are
+-- still eligible, nothing changes (own coverage wins).
+-- -------------------------------------------------------------------------------------
+SELECT s.worker_nid, w.title AS worker, b.title AS benefit,
+       s.wb_nid AS self_wmb_nid, s.start_date AS self_start,
+       er.subscriber_nid AS listed_by_subscriber_nid, subw.title AS listed_by_subscriber,
+       er.el_nid AS subscriber_election_nid, er.relation_nid AS relationship_nid
+FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NULL
+  LIMIT 18446744073709551615) s
+JOIN
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS subscriber_nid,
+         er.field_sirius_contact_relations_target_id AS relation_nid, wc.entity_id AS dep_worker_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_contact_relations er ON er.entity_type='node' AND er.entity_id=n.nid AND er.deleted=0
+  JOIN field_data_field_sirius_contact_alt ra ON ra.entity_type='node' AND ra.entity_id=er.field_sirius_contact_relations_target_id AND ra.deleted=0
+  JOIN field_data_field_sirius_contact wc ON wc.entity_type='node' AND wc.bundle='sirius_worker' AND wc.deleted=0
+       AND wc.field_sirius_contact_target_id = ra.field_sirius_contact_alt_target_id
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) er ON er.dep_worker_nid = s.worker_nid
+JOIN
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS worker_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, eb.field_sirius_trust_benefits_target_id AS benefit_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_trust_benefits eb ON eb.entity_type='node' AND eb.entity_id=n.nid AND eb.deleted=0
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) eb ON eb.el_nid = er.el_nid AND eb.benefit_nid = s.benefit_nid
+JOIN node w ON w.nid = s.worker_nid
+JOIN node b ON b.nid = s.benefit_nid
+JOIN node subw ON subw.nid = er.subscriber_nid
+ORDER BY b.title, w.title;
+
+-- -------------------------------------------------------------------------------------
+-- Q6. SUBSCRIBER CHANGE CANDIDATES.
+-- Worker has an open DEPENDENT record under relationship R1, and a DIFFERENT relationship R2
+-- (another subscriber) is listed on an election in effect at @as_of for the same benefit.
+-- After the patch, when the R2 subscriber is scanned the R1 record is re-checked: if it is no
+-- longer eligible (subscriber ineligible, or R1 dropped from their election) it ends and a new
+-- record under R2 starts the same month. If R1 is still eligible, it stays (no double coverage).
+-- r1_on_current_election = 0 means R1's subscriber no longer lists them: likely to move.
+-- -------------------------------------------------------------------------------------
+SELECT d.worker_nid, w.title AS worker, b.title AS benefit,
+       d.wb_nid AS dep_wmb_nid, d.start_date AS dep_start,
+       oldsub.title AS current_subscriber, d.relation_nid AS r1_relationship_nid,
+       IF(r1.relation_nid IS NULL, 0, 1) AS r1_on_current_election,
+       newsub.title AS other_listing_subscriber, er.relation_nid AS r2_relationship_nid, er.el_nid AS other_election_nid
+FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+    AND r.field_sirius_contact_relation_target_id IS NOT NULL
+  LIMIT 18446744073709551615) d
+JOIN
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS subscriber_nid,
+         er.field_sirius_contact_relations_target_id AS relation_nid, wc.entity_id AS dep_worker_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_contact_relations er ON er.entity_type='node' AND er.entity_id=n.nid AND er.deleted=0
+  JOIN field_data_field_sirius_contact_alt ra ON ra.entity_type='node' AND ra.entity_id=er.field_sirius_contact_relations_target_id AND ra.deleted=0
+  JOIN field_data_field_sirius_contact wc ON wc.entity_type='node' AND wc.bundle='sirius_worker' AND wc.deleted=0
+       AND wc.field_sirius_contact_target_id = ra.field_sirius_contact_alt_target_id
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) er ON er.dep_worker_nid = d.worker_nid AND er.relation_nid <> d.relation_nid
+JOIN
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS worker_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, eb.field_sirius_trust_benefits_target_id AS benefit_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_trust_benefits eb ON eb.entity_type='node' AND eb.entity_id=n.nid AND eb.deleted=0
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) eb ON eb.el_nid = er.el_nid AND eb.benefit_nid = d.benefit_nid
+LEFT JOIN (SELECT DISTINCT relation_nid, subscriber_nid FROM
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS subscriber_nid,
+         er.field_sirius_contact_relations_target_id AS relation_nid, wc.entity_id AS dep_worker_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_contact_relations er ON er.entity_type='node' AND er.entity_id=n.nid AND er.deleted=0
+  JOIN field_data_field_sirius_contact_alt ra ON ra.entity_type='node' AND ra.entity_id=er.field_sirius_contact_relations_target_id AND ra.deleted=0
+  JOIN field_data_field_sirius_contact wc ON wc.entity_type='node' AND wc.bundle='sirius_worker' AND wc.deleted=0
+       AND wc.field_sirius_contact_target_id = ra.field_sirius_contact_alt_target_id
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) x) r1 ON r1.relation_nid = d.relation_nid AND r1.subscriber_nid = d.subscriber_nid
+JOIN node w ON w.nid = d.worker_nid
+JOIN node b ON b.nid = d.benefit_nid
+LEFT JOIN node oldsub ON oldsub.nid = d.subscriber_nid
+JOIN node newsub ON newsub.nid = er.subscriber_nid
+ORDER BY r1_on_current_election, b.title, w.title;
+
+-- -------------------------------------------------------------------------------------
+-- Q7. EMPLOYER MISMATCH (COBRA and other employer changes). RUN THIS BEFORE DEPLOYING.
+-- Open wmb records whose employer differs from the employer on the subscriber's election in
+-- effect at @as_of (for an election that includes that benefit). After the patch, each of
+-- these is ended on the 1st of the scan month and a new record starts under the election's
+-- employer, IF the subscriber is eligible under the election. If not eligible, the record is
+-- left alone. Records with no employer are left alone and are not listed.
+-- A large count here means election employers are out of date: review before going live.
+-- Q7a is the count by employer pair; Q7b is the detail.
+-- -------------------------------------------------------------------------------------
+-- Q7a
+SELECT wbe.title AS record_employer, ele.title AS election_employer, COUNT(*) AS open_records
+FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+  LIMIT 18446744073709551615) wb
+JOIN
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS worker_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, eb.field_sirius_trust_benefits_target_id AS benefit_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_trust_benefits eb ON eb.entity_type='node' AND eb.entity_id=n.nid AND eb.deleted=0
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) eb ON eb.worker_nid = wb.subscriber_nid AND eb.benefit_nid = wb.benefit_nid
+JOIN node wbe ON wbe.nid = wb.employer_nid
+JOIN node ele ON ele.nid = eb.employer_nid
+WHERE wb.employer_nid <> eb.employer_nid
+GROUP BY wbe.title, ele.title
+ORDER BY open_records DESC;
+
+-- Q7b
+SELECT wb.subscriber_nid, sub.title AS subscriber, w.title AS covered_worker, b.title AS benefit,
+       wb.wb_nid AS wmb_nid, wb.start_date AS wmb_start,
+       wbe.title AS record_employer, ele.title AS election_employer,
+       eb.el_nid AS election_nid, eb.start_date AS election_start
+FROM
+(SELECT n.nid AS wb_nid, w.field_sirius_worker_target_id AS worker_nid,
+         s.field_sirius_trust_subscriber_target_id AS subscriber_nid, b.field_sirius_trust_benefit_target_id AS benefit_nid,
+         r.field_sirius_contact_relation_target_id AS relation_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, de.field_sirius_date_end_value AS end_date
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  JOIN field_data_field_sirius_trust_benefit b ON b.entity_type='node' AND b.entity_id=n.nid AND b.deleted=0
+  LEFT JOIN field_data_field_sirius_trust_subscriber s ON s.entity_type='node' AND s.entity_id=n.nid AND s.deleted=0
+  LEFT JOIN field_data_field_sirius_contact_relation r ON r.entity_type='node' AND r.entity_id=n.nid AND r.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  WHERE n.type = 'sirius_trust_worker_benefit'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value <> ds.field_sirius_date_start_value)
+  LIMIT 18446744073709551615) wb
+JOIN
+(SELECT n.nid AS el_nid, w.field_sirius_worker_target_id AS worker_nid, e.field_grievance_shop_target_id AS employer_nid,
+         ds.field_sirius_date_start_value AS start_date, eb.field_sirius_trust_benefits_target_id AS benefit_nid
+  FROM node n
+  JOIN field_data_field_sirius_date_start ds ON ds.entity_type='node' AND ds.entity_id=n.nid AND ds.deleted=0
+  LEFT JOIN field_data_field_sirius_date_end de ON de.entity_type='node' AND de.entity_id=n.nid AND de.deleted=0
+  JOIN field_data_field_sirius_worker w ON w.entity_type='node' AND w.entity_id=n.nid AND w.deleted=0
+  LEFT JOIN field_data_field_grievance_shop e ON e.entity_type='node' AND e.entity_id=n.nid AND e.deleted=0
+  JOIN field_data_field_sirius_trust_benefits eb ON eb.entity_type='node' AND eb.entity_id=n.nid AND eb.deleted=0
+  WHERE n.type = 'sirius_trust_worker_election'
+    AND ds.field_sirius_date_start_value <= @as_of
+    AND (de.field_sirius_date_end_value IS NULL OR de.field_sirius_date_end_value >= @as_of)
+  LIMIT 18446744073709551615) eb ON eb.worker_nid = wb.subscriber_nid AND eb.benefit_nid = wb.benefit_nid
+JOIN node wbe ON wbe.nid = wb.employer_nid
+JOIN node ele ON ele.nid = eb.employer_nid
+JOIN node sub ON sub.nid = wb.subscriber_nid
+JOIN node w ON w.nid = wb.worker_nid
+JOIN node b ON b.nid = wb.benefit_nid
+WHERE wb.employer_nid <> eb.employer_nid
+ORDER BY ele.title, sub.title, w.title;
+
+-- -------------------------------------------------------------------------------------
+-- Q4. WHAT THE SCAN DID (changelog), after a test-mode or live run on stage.
+-- Self rows have relationship_nid NULL. Before the patch, Heidi-type workers show
+-- 'Benefit is already active' on their self row; after it they should show action 'start',
+-- and the dependent record should show scan 'stop' / action 'terminated' with
+-- "has their own coverage".
+-- -------------------------------------------------------------------------------------
+SELECT FROM_UNIXTIME(c.ts) AS at, c.mode, c.scan, c.action, c.msg,
+       c.wb_nid, sw.title AS subscriber, dw.title AS covered_worker, c.relationship_nid, b.title AS benefit
+FROM sirius_trust_wb_scan_changelog c
+LEFT JOIN node sw ON sw.nid = c.subscriber_worker_nid
+LEFT JOIN node dw ON dw.nid = c.dependent_worker_nid
+LEFT JOIN node b  ON b.nid = c.benefit_nid
+WHERE c.ts >= UNIX_TIMESTAMP(NOW() - INTERVAL 1 DAY)
+  AND (c.msg LIKE '%own coverage%' OR c.action = 'terminated' OR (c.scan='start' AND c.relationship_nid IS NULL AND c.action IN ('start','extend')))
+ORDER BY c.log_nid DESC;

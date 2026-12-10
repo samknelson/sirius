@@ -1,0 +1,50 @@
+Here's a draft spec based on the feedback from today's S2 review. Everything below is grounded in what Kristin, John, and Josh raised during the demo.
+
+---
+
+# Spec: Benefit Appeals Workflow — Iteration 2
+
+## Context
+The Benefit Appeal case type (refactored off cases) demoed on 9/9 handles the most common appeal: benefit eligibility rule exemptions (Delta, Kaiser, etc.). It auto-triggers a LOB denial letter, tracks statuses/deadlines, and writes exemptions into the eligibility engine on approval. The client validated the core flow and requested the following changes.
+
+## 1. Letter preview before send (approval/denial letters)
+- **Requirement (John + Kristin):** Before sending the trustee-decision letter (approve or deny), render the LOB template and show it to the user. Add an explicit "Approve letter and finalize" step.
+- **Scope:** Applies only to the second-stage (trustee decision) letters. The first auto-deny letter stays fully automated — no preview once the template is validated ("we like the text and know the template fires properly").
+- Open item: Kristin wants to think more about the first letter's required level of detail (ERISA says it should cite the specific provision and reason). Keep the auto-deny letter modular by denial reason so provision-specific language can be inserted.
+
+## 2. Flexible denial letter text
+- **Requirement:** Denial letters need an open text field for case-specific language.
+- **Proposed implementation (Mitchell's suggestion, accepted in meeting):** Take the body of the case's closing note and insert it into the LOB letter template — boilerplate on top, modular write-in section at the bottom.
+- Approval letters can stay simple boilerplate: "Your appeal for [benefit] has been approved, effective [date]." Consider a small optional write-in field for contingent approvals ("approved but starts on X").
+
+## 3. Denial reason taxonomy refinement
+- Current reason list came from Josh's draft doc of current-state scenarios — placeholder only.
+- Refine reasons per benefit (John: "if there's only one reason per benefit, we probably don't need a reason and a benefit" — but multiple reasons per benefit do exist per Josh).
+- Reasons are option settings; BAO forwards new scenarios to CGT to add collaboratively.
+
+## 4. Genericized appeals workflow (Mitchell + John brainstorm)
+Build a **generic appeal** case type that reuses the benefit-appeal skeleton but with no eligibility-engine hooks:
+- Same timeline/deadline requirements as benefit appeals (auto-updating deadlines per status transition, 30-day trustee review — informational, no hard enforcement)
+- Same letter tracking (when sent, what's next) and templated LOB letters, but with fully write-in content rather than eligibility boilerplate
+- Covers: financial hardship / balance forgiveness, Cobra extension, coverage waivers, and other "weirdo" one-offs
+- MSRs should be able to fill it out and get an auto letter using the same template machinery
+- One-off letters remain available anytime via Comms (SMS/Email/Postal) against a generic case
+
+## 5. Life insurance — separate future workflow (out of scope for this iteration, capture as backlog)
+- Distinct ERISA-mandated deadlines (two deadlines, different from other appeals)
+- Claims: almost always approved on death certificate receipt; John proposed a member-facing self-serve "file a life insurance claim + upload death certificate" button
+- Rare denial/appeal path (e.g., no death certificate obtainable) needs its own timeline handling — compliance-driven, low volume
+- Likely stored as a case type; "cases that impact money" analogous to cases that impact coverage
+
+## 6. Tiered access
+- Triage/prep by MSRs; approval restricted to senior staff (mirror the disability credit model: Rocio, plus likely Luis and Evelyn as backups)
+
+## Unchanged / confirmed behaviors
+- Auto-deny status only set after LOB confirms mail delivery (bad-address guard)
+- Member second-letter upload → Trustee Review status with 30-day soft deadline
+- On approval: eligibility exemption written; new election remains a **manual MSR step** (intentionally not automated), aided by the pre-populating election wizard
+- Claims appeals stay out of scope entirely (handled through carriers)
+
+---
+
+Want me to tighten this into a ticket-ready format (user stories + acceptance criteria), or adjust scope on any section — e.g., pull the life insurance piece out into its own spec?

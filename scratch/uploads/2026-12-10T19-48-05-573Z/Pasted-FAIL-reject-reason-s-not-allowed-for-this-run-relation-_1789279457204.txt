@@ -1,0 +1,235 @@
+FAIL: reject reason(s) not allowed for this run: relation_unmapped=2. Every expected reject class must be explicitly allowed via --allow-rejects.
+migration
+September 13, 2026, 01:16
+"logicVersion": 1,
+migration
+September 13, 2026, 01:16
+"dryRun": false,
+migration
+September 13, 2026, 01:16
+"forceReconcile": false,
+migration
+September 13, 2026, 01:16
+"summary": {
+migration
+September 13, 2026, 01:16
+"created": 244111,
+migration
+September 13, 2026, 01:16
+"updated": 0,
+migration
+September 13, 2026, 01:16
+"unchanged": 0,
+migration
+September 13, 2026, 01:16
+"deleted": 0,
+migration
+September 13, 2026, 01:16
+"deactivated": 0,
+migration
+September 13, 2026, 01:16
+"reportOnly": 0,
+migration
+September 13, 2026, 01:16
+"rejected": 817
+migration
+September 13, 2026, 01:16
+},
+migration
+September 13, 2026, 01:16
+"rejectGate": {
+migration
+September 13, 2026, 01:16
+"status": "fail",
+migration
+September 13, 2026, 01:16
+"counts": {
+migration
+September 13, 2026, 01:16
+"worker_unmapped": 104,
+migration
+September 13, 2026, 01:16
+"end_not_after_start": 711,
+migration
+September 13, 2026, 01:16
+"relation_unmapped": 2
+migration
+September 13, 2026, 01:16
+},
+migration
+September 13, 2026, 01:16
+"allowed": [
+migration
+September 13, 2026, 01:16
+"end_not_after_start",
+migration
+September 13, 2026, 01:16
+"worker_unmapped",
+migration
+September 13, 2026, 01:16
+"benefit_unmapped"
+migration
+September 13, 2026, 01:16
+],
+migration
+September 13, 2026, 01:16
+"disallowed": [
+migration
+September 13, 2026, 01:16
+{
+migration
+September 13, 2026, 01:16
+"reason": "relation_unmapped",
+migration
+September 13, 2026, 01:16
+"count": 2
+migration
+September 13, 2026, 01:16
+}
+migration
+September 13, 2026, 01:16
+]
+migration
+September 13, 2026, 01:16
+},
+migration
+September 13, 2026, 01:16
+"verify": {
+migration
+September 13, 2026, 01:16
+"status": "pass",
+migration
+September 13, 2026, 01:16
+"failures": 0
+migration
+September 13, 2026, 01:16
+},
+migration
+September 13, 2026, 01:16
+"findings": [],
+migration
+September 13, 2026, 01:16
+"blockingFindings": [],
+migration
+September 13, 2026, 01:16
+"detail": {
+migration
+September 13, 2026, 01:16
+"loader": "t16-elections",
+migration
+September 13, 2026, 01:16
+"dryRun": false,
+migration
+September 13, 2026, 01:16
+"allowedRejects": [
+migration
+September 13, 2026, 01:16
+"end_not_after_start",
+migration
+September 13, 2026, 01:16
+"worker_unmapped",
+migration
+September 13, 2026, 01:16
+"benefit_unmapped"
+migration
+September 13, 2026, 01:16
+],
+migration
+September 13, 2026, 01:16
+"staged": 244928,
+migration
+September 13, 2026, 01:16
+"benefitResolution": {
+migration
+September 13, 2026, 01:16
+"stagedBenefits": 20,
+migration
+September 13, 2026, 01:16
+"viaIdMap": 20,
+migration
+September 13, 2026, 01:16
+"viaSiriusId": 0,
+migration
+September 13, 2026, 01:16
+"viaName": 0,
+migration
+September 13, 2026, 01:16
+"ambiguousNames": 0,
+migration
+September 13, 2026, 01:16
+"unresolved": 0
+migration
+September 13, 2026, 01:16
+},
+migration
+September 13, 2026, 01:16
+"electionTypeTerms": 4,
+migration
+September 13, 2026, 01:16
+"sweep": {
+migration
+September 13, 2026, 01:16
+"candidates": 0,
+migration
+September 13, 2026, 01:16
+"alreadyHandled": 0,
+migration
+September 13, 2026, 01:16
+"deleted": 0
+migration
+September 13, 2026, 01:16
+},
+migration
+September 13, 2026, 01:16
+"pages": 123,
+migration
+September 13, 2026, 01:16
+"resolved": 244111,
+migration
+September 13, 2026, 01:16
+"fastPathSkips": 0,
+migration
+September 13, 2026, 01:16
+"typedElections": 0,
+migration
+September 13, 2026, 01:16
+"untypedElections": 182157,
+migration
+September 13, 2026, 01:16
+"typedButIrrelevant": 61954,
+migration
+September 13, 2026, 01:16
+"perEnrollmentType": {},
+migration
+September 13, 2026, 01:16
+"endDatedFromChanged": 0,
+migration
+September 13, 2026, 01:16
+"created": 244111,
+migration
+September 13, 2026, 01:16
+"updated": 0,
+migration
+September 13, 2026, 01:16
+"reconciledDriftFree": 0,
+migration
+September 13, 2026, 01:16
+"adopted": 0,
+migration
+September 13, 2026, 01:16
+"adoptedByProvenance": 0,
+migration
+September 13, 2026, 01:16
+"rejects": {
+migration
+September 13, 2026, 01:16
+"worker_unmapped": 104,
+migration
+September 13, 2026, 01:16
+"end_not_after_start": 711,
+migration
+September 13, 2026, 01:16
+"relation_unmapped": 2
+migration
+September 13, 2026, 01:16
+},

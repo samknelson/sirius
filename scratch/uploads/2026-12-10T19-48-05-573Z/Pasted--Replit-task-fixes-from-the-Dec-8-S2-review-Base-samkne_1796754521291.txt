@@ -1,0 +1,80 @@
+# Replit task: fixes from the Dec 8 S2 review
+
+Base: `samknelson/sirius` branch `bao-replit-main` at `7303c9b1d`. Don't touch ECS task definitions, schedules or production. Don't build or publish an image. Keep the house loader structure (dry run, reject gate, verify, aggregates-only output).
+
+Four fixes. Fix 1 and Fix 2 must land before the new migration image goes on the nightly schedule.
+
+## Fix 1. Read both S1 merge-log formats (blocks the nightly sync)
+
+**Problem.** S2 finds the merged-away worker in an S1 merge log (`sirius_log`, category `sirius_worker`, type `merge`) as `json.nid`, where `json` is `field_sirius_json`. That is the old S1 format, where the JSON was the removed worker node itself.
+
+The current S1 code writes a snapshot instead (`sirius_worker.merge.inc`, `sirius_worker_merge_locked`, in S1 now and in the merge wizard waiting for S1 production):
+
+```
+{
+  "merge": { "kept_worker_nid": 123, "kept_contact_nid": 124, "from_worker_nid": 456, "from_contact_nid": 457, ... },
+  "from_worker_node": { "nid": 456, ... },
+  "from_contact_node": { ... },
+  "dropped_payperiods": { ... },
+  "dropped_worker_months": { ... }
+}
+```
+
+`json.nid` is missing, so every such log counts as `merge_log_invalid`. In the production profile that kind is neither an allowed finding nor an allowed reject, so:
+- the files step (first in the fleet) fails on a blocking finding (`load-files.ts`, from `mergeResolver`), and
+- worker-merges fails on a disallowed reject (`worker-merge-source.ts`, `parseMergeLog`).
+
+Either aborts the daily sync. Withholding allocations uses the same resolver and would mis-map merged workers.
+
+**Build.**
+- One shared function, e.g. `removedWorkerNidOf(json)` in `lib/file-candidates.ts`, used by `mergeResolver` and `parseMergeLog` (and anything else that reads merge logs). Order:
+  1. `json.merge.from_worker_nid`
+  2. `json.from_worker_node.nid`
+  3. `json.nid` (old format)
+  Each must be a positive safe integer. If 1 and 2 are both present and differ, the log is invalid.
+- When `json.merge.kept_worker_nid` is present it must equal the single handler (`field_sirius_log_handler`). If it differs, the log is invalid. Old-format logs keep today's handler rule.
+- Ignore every other key in the snapshot. Never copy snapshot contents (it holds full worker and contact nodes, including SSN) into findings, rejects, output or `data`.
+- Don't change the meaning of `merge_log_invalid` or add it to any allowed list.
+
+**Tests.** Old format parses as today. Snapshot format parses to the same (kept, removed) pair. Snapshot with `kept_worker_nid` not equal to the handler is invalid. Snapshot where `merge.from_worker_nid` and `from_worker_node.nid` differ is invalid. `mergeResolver` follows a chain mixing both formats. A fleet smoke run on synthetic staging with one snapshot-format merge log passes files, worker-merges and withholding-allocations with no `merge_log_invalid`.
+
+## Fix 2. COBRA cases loader: don't delete everything on empty input
+
+**Problem.** `planCobraCases` (`lib/cobra-cases.ts`) deletes every migrated case whose election is not in the current S1 COBRA election set. If `readElections()` returns zero rows (elections not loaded yet on a target, an enrollment-type mapping change, a bad query), every migrated case is deleted. The elections loader guards its own deletion sweep against empty staging; this loader has no guard.
+
+**Build.**
+- If the election set is empty and at least one migrated case exists, plan no deletes and fail the run with a clear message: `"cobra-cases: 0 S1 COBRA elections but N migrated cases; refusing to delete (check the elections step)"`. Dry run reports the same and exits non-zero.
+- Also refuse when a run would delete more than 10% of migrated cases, or more than 25 cases, whichever is larger, unless `--allow-mass-delete` is passed. Report the planned delete count either way.
+- Document both in `RUNBOOK.md`.
+
+**Tests.** Zero elections plus existing migrated cases: no deletes, run fails. Normal removal of one election deletes its case. A mass delete above the threshold fails without the flag and goes through with it.
+
+## Fix 3. COBRA cases loader: show our own error codes
+
+**Problem.** `load-cobra-cases.ts` prints only "aborted during COBRA case reconciliation" for every error, including the loader's own codes (`cobra_status_unresolved:enrolled`, `cobra_status_unresolved:closed`, `cobra_cases_table_missing`, `COMPONENT_TABLE_NOT_FOUND`). The operator can't tell what failed in a dry run. `load-worker-merges.ts`, `load-employer-wizards.ts` and `load-withholding-allocations.ts` have the same catch block.
+
+**Build.** In those four loaders, when the error message is one of the loader's own codes (match `^[A-Za-z_]+(:[a-z_]+)?$`), print it after the phase. Keep withholding every other message (database errors can carry source data). Split the COBRA run into phases (`status options`, `read elections`, `read cases`, `apply plan`, `verify`) so the phase line says where it stopped.
+
+**Tests.** A thrown `cobra_status_unresolved:enrolled` prints that code. A thrown Postgres error with row data prints only the phase.
+
+## Fix 4. Native COBRA billing for migrated cases after cutover
+
+**Problem.** `sitespecific-bao-cobra` charge plugin filters out every `migrated` case, with no end date. That is right while S1 bills COBRA. Once S1 stops, open migrated cases are never billed in S2. The DP change used "skip months S1 already billed"; COBRA needs an equivalent that can't backfill history.
+
+**Build.**
+- New BAO setting `cobra.migratedNativeBillingStartYm` (`"YYYY-MM"`, admin only, empty by default). Empty means today's behavior: migrated cases are never billed natively.
+- When set, native billing includes migrated cases only for statement months on or after that month, and inside the case window.
+- Even then, skip a month when the covered person's COBRA account already has a positive net `s1-import` charge for that statement month (same test as the DP rule). List any month that ends up with both a native and an imported charge on the existing staff review list, as DP does.
+- Help text: set this to the first month S2 bills COBRA after cutover.
+
+**Tests.** Setting empty: no migrated case billed. Setting `2027-02`: a migrated open case is billed for February 2027 and later, never for earlier months. A month with an imported S1 charge is skipped. A closed migrated case is not billed after its end.
+
+## Report in the PR
+
+- Fix 1: count of staged merge logs by format (old, snapshot, invalid) on dev staging.
+- Fix 2: planned deletes on dev for a normal run.
+- Run `sync.ts --dry-run --keep-going` on dev staging and paste the aggregate rejects and findings for files, worker-merges, cobra-cases, payments, ledger and withholding-allocations.
+
+## Out of scope
+
+Allowing any new reject or finding kind in the production profile (Mitchell rules on those after the dry run). Statement-month backfill in S1. LD and interest.

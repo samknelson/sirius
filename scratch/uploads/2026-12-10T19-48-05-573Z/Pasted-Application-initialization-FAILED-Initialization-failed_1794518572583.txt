@@ -1,0 +1,83 @@
+Application initialization FAILED
+Initialization failed and this process will NOT recover. Waiting will not help; the deployment needs a fix and a redeploy.
+
+state	init-failed
+blocked on	migrations
+drift check	not-run
+boot id	5bc230bd-0ebe-41e3-99c3-36b439b52b0b
+started at	2026-11-12T21:12:35.848Z
+service roles	static, api-ws, api-user
+answered at	/login
+Error
+Core migration 1210 (delete_legacy_comm_service_configs) FAILED and stopped the boot. error: Cannot remove legacy communication settings: named secret for enabled sendgrid wc-vendor configuration '91e11c34-e485-407a-b6ed-2f912628a849' is unavailable. Still pending behind it: 1211 (retarget_twilio_lookup_usage_alerts), 1212 (wc_stats_configuration), 1213 (merge_wc_stats_on_configuration_delete), 1214 (rename_btu_cardcheck_vendor), 1215 (wc_cache_configuration), 1216 (add_ws_clients_data), 1217 (unify_job_runs), 1218 (oneoff_run_state), 1219 (real_owner_public_images). The database is half-migrated; the app refuses to serve traffic against it. Fix the cause of the error above (it is the real fault — the schema drift a later gate would report is only its symptom) and redeploy.
+
+CoreMigrationFailedError: Core migration 1210 (delete_legacy_comm_service_configs) FAILED and stopped the boot.
+
+  error: Cannot remove legacy communication settings: named secret for enabled sendgrid wc-vendor configuration '91e11c34-e485-407a-b6ed-2f912628a849' is unavailable.
+
+Still pending behind it: 1211 (retarget_twilio_lookup_usage_alerts), 1212 (wc_stats_configuration), 1213 (merge_wc_stats_on_configuration_delete), 1214 (rename_btu_cardcheck_vendor), 1215 (wc_cache_configuration), 1216 (add_ws_clients_data), 1217 (unify_job_runs), 1218 (oneoff_run_state), 1219 (real_owner_public_images).
+The database is half-migrated; the app refuses to serve traffic against it.
+Fix the cause of the error above (it is the real fault — the schema drift a
+later gate would report is only its symptom) and redeploy.
+    at file:///app/dist/app-init.js:14330:15
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async withBootDeadline (file:///app/dist/app-init.js:13365:12)
+    at async runSchemaBringUp (file:///app/dist/app-init.js:14317:26)
+    at async bootstrapApp (file:///app/dist/app-init.js:20654:3)
+    at async startApp (file:///app/dist/app-init.js:20884:5)
+    at async Server.<anonymous> (file:///app/dist/production-entry.js:280:7)
+Schema bring-up report
+==============================================================================
+SCHEMA BRING-UP REPORT
+==============================================================================
+
+-- Database ------------------------------------------------------------------
+  host:       ep-calm-resonance-afztvdhc.c-2.us-west-2.aws.neon.tech:5432
+  database:   neondb
+  user:       neondb_owner
+  driver:     neon (serverless/WebSocket)
+  tls:        TLS terminated by the Neon WebSocket proxy
+  url source: DATABASE_URL supplied directly
+  state:      INITIALIZED (this app's `variables` table is present)
+  tables:     173 in the public schema
+
+-- Core migrations (migrations_version) --------------------------------------
+  stored version:            1209
+  highest registered:        1219
+  highest baseline script:   1042
+  pending (10):
+    - 1210  delete_legacy_comm_service_configs
+    - 1211  retarget_twilio_lookup_usage_alerts
+    - 1212  wc_stats_configuration
+    - 1213  merge_wc_stats_on_configuration_delete
+    - 1214  rename_btu_cardcheck_vendor
+    - 1215  wc_cache_configuration
+    - 1216  add_ws_clients_data
+    - 1217  unify_job_runs
+    - 1218  oneoff_run_state
+    - 1219  real_owner_public_images
+  applied this boot:         0
+
+-- Component migrations ------------------------------------------------------
+  (component cache was not loaded)
+
+-- Concurrent boot (schema bring-up lock) ------------------------------------
+  outcome: SOLE — the lock was free; this task did the bring-up alone
+  waited:  25 ms for the lock
+
+-- Schema drift gate ---------------------------------------------------------
+  status: not-run
+
+-- BRING-UP FAILED -----------------------------------------------------------
+  phase: core-migrations
+  Core migration 1210 (delete_legacy_comm_service_configs) FAILED and stopped the boot.
+  
+    error: Cannot remove legacy communication settings: named secret for enabled sendgrid wc-vendor configuration '91e11c34-e485-407a-b6ed-2f912628a849' is unavailable.
+  
+  Still pending behind it: 1211 (retarget_twilio_lookup_usage_alerts), 1212 (wc_stats_configuration), 1213 (merge_wc_stats_on_configuration_delete), 1214 (rename_btu_cardcheck_vendor), 1215 (wc_cache_configuration), 1216 (add_ws_clients_data), 1217 (unify_job_runs), 1218 (oneoff_run_state), 1219 (real_owner_public_images).
+  The database is half-migrated; the app refuses to serve traffic against it.
+  Fix the cause of the error above (it is the real fault — the schema drift a
+  later gate would report is only its symptom) and redeploy.
+
+==============================================================================
+Status addresses: /health, /boot-status, /api/health, /api/boot-status, /api/ws/health, /api/ws/boot-status — the /api/… spellings answer from the API service.

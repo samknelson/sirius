@@ -1,0 +1,54 @@
+Filesystem      Size  Used Avail Use% Mounted on
+overlay          16G  6.9G  8.0G  47% /
+tmpfs            64M     0   64M   0% /dev
+shm              64M     0   64M   0% /dev/shm
+/dev/nvme1n1     16G  6.9G  8.0G  47% /root
+/dev/loop0      974M  136M  772M  15% /home/cloudshell-user
+/dev/nvme0n1p1   30G  6.2G   24G  21% /aws/mde/mde
+sirius $ ^C
+sirius $ docker build --target migration -t 142403088251.dkr.ecr.us-west-2.amazonaws.com/sirius-migration:68e0b47602d970f6ff12b35649d5b033bf8562f2 .
+[+] Building 504.8s (16/16) FINISHED                                                                            docker:default
+ => [internal] load build definition from Dockerfile                                                                      0.0s
+ => => transferring dockerfile: 10.78kB                                                                                   0.0s
+ => resolve image config for docker.io/docker/dockerfile:1                                                                0.9s
+ => docker-image://docker.io/docker/dockerfile:1@sha256:ecfaec9ed6d810b56388c508f4121597bfbba70d41a6dfeee4d8cad5f295fc32  0.7s
+ => => resolve docker.io/docker/dockerfile:1@sha256:ecfaec9ed6d810b56388c508f4121597bfbba70d41a6dfeee4d8cad5f295fc32      0.0s
+ => => sha256:ecfaec9ed6d810b56388c508f4121597bfbba70d41a6dfeee4d8cad5f295fc32 9.08kB / 9.08kB                            0.0s
+ => => sha256:34b128e419449565adc5ed7f487a6f503a73f1077012cfed86354c731338c44f 1.13kB / 1.13kB                            0.0s
+ => => sha256:c844dc65644b70ea8b391444db20ff38537384d800ea9896d46ab8f3ce897f51 1.33kB / 1.33kB                            0.0s
+ => => sha256:9f624ef51ad55db0ea52d755cc777566386156106fbb4f465eecb22c67ac55ed 14.14MB / 14.14MB                          0.2s
+ => => extracting sha256:9f624ef51ad55db0ea52d755cc777566386156106fbb4f465eecb22c67ac55ed                                 0.4s
+ => [internal] load build definition from Dockerfile                                                                      0.0s
+ => [internal] load metadata for docker.io/library/node:20-bookworm-slim                                                  1.0s
+ => [internal] load .dockerignore                                                                                         0.0s
+ => => transferring context: 710B                                                                                         0.0s
+ => [internal] load build context                                                                                         2.3s
+ => => transferring context: 22.81MB                                                                                      2.3s
+ => [deps 1/7] FROM docker.io/library/node:20-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193  11.1s
+ => => resolve docker.io/library/node:20-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5  0.0s
+ => => sha256:ff86ea2e5edce334d19a34fbc65d1a511aa1fc823dba1110422f991aa56b44d4 28.24MB / 28.24MB                          0.8s
+ => => sha256:e54aec64c365815cd7b91e718f00ac6e625562b1de09036b38614621b42c7582 3.31kB / 3.31kB                            0.3s
+ => => sha256:804d4d68057cbb26cbcde9a735148ebc6589911bad32cf9dbddb5b0ba878bf1f 41.42MB / 41.42MB                          3.8s
+ => => sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 6.49kB / 6.49kB                            0.0s
+ => => sha256:3d0f05455dea2c82e2f76e7e2543964c30f6b7d673fc1a83286736d44fe4c41c 1.93kB / 1.93kB                            0.0s
+ => => sha256:9da6b4e352d0d5c94963eba1832408f5b7b08839cd8be9b6610c05de5118c704 6.88kB / 6.88kB                            0.0s
+ => => sha256:64cfb949317c9824fd081d55c59a7225bfe1f650c6395ba42d7ed0ccf51993d2 1.71MB / 1.71MB                            0.9s
+ => => sha256:3c02fd806613748139b8b8a14a69ae3518a1b0e863c57c35aada3b92ed87fb31 447B / 447B                                1.0s
+ => => extracting sha256:ff86ea2e5edce334d19a34fbc65d1a511aa1fc823dba1110422f991aa56b44d4                                 3.3s
+ => => extracting sha256:e54aec64c365815cd7b91e718f00ac6e625562b1de09036b38614621b42c7582                                 0.0s
+ => => extracting sha256:804d4d68057cbb26cbcde9a735148ebc6589911bad32cf9dbddb5b0ba878bf1f                                 2.7s
+ => => extracting sha256:64cfb949317c9824fd081d55c59a7225bfe1f650c6395ba42d7ed0ccf51993d2                                 1.2s
+ => => extracting sha256:3c02fd806613748139b8b8a14a69ae3518a1b0e863c57c35aada3b92ed87fb31                                 0.0s
+ => [deps 2/7] RUN apt-get update     && apt-get install -y --no-install-recommends python3 make g++ ca-certificates     23.0s
+ => [deps 3/7] RUN npm install -g npm@11                                                                                 12.7s
+ => [deps 4/7] WORKDIR /app                                                                                               9.2s
+ => [deps 5/7] COPY package.json package-lock.json ./                                                                    10.0s
+ => [deps 6/7] RUN sed -i 's#http://package-firewall\.replit\.local/npm/#https://registry.npmjs.org/#g' package-lock.j  100.9s
+ => [deps 7/7] COPY . .                                                                                                 106.9s
+ => [migration 1/1] WORKDIR /app                                                                                        106.1s
+ => ERROR exporting to image                                                                                            121.8s
+ => => exporting layers                                                                                                 121.8s
+------
+ > exporting to image:
+------
+ERROR: failed to solve: write /var/lib/docker/tmp/docker-tarsplit302459562/tar-split: no space left on device

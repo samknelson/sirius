@@ -1,0 +1,35 @@
+# Spec: Create WMB Events for Terminated Benefits in the Importer
+
+## Context
+
+S2 has no explicit "benefit end date" field. Benefits are stored month-over-month as worker month benefit records. End dates are derived from **worker month benefit (WMB) events**, stored in the `trust_worker_month_benefit_event` table. A WMB event is created in two cases:
+
+1. **Benefit start** — when a new benefit is created
+2. **Failure to continue** — when a benefit is not continued into the next month (this is the common case; explicit terminations, where a granted benefit is revoked due to eligibility rule changes or corrected hours/payments, are rare)
+
+**Problem:** Benefits brought in through the legacy importer do not get WMB events created. The benefit scan (which would normally generate these) runs via cron jobs that are not running on prod. As a result, staff cannot query benefit end dates for imported/legacy benefits — e.g., to identify members whose MLK benefit terminated, which is needed for welcome kit mailings and similar reports.
+
+## Requirement
+
+Modify the importer so that it creates WMB event records for imported benefits, making end dates queryable without a manual backfill.
+
+### Functional requirements
+
+1. **Termination events:** For every imported benefit history where a worker has a benefit in month N but not in month N+1 (a failure to continue), create a WMB event of the appropriate "failure to continue / termination" type, anchored to the final coverage month.
+2. **Start events:** For every imported benefit where a worker gains a benefit in month N without having it in month N−1, create a corresponding benefit-start WMB event. (Confirm with John whether start events are already handled by the importer; if so, this is a no-op.)
+3. **Idempotency:** Re-running the importer must not create duplicate WMB events for the same worker/benefit/month/event-type.
+4. **Open-ended benefits:** Do not create a termination event for a benefit that is still active in the most recent imported month — absence of future months is not a termination.
+5. **Scope:** Apply to all benefit types imported from the legacy (S1) system, keyed by worker (note: legacy NIDs won't appear in the WMB event table; events key off the S2 worker record).
+
+### Acceptance criteria
+
+- Given an imported worker with a benefit that ran 7/1–7/31 (not present 8/1), a query against `trust_worker_month_benefit_event` returns a termination event with the correct final month.
+- A worker with continuous coverage through the latest imported month has no termination event.
+- Running the import twice produces no duplicate events.
+- A sample report of "members with MLK benefit term dates" can be produced from WMB events alone, matching the manually verified legacy list.
+
+### Out of scope
+
+- Backfilling WMB events via a separate script (the importer approach was chosen instead)
+- Enabling cron jobs / benefit scans on prod
+- Any change to the eligibility scan's own WMB event creation logic

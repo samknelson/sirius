@@ -1,0 +1,54 @@
+# Fixes from Mitchell's second test round (Dec 9, tested after 762f89220)
+
+For: Replit (S2, bao-replit-main). Follows `replit-duplicate-workers-fixes-dec9.md`.
+
+All of round 1 passes except the three items below. The Excel date bug in item 1 affects more than duplicate checks, so fix it first.
+
+---
+
+## 1. Excel serial dates are parsed one day early (F3, and every Excel date)
+
+`BaseFeedWizard.parseDate` in `server/plugins/wizards/engine/feed.ts` converts serials as `Dec 30 1899 + (serial > 60 ? serial - 1 : serial)` days. That is one day early for every modern date:
+
+| Serial | Excel shows | parseDate returns |
+|---|---|---|
+| 1 | 1900-01-01 | 1899-12-31 |
+| 29235 | 1980-01-15 | 1980-01-14 |
+| 45000 | 2023-03-15 | 2023-03-14 |
+
+The correct rule is serial ≤ 60 → `Dec 31 1899 + serial`, serial > 60 → `Dec 30 1899 + serial`. Serial 60 is Excel's fake Feb 29 1900: treat it as invalid.
+
+**Impact:** any .xlsx upload where a date cell arrives as a number gets every DOB, and any other date read through this parser, one day early. That covers wrong birth dates on new workers, missed matches (a DOB one day off is only a Medium match), and **F3**: 1/1/1900 typed in Excel arrives as serial 1, parses as 1899-12-31, and so never matches the 1900-01-01 placeholder rule.
+
+**Do:**
+- Fix the conversion and add tests for serials 1, 59, 61, 29235 and 45000.
+- Find every caller of the base `parseDate` (all feed wizards, not just BAO). List which stored dates may be off by a day because of it: worker birth dates created from uploads, hours work dates if any come through this path, and anything else. **Don't change stored data.** Report the list and counts to Mitchell first.
+- Make the placeholder rule a range, not one date: treat any DOB **before 1901-01-01** as a placeholder (config `placeholderBirthDateBefore`), plus the future-date rule as now. The upload warning and the matcher both use it.
+
+Tests: F3 with 1/1/1900 typed into an .xlsx and into a .csv both show the warning in post_and_flag and block in stop_and_resolve.
+
+## 2. Unmatched invalid SSN: reject the row (C8)
+
+**Ruling (Mitchell, Dec 9):** the fund can't accept a worker without a valid SSN. A row whose SSN is invalid (scenario C, including ITINs) and that matches no existing worker is a **validation error in every mode**: "This SSN isn't valid and doesn't match a worker we have. Please correct your file." No worker is created without an SSN.
+
+- Unchanged: an invalid SSN that **matches** an existing worker by name and DOB still posts to that worker, with the alternate tax ID and review item from round 1.
+- `workerMatch.allowInvalidTaxId` keeps its name but now applies in every mode, default **off**. With it off, a worker without an SSN is never created.
+- Leave the "needs SSN" badge and review code in place for workers who already have no SSN (for example, migrated from S1).
+- Update the help text and the admin settings page description.
+
+Tests: C8 is refused at validation in both modes; with allowInvalidTaxId on, C8 posts as today.
+
+## 3. SSN that belongs to someone else (B3): don't post to the wrong person
+
+**Now:** when a row's SSN exactly matches worker X but the name and DOB are a different person (`differentPerson` in `scenario.ts`), the provisional decision attaches the hours to X **and saves the row's name as an alias of X**. In post_and_flag that posts and bills (the employer amount is correct), but the hours and benefits credit go to X, and X gets a stranger's name as an alias.
+
+**Change:**
+- If another worker Y matches the row's name and DOB at Strong (as in Mitchell's B3: a real worker's row with another real worker's SSN), attach to **Y**, not X. Save the row's SSN on Y as **Reported SSN (unconfirmed)** (it can't be Y's actual SSN, because X holds it). Open a review item: "Reported SSN belongs to another worker (X)". Staff options: the SSN on file for X is right (mark the reported one Incorrectly reported on Y), or the two are the same person (merge wizard).
+- If no worker matches the name and DOB: keep attaching to X, but **don't save the alias** until staff confirm on review. Recording an alias is a review action, not a provisional one, for `differentPerson`.
+- The employer panel in post_and_flag stays "We matched this row to an existing worker. The fund may follow up." The employer total is unchanged either way.
+
+Tests: B3 posts to the worker whose name and DOB match, with no alias added to the SSN holder; staff see both workers on the review item.
+
+## Re-run
+
+F3 (.xlsx and .csv), C8, B3 in post_and_flag, then the full file in stop_and_resolve.

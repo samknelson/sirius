@@ -1,0 +1,69 @@
+# Replit task: file loader fixes before the daily schedule uses it
+
+Base: `samknelson/sirius` branch `bao-replit-main` at commit `dce049bb` (Task #1050). The spec is still `docs/s1-migration/plan-v2.md`. Make only the five changes below. Don't touch Part A configuration, ECS task definitions, schedules or production. Keep every existing safeguard and the sanitized-output rules: no file names, URIs, titles or summaries in output, logs or errors.
+
+## 1. Allow the ruled file rejects in the production fleet profile (blocker)
+
+`sync-config.ts` gives the `files` step `{}` in the production profile, so every daily sync would exit nonzero on the known rejects.
+
+- In the production profile, set `files: { allowRejects: ["bytes_missing", "owner_unresolved"] }`, with a comment citing plan v2 acceptance criterion 2 (about 440 missing bytes, 3 unresolvable owners in prod).
+- Don't add any other reject or finding. Leave the dev profile as is unless its tests need the same entries.
+
+**Accept when:** a fleet-gate test shows the production daily profile passes a `files` result with only `bytes_missing` and `owner_unresolved` rejects, and still fails with any other reject (for example `category_unruled` or `extension_disallowed`).
+
+## 2. Don't re-raise `size_differs` on every run (blocker)
+
+In `load-files.ts`, the `target.file_size !== raw.filesize` check runs for already-migrated files before the unchanged fast path. Any file whose S1 `filesize` is wrong would raise `size_differs` on every daily run, and the daily profile doesn't allow it.
+
+- Emit `size_differs` only when bytes are read from the archive for a create or an owner move, which is the existing HEAD-path check. Remove the pre-fast-path comparison for existing targets.
+- Keep the verify pass comparing against the size actually stored.
+
+**Accept when:** a test migrates a file whose staged `filesize` differs from the archive object. The first run emits `size_differs` once. An immediate rerun reports it as unchanged with zero findings, zero writes and zero archive GETs.
+
+## 3. A changing raw inventory must not fail the whole daily stage
+
+`stageRawFiles` throws `inventory_changed` if `file_managed` changes between its two reads, and that error escapes `stage.ts`. One upload or one Drupal temporary-file cleanup during the read fails the entire daily sync. The daily run starts at 4:01 PM Pacific, during working hours.
+
+- Retry the full two-pass extraction up to 3 times, with a short pause between attempts.
+- If every attempt sees a change, don't throw out of `stage.ts`. Keep the previously published inventory and its evidence row untouched. Report the raw-files table as `skipped_changing` in the stage report. The files loader must then refuse to write, exactly as it does today for an unverified inventory, so it surfaces as one failing `files` step rather than a failed stage.
+- Any other extraction error keeps today's behavior.
+
+**Accept when:**
+- Tests show a change during attempt 1 that settles by attempt 2 publishes normally.
+- A change on all 3 attempts leaves the old inventory intact, `stage.ts` exits 0, and `load-files` then exits nonzero with `file_inventory_unverified`, while the other loaders are unaffected.
+
+## 4. One bad source record should reject, not abort the run
+
+These currently throw and stop the whole loader, which blocks the daily fleet over a single record:
+
+- `owner_prerequisite_missing`: one resolved owner fails `entityExists`.
+- `source_json_invalid`: unparseable JSON on one material or election log.
+- `merge_invalid` and `merge_conflicting`: one malformed or conflicting merge log.
+
+Make each one per-candidate:
+
+- **`owner_prerequisite_missing`:** reject only that candidate as `owner_missing`.
+- **`source_json_invalid`:** reject only that candidate as `source_json_invalid`.
+- **A malformed merge log:** ignore it for the merge map and emit a `merge_log_invalid` finding (count only, no payload). Then reject as `merge_unresolved` every candidate whose handler is the merged-away nid that log would have mapped, if that nid can be read; otherwise reject none.
+- **Conflicting merge edges for the same nid:** reject as `merge_unresolved` the candidates whose handlers depend on that nid.
+- **A merge cycle:** treat it the same way as a conflict.
+
+Add the new reject reasons and the finding to `KNOWN_FINDING_KINDS` and the reject reporting as needed. Don't add them to any profile allowance. They must still fail the run until a human rules on them, but as normal gated rejects with full counts, not as an abort.
+
+**Accept when:** tests cover each case above. The run completes, all other candidates load normally, the report counts the new reason, the exit code is nonzero unless the reason is allowed, and nothing sensitive is printed.
+
+## 5. Let `--dry-run` work before the file types exist
+
+`ensureFileTypes(true)` throws `dry_run_file_types_missing`, so the first-ever run can't be a dry run.
+
+- In dry run, treat missing types as "would create". Count them in the result (for example `detail.fileTypesToCreate: 6`), create nothing, and carry on with candidate building and archive HEAD checks.
+- Keep `file_type_collision` and `file_type_incompatible` fatal in both modes.
+
+**Accept when:** a dry run against a database with none of the six types completes with counts, writes nothing (the existing dry-run snapshot test still passes), and reports `fileTypesToCreate: 6`.
+
+## Delivery
+
+- Run `npx tsc -p tsconfig.scripts.json --noEmit`, `npx vitest run tests/s1-migration/files.test.ts tests/s1-migration/fleet-gate.test.ts`, and `node scripts/s1-migration/dev/rehearse-files.mjs`, with all passing.
+- Extend the synthetic rehearsal to cover fixes 2 to 5.
+- Update `docs/s1-migration/file-migration-verification.md` and the files section of `scripts/s1-migration/RUNBOOK.md`.
+- Push to `bao-replit-main` and report the new commit SHA. Don't publish an image; the operator will build it from that SHA.

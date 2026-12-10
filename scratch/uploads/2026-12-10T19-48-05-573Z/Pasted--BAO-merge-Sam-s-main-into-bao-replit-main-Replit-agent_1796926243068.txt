@@ -1,0 +1,101 @@
+# BAO: merge Sam's `main` into `bao-replit-main` (Replit agent prompts)
+
+Prepared Dec 7 2026, updated Dec 10. Full plan for the Replit agent. Phases run in order.
+
+## Background
+
+- Sam's `main` reorganized the app into removable components under `components/<id>/` (see `docs/architecture/optional-components.md`, `component-dependencies.md`, `alter-hooks.md`, `docs/operations/docker-build-variants.md`). Rule: deleting a component directory must leave the app compiling, building and booting. Core never imports from a component. Components change core behaviour only through standalone routes, plugin registration, alter hooks, or events.
+- Sam already merged `bao-stg` at commit `c375b930b` (Dec 2) into `main` on Dec 3, and moved BAO into `components/sitespecific.bao` and `components/sitespecific.bao.s1migration`.
+- Since then: `main` has 496 new commits; `bao-replit-main` has 119 as of Dec 10 (worker merge engine, duplicate match library, identity review / SSN history, monthly hours correction wizard, Verify Workers v2, stale-employment cron, S1 withholding / COBRA / worker-merge loaders, EDI fixes).
+- Direction: merge `origin/main` INTO our branch. Never push to `main`, `bao-stg` or `bao-prd` during this work.
+- No new BAO features land on `bao-replit-main` until this merge is on stage.
+
+## Phase 0: prepare
+
+1. `git fetch origin`. Tag current `bao-replit-main` as `pre-main-merge` and push the tag.
+2. Create branch `bao-merge-main` from `bao-replit-main`. All work happens there.
+3. Read the four docs above and summarize, in `docs/merge/bao-main-merge-log.md`, the manifest fields, how wizard steps / cron plugins / help / migrations are registered from a component, and the alter-hook and event APIs.
+
+Done when: tag exists on origin; the log file has the summary.
+
+## Phase 1: merge and resolve conflicts
+
+Run `git merge origin/main` (use `-X find-renames=40%`). Expect about 128 conflicts in 130 files (Dec 10 count).
+
+- "File location" conflicts (29): accept git's suggested path under `components/...`. Example: `scripts/s1-migration/lib/cobra-cases.ts` -> `components/sitespecific.bao.s1migration/scripts/s1-migration/lib/cobra-cases.ts`; `server/plugins/trust/provider-edi/family-order.ts` -> `components/trust.providers.edi/...`.
+- Content conflicts inside `components/` (29): keep Sam's structure and imports, re-apply BAO's behaviour change.
+- Content conflicts in core (35, e.g. `server/routes.ts`, `server/storage/ledger.ts`, `server/storage/workers.ts`, `server/storage/worker-hours.ts`, `server/plugins/wizards/*`, `server/modules/wizards.ts`, `client/src/pages/wizard-view.tsx`): take Sam's version, then re-apply BAO's change. Record EVERY such file in the merge log with one line on what BAO's change does. These are reworked in Phase 4.
+- `client/src/components/wizards/HistoricalUploadFiles.tsx`, `shared/historical-employer-upload.ts`, `tests/wizards/historical-upload-files.test.ts`: BAO replaced these with migrated-uploads work. Delete them at their new component paths; keep `migrated-s1-uploads.test.ts` in `components/sitespecific.bao/tests/wizards/`.
+- `tests/wizards/bao-validation-scale.test.ts`: Sam deleted it. Find his commit and reason; move BAO's version into the component only if it still tests something real.
+- `.agents/memory/*`: keep both sides' facts.
+- `Dockerfile`/`.dockerignore`: git will take Sam's version silently. Leave it; Phase 5 restores the migration image separately.
+
+Done when: `npm run check` passes. `git grep -n '<<<<<<<'` is empty. Merge log lists every core file with re-applied BAO behaviour.
+
+## Phase 2: core migration numbers (do before booting any BAO database)
+
+The runner stores one `migrations_version` and runs only core migrations above it. Both branches used 1228-1232 for different work:
+
+| Ver | main | BAO |
+| --- | --- | --- |
+| 1228 | bridge replaying main 1121-1136 on BAO DBs | bao_monthly_withholding_flag (already on bao-prd) |
+| 1229 | postal_template_body_html | create_worker_match_tables |
+| 1230 | BAO note_delete_policy (moved) | create_worker_duplicate_candidates |
+| 1231 | file_inline_trust | create_worker_match_review |
+| 1232 | log_entry_retention | worker_identity_foundation |
+| 1233 | log_retention_index | - |
+
+As of Dec 10 bao-prd also has BAO 1229-1232, so BAO prod and stage are likely both stamped 1232, so main's 1228-1232 would be skipped silently.
+
+1. Remove BAO's `scripts/migrate/core/1228..1232_*` from the core range. Re-register them as component migrations of the component that owns the tables (see Phase 3 placement), written to be safe if the objects already exist (`IF NOT EXISTS`, check before alter).
+2. Add core migration `1234_bridge_bao_main_1228_1233.ts`: for each of main's 1228-1233, check a marker it leaves behind and run it if missing (main's 1228 bridge has its own marker check; reuse it). Idempotent; never runs BAO-only migrations. Model it on `components/sitespecific.bao/scripts/migrate/core/1228_bridge_bao_lineage.ts`.
+3. Add a core migration-version uniqueness test across core + components (BAO had one: `tests/migrations/core-migration-versions.test.ts`).
+4. Tests: a database stamped 1228 with BAO's withholding flag, and one stamped 1232 with BAO's worker tables, both boot to a schema with no drift against main.
+
+Done when: tests pass. The merge log says what boot does on a DB stamped 1228 and one stamped 1232.
+
+## Phase 3: move new BAO code out of core
+
+87 files BAO added since Dec 2 still sit in core folders. List them with `git diff --name-only --diff-filter=A c375b930b pre-main-merge` minus anything already under `components/`. Placement (Mitchell confirms with Sam before you start; ask if unsure):
+
+| Code | Home |
+| --- | --- |
+| `server/services/worker-merge/*` (except move-upload-hours), `server/modules/workers/merge.ts`, `shared/worker-merge.ts`, `client/src/pages/worker-merge.tsx`, `client/src/components/workers/merge/*`, `worker.merge` permission, `/api/worker-merge` routes | new component `worker.merge` |
+| `server/services/worker-match/*`, `server/storage/workers/match-index.ts`, `duplicate-candidates.ts`, cron `workerDuplicateScan` + `workerMatchIndexSync`, `server/modules/workers/possible-duplicates.ts`, `client/src/pages/worker-possible-duplicates.tsx`, `shared/worker-duplicates.ts`, calibration report wizard, help | new component `worker.duplicates` (depends on `worker.merge`) |
+| `server/storage/workers/ssn-identity.ts`, `identity-review.ts`, `server/storage/contact-names.ts`, `server/services/worker-identity-review.ts`, `server/modules/workers/identity-review.ts`, `shared/worker-identity*.ts`, identity review + SSN changes pages, `WorkerNames.tsx` | new component `worker.identity` (or core if Sam says so) |
+| Verify Workers step (`bao-verify-*`), `bao-withholding-account.ts`, `move-upload-hours.ts` + `MoveHoursDialog`, `bao_monthly_hours_correction` client plugins, `BaoCorrections`, `MigratedUploadBanner`, stale-employment cron + services + help, `server/services/worker-duplicates/s1-leftovers.ts`, `s1-deferred-payments` page, `shared/s1-imported-upload.ts` | `sitespecific.bao` |
+| `withholding-allocations` oneoff + loaders, worker-merge replay, cobra cases loader, `manual-worker-merges.csv` | `sitespecific.bao.s1migration` |
+| `server/plugins/wizards/feed-upload-rows.ts`, `step-refusal.ts`, `shared/feed-upload-mime.ts`, `server/plugins/menu/badges.ts` | core if generic (no BAO names inside), else `sitespecific.bao` |
+| tests | the `tests/` folder of the component that owns the code |
+
+Register everything through the component manifest (`component.json`): wizard steps via `pluginViews`, cron plugins, help, menu entries, routes via `startup.registerRoutes`, schema + migrations. Declare dependencies (`sitespecific.bao` depends on the worker components it uses).
+
+Done when: `npm run components:discover`, `npm run check`, `npm run lint` pass. `git grep -n "components/" -- server client shared scripts` shows no core file importing a component. No new file left in core with `bao` in its name.
+
+## Phase 4: turn BAO edits to core into seams
+
+For each core file in the merge log, decide and record:
+- generic improvement (no BAO concept) -> stays in core, note why;
+- BAO behaviour -> replace with an alter hook, plugin registration or event owned by the BAO component.
+
+Likely seams: ledger charge suppression during merges and months S1 already billed (`server/storage/ledger.ts`), month-level posting lock and correction logic (`server/storage/worker-hours.ts`), wizard dispatcher / feed / attachments changes, worker ID and SSN handling (`server/modules/workers/ids.ts`, `IDsManagement.tsx`), employer compliance cell, worker export columns (use `workers.export.plan`), menu entries, header badges (use the `worker.header.badges` slot).
+
+Check (removal test): in a scratch copy, delete `components/sitespecific.bao` and `components/sitespecific.bao.s1migration`, then `npm run components:discover && npm run check && npm run build` and boot with an empty DB. Repeat deleting `worker.merge`, `worker.duplicates`, `worker.identity` (with BAO deleted too). All pass. Then restore.
+
+## Phase 5: restore the S1 migration image
+
+The root `Dockerfile` is now Sam's and has no `migration` stage. The `sirius-migration` ECS task needs it.
+
+1. Add a BAO-only migration Dockerfile (e.g. `docker/Dockerfile.bao-migration` + ignore file) with the old `migration-deps` and `migration` stages from `pre-main-merge:Dockerfile`, on Node 24, copying `components/sitespecific.bao.s1migration/scripts/s1-migration`.
+2. Update script paths everywhere: `configure-daily-sync.sh` (commands `run-scheduled-daily.ts`, `check-scheduled-daily-late.ts`), RUNBOOK.md, CMD hint, any `scripts/s1-migration/` string in code.
+3. Do NOT change the live EventBridge schedule or task definitions. Mitchell registers a new revision and runs preflight + dry run himself; the schedule stays on its current revision until he signs off.
+
+Done when: image builds locally/CI; `npx tsx components/sitespecific.bao.s1migration/scripts/s1-migration/preflight-private-connectivity.ts --help` (or equivalent) runs inside it.
+
+## Phase 6: tests and stage
+
+`npm test`. Fix failures caused by the merge; list any that also fail on plain `origin/main`. Then deploy `bao-merge-main` to `bao-stg` with the normal workflow. Mitchell walks the stage checklist (monthly hours upload incl. Verify Workers and withholding, correction wizard, migrated S1 uploads, worker merge / duplicates / identity review, EDI for Carelon, COBRA and DP billing, S1 sync dry run, boot log shows 1234 bridge and clean drift gate).
+
+## Phase 7: hand back
+
+After prod sign-off, fast-forward `bao-replit-main`, `bao-prd`. Prepare a PR from the merged branch to `main` for Sam so the next pull is small.

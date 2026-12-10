@@ -1,0 +1,103 @@
+Purpose
+
+Provide members with a simple summary of current coverage status and whether their reported hours meet the threshold for upcoming coverage periods.
+
+Widget layout
+
+Section 1: Current coverage summary
+
+Display a single-row summary with these fields:
+
+Work Hoursshow source work month
+
+Reported / Required Hoursshow exact values in format: Reported: X hrs / Required: Y hrs
+
+Balanceshow current balance amount
+
+Current Coverageshow current coverage month
+
+Statusshow covered / not covered with icon only 
+
+Section 2: Future hours threshold table
+
+Display a table for upcoming periods with these columns:
+
+Work Month
+
+Reported Hours
+
+Coverage Month
+
+Hours Threshold Met
+
+Each row should map one work month to its corresponding coverage month.
+
+Color rules
+
+Section 1: Current coverage summary
+
+Use targeted highlighting only.
+
+Highlight only the field or fields that caused coverage not to be granted.
+
+Possible triggers:insufficient hours
+
+overdue balance
+
+both
+
+Examples:If hours caused the issue, highlight the Reported / Required Hours cell red.
+
+If balance caused the issue, highlight the Balance cell red.
+
+If both caused the issue, highlight both cells red.
+
+Keep all non-causal cells neutral, even when current coverage status is negative.
+
+The Status cell should still show the final red X when the member is not covered.
+
+Section 2: Future hours threshold table
+
+Use row-level highlighting.
+
+Highlight the entire row based on whether the hours threshold was met for that work month.
+
+Green row = threshold met.
+
+Red row = threshold not met.
+
+Neutral row = pending.
+
+This section is about hours threshold status only, not other coverage factors like balance.
+
+Status treatment
+
+Use icons instead of yes/no text:green check = positive status = ✅
+
+red X = negative status = ❌
+
+Current coverage status should appear as a single icon in the rightmost cell.
+
+Future threshold status should appear in the final column for each row.
+
+Content rules
+
+Always show exact reported and required hours.
+
+Always show balance, even if it is not causing a problem.
+
+Distinguish:current coverage status
+
+hours threshold status
+
+Do not imply that hours are the only reason a member may lose coverage.
+
+Footer
+
+Include helper text below the table:
+
+link to full monthly breakdown
+
+contact instruction for questions or concerns
+
+Example footer copy: "Click here for full monthly breakdown. Contact the fund with any questions or concerns."

@@ -1,0 +1,97 @@
+{
+  "args": {
+    "loader": "t-employer-rates",
+    "forceReconcile": false
+  },
+  "report": {
+    "detail": {
+      "sweep": {
+        "deleted": 0,
+        "candidates": 0,
+        "alreadyHandled": 0
+      },
+      "accountId": "75eb0ede-090e-4d05-ba2e-f7005a233725",
+      "entriesSeen": 727,
+      "shopsStaged": 256,
+      "ratesAdopted": 0,
+      "ratesCreated": 713,
+      "ratesRemoved": 0,
+      "ratesUpdated": 0,
+      "fastPathSkips": 0,
+      "rejectSamples": {},
+      "shopsWithJson": 250,
+      "entriesDeduped": 12,
+      "entriesPerYear": {
+        "2014": 2,
+        "2015": 1,
+        "2016": 2,
+        "2017": 1,
+        "2018": 22,
+        "2019": 37,
+        "2020": 58,
+        "2021": 45,
+        "2022": 88,
+        "2023": 194,
+        "2024": 34,
+        "2025": 153,
+        "2026": 48,
+        "2027": 15,
+        "2028": 13
+      },
+      "shopsWithRates": 145,
+      "employersLoaded": 145,
+      "chargeConfigName": "BAO Hourly",
+      "shopsWithoutRates": 105,
+      "entriesNonHourlySkipped": 101,
+      "tiesResolvedByPrecedence": 2
+    },
+    "dryRun": false,
+    "loader": "t-employer-rates",
+    "verify": {
+      "status": "pass",
+      "failures": 0
+    },
+    "runtime": {
+      "timeZone": {
+        "tz": "2025c",
+        "icu": "78.2",
+        "node": "v20.20.2",
+        "source": "environment",
+        "expected": "America/Los_Angeles",
+        "configured": "America/Los_Angeles",
+        "runtimeOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "storedOverride": "America/Los_Angeles",
+        "expectedOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "runtimeTimeZone": "America/Los_Angeles",
+        "dbSessionTimeZone": "America/Los_Angeles"
+      }
+    },
+    "summary": {
+      "created": 145,
+      "deleted": 0,
+      "updated": 0,
+      "rejected": 0,
+      "unchanged": 0,
+      "reportOnly": 0,
+      "deactivated": 0
+    },
+    "findings": [],
+    "rejectGate": {
+      "counts": {},
+      "status": "pass",
+      "allowed": [
+        "bad_rate"
+      ],
+      "disallowed": []
+    },
+    "logicVersion": 1,
+    "forceReconcile": false,
+    "blockingFindings": []
+  }
+}

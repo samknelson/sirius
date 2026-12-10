@@ -1,0 +1,43 @@
+Am I Covered Now?					
+"Work Hours
+January 2026"	"Reported: 160 hrs
+Required: 100 hrs"	Balance: $0	"Current Coverage
+April 2026"	✅	Scenario 1: Reporting Incomplete
+Have I Met My Hours for Coverage?					June coverage (based on March hours) shows "—".
+Work Month	Reported Hours		Coverage Month	Hours Threshold Met	Since we are currently in April (pre-April 20 deadline), and the member only has 20 hours, the UI remains blank.
+Februrary 2026	85 hrs	➔	May 2026	❌	This prevents a premature "No" while the member still has time to work or the employer has time to report.
+March 2026	20 hrs	➔	June 2026	Pending	
+Click here for full monthly breakdown. Contact the fund with any questions or concerns.					
+					
+Am I Covered Now?					
+"Work Hours
+January 2026"	"Reported: 60 hrs
+Required: 80 hrs"	Balance: $25	"Current Coverage
+April 2026"	❌	Scenario 2: Reporting Complete / Threshold Not Met
+Have I Met My Hours for Future Coverage?					June coverage shows "No" because 40 hours < 80 hours and the reporting deadline (April 20) has passed.
+Work Month	Reported Hours		Coverage Month	Hours Threshold Met	
+Februrary 2026	85 hrs	➔	May 2026	✅	
+March 2026	40 hrs	➔	June 2026	❌	
+Click here for full monthly breakdown. Contact the fund with any questions or concerns.					
+					
+Am I Covered Now?					
+"Work Hours
+January 2026"	"Reported: 65 hrs
+Required: 80 hrs"	Balance: $50	"Current Coverage
+April 2026"	❌	Scenario 3: Reporting Complete / Threshold Met Future
+Have I Met My Hours for Coverage?					This represents a member who has earned back their eligibility, but it hasn't kicked in yet.
+Work Month	Reported Hours		Coverage Month	Hours Threshold Met	
+Februrary 2026	85 hrs	➔	May 2026	✅	
+March 2026	90 hrs	➔	June 2026	✅	
+Click here for full monthly breakdown. Contact the fund with any questions or concerns.					
+					
+Am I Covered Now?					
+"Work Hours
+January 2026"	"Reported: 100 hrs
+Required: 100 hrs"	Balance: $350	"Current Coverage
+April 2026"	❌	Scenario 4: Threhsold Met / No Coverage
+Have I Met My Hours Threshold?					Threshold is met for April, May, and June, yet Currently Covered is "No".
+Work Month	Reported Hours		Coverage Month	Hours Threshold Met	The member has worked enough hours, but some other factor (e.g., unpaid premiums) is preventing active coverage.
+Februrary 2026	85 hrs	➔	May 2026	✅	
+March 2026	90 hrs	➔	June 2026	✅	
+Click here for full monthly breakdown. Contact the fund with any questions or concerns.					

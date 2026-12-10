@@ -1,0 +1,14 @@
+server/storage/entity-notes.ts	Entity Notes	bulkDeleteForMigration	New methods: verify migration ownership before deleting historical-import records.
+server/storage/entity-notes.ts	Entity Notes	bulkReconcileForMigration	New methods: reconcile historical notes and BAO tag sets with migration ownership/provenance controls.
+server/storage/entity-notes.ts	Entity Notes	deleteForMigration	New methods: verify migration ownership before deleting historical-import records.
+server/storage/entity-notes.ts	Entity Notes	getMigrationNoteTargets	New method: batch-read target existence, ownership, and attachment information.
+server/storage/entity-notes.ts	Entity Notes	reconcileForMigration	New methods: reconcile historical notes and BAO tag sets with migration ownership/provenance controls.
+server/storage/middleware/logging.ts	Storage Logging	flushDeferredStorageWork	New functions: track/drain deferred work and reduce audit overhead for high-volume processing.
+server/storage/trust/elections.ts	Trust Elections	createForMigration	New methods: dedicated historical election reconciliation.
+server/storage/trust/eligibility-exemptions.ts	Eligibility Exemptions	deleteForS1AppealElection	New methods: reconcile exemptions belonging to legacy appeal elections.
+server/storage/trust/eligibility-exemptions.ts	Eligibility Exemptions	listByS1AppealElectionNids	New methods: reconcile exemptions belonging to legacy appeal elections.
+server/storage/trust/eligibility-exemptions.ts	Eligibility Exemptions	upsertForS1AppealElection	New methods: reconcile exemptions belonging to legacy appeal elections.
+server/storage/trust/wmb-events.ts	WMB Events	pageHistoricalWorkers	New methods: bounded historical traversal and worker event-sequence reconciliation.
+server/storage/trust/wmb-events.ts	WMB Events	reconcileHistoricalWorker	New methods: bounded historical traversal and worker event-sequence reconciliation.
+server/storage/unified-options.ts	Unified Options	create	Changed: validate payment-type charge/credit direction and restrict changes affecting historical payments.
+server/storage/users.ts	Users	retireMigratedUserEmail	New method: release an inactive migrated account's email through a migration-specific operation.

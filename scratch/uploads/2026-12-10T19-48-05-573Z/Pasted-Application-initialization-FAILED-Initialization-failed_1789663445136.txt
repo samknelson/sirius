@@ -1,0 +1,69 @@
+Application initialization FAILED
+Initialization failed and this process will NOT recover. Waiting will not help; the deployment needs a fix and a redeploy.
+
+state	init-failed
+blocked on	none
+drift check	passed
+boot id	cbe1b4b3-1564-4bab-8f81-b9f686b74e0f
+started at	2026-09-17T16:22:04.123Z
+answered at	/dashboard
+Error
+Failed query: update "worker_bans" set "type" = $1 where "worker_bans"."type" = $2 params: f9d194f8-c099-4eed-a0bd-74e72483da30,dispatch
+
+Error: Failed query: update "worker_bans" set "type" = $1 where "worker_bans"."type" = $2
+params: f9d194f8-c099-4eed-a0bd-74e72483da30,dispatch
+    at NeonPreparedQuery.queryWithCache (file:///app/node_modules/drizzle-orm/pg-core/session.js:41:15)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async NeonPreparedQuery.execute (file:///app/node_modules/drizzle-orm/neon-serverless/session.js:105:14)
+    at async seedWorkerBanTypes (file:///app/dist/worker-bans-MP2SIYML.js:95:18)
+    at async bootstrapApp (file:///app/dist/app-init.js:58319:5)
+    at async startApp (file:///app/dist/app-init.js:58461:3)
+    at async Server.<anonymous> (file:///app/dist/production-entry.js:206:5)
+Schema bring-up report
+==============================================================================
+SCHEMA BRING-UP REPORT
+==============================================================================
+
+-- Database ------------------------------------------------------------------
+  host:       ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432
+  database:   neondb
+  user:       neondb_owner
+  driver:     neon (serverless/WebSocket)
+  tls:        TLS terminated by the Neon WebSocket proxy
+  url source: DATABASE_URL supplied directly
+  state:      INITIALIZED (this app's `variables` table is present)
+  tables:     168 in the public schema
+
+-- Core migrations (migrations_version) --------------------------------------
+  stored version:            1192
+  highest registered:        1192
+  highest baseline script:   1042
+  pending:                   none
+  applied this boot:         1
+
+-- Component migrations ------------------------------------------------------
+  enabled components:        22 (12 schema-managing, listed below)
+    - ledger.payment.batch: at 0 of 0 — up to date
+    - cardcheck: at 0 of 0 — up to date
+    - employer.company: at 0 of 0 — up to date
+    - worker.relations: at 1 of 1 — up to date
+    - trust.providers.edi: at 3 of 3 — up to date
+    - trust.benefits: at 3 of 3 — up to date
+    - trust.benefits.eligibility.exemptions: at 2 of 2 — up to date
+    - trust.elections: at 3 of 3 — up to date
+    - facility: at 0 of 0 — up to date
+    - sitespecific.bao: at 1147 of 1147 — up to date
+    - bulk: at 1 of 1 — up to date
+    - system.sftp.client: at 0 of 0 — up to date
+
+-- Concurrent boot (schema bring-up lock) ------------------------------------
+  outcome: SOLE — the lock was free; this task did the bring-up alone
+  waited:  11 ms for the lock
+
+-- Schema drift gate ---------------------------------------------------------
+  status: passed
+  checked: 106 core table(s) + 12 enabled component(s)
+
+==============================================================================
+Status addresses: /health, /boot-status, /api/health, /api/boot-status — the /api/… spellings answer from the API service.
+

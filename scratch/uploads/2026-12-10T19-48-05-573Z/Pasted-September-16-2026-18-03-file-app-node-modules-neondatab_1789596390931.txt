@@ -1,0 +1,192 @@
+September 16, 2026, 18:03
+file:///app/node_modules/@neondatabase/serverless/index.mjs:395
+migration
+September 16, 2026, 18:03
+0&&(o=t[0]),o instanceof Error)throw o;var u=new Error("Unhandled error."+(o?" ("+
+migration
+September 16, 2026, 18:03
+^
+migration
+September 16, 2026, 18:03
+error: terminating connection due to administrator command
+migration
+September 16, 2026, 18:03
+at cn.parseErrorMessage (file:///app/node_modules/@neondatabase/serverless/index.mjs:1182:6)
+migration
+September 16, 2026, 18:03
+at cn.handlePacket (file:///app/node_modules/@neondatabase/serverless/index.mjs:1143:13)
+migration
+September 16, 2026, 18:03
+at cn.parse (file:///app/node_modules/@neondatabase/serverless/index.mjs:1127:36)
+migration
+September 16, 2026, 18:03
+at v.<anonymous> (file:///app/node_modules/@neondatabase/serverless/index.mjs:1190:16)
+migration
+September 16, 2026, 18:03
+at v.emit (file:///app/node_modules/@neondatabase/serverless/index.mjs:397:12)
+migration
+September 16, 2026, 18:03
+at WebSocket.<anonymous> (file:///app/node_modules/@neondatabase/serverless/index.mjs:987:80)
+migration
+September 16, 2026, 18:03
+at callListener (/app/node_modules/ws/lib/event-target.js:290:14)
+migration
+September 16, 2026, 18:03
+at WebSocket.onMessage (/app/node_modules/ws/lib/event-target.js:209:9)
+migration
+September 16, 2026, 18:03
+at WebSocket.emit (node:events:524:28)
+migration
+September 16, 2026, 18:03
+at Receiver.receiverOnMessage (/app/node_modules/ws/lib/websocket.js:1225:20) {
+migration
+September 16, 2026, 18:03
+length: 116,
+migration
+September 16, 2026, 18:03
+severity: 'FATAL',
+migration
+September 16, 2026, 18:03
+code: '57P01',
+migration
+September 16, 2026, 18:03
+detail: undefined,
+migration
+September 16, 2026, 18:03
+hint: undefined,
+migration
+September 16, 2026, 18:03
+position: undefined,
+migration
+September 16, 2026, 18:03
+internalPosition: undefined,
+migration
+September 16, 2026, 18:03
+internalQuery: undefined,
+migration
+September 16, 2026, 18:03
+where: undefined,
+migration
+September 16, 2026, 18:03
+schema: undefined,
+migration
+September 16, 2026, 18:03
+table: undefined,
+migration
+September 16, 2026, 18:03
+column: undefined,
+migration
+September 16, 2026, 18:03
+dataType: undefined,
+migration
+September 16, 2026, 18:03
+constraint: undefined,
+migration
+September 16, 2026, 18:03
+file: 'postgres.c',
+migration
+September 16, 2026, 18:03
+line: '3319',
+migration
+September 16, 2026, 18:03
+routine: 'ProcessInterrupts'
+migration
+September 16, 2026, 18:03
+}
+migration
+September 16, 2026, 18:03
+Node.js v20.20.2
+migration
+September 16, 2026, 18:03
+[sync] ════════════════════════════════════════════════
+migration
+September 16, 2026, 18:03
+[sync] gates: stage=fail fleet=fail findings[daily]=pass (daily: ruled findings surface for triage) parity=not-run
+migration
+September 16, 2026, 18:03
+[sync] RESULT: FAIL (7951.1s)
+migration
+September 16, 2026, 18:03
+[sync] failures:
+migration
+September 16, 2026, 18:03
+- stage: result file missing (exit 1)
+migration
+September 16, 2026, 18:03
+Error: sirius_payperiod: source identity workset did not stabilize after 3 attempts; no stale cleanup performed
+migration
+September 16, 2026, 18:03
+at stageNodeBundle (/app/scripts/s1-migration/stage.ts:503:13)
+migration
+September 16, 2026, 18:03
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+migration
+September 16, 2026, 18:03
+at async main (/app/scripts/s1-migration/stage.ts:680:26)
+migration
+September 16, 2026, 18:03
+sirius_payperiod: identity workset moved during attempt 3/3 (extracted=3656976, verified=3656977); retrying before cleanup
+migration
+September 16, 2026, 17:55
+progress sirius_payperiod shard 1/2: identity-scanned=2601000/3656976 (71.1%) elapsed=2160s rate=1204 rows/s eta=14m37s
+migration
+September 16, 2026, 17:54
+progress sirius_payperiod shard 1/2: identity-scanned=2554000/3656976 (69.8%) elapsed=2100s rate=1216 rows/s eta=15m07s
+migration
+September 16, 2026, 17:53
+progress sirius_payperiod shard 1/2: identity-scanned=2509000/3656976 (68.6%) elapsed=2040s rate=1230 rows/s eta=15m33s
+migration
+September 16, 2026, 17:52
+progress sirius_payperiod shard 1/2: identity-scanned=2465000/3656976 (67.4%) elapsed=1980s rate=1245 rows/s eta=15m57s
+migration
+September 16, 2026, 17:51
+progress sirius_payperiod shard 1/2: identity-scanned=2419500/3656976 (66.2%) elapsed=1920s rate=1260 rows/s eta=16m22s
+migration
+September 16, 2026, 17:50
+progress sirius_payperiod shard 1/2: identity-scanned=2375000/3656976 (64.9%) elapsed=1860s rate=1277 rows/s eta=16m44s
+migration
+September 16, 2026, 17:49
+progress sirius_payperiod shard 1/2: identity-scanned=2331500/3656976 (63.8%) elapsed=1800s rate=1295 rows/s eta=17m03s
+migration
+September 16, 2026, 17:48
+progress sirius_payperiod shard 1/2: identity-scanned=2287000/3656976 (62.5%) elapsed=1740s rate=1314 rows/s eta=17m22s
+migration
+September 16, 2026, 17:47
+progress sirius_payperiod shard 1/2: identity-scanned=2242000/3656976 (61.3%) elapsed=1680s rate=1335 rows/s eta=17m40s
+migration
+September 16, 2026, 17:46
+progress sirius_payperiod shard 1/2: identity-scanned=2195500/3656976 (60.0%) elapsed=1620s rate=1355 rows/s eta=17m58s
+migration
+September 16, 2026, 17:45
+progress sirius_payperiod shard 1/2: identity-scanned=2148500/3656976 (58.8%) elapsed=1560s rate=1377 rows/s eta=18m15s
+migration
+September 16, 2026, 17:44
+progress sirius_payperiod shard 1/2: identity-scanned=2100500/3656976 (57.4%) elapsed=1500s rate=1400 rows/s eta=18m32s
+migration
+September 16, 2026, 17:43
+progress sirius_payperiod shard 1/2: identity-scanned=2052000/3656976 (56.1%) elapsed=1440s rate=1425 rows/s eta=18m46s
+migration
+September 16, 2026, 17:42
+progress sirius_payperiod shard 1/2: identity-scanned=2003000/3656976 (54.8%) elapsed=1380s rate=1451 rows/s eta=19m00s
+migration
+September 16, 2026, 17:41
+progress sirius_payperiod shard 1/2: identity-scanned=1945500/3656976 (53.2%) elapsed=1320s rate=1474 rows/s eta=19m21s
+migration
+September 16, 2026, 17:40
+progress sirius_payperiod shard 1/2: identity-scanned=1884000/3656976 (51.5%) elapsed=1260s rate=1495 rows/s eta=19m46s
+migration
+September 16, 2026, 17:39
+progress sirius_payperiod shard 1/2: identity-scanned=1821000/3656976 (49.8%) elapsed=1200s rate=1517 rows/s eta=20m10s
+migration
+September 16, 2026, 17:38
+progress sirius_payperiod shard 1/2: identity-scanned=1756500/3656976 (48.0%) elapsed=1140s rate=1541 rows/s eta=20m33s
+migration
+September 16, 2026, 17:37
+progress sirius_payperiod shard 1/2: identity-scanned=1688000/3656976 (46.2%) elapsed=1080s rate=1563 rows/s eta=21m00s
+migration
+September 16, 2026, 17:36
+progress sirius_payperiod shard 1/2: identity-scanned=1621500/3656976 (44.3%) elapsed=1020s rate=1590 rows/s eta=21m20s
+migration
+September 16, 2026, 17:36
+progress sirius_payperiod shard 2/2: identity-scanned=597500/3656976 (16.3%) elapsed=1020s rate=586 rows/s eta=1h27m
+migration

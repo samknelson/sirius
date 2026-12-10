@@ -1,0 +1,23 @@
+**Context**
+Code review feedback from Sam: migration-only tooling must not be published on `main` as core storage methods. Anything that exists solely for the S1 migration belongs in a one-off plugin. Use the existing one-off plugin type (raw SQL is fine there — that's what it's for). Goal is to keep each storage module as close to CRUD as possible.
+
+**Step 1 — Inventory before moving anything**
+For every storage method that references S1, migration, legacy, historical-import, or appeal-election reconciliation, list: file, method name, and every caller (routes, plugins, other storage methods, client). Include the items below plus anything else you find. Do not change code until I've reviewed the inventory.
+
+**Step 2 — Relocate (do not rewrite)**
+Move the migration-only methods into a single `s1-migration` one-off plugin. Preserve logic exactly; this is housekeeping, not a refactor. Any route that exists only to serve a moved method moves with it.
+
+Known candidates:
+- `entity-notes.ts`: `bulkDeleteForMigration`, `bulkReconcileForMigration`, `deleteForMigration`, `getMigrationNoteTargets`, `reconcileForMigration`
+- `trust/elections.ts`: `createForMigration`
+- `trust/eligibility-exemptions.ts`: `deleteForS1AppealElection`, `listByS1AppealElectionNids`, `upsertForS1AppealElection`
+- `trust/wmb-events.ts`: `pageHistoricalWorkers`, `reconcileHistoricalWorker` — **confirm these are migration-only; explain what "historical workers" means before moving**
+- `users.ts`: `retireMigratedUserEmail`
+
+**Rule for ambiguous cases**
+If a method I've listed is called by anything other than a one-off or the S1 migration code, **do not move it**. Stop, list the callers, and ask. Same if a method mixes migration logic with general-purpose logic — propose a split rather than guessing.
+
+**Done when**
+- No method in `server/storage/` has "migration", "S1", or "legacy" in its name or exists only for migration.
+- The one-off plugin owns all moved methods and their routes.
+- You've provided a before/after summary of every moved or changed method.

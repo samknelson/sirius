@@ -1,0 +1,599 @@
+September 14, 2026, 10:39
+FAIL: 1 parity failure(s) — see report.failures
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"harness": "verify-balance-parity",
+migration
+September 14, 2026, 10:39
+"toleranceCents": 0,
+migration
+September 14, 2026, 10:39
+"allowedMismatches": [],
+migration
+September 14, 2026, 10:39
+"stagedAr": 309706,
+migration
+September 14, 2026, 10:39
+"arPages": 155,
+migration
+September 14, 2026, 10:39
+"stagedArByStatus": {
+migration
+September 14, 2026, 10:39
+"Cleared": 309706
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"s2ArEntries": 309706,
+migration
+September 14, 2026, 10:39
+"stagedPayments": 3831,
+migration
+September 14, 2026, 10:39
+"loadedPayments": 3721,
+migration
+September 14, 2026, 10:39
+"loadedPaymentsByStatus": {
+migration
+September 14, 2026, 10:39
+"canceled": 124,
+migration
+September 14, 2026, 10:39
+"cleared": 3556,
+migration
+September 14, 2026, 10:39
+"draft": 38,
+migration
+September 14, 2026, 10:39
+"error": 3
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"stagedPaymentsByStatus": {
+migration
+September 14, 2026, 10:39
+"Pending": 118,
+migration
+September 14, 2026, 10:39
+"Canceled": 134,
+migration
+September 14, 2026, 10:39
+"Cleared": 3556,
+migration
+September 14, 2026, 10:39
+"Received": 20,
+migration
+September 14, 2026, 10:39
+"Failed": 3
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"paymentsMatched": 3721,
+migration
+September 14, 2026, 10:39
+"perAccount": [
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"accountId": "1ecbc3e5-1cc5-4999-a74b-d576b0d7db5b",
+migration
+September 14, 2026, 10:39
+"accountName": "Health Fund - Employee Contributions",
+migration
+September 14, 2026, 10:39
+"ar": {
+migration
+September 14, 2026, 10:39
+"s1Count": 3682,
+migration
+September 14, 2026, 10:39
+"s2Count": 3682,
+migration
+September 14, 2026, 10:39
+"s1Sum": "30194.49",
+migration
+September 14, 2026, 10:39
+"s2Sum": "30194.49",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"payments": {
+migration
+September 14, 2026, 10:39
+"s1Count": 1038,
+migration
+September 14, 2026, 10:39
+"s2Count": 1038,
+migration
+September 14, 2026, 10:39
+"s1Sum": "-75559.65",
+migration
+September 14, 2026, 10:39
+"s2Sum": "-75559.65",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"netS1": "105754.14",
+migration
+September 14, 2026, 10:39
+"netS2": "105754.14",
+migration
+September 14, 2026, 10:39
+"ok": true
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"accountId": "6a23cea9-06ed-4ed0-b1fa-6f8c8d35e7e4",
+migration
+September 14, 2026, 10:39
+"accountName": "Health Fund - Employer Contributions",
+migration
+September 14, 2026, 10:39
+"ar": {
+migration
+September 14, 2026, 10:39
+"s1Count": 260701,
+migration
+September 14, 2026, 10:39
+"s2Count": 260701,
+migration
+September 14, 2026, 10:39
+"s1Sum": "9950019.74",
+migration
+September 14, 2026, 10:39
+"s2Sum": "9950019.74",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"payments": {
+migration
+September 14, 2026, 10:39
+"s1Count": 2434,
+migration
+September 14, 2026, 10:39
+"s2Count": 2434,
+migration
+September 14, 2026, 10:39
+"s1Sum": "-202166933.73",
+migration
+September 14, 2026, 10:39
+"s2Sum": "-202166933.73",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"netS1": "212116953.47",
+migration
+September 14, 2026, 10:39
+"netS2": "212116953.47",
+migration
+September 14, 2026, 10:39
+"ok": true
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"accountId": "adb21646-2ec8-4f8c-9305-007d44627410",
+migration
+September 14, 2026, 10:39
+"accountName": "Hospitality Workforce Partnership",
+migration
+September 14, 2026, 10:39
+"ar": {
+migration
+September 14, 2026, 10:39
+"s1Count": 45323,
+migration
+September 14, 2026, 10:39
+"s2Count": 45323,
+migration
+September 14, 2026, 10:39
+"s1Sum": "2470701.46",
+migration
+September 14, 2026, 10:39
+"s2Sum": "2470701.46",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"payments": {
+migration
+September 14, 2026, 10:39
+"s1Count": 84,
+migration
+September 14, 2026, 10:39
+"s2Count": 84,
+migration
+September 14, 2026, 10:39
+"s1Sum": "-1350826.73",
+migration
+September 14, 2026, 10:39
+"s2Sum": "-1350826.73",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"netS1": "3821528.19",
+migration
+September 14, 2026, 10:39
+"netS2": "3821528.19",
+migration
+September 14, 2026, 10:39
+"ok": true
+migration
+September 14, 2026, 10:39
+}
+migration
+September 14, 2026, 10:39
+],
+migration
+September 14, 2026, 10:39
+"aggregate": {
+migration
+September 14, 2026, 10:39
+"ar": {
+migration
+September 14, 2026, 10:39
+"s1Count": 309706,
+migration
+September 14, 2026, 10:39
+"s2Count": 309706,
+migration
+September 14, 2026, 10:39
+"s1Sum": "12450915.69",
+migration
+September 14, 2026, 10:39
+"s2Sum": "12450915.69",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"payments": {
+migration
+September 14, 2026, 10:39
+"s1Count": 3556,
+migration
+September 14, 2026, 10:39
+"s2Count": 3556,
+migration
+September 14, 2026, 10:39
+"s1Sum": "-203593320.11",
+migration
+September 14, 2026, 10:39
+"s2Sum": "-203593320.11",
+migration
+September 14, 2026, 10:39
+"driftCents": 0
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"netS1": "216044235.80",
+migration
+September 14, 2026, 10:39
+"netS2": "216044235.80"
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"mismatches": {
+migration
+September 14, 2026, 10:39
+"payment_bad_amount": 110
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"mismatchSamples": {
+migration
+September 14, 2026, 10:39
+"payment_bad_amount": [
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 13669141
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 13669145
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 13669146
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 13669147
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16088895
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16274954
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16283114
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16291264
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16295804
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16295993
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16296323
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16296325
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16296326
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16296391
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16296395
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16296413
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16300341
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16335981
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16336026
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16357268
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16360374
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16450666
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16456049
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16496279
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+{
+migration
+September 14, 2026, 10:39
+"nid": 16508472
+migration
+September 14, 2026, 10:39
+}
+migration
+September 14, 2026, 10:39
+]
+migration
+September 14, 2026, 10:39
+},
+migration
+September 14, 2026, 10:39
+"failures": [
+migration
+September 14, 2026, 10:39
+"mismatch class not allowed: payment_bad_amount=110"
+migration
+September 14, 2026, 10:39
+],
+migration
+September 14, 2026, 10:39
+"result": "FAIL"
+migration
+September 14, 2026, 10:39
+}
+migration
+September 14, 2026, 10:38
+[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+migration
+September 14, 2026, 10:38
+[db] driver=neon (serverless/WebSocket)
+migration
+September 14, 2026, 10:38
+[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)

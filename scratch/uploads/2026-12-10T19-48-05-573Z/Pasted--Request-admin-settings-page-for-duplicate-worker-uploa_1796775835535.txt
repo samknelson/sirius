@@ -1,0 +1,42 @@
+# Request: admin settings page for duplicate-worker upload handling
+
+For: Replit (S2, bao-replit-main). Small, UI only. Needed before Mitchell's staging test.
+
+## Problem
+
+The five duplicate-worker upload settings have no admin screen. Today the only way to set them is a `fetch()` in the browser console (docs/duplicate-workers-walkthrough/README.md, step 3). Admins need to set them from the Config menu.
+
+The settings and their server side already exist. Don't change them:
+- `workerMatch.uploadMode`, `workerMatch.stopLevels`, `workerMatch.allowInvalidTaxId`, `workerMatch.fundContactPhone`, `workerMatch.fundContactEmail`
+- Names are in `shared/worker-identity.ts` (WORKER_MATCH_SETTING_VARIABLES).
+- Validation is in `server/services/worker-match/settings.ts` and the variable registry entries in `server/modules/system/variable-registry.ts`. Both are admin read/write.
+
+## Build
+
+New page **Config → Workers → Duplicate worker uploads** at `/config/duplicate-worker-uploads`. Admin only. Follow the pattern of `client/src/pages/config/steward-settings.tsx`, and read and write through the existing `/api/variables/by-name/:name` routes (`client/src/lib/use-variable.ts`).
+
+Fields:
+
+| Field | Control | Notes |
+|---|---|---|
+| Upload mode | Radio: **Not set (warnings only)**, **Post and flag**, **Stop and resolve** | Under each option, show one line on what it does, taken from the finance-uploads help text. Choosing "Not set" DELETEs the variable. |
+| Levels that stop an upload | Checkboxes: Strong, Medium | Must keep at least one checked. Only enabled when the mode is Stop and resolve. Default Strong. |
+| Let invalid tax IDs with no match post | Toggle | Only enabled when the mode is Stop and resolve. Default off. |
+| Fund contact phone | Text | Shown to employers on stopped rows |
+| Fund contact email | Text | Validated as an email, or empty |
+
+Behavior:
+- One Save button. Show the server's validation errors next to the field.
+- Under the Save button, add the note: "Changes reach every server within 30 seconds. Uploads already checked must run Check Workers again after a mode change."
+- When the mode is Stop and resolve and both contact fields are empty, show a warning (not a block): "Employers will see 'Use your usual fund contact' with no phone or email."
+- Every save writes an audit log entry with the old and new values and who changed them.
+- Add a link to this page from the "Upload mode not set" / mode label at the top of the Verify New Workers step (`client/src/components/wizards/framework/VerifyNewWorkers.tsx`). Show the link to admins only.
+- Add the path to the finance-uploads help entry, and change the walkthrough README step 3 to point at the page instead of the console.
+
+## Tests
+
+- Non-admin gets 403 on the page and can't see the menu item.
+- Saving each mode, then reloading, shows the saved values. "Not set" removes the variable.
+- Unchecking every stop level is refused.
+- An invalid email is refused, with the message shown next to the field.
+- A mode change is reflected on a Verify step after Check Workers is run again.

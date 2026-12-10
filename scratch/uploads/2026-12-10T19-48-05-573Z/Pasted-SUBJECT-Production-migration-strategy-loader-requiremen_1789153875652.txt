@@ -1,0 +1,92 @@
+SUBJECT: Production migration strategy — loader requirements
+
+CONTEXT
+
+We are moving from rehearsal to the real production migration. Two
+things changed since the rehearsal run:
+
+1. Loader tasks now run in the production VPC (vpc-08bed2ce763bc0b15),
+   not the migration-stage VPC. They reach S1 over VPC peering and Neon
+   over PrivateLink. The migration-stage VPC's peering to S1 has been
+   removed.
+
+2. The Neon project blocks public connections. Every consumer reaches
+   the database privately. Nothing about the connection strings changes
+   — the hostnames resolve to private addresses from inside the VPC.
+
+No application code changes are needed for either. This is about loader
+behavior.
+
+MIGRATION SEQUENCE
+
+Phase 1 — Frozen full load
+  - Snapshot S1 production (smf-db-prod), restore as a temporary
+    instance in the same VPC
+  - S1_DATABASE_URL points at the frozen copy
+  - EXTERNAL_DATABASE_URL points at the Neon production branch
+  - Run a full load, one time
+  - Validate against the rehearsal branch and against S1
+
+Phase 2 — Incremental sync
+  - S1_DATABASE_URL repointed to live smf-db-prod
+  - Run incremental syncs, initially by hand, later scheduled
+  - Each run picks up S1 changes since the last successful run
+  - Frozen copy deleted once syncs are confirmed working
+
+Phase 3 — Cutover
+  - Syncs stop; S1 goes read-only
+  - S2 becomes the system of record
+
+WHAT WE NEED FROM THE LOADER
+
+1. Mode selection. Full load and incremental sync must be separately
+   invocable. Right now the task definition exposes only NODE_ENV and
+   the two secrets. Tell us how mode is selected today, or add an
+   explicit switch (env var or command argument). We need to be certain
+   an accidental re-run of a full load cannot truncate or duplicate a
+   populated production database.
+
+2. Watermark handling. The incremental run needs to know where the last
+   one stopped. Proposal: store the last successful run's high-water
+   mark in S2 and read it at start, with an optional override so we can
+   set the first one to the snapshot timestamp manually. Tell us what
+   S1 exposes for change detection on the tables in scope — [CONFIRM:
+   reliable changed/updated timestamps, or does this need another
+   approach].
+
+3. Idempotency. Running the same incremental window twice must not
+   duplicate rows or double-apply financial records. Upsert on a stable
+   S1 key, not blind insert. This matters most for ledger data: the
+   ledger is append-only and corrections are offsetting adjustments, so
+   a duplicated charge is not something we can simply delete.
+
+4. Sequence integrity. After a load that inserts explicit primary keys,
+   Postgres sequences do not advance. The app then throws duplicate-key
+   errors on its first insert. The loader should reset sequences to
+   max(id) at the end of every run, or report the check so we can do it
+   manually.
+
+5. Run logging. Each run should record start time, end time, mode,
+   watermark used, rows read and written per table, and outcome. We
+   need this to prove what was loaded and when. Logs currently go to
+   the /sirius-migration CloudWatch group — recording the summary in S2
+   would be better.
+
+6. Failure behavior. A run that fails partway should leave S2 in a
+   known state and not advance the watermark. Tell us what happens
+   today if the task is killed mid-run.
+
+QUESTIONS BACK TO US
+
+  - How long did the rehearsal full load take, and what validation did
+    it pass?
+  - Does the loader distinguish modes today, or is item 1 new work?
+  - Any tables where incremental detection is not possible and a full
+    reload is the only option?
+
+NOT IN SCOPE
+
+  - Application code changes
+  - Anything to do with network configuration, security groups, or
+    connection strings
+  - Scheduling. We will run these manually until the pattern is proven.

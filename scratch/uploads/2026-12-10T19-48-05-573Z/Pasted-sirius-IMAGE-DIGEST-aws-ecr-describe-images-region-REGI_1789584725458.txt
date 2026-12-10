@@ -1,0 +1,105 @@
+sirius $ IMAGE_DIGEST="$(aws ecr describe-images \
+>   --region "$REGION" \
+>   --repository-name "$REPO" \
+>   --image-ids "imageTag=${IMAGE_TAG}" \
+>   --query 'imageDetails[0].imageDigest' \
+>   --output text)"
+
+aws: [ERROR]: An error occurred (ImageNotFoundException) when calling the DescribeImages operation: The image with imageId {imageDigest:'null', imageTag:'1db8c88e'} does not exist within the repository with name 'sirius-migration' in the registry with id '142403088251'
+sirius $ 
+sirius $ test "$IMAGE_DIGEST" != "None"
+sirius $ echo "Image digest: $IMAGE_DIGEST"
+Image digest: 
+sirius $ 
+sirius $ PINNED_IMAGE="${ECR_REPO}@${IMAGE_DIGEST}"
+sirius $ echo "Pinned image: $PINNED_IMAGE"
+Pinned image: 142403088251.dkr.ecr.us-west-2.amazonaws.com/sirius-migration@
+sirius $ CURRENT_TASKDEF_JSON="/tmp/sirius-migration-taskdef-current.json"
+sirius $ NEW_TASKDEF_JSON="/tmp/sirius-migration-taskdef-${IMAGE_TAG}.json"
+sirius $ 
+sirius $ aws ecs describe-task-definition \
+>   --region "$REGION" \
+>   --task-definition sirius-migration \
+>   --query taskDefinition \
+>   --output json > "$CURRENT_TASKDEF_JSON"
+sirius $ jq --arg image "$PINNED_IMAGE" '
+>   {
+>     family: .family,
+>     taskRoleArn: .taskRoleArn,
+>     executionRoleArn: .executionRoleArn,
+>     networkMode: .networkMode,
+>     containerDefinitions: (
+>       .containerDefinitions
+>       | map(if .name == "migration" then .image = $image else . end)
+>     ),
+>     volumes: .volumes,
+>     placementConstraints: .placementConstraints,
+>     requiresCompatibilities: .requiresCompatibilities,
+>     cpu: .cpu,
+>     memory: .memory,
+>     pidMode: .pidMode,
+>     ipcMode: .ipcMode,
+>     proxyConfiguration: .proxyConfiguration,
+>     ephemeralStorage: .ephemeralStorage,
+>     runtimePlatform: .runtimePlatform,
+>     inferenceAccelerators: .inferenceAccelerators
+>   }
+>   | with_entries(select(.value != null))
+> ' "$CURRENT_TASKDEF_JSON" > "$NEW_TASKDEF_JSON"
+sirius $ 
+sirius $ jq -e '
+>   (.containerDefinitions | map(select(.name == "migration")) | length) == 1
+>   and
+>   (.containerDefinitions | map(select(.name == "migration") | .image | contains("@sha256:")) | length) == 1
+> ' "$NEW_TASKDEF_JSON" >/dev/null
+sirius $ 
+sirius $ echo "Task definition prepared:"
+Task definition prepared:
+sirius $ jq -r '
+>   "family=\(.family)",
+>   (.containerDefinitions[] | select(.name == "migration") | "migration image=\(.image)")
+> ' "$NEW_TASKDEF_JSON"
+family=sirius-migration
+migration image=142403088251.dkr.ecr.us-west-2.amazonaws.com/sirius-migration@
+sirius $ NEW_TASKDEF_ARN="$(aws ecs register-task-definition \
+>   --region "$REGION" \
+>   --cli-input-json "file://${NEW_TASKDEF_JSON}" \
+>   --query 'taskDefinition.taskDefinitionArn' \
+>   --output text)"
+
+
+aws: [ERROR]: An error occurred (ClientException) when calling the RegisterTaskDefinition operation: Container.image is incomplete.
+sirius $ 
+sirius $ NEW_TASKDEF_REVISION="${NEW_TASKDEF_ARN##*:}"
+sirius $ 
+sirius $ echo "Registered task definition:"
+Registered task definition:
+sirius $ echo "$NEW_TASKDEF_ARN"
+
+sirius $ echo "Revision: $NEW_TASKDEF_REVISION"
+Revision: 
+sirius $ 
+sirius $ CLUSTER="fc-web-server-4bcead-s7vk0xww"
+sirius $ SUBNET="subnet-03699c6ad5e18300d"
+sirius $ SECURITY_GROUP="sg-0efb70f1b05b295b4"
+sirius $ aws ecs run-task \
+>   --region "$REGION" \
+>   --cluster "$CLUSTER" \
+>   --launch-type FARGATE \
+>   --task-definition "$NEW_TASKDEF_ARN" \
+>   --network-configuration "awsvpcConfiguration={subnets=[${SUBNET}],securityGroups=[${SECURITY_GROUP}],assignPublicIp=ENABLED}" \
+>   --overrides '{
+>     "containerOverrides": [{
+>       "name": "migration",
+>       "command": [
+>         "npx",
+>         "tsx",
+>         "scripts/s1-migration/load-employer-rates.ts",
+>         "--allow-rejects",
+>         "bad_rate"
+>       ]
+>     }]
+>   }'
+
+aws: [ERROR]: An error occurred (InvalidParameterException) when calling the RunTask operation: Task Definition can not be blank.
+sirius $ 

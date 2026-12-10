@@ -1,0 +1,631 @@
+
+Timestamp (UTC-05:00)
+	
+Message
+	
+Container
+
+November 21, 2026, 11:09
+{
+migration
+November 21, 2026, 11:09
+"loader": "s1-employer-wizards",
+migration
+November 21, 2026, 11:09
+"logicVersion": 1,
+migration
+November 21, 2026, 11:09
+"dryRun": true,
+migration
+November 21, 2026, 11:09
+"forceReconcile": false,
+migration
+November 21, 2026, 11:09
+"summary": {
+migration
+November 21, 2026, 11:09
+"created": 4173,
+migration
+November 21, 2026, 11:09
+"updated": 0,
+migration
+November 21, 2026, 11:09
+"unchanged": 0,
+migration
+November 21, 2026, 11:09
+"deleted": 0,
+migration
+November 21, 2026, 11:09
+"deactivated": 0,
+migration
+November 21, 2026, 11:09
+"reportOnly": 0,
+migration
+November 21, 2026, 11:09
+"rejected": 162
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"rejectGate": {
+migration
+November 21, 2026, 11:09
+"status": "fail",
+migration
+November 21, 2026, 11:09
+"counts": {
+migration
+November 21, 2026, 11:09
+"missing_employer_node": 139,
+migration
+November 21, 2026, 11:09
+"unsupported_source_type": 1,
+migration
+November 21, 2026, 11:09
+"missing_upload_parent": 22
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"allowed": [
+migration
+November 21, 2026, 11:09
+"missing_upload_parent",
+migration
+November 21, 2026, 11:09
+"missing_employer_node"
+migration
+November 21, 2026, 11:09
+],
+migration
+November 21, 2026, 11:09
+"disallowed": [
+migration
+November 21, 2026, 11:09
+{
+migration
+November 21, 2026, 11:09
+"reason": "unsupported_source_type",
+migration
+November 21, 2026, 11:09
+"count": 1
+migration
+November 21, 2026, 11:09
+}
+migration
+November 21, 2026, 11:09
+]
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"verify": {
+migration
+November 21, 2026, 11:09
+"status": "pass",
+migration
+November 21, 2026, 11:09
+"failures": 0
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"findings": [],
+migration
+November 21, 2026, 11:09
+"blockingFindings": [],
+migration
+November 21, 2026, 11:09
+"detail": {
+migration
+November 21, 2026, 11:09
+"scanned": 4713,
+migration
+November 21, 2026, 11:09
+"candidates": 4335,
+migration
+November 21, 2026, 11:09
+"outOfScope": 378,
+migration
+November 21, 2026, 11:09
+"reasons": {
+migration
+November 21, 2026, 11:09
+"missing_employer_node": 139,
+migration
+November 21, 2026, 11:09
+"unsupported_source_type": 1,
+migration
+November 21, 2026, 11:09
+"missing_upload_parent": 22
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"correspondence": {
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|draft|2024-07": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|draft|2025-03": 3,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-04": 114,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-05": 116,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-06": 118,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-04": 7,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-05": 31,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-04": 29,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-05": 6,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|draft|2024-05": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|draft|2025-05": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-06": 61,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-07": 119,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-06": 11,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-02": 3,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-03": 3,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-01": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-08": 119,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-07": 85,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-07": 30,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|draft|2025-01": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-03": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2024-07": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2024-08": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-09": 120,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-08": 106,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-08": 22,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-09": 28,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-09": 87,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-10": 119,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-11": 124,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2025-12": 124,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-01": 126,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-02": 131,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-03": 130,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2024-09": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2019-01": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-10": 21,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-10": 91,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-10": 118,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-11": 86,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-11": 12,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|draft|2025-02": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2025-12": 33,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2025-12": 86,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-01": 99,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-04": 130,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-05": 133,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-06": 137,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-01": 22,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2020-06": 5,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-02": 104,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-02": 12,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-03": 88,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2020-06": 3,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-03": 13,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-04": 95,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-04": 17,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2021-01": 6,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-05": 84,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-05": 13,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-06": 14,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-06": 72,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2021-01": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-07": 142,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-08": 143,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-07": 87,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-07": 9,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-08": 11,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-09": 142,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-08": 86,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-09": 41,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-11": 7,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-09": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2027-09": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2027-09": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-10": 9,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|complete|2026-12": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs|draft|2026-10": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2027-09": 1,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|draft|2026-10": 2,
+migration
+November 21, 2026, 11:09
+"sirius_smf_feed_ehrs_correction|complete|2026-11": 2
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"missingSource": 0,
+migration
+November 21, 2026, 11:09
+"scope": "all-staged-feeds",
+migration
+November 21, 2026, 11:09
+"verification": "source-and-target-plan-only",
+migration
+November 21, 2026, 11:09
+"historicalFiles": "unavailable",
+migration
+November 21, 2026, 11:09
+"notificationsSent": 0,
+migration
+November 21, 2026, 11:09
+"processedUploads": 0
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"runtime": {
+migration
+November 21, 2026, 11:09
+"timeZone": {
+migration
+November 21, 2026, 11:09
+"expected": "America/Los_Angeles",
+migration
+November 21, 2026, 11:09
+"runtimeTimeZone": "America/Los_Angeles",
+migration
+November 21, 2026, 11:09
+"source": "environment",
+migration
+November 21, 2026, 11:09
+"configured": "America/Los_Angeles",
+migration
+November 21, 2026, 11:09
+"storedOverride": "America/Los_Angeles",
+migration
+November 21, 2026, 11:09
+"dbSessionTimeZone": "America/Los_Angeles",
+migration
+November 21, 2026, 11:09
+"runtimeOffsets": {
+migration
+November 21, 2026, 11:09
+"standard": -480,
+migration
+November 21, 2026, 11:09
+"daylight": -420
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"expectedOffsets": {
+migration
+November 21, 2026, 11:09
+"standard": -480,
+migration
+November 21, 2026, 11:09
+"daylight": -420
+migration
+November 21, 2026, 11:09
+},
+migration
+November 21, 2026, 11:09
+"node": "v20.20.2",
+migration
+November 21, 2026, 11:09
+"icu": "78.2",
+migration
+November 21, 2026, 11:09
+"tz": "2025c"
+migration
+November 21, 2026, 11:09
+}
+migration
+November 21, 2026, 11:09
+}
+migration
+November 21, 2026, 11:09
+}
+migration
+November 21, 2026, 11:09
+Employer upload history: 4713 staged feeds inspected
+migration
+November 21, 2026, 11:09
+Employer upload history: 4700 staged feeds inspected
+migration
+November 21, 2026, 11:09
+Employer upload history: 4600 staged feeds inspected
+migration
+November 21, 2026, 11:09
+Employer upload history: 4500 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 4400 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 4300 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 4200 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 4100 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 4000 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3900 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3800 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3700 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3600 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3500 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3400 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3300 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3200 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3100 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 3000 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 2900 staged feeds inspected
+migration
+November 21, 2026, 11:08
+Employer upload history: 2800 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2700 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2600 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2500 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2400 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2300 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2200 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2100 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 2000 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1900 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1800 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1700 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1600 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1500 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1400 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1300 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1200 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1100 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 1000 staged feeds inspected
+migration
+November 21, 2026, 11:07
+Employer upload history: 900 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 800 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 700 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 600 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 500 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 400 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 300 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 200 staged feeds inspected
+migration
+November 21, 2026, 11:06
+Employer upload history: 100 staged feeds inspected
+migration

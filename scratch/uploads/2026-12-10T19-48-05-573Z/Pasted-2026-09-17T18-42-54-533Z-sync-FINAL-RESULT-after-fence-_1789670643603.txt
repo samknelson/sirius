@@ -1,0 +1,45 @@
+2026-09-17T18:42:54.533Z	[sync] FINAL RESULT after fence cleanup: FAIL
+2026-09-17T18:42:54.522Z	[sync] app write fence: RELEASED — writes and background work may resume
+2026-09-17T18:42:54.392Z	- seed-trust-config: result contract: runtime.timeZone evidence missing — loader skipped the time zone gate
+2026-09-17T18:42:54.392Z	[sync] failures:
+2026-09-17T18:42:54.392Z	[sync] RESULT: FAIL (4734.9s)
+2026-09-17T18:42:54.392Z	[sync] gates: stage=pass fleet=fail findings[daily]=pass (daily: ruled findings surface for triage) parity=skipped
+2026-09-17T18:42:54.391Z	[sync] ════════════════════════════════════════════════
+2026-09-17T18:42:54.391Z	[sync] aborting fleet (run with --keep-going to collect all loader results for triage)
+2026-09-17T18:42:54.391Z	[sync] ✗ seed-trust-config FAILED — result contract: runtime.timeZone evidence missing — loader skipped the time zone gate
+2026-09-17T18:42:54.325Z	}
+2026-09-17T18:42:54.325Z	}
+2026-09-17T18:42:54.325Z	"timeZone": null
+2026-09-17T18:42:54.325Z	"runtime": {
+2026-09-17T18:42:54.325Z	},
+2026-09-17T18:42:54.325Z	}
+2026-09-17T18:42:54.325Z	"titleMissingNids": []
+2026-09-17T18:42:54.325Z	"createdNames": [],
+2026-09-17T18:42:54.325Z	"created": 0,
+2026-09-17T18:42:54.325Z	"viaName": 0,
+2026-09-17T18:42:54.325Z	"viaProvenance": 0,
+2026-09-17T18:42:54.325Z	"viaSiriusId": 0,
+2026-09-17T18:42:54.325Z	"viaIdMap": 20,
+2026-09-17T18:42:54.325Z	"staged": 20,
+2026-09-17T18:42:54.325Z	"benefits": {
+2026-09-17T18:42:54.325Z	},
+2026-09-17T18:42:54.325Z	"titleMissingNids": []
+2026-09-17T18:42:54.325Z	"createdNames": [],
+2026-09-17T18:42:54.325Z	"created": 0,
+2026-09-17T18:42:54.325Z	"viaName": 0,
+2026-09-17T18:42:54.325Z	"viaProvenance": 0,
+2026-09-17T18:42:54.325Z	"viaSiriusId": 0,
+2026-09-17T18:42:54.325Z	"viaIdMap": 13,
+2026-09-17T18:42:54.325Z	"staged": 13,
+2026-09-17T18:42:54.325Z	"providers": {
+2026-09-17T18:42:54.325Z	"dryRun": false,
+2026-09-17T18:42:54.325Z	"loader": "seed-trust-config",
+2026-09-17T18:42:54.325Z	"detail": {
+2026-09-17T18:42:54.325Z	"blockingFindings": [],
+2026-09-17T18:42:54.325Z	"findings": [],
+2026-09-17T18:42:54.325Z	},
+2026-09-17T18:42:54.325Z	"failures": 0
+2026-09-17T18:42:54.325Z	"status": "pass",
+2026-09-17T18:42:54.325Z	"verify": {
+2026-09-17T18:42:54.325Z	},
+2026-09-17T18:42:54.325Z	"disallowed": []

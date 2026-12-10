@@ -1,0 +1,1414 @@
+{
+  "entries": [
+    {
+      "file": "01-shared-contract_1796653573186.zip",
+      "bytes": 15527,
+      "sha256": "8fb12914ab7e57e84db0f827511a2cb69beb5c2cfc26a897e08e8ad95949d290"
+    },
+    {
+      "file": "02-backend-services_1796653573186.zip",
+      "bytes": 23430,
+      "sha256": "7529f831c5a6446c5a93869c159c8a38fd12e42f7061f3b139205992aa26d364"
+    },
+    {
+      "file": "03-storage-and-route-integration_1796653573185.zip",
+      "bytes": 26604,
+      "sha256": "c7e87d9871ba517a904b1352cbd148b8f896aee7cacf13131d23c2c3649b4e18"
+    },
+    {
+      "file": "04-dialog-and-list-integration_1796653573185.zip",
+      "bytes": 32644,
+      "sha256": "47d1d083fcfa3031b538809f46696cfe25738d85226db4ae03f5a48fb0173989"
+    },
+    {
+      "file": "3a4652b8-dd1a-4caa-b369-f39e8f900069_1789678763790.pdf",
+      "bytes": 49793,
+      "sha256": "26c3d094675214f3510188be048b1cf042997116850c55c1bfcb9263c8fff090"
+    },
+    {
+      "file": "BUILD-logs-cmshwj7q70u4canwwtc20kkpt-logs_1786044569894.txt",
+      "bytes": 4644,
+      "sha256": "c0475641f27a02de0e27eb5e7360355374ed717f40f4338a82e12f866a9ff179"
+    },
+    {
+      "file": "BUILD-logs-cmt7q2ynx008lbqfi61m4f5mq-logs_1787606149178.txt",
+      "bytes": 4467,
+      "sha256": "4440c7785b9f46fcd9574347817aac61194fc4fd01ec330efa7bb4346440838c"
+    },
+    {
+      "file": "BUILD-logs-cmwnmw3292ocufe4wfwd60vdd-logs_1795098017342.txt",
+      "bytes": 7878,
+      "sha256": "c3715981b1cb4146dd919271999f4e8f966865841c1d10cc2715be0f6164c9f0"
+    },
+    {
+      "file": "ChatGPT_Image_Sep_24,_2026,_05_06_33_PM_1790284002573.png",
+      "bytes": 1209890,
+      "sha256": "911dc05e7a87062da969b3e6c839f5197355aeda85d2bf8e34e1c701ba41e50c"
+    },
+    {
+      "file": "Domestic_Partner_Rates_2026_1788381365265.xlsx",
+      "bytes": 9895,
+      "sha256": "2574bc9945d6c99e597db38d3348ed622a6db972a5e2de46d7cee68a99629f8e"
+    },
+    {
+      "file": "Enterprise_SFL_Traders_Handbook_ver_1.1_1788362768933.doc",
+      "bytes": 197120,
+      "sha256": "ee0c57350ab6ebe69905caf4fdc50ca4ddddfbd41c46bada4bcb1d385c4ad9d2"
+    },
+    {
+      "file": "Pasted---1787956531089_1787956531089.txt",
+      "bytes": 2820,
+      "sha256": "6c87efc6493c6f943d8071e2670d3c96bb0f19a4dd195f1ea86bfaf365bac5a2"
+    },
+    {
+      "file": "Pasted--Adriana-Fernandez-https-doofuegqwl1xr-cloudfront-net-w_1796324813221.txt",
+      "bytes": 2274,
+      "sha256": "7fa278b9f4577dc3daa5d3f9ea91bd49811d62a152481894caabd0c692d7e1b2"
+    },
+    {
+      "file": "Pasted--BAO-merge-Sam-s-main-into-bao-replit-main-Replit-agent_1796926243068.txt",
+      "bytes": 10752,
+      "sha256": "c69a90d49e0ccf96cf5ed783a8e54da2ce7b007c0a7330e8ce5a377fce79d1f9"
+    },
+    {
+      "file": "Pasted--Context-Code-review-feedback-from-Sam-migration-only-t_1794500606352.txt",
+      "bytes": 2063,
+      "sha256": "7303c80d8fcddc7a52d517cc9ad0561d74751c2c1113c9dfb01e6bd8bc74fc05"
+    },
+    {
+      "file": "Pasted--Context-Code-review-feedback-from-Sam-migration-only-t_1794500607334.txt",
+      "bytes": 2063,
+      "sha256": "7303c80d8fcddc7a52d517cc9ad0561d74751c2c1113c9dfb01e6bd8bc74fc05"
+    },
+    {
+      "file": "Pasted--DC-Case-System-Update-Spec-for-Agent-Revised-From-toda_1787864328172.txt",
+      "bytes": 2428,
+      "sha256": "743ca0e02d413f8681061e41bb5e39678d1f7d23e0eaab16a1cb7faea3b455e3"
+    },
+    {
+      "file": "Pasted--Dear-Okta-Customer-We-ve-identified-and-patched-a-conf_1795125587171.txt",
+      "bytes": 2520,
+      "sha256": "86f5507e0a898da243b1d42be811b4ef19ddc5121fd8d80df5e76e07c5fbd953"
+    },
+    {
+      "file": "Pasted--Disability-Credit-DC-Management-S2-Specification-Singl_1787755325191.txt",
+      "bytes": 17760,
+      "sha256": "c7364c5919e344bc926b2d84a5de983b86a96d8831bd62ffd4b07ff2547ffdbb"
+    },
+    {
+      "file": "Pasted--Disability-Credit-Post-Approval-Mechanics-Spec-1-Core-_1788526586544.txt",
+      "bytes": 4940,
+      "sha256": "a8239a60b3633ddf2a6a6f0e5e67c8cd0908b09813dbe298904500c5451e453d"
+    },
+    {
+      "file": "Pasted--Disability-Credit-feedback-Worker-entry-Workers-should_1787945069689.txt",
+      "bytes": 3843,
+      "sha256": "060fdd768591026452b7d484380749e9b757087ed17d63e22deb2f3d98c860a1"
+    },
+    {
+      "file": "Pasted--Disability-Credit-feedback-Worker-entry-Workers-should_1787945071111.txt",
+      "bytes": 3843,
+      "sha256": "060fdd768591026452b7d484380749e9b757087ed17d63e22deb2f3d98c860a1"
+    },
+    {
+      "file": "Pasted--ELIGIBILITY-TEST-2026-Worker-50-Sirius-ID-No-Sirius-ID_1791918291206.txt",
+      "bytes": 2268,
+      "sha256": "fb8164a9b6531b9dcc8890e025b89c310d757983a105583c41ed4045f99782bd"
+    },
+    {
+      "file": "Pasted--Fixes-from-Mitchell-s-first-test-round-Dec-9-For-Repli_1796792844735.txt",
+      "bytes": 5969,
+      "sha256": "8461eb2b67311a22cb33bc79b2fc47edc4955441ca80c24756c2f42345c8b4ef"
+    },
+    {
+      "file": "Pasted--Fixes-from-Mitchell-s-second-test-round-Dec-9-tested-a_1796834734586.txt",
+      "bytes": 4591,
+      "sha256": "0226bb565774ef48c3a1116638fad50cdb1562f2795ca951d297958655d9b3b3"
+    },
+    {
+      "file": "Pasted--ListSchedules--1790255688541_1790255688541.txt",
+      "bytes": 3624,
+      "sha256": "c9c7eb0fe2887445e5170d1701932fa80a44376346449dfac686cb3bf1334fff"
+    },
+    {
+      "file": "Pasted--Migration-Performance-Investigation-Report-Generated-2_1796317510118.txt",
+      "bytes": 5954,
+      "sha256": "583a0863b779801cc24d4783ed5df07e72b1687c9ec1baf0527c32edcf7603b8"
+    },
+    {
+      "file": "Pasted--NOTE-880-month-groups-skipped-on-unresolved-references_1787960563989.txt",
+      "bytes": 4934,
+      "sha256": "6436647eda55dd736ac9aad412662a8a227adaefab161425597f565e80e4a2dc"
+    },
+    {
+      "file": "Pasted--Note-to-agent-We-ve-been-rethinking-the-appeals-approa_1788380619728.txt",
+      "bytes": 2287,
+      "sha256": "f662342380441838facbcdb9b8b9aba07adf1727a6db5665401e0ce4dca7aabb"
+    },
+    {
+      "file": "Pasted--Note-to-agent-We-ve-been-rethinking-the-appeals-approa_1788380621260.txt",
+      "bytes": 2287,
+      "sha256": "f662342380441838facbcdb9b8b9aba07adf1727a6db5665401e0ce4dca7aabb"
+    },
+    {
+      "file": "Pasted--ROSIO-context-she-is-talking-about-the-DC-dashboard-ca_1789139077000.txt",
+      "bytes": 4676,
+      "sha256": "8c39ef430f83a57276c9e895c2157a9d91e231664a578408269099bde939ab75"
+    },
+    {
+      "file": "Pasted--Replit-spec-S1-ledger-json-is-staged-as-object-Object-_1796918070447.txt",
+      "bytes": 5841,
+      "sha256": "41f8d780885c9524bc9ebaf772bac0bc5187f79a44fa7b52dd57c4e01553e430"
+    },
+    {
+      "file": "Pasted--Replit-spec-stop-new-unpaid-withholding-months-from-fa_1796874056816.txt",
+      "bytes": 4344,
+      "sha256": "2c3dcb9875be94120697cdcf5a647ca30371f099bcac983972844f9516ba6302"
+    },
+    {
+      "file": "Pasted--Replit-task-attach-S1-employer-upload-files-to-the-mig_1796056369383.txt",
+      "bytes": 15407,
+      "sha256": "bec07245f19908418a3ce56f85d7f0882fcd9302642b0c099c2b8d49d3a95a64"
+    },
+    {
+      "file": "Pasted--Replit-task-carry-S1-statement-month-and-EE-contributi_1796393893850.txt",
+      "bytes": 19563,
+      "sha256": "98496c55ef945952721328c5eb7375006535895af67b60d3ad9b90269f6d7d6a"
+    },
+    {
+      "file": "Pasted--Replit-task-file-loader-fixes-before-the-daily-schedul_1795360775526.txt",
+      "bytes": 5933,
+      "sha256": "e3f288b202dcaef610ac06047d15f4a191b696a55045808c8a72eebb82e49314"
+    },
+    {
+      "file": "Pasted--Replit-task-file-loader-s-lock-connection-is-killed-af_1795374923957.txt",
+      "bytes": 3652,
+      "sha256": "85e08ec75da183066b4040668c561054d5fa3a5f7b7dbd2cd8409680037621b4"
+    },
+    {
+      "file": "Pasted--Replit-task-fixes-from-the-Dec-8-S2-review-Base-samkne_1796754521291.txt",
+      "bytes": 6946,
+      "sha256": "fb63f056393a9c8146c0b52891dfd7eb56dae13be0c06edf26a7f1caa3fe4acf"
+    },
+    {
+      "file": "Pasted--Replit-task-fixes-from-the-Dec-8-S2-review-Base-samkne_1796754528442.txt",
+      "bytes": 6946,
+      "sha256": "fb63f056393a9c8146c0b52891dfd7eb56dae13be0c06edf26a7f1caa3fe4acf"
+    },
+    {
+      "file": "Pasted--Replit-task-fixes-from-the-Dec-8-S2-review-Base-samkne_1796754602262.txt",
+      "bytes": 6946,
+      "sha256": "fb63f056393a9c8146c0b52891dfd7eb56dae13be0c06edf26a7f1caa3fe4acf"
+    },
+    {
+      "file": "Pasted--Replit-task-make-migrated-S1-employer-uploads-runnable_1796330680840.txt",
+      "bytes": 21337,
+      "sha256": "31144bfb878190810b58cc847cc7d17d2702d8d703ab194ed23877bccdb3231c"
+    },
+    {
+      "file": "Pasted--Request-admin-settings-page-for-duplicate-worker-uploa_1796775835535.txt",
+      "bytes": 3083,
+      "sha256": "080007d941572e1eeb52e11700601efc14a15c8c479ba0f3ba5c20a6dd475e40"
+    },
+    {
+      "file": "Pasted--S1-benef-1796754595475_1796754595475.txt",
+      "bytes": 40089,
+      "sha256": "0605bc0ef1441d7378bb612673c5d372b68e2100609138c37d1a159945f09309"
+    },
+    {
+      "file": "Pasted--S2-Appeals-Case-Workflow-Detailed-Spec-1-Scope-archite_1788379608066.txt",
+      "bytes": 4824,
+      "sha256": "68706c4ee5fa9427d9ff08df5e244d26286ae35926fb3e3363ef0d0c2cd454e7"
+    },
+    {
+      "file": "Pasted--S2-Appeals-on-Notes-Cases-Build-Spec-v3-Sep-4-0-Archit_1788532140070.txt",
+      "bytes": 6120,
+      "sha256": "f72817d366953cc2c1748aeba8b790abb8a5cec2e8a0d51c268728bcc17a6182"
+    },
+    {
+      "file": "Pasted--S2-build-spec-duplicate-worker-detection-merge-tool-an_1796393395414.txt",
+      "bytes": 23327,
+      "sha256": "71e1fd3a8badbe671402d02e2e0170d665c174437da44962c45f868af43ccee7"
+    },
+    {
+      "file": "Pasted--S2-duplicate-workers-v2-upload-handling-replaces-Parts_1796413493946.txt",
+      "bytes": 15330,
+      "sha256": "b959be1c148095182ad8d4bccb7a507ba932e98f51bb5c858fa37cdb0d840ee8"
+    },
+    {
+      "file": "Pasted--S2-duplicate-workers-v2-upload-handling-replaces-Parts_1796413543549.txt",
+      "bytes": 15330,
+      "sha256": "b959be1c148095182ad8d4bccb7a507ba932e98f51bb5c858fa37cdb0d840ee8"
+    },
+    {
+      "file": "Pasted--Spec-Create-WMB-Events-for-Terminated-Benefits-in-the-_1790105677190.txt",
+      "bytes": 2996,
+      "sha256": "dcb2476d7f02177a367d18d2c52455cd92d1dc1ceb3e1c7df5a7de9e66866950"
+    },
+    {
+      "file": "Pasted--Spec-Domestic-Partner-DP-Coverage-Billing-S2-Status-Dr_1787760702370.txt",
+      "bytes": 5321,
+      "sha256": "5d91d0ed725fe148e72bfc11741fe2621297fdf8a81d8de2c5c3eb43b3890582"
+    },
+    {
+      "file": "Pasted--TABLE-NAME-feeds-log-ORDINAL-POSITION-1-COLUMN-NAME-fl_1787319280683.txt",
+      "bytes": 5321,
+      "sha256": "5f26ca6cff936c9d875c25abac723be1e98baa876fa5df04ebe5efff40d42095"
+    },
+    {
+      "file": "Pasted--Task-Add-Mask-Mode-to-S2-so-training-recordings-don-t-_1793670697544.txt",
+      "bytes": 3819,
+      "sha256": "54dd9846704f863eec2a6eda81b76d2750430cd85ec10e825d7c1ae7770fffc3"
+    },
+    {
+      "file": "Pasted--This-page-location-Resilience-architecture-Data-protec_1787951618819.txt",
+      "bytes": 18469,
+      "sha256": "ceee1bdfc481d19a9fdf3fa4e8c24cd0643f01a22c51630d574c00de1db78101"
+    },
+    {
+      "file": "Pasted--Timestamp-UTC-05-00-Message-Container-November-21-2026_1795277456878.txt",
+      "bytes": 15324,
+      "sha256": "94a8522261de08ce751a0f47149db4442d310e3e884553d7ded22ae07c998c82"
+    },
+    {
+      "file": "Pasted--We-ve-been-rethinking-the-appeals-approach-and-want-yo_1788380651721.txt",
+      "bytes": 2220,
+      "sha256": "21884e8382a7496dcb8e05144b6fac9652385db66b78f0eee4bd0a1e01893fa5"
+    },
+    {
+      "file": "Pasted--args-all-false-batch-500-bundles-null-rawOnly-false-sk_1787318091373.txt",
+      "bytes": 16575,
+      "sha256": "7be5e8edb1bfc349647c5ca80aa3b52a35471c74c76716eabe058f79217f4ec6"
+    },
+    {
+      "file": "Pasted--args-harness-verify-balance-parity-toleranceCents-0-al_1789764107728.txt",
+      "bytes": 4288,
+      "sha256": "c6a1413e2dff9a11e1705c69b0c379efd8ea3d9634e7a6947e5a5529966b2ae9"
+    },
+    {
+      "file": "Pasted--args-loader-cardchecks-allowedRejects-forceReconcile-f_1789391155900.txt",
+      "bytes": 3656,
+      "sha256": "9409d03633e727a1f8d7d02caddce9dfe6ad27676a38677d1296bc5f00267eb3"
+    },
+    {
+      "file": "Pasted--args-loader-t-employer-rates-forceReconcile-false-repo_1789585369714.txt",
+      "bytes": 2206,
+      "sha256": "c49f2356975976de9a41fef5ba1da3ecce5aa98d9bc1e3a7ba0ace7ae4ff1034"
+    },
+    {
+      "file": "Pasted--args-loader-t15-relationships-forceReconcile-false-rep_1787779227876.txt",
+      "bytes": 4014,
+      "sha256": "9bff7aec6b75c9b0381c9d5205dc0de74ad1dd54da41b8b35ac5101a05dd80d9"
+    },
+    {
+      "file": "Pasted--args-loader-t16-elections-allowedRejects-end-not-after_1790119521756.txt",
+      "bytes": 12719,
+      "sha256": "492b850d20ce5d8e2dc1456b1a9a0a095286ed06125a248667df3ab9e8ef92ec"
+    },
+    {
+      "file": "Pasted--args-loader-t3t1-contacts-workers-forceReconcile-false_1794950341826.txt",
+      "bytes": 37964,
+      "sha256": "0abc19c390aa186b79e0f5338cc1be5849a5662b81cd366560f05cf0b90e0e45"
+    },
+    {
+      "file": "Pasted--args-loader-t3t1-contacts-workers-forceReconcile-false_1795018668868.txt",
+      "bytes": 37886,
+      "sha256": "56383e251bc86588bff5b6bb5510813840c179716ebb5efd9071a178eb1e44c4"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1787838960161.txt",
+      "bytes": 35549,
+      "sha256": "5e2bb16a0319576219f97550cfda15fef6954dece4485c8bc8ca68ce771bda94"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1789740789910.txt",
+      "bytes": 30393,
+      "sha256": "3f7e988ab6f17ea782b56da38182dc9b35d9b97faf83d4857f9a3631d4b9de33"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1789763989590.txt",
+      "bytes": 34990,
+      "sha256": "5a3bdd7c2e0339efab6e847d015386eda50acc920cd060e3902dd4d138aa2ccb"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1790102088866.txt",
+      "bytes": 18839,
+      "sha256": "657df81b2040247ee78c970e26cf9c2f3453d545f2edd17ebad20b621d1aa125"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1794581035292.txt",
+      "bytes": 20211,
+      "sha256": "07fed2649ffac780aedc8b4891d168fe2e884e0a6270a43bd227f4c4807fa32d"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1794610185733.txt",
+      "bytes": 38682,
+      "sha256": "99035c35b0cce98b6992171c92c40b562d3e8e745e7d963b76dbc64817f170d8"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1794610205702.txt",
+      "bytes": 38682,
+      "sha256": "99035c35b0cce98b6992171c92c40b562d3e8e745e7d963b76dbc64817f170d8"
+    },
+    {
+      "file": "Pasted--args-mode-daily-dryRun-false-command-sync-profile-prod_1795018632690.txt",
+      "bytes": 39152,
+      "sha256": "b9e18afc3f03f3f8a75926c1338c082a21f099811cfb23ba456d51d62d7b1fd0"
+    },
+    {
+      "file": "Pasted--args-month-2025-06-harness-verify-month-parity-openEnd_1787789531632.txt",
+      "bytes": 14534,
+      "sha256": "2ac66715a95bc19293d02bac662541ec50c3a38c984ede7ef4add85853410a97"
+    },
+    {
+      "file": "Pasted--args-month-2026-08-harness-verify-month-parity-openEnd_1787789543145.txt",
+      "bytes": 14347,
+      "sha256": "14426f938e746a9ecc3193bde92c3fc0bfa0aa1b6ac2b80f0c8a4a72d976cefc"
+    },
+    {
+      "file": "Pasted--aws-scheduler-list-schedules-region-us-west-2-group-na_1795186748214.txt",
+      "bytes": 6864,
+      "sha256": "f67c68b8392353501be97d7e22314dd7cb2a780c0d65e89ad38951c03033f3c5"
+    },
+    {
+      "file": "Pasted--benefit-code-K-benefit-Kaiser-people-with-history-3150_1795099249181.txt",
+      "bytes": 8905,
+      "sha256": "5ea9f54faa5f4dca475aa1b2aaa74d2079692ed961c2dd59e417e567f1bca90b"
+    },
+    {
+      "file": "Pasted--cause-missing-worker-attempted-rows-85-distinct-span-n_1787785204316.txt",
+      "bytes": 7329,
+      "sha256": "6122c00cd0b950e9e918cf9e5b2cb26f6e74446ed97ac1884a57ec79552fb215"
+    },
+    {
+      "file": "Pasted--child-table-trust-wmb-child-column-worker-id-on-delete_1787433506356.txt",
+      "bytes": 14870,
+      "sha256": "088181fa109de5ccb050220fe2e6394733d368e7c1825df42d0c2897f1c18749"
+    },
+    {
+      "file": "Pasted--claimant-s1-nid-18159201-expected-sid-1007799-claimant_1787429791811.txt",
+      "bytes": 5215,
+      "sha256": "691daae2ef0ac9c318d0019d9d1ffae1375f79d85dbee7b64889990ebeb3dab4"
+    },
+    {
+      "file": "Pasted--eff-month-2025-08-pay-status-Cleared-allocated-flag-Ye_1796835912080.txt",
+      "bytes": 3779,
+      "sha256": "2e357138ca9b1aedf54c3deac29026a7fcb93a69bc3153e84b25996c4a651085"
+    },
+    {
+      "file": "Pasted--eff-month-2025-08-pay-status-Cleared-direction-payment_1796836028493.txt",
+      "bytes": 6463,
+      "sha256": "2cf76c3d4838d0ce3cf551eba0e7412dc46c6a4a5bd90f5b4745edc8e6f4a4dd"
+    },
+    {
+      "file": "Pasted--export-AWS-REGION-us-west-2-export-AWS-ACCOUNT-ID-1424_1789768514453.txt",
+      "bytes": 2477,
+      "sha256": "4fda2ae0c2cc5e36003aa5d4bdab80f4cb28a4abb6e803a0e6354c2039216d44"
+    },
+    {
+      "file": "Pasted--export-S1-SYNC-ALERT-TOPIC-ARN-arn-aws-sns-us-west-2-1_1789842389039.txt",
+      "bytes": 2726,
+      "sha256": "2cdf122b60342f8b25c192322299e602eabbc4cf8b6a522ecda1571a2cca530f"
+    },
+    {
+      "file": "Pasted--id-contacts-workers-loader-t3t1-contacts-workers-statu_1787601344935.txt",
+      "bytes": 17258,
+      "sha256": "60a8e4bdc14701c7611c872fa7c20e221911be4ebbde7cdc69b26899a9b33166"
+    },
+    {
+      "file": "Pasted--jq-e-all-Statement-Resource-if-type-array-then-length-_1789843112966.txt",
+      "bytes": 2531,
+      "sha256": "1eff5c0295207cbbef908baa72f08e9425da235987848d7c41fde4cddf1947e9"
+    },
+    {
+      "file": "Pasted--mode-live-scan-start-action-ok-row-count-1589371-has-w_1787854432306.txt",
+      "bytes": 2985,
+      "sha256": "20e33a3c5f116ef2fe2ec369964c11c8efd98a30b6e8e2863c79086820a6f48d"
+    },
+    {
+      "file": "Pasted--mode-live-scan-start-action-ok-row-count-1589371-has-w_1787854433768.txt",
+      "bytes": 2985,
+      "sha256": "20e33a3c5f116ef2fe2ec369964c11c8efd98a30b6e8e2863c79086820a6f48d"
+    },
+    {
+      "file": "Pasted--s1-handler-nid-2314701-resolution-detail-no-worker-or-_1787858584056.txt",
+      "bytes": 54148,
+      "sha256": "87eb806097a0a9cd8e047302150865d5bb59036fcfa04ea3934cad18ffd98a83"
+    },
+    {
+      "file": "Pasted--s1-log-nid-2314732-s1-handler-nid-2314701-category-val_1787858637367.txt",
+      "bytes": 27441,
+      "sha256": "8db2daf181bb53e1b1a0cac8e8de9e609cf9ea642af3711df9476af266af6dfc"
+    },
+    {
+      "file": "Pasted--stale-s2-worker-id-bff73bed-4d72-4d43-9587-601532c5a52_1787430908565.txt",
+      "bytes": 3454,
+      "sha256": "67f121ccecd48da794158140c609d931bc1ef7b45119282e88a73d0e0c613242"
+    },
+    {
+      "file": "Pasted--stale-s2-worker-id-bff73bed-4d72-4d43-9587-601532c5a52_1787433035695.txt",
+      "bytes": 8202,
+      "sha256": "6fd22cea4b2ededad8a4de86d67204261a7b6410d6f58f0b9a101b2dc122e66e"
+    },
+    {
+      "file": "Pasted--stale-worker-id-02064fe0-a235-43d7-9ca8-6c366ee3e059-c_1787433786206.txt",
+      "bytes": 6476,
+      "sha256": "8ac0f5b93bb25d09c0ab5211c116308c6916e52951670ab4d43ae205d921b885"
+    },
+    {
+      "file": "Pasted--stale-worker-id-02064fe0-a235-43d7-9ca8-6c366ee3e059-c_1787433790676.txt",
+      "bytes": 6192,
+      "sha256": "4b6d6a35b1eb72d20d3fd2b96457cb12e7655ceff0d966df666cea3c2ea4a166"
+    },
+    {
+      "file": "Pasted--stale-worker-id-02064fe0-a235-43d7-9ca8-6c366ee3e059-c_1787433811014.txt",
+      "bytes": 7476,
+      "sha256": "6e20155392029a1a04847f17abdd8bc74aaf38fe748a122a708e8e3c37715c3c"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787434132036.txt",
+      "bytes": 3112,
+      "sha256": "0e0beb6b5e665cf257283a61ff4d52890acc26f23e8e3f199c130c1eb7edf75e"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787576975613.txt",
+      "bytes": 3112,
+      "sha256": "0e0beb6b5e665cf257283a61ff4d52890acc26f23e8e3f199c130c1eb7edf75e"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787577171613.txt",
+      "bytes": 3532,
+      "sha256": "3e316ea579c2d1d13321118646049f49643cc3bf664e02183c14b7cb5d62bd4e"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787577179529.txt",
+      "bytes": 3325,
+      "sha256": "37f74ae3a4c5a575f43d173b69d350b0d7d8b9906ab54728c1e968701b3a26c6"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787578043351.txt",
+      "bytes": 3519,
+      "sha256": "1f3aaaefd21f51230d129fc3ce40c2b3212ccd129c9deea6a6db22b891d857be"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787578055366.txt",
+      "bytes": 2469,
+      "sha256": "590d4c7abf407e068f04872ab8e66b44165b5ecf38ae3699f4207fbb6509721e"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787578860480.txt",
+      "bytes": 3866,
+      "sha256": "e49564438fb2575e573983a0b049d6174dbca2dc2ee4fda003e5e5563423a15f"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787578873350.txt",
+      "bytes": 3175,
+      "sha256": "2597fb0dde4c3ab1995397b19b0158afba1be4c41bab2072ecc98062f344d8b4"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787579365641.txt",
+      "bytes": 3868,
+      "sha256": "318196148cc752cb0d41d6fdc3c8a7195eb7ff92a402706468bf99a6e1129649"
+    },
+    {
+      "file": "Pasted--stale-worker-id-0ce7767d-7dd7-4720-9190-97684872830c-c_1787579381344.txt",
+      "bytes": 3638,
+      "sha256": "09608654c9f0379b64e4bc32666e207ec263ab247b7c64e35500275a73ff901f"
+    },
+    {
+      "file": "Pasted--stale-worker-id-bff73bed-4d72-4d43-9587-601532c5a52a-s_1787433500356.txt",
+      "bytes": 7693,
+      "sha256": "7f41ea6259fc4e9794dea1315d8fd7434671fcf05e816ed424f22b9690634d97"
+    },
+    {
+      "file": "Pasted--table-name-feeds-log-table-name-field-data-field-griev_1787319044314.txt",
+      "bytes": 18698,
+      "sha256": "4fd754923631b99b5d74b72160cdb77fc4df6a7b65cb6731e895dbec7d86549b"
+    },
+    {
+      "file": "Pasted--timestamp-message-logStream-logGroup-2026-09-22T19-44-_1790106418642.txt",
+      "bytes": 73782,
+      "sha256": "73233d6f8c8d097e39f2d672619f1cbfae2dfb7d0e23e650106b81389feb168a"
+    },
+    {
+      "file": "Pasted--timestamp-message-logStream-logGroup-2026-09-23T00-59-_1790125590962.txt",
+      "bytes": 93043,
+      "sha256": "4b2e43d5a978abad9df9c681290df32f5625ad12be9919ac9537bc590210eda8"
+    },
+    {
+      "file": "Pasted--timestamp-message-logStream-logGroup-2026-10-08T15-45-_1791474396115.txt",
+      "bytes": 2765,
+      "sha256": "613339581ec4e44d2c352e5f0d1be1a0a76566dac713afc63f1744b4fd444767"
+    },
+    {
+      "file": "Pasted--uuid-0f5c5277-1f9c-4d40-8e92-d36c558143a1-history-inde_1787840848669.txt",
+      "bytes": 2249,
+      "sha256": "4e55cd1ab9065c86b2dd4d088ab132a855ca60f3f9acc56f8f0b72c34a59ca14"
+    },
+    {
+      "file": "Pasted--wmb-create-failed-ym-2023-05-nid-15727371--17877820466_1787782046692.txt",
+      "bytes": 2083,
+      "sha256": "5ad7e60bf32bc9d160047551aa204e7d329f343f82fc71d4a105f8a99825a8b5"
+    },
+    {
+      "file": "Pasted--worker-id-002c25ff-6272-44d8-885f-65ba268d4079-benefit_1794952043589.txt",
+      "bytes": 26228473,
+      "sha256": "cb51bad1819311d52dd40bbb6297c560bdd07cffa3f11ac2899a2eea10b8a13b"
+    },
+    {
+      "file": "Pasted-01-39-41-PM-app-INFO-EDI-coverage-resources-service-edi_1795038043827.txt",
+      "bytes": 50190,
+      "sha256": "b7c7127b2d633b094bf2c13af42f131b5a49a84d1b5423f4fcc565b4f08c9495"
+    },
+    {
+      "file": "Pasted-1-id-be8f6990-cca3-40e6-a113-1395b612f9c5-sirius-id-EC-_1790104336697.txt",
+      "bytes": 11123,
+      "sha256": "061aa5dc28e47d1ae4bc3b0561c58d7f08b0353a9b69969a94bed7355728323e"
+    },
+    {
+      "file": "Pasted-2-17-38-PM-Application-fully-initialized-and-ready-role_1795029709351.txt",
+      "bytes": 23844,
+      "sha256": "45819d0c94571230600a128cef01792427f5e75784117e6eed2b9cc4d41df4c0"
+    },
+    {
+      "file": "Pasted-2026-09-16T19-43-54-252Z-2026-09-16T19-43-54-252Z-2026-_1789587871390.txt",
+      "bytes": 2000,
+      "sha256": "2d09aa9d2d17beb3cb57ed19dd3235c9681f467c7b8d1e5a44125b0e98002b05"
+    },
+    {
+      "file": "Pasted-2026-09-17T18-42-54-533Z-sync-FINAL-RESULT-after-fence-_1789670643603.txt",
+      "bytes": 2402,
+      "sha256": "6bda6e309a4b4d455ed398f0a5a929a2b6f5a932a96fed177f3e412a04e0c9c8"
+    },
+    {
+      "file": "Pasted-2026-09-17T21-16-38-222Z-sync-FINAL-RESULT-after-fence-_1789682471305.txt",
+      "bytes": 2395,
+      "sha256": "7a112d830a1c2a9f29dbf047a7b785be4deb5e3415e071a054126a1673ce088a"
+    },
+    {
+      "file": "Pasted-2026-09-22T23-53-00-232Z-progress-t17-benefit-history-p_1790121229123.txt",
+      "bytes": 3132,
+      "sha256": "4c7d1e6a33a91200f4570609e08bfef0acec5906a57e7446d18df71284267187"
+    },
+    {
+      "file": "Pasted-2026-10-06T19-43-47-409Z-cmueend440o5p1286l0ni478v-fc-w_1791481454637.txt",
+      "bytes": 4334,
+      "sha256": "ab26e718923268bc26ee0338e001604756cf38cd09f7cfc29b470fe56f685d15"
+    },
+    {
+      "file": "Pasted-Am-I-Covered-Now-Work-Hours-January-2026-Reported-160-h_1790197655065.txt",
+      "bytes": 2469,
+      "sha256": "a0d4d0bdfb786d6c3ce763d9b955e4532d3743d7ebb09f3f206db25011dd2793"
+    },
+    {
+      "file": "Pasted-Application-initialization-FAILED-Initialization-failed_1788556668553.txt",
+      "bytes": 8290,
+      "sha256": "9f5cb9d2428d098066b462cb00eab43152daea2dc4bd0a2cd0afcf86bf1dc906"
+    },
+    {
+      "file": "Pasted-Application-initialization-FAILED-Initialization-failed_1788556758549.txt",
+      "bytes": 8292,
+      "sha256": "41de8a23907ff271ef644b707329f04fe62c4dcbb07a8cb0eb46a4249dfa108a"
+    },
+    {
+      "file": "Pasted-Application-initialization-FAILED-Initialization-failed_1789663445136.txt",
+      "bytes": 3369,
+      "sha256": "83b747e90ac7d4a5f116616a274609435dfb4ea40e741fdb9d2515e4778a248a"
+    },
+    {
+      "file": "Pasted-Application-initialization-FAILED-Initialization-failed_1790124552739.txt",
+      "bytes": 3588,
+      "sha256": "aeef0451f2b7156524ab31299c3c6d15b19ff333aa9c999a6e74f500f673a73d"
+    },
+    {
+      "file": "Pasted-Application-initialization-FAILED-Initialization-failed_1794518572583.txt",
+      "bytes": 5255,
+      "sha256": "2ba644dd441c01e8fe071567de2905bb2891d1b0ed2343e6a1d5aa4b1bc7b2e3"
+    },
+    {
+      "file": "Pasted-BAO-EE-Contributions-1790349404464_1790349404465.txt",
+      "bytes": 20,
+      "sha256": "837b8328a3d97d746ca83cd31fb33629476b2c319b0c4771b89e3f5c251a3838"
+    },
+    {
+      "file": "Pasted-Covered-Person-Subscriber-Status-Qualifying-Event-Sourc_1792080950434.txt",
+      "bytes": 3440,
+      "sha256": "5db7e7aa1111011cf59d90cfb7856899c0099ba96dff3a18565ad647a0b6be70"
+    },
+    {
+      "file": "Pasted-DC-Case-System-Updates-1-Case-creation-layout-Upload-sh_1787864445206.txt",
+      "bytes": 2142,
+      "sha256": "99dbfa07c6ebf5b40c3afa5961037724d79f01765b6063803949b53f956c667d"
+    },
+    {
+      "file": "Pasted-FAIL-3-parity-failure-s-see-report-failures-result-FAIL_1787788882043.txt",
+      "bytes": 4986,
+      "sha256": "7d10a153225703762533aa6167b3309f7918060b410fc979b35ffdd6c4275716"
+    },
+    {
+      "file": "Pasted-FAIL-reject-reason-s-not-allowed-for-this-run-relation-_1789279457204.txt",
+      "bytes": 4252,
+      "sha256": "db0981d514b08cefd85b99c90d7d1f86bb3806ac08ca8e01c490bdf05e348031"
+    },
+    {
+      "file": "Pasted-Filesystem-Size-Used-Avail-Use-Mounted-on-overlay-16G-6_1789161284772.txt",
+      "bytes": 5849,
+      "sha256": "5e9ba6e2269eac040babcd2f3ceae1cf0cc09534f4abb7c428791b31acb79ad0"
+    },
+    {
+      "file": "Pasted-Help-me-investigate-and-resolve-these-aws-alarms-from-o_1795186551036.txt",
+      "bytes": 8042,
+      "sha256": "843ec4af3a3437f5cc6779e7a38e66f3627b044841aadd596c94b09088a2d8bb"
+    },
+    {
+      "file": "Pasted-Here-s-a-draft-spec-based-on-the-feedback-from-today-s-_1789678193189.txt",
+      "bytes": 4443,
+      "sha256": "84709efe7433c3f483b947f4c8430d22df0d0db938cc5192a2700c7a32018a5a"
+    },
+    {
+      "file": "Pasted-Here-s-a-spec-you-can-hand-to-the-Replit-agent-based-on_1790105653455.txt",
+      "bytes": 3344,
+      "sha256": "363ca1c39bcca84f76d0fb58b4320b0782ea09a08c74d1dd05bba12c16c4797c"
+    },
+    {
+      "file": "Pasted-I-have-developed-a-more-thorough-spec-Analyze-the-spec-_1788379175985.txt",
+      "bytes": 5026,
+      "sha256": "c1e289af272a4de1f4f4c2bd95ef31cf5668e7eb843b26283da789d8ffa87e12"
+    },
+    {
+      "file": "Pasted-I-reviewed-the-current-payment-form-API-allocation-plug_1789578623137.txt",
+      "bytes": 6072,
+      "sha256": "b9fcbbe10519ea24d1e9a27d4404e809689c4d43e4bafa301f295ba5e3dfc141"
+    },
+    {
+      "file": "Pasted-I-ve-traced-the-joins-and-have-what-I-need-so-I-m-writi_1792080451475.txt",
+      "bytes": 4296,
+      "sha256": "f1701c5963bda7acd43780e291e312541e4023c35f317668ebed9c6a7d084c54"
+    },
+    {
+      "file": "Pasted-I-ve-traced-the-joins-and-have-what-I-need-so-I-m-writi_1792080454488.txt",
+      "bytes": 4296,
+      "sha256": "f1701c5963bda7acd43780e291e312541e4023c35f317668ebed9c6a7d084c54"
+    },
+    {
+      "file": "Pasted-INFRASTRUCTURE-READY-PRODUCTION-INITIAL-LOAD-All-networ_1789155879317.txt",
+      "bytes": 3967,
+      "sha256": "43369b45311c34397c313e194e31797e485afcb58d3a0c19bafc93eecb1f5634"
+    },
+    {
+      "file": "Pasted-INFRASTRUCTURE-READY-PRODUCTION-INITIAL-LOAD-All-networ_1789155880594.txt",
+      "bytes": 3967,
+      "sha256": "43369b45311c34397c313e194e31797e485afcb58d3a0c19bafc93eecb1f5634"
+    },
+    {
+      "file": "Pasted-Investigate-and-repair-the-failed-production-profile-S1_1787602263276.txt",
+      "bytes": 4028,
+      "sha256": "2ec0ee8c165cdbb0f20f84a088d34104cd9dbdd2b37d4377fcfab9d695f90892"
+    },
+    {
+      "file": "Pasted-Loader-Reject-Reason-Allow-list-cardchecks-definition-u_1787184097432.txt",
+      "bytes": 2295,
+      "sha256": "77d56fade1d15ad8454ec5d32054e1733d53f8763c90b8b2be22da6fbcf21bc8"
+    },
+    {
+      "file": "Pasted-November-13-2026-12-47-Use-node-trace-warnings-to-show-_1794594367997.txt",
+      "bytes": 27214,
+      "sha256": "8de74df2a018e275c0322f11605a8373584bc715cb308919f19a326c2e5fa47b"
+    },
+    {
+      "file": "Pasted-November-21-2026-10-59-migration-November-21-2026-10-59_1795277028390.txt",
+      "bytes": 3953,
+      "sha256": "4a152c09bd47436460febd1033684533b737bce6249eafdc89b2884119a2ea72"
+    },
+    {
+      "file": "Pasted-November-21-2026-11-24-migration-November-21-2026-11-24_1795278351090.txt",
+      "bytes": 10802,
+      "sha256": "c566a96e6634ac73ccc2506ad17e8fd39c6514db916975a4c3dd4fa58f02c600"
+    },
+    {
+      "file": "Pasted-Purpose-Provide-members-with-a-simple-summary-of-curren_1790197629501.txt",
+      "bytes": 2437,
+      "sha256": "066917860f1fee1510a11cd709f50323f31854d709df8d213925d2ca2e1bd6ab"
+    },
+    {
+      "file": "Pasted-Replit-spec-support-lifted-appeals-in-the-elections-loa_1796873677505.txt",
+      "bytes": 3902,
+      "sha256": "ec3b839c055c2637e37db7f67b8e11aed82f342491a511b5306ebafbb158331c"
+    },
+    {
+      "file": "Pasted-S2-has-two-timezones-System-and-User-I-SYSTEM-The-syste_1788382289072.txt",
+      "bytes": 2692,
+      "sha256": "ff6840d0f0af3654de0dcfa2d93057de6667ea39ff5c14fce3b9783634ca57e0"
+    },
+    {
+      "file": "Pasted-SUBJECT-Production-migration-strategy-loader-requiremen_1789153870534.txt",
+      "bytes": 3839,
+      "sha256": "abcdbbc0fc2ac845f29cb08fc98fc6c010a4abfcd32483074c54a7a9d4285738"
+    },
+    {
+      "file": "Pasted-SUBJECT-Production-migration-strategy-loader-requiremen_1789153875652.txt",
+      "bytes": 3839,
+      "sha256": "abcdbbc0fc2ac845f29cb08fc98fc6c010a4abfcd32483074c54a7a9d4285738"
+    },
+    {
+      "file": "Pasted-SUBJECT-Production-migration-strategy-loader-requiremen_1789153877433.txt",
+      "bytes": 3839,
+      "sha256": "abcdbbc0fc2ac845f29cb08fc98fc6c010a4abfcd32483074c54a7a9d4285738"
+    },
+    {
+      "file": "Pasted-September-14-2026-10-39-FAIL-1-parity-failure-s-see-rep_1789397077510.txt",
+      "bytes": 10258,
+      "sha256": "bfa2d5781bd75b8e470357d1a84bfe73535e1ce98308b75ef3c486005087b252"
+    },
+    {
+      "file": "Pasted-September-14-2026-10-53-migration-September-14-2026-10-_1789397902794.txt",
+      "bytes": 24495,
+      "sha256": "7ee9d28f91b5dd7df5bba5a55fbc1c461d899822465aa6285ed1087527bb8bfe"
+    },
+    {
+      "file": "Pasted-September-16-2026-11-35-migration-September-16-2026-11-_1789572955071.txt",
+      "bytes": 4750,
+      "sha256": "1e85ac4ca959f3ef8e33fe60b9a2186849ed710af9da44ab1341a8708f1a6dd5"
+    },
+    {
+      "file": "Pasted-September-16-2026-18-03-file-app-node-modules-neondatab_1789596390931.txt",
+      "bytes": 6954,
+      "sha256": "3618d21441e614696e246b8156363c3b82d9dda6478f4a91623ab5f0fa42892f"
+    },
+    {
+      "file": "Pasted-The-transcript-backs-you-up-Kristen-said-she-d-like-one_1788531590847.txt",
+      "bytes": 7116,
+      "sha256": "a372984b2a98908378972c1c1810db7bddc398f3be16278fdc7a5c101537b7d3"
+    },
+    {
+      "file": "Pasted-Timestamp-UTC-04-00-Message-Container-Timestamp-UTC-04-_1789158921954.txt",
+      "bytes": 9866,
+      "sha256": "d46396beb187d7b3139a81f4b74f57f80f179a80a5a52104dfec242de7cd76fa"
+    },
+    {
+      "file": "Pasted-WHAT-WE-BUILT-1-Neon-network-policy-Project-dry-sea-185_1789155925395.txt",
+      "bytes": 2201,
+      "sha256": "da9afb49318f95c75de445bffb891d774e419116f9a4b60db9e13305e76e5ac9"
+    },
+    {
+      "file": "Pasted-WHAT-WE-BUILT-1-Neon-network-policy-Project-dry-sea-185_1789155926607.txt",
+      "bytes": 2201,
+      "sha256": "da9afb49318f95c75de445bffb891d774e419116f9a4b60db9e13305e76e5ac9"
+    },
+    {
+      "file": "Pasted-WITH-decoded-AS-SELECT-r-lower-regexp-replace-trim-CASE_1787858315765.txt",
+      "bytes": 2003,
+      "sha256": "4ca3f132605574fcad100c9e682dc48a3dfe1a3665e60e47765886d60d53a95e"
+    },
+    {
+      "file": "Pasted-Yes-we-can-parallelize-staging-but-we-should-do-it-sele_1787320066181.txt",
+      "bytes": 4704,
+      "sha256": "a6b709746d80c323b77973b1f38eb048e343a9aa530c0001f8f5e22d0ca69c6b"
+    },
+    {
+      "file": "Pasted-clevername-456-var-www-sirius-benefits11-org-drush-scr-_1787681958535.txt",
+      "bytes": 2768,
+      "sha256": "44a05c9060ffdf70c548c6b89756484d91a969d12778212742336e402e1a14a8"
+    },
+    {
+      "file": "Pasted-ledger-payment-attempt-events-export-const-ledgerPaymen_1794840713339.txt",
+      "bytes": 4046,
+      "sha256": "1fd2d4365259ad39deec4bfc67d488bf45ea133886b4dcbdf4061541c5c7f98a"
+    },
+    {
+      "file": "Pasted-server-storage-entity-notes-ts-Entity-Notes-bulkDeleteF_1794500369645.txt",
+      "bytes": 2214,
+      "sha256": "bfd598b18fa9ed52af385c3a560eb17238bde7e0238b936b9bedbf93f8a64397"
+    },
+    {
+      "file": "Pasted-server-storage-entity-notes-ts-Entity-Notes-bulkDeleteF_1794500372974.txt",
+      "bytes": 2214,
+      "sha256": "bfd598b18fa9ed52af385c3a560eb17238bde7e0238b936b9bedbf93f8a64397"
+    },
+    {
+      "file": "Pasted-sirius-IMAGE-DIGEST-aws-ecr-describe-images-region-REGI_1789584725458.txt",
+      "bytes": 3964,
+      "sha256": "a213dc79d7e94d93ee3a232731a02fe3381e35afd5a97deb9a3795f414a92001"
+    },
+    {
+      "file": "Pasted-sirius-SERVICE-ARNS-aws-ecs-list-services-region-us-wes_1789844028775.txt",
+      "bytes": 4547,
+      "sha256": "daec62e253d94885e3b9eaa3a1c238ae1eef8a3fc09ce4fd48cbc6b572e027af"
+    },
+    {
+      "file": "Pasted-sirius-aws-ec2-describe-subnets-region-us-west-2-filter_1789844102161.txt",
+      "bytes": 3470,
+      "sha256": "732b430e3c63c1acbfed6d837dfd773284bbc66e3492cd61f1467e57cebf1d4c"
+    },
+    {
+      "file": "Pasted-sirius-df-h-home-cloudshell-user-var-lib-docker-Filesys_1789164464088.txt",
+      "bytes": 2541,
+      "sha256": "36cd5352d0f8c3d2dfbe615440880f8b2ea7a4024b4a9ffec6101a3624b7cbe6"
+    },
+    {
+      "file": "Pasted-sirius-docker-run-rm-entrypoint-sh-IMAGE-COMMIT-SHA-lc-_1787955677808.txt",
+      "bytes": 2825,
+      "sha256": "b5fb9b4e9f37a25cf107f33817b5e40bafbcb2049ab186c56614ff8d298aa6f8"
+    },
+    {
+      "file": "Pasted-sirius-for-TASK-ARN-in-STOPPED-TASKS-do-aws-ecs-describ_1789158155433.txt",
+      "bytes": 2189,
+      "sha256": "471503e8fda64e793e839cf528f1fa04c0cef3cf56c6d9c41041c1c11ece534f"
+    },
+    {
+      "file": "Screenshot_2026-08-10_at_7.58.52_PM_1786406343289.png",
+      "bytes": 185463,
+      "sha256": "34d8b333de137dc52e929b901e7f89fd8a162ea8a3cfcaee79ed7398c2a89573"
+    },
+    {
+      "file": "Screenshot_2026-08-10_at_7.59.05_PM_1786406351627.png",
+      "bytes": 103456,
+      "sha256": "20d45990be9dfc759ce7110ecd377622bfd0b589e427ce18607f8d5e3dd14353"
+    },
+    {
+      "file": "Screenshot_2026-08-10_at_7.59.14_PM_1786406358968.png",
+      "bytes": 132626,
+      "sha256": "9910046b4bb996acf18f03fd26af6ec16911ee8f4ea6c5a64c619d19c99cf5da"
+    },
+    {
+      "file": "Screenshot_2026-08-10_at_7.59.22_PM_1786406367829.png",
+      "bytes": 101547,
+      "sha256": "531fd09382af841a2264f37c167efb0e1ca79b981a82f7e59b3df8c65496e11c"
+    },
+    {
+      "file": "Screenshot_2026-08-19_at_5.11.47_PM_1787173916226.png",
+      "bytes": 69271,
+      "sha256": "af62ea6d2c750297a429dc27d8506e774257a03142af18c66d71c9208510ba9a"
+    },
+    {
+      "file": "Screenshot_2026-08-27_at_12.16.46_PM_1787847471479.png",
+      "bytes": 138382,
+      "sha256": "15f5d596cfe1688bd89408fa5c0b14d2328c09bc7420faf6ad62fd1b56fe4931"
+    },
+    {
+      "file": "Screenshot_2026-08-31_at_10.49.55_AM_1788187820240.png",
+      "bytes": 197326,
+      "sha256": "189612cd2acbb322cc4013db9d36401e6539f6ff1f5d6330e46634f35a17c35d"
+    },
+    {
+      "file": "Screenshot_2026-08-31_at_10.50.11_AM_1788187820239.png",
+      "bytes": 173127,
+      "sha256": "97ea13b5e565a5c4bc225dc2c895e427778bc1df1a47408c8bebc146b37c6360"
+    },
+    {
+      "file": "Screenshot_2026-09-04_at_2.48.53_PM_1788547742088.png",
+      "bytes": 195086,
+      "sha256": "9866f6242d232f37040e99c5d6c261c9fd939e5fee078207c6b7c0627a997c43"
+    },
+    {
+      "file": "Screenshot_2026-09-08_at_7.28.37_PM_1788910123487.png",
+      "bytes": 352108,
+      "sha256": "e6d6225c6cb993a556d9268b59ce69dda76b76edfb0fc9bc6019480ffa3cbed8"
+    },
+    {
+      "file": "Screenshot_2026-09-08_at_7.49.13_PM_1788911368655.png",
+      "bytes": 63866,
+      "sha256": "85bfdafc91d5b6dcfbe1a0657590932862e230e116a9657d68fd9f97061cbb41"
+    },
+    {
+      "file": "Screenshot_2026-09-17_at_6.12.41_PM_1789683162506.png",
+      "bytes": 192314,
+      "sha256": "1ef1e492b0748933f3ccf91d54508a51bb94ee48774e47a7d1abe19a1707741c"
+    },
+    {
+      "file": "Screenshot_2026-09-17_at_6.12.47_PM_1789683168715.png",
+      "bytes": 43001,
+      "sha256": "8c6dc2ed0f15b833bb0174bfcab0352e611bd95e1de74f2365814d1823cc44e1"
+    },
+    {
+      "file": "Screenshot_2026-09-18_at_3.05.21_PM_1789758323035.png",
+      "bytes": 106658,
+      "sha256": "30d67716c8d5af953d2f01fd33a711be63a09ad111e8eb996344185531ae4ec3"
+    },
+    {
+      "file": "Screenshot_2026-09-18_at_4.04.57_PM_1789761898552.png",
+      "bytes": 181605,
+      "sha256": "efa126eb61d8e3930b07d464d8214009c64c165e33ca1d4a45dcc51dade29a7f"
+    },
+    {
+      "file": "Screenshot_2026-09-22_at_8.18.32_PM_1790122713571.png",
+      "bytes": 23829,
+      "sha256": "4158ec4824410e5286e7afc13391447082912efb1a5a84638de7f59c3d95f003"
+    },
+    {
+      "file": "Screenshot_2026-09-22_at_8.40.12_PM_1790124014266.png",
+      "bytes": 41489,
+      "sha256": "efd010f8b17852482a8cb608608e91b39f56dd3c6cf4297ad0b3d3b245db3ab8"
+    },
+    {
+      "file": "Screenshot_2026-09-22_at_8.42.47_PM_1790124170330.png",
+      "bytes": 47075,
+      "sha256": "c15beb185b48d56f18b87b4ad0d846ad050e9482065c3a8371115a6d82eaaa8b"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_1.11.58_PM_1790183554387.png",
+      "bytes": 42429,
+      "sha256": "4e1aa3eb4c166cd6a6d9cb1785a7c23dceafc8582d4a9799c14ce6968c5f9955"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_10.00.05_AM_1790172007411.png",
+      "bytes": 104147,
+      "sha256": "1961b8a510b15f4f076182d2cc52af8ae71833d1a489799f5e1bf63d907f36d0"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_10.45.06_AM_1790174707778.png",
+      "bytes": 5153,
+      "sha256": "229abca7574e0e9a781c961f9709ba73cfef8dd810d16a561c36255aa20cd145"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_11.28.01_AM_1790177284094.png",
+      "bytes": 48975,
+      "sha256": "ea4a13eefe4851120d6dd3f56f56e6062719ed3b580c3aa3b5aba5aca0481e58"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_11.28.12_AM_1790177294034.png",
+      "bytes": 82086,
+      "sha256": "8c74a4ee49e80de607f14102964f82fa0d97d0552d05ee9061b677623e844e49"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_5.09.05_PM_1790197746495.png",
+      "bytes": 149021,
+      "sha256": "7d18a9246307b5b69bbb658b5dbd5252f2afc97918faf3328e586f76cfc61e92"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_5.23.50_PM_1790198631874.png",
+      "bytes": 258937,
+      "sha256": "d1f80983aed5a425f9291a808cc992176269fada60abfceceefde98ca0d104d9"
+    },
+    {
+      "file": "Screenshot_2026-09-23_at_9.59.39_AM_1790171980977.png",
+      "bytes": 29086,
+      "sha256": "4a7c8388834277005b981bb5fdc950f48d28173511bddff423d3c177496098b7"
+    },
+    {
+      "file": "Screenshot_2026-09-25_at_11.04.19_AM_1790348661082.png",
+      "bytes": 308720,
+      "sha256": "6070669831c42e240c93923379dd07ccf1b7b94ff3b05c1f105b0ac78f608d08"
+    },
+    {
+      "file": "Screenshot_2026-09-25_at_12.37.09_PM_1790354235007.png",
+      "bytes": 113502,
+      "sha256": "4c362fb0dd883dc1dfa0d5dc25ef01a1d32d548c8956dd20749c070f779aa380"
+    },
+    {
+      "file": "Screenshot_2026-09-28_at_9.24.00_AM_1790601842047.png",
+      "bytes": 148806,
+      "sha256": "9afd49a51d1daabf99016348383ff7f5aeed7122d9b2bbc3e1d3267bf9251a49"
+    },
+    {
+      "file": "Screenshot_2026-10-08_at_1.47.47_PM_1791481668882.png",
+      "bytes": 129087,
+      "sha256": "19c2252f17229cb9a04351ddc18814448e7c82fdb5f571249e27658604d63aba"
+    },
+    {
+      "file": "Screenshot_2026-11-06_at_2.50.58_PM_1793994659786.png",
+      "bytes": 153351,
+      "sha256": "ba8cc86151d73da2fef5f38587573f328e76d5d7f57bd1cbd3c99e9a15d96604"
+    },
+    {
+      "file": "Screenshot_2026-11-06_at_2.54.47_PM_1793994889085.png",
+      "bytes": 54406,
+      "sha256": "f3bd9118c56a2a64e1eef023f53ae779ca14b4e00e05aaef857c476cf04d88da"
+    },
+    {
+      "file": "Screenshot_2026-11-06_at_4.37.37_PM_1794001070074.png",
+      "bytes": 437877,
+      "sha256": "cd53e0a0bfce7005e9fa39d9da7eae1c1ed6876c9d2fba869d7531bc22b94b37"
+    },
+    {
+      "file": "Screenshot_2026-11-06_at_9.35.56_AM_1793975761005.png",
+      "bytes": 19070,
+      "sha256": "753c08aa0266c41b50e2d335ce11c4d196922182616e1e9e8cc4b284e241ebca"
+    },
+    {
+      "file": "Screenshot_2026-11-06_at_9.47.09_AM_1793976430254.png",
+      "bytes": 6710,
+      "sha256": "797ace3a4bb710e6dfd78d3527ed74bbd2458d3faca24377415b37362965b205"
+    },
+    {
+      "file": "Screenshot_2026-11-10_at_10.47.55_AM_1794325677190.png",
+      "bytes": 214373,
+      "sha256": "9d1af8a09a385c0292ffb09ff899e039b7bc93514541521d28758f705ed95a66"
+    },
+    {
+      "file": "Screenshot_2026-11-10_at_10.48.06_AM_1794325688490.png",
+      "bytes": 28861,
+      "sha256": "32bf50982f09980c8aa37176699d03e022a503e448ed4df66af40d9f1f26cee0"
+    },
+    {
+      "file": "Screenshot_2026-11-18_at_2.20.38_PM_1795029641448.png",
+      "bytes": 322209,
+      "sha256": "f8c81befb43623a6d7d4ca448dda63fd7aa41762793bb4d717a2487e90574dad"
+    },
+    {
+      "file": "Screenshot_2026-11-20_at_8.02.17_PM_1795222940920.png",
+      "bytes": 94353,
+      "sha256": "956465e26c89e90499ce7269bcd7d914cdfc651301a1b4d26196ba9ebe6e7622"
+    },
+    {
+      "file": "Screenshot_2026-12-03_at_1.30.23_PM_1796322640344.png",
+      "bytes": 30994,
+      "sha256": "60998b2bd267765c999af3e1b8c45e12cb29dc68f0e56206708d4147e2274424"
+    },
+    {
+      "file": "edi_carelon_1785869374693.inc",
+      "bytes": 6297,
+      "sha256": "70353e535ea6ff8d23e72ddf27e6ae97bc52f44dff1aeabdb2babaa8c7d6e38a"
+    },
+    {
+      "file": "edi_delta_1785869374694.inc",
+      "bytes": 16304,
+      "sha256": "bcedd0c69f858c81986719cf42d3f486b87be74b6f11278f28dcf384b3cc7c90"
+    },
+    {
+      "file": "edi_dentwell_1785869374694.inc",
+      "bytes": 6546,
+      "sha256": "6657e25371b57e36dff98d1901534f7a96839c4d69a088abae615f7a487de760"
+    },
+    {
+      "file": "edi_expressscripts_1785869374694.inc",
+      "bytes": 19558,
+      "sha256": "dc890e214de8c9deda5b7aa87d08f79d622d7f381dd1b3203ddbb3ecc1ed3c6b"
+    },
+    {
+      "file": "edi_hinge_1785869374692.inc",
+      "bytes": 4728,
+      "sha256": "47e4ec01494261373ff453d222847d053ffc199b122f1fb03b678b59cb69e157"
+    },
+    {
+      "file": "edi_local11_1785869374693.inc",
+      "bytes": 6087,
+      "sha256": "ba656f2e74b0757ad548248ce0dd0995e75f42bf3d4915004e0b9804cdfd429b"
+    },
+    {
+      "file": "edi_mlk_1785869374693.inc",
+      "bytes": 6675,
+      "sha256": "321eb24c863c2f6360bad26fb2a8a68e5fa0ac4f621e379234f41a3768f3a44c"
+    },
+    {
+      "file": "edi_vsp_1785869374693.inc",
+      "bytes": 10721,
+      "sha256": "3311875d56f7409351e957a0ae90f64f1d5d39ace375e3a7e34293ad213b162f"
+    },
+    {
+      "file": "image_1786978323581.png",
+      "bytes": 52714,
+      "sha256": "137324eeb8bc50fda935a185cefbfed913ba2d65db427d2eab5d98b256b40284"
+    },
+    {
+      "file": "image_1786989032496.png",
+      "bytes": 1505,
+      "sha256": "9cd08017dc3e1ba891401a206ed33fd4e5e8d6168f2c5ffc916103c6fab0705a"
+    },
+    {
+      "file": "image_1786989792134.png",
+      "bytes": 1424,
+      "sha256": "e40970706dfe6e617bb9c2216bd5fd9c35ebc528fc1c0838ce0ffc6eb075cb18"
+    },
+    {
+      "file": "image_1787184093026.png",
+      "bytes": 63068,
+      "sha256": "332939c6c2c148910fb19e6c3db1ada7ba26978e3167c6069925b056b004d74c"
+    },
+    {
+      "file": "image_1787679677648.png",
+      "bytes": 6189,
+      "sha256": "cbf576f61a207f2fcebd152bdf142fc4e7bd2a1e66e47ee67e912bb1996be207"
+    },
+    {
+      "file": "image_1787679811611.png",
+      "bytes": 8132,
+      "sha256": "f4f6eeccf48d1ab2f1606cf6f8938f6a9f5a7498598fe325b4563c6ab87f510d"
+    },
+    {
+      "file": "image_1787776655707.png",
+      "bytes": 3811,
+      "sha256": "7d46ba9203ff8de91788081c6ba97999578807bf37d39eb6ed66c65c10ec1969"
+    },
+    {
+      "file": "image_1787779213698.png",
+      "bytes": 5906,
+      "sha256": "5779622acd5701f477b935d54b1c33f95bb5319f2e042a1c6b221ba4a4716f7c"
+    },
+    {
+      "file": "image_1787782054991.png",
+      "bytes": 4590,
+      "sha256": "b1acba743afcd174f753c1b76388ce0db1b5f30b9d23ba236df2720cbd27a5ab"
+    },
+    {
+      "file": "image_1787785904378.png",
+      "bytes": 3739,
+      "sha256": "2028270ed08242aaced98264a1bee011f644535100e8c452cade46af53c4851d"
+    },
+    {
+      "file": "image_1787788877319.png",
+      "bytes": 325676,
+      "sha256": "dc68bb37a4c98b204ba0a2a2b8c8b42abe5f851c780654ed8c68f3aea40359fe"
+    },
+    {
+      "file": "image_1787853225856.png",
+      "bytes": 5438,
+      "sha256": "3c033aafe3b06501c9193cf8a5e195f4c50210d671f9c59f6e376b7ad2480170"
+    },
+    {
+      "file": "image_1787884893935.png",
+      "bytes": 3372,
+      "sha256": "f98b4f01ed108cbd51deee3f83e53a750da0ac66fb298ccb7eaf5c53e6a27d7b"
+    },
+    {
+      "file": "image_1787892251213.png",
+      "bytes": 1451,
+      "sha256": "1bb7dc2fa777a743688440d5859ef9b88fdade7a524a9bb8dd11ffe55ae7b25f"
+    },
+    {
+      "file": "image_1788362261394.png",
+      "bytes": 11038,
+      "sha256": "0613c12bab9196f0b1a9f11d8f9f9c4bd0c0e1f5d01dc529ebc4f1c474004da8"
+    },
+    {
+      "file": "image_1788362737729.png",
+      "bytes": 79417,
+      "sha256": "dd293718940c7127cdb52e4df3f325c336258fca7085b713f7379ac1a092bec9"
+    },
+    {
+      "file": "image_1788978570358.png",
+      "bytes": 74431,
+      "sha256": "6205a711078526f4cba96d99489fcf30727054cc9e6b6ba7232021b4c868ffa2"
+    },
+    {
+      "file": "image_1788978586180.png",
+      "bytes": 41965,
+      "sha256": "8e88ed615193c9cb8d8735d1cbb54f0e0b175ca95c6876e823ade754a55e6b2b"
+    },
+    {
+      "file": "image_1789220282655.png",
+      "bytes": 4366,
+      "sha256": "3702a6087205bb0b10cdd50a2f0aca1fd7aab6654006af5a03d2b074432460ad"
+    },
+    {
+      "file": "image_1789263781974.png",
+      "bytes": 24585,
+      "sha256": "33f9fa5f691f4bbde2ce3c6e3f95f7afa1ab1b3afe637b04f6d3b3ec4e7d2677"
+    },
+    {
+      "file": "image_1789529663061.png",
+      "bytes": 235197,
+      "sha256": "e27bf81b77fac2a1a1dcf81b605aa10ad78ddf527f93ef17e2cbd4d21875dc57"
+    },
+    {
+      "file": "image_1789582316914.png",
+      "bytes": 198332,
+      "sha256": "dad1d4905513bcdcba223187a5e49ce80c3accbcf570409b456b055e670c0f7e"
+    },
+    {
+      "file": "image_1790185972645.png",
+      "bytes": 253159,
+      "sha256": "a48708288e14562fb608ca6044830e1149142766fa25807e24d74898147fdec8"
+    },
+    {
+      "file": "image_1790197531918.png",
+      "bytes": 100695,
+      "sha256": "786e8b9e8e95ccabafedca8bbc34f7a8a89c8bf02b1d829dbc6df01a0a392d7f"
+    },
+    {
+      "file": "image_1790266489296.png",
+      "bytes": 266592,
+      "sha256": "66e06fe815fe78cfdecc5f276949e5777429d3d96904d73d3a47ecedd0797e2a"
+    },
+    {
+      "file": "image_1790267813121.png",
+      "bytes": 181955,
+      "sha256": "13db51daaee59f3a5414ac69645294ce794f30a51ddaad1dca5849943015fde1"
+    },
+    {
+      "file": "image_1790268118132.png",
+      "bytes": 170551,
+      "sha256": "f53c8ab6c5da5ae192ef8fcdf8b3bb9cfc54ea1ff1de5f13b5978c873474906e"
+    },
+    {
+      "file": "image_1790356989266.png",
+      "bytes": 202496,
+      "sha256": "421d425d02f0c80959e21b33668adb4bae8bde92fcaccd73b54873ae980bd6f4"
+    },
+    {
+      "file": "image_1790358184535.png",
+      "bytes": 258244,
+      "sha256": "f974aa2b952ca7d4732d34128db675349b52b32de0ef2e64366ca8e86c77a710"
+    },
+    {
+      "file": "image_1792171371062.png",
+      "bytes": 240271,
+      "sha256": "74404b2598782d1c1301ab08c8e5a146ef047d0ed42f8fd9110523501e9dcb1c"
+    },
+    {
+      "file": "image_1793724802752.png",
+      "bytes": 83605,
+      "sha256": "efaa9eea3e32de52f3bfa92fb9f7a82afc6e1751d2ba45c3d9968d0636ab60ea"
+    },
+    {
+      "file": "image_1794408916335.png",
+      "bytes": 129879,
+      "sha256": "d1cdf7fd100c17775be0817dc12310a31d88e2baa0b4f26ba806d0f54fe549a9"
+    },
+    {
+      "file": "image_1796231246973.png",
+      "bytes": 80984,
+      "sha256": "6abe5385e052bf61756acdacd50db15d28b019f5818af6ebe04e35e9f6f2d10c"
+    },
+    {
+      "file": "image_1796233198668.png",
+      "bytes": 11450,
+      "sha256": "174912b9b36aaef82ca8f740453daef083ae9a7056b9add664ebcfdfec32a9ca"
+    },
+    {
+      "file": "image_1796404171009.png",
+      "bytes": 107913,
+      "sha256": "82d9fa1c8adf113ebad91062f0c031891345d35819f6b8f6bbe3c8cb3e32acbf"
+    },
+    {
+      "file": "log-analytics-results-2026-08-21_1787332224743.csv",
+      "bytes": 90809,
+      "sha256": "c3cd638a3d603e7b8470f3097f2c62bf231b1c487e8cd621506f2d8f3df15da1"
+    },
+    {
+      "file": "log-analytics-results-2026-08-25_1787678398748.xlsx",
+      "bytes": 122563,
+      "sha256": "455c65bff54e3769f9a94a59eff30f7e7b7407cac6b79cebd12d39856a961a64"
+    },
+    {
+      "file": "log-analytics-results-2026-08-25_1787683685302.xlsx",
+      "bytes": 122986,
+      "sha256": "c59c7aec63e6d50944776a261a2e2bf03057451abb43766767f1470b8aa5f8de"
+    },
+    {
+      "file": "log-analytics-results-2026-09-17_(1)_1789662835115.csv",
+      "bytes": 77332,
+      "sha256": "44a98e29d3045239bdb09efa9f522cf2e2df4ddf600fcbbc65576d29cfd517ab"
+    },
+    {
+      "file": "log-analytics-results-2026-09-17_(2)_1789663278891.csv",
+      "bytes": 84179,
+      "sha256": "c0c29be3b1d4e1621770458856826b77ebd205d3414e580c1909c87697006f7a"
+    },
+    {
+      "file": "log-analytics-results-2026-09-17_(4)_1789667138087.csv",
+      "bytes": 195656,
+      "sha256": "d7b939297542299ba254b8f15d454f8c347a9896fb3c02ecc8144d0a1ed14209"
+    },
+    {
+      "file": "log-events-viewer-result_(1)_1789158782772.csv",
+      "bytes": 160729,
+      "sha256": "e677b941476cc92d6d2c6b58e196588fe95d5f59ae24c972e302349a9eea1eb7"
+    },
+    {
+      "file": "online-payments-plan_1790176373995.md",
+      "bytes": 21915,
+      "sha256": "b6b3b10305d787c17c9cf22d6433ab01e71ee9df8b668aee35f6cd62d8f2df23"
+    },
+    {
+      "file": "plan-v2_1795294251911.md",
+      "bytes": 43327,
+      "sha256": "75a5a2e5ae6fcf21f59c2d5434c36f2b5a21a23beff80b20b4022fa2fa19a881"
+    },
+    {
+      "file": "s1-daily-rehearsal-cloudshell-19c10b22.sh",
+      "bytes": 13776,
+      "sha256": "eb274b6c77bfdbcf455e63135e2cf72558080e700894e1ca6cd1653d492abbba"
+    },
+    {
+      "file": "s1-log-review_1787839556676.xlsx",
+      "bytes": 17068,
+      "sha256": "fa85d27f5e121d5845a8c4faca3867d11e9f02044f1009a841e0d7f97590404e"
+    },
+    {
+      "file": "s1-no-restage-log-notes-cloudshell.sh",
+      "bytes": 7871,
+      "sha256": "0a85593b8fca309bbf91b7d9ee6bcabd9e8686d62a2ad335bb8f44196f5208cd"
+    },
+    {
+      "file": "s1-rebuild-and-daily-rehearsal-cloudshell-1f24ef08.sh",
+      "bytes": 15657,
+      "sha256": "5a7ae58010568dbea0d76d87615a4ff33bd08331e66501d3c60f20630340be45"
+    },
+    {
+      "file": "s1-ssn-owner-transfer-commit.sql",
+      "bytes": 5212,
+      "sha256": "bf9e642aec24e336bc5202ca0d6bef3801eeb770adc1d79e996e9bc50d8152a4"
+    },
+    {
+      "file": "s1-ssn-owner-transfer-inventory.sql",
+      "bytes": 6173,
+      "sha256": "4088fdc6587c7795a4679802828d83a623e41d4784f41df5c5970e149060642b"
+    },
+    {
+      "file": "s1-ssn-owner-transfer-rollback.sql",
+      "bytes": 5078,
+      "sha256": "9b9db4d81c63af4dfce923a29f92bd5bdf2486ffe7fe1247cf3f659c0271a314"
+    },
+    {
+      "file": "s1-ssn-owner-transfer-verify.sql",
+      "bytes": 2833,
+      "sha256": "9da524b793653c45e9789237d5b88d8086f418f736901935fff1ded8ed07f682"
+    },
+    {
+      "file": "s1-worker-duplicate-collision-preflight.sql",
+      "bytes": 12098,
+      "sha256": "e287976b4db77dbc9cbcfe3ce1fc6bfa1200e609fc716fa43359cee218e398e8"
+    },
+    {
+      "file": "s1-worker-duplicate-merge-commit.sql",
+      "bytes": 24893,
+      "sha256": "a9e891fac13f71091b8145d75763c6ec731a6e7d3ce0be387ab68d7692b9772f"
+    },
+    {
+      "file": "s1-worker-duplicate-merge-preflight.sql",
+      "bytes": 8493,
+      "sha256": "06083ef802d4a11e2af9d3f6f7d9d5daa299093e9c74b7fa7e0b28426c1cd592"
+    },
+    {
+      "file": "s1-worker-duplicate-merge-transaction-rehearsal.sql",
+      "bytes": 24901,
+      "sha256": "036a0c313e2e2144a57f85c2ab5a2c04d41f933dbdade356c59df9cd0994af80"
+    },
+    {
+      "file": "s1-worker-wmb-authority-preflight.sql",
+      "bytes": 8664,
+      "sha256": "f3d39a5be4edeacd7ff10e5dea00deb812f92f03c0280aae0c234b4d84e53747"
+    },
+    {
+      "file": "s1-worker-wmb-relation-authority-preflight.sql",
+      "bytes": 8070,
+      "sha256": "707feefca8073709b66788bcf632b6d2bc5617fcee6b22a48dd94c202057a8b0"
+    },
+    {
+      "file": "s1-worker-wmb-staged-source-authority-preflight.sql",
+      "bytes": 16546,
+      "sha256": "e2ade30ae0bf86f12f99037851a5f747ce3e60ad2522d46876ec33e18227d7a4"
+    },
+    {
+      "file": "uh11_automated_comms_style_guide_110926_1794683499690.pdf",
+      "bytes": 114734,
+      "sha256": "e529b49be9539537285879d3e931c9edc87be229e1bc5383749dba85149f86be"
+    },
+    {
+      "file": "worker-comms-compliance-1140796ab763_1792166217253.zip",
+      "bytes": 248999,
+      "sha256": "e1452a5c4955c5815c68f6c73d7a896b0d7f782662f37af9eb168bec3ed57735"
+    },
+    {
+      "file": "worker-list-handoff_1793983786759.zip",
+      "bytes": 149377,
+      "sha256": "bd23106a336ac3b6c798a7df32b78df45dfb912c0bcabea5dc19fd885e2227ae"
+    },
+    {
+      "file": "worker-list-handoff_1793983896904.zip",
+      "bytes": 149377,
+      "sha256": "bd23106a336ac3b6c798a7df32b78df45dfb912c0bcabea5dc19fd885e2227ae"
+    }
+  ]
+}

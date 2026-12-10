@@ -1,0 +1,19 @@
+2026-11-22 07:25:11.356 PST [1393] LOG:  starting PostgreSQL 16.10 on x86_64-pc-linux-gnu, compiled by clang version 19.1.7, 64-bit
+2026-11-22 07:25:11.359 PST [1393] LOG:  listening on IPv4 address "127.0.0.1", port 55449
+2026-11-22 07:25:11.368 PST [1393] LOG:  listening on Unix socket "/home/runner/workspace/generated-artifacts/s1-files-1795361103141/.s.PGSQL.55449"
+2026-11-22 07:25:11.501 PST [1396] LOG:  database system was shut down at 2026-11-22 07:25:06 PST
+2026-11-22 07:25:11.524 PST [1393] LOG:  database system is ready to accept connections
+2026-11-22 07:27:10.350 PST [1864] ERROR:  CANARY_MAPPING_FAILURE
+2026-11-22 07:27:10.350 PST [1864] CONTEXT:  PL/pgSQL function fixture_map_failure() line 2 at RAISE
+2026-11-22 07:27:10.350 PST [1864] STATEMENT:  
+	    INSERT INTO s1_staging.id_map (entity, s1_id, s2_id, stub, loader, consumed_fingerprint, logic_version, last_synced_at)
+	    VALUES ($1, $2, $3, $4, $5,
+	            $6, $7, NULL)
+	    ON CONFLICT (entity, s1_id) DO UPDATE SET entity = id_map.entity
+	    RETURNING s2_id
+	  
+2026-11-22 07:27:19.223 PST [1903] ERROR:  CANARY_ATTACHMENT_FAILURE
+2026-11-22 07:27:19.223 PST [1903] CONTEXT:  PL/pgSQL function fixture_attachment_failure() line 2 at RAISE
+2026-11-22 07:27:19.223 PST [1903] STATEMENT:  update "entity_files" set "data" = $1 where (("entity_files"."context_id" = $2 and "entity_files"."entity_id" = $3) and "entity_files"."id" = $4) returning "id", "context_id", "entity_id", "file_id", "type_id", "name", "data"
+2026-11-22 07:28:01.031 PST [1393] LOG:  received immediate shutdown request
+2026-11-22 07:28:01.043 PST [1393] LOG:  database system is shut down

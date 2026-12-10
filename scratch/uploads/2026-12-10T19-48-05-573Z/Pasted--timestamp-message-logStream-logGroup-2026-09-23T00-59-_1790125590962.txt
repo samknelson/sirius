@@ -1,0 +1,672 @@
+@timestamp,@message,@logStream,@logGroup
+2026-09-23T00:59:27.079Z,npm notice,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.079Z,npm notice To update run: npm install -g npm@11.20.0,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.079Z,npm notice Changelog: https://github.com/npm/cli/releases/tag/v11.20.0,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.079Z,npm notice New minor version of npm available! 11.19.1 -> 11.20.0,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.079Z,npm notice,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,},run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,  },run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,    },run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""tz"": ""2025c""",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""icu"": ""78.2"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""node"": ""v20.20.2"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        ""daylight"": -420",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        ""standard"": -480,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""expectedOffsets"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        ""daylight"": -420",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        ""standard"": -480,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""runtimeOffsets"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""dbSessionTimeZone"": ""America/Los_Angeles"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""storedOverride"": ""America/Los_Angeles"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""configured"": ""America/Los_Angeles"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""source"": ""environment"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""runtimeTimeZone"": ""America/Los_Angeles"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""expected"": ""America/Los_Angeles"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""timeZone"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  ""runtime"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""verifyFailures"": 0",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,      ],run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        },run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 17153172",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 17148447",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 17148410",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 17148392",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 17148368",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 17148350",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16909540",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16495175",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16403131",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16403130",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16403129",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16403128",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16403127",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16403126",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 16403125",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""start_missing"": [",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        },run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3228722",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3267403,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3223912",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3257216,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3223912",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3257215,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3223912",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3257214,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3223912",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3257213,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222903",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3255631,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222903",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3255630,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222903",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3255629,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222903",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3255628,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222903",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3255627,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222903",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3255626,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222083",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3254362,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222083",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3254361,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222083",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3254360,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222083",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3254359,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222083",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3254358,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3222083",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3254357,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3218040",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3248381,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3218040",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3248380,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3217998",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3248265,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3217998",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3248264,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3217055",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3245825,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3217055",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3245824,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3217055",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3245823,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""relationNid"": 3217055",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3245822,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""relation_unmapped"": [",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        },run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3067841",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3066741",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3066739",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3063429",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3063428",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3061621",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3061618",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3057830",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3057828",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3056065",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3054107",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3053968",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3053966",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3053469",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3046737",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3045170",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3045033",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3045031",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3044545",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3044432",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3044430",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3043820",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3043819",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3039599",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3039589",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""end_before_start"": [",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        },run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 3033747",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3033751,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 3033747",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3033750,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3013417,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3013416,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3013415,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3013414,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3013413,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 3013412,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 14808477",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2986169,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2680941",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2975340,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2680941",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2975339,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2680941",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2975338,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2680941",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2975337,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2587221",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2960052,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2587221",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2960051,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2680941",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2680945,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2680941",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2680944,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2658017",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2658027,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2658017",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2658026,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2658017",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2658025,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2638980,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2638979,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2638973",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2638978,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2587221",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2587226,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""workerNid"": 2587221",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2587225,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""worker_unmapped"": [",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        },run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2499258,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2499119,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2499118,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2499117,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2499116,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2499080,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2499000,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498957,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498956,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498894,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498893,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498812,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498745,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498623,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498607,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498540,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498518,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498276,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498237,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498192,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498124,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498107,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2498019,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2497973,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"        },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""benefitNid"": 2457521",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"          ""nid"": 2497972,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,        {,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""benefit_unmapped"": [",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""rejectSamples"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""start_missing"": 15",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""relation_unmapped"": 71857,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""end_before_start"": 3800,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""worker_unmapped"": 276,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""benefit_unmapped"": 6863,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""rejects"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""retired"": 0",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""repointed"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""created"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""anchors"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""relRepaired"": 64,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""protectedOwnership"": 0",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""protectedMissingOrStubMapping"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""protectedOverlap"": 1929,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""eligible"": 82382,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""deleted"": 82382,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""legacyTerminationReconciliation"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""monthsDeleted"": 82382,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""monthsCreated"": 41,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""relDiverged"": 64",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""stale"": 82382,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""missing"": 41,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""diff"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""avgSpanMonths"": 11.7,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""maxSpanMonths"": 104,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""monthsExpanded"": 6554247,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""inactiveEndDated"": 3645,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""relationWorkersRefreshed"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""employerRefreshedFromElection"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""employerFromUnknown"": 1450,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""employerFromElection"": 33891,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""dependentSpans"": 250887,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""openSpansStartingAfterHorizon"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""openSpans"": 183258,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""rejectedWithStaleDesired"": 2,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""spansDeleted"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""spanUpserts"": 558673,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""resolvedSpans"": 558673,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""fastPathSkips"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""pages"": 321,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""verify"": {},",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""staleBeyondHorizon"": 4178,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""desiredMonths"": 6447384,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""scratchSpans"": 558675,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""alreadyHandled"": 0",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""deleted"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""candidates"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""wbSweep"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""unresolved"": 0",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""ambiguousNames"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""viaName"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""viaSiriusId"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""viaIdMap"": 20,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""stagedBenefits"": 20,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""benefitResolution"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""preexistingMonthRows"": 6533903,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""staged"": 641484,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""openEndThroughSource"": ""default-current-la-month"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""openEndThrough"": ""2026-09"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""relation_unmapped""",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""worker_unmapped"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""subscriber_worker_mismatch"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""benefit_ref_missing"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""benefit_unmapped"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""end_before_start"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""start_missing"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""allowedRejects"": [",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""dryRun"": true,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""loader"": ""t17-benefit-history"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  ""detail"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  ""blockingFindings"": [],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  ""findings"": [],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""failures"": 0",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""status"": ""pass"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  ""verify"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""disallowed"": []",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ],",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""relation_unmapped""",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""worker_unmapped"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""subscriber_worker_mismatch"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""benefit_ref_missing"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""benefit_unmapped"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""end_before_start"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""start_missing"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""allowed"": [",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""start_missing"": 15",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""relation_unmapped"": 71857,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""end_before_start"": 3800,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""worker_unmapped"": 276,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"      ""benefit_unmapped"": 6863,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""counts"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""status"": ""pass"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  ""rejectGate"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"  },",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""rejected"": 82811",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""reportOnly"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""deactivated"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.007Z,"    ""deleted"": 82382,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"    ""unchanged"": 0,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"    ""updated"": 64,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"    ""created"": 41,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"  ""summary"": {",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"  ""forceReconcile"": false,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"  ""dryRun"": true,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"  ""logicVersion"": 3,",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,"  ""loader"": ""t17-benefit-history"",",run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:27.006Z,{,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:59:03.267Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=5344s rate=120 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:58:03.219Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=5284s rate=121 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:57:03.214Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=5224s rate=123 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:56:03.159Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=5164s rate=124 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:55:03.151Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=5104s rate=126 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:54:03.091Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=5044s rate=127 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:53:03.031Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4984s rate=129 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:52:02.973Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4924s rate=130 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:51:02.912Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4864s rate=132 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:50:02.873Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4803s rate=134 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:49:02.853Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4743s rate=135 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:48:02.792Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4683s rate=137 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:47:02.751Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4623s rate=139 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:46:02.693Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4563s rate=141 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:45:02.651Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4503s rate=142 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:44:02.591Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4443s rate=144 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:43:02.534Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4383s rate=146 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:42:02.487Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4323s rate=148 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:41:02.424Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4263s rate=150 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:40:02.396Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4203s rate=153 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:39:02.382Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4143s rate=155 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:38:02.332Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4083s rate=157 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:37:02.276Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=4023s rate=159 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:36:02.271Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3963s rate=162 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:35:02.218Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3903s rate=164 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:34:02.181Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3843s rate=167 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:33:02.123Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3783s rate=170 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:32:02.075Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3723s rate=172 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:31:02.023Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3663s rate=175 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:30:02.012Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3603s rate=178 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:29:01.954Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3543s rate=181 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:28:01.911Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3483s rate=184 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:27:01.862Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3422s rate=187 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:26:01.825Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3362s rate=191 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:25:01.821Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3302s rate=194 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:24:01.771Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3242s rate=198 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:23:01.744Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3182s rate=202 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:22:01.736Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3122s rate=205 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:21:01.711Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3062s rate=209 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:20:01.653Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=3002s rate=214 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:19:01.591Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2942s rate=218 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:18:01.531Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2882s rate=223 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:17:01.471Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2822s rate=227 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:16:01.416Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2762s rate=232 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:15:01.371Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2702s rate=237 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:14:01.312Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2642s rate=243 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:13:01.255Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2582s rate=248 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:12:01.194Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2522s rate=254 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:11:01.132Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2462s rate=261 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:10:01.072Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2402s rate=267 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:09:01.022Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2342s rate=274 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:08:00.981Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2282s rate=281 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:07:00.921Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2222s rate=289 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:06:00.861Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2161s rate=297 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:05:00.807Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2101s rate=305 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:04:00.771Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=2041s rate=314 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:03:00.711Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1981s rate=324 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:02:00.651Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1921s rate=334 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:01:00.591Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1861s rate=345 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-23T00:00:00.536Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1801s rate=356 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:59:00.496Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1741s rate=368 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:58:00.441Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1681s rate=382 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:57:00.382Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1621s rate=396 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:56:00.321Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1561s rate=411 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:55:00.296Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1501s rate=427 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:54:00.291Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1441s rate=445 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:53:00.232Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1381s rate=465 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:52:00.222Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1321s rate=486 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:51:00.181Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1261s rate=509 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:50:00.123Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1201s rate=534 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:49:00.091Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1141s rate=562 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:48:00.032Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1081s rate=594 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:46:59.989Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=1021s rate=629 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:45:59.952Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=961s rate=668 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:44:59.942Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=901s rate=712 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:43:59.912Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=841s rate=763 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:42:59.851Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=780s rate=822 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:41:59.791Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=720s rate=890 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:40:59.731Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=660s rate=971 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:39:59.680Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=600s rate=1069 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:38:59.631Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=540s rate=1187 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:37:59.572Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=480s rate=1336 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:36:59.511Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=420s rate=1527 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:35:59.481Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=360s rate=1782 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:34:59.422Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=300s rate=2138 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:33:59.421Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=240s rate=2673 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:32:59.412Z,  progress t17-benefit-history: phase=diff-materialize done=641484/641484 elapsed=180s rate=3564 rows/s (liveness),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:31:59.410Z,  progress t17-benefit-history: done=576000/641484 (89.8%) elapsed=120s rate=4800 rows/s eta=14s,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:30:59.410Z,  progress t17-benefit-history: done=266000/641484 (41.5%) elapsed=60s rate=4433 rows/s eta=1m25s,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:28:33.795Z,storage-operation logging SUPPRESSED for this run (default) — winston_logs will not reflect this run; failures surface via the RejectLog/run report. Re-enable with S1_LOADER_LOG_SAMPLE=1 (full) or N>1 (sampled),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:28:27.653Z,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit,run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:28:27.653Z,[db] driver=neon (serverless/WebSocket),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration
+2026-09-22T23:28:27.615Z,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL),run/migration/c79540e0473246afbbc8fdd1f78ca358,142403088251:/sirius-migration

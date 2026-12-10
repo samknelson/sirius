@@ -1,0 +1,203 @@
+{
+  "args": {
+    "harness": "verify-balance-parity",
+    "toleranceCents": 0,
+    "allowedMismatches": []
+  },
+  "report": {
+    "result": "FAIL",
+    "arPages": 166,
+    "harness": "verify-balance-parity",
+    "failures": [
+      "mismatch class not allowed: payment_bad_amount=112"
+    ],
+    "stagedAr": 331168,
+    "aggregate": {
+      "ar": {
+        "s1Sum": "11663462.22",
+        "s2Sum": "11663462.22",
+        "s1Count": 331168,
+        "s2Count": 331168,
+        "driftCents": 0
+      },
+      "netS1": "221908026.89",
+      "netS2": "221908026.89",
+      "payments": {
+        "s1Sum": "-210244564.67",
+        "s2Sum": "-210244564.67",
+        "s1Count": 3665,
+        "s2Count": 3665,
+        "driftCents": 0
+      }
+    },
+    "mismatches": {
+      "payment_bad_amount": 112
+    },
+    "perAccount": [
+      {
+        "ar": {
+          "s1Sum": "21004.49",
+          "s2Sum": "21004.49",
+          "s1Count": 3862,
+          "s2Count": 3862,
+          "driftCents": 0
+        },
+        "ok": true,
+        "netS1": "105054.14",
+        "netS2": "105054.14",
+        "payments": {
+          "s1Sum": "-84049.65",
+          "s2Sum": "-84049.65",
+          "s1Count": 1060,
+          "s2Count": 1060,
+          "driftCents": 0
+        },
+        "accountId": "1ecbc3e5-1cc5-4999-a74b-d576b0d7db5b",
+        "accountName": "Health Fund - Employee Contributions"
+      },
+      {
+        "ar": {
+          "s1Sum": "8955891.54",
+          "s2Sum": "8955891.54",
+          "s1Count": 273265,
+          "s2Count": 273265,
+          "driftCents": 0
+        },
+        "ok": true,
+        "netS1": "217608082.85",
+        "netS2": "217608082.85",
+        "payments": {
+          "s1Sum": "-208652191.31",
+          "s2Sum": "-208652191.31",
+          "s1Count": 2510,
+          "s2Count": 2510,
+          "driftCents": 0
+        },
+        "accountId": "6a23cea9-06ed-4ed0-b1fa-6f8c8d35e7e4",
+        "accountName": "Health Fund - Employer Contributions"
+      },
+      {
+        "ar": {
+          "s1Sum": "2686566.19",
+          "s2Sum": "2686566.19",
+          "s1Count": 54041,
+          "s2Count": 54041,
+          "driftCents": 0
+        },
+        "ok": true,
+        "netS1": "4194889.90",
+        "netS2": "4194889.90",
+        "payments": {
+          "s1Sum": "-1508323.71",
+          "s2Sum": "-1508323.71",
+          "s1Count": 95,
+          "s2Count": 95,
+          "driftCents": 0
+        },
+        "accountId": "adb21646-2ec8-4f8c-9305-007d44627410",
+        "accountName": "Hospitality Workforce Partnership"
+      }
+    ],
+    "s2ArEntries": 331168,
+    "loadedPayments": 3829,
+    "stagedPayments": 3941,
+    "toleranceCents": 0,
+    "mismatchSamples": {
+      "payment_bad_amount": [
+        {
+          "nid": 13669141
+        },
+        {
+          "nid": 13669145
+        },
+        {
+          "nid": 13669146
+        },
+        {
+          "nid": 13669147
+        },
+        {
+          "nid": 16088895
+        },
+        {
+          "nid": 16274954
+        },
+        {
+          "nid": 16283114
+        },
+        {
+          "nid": 16291264
+        },
+        {
+          "nid": 16295804
+        },
+        {
+          "nid": 16295993
+        },
+        {
+          "nid": 16296323
+        },
+        {
+          "nid": 16296325
+        },
+        {
+          "nid": 16296326
+        },
+        {
+          "nid": 16296391
+        },
+        {
+          "nid": 16296395
+        },
+        {
+          "nid": 16296413
+        },
+        {
+          "nid": 16300341
+        },
+        {
+          "nid": 16335981
+        },
+        {
+          "nid": 16336026
+        },
+        {
+          "nid": 16357268
+        },
+        {
+          "nid": 16360374
+        },
+        {
+          "nid": 16450666
+        },
+        {
+          "nid": 16456049
+        },
+        {
+          "nid": 16496279
+        },
+        {
+          "nid": 16508472
+        }
+      ]
+    },
+    "paymentsMatched": 3829,
+    "stagedArByStatus": {
+      "Cleared": 331168
+    },
+    "allowedMismatches": [],
+    "loadedPaymentsByStatus": {
+      "draft": 37,
+      "error": 3,
+      "cleared": 3665,
+      "canceled": 124
+    },
+    "stagedPaymentsByStatus": {
+      "Failed": 3,
+      "Cleared": 3665,
+      "Pending": 121,
+      "Canceled": 134,
+      "Received": 18
+    }
+  }
+}

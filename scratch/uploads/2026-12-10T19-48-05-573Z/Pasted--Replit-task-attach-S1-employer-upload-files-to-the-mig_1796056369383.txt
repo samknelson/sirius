@@ -1,0 +1,179 @@
+# Replit task: attach S1 employer upload files to the migrated upload wizards
+
+Base: `samknelson/sirius` branch `bao-replit-main` at `a4b6d717`. Don't touch Part A configuration, ECS task definitions, schedules or production. Don't build or publish an image.
+
+## Why
+
+S2 already holds the S1 employer upload history as real wizard records (`/wizards/s1-employer-upload-<feed nid>`, written by `load-employer-wizards.ts`). Today those records say "Its file is unavailable in S2", and plan v2 treats every feed file as archive-only. The operator has ruled (2026-11-30) that the files should be attached to those existing wizards instead. Nothing about the wizards themselves changes: no new wizards, no new steps, no processing.
+
+This supersedes, for employer upload files only:
+- plan v2's "Archive only" rows for `sirius_feed` attachments and `feed:prior` logs, and its "Out of scope" line about upload history;
+- the `employer-wizard-history.md` representation contract line "Do not create attachments".
+
+## What maps to what
+
+The join key already exists. Each migrated wizard has id `s1-employer-upload-<nid>`, where `<nid>` is the S1 `sirius_feed` node, and an id_map row `entity = 's1_employer_wizard'`, `s1_id = <feed nid>`, `s2_id = <wizard id>`, loader `s1-employer-wizards`.
+
+| S1 file source | How to find the feed | S2 target |
+| --- | --- | --- |
+| `sirius_feed.field_sirius_attachments` (the current upload file) | the feed node itself | wizard for that feed, type **Employer Upload File** |
+| `sirius_log` category `feed:prior` (a file replaced on that feed) | the log's `field_sirius_log_handler` is the feed nid | wizard for that feed, type **Employer Upload Prior File** |
+| any other `sirius_log` whose handler is a `sirius_feed` (a handful today) | same | wizard for that feed, type **Employer Upload Prior File** |
+
+Unchanged: `auditlog` stays archive-only, logs owned by a `sirius_payperiod` stay archive-only, and every worker, employer and payment rule in B3 is untouched.
+
+## Corrections uploads
+
+S1 stores a corrections upload as its own `sirius_feed` node of type `sirius_smf_feed_ehrs_correction`, linked to the same `smf:ehrs` parent (employer and month) as the original upload. It has its own `field_sirius_attachments` and its own `feed:prior` logs. The employer-wizards loader already migrated each correction as its own `bao_monthly_hours` wizard, `s1-employer-upload-<correction feed nid>`, with `historicalEmployerUpload.sourceType = 'sirius_smf_feed_ehrs_correction'` (1,718 resolved corrections against 2,445 originals at the Q16 snapshot).
+
+So nothing here treats corrections differently: a correction's files attach to the correction's own wizard by the same feed-nid rule. Don't attach a correction's file to the original month's wizard, and don't merge them.
+
+Required for corrections:
+- Store `s1SourceType` (the feed's `field_sirius_type`) in the attachment `data`, and include it in the fingerprint.
+- Split the report's wizard counts (`contextCounts.wizard`, `typeCounts`, bytes) by source type: original vs correction.
+- Tests and the rehearsal fixture include a correction feed with its own wizard, current file and prior file, under the same parent as an original.
+- On the historical wizard page and the employer's upload list, label a correction as "Correction" (from `sourceType`), so the original and the correction for one month can be told apart. Show nothing new for originals.
+
+Later, when S2 builds its own corrections upload: these files hang off the wizard id, not the wizard type. If the migrated correction wizards are later re-typed or linked to their original month, the files move with them and no file work is needed. Keep the `s1-employer-upload-<nid>` ids stable for that reason.
+
+## Changes to the file loader
+
+### 1. Source and candidates (`lib/file-source.ts`, `lib/file-candidates.ts`)
+
+- Load `sirius_feed` nodes too (`nid`, `bundle`, `fields->'field_sirius_attachments'`, `fields->'field_sirius_type'`). Confirm in staging that `field_sirius_attachments` is staged on `sirius_feed` in the same array-of-`{fid}` shape as on logs.
+- Add a fourth context, `wizard`, to `FileContext`, and two file types to `FILE_TYPES`:
+  - `employer-upload-file`, "Employer Upload File", `["wizard"]`
+  - `employer-upload-prior-file`, "Employer Upload Prior File", `["wizard"]`
+- Owner resolution for a feed nid: id_map `s1_employer_wizard` for that nid, not a stub, loader `s1-employer-wizards`, **and** a `wizards` row with that id whose `data->'historicalEmployerUpload'->>'feedNid'` equals the nid. Otherwise the feed has no wizard.
+- Rule order for logs: move the `feed:prior` check after handler resolution. Then:
+  - handler resolves to a feed with a wizard → `wizard`, prior-file type;
+  - handler is a feed with no wizard → archive-only, counted as `archive_only_feed_no_wizard`;
+  - `auditlog`, or a payperiod handler → archive-only as today.
+- A feed node's own files: wizard found → `wizard`, current-file type; no wizard → archive-only, counted as `archive_only_feed_no_wizard`, broken down by feed type (`field_sirius_type`) in the report.
+- **Same file twice on one feed.** Plan v2 found about 3,015 files on both a feed and its `feed:prior` log. When a `fid` is on the feed node and on a log for the **same** feed, the feed node's candidate wins and the log's candidate is skipped and counted as `same_file_on_wizard`. That is not a reject. The existing `duplicate_fid` rule still applies to anything else, including the same `fid` on two different feeds.
+
+### 2. Startup (`load-files.ts`)
+
+- Add `wizard` to `contexts`. The startup check already requires `resolveUsableContextConfig` to be usable and the filesystem to be private and present in `FILESYSTEMS`. Keep that: the loader must exit before any write if S2 prod's Entity Files config has no usable `wizard` area.
+- `entityExists` for `wizard` is `storage.wizards.getById`. The pre-write owner check already calls it.
+- Extension check: if the `wizard` area has an `allowed` list, a file outside it rejects as `extension_disallowed` as today. Report counts by extension in the dry run so it can be ruled on.
+
+### 3. Write path
+
+- Write exactly as for the other contexts: `storage.entityFiles.createWithFile('wizard', wizardId, file, name, typeId)` inside the existing transaction, with `entityType = 'entity-files:wizard'`, plus the `uploaded_at` update (D1). Do **not** call `createWizardAttachmentRecord`: it refuses historical wizards by design, and that refusal must stay for every other caller.
+- Take the same advisory lock the app uses, `wizard-attachments:<wizardId>`, inside the transaction (`storage.advisoryLock.withTransactionLock`), so a create can't interleave with a wizard delete.
+- Name = `file_managed.filename` (truncated to 255).
+- `data` = `{ s1Fid, s1SourceNid, s1FeedNid, s1Role: "current" | "prior", s1LogCategory? }`. Add these to the fingerprint.
+- `metadata.s1` as today (`fid`, `uri`, `uid`, `sourceNid`, `sourceBundle`, `sourceField`, `category`, `type`).
+- Do not touch the wizard row or its `data`. The employer-wizards loader verifies `wizards.data` byte for byte, so any change there would be reverted the next morning.
+
+### 4. Sync behavior
+
+Everything in B6 applies unchanged: fast path with the integrity check, bytes copied once per `fid`, update-only for type/name/data changes, delete and recreate on owner change, and the deletion sweep with its 50-file block. In particular, if a feed's file is replaced in S1 after go-live, the old file moves from the feed to a new `feed:prior` log on the same feed, so it stays on the same wizard and only its type and `data.s1Role` change.
+
+Bump `LOGIC_VERSION` to 2.
+
+### 5. Report
+
+Add to the dry-run and run detail: `contextCounts.wizard`, `typeCounts` for both new types, `archive_only_feed_no_wizard` by feed type, `same_file_on_wizard`, total bytes to copy per context, and counts by extension for the `wizard` context. Keep output to counts, `fid` and nid values only. Never print file names.
+
+`bytes_missing` will grow: plan v2 found 257 legacy feed files missing from disk. They go to the missing-file list as today. Feed files are larger than the others, so `too_large` (default `--max-bytes` 100 MB) may appear. Report it; the operator will rule on it. Don't add it to an allow list.
+
+## Changes to the app (read side only)
+
+Historical uploads stay immutable. Only viewing and downloading their files becomes possible.
+
+1. **Refusal text.** Split `HISTORICAL_UPLOAD_REFUSAL` in `shared/historical-employer-upload.ts`:
+   - `HISTORICAL_UPLOAD_REFUSAL` = "This is historical S1 upload history. Resume, processing, rerun and editing are not supported." (used by every 409, as today);
+   - drop "Its file is unavailable in S2" from it.
+   Leave the `fileAvailable: false` field in the stored data as it is (changing it would rewrite all 4,163 wizards). Mark it deprecated in the type and stop using it anywhere.
+2. **Listing files.** `enforceWizardRecordAccess` (`server/plugins/wizards/entity-access.ts`) currently allows only `GET /api/wizards/:id` for a historical wizard. Also allow `GET /api/wizards/:id/files`. Downloads already go through `/api/files/:id/download` and `file.read`, which uses `checkWizardRecordAccess` with no historical refusal; confirm that in a test.
+3. **No changes to historical attachments from the app.** Refuse with 409 `HISTORICAL_UPLOAD_REFUSAL`, for an attachment whose wizard is historical:
+   - `PATCH` and `DELETE` on `/api/entity-files/wizard/:entityId/...`;
+   - `PATCH` and `DELETE` on `/api/files/:id` when the file's `entity_type` is `entity-files:wizard` and its wizard is historical.
+   Uploads are already refused by `createWizardAttachmentRecord`. Keep `getWizardAttachment` and `downloadWizardAttachment` refusing historical wizards: they are only used by the processing engines.
+4. **Historical wizard page** (`client/src/pages/wizard-view.tsx`). Enable the files query for historical wizards. In the historical card, add a "Files" section listing each attachment's name, type (current or prior file), S1 upload date and size, with a download link to `/api/files/:id/download`. No upload, rename or delete controls. If there are none, show: "No file was migrated for this upload. It may be missing in S1." Change the paragraph "No file, completed S2 steps, or processing results were imported" to "No completed S2 steps or processing results were imported."
+5. **In-app help.** If any help text says historical upload files are unavailable, update it.
+
+## Tests
+
+- `tests/s1-migration/files.test.ts`:
+  - a feed with a wizard: its file goes to `wizard` with the current-file type;
+  - a `feed:prior` log on that feed: prior-file type, same wizard;
+  - the same `fid` on the feed and its `feed:prior` log: one candidate, one `same_file_on_wizard`, no `duplicate_fid`;
+  - a feed with no wizard (unsupported type, or no id_map row, or id_map row with no wizard row): archive-only, `archive_only_feed_no_wizard`;
+  - `auditlog` and payperiod-owned logs: still archive-only;
+  - the same `fid` on two different feeds: `duplicate_fid`.
+- Extend `dev/file-fixture.ts` and `rehearse-files.mjs` with at least one historical wizard, a current file, a prior file and a shared `fid`. The rehearsal must show the files attached, a rerun with no changes, and a replaced file moving from current to prior on the same wizard.
+- App tests: `GET /api/wizards/:id/files` works for a historical wizard; `/api/files/:id/download` works for staff; `PATCH`/`DELETE` on a historical attachment return 409 through both routes; uploads to a historical wizard are still refused; native (non-historical) wizards behave exactly as before.
+
+## Docs
+
+- `docs/s1-migration/plan-v2.md`: Scope table rows for `sirius_feed` attachments and `feed:prior` move from "Archive only" to "Migrate, wizard"; remove upload history from "Out of scope"; add the two file types to B7 and the new rules to B3.
+- `docs/s1-migration/employer-wizard-history.md`: replace "Historical file bytes are held in the S1 archive bucket and deliberately not imported" and "Do not create attachments" with a pointer to this change.
+- `scripts/s1-migration/RUNBOOK.md` and `docs/s1-migration/file-migration-verification.md`: the `wizard` area prerequisite and the new counts.
+
+## Delivery
+
+- `npx tsc -p tsconfig.scripts.json --noEmit` and the app type check pass.
+- `npx vitest run tests/s1-migration/files.test.ts tests/s1-migration/fleet-gate.test.ts` plus the new app tests pass, and `rehearse-files.mjs` passes.
+- Push to `bao-replit-main` and report the commit SHA. Don't build or publish an image.
+
+## Appendix: read-only coverage check for the operator (S2 database)
+
+Run against S2 prod (read-only). It shows how many feed files have a wizard to land on, before any code changes. Byte totals come from S1's `file_managed`; whether each file is actually in the archive is only known from the loader's dry run.
+
+```sql
+WITH feed AS (
+  SELECT nid, fields->>'field_sirius_type' AS feed_type
+  FROM s1_staging.records WHERE bundle = 'sirius_feed'
+),
+wiz AS (
+  SELECT m.s1_id AS feed_nid
+  FROM s1_staging.id_map m JOIN wizards w ON w.id = m.s2_id
+  WHERE m.entity = 's1_employer_wizard' AND NOT m.stub
+),
+current_files AS (
+  SELECT r.nid AS feed_nid, 'current' AS role, (p->>'fid')::bigint AS fid
+  FROM s1_staging.records r
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE jsonb_typeof(r.fields->'field_sirius_attachments')
+      WHEN 'array' THEN r.fields->'field_sirius_attachments'
+      ELSE jsonb_build_array(r.fields->'field_sirius_attachments') END) p
+  WHERE r.bundle = 'sirius_feed' AND (p->>'fid') ~ '^[0-9]+$'
+),
+log_files AS (
+  SELECT (h #>> '{}')::bigint AS feed_nid,
+         CASE WHEN lower(r.fields->>'field_sirius_category') = 'feed:prior' THEN 'prior' ELSE 'other log' END AS role,
+         (p->>'fid')::bigint AS fid
+  FROM s1_staging.records r
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE jsonb_typeof(r.fields->'field_sirius_log_handler')
+      WHEN 'array' THEN r.fields->'field_sirius_log_handler'
+      ELSE jsonb_build_array(r.fields->'field_sirius_log_handler') END) h
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE jsonb_typeof(r.fields->'field_sirius_attachments')
+      WHEN 'array' THEN r.fields->'field_sirius_attachments'
+      ELSE jsonb_build_array(r.fields->'field_sirius_attachments') END) p
+  WHERE r.bundle = 'sirius_log' AND r.fields ? 'field_sirius_attachments'
+    AND (p->>'fid') ~ '^[0-9]+$'
+    AND (h #>> '{}') ~ '^[0-9]+$'
+    AND (h #>> '{}')::bigint IN (SELECT nid FROM feed)
+),
+all_files AS (SELECT * FROM current_files UNION ALL SELECT * FROM log_files)
+SELECT a.role,
+       CASE WHEN wiz.feed_nid IS NOT NULL THEN 'has wizard'
+            ELSE 'no wizard: ' || coalesce(feed.feed_type, '?') END AS target,
+       count(*)                                         AS file_rows,
+       count(DISTINCT a.fid)                            AS distinct_fids,
+       count(DISTINCT a.feed_nid)                       AS feeds,
+       count(*) FILTER (WHERE fm.fid IS NULL)           AS no_file_managed_row,
+       count(*) FILTER (WHERE fm.uri NOT LIKE 'private://%') AS not_private,
+       round(sum(fm.filesize) / 1e9, 2)                 AS gb
+FROM all_files a
+JOIN feed ON feed.nid = a.feed_nid
+LEFT JOIN wiz ON wiz.feed_nid = a.feed_nid
+LEFT JOIN s1_staging.raw_file_managed fm ON fm.fid = a.fid
+GROUP BY 1, 2
+ORDER BY 1, 2;
+```

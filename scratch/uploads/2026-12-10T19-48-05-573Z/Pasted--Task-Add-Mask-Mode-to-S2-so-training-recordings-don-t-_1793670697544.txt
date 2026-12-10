@@ -1,0 +1,44 @@
+# Task: Add "Mask Mode" to S2 so training recordings don't expose PHI
+
+## Background
+We record training walkthroughs (Fathom screen recordings) against live S2 data. Opening a worker record can expose SSNs, other IDs, and full names on screen. We need a lightweight "Mask Mode" a presenter turns on before recording. This is a first, stopgap version. A fuller alias-based version may follow, so keep the design easy to extend.
+
+## Scope for this version
+When Mask Mode is ON:
+1. **SSNs**: show only the last 4 digits, in the form `•••-••-1234`. If no value exists, show nothing.
+2. **Other sensitive IDs** (member IDs, government IDs, and similar): show only the last 4 characters, e.g. `••••1234`. Before masking anything, list every ID-type field you find and tell me which ones you plan to mask.
+3. **Last names**: replace each last name with a fixed mask, e.g. `Maria M.` or `Maria ••••`. Use a single consistent format everywhere. First names stay visible.
+4. **No reveal**: no hover, click, or "show" control may reveal the real value while Mask Mode is on. Real values must not be sent to the browser at all. Do not use CSS blur or `display:none` tricks, because the real value would still sit in the DOM and in copy/paste.
+
+## Requirements
+- **A visible banner** on every page while the mode is on, e.g. "MASK MODE ON — SSNs, IDs and last names are hidden." The presenter should be able to confirm the mode before recording.
+- **A toggle** to turn it on and off. Make it per-user-session, not global, so it never affects other users on live S2. Only users who are allowed to present or train (reuse an existing role or permission if one fits, otherwise propose one) can toggle it.
+- **Server-side masking** through shared helper functions, e.g. `maskName`, `maskSsn` and `maskId`, which all rendering code calls. Do not patch each screen separately. If a central formatter or template helper already exists, reuse it.
+- **Fail closed**: if the flag state can't be determined, mask.
+- **Off means unchanged behavior**: with Mask Mode off, nothing about the app changes.
+
+## Step 1: Audit before you change anything
+Find the stack and framework first. Then give me a report of every place worker names, SSNs and IDs are rendered or exposed, including:
+- worker record/detail pages, list/table views, and search or autocomplete results
+- page titles, breadcrumbs, and URLs (worker IDs or names in the address bar)
+- notes, activity or audit logs, free-text fields, and tooltips
+- exports, PDFs, printable views, and emails
+- any JSON/API responses the front end uses to render the above
+
+For each, say whether it goes through a shared formatter or bypasses one. Wait for my OK on the audit before you implement.
+
+## Step 2: Implement
+After I approve the audit, implement the helpers, the session flag with its toggle, the banner, and the masking at every surface in the audit. Where a surface can't be masked in this version (e.g. a URL that contains a real name), list it as a known gap. Do not skip it silently.
+
+## Step 3: Verify
+- Add tests for the masking helpers (SSN with and without dashes, null/empty values, short values, names with suffixes, hyphenated or multi-word last names, single-word names).
+- Walk through the main worker screens with the mode on, and check the page source, network responses, and copy/paste for any real SSN, ID, or last name. Report what you checked.
+- Confirm that the mode off behaves exactly as before.
+
+## Out of scope for this version
+- Masking or aliasing first names (a likely next phase: replace the full name with a stable alias like `Worker 4821`)
+- Changing stored data or creating test data
+- Redacting recordings after the fact
+
+## Deliverable
+A short summary: the audit table, what was masked, known gaps, and how to turn the mode on.

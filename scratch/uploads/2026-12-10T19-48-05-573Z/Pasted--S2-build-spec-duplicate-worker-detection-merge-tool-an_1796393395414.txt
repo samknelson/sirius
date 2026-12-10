@@ -1,0 +1,309 @@
+# S2 build spec: duplicate worker detection, merge tool, and S1 merge follow
+
+For: Replit (S2, samknelson/sirius, branch bao-replit-main)
+Written: Dec 4 2026, from the approved proposal (https://claude.ai/artifact/Dq43FVnHEMkfXsQm5hH6J2)
+Status: decisions 1 to 5 confirmed by Mitchell. Decision 6 (billing does not wait for held rows) is the default we build to unless Mitchell says otherwise.
+
+Build in the order of the parts below. Each part ships on its own and can be tested on its own.
+
+| Part | What | Depends on |
+|---|---|---|
+| A | Match library (normalize, compare, score) | none |
+| B | S2 worker merge engine and staff merge wizard | none |
+| C | S1 merge follow in the nightly sync | B |
+| D | Upload wizard Verify Workers step, rebuilt | A |
+| E | Worker Match Review queue (staff) | A, D |
+| F | Employer SSN change with document | D |
+| G | Nightly Possible Duplicate Workers report | A, B |
+
+Ship A, then G in report-only mode first (calibration, see section H), then the rest.
+
+---
+
+## Rulings this spec is built on
+
+1. **Who sees matches.** Staff see matches against every worker in the system. Employer users never see another worker's name, SSN, or DOB. When an employer's row matches a worker they don't already report, the row is held and shows "Sent to the fund for review". Staff resolve it in the Worker Match Review queue (Part E).
+2. **Attach to existing.** A reviewer can attach an upload row to an existing worker. An employer can also change a worker's SSN themselves by uploading the new SSN document, with no staff approval (Part F). Staff get a Recent SSN changes list to spot-check.
+3. **Strong matches block.** A row with a Strong match can't be submitted as a new worker until it's resolved.
+4. **Detection rules** as written in Part A, to start. They get tuned after calibration.
+5. **S2 follows S1 merges automatically** (Part C). One merge engine, the same rules on both sides.
+6. **Billing does not wait.** Held rows are left out of the upload's charges and are billed when they're resolved. (Default, unconfirmed.)
+
+---
+
+## Part A. Match library
+
+New module `server/services/worker-match/` (pure functions plus one storage query). No UI.
+
+### A1. Normalization
+
+For every name part (given, middle, family, and any extra surname):
+- Lowercase, strip accents (NFD then remove combining marks), turn hyphens and apostrophes into spaces, drop other punctuation, collapse whitespace.
+- Split into tokens. Drop suffix tokens: jr, sr, ii, iii, iv.
+- The worker's **name token set** is all tokens from all name parts together. Example: "Hernandez Murillo, Maricruz" → {maricruz, hernandez, murillo}.
+
+SSN: digits only, left-pad to 9. Treat these as missing (never match on them): all same digit, 123456789, 000000000, and anything starting 000, 666, or 9.
+
+DOB: ISO date or null. Treat 1900-01-01 and any date after today as missing.
+
+### A2. Name levels (best one wins)
+
+Compare the incoming row's token set (U) with an existing worker's token set (W).
+
+| Level | Rule | Example |
+|---|---|---|
+| exact | given matches given and family matches family after normalization | Michael Alvarez = Michael Alvarez |
+| swapped | U's given = W's family and U's family = W's given, or U and W have identical token sets | Alvarez Michael vs Michael Alvarez |
+| subset | the smaller token set (at least 2 tokens) is fully inside the larger | Maricruz Murillo vs Maricruz Hernandez Murillo |
+| initial | family names match and one given name is a single letter matching the other's first letter | M Alvarez vs Michael Alvarez |
+| close | after pairing tokens, every pair has Jaro-Winkler ≥ 0.90 or edit distance ≤ 1 (≤ 2 for tokens of 8+ letters) | Micheal Alvarez vs Michael Alvarez |
+| none | anything else | |
+
+### A3. SSN levels
+
+| Level | Rule |
+|---|---|
+| exact | all 9 digits equal |
+| one_digit | exactly one position differs (199-11-1112 vs 199-11-1113) |
+| transposed | two adjacent digits swapped |
+| different | anything else |
+| missing | either side missing or invalid per A1 |
+
+### A4. DOB levels
+
+| Level | Rule |
+|---|---|
+| exact | equal |
+| day_month_swapped | day and month swapped, same year (only when both are ≤ 12) |
+| one_digit | one digit differs in YYYYMMDD |
+| missing | either side missing |
+| different | anything else |
+
+### A5. Score
+
+| Name | SSN | DOB | Result |
+|---|---|---|---|
+| exact / swapped | exact | any | not a new-worker case: same SSN means the same worker (existing behavior) |
+| exact / swapped / subset | different or missing | exact | **Strong** |
+| exact / swapped | one_digit / transposed | any but different | **Strong** |
+| exact / swapped | one_digit / transposed | different | **Medium** |
+| initial / close | different or missing | exact | **Medium** |
+| subset / initial / close | one_digit / transposed | exact or missing | **Strong** |
+| exact / swapped | different | day_month_swapped / one_digit | **Medium** |
+| none | one_digit / transposed | exact | **Medium** (SSN typo with a name change, e.g. a married name) |
+| anything else | | | not flagged |
+
+Each result carries a list of plain reasons for the UI, e.g. "Same name, same date of birth, different SSN", "SSN differs by one digit (last digit 2 vs 3)". Never show a full SSN to employer users. Staff see last 4 plus the differing position.
+
+### A6. Candidate query (blocking)
+
+`findWorkerMatchCandidates(row, { scope: "all" | "employer", employerId? })` in `server/storage/workers.ts`, replacing `findPotentialSsnMatches` (keep the old name as a thin wrapper until the Verify step is moved over).
+
+Fetch candidates with one SQL query that ORs these blocks, then score in TypeScript:
+- same DOB
+- same SSN except one digit: match on any 8 of 9 digit positions. Store a generated column per worker for each of the 9 "SSN with position k removed" strings, or a side table `worker_ssn_keys(worker_id, key)` with 9 rows per worker, indexed on key. Transpositions are caught by the DOB or name blocks.
+- any normalized name token equal (side table `worker_name_tokens(worker_id, token)`, indexed on token). Skip tokens shorter than 2 letters and the 50 most common tokens unless DOB also matches.
+
+Keep the side tables current on worker insert/update (storage layer, not a trigger) and backfill once. Cap candidates at 200 per row and score them all. Return the top 5 by level, then name level.
+
+Do not use pg_trgm. It isn't installed today, and the token and digit blocks are enough.
+
+### A7. Not-a-duplicate pairs
+
+New table `worker_not_duplicate(worker_a_id, worker_b_id, decided_by, decided_at, note)` with a_id < b_id and a unique key on the pair. The library skips any pair in it. Rows cascade-delete with either worker.
+
+### A8. Tests
+
+Unit tests covering every example from Mitchell: same name/DOB with a different SSN; similar name, same DOB; Mitchell McTester 199-11-1112 vs 199-11-1113; Alvarez Michael vs Michael Alvarez; Maricruz Hernandez Murillo vs Maricruz Murillo. Add negative cases: twins (same family, same DOB, different given, different SSN → not flagged), common names with a different DOB and SSN → not flagged.
+
+---
+
+## Part B. S2 worker merge engine and wizard
+
+### B1. Engine
+
+`server/services/worker-merge/merge.ts`, with `previewWorkerMerge(keepId, removeId)` and `runWorkerMerge(keepId, removeId, { actorUserId, note, source: "s2-wizard" | "s1-follow", s1LogNid? })`.
+
+Preview and run use the same inventory code. Run does everything in **one transaction**, behind a Postgres advisory lock on both worker ids, and re-checks a fingerprint of the preview (counts per table) so a merge never runs on stale data.
+
+**Repoint before delete.** 40 foreign keys point at `workers.id`, and 37 of them are ON DELETE CASCADE. 15 point at `contacts.id`, and `workers.contact_id` cascades. Deleting the duplicate first would silently delete its hours, ledger links, elections, and more. So:
+
+1. Build the FK list at runtime from `information_schema` (table, column, ON DELETE rule) for `workers` and `contacts`. Never hard-code it. Fail the preview if a new FK appears that has no handling rule in the catalog below. That makes the build fail loudly when someone adds a table.
+2. Add the polymorphic references by hand to the same catalog: any table with `entity_type` / `entity_id` pointing at a worker or contact (bookmarks, ledger_paymentmethods, and any others Replit finds with a grep for `entity_type`).
+3. For each reference, UPDATE it to the kept worker / kept contact, except where the catalog says otherwise.
+4. Only then delete the duplicate worker. Delete the duplicate contact only if nothing else references it after the repoint.
+
+**Catalog rules for unique-key collisions** (the kept worker already has the same row):
+
+| Data | Rule |
+|---|---|
+| worker_hours (unique on worker/employer/year/month/day) | If both have a row for the same day and employer: same hours → drop the duplicate's row. Different hours → **block** the merge with a "Fix before merging" message naming the month and employer. Never add the two together. |
+| Monthly or period summary rows | Same: identical → drop; different → block |
+| Elections, benefit coverage | Move all. If both have an active election for the same benefit, block. Overlapping coverage date ranges are a warning, not a block. |
+| Users (login linked to the duplicate) | Move the link only if the kept worker has no login. Otherwise disable the duplicate's login and record it in the report. |
+| Employment/EDLS-style daily rows | If the kept worker already has one on the same day, leave the duplicate's row on the duplicate and report it. Since the duplicate is deleted, that means it's dropped: list it in the report with a full copy in the audit log. |
+| Unique fields on the worker itself (ssn, sirius_id, lower(email)) | The kept worker keeps its own. The duplicate's values are cleared before the repoint so unique keys don't collide, and saved in the audit snapshot. If the kept worker's email is empty, copy the duplicate's. |
+| Anything else with a unique key | Block, with the table name, so a person decides |
+
+Every dropped row is saved in full (JSON) in the audit log entry, so nothing is lost.
+
+**Ledger guard.** The merge must never create a charge or change a balance.
+- Before: take `max(ledger.id)` and the balance per account for the kept contact, the duplicate contact, and every employer either worker has hours with.
+- After the repoint, inside the transaction: if any ledger row has a higher id, or any of those balances changed, throw and roll back. The worker-level balance is compared as the sum of both workers' balances before against the kept worker's after.
+- Disable any hours-triggered charge hooks for the length of the transaction (the merge moves hours; it must not re-bill them). Do this with a transaction-local flag that the charge code checks, not by turning off a global setting.
+
+**s1_staging.id_map.** Any id_map row with `s2_id` = the duplicate's worker or contact id is updated to the kept id, with `stub` unchanged. Keep the duplicate's s1_id rows pointing at the kept worker so later syncs of old S1 data land on the right person.
+
+**Audit.**
+- One audit log entry on the kept worker (category worker, type merge), with the full report and the snapshots of the duplicate worker, its contact, and every dropped row.
+- One public note on the kept worker: "Merged duplicate worker NAME (Sirius ID X) into this record. Merged by USER on DATE. Reason: NOTE." For `s1-follow`, the user is the S1 user from the S1 log and the text adds "(followed from S1)".
+
+### B2. Merge wizard (staff)
+
+- Permission: new `worker.merge`. Not in any role by default. Mitchell grants it.
+- Entry: a "Merge duplicate" action on the worker page, and the Merge button on the duplicates report (Part G).
+- Steps:
+  1. **Pick workers.** Search by name, SSN, or Sirius ID. Show both side by side (name, SSN last 4, DOB, Sirius ID, employers, hours range, elections, balance). Staff choose which one to keep, defaulting to the one with more hours history.
+  2. **Preview.** Plain-language sections, in this order: "Fix before merging" (blocks), "Please review" (warnings), "What else will happen" (notices), "What moves to KEPT NAME" (counts per kind with links), "Balances right now" (employer and worker). The Merge button is disabled while there are blocks.
+  3. **Confirm.** Required reason note. Re-runs the preview fingerprint check.
+  4. **Results.** "Merge complete" banner; facts table (kept, deleted duplicate, merged by, reason, log entries); Charges check with before/after per employer and the worker showing no change; What moved; Duplicate rows removed; Other changes (login disabled, contact kept or deleted, Sirius ID retired); Still to do by hand; collapsed technical log.
+- Match the S1 wizard's wording where it makes sense, so staff see the same thing in both systems. Screens to copy from: `/mnt/project-files/worker-merge-wizard/mockup-preview.png` and `mockup-results.png`.
+
+### B3. Tests
+
+- Merge two workers with hours at different employers: all hours move, no ledger rows added, balances equal.
+- Same day, same hours at one employer: duplicate row dropped and saved in the audit log.
+- Same day, different hours: preview blocks, run refuses.
+- Duplicate has a login and kept doesn't: login moves. Both have logins: duplicate's is disabled.
+- A test that adds a fake FK to `workers` with no catalog rule: preview fails.
+- Charge hook test: inserting hours during the merge transaction writes no ledger row.
+- id_map rows pointing at the duplicate now point at the kept worker.
+
+---
+
+## Part C. S2 follows S1 merges
+
+S1 merges are done with the S1 merge wizard. Each one writes a log node: category `sirius_worker`, type `merge`, handler = the kept worker nid. Its JSON (field_sirius_json) has a `merge` object holding `kept_worker_nid`, `kept_contact_nid`, `from_worker_nid`, `from_contact_nid`, `from_sirius_id`, `kept_sirius_id`, and `note`. It also holds full copies of the deleted S1 nodes, which the replay can ignore. The duplicate S1 worker node is deleted.
+
+Today `load-contacts-workers.ts` sees that deletion as a report-only `deleted_in_s1` finding and the S2 copy stays, often with the hours and history that S1 moved to the kept worker now duplicated or orphaned. Replace that with a replay.
+
+### C1. New sync step `worker-merges`
+
+- New loader `scripts/s1-migration/load-worker-merges.ts`, added to `sync-config.ts` right after `contacts-workers` and before `log-notes`, `hours`, `ledger`, and everything else that moves worker data. That way the later steps find S1 rows already pointing at the kept worker and don't create anything for the deleted one.
+- Read staged `sirius_log` rows where category = `sirius_worker` and type = `merge`, ordered by created time, oldest first.
+- For each: map `merge.kept_worker_nid` and `merge.from_worker_nid` through `s1_staging.id_map` (entity worker) to S2 ids.
+  - Both mapped and both exist in S2 → `runWorkerMerge(keptS2, fromS2, { source: "s1-follow", s1LogNid, actorUserId: mapped S1 author or the sync user, note })`.
+  - From not mapped, or already gone from S2 → mark done, nothing to do.
+  - Kept not mapped → reject `merge_kept_unmapped`, retry next run.
+  - The S2 merge blocks (for example, different hours on the same day) → reject `merge_blocked` with the block messages. Leave both workers. It appears on the sync report for staff to fix with the S2 wizard.
+- Record each processed log nid in a table `s1_staging.worker_merge_replays(s1_log_nid, status, s2_keep_id, s2_removed_id, ran_at, message)` so every merge is replayed exactly once. A rerun skips `done` rows and retries `rejected` ones.
+- Chains (A merged into B, later B into C) work because the replays run in date order and id_map is updated by each merge.
+- Order with `deleted_in_s1`: a worker removed by a replayed merge no longer exists in S2, so it produces no `deleted_in_s1` finding. Any remaining `deleted_in_s1` workers are S1 deletions that weren't merges, and keep today's report-only behavior.
+
+### C2. Merges done in S1 before the wizard (CLI merges)
+
+The old S1 CLI merge may not have written a `sirius_worker/merge` log. Add a one-time input: `scripts/s1-migration/data/manual-worker-merges.csv` with columns `kept_s1_nid, removed_s1_nid, merged_on, note`, replayed by the same step with `source: "s1-follow"` and status rows keyed on `manual:<removed_nid>`. Mitchell will supply the list. Empty file means nothing to do.
+
+### C3. Test mode first
+
+The step runs in report-only mode (preview every pending merge and list what it would do, change nothing) until Mitchell turns it on with a sync setting `workerMerges.live = true`. Same pattern as other live switches in sync.
+
+### C4. Tests
+
+- Staged S1 merge log for a pair that exists in S2 → S2 merge runs, kept worker has all hours, duplicate gone, no `deleted_in_s1` finding for it.
+- Same log on the next run → skipped.
+- Kept worker unmapped → rejected, then succeeds once mapped.
+- Chain A→B, B→C in one run → C holds everything.
+
+---
+
+## Part D. Verify Workers step in the upload wizard
+
+Today: `server/plugins/wizards/plugins/bao-monthly-hours.ts`, the Verify New Workers step, calls `findPotentialSsnMatches`. It only checks rows whose SSN is new, requires an exact match on 2 of given/family/DOB, only looks at workers with hours at that employer, and offers confirm/reject.
+
+Change it to:
+
+### D1. What gets checked
+
+Every row, not just new-SSN rows:
+- **New SSN rows:** run the match library against all workers (scope "all"). Staff view shows all matches. Employer view applies the employer rules in D3.
+- **Known SSN rows:** check the uploaded name and DOB against the worker on that SSN. If the name level is `none` and DOB is different, flag "This SSN belongs to a different person in our records" as a Strong block. This catches an SSN typo that lands on someone else.
+
+Dedupe rows within the file first. Two rows in the same file for the same person (same normalized name and DOB, different SSN) get flagged against each other too.
+
+### D2. Decisions per flagged row
+
+| Decision | Who | Effect |
+|---|---|---|
+| Same person: use existing worker | staff; employer only if the match is a worker they already report | Row's hours go to the existing worker. Upload SSN is not saved. |
+| Same person: their SSN changed | employer (with document) or staff | Part F |
+| Different person: create new worker | staff; employer for Medium only | Creates the worker and records the pair in `worker_not_duplicate` |
+| Remove row from this upload | anyone | Row is dropped from this upload |
+
+Strong matches can't be "create new" by an employer (ruling 3). Their only choices are the ones in D3.
+
+### D3. Employer users
+
+- If the match is a worker who already has hours at this employer, the employer sees the match normally (name and last 4 of SSN only) and can decide.
+- If the match is any other worker, the employer sees only: "This worker may already be in our system. It has been sent to the fund for review." Nothing about the other worker is shown. The row is **held**: it goes to the Worker Match Review queue (Part E) and the employer can still submit the rest of the upload.
+- Held rows are left out of the upload's hours and charges. When staff resolve a held row, its hours post and bill then (ruling 6).
+
+### D4. Data
+
+Store per row in wizard data: match level, candidate worker ids (not names, for employer wizards), reasons, decision, decided_by, decided_at, and `held: true` with the queue item id when held. Keep the existing behavior of dropping stale decisions when the file changes.
+
+---
+
+## Part E. Worker Match Review queue (staff)
+
+- New staff page "Worker Match Review", permission `staff`. Lists held rows from every employer upload: employer, upload month, uploaded name/SSN last 4/DOB, best match with level and reasons, days waiting.
+- Opening one shows the upload row and up to 5 candidates side by side, with the same decisions as D2 plus "Merge these two existing workers" (opens the merge wizard, for when the match itself is a duplicate pair).
+- Resolving posts the held hours through the normal upload posting path, then bills them, and logs the decision on the worker (audit) and on the upload wizard.
+- Badge count on the staff menu. Sorted oldest first.
+- Table: `worker_match_review(id, wizard_id, row_index, employer_id, payload jsonb, candidates jsonb, status open|resolved, decision, resolved_by, resolved_at)`.
+
+---
+
+## Part F. Employer SSN change with document
+
+For when an employer's row has a new SSN but it really is an existing worker they report (for example, the worker got a corrected SSN).
+
+- Shown only when the match is a worker who already has hours at this employer (otherwise the row is held, D3).
+- The employer must upload a document (Social Security card or SSA letter) before the change is accepted. Store it with the existing file storage as a worker file, type "SSN document", visible to staff only.
+- On submit: the worker's SSN is updated to the new one, the old SSN is saved in a `worker_ssn_history(worker_id, old_ssn, new_ssn, changed_by, employer_id, file_id, changed_at)` table, and an audit log entry and a staff-only note are added to the worker.
+- No staff approval (ruling 2). Blocked if the new SSN already belongs to another worker: that row goes to the review queue instead.
+- **Recent SSN changes** staff list: last 90 days of `worker_ssn_history`, with a link to the document and a "Checked" button, so staff can spot-check.
+
+---
+
+## Part G. Nightly Possible Duplicate Workers report
+
+- Nightly job runs the match library across all workers (blocks from A6, every pair scored once) and writes `worker_duplicate_candidates(worker_a_id, worker_b_id, level, reasons, first_seen, last_seen, status open|merged|not_duplicate)`.
+- Staff report page (permission `worker.merge` to act, `staff` to view): pairs sorted Strong first, then by first seen. Each pair has **Merge** (opens the wizard with the pair) and **Not a duplicate** (writes `worker_not_duplicate`).
+- Also lists S2 workers with no hours, no elections, and no ledger rows whose S1 node was deleted (`deleted_in_s1` with nothing attached), as "Empty leftover from S1" with a delete action that uses the merge engine's FK check to confirm nothing references them.
+- The existing `report_workers_duplicate_ssn` report stays as is.
+
+---
+
+## Part H. Calibration before blocking anything
+
+Before Part D blocks employer uploads:
+1. Run Part G once against production data in report-only mode.
+2. Export counts by level and a sample of 50 Strong and 50 Medium pairs (names and SSN last 4 only) for Mitchell to review.
+3. Adjust the thresholds in A2/A5 from that review. Then turn on blocking.
+
+Put the thresholds in one config object in the match library so tuning doesn't need code changes elsewhere.
+
+---
+
+## Out of scope
+
+- Merging contacts that aren't workers.
+- Merging employers.
+- Changing S1. The S1 wizard is done and is the source of the merge logs Part C reads.
+- Automatic merges with no person deciding. The only automatic merges are S1 replays, where a person already decided in S1.
+
+## Open item for Mitchell
+
+- Decision 6 (billing does not wait for held rows) is built as the default. Say if held rows should hold the whole upload's billing instead.
+- The manual CLI merge list for C2.

@@ -1,0 +1,50 @@
+WHAT WE BUILT
+
+1. Neon network policy
+   - Project dry-sea-18583016 now blocks public connections. Every
+     consumer reaches the database over AWS PrivateLink.
+   - Four Neon PrivateLink endpoints in the production VPC
+     (vpc-08bed2ce763bc0b15), private DNS enabled, registered to the
+     Neon org.
+   - Connection strings are unchanged. Hostnames resolve to private
+     10.192.x.x addresses from inside the VPC.
+
+2. Loader network position
+   - Loaders now run in the PRODUCTION VPC, not migration-stage.
+   - Cluster: fc-web-server-4bcead-s7vk0xww
+   - Subnet: subnet-03699c6ad5e18300d (public AZ2)
+   - Security group: sg-0efb70f1b05b295b4 (bao-prod-migration-tasks-sg)
+   - assignPublicIp: ENABLED (needed for ECR image pull and CloudWatch
+     logs only; neither S1 nor Neon traffic uses the public IP)
+
+3. S1 connectivity
+   - New VPC peering pcx-0fddbd677b5e80238 between the production VPC
+     and the S1 default VPC (172.31.0.0/16).
+   - The old migration-stage peering to S1 has been deleted. That
+     environment can no longer reach S1 or Neon.
+   - S1 RDS security group sg-0c84ecb146ec3e561 permits TCP 3306 from
+     the loader SG by SG reference.
+
+4. Frozen S1 copy
+   - Snapshot of smf-db-prod taken and restored as:
+     s1-prod-frozen-20260911-1906.cxqmw7babbzz.us-west-2.rds.amazonaws.com
+   - Same VPC, same subnet group, not publicly accessible, attached to
+     sg-0c84ecb146ec3e561.
+
+5. Secrets repointed (new versions; prior values retained as
+   AWSPREVIOUS)
+   - sirius-migration/S1_DATABASE_URL -> the frozen copy above
+   - sirius-migration/EXTERNAL_DATABASE_URL -> Neon production branch
+     primary, ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech
+   - ECS resolves secrets at task launch, so no task definition change
+     is needed.
+
+CONNECTIVITY VERIFIED
+
+Run from the loader's exact network position (same subnet, same SG,
+same task definition, connectivity-probe command override):
+
+  DNS  ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech -> 10.192.xx.xxx
+ OPEN ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech 5432
+  DNS  s1-prod-frozen-20260911-1906...rds.amazonaws.com -> 172.31.x.x
+  OPEN s1-prod-frozen-20260911-1906...rds.amazonaws.com 3306

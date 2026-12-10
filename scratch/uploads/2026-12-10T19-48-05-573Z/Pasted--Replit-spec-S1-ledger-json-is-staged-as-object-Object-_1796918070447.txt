@@ -1,0 +1,85 @@
+# Replit spec: S1 ledger_json is staged as "[object Object]", so COBRA/DP/ECHP charges never route
+
+Branch: bao-replit-main (checked at f954dec9b). Files: `scripts/s1-migration/stage.ts`
+(raw `sirius_ledger_ar` extract), `scripts/s1-migration/load-ledger.ts`, tests.
+
+## Problem (verified on production staging, 2026-12-10)
+`s1_staging.raw_ledger_ar.ledger_json` is the literal 15-character string `[object Object]`
+on all 7,594 rows of the S1 "Health Fund - Employee Contributions" account (nid 2457513).
+`stage.ts` maps it with `String(r.ledger_json)`. mysql2 returns that column already parsed
+into a JS object, and `String(object)` is `"[object Object]"`.
+
+Consequences:
+- `readLedgerJsonCategory` can't parse it, which produces the 7,593 `ledger_json_unparsed`
+  findings on every daily run.
+- Every S1 charge loses its `ledger_json.category` stamp, so COBRA, domestic partnership
+  and hours-purchase charges stay on Employee Contributions (R4 fallback). Payments move
+  only because they read the category from the payment node. Production now has COBRA/DP/
+  Hours Purchasing accounts holding payments only, and all 4,458 imported charges
+  ($234,225.00) on Employee Contributions.
+- The DP worker tab and the COBRA case payment state only count imported charges on the
+  DP/COBRA accounts, so they show nothing.
+
+## Changes
+1. **stage.ts, raw ledger extract**: stage the JSON text verbatim:
+   `json: v == null ? null : typeof v === "string" ? v : Buffer.isBuffer(v) ? v.toString("utf8") : JSON.stringify(v)`.
+   (Or `CAST(ledger_json AS CHAR)` in the SELECT. Either way it must be the source text,
+   not a JS conversion.) Do the same audit for any other raw/field extract that can return
+   a non-string object from mysql2 (JSON-typed columns). List what you checked in the PR.
+2. **Fail-closed guard**: in the stage step and in `load-ledger.ts`, treat the value
+   `[object Object]` (and any non-string `ledger_json`) as a staging defect: stage
+   `contractErrors` / loader abort with a clear message, not a quiet finding. Today the
+   defect passed as 7,593 "findings" every night.
+3. **No routing logic change needed.** With real JSON, the existing R2 routing applies the
+   stamp. Existing rows move via `isQualifyingCategoryMove` (`categoryAccountMoves`). The
+   first run after the fix reprocesses every AR row, because the content hash changes.
+   Expect a freeze-scale ledger run once.
+
+## Backfill readiness (Mitchell, 2026-12-10)
+S1 currently has NO charges stamped `cobra` or `domestic_partnership` (S1 check, Dec 10):
+`ee_contribution` 4,400 charges, `ee_hours_purchase` 52 charges ($27,615), and 251
+uncategorized charges ($170,970.92, Aug 2025 to Jan 2027), which are most likely the
+COBRA/DP premiums. Staff will categorize these in S1's Accrual Backfill Queue over time.
+There will be no S2-side guessing (memos contain PHI and are not to be read for this).
+The loader must pick up each backfilled category on the next daily run with no
+manual step:
+4. An AR row whose `ledger_json.category` changes (none → cobra / domestic_partnership /
+   ee_hours_purchase, or back) is reprocessed (raw ledger is re-read in full daily, and its
+   content hash includes the JSON) and moves to the target account in place: same S2 ledger
+   row id, `categoryAccountMoves` counted, no duplicate row, balance parity per category intact.
+5. A payment whose category is set by a stub save (no `node.changed` bump) is picked up by
+   the stage's watched-field check. The payment and all its allocations move together.
+   Confirm `sirius_payment`'s watched fields include the category, statement month and defer
+   fields, and say so in the PR.
+6. Add a daily progress counter to the ledger loader detail:
+   `uncategorizedOnCategoryAccount = { charges: {count, sum}, payments: {count, sum} }`.
+   This is aggregate only, no ids, no memos. It lets staff and Mitchell watch the backfill burn down.
+7. Downstream check after a move: a DP charge on the DP account shows on that worker's
+   Domestic Partner tab for its statement month. A COBRA charge on the COBRA account counts as
+   imported obligation for the worker's migrated COBRA case. No extra linking is needed.
+   Add one test each.
+
+## Before merge: dry run against production staging, report in the PR
+- Restage raw ledger, then `load-ledger.ts --dry-run`:
+  `ledger_json_unparsed` ≈ 0; `categoryAccountMoves` per category (cobra / domestic_partnership /
+  ee_hours_purchase); `category_conflict` count; `categoryTotalOk = true`.
+- Charges by S2 account after the move (count + sum), so we can compare with S1 totals per category.
+- Note: the COBRA account's imported **payments** currently net to +$18,918.25 (a debit),
+  while DP/ECHP/EE payments are negative. Say whether that is still true after the fix,
+  and why (refunds? sign?).
+
+## Tests
+- Backfill simulation: an uncategorized EE charge is loaded, then its staged ledger_json gains
+  `{"category":"domestic_partnership"}`. The next run moves the same row to the DP account, and
+  removing the stamp moves it back. Same for `cobra`.
+- Stub-saved payment category (node.changed unchanged) → the payment and its allocations move.
+- Stage extract given a mysql2 object value → staged text equals `JSON.stringify` of the
+  source; given a string → unchanged.
+- `[object Object]` in staging → loader aborts with the staging-defect message.
+- A charge with `{"category":"cobra"}` on the S1 category account lands on the COBRA account;
+  an existing EE-account row with that stamp moves (counted in `categoryAccountMoves`).
+
+## Acceptance
+After the next production daily run: `ledger_json_unparsed` = 0 (or only genuinely bad source
+rows, listed). The COBRA and DP accounts carry the S1 charges. A known DP worker's
+Domestic Partner tab shows billed months, and a migrated COBRA case shows imported obligations.

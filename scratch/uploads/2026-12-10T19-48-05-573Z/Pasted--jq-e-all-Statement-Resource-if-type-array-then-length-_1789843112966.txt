@@ -1,0 +1,87 @@
+~ $ jq -e '
+>   all(
+>     .Statement[].Resource;
+>     if type == "array"
+>     then length > 0 and all(.[]; type == "string" and startswith("arn:"))
+>     else type == "string" and startswith("arn:")
+>     end
+>   )
+> ' /tmp/sirius-scheduler-permissions.json
+true
+~ $ aws iam put-role-policy \
+>   --role-name "$SCHEDULER_ROLE_NAME" \
+>   --policy-name SiriusS1DailyScheduler \
+>   --policy-document file:///tmp/sirius-scheduler-permissions.json
+~ $ aws iam get-role-policy \
+>   --role-name "$SCHEDULER_ROLE_NAME" \
+>   --policy-name SiriusS1DailyScheduler \
+>   --query 'PolicyDocument' \
+>   --output json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "RunPinnedMigrationTask",
+            "Effect": "Allow",
+            "Action": [
+                "ecs:RunTask"
+            ],
+            "Resource": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:31",
+            "Condition": {
+                "ArnEquals": {
+                    "ecs:cluster": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww"
+                }
+            }
+        },
+        {
+            "Sid": "PassMigrationRoles",
+            "Effect": "Allow",
+            "Action": [
+                "iam:PassRole"
+            ],
+            "Resource": [
+                "arn:aws:iam::142403088251:role/sirius-migration-task",
+                "arn:aws:iam::142403088251:role/fc-ue2ts0zjx-baos2-migrationstage--EcsExecutionRole-NaLRsC8yTnfH"
+            ],
+            "Condition": {
+                "StringEquals": {
+                    "iam:PassedToService": "ecs-tasks.amazonaws.com"
+                }
+            }
+        },
+        {
+            "Sid": "WriteSchedulerFailuresToDlq",
+            "Effect": "Allow",
+            "Action": [
+                "sqs:SendMessage"
+            ],
+            "Resource": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+
+~ $ sleep 10
+~ $ for name in \
+>   AWS_REGION \
+>   ECS_CLUSTER_ARN \
+>   MIGRATION_TASK_DEFINITION \
+>   MIGRATION_CONTAINER_NAME \
+>   PRIVATE_SUBNET_IDS \
+>   SECURITY_GROUP_IDS \
+>   SCHEDULER_ROLE_ARN \
+>   S1_SYNC_ALERT_TOPIC_ARN \
+>   SCHEDULER_DLQ_ARN
+> do
+>   if [[ -n "${!name:-}" ]]; then
+>     echo "$name=set"
+>   else
+>     echo "$name=MISSING"
+>   fi
+> done
+AWS_REGION=set
+ECS_CLUSTER_ARN=set
+MIGRATION_TASK_DEFINITION=set
+MIGRATION_CONTAINER_NAME=set
+PRIVATE_SUBNET_IDS=MISSING
+SECURITY_GROUP_IDS=MISSING
+SCHEDULER_ROLE_ARN=set
+S1_SYNC_ALERT_TOPIC_ARN=set
+SCHEDULER_DLQ_ARN=set
+~ $ 

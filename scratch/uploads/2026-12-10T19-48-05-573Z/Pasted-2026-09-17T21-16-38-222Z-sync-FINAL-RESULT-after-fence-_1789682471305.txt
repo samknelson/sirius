@@ -1,0 +1,39 @@
+2026-09-17T21:16:38.222Z	[sync] FINAL RESULT after fence cleanup: FAIL
+2026-09-17T21:16:38.193Z	[sync] app write fence: RELEASED — writes and background work may resume
+2026-09-17T21:16:38.067Z	- options: result contract: logicVersion 2 != sync-config expectation 1 — a transform change must bump the loader LOGIC_VERSION and sync-config.ts in the same commit (§10)
+2026-09-17T21:16:38.067Z	[sync] failures:
+2026-09-17T21:16:38.067Z	[sync] RESULT: FAIL (4735.1s)
+2026-09-17T21:16:38.067Z	[sync] gates: stage=pass fleet=fail findings[daily]=pass (daily: ruled findings surface for triage) parity=skipped
+2026-09-17T21:16:38.067Z	[sync] ════════════════════════════════════════════════
+2026-09-17T21:16:38.067Z	[sync] aborting fleet (run with --keep-going to collect all loader results for triage)
+2026-09-17T21:16:38.067Z	[sync] ✗ options FAILED — result contract: logicVersion 2 != sync-config expectation 1 — a transform change must bump the loader LOGIC_VERSION and sync-config.ts in the same commit (§10)
+2026-09-17T21:16:38.028Z	}
+2026-09-17T21:16:38.028Z	}
+2026-09-17T21:16:38.028Z	}
+2026-09-17T21:16:38.028Z	"tz": "2025c"
+2026-09-17T21:16:38.028Z	"icu": "78.2",
+2026-09-17T21:16:38.028Z	"node": "v20.20.2",
+2026-09-17T21:16:38.028Z	},
+2026-09-17T21:16:38.028Z	"daylight": -420
+2026-09-17T21:16:38.028Z	"standard": -480,
+2026-09-17T21:16:38.028Z	"expectedOffsets": {
+2026-09-17T21:16:38.028Z	},
+2026-09-17T21:16:38.028Z	"daylight": -420
+2026-09-17T21:16:38.028Z	"standard": -480,
+2026-09-17T21:16:38.028Z	"runtimeOffsets": {
+2026-09-17T21:16:38.028Z	"dbSessionTimeZone": "America/Los_Angeles",
+2026-09-17T21:16:38.028Z	"storedOverride": "America/Los_Angeles",
+2026-09-17T21:16:38.028Z	"configured": "America/Los_Angeles",
+2026-09-17T21:16:38.028Z	"source": "environment",
+2026-09-17T21:16:38.028Z	"runtimeTimeZone": "America/Los_Angeles",
+2026-09-17T21:16:38.028Z	"expected": "America/Los_Angeles",
+2026-09-17T21:16:38.028Z	"timeZone": {
+2026-09-17T21:16:38.028Z	"runtime": {
+2026-09-17T21:16:38.028Z	},
+2026-09-17T21:16:38.028Z	}
+2026-09-17T21:16:38.028Z	"alreadyHandled": 0
+2026-09-17T21:16:38.028Z	"candidates": 0,
+2026-09-17T21:16:38.028Z	"sweep": {
+2026-09-17T21:16:38.028Z	"fastPathSkips": 40,
+2026-09-17T21:16:38.028Z	"unhandledVocabularies": {},
+2026-09-17T21:16:38.028Z	},

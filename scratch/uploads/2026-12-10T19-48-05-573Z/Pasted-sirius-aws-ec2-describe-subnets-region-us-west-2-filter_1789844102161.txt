@@ -1,0 +1,76 @@
+sirius $ aws ec2 describe-subnets \
+>   --region us-west-2 \
+>   --filters "Name=vpc-id,Values=vpc-08bed2ce763bc0b15" \
+>   --query 'Subnets[].{
+>     SubnetId:SubnetId,
+>     AvailabilityZone:AvailabilityZone,
+>     CIDR:CidrBlock,
+>     AutomaticallyAssignsPublicIP:MapPublicIpOnLaunch,
+>     Name:Tags[?Key==`Name`]|[0].Value
+>   }' \
+>   --output table
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+|                                                                     DescribeSubnets                                                                    |
++------------------------------+-------------------+-----------------+------------------------------------------------------+----------------------------+
+| AutomaticallyAssignsPublicIP | AvailabilityZone  |      CIDR       |                        Name                          |         SubnetId           |
++------------------------------+-------------------+-----------------+------------------------------------------------------+----------------------------+
+|  False                       |  us-west-2b       |  10.192.21.0/24 |  fc-production-jbofgh-6yra14q1 Private Subnet (AZ2)  |  subnet-0928e47b03d13f243  |
+|  True                        |  us-west-2b       |  10.192.11.0/24 |  fc-production-jbofgh-6yra14q1 Public Subnet (AZ2)   |  subnet-03699c6ad5e18300d  |
+|  False                       |  us-west-2a       |  10.192.20.0/24 |  fc-production-jbofgh-6yra14q1 Private Subnet (AZ1)  |  subnet-0401eb4841309dc8c  |
+|  True                        |  us-west-2a       |  10.192.10.0/24 |  fc-production-jbofgh-6yra14q1 Public Subnet (AZ1)   |  subnet-0e7af2a6b4647bd81  |
++------------------------------+-------------------+-----------------+------------------------------------------------------+----------------------------+
+sirius $ aws ec2 describe-route-tables \
+>   --region us-west-2 \
+>   --filters "Name=vpc-id,Values=vpc-08bed2ce763bc0b15" \
+>   --query 'RouteTables[].{
+>     RouteTableId:RouteTableId,
+>     AssociatedSubnets:Associations[?SubnetId!=null].SubnetId,
+>     Routes:Routes[].{
+>       Destination:DestinationCidrBlock,
+>       NAT:NatGatewayId,
+>       InternetGateway:GatewayId,
+>       State:State
+>     },
+>     Name:Tags[?Key==`Name`]|[0].Value
+>   }' \
+>   --output json
+[
+    {
+        "RouteTableId": "rtb-01939b0871674d545",
+        "AssociatedSubnets": [
+            "subnet-0928e47b03d13f243"
+        ],
+        "Routes": [
+            {
+                "Destination": "10.192.0.0/16",
+                "NAT": null,
+                "InternetGateway": "local",
+                "State": "active"
+            },
+            {
+                "Destination": null,
+                "NAT": null,
+                "InternetGateway": "vpce-07e6b5dd5a7cf4014",
+                "State": "active"
+            }
+        ],
+        "Name": "fc-production-jbofgh-6yra14q1 Private Routes (AZ2)"
+    },
+    {
+        "RouteTableId": "rtb-09c04b222b0c224d0",
+        "AssociatedSubnets": [
+            "subnet-0401eb4841309dc8c"
+        ],
+        "Routes": [
+
+sirius $ aws ec2 describe-nat-gateways \
+>   --region us-west-2 \
+>   --filter "Name=vpc-id,Values=vpc-08bed2ce763bc0b15" \
+>   --query 'NatGateways[].{
+>     NatGatewayId:NatGatewayId,
+>     State:State,
+>     SubnetId:SubnetId,
+>     PublicIP:NatGatewayAddresses[0].PublicIp
+>   }' \
+>   --output table
+sirius $ 

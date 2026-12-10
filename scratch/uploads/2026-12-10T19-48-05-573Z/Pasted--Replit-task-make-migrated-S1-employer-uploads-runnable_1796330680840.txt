@@ -1,0 +1,171 @@
+# Replit task: make migrated S1 employer uploads runnable, and build the corrections wizard
+
+Base: `samknelson/sirius` branch `bao-replit-main` at `c4ae8538`. Don't touch Part A configuration, ECS task definitions, schedules or production. Don't build or publish an image.
+
+## Why
+
+Today each S1 employer upload is migrated as a `bao_monthly_hours` wizard (`s1-employer-upload-<feed nid>`) that carries a `historicalEmployerUpload` marker. The marker makes every server route and the UI treat the record as frozen history: no steps, no processing, a "historical" card instead of the wizard. Replit commit `df0458e6` (replit-fixes-4) then attached the S1 file read-only.
+
+The fund ruled on 2026-12-03 that a frozen record under the active wizard type is misleading. Migrated uploads must be **usable as uploads**: they open in the normal monthly-hours wizard with their S1 file already in the Upload step, and staff can run Map, Validate, Verify, Preview and Process on them. Several uploads for the same employer and month must be supported, and corrections must be identified as corrections.
+
+**Rulings 2026-12-03 (operator), applied below:**
+- Corrections get their own S2 wizard type, `bao_monthly_hours_correction`, built in this task from S1's behaviour (see "Corrections wizard"). Migrated corrections become runnable records of that type.
+- Withholding (payroll deductions): never on corrections. Not offered on newly created uploads. Kept on old uploads (see "Withholding").
+
+This supersedes the "historical, never runnable" contract in `docs/s1-migration/employer-wizard-history.md` and the read-only parts of replit-fixes-4. The file loader work from replit-fixes-4 (which file goes to which wizard, the two file types, prior files) stays.
+
+## Target shape of a migrated upload
+
+Same id as today: `s1-employer-upload-<feed nid>`, type `bao_monthly_hours`, `entity_id` = the S2 employer, one `wizard_employer_monthly` row for the S1 reporting year and month. Existing ids must not change: replit-fixes-4 files are attached by wizard id.
+
+`wizards.data` becomes a normal monthly-hours payload plus a provenance block:
+
+```jsonc
+{
+  "launchArguments": { "year": 2024, "month": 3 },
+  "correctsWizardId": null,            // corrections only: the original's wizard id, if exactly one
+  "uploadedFileId": "<files.id>",      // set by the file loader, see below; absent if no file
+  "fileName": "<file_managed.filename>",
+  "s1Import": {                         // loader-owned provenance, never shown as editable
+    "kind": "s1-employer-upload", "version": 2,
+    "feedNid": 0, "parentNid": 0, "employerNid": 0,
+    "sourceType": "sirius_smf_feed_ehrs", "sourceStatus": "complete",
+    "createdEpoch": 0, "changedEpoch": 0,
+    "postComplete": true, "reviewComplete": false
+  }
+}
+```
+
+- **No `historicalEmployerUpload` key.** Removing it is what turns off every refusal guard; see "Remove the historical lock" below.
+- **No `progress`, `columnMapping`, `validationResults` or `processResults`.** Nothing from S1's own processing is copied into S2 step state. A migrated upload therefore is not "Process-admitted" (`isBaoProcessAdmitted` is false), so it can be run. It can't be deleted: S1 is still the source, and the next sync would recreate it. `deleteWizardWithAttachments` refuses any wizard with `s1Import` ("Migrated S1 uploads can't be deleted.").
+- **Status:** keep S1's outcome: `complete` becomes `completed`, `draft` becomes `draft`. That keeps the employer compliance grid correct for past months. Once anyone runs a step in S2, the normal step code owns the status.
+- **Current step:** `map` when `uploadedFileId` is set, otherwise `upload`. A migrated upload with no file (missing in S1) opens at Upload, and staff can upload a file to it.
+- **Which are corrections:** an S1 feed of type `sirius_smf_feed_ehrs_correction` becomes a wizard of **type `bao_monthly_hours_correction`** (same id scheme). The v2 loader re-types the existing migrated corrections in place. `correctsWizardId` = the wizard of the single `sirius_smf_feed_ehrs` feed under the same S1 `smf:ehrs` parent (the parent's `field_sirius_log_handler` lists its feeds). If the parent has zero or several originals with wizards, leave it null and count it.
+
+## Changes to `load-employer-wizards.ts` (logic version 2)
+
+1. Write the shape above instead of `{ historicalEmployerUpload }`. Convert the existing 4,163 records in place on the first v2 run. Identity checks must accept the old marker (`historicalEmployerUpload.feedNid`) as well as `s1Import.feedNid` during conversion, and still refuse to adopt a native wizard.
+2. **Handoff rule.** The loader owns a migrated upload only until S2 work starts on it. "S2 has started" means `data.progress` exists, or `data.uploadedFileId` is set to a file that is not the S1 current file for that feed (staff uploaded their own file), or the status is anything other than `draft`/`completed`.
+   - **Before handoff:** the loader may update `launchArguments`, `type`, `correctsWizardId`, `fileName`, `status`, `current_step`, `entity_id` and the `wizard_employer_monthly` row when S1 changes.
+   - **After handoff:** the loader only refreshes `data.s1Import`. If S1's employer, period, type or status changed, write nothing else and report a finding `s2_owned_source_changed` (feed nid only). Never revert S2 step data.
+3. Verification compares only the loader-owned fields for its current ownership state, not the whole `data` blob byte for byte. The fingerprint covers the loader-owned fields.
+4. `uploadedFileId` is not written by this loader. It belongs to the file loader, which runs later in the fleet.
+5. Keep everything else: the reason-based rejects, the source-identity lock, the `s1_employer_wizard` id_map entity, and refusing to adopt native wizards.
+
+## Changes to the file loader (`load-files.ts`)
+
+The current-file candidate for a feed (type Employer Upload File), original or correction, additionally sets the wizard's upload pointer:
+
+- After the attachment is created or confirmed, and only while the wizard is before handoff (rule above), set `data.uploadedFileId` to that attachment's `files.id`, `data.fileName`, and `current_step = 'map'` if it was `upload`. Do it in the same transaction as the attachment, under the `wizard-attachments:<id>` lock.
+- If S1 replaces the file before handoff, the pointer moves to the new current file (the old one becomes a prior file, as replit-fixes-4 already does).
+- After handoff, never move the pointer. Count `s2_owned_file_changed` if S1's current file changed.
+- The file must be one the Upload step accepts (CSV or XLSX MIME types, as in `feed.associateFile`). Otherwise attach it as today but leave `uploadedFileId` unset and the wizard at `upload`, and count `file_not_runnable` by extension.
+
+## Remove the historical lock (app)
+
+Because migrated records no longer carry `historicalEmployerUpload`, the guards keyed on it stop applying. Remove the dead code rather than leaving two paths:
+
+- `shared/historical-employer-upload.ts`: replace with an `s1Import` reader (`s1ImportedUpload(data)`) and `isCorrectionUpload(wizard)` (`wizard.type === 'bao_monthly_hours_correction'`). Delete `HISTORICAL_UPLOAD_REFUSAL` and its uses in `server/storage/wizards.ts`, `server/modules/wizards.ts`, `server/plugins/wizards/dispatcher.ts`, `server/plugins/wizards/entity-access.ts` and `server/plugins/wizards/attachments.ts`.
+- `server/storage/wizards.ts`: `refuseHistoryInjection` becomes "refuse `s1Import` in data written through normal create/update routes", so users can't fake provenance. Step code merges data, so make sure normal step writes keep an existing `s1Import` untouched.
+- `client/src/pages/wizard-view.tsx`: remove the historical card and `HistoricalUploadFiles`. Migrated uploads render as normal wizards. Add a small banner when `s1Import` is present: "Migrated from S1. S1 recorded this upload as <complete/draft> on <date>." For a correction, add "Correction" and a link to the original when `correctsWizardId` is set.
+- S1-sourced attachments (any `files.metadata.s1`) keep the replit-fixes-4 guard against rename and delete through the app, now keyed on `metadata.s1` instead of on a historical wizard. The S1 file in the Upload step can still be replaced by uploading a new file, as on any draft.
+
+## Corrections wizard (`bao_monthly_hours_correction`)
+
+### How S1 does it (source: `sirius_smf.ehrs.inc`, `sirius_smf.ehrs_monthly.inc`, `sirius_smf.page_ehrs_wizard_corrections.inc`, `feed_ehrs/*.inc`)
+
+- One monthly record per employer and month (the `smf:ehrs` parent) has one **Main Upload** and a **Corrections** tab. The tab lists every correction by date and has "Create a New Correction" with a required checkbox, "I have a correction file to upload."
+- A correction can't be created until the main upload is complete ("Corrections cannot be uploaded until the main feed is complete."). Any number of corrections may follow.
+- Access is the same as the main upload: staff and admins, and the employer's own users for their own employer.
+- A correction is the same wizard as the main upload (same file layout, same fields, SSN or EIN as key, same parse rules) with two differences: **no withholding field** ("Withholding only available for primary feeds, not corrections") and **no Proposed Terminations step**.
+- **A row is the worker's corrected total for the month, not a difference.** Posting replaces that worker's hours for that employer and month with the row's hours and status. Workers who aren't in the file are untouched. Hours must be numeric and not negative. A worker is zeroed with a 0-hour row. The same SSN twice in one file is an error.
+- Posting a correction also creates any new workers, queues name, address, phone, email and DoB changes, and regenerates charges, exactly like the main upload. Charges land on the posting date, not the work month.
+- After a correction is complete, only admins can re-run its steps.
+- S1 quirk, **not** to be copied: posting a correction rewrites the parent's withholding allocation with a total of 0, wiping what the main upload stored.
+
+### What to build in S2
+
+A second wizard plugin next to `bao_monthly_hours`, reusing its engine and steps.
+
+- **Plugin:** id `bao_monthly_hours_correction`, name "BAO Monthly Hours Correction", `requiredComponent: "sitespecific.bao"`, `entityType: "employer"`, `isMonthly: true`, same access rules as the monthly upload. Launch arguments: `year`, `month`, and a required confirmation "I have a correction file to upload."
+- **Create rule:** refuse unless a `bao_monthly_hours` upload exists for that employer and month with status `completed` ("Corrections can't be uploaded until the monthly upload is complete."). Any number of corrections per month. Store `correctsWizardId` = that monthly upload, and write the `wizard_employer_monthly` row.
+- **`bao_monthly_hours` create rule is unchanged:** one per employer and month. It already looks only at its own type, so corrections never block or stand in for a monthly upload.
+- **Where it starts:** on a completed monthly upload's page, a "Corrections" section listing that month's corrections (date, status, link) with "Add a correction". Also show corrections on the employer upload list under their month, with a "Correction" badge, sorted after the original by date.
+- **Steps:** Upload, Map, Validate, Verify New Workers, Preview, Process, Review, the same as the monthly upload. Same fields **without `withholdingAmount`**. Nothing in a correction reads or writes withholding allocations, including the original's.
+- **Process:** same per-worker replace as the monthly upload (`reconcileMonthRows` plus upsert for that employer, year and month; the FMLA split still applies). Workers not in the file are untouched. Charges go through `sitespecific-bao-hourly`, which posts the difference. New workers go through Verify as usual.
+- **Preview:** for each worker, show the hours currently posted for that month next to the corrected hours, and the billing difference, so staff can see what the correction changes before processing.
+- **Lifecycle:** once Process is admitted, a correction is locked and can't be deleted, like a monthly upload. Extend `isBaoProcessAdmitted` and the delete and resubmit guards to this type.
+- **Reports and the compliance grid** keep reading `bao_monthly_hours` only, so a draft correction never makes a finished month look incomplete. Add a corrections count to the compliance cell.
+- **Migrated corrections** are records of this type with their S1 file in the Upload step. They follow the same handoff rule and the same Process gate as migrated originals.
+
+## Processing safety
+
+Processing a migrated upload re-posts that month in S2. These are the effects; keep them as they are, and make them visible:
+
+- Hours: each worker in the file has that employer/month's hours replaced by the file's values (`reconcileMonthRows` plus upsert). Workers not in the file are untouched.
+- Charges: `sitespecific-bao-hourly` is idempotent per hours row and already posts only an adjustment against S1-imported entries (`chargePlugin "s1-import"`), so an unchanged month posts nothing and a changed month posts the difference.
+- Workers: unknown SSNs create workers, subject to the Verify step as usual.
+- **Withholding:** see the next section. A correction never touches it.
+
+Two guards:
+
+1. **Process gate until cutover.** While S1 is still live, the daily sync rewrites hours and ledger from S1, so a month processed in S2 would be overwritten or fight the sync. Add one setting, `s1_migrated_upload_processing_enabled` (default off), checked by the Process step's run blocker (`getRunBlocker`) for any wizard with `s1Import`. When off, Process shows "Processing migrated S1 uploads is turned on at cutover." Every other step (open, download, Map, Validate, Verify, Preview) works now. Native S2 uploads are not affected.
+2. **Re-posting an older upload.** When the upload being processed has a correction for the same employer and month, Preview shows a warning: "A correction exists for this month. Processing this one will overwrite those workers' hours with this file's values."
+
+## Withholding
+
+Operator ruling 2026-12-03: employers' payroll deductions are not supported going forward, but old uploads must keep theirs.
+
+- **Old uploads keep it.** That means migrated S1 monthly uploads (`s1Import` present, type `bao_monthly_hours`) and any native `bao_monthly_hours` upload created before this change ships. On these, the `withholdingAmount` field stays mappable and Process stores allocations as today.
+- **New uploads don't offer it.** A `bao_monthly_hours` upload created after this change has no `withholdingAmount` field in Map, refuses it in a saved mapping, and stores no allocation. Mark the difference on the record at creation (for example `data.withholdingEnabled`, set true by the loader for migrated uploads and by a one-time backfill for existing native ones) and let the field list depend on it.
+- **Corrections never have it,** migrated or new.
+- **Nothing stored is removed.** Existing allocations, their consumption by payments, and every screen or report that shows them keep working.
+
+## Bring S1's withheld amounts into S2
+
+Operator ruling 2026-12-03: the amounts S1 withheld per worker must be migrated, not only the ability to enter them.
+
+**How S1 holds them** (`feed_ehrs/post.inc`, `sirius_smf.page_payment_ehrs_allocate.inc`):
+- Posting a main upload writes `allocate = { total, workers: { <worker nid>: <amount> } }` into the JSON of the month's `smf:ehrs` parent log. One allocation per employer and month.
+- Later, staff open a cleared payment and pick an upload whose allocation total equals the payment amount. S1 then writes one ledger entry per worker (participant = the worker's contact, reference = the payment nid, amount = minus the withheld amount) and sets the payment's `field_sirius_ledger_allocated` to `Yes`.
+- S1 does **not** record which upload a payment consumed, and does not mark the upload as used.
+- Posting a correction overwrites `allocate` with a total of 0 (the quirk noted above), so for some months the original amounts are already gone in S1.
+
+**What to build:** a small reconciling loader, `load-withholding-allocations.ts`, in the fleet after employer-wizards, payments and ledger, with the house structure (dry run, reject gate, verify, aggregates-only output).
+
+- **Source:** staged `sirius_log` parents with category `smf:ehrs` whose JSON has `allocate.workers`. Skip a zero or missing total.
+- **Target:** one `sitespecific_bao_withholding_allocations` row per worker, with:
+  - `wizard_id` = the migrated wizard of that parent's main upload (`sirius_smf_feed_ehrs`), `employer_id`, `year` and `month` from that wizard;
+  - `worker_id` through id_map `worker`, applying the merge map from `load-files`;
+  - `worker_ea_id` = the worker's EA on the same fund account the wizard uses for withholding (reuse the wizard's account resolution; don't hard-code an account);
+  - `amount` as stored in S1;
+  - `data = { s1: { parentNid, workerNid } }`.
+- **Consumed or not.** Because S1 keeps no link, infer it: look for a migrated payment of the same employer with `details.s1LedgerAllocated = 'Yes'` whose migrated worker ledger entries (reference = that payment) match the allocation's workers and amounts exactly.
+  - Exactly one such payment: set `consumed_by_payment_id` to it. Create **no** ledger entries: the worker credits are already migrated by the ledger loader.
+  - None: leave it unconsumed. It is a real pending allocation and stays selectable on a payment in S2.
+  - More than one, or a partial match: write nothing for that month and reject `allocation_consumption_ambiguous` for the operator to rule on.
+- **Rejects and counts:** `worker_unmapped`, `wizard_missing` (the parent's main upload has no migrated wizard), `account_unresolved`, `allocation_consumption_ambiguous`; and a count `allocation_possibly_wiped` for months that have a posted correction and a zero allocation.
+- **Sync:** idempotent on (wizard, worker). Follows the handoff rule: once the wizard has been processed in S2, this loader leaves its allocations alone. Before that, S1 changes update or remove unconsumed rows. A consumed row is never changed.
+- **Output:** counts and S1 nids only. No worker names and no per-worker amounts. Totals per run are fine.
+- Running Process on a migrated monthly upload later goes through the existing allocation upsert, which already refuses to change an allocation that a payment has consumed.
+
+## Tests
+
+- Loader v2: converts a v1 record in place; writes the new shape; correction and `correctsWizardId` (one original, none, two); handoff: after a step has run, an S1 change produces `s2_owned_source_changed` and no write; refuses to adopt a native wizard; rerun is unchanged.
+- File loader: sets `uploadedFileId` and `current_step = 'map'` before handoff; moves it when S1 replaces the file; leaves it alone after handoff; a non-CSV/XLSX file is attached but not set as the upload.
+- App: a migrated upload opens as a normal wizard; Map, Validate and Preview run on it; Process is refused while the setting is off and runs when on; deleting a migrated upload is refused; `s1Import` can't be injected through normal routes; S1-sourced attachments can't be renamed or deleted.
+- Corrections wizard: creating one is refused without a completed monthly upload and accepted with one; a second and third correction for the same month are accepted; a second monthly upload is still refused; the field list has no withholding and a withholding mapping is refused; Process replaces only the listed workers' month, leaves other workers alone, and leaves the original's withholding allocations untouched; a processed correction is locked and can't be deleted; the compliance grid ignores a draft correction. Migrated corrections: re-typed in place with ids unchanged, file set in Upload, runnable through Preview.
+- Withholding: a migrated monthly upload and a pre-existing native one still map and store withholding; a newly created one can't.
+- Withheld amounts loader: rows land on the right wizard, worker and EA; an exact payment match marks them consumed and creates no ledger entries; no match leaves them selectable; two matching payments reject as ambiguous; a merged worker follows the merge map; a rerun changes nothing; after S2 processing the loader leaves the rows alone.
+- Extend `rehearse-files.mjs` and the employer-wizard rehearsal so one month has an original and a correction, both with files, and run Map → Preview on both.
+
+## Docs
+
+- `docs/s1-migration/employer-wizard-history.md`: replace the "historical, never runnable" representation contract with this one, recording the 2026-12-03 ruling.
+- `docs/s1-migration/plan-v2.md` and `scripts/s1-migration/RUNBOOK.md`: logic version 2, the handoff rule, the new counts and findings, and the cutover setting.
+- In-app help for monthly-hours uploads (`server/help/system/finance-uploads.ts`): corrections, migrated uploads, and the Process gate.
+
+## Delivery
+
+- Scripts and app type checks pass; the s1-migration tests (`files`, `fleet-gate`, employer wizards) and the wizard tests pass; both rehearsals pass.
+- Push to `bao-replit-main` and report the commit SHA. Don't build or publish an image.

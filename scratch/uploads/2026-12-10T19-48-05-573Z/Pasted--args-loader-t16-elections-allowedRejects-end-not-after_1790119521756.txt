@@ -1,0 +1,551 @@
+{
+  "args": {
+    "loader": "t16-elections",
+    "allowedRejects": [
+      "end_not_after_start",
+      "worker_unmapped",
+      "benefit_unmapped"
+    ],
+    "forceReconcile": false
+  },
+  "report": {
+    "detail": {
+      "pages": 123,
+      "sweep": {
+        "deleted": 0,
+        "candidates": 0,
+        "alreadyHandled": 0
+      },
+      "dryRun": false,
+      "loader": "t16-elections",
+      "staged": 245309,
+      "adopted": 244409,
+      "created": 47,
+      "rejects": {
+        "worker_unmapped": 104,
+        "end_not_after_start": 749,
+        "appeal_benefit_unmapped": 1372,
+        "appeal_end_not_after_start": 14
+      },
+      "updated": 16,
+      "resolved": 244456,
+      "fastPathSkips": 0,
+      "rejectSamples": {
+        "worker_unmapped": [
+          {
+            "nid": 2519462,
+            "workerNid": 2519460
+          },
+          {
+            "nid": 2519463,
+            "workerNid": 2519460
+          },
+          {
+            "nid": 2554301,
+            "workerNid": 2554299
+          },
+          {
+            "nid": 2554302,
+            "workerNid": 2554299
+          },
+          {
+            "nid": 2554303,
+            "workerNid": 2554299
+          },
+          {
+            "nid": 2587223,
+            "workerNid": 2587221
+          },
+          {
+            "nid": 2587224,
+            "workerNid": 2587221
+          },
+          {
+            "nid": 2638975,
+            "workerNid": 2638973
+          },
+          {
+            "nid": 2638976,
+            "workerNid": 2638973
+          },
+          {
+            "nid": 2638977,
+            "workerNid": 2638973
+          },
+          {
+            "nid": 2658019,
+            "workerNid": 2658017
+          },
+          {
+            "nid": 2658020,
+            "workerNid": 2658017
+          },
+          {
+            "nid": 2658021,
+            "workerNid": 2658017
+          },
+          {
+            "nid": 2658022,
+            "workerNid": 2658017
+          },
+          {
+            "nid": 2658023,
+            "workerNid": 2658017
+          },
+          {
+            "nid": 2658024,
+            "workerNid": 2658017
+          },
+          {
+            "nid": 2680943,
+            "workerNid": 2680941
+          },
+          {
+            "nid": 2784056,
+            "workerNid": 2784054
+          },
+          {
+            "nid": 2784057,
+            "workerNid": 2784054
+          },
+          {
+            "nid": 2824949,
+            "workerNid": 2824947
+          },
+          {
+            "nid": 2824950,
+            "workerNid": 2824947
+          },
+          {
+            "nid": 2826677,
+            "workerNid": 2826675
+          },
+          {
+            "nid": 2826678,
+            "workerNid": 2826675
+          },
+          {
+            "nid": 2899698,
+            "workerNid": 2899696
+          },
+          {
+            "nid": 2899699,
+            "workerNid": 2899696
+          }
+        ],
+        "end_not_after_start": [
+          {
+            "nid": 3016129,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 3044406,
+            "endDatedFromChanged": true
+          },
+          {
+            "nid": 13254750,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 13254752,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15442635,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15478049,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15485210,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15518939,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15520598,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15534719,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15577111,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15826839,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15834971,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15837981,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15838013,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15840819,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15841044,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15841077,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15841689,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15844281,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15845706,
+            "endDatedFromChanged": true
+          },
+          {
+            "nid": 15847003,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15847418,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15847422,
+            "endDatedFromChanged": false
+          },
+          {
+            "nid": 15847515,
+            "endDatedFromChanged": false
+          }
+        ],
+        "appeal_benefit_unmapped": [
+          {
+            "nid": 2502696,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 2555448,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 2653442,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 2895592,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 2945727,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 3008889,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 3018508,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 6983570,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 7292070,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 8083606,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 9014956,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 12065797,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 12323714,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 13374032,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840358,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840372,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840375,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840377,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840381,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840382,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840383,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840385,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840392,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840397,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          },
+          {
+            "nid": 15840404,
+            "reason": "missing",
+            "benefit": "delta",
+            "candidates": 0
+          }
+        ],
+        "appeal_end_not_after_start": [
+          {
+            "nid": 16277677
+          },
+          {
+            "nid": 16778090
+          },
+          {
+            "nid": 16793619
+          },
+          {
+            "nid": 16928328
+          },
+          {
+            "nid": 17039195
+          },
+          {
+            "nid": 17039204
+          },
+          {
+            "nid": 17039343
+          },
+          {
+            "nid": 17108643
+          },
+          {
+            "nid": 18152144
+          },
+          {
+            "nid": 18414403
+          },
+          {
+            "nid": 18450954
+          },
+          {
+            "nid": 18453097
+          },
+          {
+            "nid": 18464463
+          },
+          {
+            "nid": 18515247
+          }
+        ]
+      },
+      "allowedRejects": [
+        "end_not_after_start",
+        "worker_unmapped",
+        "benefit_unmapped"
+      ],
+      "typedElections": 0,
+      "verifyFailures": 0,
+      "appealExemptions": {
+        "created": 117,
+        "deleted": 0,
+        "updated": 0,
+        "unchanged": 0,
+        "catalogSize": 9,
+        "stagedAppeals": 1503,
+        "stagedElections": 245309,
+        "deletionEvidence": {
+          "policies": [
+            {
+              "bundle": "sirius_json_definition",
+              "planned": true,
+              "complete": true
+            },
+            {
+              "bundle": "sirius_trust_policy",
+              "planned": false,
+              "complete": false
+            }
+          ],
+          "elections": {
+            "planned": true,
+            "complete": true
+          }
+        },
+        "deletionSweepComplete": true
+      },
+      "untypedElections": 182498,
+      "benefitResolution": {
+        "viaName": 0,
+        "viaIdMap": 20,
+        "unresolved": 0,
+        "viaSiriusId": 0,
+        "ambiguousNames": 0,
+        "stagedBenefits": 20
+      },
+      "electionTypeTerms": 4,
+      "perEnrollmentType": {},
+      "typedButIrrelevant": 61958,
+      "adoptedByProvenance": 0,
+      "endDatedFromChanged": 0,
+      "reconciledDriftFree": 244393
+    },
+    "dryRun": false,
+    "loader": "t16-elections",
+    "verify": {
+      "status": "pass",
+      "failures": 0
+    },
+    "runtime": {
+      "timeZone": {
+        "tz": "2025c",
+        "icu": "78.2",
+        "node": "v20.20.2",
+        "source": "environment",
+        "expected": "America/Los_Angeles",
+        "configured": "America/Los_Angeles",
+        "runtimeOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "storedOverride": "America/Los_Angeles",
+        "expectedOffsets": {
+          "daylight": -420,
+          "standard": -480
+        },
+        "runtimeTimeZone": "America/Los_Angeles",
+        "dbSessionTimeZone": "America/Los_Angeles"
+      }
+    },
+    "summary": {
+      "created": 164,
+      "deleted": 0,
+      "updated": 16,
+      "rejected": 2239,
+      "unchanged": 244393,
+      "reportOnly": 0,
+      "deactivated": 0
+    },
+    "findings": [],
+    "rejectGate": {
+      "counts": {
+        "worker_unmapped": 104,
+        "end_not_after_start": 749,
+        "appeal_benefit_unmapped": 1372,
+        "appeal_end_not_after_start": 14
+      },
+      "status": "fail",
+      "allowed": [
+        "end_not_after_start",
+        "worker_unmapped",
+        "benefit_unmapped"
+      ],
+      "disallowed": [
+        {
+          "count": 1372,
+          "reason": "appeal_benefit_unmapped"
+        },
+        {
+          "count": 14,
+          "reason": "appeal_end_not_after_start"
+        }
+      ]
+    },
+    "logicVersion": 2,
+    "forceReconcile": false,
+    "blockingFindings": []
+  }
+}

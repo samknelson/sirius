@@ -1,0 +1,27 @@
+2026-11-22 11:17:42.906 PST [647] LOG:  starting PostgreSQL 16.10 on x86_64-pc-linux-gnu, compiled by clang version 19.1.7, 64-bit
+2026-11-22 11:17:42.908 PST [647] LOG:  listening on IPv4 address "127.0.0.1", port 55449
+2026-11-22 11:17:42.921 PST [647] LOG:  listening on Unix socket "/home/runner/workspace/generated-artifacts/s1-files-1795375052661/.s.PGSQL.55449"
+2026-11-22 11:17:42.931 PST [650] LOG:  database system was shut down at 2026-11-22 11:17:33 PST
+2026-11-22 11:17:42.945 PST [647] LOG:  database system is ready to accept connections
+2026-11-22 11:18:47.729 PST [1149] ERROR:  CANARY_MAPPING_FAILURE
+2026-11-22 11:18:47.729 PST [1149] CONTEXT:  PL/pgSQL function fixture_map_failure() line 2 at RAISE
+2026-11-22 11:18:47.729 PST [1149] STATEMENT:  
+	    INSERT INTO s1_staging.id_map (entity, s1_id, s2_id, stub, loader, consumed_fingerprint, logic_version, last_synced_at)
+	    VALUES ($1, $2, $3, $4, $5,
+	            $6, $7, NULL)
+	    ON CONFLICT (entity, s1_id) DO UPDATE SET entity = id_map.entity
+	    RETURNING s2_id
+	  
+2026-11-22 11:18:51.214 PST [1185] FATAL:  terminating connection due to administrator command
+2026-11-22 11:18:51.214 PST [1188] FATAL:  terminating connection due to administrator command
+2026-11-22 11:18:51.214 PST [1188] CONTEXT:  SQL statement "SELECT pg_terminate_backend(pg_backend_pid())"
+	PL/pgSQL function fixture_disconnect() line 5 at PERFORM
+2026-11-22 11:18:51.214 PST [1188] STATEMENT:  
+	    INSERT INTO s1_staging.id_map (entity, s1_id, s2_id, stub, loader, consumed_fingerprint, logic_version, last_synced_at)
+	    VALUES ($1, $2, $3, $4, $5,
+	            $6, $7, NULL)
+	    ON CONFLICT (entity, s1_id) DO UPDATE SET entity = id_map.entity
+	    RETURNING s2_id
+	  
+2026-11-22 11:18:51.295 PST [647] LOG:  received immediate shutdown request
+2026-11-22 11:18:51.304 PST [647] LOG:  database system is shut down

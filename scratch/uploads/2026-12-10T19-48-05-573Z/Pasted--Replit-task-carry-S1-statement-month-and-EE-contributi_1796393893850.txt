@@ -1,0 +1,173 @@
+# Replit task: carry S1 statement month and EE contribution category through the daily sync
+
+Base: `samknelson/sirius` branch `bao-replit-main` at `43afdbe7e`. Don't touch Part A configuration, ECS task definitions, schedules or production. Don't build or publish an image.
+
+Source of truth: S1 (`samknelson/grievance`, Drupal 7), commit `06ce5aa4` (Nov 27 2026, Sam). Files, all under `sites/all/modules/_custom/`:
+
+| S1 file | What it holds |
+|---|---|
+| `sirius_ledger/sirius_ledger.statement_month.inc` | Statement month and "Defer to S2" on payments: storage, validation, stub-field save |
+| `sirius_ledger/sirius_ledger.payment_category.inc` | Category on payments and charges in one account; the read rule |
+| `sirius_ledger/sirius_ledger.page_statement_month_backfill.inc` | Accrual Backfill Queue (staff assign month, defer, category) |
+| `sirius_ledger/sirius_ledger.page_statement_month_config.inc` | Queue settings; the "account that needs a category" setting |
+| `sirius_ledger/sirius_ledger.payments.inc`, `page_payment_update.inc` | Month, defer and category on the payment create/edit paths |
+| `sirius_ledger/sirius_ledger.charge_plugin.root.inc`, `charge_plugin.monthly_benefit.inc` | Plugins stamp `ledger_json.category` on every entry they post |
+| `sirius_sitespecific/sirius_smf/sirius_smf.charge_plugin_echp.inc` | ECHP stamps `ee_hours_purchase` |
+| `sirius_sitespecific/sirius_smf/sirius_smf.oneoff_ledger_category.inc` | One-off auto-categorizer (rules 1 to 5), already run or about to run in S1 |
+
+Read those files. Where this spec and the S1 code disagree, ask; don't guess.
+
+This is the follow-up that `ld-interest/replit-ld-interest.md` left out of scope. It doesn't change anything in that spec: interest and LD month windows use `ledger.date` (ruling R2 there), and this task never changes `ledger.date`, so no interest or LD amount changes. (Interest and LD are on the employer contributions account, which takes no category, so the account split below doesn't touch them either.)
+
+## Rulings (Mitchell, Dec 4 2026)
+
+- **R1. Two separate things: payment date and statement month.** A payment keeps its own timestamps exactly as today: `date_created`, `date_received`, `date_cleared` on `ledger_payments`, and `ledger.date` (= S1 `ledger_ts`) on its ledger rows. **Never change or override them.** The S1 statement month maps 1:1 to the statement month of the payment's allocation in S2, which is `ledger.statement_ymd` on the payment's ledger rows. That is the only field the statement month drives.
+- **R2. Each category goes to its own S2 account at load.** COBRA to the COBRA account, Domestic Partnership to the DP account, EE Hours Purchase to the ECHP account. EE Contribution **and every uncategorized row** go to the Employee Contributions account. Payments with a category move with it. Balance parity becomes per category.
+- **R3. Deferred payments wait until cutover**: loaded in their timestamp month, flagged, and listed for staff.
+- **R4. Uncategorized means Employee Contributions.** It stays there and counts toward the EE Contributions eligibility rule like any other row.
+
+## What S1 now records
+
+### Statement month (all accounts, all payers)
+
+- `field_sirius_statement_month` on `sirius_payment` nodes. Stored as the first of the month, `"2026-10-01 00:00:00"`. S1 reads it as the first 7 characters (`"2026-10"`) and never converts time zones. **Do the same: take the substring. Don't parse it as an instant or shift it to UTC or Los Angeles.**
+- Meaning: the accrual month the payment (or hand-entered charge record) applies to. Staff set it from the Accrual Backfill Queue or the payment edit form. The queue lists employer payments by default but covers every payer, and it lists charge records (positive amounts) as well as payments.
+- `field_sirius_statement_defer` = `'Yes'`: "Defer to S2". The payment has to be split across more than one month, which S1 can't express, so staff flag it to be allocated in S2. A payment has a month or the flag, never both. If both are somehow present, the month wins (that is S1's rule in the queue SQL).
+- Neither: not yet worked. Most historical payments start here.
+- S1 says the month is "informational only": in S1 it changes no balance and no allocation.
+
+### Category (one account only)
+
+- Account: "Health Fund - Employee Contributions" (S1 domain variable `sirius_ledger_payment_category_account`). No other account takes a category.
+- Values, by machine name: `cobra`, `domestic_partnership`, `ee_contribution`, `ee_hours_purchase` (labels COBRA, Domestic Partnership, EE Contribution, EE Hours Purchase). The list is the S1 field's allowed values. Accept whatever machine name arrives, and count any value outside these four as a finding.
+- Where it lives:
+  - Payments and hand-entered charges (`sirius_payment` nodes): `field_sirius_payment_category`.
+  - Plugin charges (no payment node): `ledger_json.category` on the `sirius_ledger_ar` row.
+- **Read rule (port exactly, from `payment_category.inc`):** for any A/R entry,
+  1. if the entry's `ledger_json.category` is set, use it;
+  2. otherwise use the category of the `sirius_payment` node the entry references (`ledger_reference`);
+  3. otherwise it is uncategorized.
+
+## How S2 receives this today, and the three gaps
+
+`stage.ts` builds its field catalog from `field_config_instance`, so the three new fields are staged automatically, and `load-ledger.ts` already keeps `ledger_json` verbatim in `data.s1Json`. Two things stop the values arriving correctly:
+
+**Gap 1: the daily stage misses month, defer and category changes.** S1 saves these three fields with a stub `field_attach_update()` on purpose, so the payment isn't re-saved or re-allocated. That doesn't change `node.changed` or `node.vid`. The daily incremental stage only rebuilds a node's payload when `vid`, `title`, `uid`, `status`, `created` or `changed` moves (`lib/incremental-node.ts`, `shouldRefreshNodePayload`). So every month, flag or category set from the queue, or by the one-off script, is invisible to the daily sync. Payloads staged before the fields existed don't have them either. (Edits through the payment edit form do a full node save and are caught.)
+
+`sirius_ledger_ar` is re-read in full every run, so `ledger_json.category` stamps (including the one-off script's SQL `json_set`) are already picked up. No staging change is needed for those.
+
+**Gap 2: T18 puts every payment allocation in the month of its timestamp.** `load-ledger.ts` sets `statement_ymd = laStatementYmd(ledger_ts)` for every row. In S2 a payment's ledger rows are its allocations, and their `statement_ymd` is the month they are applied to (invoice "Payments applied", `getOutstandingStatementMonths`, the COBRA and DP statement-month rules). A payment received in November for October lands in November, so October looks unpaid and November looks overpaid.
+
+**Gap 3: all four categories sit on one S2 account.** Everything in S1's "Health Fund - Employee Contributions" lands on S2's Employee Contributions account. S2 bills COBRA, DP and ECHP on their own accounts, and its COBRA, DP and EE Contributions rules each read one account. So S1 COBRA and DP history is invisible to the COBRA and DP rules, and it counts against members under the EE Contributions rule.
+
+## What to build
+
+### 1. Staging: catch field-only changes on `sirius_payment`
+
+- Add a per-bundle "watched fields" list to the daily incremental stage. For `sirius_payment` it is `field_sirius_statement_month`, `field_sirius_statement_defer`, `field_sirius_payment_category`.
+- In each range of the identity scan, read `(entity_id, value)` for the watched fields of the nids in range (entity_type `node`, `deleted = 0`, same language/revision preference as `extract.ts`), and compare with the staged payload. Any difference, including a value added or removed, forces a payload refresh for that nid, the same as a changed `changed`.
+- Keep it generic (other bundles may need it later) but configure only `sirius_payment` now.
+- One-time: a way to rebuild every `sirius_payment` payload once, so payloads staged before the fields existed pick them up. A flag on `stage.ts` (for example `--refresh-payloads sirius_payment`) is fine. Don't use `final-freeze` for this. Document the command in `RUNBOOK.md`.
+- Report counts only: `watchedFieldRefreshes` per bundle.
+
+### 2. T19 payments (`load-payments.ts`)
+
+- Read the three fields from the staged payload and write them to `ledger_payments.details`:
+  - `s1StatementMonth`: `"YYYY-MM"`, only when valid (S1's `sirius_ledger_statement_month_valid`: `^\d{4}-\d{2}$`, year 1900 to 2200, month 1 to 12). An invalid value is not written and is counted as finding `statement_month_invalid` (not a reject).
+  - `s1StatementDefer: true` when the flag is `'Yes'` and there is no valid month.
+  - `s1Category`: the machine name, when set.
+- **Account (R2).** If the payment's S1 account is the category account and it has a category, the S2 account is the target for that category (section 4), not the account `ensureLedgerAccounts` maps the S1 account to. No category: Employee Contributions, as today. The EA is `getOrCreate(payer, target account)`.
+- **Never touch the dates (R1).** `date_created`, `date_received`, `date_cleared` stay exactly as the current status rules set them. The statement month is not written to any date column.
+- Bump `LOGIC_VERSION` to 3 so every mapped payment is re-checked once.
+- Extend the verify pass to check these three `details` keys, the EA (which now includes the category account), and that the three date columns equal what the status rules give.
+- Report: payments with a month, deferred, neither; payments by category; `statement_month_invalid`; unknown category values.
+
+### 3. T18 ledger (`load-ledger.ts`)
+
+For every staged A/R row, work out two derived values.
+
+**Statement month (R1).** If the row references a `sirius_payment` node whose staged payload has a valid statement month, `statement_ymd` = that month's first day (`"2026-10-01"`). This applies to every row that references the node, of either sign: payment allocations, credits, and the positive rows of hand-entered charge records. Otherwise keep `laStatementYmd(ledger_ts)` as today. `ledger.date` always stays the S1 `ledger_ts` instant, whatever the statement month is.
+
+**Category.** Apply the S1 read rule above: `ledger_json.category`, else the referenced payment's `field_sirius_payment_category`, else none. Parse `ledger_json` defensively; a row whose JSON doesn't parse is uncategorized and counted (`ledger_json_unparsed`), never rejected.
+
+**Account (R2).** Only for rows on the S1 category account: the row goes to its category's target account (section 4); uncategorized rows go to Employee Contributions. Rows on every other S1 account are unchanged.
+
+A row that references a payment must land on the same account as that payment, or the allocation and the payment split apart. If the row's own JSON stamp gives a different category from its payment's, follow the payment's category for the account, keep the stamp in `data.s1Category`, and count finding `category_conflict` with the S1 ledger_id (no amounts).
+
+Write them as:
+
+- `statement_ymd` as above.
+- `data.s1StatementMonthSource`: `"payment"` when it came from the payment's statement month, `"ts"` otherwise.
+- `data.s1StatementDefer: true` when the referenced payment is deferred to S2.
+- `data.s1Category`: the machine name, when there is one.
+
+Change detection:
+
+- A payment's month, flag or category can change without the A/R row changing, so the row's own `content_hash` isn't enough. Make the fingerprint the row's `content_hash` plus the referenced payment's (valid month, defer flag, category). Any change re-evaluates the row.
+- Bump `LOGIC_VERSION` to 4. On the first run after the bump, compare the desired values with the existing row and **skip the write when nothing differs**, like the adopt path does. Production has about 550,000 A/R rows, and only rows whose month or account actually changes should be written.
+- Storage emits two ledger events when an update moves a row's statement month (old month and new month), and `wmb-auto-rescan` queues a rescan for each worker-owned row. That is correct, but the first run may move thousands of rows. Moving a row to another account fires the same events on both accounts, and the COBRA and DP rules will now see these rows. In `--dry-run`, report `statementMonthMoves` (rows whose `statement_ymd` would change, split by worker and employer EAs) and `categoryAccountMoves` (rows and payments that would change account, per category), so we can see the size before the first real run.
+
+Verification, added to the existing per-account count and sum check:
+
+- For every payment with a valid S1 month, every S2 `s1-import` row referencing it has that `statement_ymd`. Report mismatches as verify failures.
+- The per-account check compares each S2 account with the staged rows routed to it: for the S1 category account that is one bucket per category (uncategorized with EE Contribution). Cents-exact, aggregates only.
+- Totals are conserved: the four S2 accounts' S1-import sums together equal the S1 category account's sum. Moving `statement_ymd` changes months, not totals.
+- No row's `ledger.date`, and no payment's dates, differ from what the current loaders write.
+
+### 4. Category accounts and the existing account-change guard (R2)
+
+**Target accounts.** Add a migration setting that maps each category to an S2 account:
+
+| S1 category | S2 account |
+|---|---|
+| `cobra` | COBRA account |
+| `domestic_partnership` | DP account ("Health Fund - DP") |
+| `ee_hours_purchase` | ECHP account |
+| `ee_contribution`, uncategorized | Employee Contributions (the account the S1 category account maps to today) |
+
+- Store it by S2 account id or `sirius_id`, not by name, next to the other migration settings, and document it in `RUNBOOK.md`.
+- Preflight, before any write, in every run (dry run too): each mapped account exists, is active, and is USD. Cross-check against what S2's own code uses: `resolveCobraAccountId()` for COBRA, `resolveDpAccountId()` for DP, and the account on the enabled `sitespecific-bao-echp` config(s) for ECHP. If a mapping is missing, or disagrees with the plugin's account, or the plugin resolution is ambiguous, stop the loader with a clear error. Never guess an account and never fall back to Employee Contributions for a categorized row.
+- If an S1 category value isn't in the table, the row stays on Employee Contributions and is counted as finding `category_unknown`.
+
+**The existing guard.** T18 and T19 stop with "Historical financial identity drift" when a mapped row's account changes, unless the move is approved through `--approve-financial-links`. Keep that guard. Treat a category move as approved when all of these hold: the payer is the same entity, the S1 account is the category account, and the new S2 account is exactly the mapped target for the row's current category. Count those as `categoryAccountMoves`. Any other account change still needs the reviewed approval.
+
+This also covers later changes: when staff recategorize a payment in S1, the next daily run moves it and its rows to the new account.
+
+**Balance parity (`verify-balance-parity.ts`).** For the S1 category account, compare per category: S1 rows by category (the read rule; uncategorized with EE Contribution) against the matching S2 account. Payments the same way, by payment category. Keep the overall total check across the four accounts. Other accounts are unchanged.
+
+**EE Contributions eligibility rule.** No code change. Once the rows are split, the account holds only EE Contribution and uncategorized rows, which is what it should count (R4).
+
+### 5. Deferred payments (R3)
+
+- Until cutover, S1 wins: T18 rewrites `s1-import` rows, so S2 can't split a deferred payment yet. Load its rows in the timestamp month with `data.s1StatementDefer: true`, as above. Its account follows its category like any other payment.
+- Add a staff list "Payments deferred from S1" (ledger area, staff permission): payer, account, amount, date, link to the payment. Show "Deferred from S1: split across months after cutover" on the payment page. No split tool in this task.
+
+### 6. Show it on the payment page
+
+On the staff payment detail page, when present: "Statement month (S1)", "Category (S1)", and the deferred badge. Read-only. Use the labels above.
+
+## Tests
+
+1. Staging: a payload whose watched field changes without `changed` moving is refreshed; one with no change is skipped; a field removed in S1 is removed from the payload.
+2. Statement month parsing: `"2026-10-01 00:00:00"` gives `"2026-10"` and `statement_ymd` `2026-10-01` with no time-zone shift, including a value whose UTC instant would fall in the previous month in Los Angeles. Invalid values (`"2026-13-01"`, empty, garbage) fall back to the timestamp month and are counted.
+3. Month wins over the defer flag when both are present.
+4. Category read rule: JSON stamp wins over the payment field; payment field used when no stamp; neither gives uncategorized; unparseable JSON gives uncategorized and a count.
+5. Change detection: changing only the payment's month (or category) re-evaluates and updates its A/R rows on the next run; a second run with no change writes nothing.
+6. LOGIC_VERSION bump: rows whose values already match aren't written.
+7. Dates untouched: after a run that moves a payment's statement month, its `date_created`, `date_received`, `date_cleared` and every row's `ledger.date` are unchanged.
+8. Account routing: a COBRA payment and its allocations land on the COBRA account; a plugin charge stamped `ee_hours_purchase` lands on the ECHP account; an uncategorized row and an `ee_contribution` row land on Employee Contributions; rows on other S1 accounts don't move.
+9. Recategorizing in S1 moves the payment and all its rows to the new account on the next run, passes the guard as a category move, and keeps totals.
+10. A row whose stamp disagrees with its payment's category follows the payment's account and is counted as `category_conflict`.
+11. Preflight stops the run when a category account is unmapped, disagrees with the COBRA/DP/ECHP plugin account, or the plugin resolution is ambiguous.
+12. Balance parity per category passes on a fixture with all four categories plus uncategorized; the four-account total equals the S1 account total.
+13. EE Contributions rule: a member with two unpaid COBRA months and paid EE contributions is eligible (the COBRA rows are no longer on the account); two unpaid EE contribution or uncategorized months still blocks.
+14. A payment allocated in November with statement month October appears under "Payments applied" on the October invoice, not November.
+
+Run the T19 and T18 loaders in `--dry-run` against the staged dev data and paste the aggregate reports in the PR.
+
+## Out of scope
+
+- Attributing migrated charges to native S2 plugins (`docs/s1-migration/migrated-charge-attribution-design.md`). The category is the source discriminator that design said was missing; this task routes and records it, and attribution is decided later. S2's DP rule looks for the DP plugin's own charge for a month, so imported S1 DP charges on the DP account may not satisfy it yet. Report what the DP and COBRA rules do with imported rows in the PR; don't change those rules here.
+- A tool to split deferred payments across months.
+- Any S1 change. Don't ask Sam to bump `node.changed`; the S2 watched-field check covers it.
+- Interest and LD (separate spec).

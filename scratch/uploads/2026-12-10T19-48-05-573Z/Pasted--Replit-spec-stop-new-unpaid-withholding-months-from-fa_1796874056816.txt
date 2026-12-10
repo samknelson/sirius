@@ -1,0 +1,69 @@
+# Replit spec: stop new unpaid withholding months from failing the daily sync
+
+Branch: bao-replit-main. Files: `scripts/s1-migration/lib/withholding-allocations.ts`
+(`classifyConsumption`, `PaymentEvidence`), `server/plugins/system/oneoff/plugins/s1-migration/withholding-allocations.ts`
+(`paymentEvidence`), the withholding tests, RUNBOOK/README.
+
+## Problem
+The Dec 9 daily sync failed with `withholding-allocations: allocation_consumption_ambiguous = 1`.
+The cause is S1 parent 19124008, SANTA ANITA RACE TRACK, period 2026/11: $600 for 12 workers.
+It was created Dec 9 and hasn't been paid yet. No payment matches its roster exactly. But
+allocated payment 16906470, from an earlier month (nid range ≈ late 2025), has the same $600
+total. It counts as an unheld partial match, so the month is rejected as ambiguous.
+
+This will happen on any new Event Center month whose total equals some older
+unconsumed allocated payment from the same employer. Totals are round numbers
+($25 x workers), so collisions are common. One hand ruling per month is not acceptable
+(Mitchell, 2026-12-09).
+
+## Rule (the fix)
+**A payment dated before the first day of a month's work period cannot pay that month's
+withholding.** Withholding is collected from that month's paychecks, so the money can't
+arrive earlier.
+
+1. `paymentEvidence()`: add `paidOn` (a date, LA calendar day) to each `PaymentEvidence`:
+   `COALESCE(p.date_received, p.date_cleared, p.created_at)`, converted to an America/Los_Angeles
+   `YYYY-MM-DD`. If all three are null, `paidOn = null`.
+2. `classifyConsumption(...)`: take the month's period start (`YYYY-MM-01` from the parent
+   key / wizard year+month). Before the exact/partial checks, skip every payment with
+   `paidOn != null && paidOn < periodStart`. Skipped payments count as neither exact nor partial.
+   A payment with `paidOn = null` is NOT skipped (fail closed: no evidence, no exclusion).
+3. Explicit rulings (`kind: "payment"`) keep their current behavior: the named payment is
+   still used even if it predates the period. Log a count `rulingPaymentBeforePeriod` if
+   that happens, so we see it.
+4. Add counters to `detail.counts`: `paymentsSkippedBeforePeriod` (total skips, across months)
+   and `monthsResolvedByDateFloor` (months that would have been ambiguous without the floor
+   and are now `none` or `exact`).
+5. Bump the withholding `LOGIC_VERSION` (3 → 4) wherever the fleet preflight checks it.
+
+The unpaid month then imports as unconsumed (selectable), and when the real payment arrives
+it matches exactly on the next run. `allocation_consumption_ambiguous` stays a blocking,
+disallowed reject for real ambiguity: two or more exact matches, or a same-total payment dated
+inside or after the month.
+
+## Safety check before merge (run on a copy of prod or in dry run)
+- Run the loader with `--dry-run` against current production staging. Expected:
+  - `allocation_consumption_ambiguous` = 0 (parent 19124008 becomes unconsumed).
+  - Every month that is consumed today keeps the same `consumed_by_payment_id`
+    (`consumedKeptDiffers` = 0, `consumedInferred` unchanged or higher, never lower).
+  - All 14 explicit rulings still apply (`explicitRulingsApplied` = 14), and
+    `rulingPaymentBeforePeriod` = 0. If it isn't 0, stop and report the months; don't change the rule.
+- Report the before/after counts in the PR.
+
+## Tests
+- New month, no exact match, one same-total payment dated two months BEFORE the period:
+  `kind: "none"`, no reject.
+- Same, but the same-total payment is dated INSIDE the period month: still ambiguous (rejects).
+- Same-total payment with all dates null: still ambiguous (fail closed).
+- Exact roster match dated in the period, plus an older same-total payment: `exact`.
+- A ruled month whose named payment predates the period: ruling still wins, counter = 1.
+- Existing DreamWorks/Sony/Paramount/SoFi/Los Alamitos ruling tests still pass unchanged.
+
+## Docs
+RUNBOOK step 12b / README: "Payments dated (received, else cleared, else created; LA day)
+before the first day of the month's period are never candidates for that month. A new
+unpaid month imports as unconsumed instead of rejecting."
+
+## Acceptance
+On the next production daily run, `withholding-allocations` passes. Parent 19124008 has
+rows with `consumed_by_payment_id IS NULL`, and `paymentsSkippedBeforePeriod` > 0.

@@ -1,0 +1,1499 @@
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"harness": "verify-month-parity",
+migration
+September 14, 2026, 10:53
+"month": "2026-08",
+migration
+September 14, 2026, 10:53
+"maxDisagreementPct": 0,
+migration
+September 14, 2026, 10:53
+"openEndThrough": "2026-09",
+migration
+September 14, 2026, 10:53
+"allowedUnresolved": [
+migration
+September 14, 2026, 10:53
+"start_missing",
+migration
+September 14, 2026, 10:53
+"end_before_start",
+migration
+September 14, 2026, 10:53
+"benefit_unmapped",
+migration
+September 14, 2026, 10:53
+"benefit_ref_missing",
+migration
+September 14, 2026, 10:53
+"subscriber_worker_mismatch",
+migration
+September 14, 2026, 10:53
+"worker_unmapped",
+migration
+September 14, 2026, 10:53
+"relation_unmapped",
+migration
+September 14, 2026, 10:53
+"employer_unresolved"
+migration
+September 14, 2026, 10:53
+],
+migration
+September 14, 2026, 10:53
+"stagedSpans": 640356,
+migration
+September 14, 2026, 10:53
+"s2MonthRows": 169045,
+migration
+September 14, 2026, 10:53
+"sources": [
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"source": "staged-benefit-spans",
+migration
+September 14, 2026, 10:53
+"counters": {
+migration
+September 14, 2026, 10:53
+"stagedSpans": 640356,
+migration
+September 14, 2026, 10:53
+"spansCoveringMonth": 172453,
+migration
+September 14, 2026, 10:53
+"spansNotCoveringMonth": 464763,
+migration
+September 14, 2026, 10:53
+"openSpans": 179481,
+migration
+September 14, 2026, 10:53
+"inactiveEndDated": 0,
+migration
+September 14, 2026, 10:53
+"dependentSpans": 74074,
+migration
+September 14, 2026, 10:53
+"employerFromElection": 0,
+migration
+September 14, 2026, 10:53
+"overlappingSpanTuples": 3297,
+migration
+September 14, 2026, 10:53
+"benefitResolution": {
+migration
+September 14, 2026, 10:53
+"stagedBenefits": 20,
+migration
+September 14, 2026, 10:53
+"viaIdMap": 20,
+migration
+September 14, 2026, 10:53
+"viaSiriusId": 0,
+migration
+September 14, 2026, 10:53
+"viaName": 0,
+migration
+September 14, 2026, 10:53
+"ambiguousNames": 0,
+migration
+September 14, 2026, 10:53
+"unresolved": 0
+migration
+September 14, 2026, 10:53
+}
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+"unresolved": {
+migration
+September 14, 2026, 10:53
+"worker_unmapped": 52,
+migration
+September 14, 2026, 10:53
+"end_before_start": 3125,
+migration
+September 14, 2026, 10:53
+"relation_unmapped": 59,
+migration
+September 14, 2026, 10:53
+"start_missing": 15
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+"unresolvedSamples": {
+migration
+September 14, 2026, 10:53
+"worker_unmapped": [
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 2986169,
+migration
+September 14, 2026, 10:53
+"workerNid": 14808477
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3431059,
+migration
+September 14, 2026, 10:53
+"workerNid": 14808477
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 7025336,
+migration
+September 14, 2026, 10:53
+"workerNid": 3033747
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 8874238,
+migration
+September 14, 2026, 10:53
+"workerNid": 6282108
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 14945637,
+migration
+September 14, 2026, 10:53
+"workerNid": 14808477
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 14945638,
+migration
+September 14, 2026, 10:53
+"workerNid": 14808477
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 14945641,
+migration
+September 14, 2026, 10:53
+"workerNid": 14808477
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 15016554,
+migration
+September 14, 2026, 10:53
+"workerNid": 3033747
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 15016555,
+migration
+September 14, 2026, 10:53
+"workerNid": 3033747
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 15016557,
+migration
+September 14, 2026, 10:53
+"workerNid": 3033747
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 15016558,
+migration
+September 14, 2026, 10:53
+"workerNid": 3033747
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 15016560,
+migration
+September 14, 2026, 10:53
+"workerNid": 3033747
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 15915450,
+migration
+September 14, 2026, 10:53
+"workerNid": 3033747
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16300758,
+migration
+September 14, 2026, 10:53
+"workerNid": 14808477
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16300759,
+migration
+September 14, 2026, 10:53
+"workerNid": 14808477
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16492719,
+migration
+September 14, 2026, 10:53
+"workerNid": 15576947
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16492720,
+migration
+September 14, 2026, 10:53
+"workerNid": 15576947
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16492721,
+migration
+September 14, 2026, 10:53
+"workerNid": 15576947
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16492722,
+migration
+September 14, 2026, 10:53
+"workerNid": 15576947
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16492723,
+migration
+September 14, 2026, 10:53
+"workerNid": 15576947
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16492724,
+migration
+September 14, 2026, 10:53
+"workerNid": 15576947
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16492725,
+migration
+September 14, 2026, 10:53
+"workerNid": 15576947
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16495462,
+migration
+September 14, 2026, 10:53
+"workerNid": 15024892
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16495465,
+migration
+September 14, 2026, 10:53
+"workerNid": 15024892
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16495467,
+migration
+September 14, 2026, 10:53
+"workerNid": 15024892
+migration
+September 14, 2026, 10:53
+}
+migration
+September 14, 2026, 10:53
+],
+migration
+September 14, 2026, 10:53
+"end_before_start": [
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3039589
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3039599
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3043819
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3043820
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3044430
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3044432
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3044545
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3045031
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3045033
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3045170
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3046737
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3053469
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3053966
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3053968
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3054107
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3056065
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3057828
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3057830
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3061618
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3061621
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3063428
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3063429
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3066739
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3066741
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3067841
+migration
+September 14, 2026, 10:53
+}
+migration
+September 14, 2026, 10:53
+],
+migration
+September 14, 2026, 10:53
+"relation_unmapped": [
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3702599,
+migration
+September 14, 2026, 10:53
+"relationNid": 3217509
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3704609,
+migration
+September 14, 2026, 10:53
+"relationNid": 3218312
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3705342,
+migration
+September 14, 2026, 10:53
+"relationNid": 3218690
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3707881,
+migration
+September 14, 2026, 10:53
+"relationNid": 3220002
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3709826,
+migration
+September 14, 2026, 10:53
+"relationNid": 3221089
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3710157,
+migration
+September 14, 2026, 10:53
+"relationNid": 3221297
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3711293,
+migration
+September 14, 2026, 10:53
+"relationNid": 3221903
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3713029,
+migration
+September 14, 2026, 10:53
+"relationNid": 3222740
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3718784,
+migration
+September 14, 2026, 10:53
+"relationNid": 3225606
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3718947,
+migration
+September 14, 2026, 10:53
+"relationNid": 3225686
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3722866,
+migration
+September 14, 2026, 10:53
+"relationNid": 3227062
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3726134,
+migration
+September 14, 2026, 10:53
+"relationNid": 3228045
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3727348,
+migration
+September 14, 2026, 10:53
+"relationNid": 3228399
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3730542,
+migration
+September 14, 2026, 10:53
+"relationNid": 3229488
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3732796,
+migration
+September 14, 2026, 10:53
+"relationNid": 3230228
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3732798,
+migration
+September 14, 2026, 10:53
+"relationNid": 3230228
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3733047,
+migration
+September 14, 2026, 10:53
+"relationNid": 3230329
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3734320,
+migration
+September 14, 2026, 10:53
+"relationNid": 3230915
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3737841,
+migration
+September 14, 2026, 10:53
+"relationNid": 3232033
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3741781,
+migration
+September 14, 2026, 10:53
+"relationNid": 3233343
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3747296,
+migration
+September 14, 2026, 10:53
+"relationNid": 3235157
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3752408,
+migration
+September 14, 2026, 10:53
+"relationNid": 3236843
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3754379,
+migration
+September 14, 2026, 10:53
+"relationNid": 3237498
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3754509,
+migration
+September 14, 2026, 10:53
+"relationNid": 3237533
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 3754794,
+migration
+September 14, 2026, 10:53
+"relationNid": 3237651
+migration
+September 14, 2026, 10:53
+}
+migration
+September 14, 2026, 10:53
+],
+migration
+September 14, 2026, 10:53
+"start_missing": [
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16403125
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16403126
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16403127
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16403128
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16403129
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16403130
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16403131
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16495175
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 16909540
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 17148350
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 17148368
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 17148392
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 17148410
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 17148447
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"nid": 17153172
+migration
+September 14, 2026, 10:53
+}
+migration
+September 14, 2026, 10:53
+]
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+"overall": {
+migration
+September 14, 2026, 10:53
+"expectedTuples": 169045,
+migration
+September 14, 2026, 10:53
+"actualRows": 169045,
+migration
+September 14, 2026, 10:53
+"duplicateActual": 0,
+migration
+September 14, 2026, 10:53
+"matched": 169045,
+migration
+September 14, 2026, 10:53
+"missingInS2": 0,
+migration
+September 14, 2026, 10:53
+"extraInS2": 0,
+migration
+September 14, 2026, 10:53
+"wrongBenefitPairs": 0,
+migration
+September 14, 2026, 10:53
+"employerMismatchPairs": 0,
+migration
+September 14, 2026, 10:53
+"workersOnlyInS1": 0,
+migration
+September 14, 2026, 10:53
+"workersOnlyInS2": 0,
+migration
+September 14, 2026, 10:53
+"disagreeing": 0,
+migration
+September 14, 2026, 10:53
+"comparedTupleSides": 169045,
+migration
+September 14, 2026, 10:53
+"disagreementPct": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+"perBenefit": [
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "083c6985-6282-4034-826a-f710d1d9c30a",
+migration
+September 14, 2026, 10:53
+"siriusId": "13226808",
+migration
+September 14, 2026, 10:53
+"name": "VSP MLK",
+migration
+September 14, 2026, 10:53
+"expected": 3998,
+migration
+September 14, 2026, 10:53
+"actual": 3998,
+migration
+September 14, 2026, 10:53
+"matched": 3998,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "24485389-4863-460d-809c-63d99f78b958",
+migration
+September 14, 2026, 10:53
+"siriusId": "2457502",
+migration
+September 14, 2026, 10:53
+"name": "Kaiser",
+migration
+September 14, 2026, 10:53
+"expected": 16529,
+migration
+September 14, 2026, 10:53
+"actual": 16529,
+migration
+September 14, 2026, 10:53
+"matched": 16529,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "30f799a8-af89-489a-bf6c-c54a697e78d9",
+migration
+September 14, 2026, 10:53
+"siriusId": "16632966",
+migration
+September 14, 2026, 10:53
+"name": "Express Scripts",
+migration
+September 14, 2026, 10:53
+"expected": 23176,
+migration
+September 14, 2026, 10:53
+"actual": 23176,
+migration
+September 14, 2026, 10:53
+"matched": 23176,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "3396e51c-b83a-42e3-a7c9-b179d70a70c7",
+migration
+September 14, 2026, 10:53
+"siriusId": "2457515",
+migration
+September 14, 2026, 10:53
+"name": "Delta",
+migration
+September 14, 2026, 10:53
+"expected": 6489,
+migration
+September 14, 2026, 10:53
+"actual": 6489,
+migration
+September 14, 2026, 10:53
+"matched": 6489,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "344de0b8-8e7a-416f-b76a-7341c6e0a1fd",
+migration
+September 14, 2026, 10:53
+"siriusId": "2457510",
+migration
+September 14, 2026, 10:53
+"name": "Health Net",
+migration
+September 14, 2026, 10:53
+"expected": 2642,
+migration
+September 14, 2026, 10:53
+"actual": 2642,
+migration
+September 14, 2026, 10:53
+"matched": 2642,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "3e2e7516-ba15-42a3-9fa5-88a01fa6b427",
+migration
+September 14, 2026, 10:53
+"siriusId": "18250093",
+migration
+September 14, 2026, 10:53
+"name": "Omada",
+migration
+September 14, 2026, 10:53
+"expected": 29,
+migration
+September 14, 2026, 10:53
+"actual": 29,
+migration
+September 14, 2026, 10:53
+"matched": 29,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "501cbf2e-50d2-4f62-ae43-a95d9767566c",
+migration
+September 14, 2026, 10:53
+"siriusId": "2457519",
+migration
+September 14, 2026, 10:53
+"name": "VSP",
+migration
+September 14, 2026, 10:53
+"expected": 19198,
+migration
+September 14, 2026, 10:53
+"actual": 19198,
+migration
+September 14, 2026, 10:53
+"matched": 19198,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "642f284f-45f6-4eb4-8cdf-6539559e8ed8",
+migration
+September 14, 2026, 10:53
+"siriusId": "13226275",
+migration
+September 14, 2026, 10:53
+"name": "Unite Here Dental Office",
+migration
+September 14, 2026, 10:53
+"expected": 11503,
+migration
+September 14, 2026, 10:53
+"actual": 11503,
+migration
+September 14, 2026, 10:53
+"matched": 11503,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "8ce34542-c75f-499d-b9db-f22fe2fafcbd",
+migration
+September 14, 2026, 10:53
+"siriusId": "3113314",
+migration
+September 14, 2026, 10:53
+"name": "Liberty",
+migration
+September 14, 2026, 10:53
+"expected": 5204,
+migration
+September 14, 2026, 10:53
+"actual": 5204,
+migration
+September 14, 2026, 10:53
+"matched": 5204,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "90e3cd22-b5e2-422d-a9e3-876a362f38b3",
+migration
+September 14, 2026, 10:53
+"siriusId": "13226276",
+migration
+September 14, 2026, 10:53
+"name": "AD&D",
+migration
+September 14, 2026, 10:53
+"expected": 15428,
+migration
+September 14, 2026, 10:53
+"actual": 15428,
+migration
+September 14, 2026, 10:53
+"matched": 15428,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},
+migration
+September 14, 2026, 10:53
+{
+migration
+September 14, 2026, 10:53
+"benefitId": "a31d111c-39d3-44f3-8fee-7aedc61ad53d",
+migration
+September 14, 2026, 10:53
+"siriusId": "17663348",
+migration
+September 14, 2026, 10:53
+"name": "Progyny",
+migration
+September 14, 2026, 10:53
+"expected": 2998,
+migration
+September 14, 2026, 10:53
+"actual": 2998,
+migration
+September 14, 2026, 10:53
+"matched": 2998,
+migration
+September 14, 2026, 10:53
+"expectedUnmatched": 0,
+migration
+September 14, 2026, 10:53
+"actualUnmatched": 0
+migration
+September 14, 2026, 10:53
+},

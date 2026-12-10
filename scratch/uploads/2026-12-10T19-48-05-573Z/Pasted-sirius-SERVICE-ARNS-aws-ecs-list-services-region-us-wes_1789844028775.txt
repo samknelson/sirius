@@ -1,0 +1,163 @@
+sirius $ SERVICE_ARNS="$(
+>   aws ecs list-services \
+>     --region us-west-2 \
+>     --cluster arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww \
+>     --query 'serviceArns' \
+>     --output text
+> )"
+
+sirius $ 
+sirius $ aws ecs describe-services \
+>   --region us-west-2 \
+>   --cluster arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww \
+>   --services $SERVICE_ARNS \
+>   --query 'services[].{
+>     Service:serviceName,
+>     Status:status,
+>     DesiredCount:desiredCount,
+>     RunningCount:runningCount,
+>     TaskDefinition:taskDefinition,
+>     Subnets:networkConfiguration.awsvpcConfiguration.subnets,
+>     SecurityGroups:networkConfiguration.awsvpcConfiguration.securityGroups,
+>     PublicIP:networkConfiguration.awsvpcConfiguration.assignPublicIp
+>   }' \
+>   --output json
+[
+    {
+        "Service": "fc-web-server-4bcead-s7vk0xww",
+        "Status": "ACTIVE",
+        "DesiredCount": 1,
+        "RunningCount": 1,
+        "TaskDefinition": "arn:aws:ecs:us-west-2:142403088251:task-definition/fc-web-server-4bcead-s7vk0xww:38",
+        "Subnets": [
+            "subnet-03699c6ad5e18300d",
+            "subnet-0e7af2a6b4647bd81"
+        ],
+        "SecurityGroups": [
+            "sg-0aa8759d6b2eea4bb",
+            "sg-04d70dd94d8ee8634"
+        ],
+        "PublicIP": "ENABLED"
+    }
+]
+sirius $ aws ec2 describe-route-tables \
+>   --region us-west-2 \
+>   --filters "Name=association.subnet-id,Values=subnet-03699c6ad5e18300d" \
+>   --query 'RouteTables[].{
+>     RouteTableId:RouteTableId,
+>     VpcId:VpcId,
+>     Routes:Routes[].{
+>       Destination:DestinationCidrBlock,
+>       GatewayId:GatewayId,
+>       NatGatewayId:NatGatewayId,
+>       State:State
+>     }
+>   }' \
+>   --output json
+[
+    {
+        "RouteTableId": "rtb-0d6831050248d2390",
+        "VpcId": "vpc-08bed2ce763bc0b15",
+        "Routes": [
+            {
+                "Destination": "172.31.0.0/16",
+                "GatewayId": null,
+                "NatGatewayId": null,
+                "State": "active"
+            },
+            {
+                "Destination": "10.192.0.0/16",
+                "GatewayId": "local",
+                "NatGatewayId": null,
+                "State": "active"
+            },
+            {
+                "Destination": "0.0.0.0/0",
+                "GatewayId": "igw-0571fda9a14706bc1",
+                "NatGatewayId": null,
+                "State": "active"
+            }
+        ]
+    }
+]
+sirius $ export VPC_ID="$(
+>   aws ec2 describe-subnets \
+>     --region us-west-2 \
+>     --subnet-ids subnet-03699c6ad5e18300d \
+>     --query 'Subnets[0].VpcId' \
+>     --output text
+> )"
+
+sirius $ 
+sirius $ echo "$VPC_ID"
+vpc-08bed2ce763bc0b15
+sirius $ aws ec2 describe-vpc-endpoints \
+>   --region us-west-2 \
+>   --filters "Name=vpc-id,Values=$VPC_ID" \
+>   --query 'VpcEndpoints[].{
+>     Service:ServiceName,
+>     State:State,
+>     Type:VpcEndpointType,
+>     Subnets:SubnetIds,
+>     SecurityGroups:Groups[].GroupId,
+>     PrivateDns:PrivateDnsEnabled
+>   }' \
+>   --output json
+[
+    {
+        "Service": "com.amazonaws.vpce.us-west-2.vpce-svc-045eebdf710e1066d",
+        "State": "available",
+        "Type": "Interface",
+        "Subnets": [
+            "subnet-0928e47b03d13f243",
+            "subnet-0401eb4841309dc8c"
+        ],
+        "SecurityGroups": [
+            "sg-0a9af56e368f4def9"
+        ],
+        "PrivateDns": true
+    },
+    {
+        "Service": "com.amazonaws.vpce.us-west-2.vpce-svc-060e0d5f582365b8e",
+        "State": "available",
+        "Type": "Interface",
+        "Subnets": [
+            "subnet-0928e47b03d13f243",
+            "subnet-0401eb4841309dc8c"
+        ],
+        "SecurityGroups": [
+            "sg-0a9af56e368f4def9"
+        ],
+        "PrivateDns": true
+    },
+
+sirius $ aws ec2 describe-security-groups \
+>   --region us-west-2 \
+>   --group-ids sg-0efb70f1b05b295b4 \
+>   --query 'SecurityGroups[].{
+>     GroupId:GroupId,
+>     GroupName:GroupName,
+>     VpcId:VpcId,
+>     Egress:IpPermissionsEgress
+>   }' \
+>   --output json
+[
+    {
+        "GroupId": "sg-0efb70f1b05b295b4",
+        "GroupName": "bao-prod-migration-tasks-sg",
+        "VpcId": "vpc-08bed2ce763bc0b15",
+        "Egress": [
+            {
+                "IpProtocol": "-1",
+                "UserIdGroupPairs": [],
+                "IpRanges": [
+                    {
+                        "CidrIp": "0.0.0.0/0"
+                    }
+                ],
+                "Ipv6Ranges": [],
+                "PrefixListIds": []
+            }
+        ]
+    }
+]

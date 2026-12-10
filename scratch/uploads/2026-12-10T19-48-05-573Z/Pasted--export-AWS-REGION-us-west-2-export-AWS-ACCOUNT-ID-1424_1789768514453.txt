@@ -1,0 +1,68 @@
+~ $ 
+~ $ export AWS_REGION='us-west-2'
+~ $ export AWS_ACCOUNT_ID='142403088251'
+~ $ export ECS_CLUSTER_ARN='arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww'
+~ $ export MIGRATION_TASK_DEFINITION='arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:30'
+~ $ export MIGRATION_CONTAINER_NAME='migration'
+~ $ export PRIVATE_SUBNET_IDS='subnet-03699c6ad5e18300d'
+~ $ export SECURITY_GROUP_IDS='sg-0efb70f1b05b295b4'
+~ $ 
+~ $ 
+~ $ test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+~ $ 
+~ $ TASK_DEFINITION_JSON="$(
+>   aws ecs describe-task-definition \
+>     --region "$AWS_REGION" \
+>     --task-definition "$MIGRATION_TASK_DEFINITION" \
+>     --query taskDefinition \
+>     --output json
+> )"
+
+~ $ 
+~ $ export TASK_ROLE_ARN="$(jq -r '.taskRoleArn' <<<"$TASK_DEFINITION_JSON")"
+~ $ export EXECUTION_ROLE_ARN="$(jq -r '.executionRoleArn' <<<"$TASK_DEFINITION_JSON")"
+~ $ test "$TASK_ROLE_ARN" != "null"
+~ $ test "$EXECUTION_ROLE_ARN" != "null"
+~ $ 
+~ $ TASK_ROLE_NAME="${TASK_ROLE_ARN##*/}"
+~ $ printf 'Task role: %s\nExecution role: %s\n' \
+>   "$TASK_ROLE_ARN" "$EXECUTION_ROLE_ARN"
+Task role: null
+Execution role: arn:aws:iam::142403088251:role/fc-ue2ts0zjx-baos2-migrationstage--EcsExecutionRole-NaLRsC8yTnfH
+~ $ 
+~ $ 
+~ $ jq -r \
+>   --arg container "$MIGRATION_CONTAINER_NAME" \
+>   '.containerDefinitions[] | select(.name == $container) | .image' \
+>   <<<"$TASK_DEFINITION_JSON"
+142403088251.dkr.ecr.us-west-2.amazonaws.com/sirius-migration:latest
+~ $ export S1_SYNC_ALERT_TOPIC_ARN="$(
+>   aws sns create-topic \
+>     --region "$AWS_REGION" \
+>     --name sirius-s1-daily-alerts \
+>     --query TopicArn \
+>     --output text
+> )"
+
+~ $ 
+~ $ printf 'S1_SYNC_ALERT_TOPIC_ARN=%s\n' "$S1_SYNC_ALERT_TOPIC_ARN"
+S1_SYNC_ALERT_TOPIC_ARN=arn:aws:sns:us-west-2:142403088251:sirius-s1-daily-alerts
+~ $ jq -n \
+>   --arg topic "$S1_SYNC_ALERT_TOPIC_ARN" \
+>   '{
+>     Version: "2012-10-17",
+>     Statement: [{
+>       Sid: "PublishS1DailySyncAlerts",
+>       Effect: "Allow",
+>       Action: "sns:Publish",
+>       Resource: $topic
+>     }]
+>   }' >/tmp/sirius-migration-sns-policy.json
+~ $ 
+~ $ aws iam put-role-policy \
+>   --role-name "$TASK_ROLE_NAME" \
+>   --policy-name SiriusS1DailySyncAlerts \
+>   --policy-document file:///tmp/sirius-migration-sns-policy.json
+
+aws: [ERROR]: An error occurred (NoSuchEntity) when calling the PutRolePolicy operation: The role with name null cannot be found.
+~ $ 

@@ -1,0 +1,30 @@
+# Replit task: file loader's lock connection is killed after about 11 minutes (blocks the rehearsal)
+
+Base: `bao-replit-main` at `9dc977ca`. This is a small change. Keep everything else as is.
+
+## What happened
+
+The first production dry run (2026-11-22 18:28 UTC) crashed at 63% with an unhandled Postgres error: `57P01 terminating connection due to administrator command`, raised from `@neondatabase/serverless`. Node printed a raw stack trace and the error object, then exited. That is most likely Neon restarting or terminating the S2 connection. The likely crash point is the advisory-lock client in `load-files.ts`: it is checked out with `pool.connect()` and held idle for the whole run with no `'error'` listener, so a server-side termination becomes an unhandled `'error'` event.
+
+## Second occurrence: this is deterministic
+
+The rerun (task `8c5552c6`, 19:01:52 to 19:12:46 UTC) failed the same way, about 10 minutes 50 seconds after connecting. The first run had the same timing. In both runs the loop was still working, with other queries succeeding, when the error hit. So this is not a random Neon restart. Something on the Neon side ends a connection that has sat **idle** for about 10 minutes. The advisory-lock client is the only connection the loader checks out and then leaves idle. A real run takes longer than that: about 5.5 minutes of setup (source load plus one `entityExists` per candidate) and then the main loop. So the loader currently can't finish in production.
+
+## Change
+
+0. **Keep the lock connection alive.** While the loader runs, send `SELECT 1` on the advisory-lock client every 60 seconds (one `setInterval`, cleared in `finally`). If a heartbeat fails, treat it as a lost lock connection (item 1). Equivalent designs are fine, for example taking the lock on a connection that stays in use. Don't drop the advisory lock altogether.
+
+1. Attach an `'error'` listener to the advisory-lock client as soon as it is checked out. Also attach one to the pool, if the shared pool doesn't already have one for script use. On error, record that the lock connection was lost, and let the main loop stop at the next candidate boundary with a sanitized failure `s1-files failed: database_connection_lost`. Release the client with `release(true)` so it is destroyed, not reused. Never print the raw error or a stack trace.
+2. Make sure the top-level failure path still drains storage side effects and ends the pool without throwing a second unhandled error if the pool is already broken.
+3. Interrupted writes must stay safe, which the existing design should already cover:
+   - An in-flight transaction rolls back.
+   - An object uploaded without a committed row is removed when possible, and otherwise left for the destination consistency sweep.
+   - A committed row without a mapping is adopted on the next run through provenance repair.
+
+## Accept when
+
+- A run whose lock connection stays idle (apart from heartbeats) for more than 15 minutes completes. In the isolated rehearsal, set the server's `idle_session_timeout` to 2 minutes, or kill idle backends, to show the heartbeat keeps the lock connection alive.
+
+- A test (or the isolated rehearsal) that terminates the loader's backend connections mid-run with `pg_terminate_backend` makes the loader exit nonzero with only the sanitized message. There's no stack trace and no unhandled-error crash.
+- An immediate rerun completes normally, with `mapping_repaired` for any interrupted create and no duplicate attachments.
+- The scripts type check, the file tests and `rehearse-files.mjs` pass. Push to `bao-replit-main` and report the SHA. Don't build or publish an image.

@@ -1,0 +1,58 @@
+[ELIGIBILITY TEST 2026] Worker 50
+Sirius ID: No Sirius ID | Policy: Unite Here Plan
+
+Benefits Started (9)
+MLK · Subscriber
+election
+- Active election covers this benefit for the subscriber
+sitespecific-bao-buildup
+- Buildup complete (threshold 60): 3 consecutive months at or above threshold, most recently starting June 2026. There are no subsequent low-hours months.
+ageout
+- Ageout does not apply to the subscriber (rule is limited to specific relationship types)
+sitespecific-bao-dp
+- DP payment gate applies only to domestic-partner dependents; subscriber coverage is not payment-gated
+sitespecific-bao-threshold
+- Eligible: 188 hours in August 2026 meet the threshold of 60.
+Carelon EAP · Subscriber
+linked
+- Worker has linked benefit "MLK" in November 2026
+Hinge PT · Subscriber
+linked
+- Worker has linked benefit "MLK" in November 2026
+Carelon MLK · Subscriber
+linked
+- Worker has linked benefit "MLK" in November 2026
+VSP · Subscriber
+linked
+- Worker has linked benefit "MLK" in November 2026
+VSP MLK · Subscriber
+linked
+- Worker has linked benefit "MLK" in November 2026
+Express Scripts · Subscriber
+linked
+- Worker has linked benefit "MLK" in November 2026
+Progyny · Subscriber
+linked
+- Worker has linked benefit "MLK" in November 2026
+Unite Here Dental Center · Subscriber
+sitespecific-bao-buildup
+- Buildup complete (threshold 60): 3 consecutive months at or above threshold, most recently starting June 2026. There are no subsequent low-hours months.
+election
+- Active election covers this benefit for the subscriber
+sitespecific-bao-dp
+- DP payment gate applies only to domestic-partner dependents; subscriber coverage is not payment-gated
+ageout
+- Ageout does not apply to the subscriber (rule is limited to specific relationship types)
+sitespecific-bao-threshold
+- Eligible: 188 hours in August 2026 meet the threshold of 60.
+Benefits Continued (2)
+AD&D · Subscriber
+sitespecific-bao-threshold
+- Eligible: 188 hours in August 2026 meet the threshold of 60.
+relationship-type
+- Subscriber is the dependent and self is allowed
+Life Insurance · Subscriber
+sitespecific-bao-threshold
+- Eligible: 188 hours in August 2026 meet the threshold of 60.
+ageout
+- Ageout does not apply to the subscriber (rule is limited to specific relationship types)

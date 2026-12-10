@@ -1,0 +1,1441 @@
+timestamp,message
+1789158604432,[bootstrap-target] target: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158611008,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158611019,[db] driver=neon (serverless/WebSocket)
+1789158611019,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+1789158611703,"[bootstrap-target] time zone: America/Los_Angeles (source=environment, session=America/Los_Angeles)"
+1789158612137,populated probe: 8 non-empty data table(s)
+1789158612160,migrations: ran=0 skipped=132
+1789158612166,"wiping target (preserving admin(s) mmcdermott@cgtconsultinginc.com, john.young@activistcentral.net) ..."
+1789158612671,"truncated 104 table(s); kept: variables, roles, role_permissions; restored admin(s) (users=1 auth_identities=1 user_roles=1); dropped s1_staging (re-run stage.ts)"
+1789158612699,"admin role: 11 permission(s) registered, 2 newly granted"
+1789158612710,admin present: mmcdermott@cgtconsultinginc.com
+1789158612729,"01:30:12 PM [storage] INFO: Storage operation: users.assignPermissionToRole {""service"":""sirius"",""module"":""users"",""operation"":""assignPermissionToRole"",""entity_id"":""c5353496-59a4-4c34-bbdc-84b289c0e4d9"",""description"":""Assigned permission \""metadata.view\"" to role \""admin\"""",""meta"":{""args"":[{""roleId"":""c5353496-59a4-4c34-bbdc-84b289c0e4d9"",""permissionKey"":""metadata.view""}],""after"":{""roleId"":""c5353496-59a4-4c34-bbdc-84b289c0e4d9"",""permissionKey"":""metadata.view"",""assignedAt"":""2026-09-11T13:30:12.687Z""}}}"
+1789158612736,"01:30:12 PM [storage] INFO: Storage operation: users.assignPermissionToRole {""service"":""sirius"",""module"":""users"",""operation"":""assignPermissionToRole"",""entity_id"":""c5353496-59a4-4c34-bbdc-84b289c0e4d9"",""description"":""Assigned permission \""workers.ssn\"" to role \""admin\"""",""meta"":{""args"":[{""roleId"":""c5353496-59a4-4c34-bbdc-84b289c0e4d9"",""permissionKey"":""workers.ssn""}],""after"":{""roleId"":""c5353496-59a4-4c34-bbdc-84b289c0e4d9"",""permissionKey"":""workers.ssn"",""assignedAt"":""2026-09-11T13:30:12.696Z""}}}"
+1789158612747,"01:30:12 PM [storage] INFO: Storage operation: contacts.createContact {""service"":""sirius"",""module"":""contacts"",""operation"":""createContact"",""entity_id"":""09dd3f76-775d-4330-a534-021b0fad951e"",""host_entity_id"":""09dd3f76-775d-4330-a534-021b0fad951e"",""description"":""Created contact: Unnamed Contact"",""meta"":{""args"":[{""displayName"":""Unnamed Contact"",""email"":""john.young@activistcentral.net"",""given"":null,""family"":null}],""after"":{""id"":""09dd3f76-775d-4330-a534-021b0fad951e"",""title"":null,""given"":null,""middle"":null,""family"":null,""generational"":null,""credentials"":null,""displayName"":""Unnamed Contact"",""email"":""john.young@activistcentral.net"",""birthDate"":null,""gender"":null,""genderNota"":null,""genderCalc"":null}}}"
+1789158612749,"01:30:12 PM [storage] INFO: Storage operation: users.createUser {""service"":""sirius"",""module"":""users"",""operation"":""createUser"",""entity_id"":""john.young@activistcentral.net"",""host_entity_id"":""ce9c8221-cf5f-4879-966a-d0eb48462f50"",""description"":""Created user \""john.young@activistcentral.net\"""",""meta"":{""args"":[{""email"":""john.young@activistcentral.net"",""firstName"":null,""lastName"":null,""accountStatus"":""active"",""isActive"":true}],""after"":{""id"":""ce9c8221-cf5f-4879-966a-d0eb48462f50"",""email"":""john.young@activistcentral.net"",""firstName"":null,""lastName"":null,""profileImageUrl"":null,""accountStatus"":""active"",""isActive"":true,""lastLogin"":null,""timezone"":null,""data"":null}}}"
+1789158612759,created admin user john.young@activistcentral.net
+1789158612759,'"=== production components: npx tsx /app/scripts/s1-migration/enable-production-components.ts ==="
+1789158616810,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158616821,[db] driver=neon (serverless/WebSocket)
+1789158616821,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+1789158617397,"01:30:17 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""components"",""description"":""Created variable \""components\"""",""meta"":{""args"":[{""name"":""components"",""value"":{""ledger"":true,""ledger.stripe"":false,""ledger.dummy_gateway"":false,""ledger.payment.batch"":true,""cardcheck"":true,""grievance"":false,""grievance.settlement"":false,""grievance.contract"":false,""contract"":false,""sitespecific.gbhet"":false,""sitespecific.gbhet.legal"":false,""sitespecific.gbhet.pension"":false,""sitespecific.btu"":false,""sitespecific.btu.political"":false,""sitespecific.hta"":false,""employer.login"":false,""employer.company"":true,""worker.login"":false,""worker.steward"":false,""worker.skills"":false,""worker.certifications"":false,""worker.ratings"":false,""worker.tos"":false,""worker.aat"":false,""worker.relations"":true,""trust.providers.login"":false,""trust.providers"":true,""trust.providers.edi"":true,""trust.benefits"":true,""trust.benefits.scan"":true,""trust.benefits.eligibility.exemptions"":false,""trust.elections"":true,""event"":false,""bargainingunits"":false,""dispatch"":false,""dispatch.fore"":false,""dispatch.facility"":false,""dispatch.department"":false,""dispatch.bullpen"":false,""dispatch.dnc"":false,""dispatch.asi"":false,""dispatch.hfe"":false,""dispatch.ban"":false,""dispatch.eba"":false,""dispatch.singleshift"":false,""dispatch.job_group"":false,""facility"":false,""debug"":false,""edls"":false,""sitespecific.freeman"":false,""sitespecific.freeman.edls_migrate"":false,""sitespecific.t631.client"":false,""sitespecific.t631.interviews"":false,""sitespecific.bao"":true,""sitespecific.bao.s1migration"":false,""bulk"":true,""internationalization"":false,""internationalization.weglot"":false,""system.sftp.client"":true}}],""after"":{""id"":""50feeb95-baba-4f3b-9afd-485ee486c4b0"",""name"":""components"",""value"":{""bulk"":true,""edls"":false,""debug"":false,""event"":false,""ledger"":true,""contract"":false,""dispatch"":false,""facility"":false,""cardcheck"":true,""grievance"":false,""worker.aat"":false,""worker.tos"":false,""dispatch.asi"":false,""dispatch.ban"":false,""dispatch.dnc"":false,""dispatch.eba"":false,""dispatch.hfe"":false,""worker.login"":false,""dispatch.fore"":false,""ledger.stripe"":false,""worker.skills"":false,""employer.login"":false,""trust.benefits"":true,""worker.ratings"":false,""worker.steward"":false,""bargainingunits"":false,""trust.elections"":true,""trust.providers"":true,""dispatch.bullpen"":false,""employer.company"":true,""sitespecific.bao"":true,""sitespecific.btu"":false,""sitespecific.hta"":false,""worker.relations"":true,""dispatch.facility"":false,""dispatch.job_group"":false,""grievance.contract"":false,""sitespecific.gbhet"":false,""system.sftp.client"":true,""dispatch.department"":false,""trust.benefits.scan"":true,""trust.providers.edi"":true,""dispatch.singleshift"":false,""grievance.settlement"":false,""internationalization"":false,""ledger.dummy_gateway"":false,""ledger.payment.batch"":true,""sitespecific.freeman"":false,""trust.providers.login"":false,""worker.certifications"":false,""sitespecific.gbhet.legal"":false,""sitespecific.t631.client"":false,""sitespecific.btu.political"":false,""sitespecific.gbhet.pension"":false,""internationalization.weglot"":false,""sitespecific.bao.s1migration"":false,""sitespecific.t631.interviews"":false,""sitespecific.freeman.edls_migrate"":false,""trust.benefits.eligibility.exemptions"":false}}}}"
+1789158617404,"components variable set: 13 enabled, 46 disabled"
+1789158617437,[component-schema-push] create_table for ledger_payment_batches
+1789158617447,"01:30:17 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""components"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158617451,Table ledger_payment_batches created successfully.
+1789158617455,[component-schema-push] create_table for ledger_payment_batch_assignments
+1789158617468,Table ledger_payment_batch_assignments created successfully.
+1789158617497,"01:30:17 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_ledger.payment.batch"",""description"":""Created variable \""component_schema_state_ledger.payment.batch\"""",""meta"":{""args"":[{""name"":""component_schema_state_ledger.payment.batch"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:17.404Z"",""tables"":[{""tableName"":""ledger_payment_batches"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.404Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""ledger_payment_batch_assignments"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.404Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""384fdb74-0412-469e-a45d-03768bee4ab6"",""name"":""component_schema_state_ledger.payment.batch"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.404Z"",""droppedAt"":null,""tableName"":""ledger_payment_batches""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.404Z"",""droppedAt"":null,""tableName"":""ledger_payment_batch_assignments""}],""lastSyncedAt"":""2026-09-11T20:30:17.404Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158617499,"01:30:17 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_ledger.payment.batch"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158617501,provisioned: ledger.payment.batch
+1789158617509,[component-schema-push] create_table for cardcheck_definitions
+1789158617520,Table cardcheck_definitions created successfully.
+1789158617525,[component-schema-push] create_type for cardchecks
+1789158617532,[component-schema-push] create_table for cardchecks
+1789158617543,Table cardchecks created successfully.
+1789158617573,"01:30:17 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_cardcheck"",""description"":""Created variable \""component_schema_state_cardcheck\"""",""meta"":{""args"":[{""name"":""component_schema_state_cardcheck"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:17.501Z"",""tables"":[{""tableName"":""cardcheck_definitions"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.501Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""cardchecks"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.501Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""0c066a74-49d9-42b5-a7fe-807e887331ac"",""name"":""component_schema_state_cardcheck"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.501Z"",""droppedAt"":null,""tableName"":""cardcheck_definitions""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.501Z"",""droppedAt"":null,""tableName"":""cardchecks""}],""lastSyncedAt"":""2026-09-11T20:30:17.501Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158617574,"01:30:17 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_cardcheck"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158617577,provisioned: cardcheck
+1789158617587,[component-schema-push] create_table for companies
+1789158617599,Table companies created successfully.
+1789158617605,[component-schema-push] create_table for employer_companies
+1789158617618,Table employer_companies created successfully.
+1789158617645,"01:30:17 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_employer.company"",""description"":""Created variable \""component_schema_state_employer.company\"""",""meta"":{""args"":[{""name"":""component_schema_state_employer.company"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:17.577Z"",""tables"":[{""tableName"":""companies"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.577Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""employer_companies"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.577Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""43021973-27d1-44fb-8972-602e6d670a76"",""name"":""component_schema_state_employer.company"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.577Z"",""droppedAt"":null,""tableName"":""companies""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.577Z"",""droppedAt"":null,""tableName"":""employer_companies""}],""lastSyncedAt"":""2026-09-11T20:30:17.577Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158617647,"01:30:17 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_employer.company"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158617648,provisioned: employer.company
+1789158617658,[component-schema-push] create_table for options_worker_relation_type
+1789158617667,Table options_worker_relation_type created successfully.
+1789158617673,[component-schema-push] create_table for worker_relations
+1789158617684,Table worker_relations created successfully.
+1789158617710,"01:30:17 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_worker.relations"",""description"":""Created variable \""component_schema_state_worker.relations\"""",""meta"":{""args"":[{""name"":""component_schema_state_worker.relations"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:17.648Z"",""tables"":[{""tableName"":""options_worker_relation_type"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.648Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""worker_relations"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.648Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""d7a7c8f2-73a5-4c75-9e3a-1a35a42ddad1"",""name"":""component_schema_state_worker.relations"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.648Z"",""droppedAt"":null,""tableName"":""options_worker_relation_type""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.648Z"",""droppedAt"":null,""tableName"":""worker_relations""}],""lastSyncedAt"":""2026-09-11T20:30:17.648Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158617712,"01:30:17 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_worker.relations"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158617714,provisioned: worker.relations
+1789158617729,[component-schema-push] create_table for plugin_configs_benefit_eligibility
+1789158617741,Table plugin_configs_benefit_eligibility created successfully.
+1789158617745,[component-schema-push] create_table for trust_wmb_events
+1789158617756,Table trust_wmb_events created successfully.
+1789158617777,"01:30:17 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_trust.benefits"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158617779,"01:30:17 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_trust.benefits"",""description"":""Created variable \""component_schema_state_trust.benefits\"""",""meta"":{""args"":[{""name"":""component_schema_state_trust.benefits"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:17.720Z"",""tables"":[{""tableName"":""plugin_configs_benefit_eligibility"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.720Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""trust_wmb_events"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.720Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""4db5f069-3c44-4904-ba24-0944effc71fd"",""name"":""component_schema_state_trust.benefits"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.720Z"",""droppedAt"":null,""tableName"":""plugin_configs_benefit_eligibility""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:17.720Z"",""droppedAt"":null,""tableName"":""trust_wmb_events""}],""lastSyncedAt"":""2026-09-11T20:30:17.720Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158617781,provisioned: trust.benefits
+1789158617789,[component-schema-push] create_table for worker_trust_elections
+1789158617799,Table worker_trust_elections created successfully.
+1789158617803,[component-schema-push] create_table for open_enrollment_windows
+1789158617812,Table open_enrollment_windows created successfully.
+1789158617833,"01:30:17 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_trust.elections"",""description"":""Created variable \""component_schema_state_trust.elections\"""",""meta"":{""args"":[{""name"":""component_schema_state_trust.elections"",""value"":{""manifestVersion"":2,""lastSyncedAt"":""2026-09-11T20:30:17.781Z"",""tables"":[{""tableName"":""worker_trust_elections"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.781Z"",""droppedAt"":null,""checksum"":""v2""},{""tableName"":""open_enrollment_windows"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.781Z"",""droppedAt"":null,""checksum"":""v2""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""58ec8b43-0921-4a0c-9e99-a020f3a7020a"",""name"":""component_schema_state_trust.elections"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v2"",""appliedAt"":""2026-09-11T20:30:17.781Z"",""droppedAt"":null,""tableName"":""worker_trust_elections""},{""status"":""active"",""checksum"":""v2"",""appliedAt"":""2026-09-11T20:30:17.781Z"",""droppedAt"":null,""tableName"":""open_enrollment_windows""}],""lastSyncedAt"":""2026-09-11T20:30:17.781Z"",""manifestVersion"":2,""migrationVersion"":0}}}}"
+1789158617835,"01:30:17 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_trust.elections"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158617837,provisioned: trust.elections
+1789158617851,[component-schema-push] create_table for sitespecific_bao_employer_immediate_eligibility
+1789158617864,Table sitespecific_bao_employer_immediate_eligibility created successfully.
+1789158617868,[component-schema-push] create_table for sitespecific_bao_rate_sources
+1789158617876,Table sitespecific_bao_rate_sources created successfully.
+1789158617880,[component-schema-push] create_table for sitespecific_bao_employer_rates
+1789158617894,Table sitespecific_bao_employer_rates created successfully.
+1789158617896,[component-schema-push] create_table for sitespecific_bao_rate_source_employers
+1789158617908,Table sitespecific_bao_rate_source_employers created successfully.
+1789158617915,[component-schema-push] create_table for sitespecific_bao_distance_cache
+1789158617925,Table sitespecific_bao_distance_cache created successfully.
+1789158617929,[component-schema-push] create_table for options_bao_cobra_status
+1789158617939,Table options_bao_cobra_status created successfully.
+1789158617943,[component-schema-push] create_table for options_bao_cobra_qualifying_event
+1789158617953,Table options_bao_cobra_qualifying_event created successfully.
+1789158617957,[component-schema-push] create_table for sitespecific_bao_cobra_rates
+1789158617967,Table sitespecific_bao_cobra_rates created successfully.
+1789158617972,[component-schema-push] create_table for sitespecific_bao_cobra_cases
+1789158617983,Table sitespecific_bao_cobra_cases created successfully.
+1789158617988,[component-schema-push] create_table for sitespecific_bao_dp_rates
+1789158617998,Table sitespecific_bao_dp_rates created successfully.
+1789158618003,[component-schema-push] create_table for sitespecific_bao_premium_rates
+1789158618017,Table sitespecific_bao_premium_rates created successfully.
+1789158618022,[component-schema-push] create_table for sitespecific_bao_premium_files
+1789158618032,Table sitespecific_bao_premium_files created successfully.
+1789158618036,[component-schema-push] create_table for sitespecific_bao_premium_file_rows
+1789158618045,Table sitespecific_bao_premium_file_rows created successfully.
+1789158618071,Table sitespecific_bao_withholding_allocations already exists and matches schema.
+1789158618075,[component-schema-push] create_table for options_sitespecific_bao_notes_tag_types
+1789158618085,Table options_sitespecific_bao_notes_tag_types created successfully.
+1789158618087,[component-schema-push] create_table for options_sitespecific_bao_notes_tags
+1789158618098,Table options_sitespecific_bao_notes_tags created successfully.
+1789158618102,[component-schema-push] create_table for sitespecific_bao_notes_tags
+1789158618112,Table sitespecific_bao_notes_tags created successfully.
+1789158618117,[component-schema-push] create_table for options_bao_case_status
+1789158618128,Table options_bao_case_status created successfully.
+1789158618132,[component-schema-push] create_table for options_bao_case_type
+1789158618144,Table options_bao_case_type created successfully.
+1789158618149,[component-schema-push] create_table for options_bao_case_resolution
+1789158618159,Table options_bao_case_resolution created successfully.
+1789158618163,[component-schema-push] create_table for options_bao_appeal_denial_reason
+1789158618174,Table options_bao_appeal_denial_reason created successfully.
+1789158618178,[component-schema-push] create_table for sitespecific_bao_cases
+1789158618189,[component-schema-push] create_index for sitespecific_bao_cases
+1789158618195,[component-schema-push] create_index for sitespecific_bao_cases
+1789158618200,[component-schema-push] create_index for sitespecific_bao_cases
+1789158618206,[component-schema-push] create_index for sitespecific_bao_cases
+1789158618212,Table sitespecific_bao_cases created successfully.
+1789158618216,[component-schema-push] create_table for sitespecific_bao_appeal_details
+1789158618226,Table sitespecific_bao_appeal_details created successfully.
+1789158618230,[component-schema-push] create_table for sitespecific_bao_case_notes
+1789158618241,[component-schema-push] create_index for sitespecific_bao_case_notes
+1789158618245,Table sitespecific_bao_case_notes created successfully.
+1789158618249,[component-schema-push] create_table for sitespecific_bao_case_comms
+1789158618260,[component-schema-push] create_index for sitespecific_bao_case_comms
+1789158618266,Table sitespecific_bao_case_comms created successfully.
+1789158618270,[component-schema-push] create_table for sitespecific_bao_case_documents
+1789158618280,[component-schema-push] create_index for sitespecific_bao_case_documents
+1789158618286,Table sitespecific_bao_case_documents created successfully.
+1789158618291,[component-schema-push] create_table for sitespecific_bao_dc_cases
+1789158618302,[component-schema-push] create_index for sitespecific_bao_dc_cases
+1789158618307,Table sitespecific_bao_dc_cases created successfully.
+1789158618311,[component-schema-push] create_table for sitespecific_bao_dc_case_months
+1789158618321,[component-schema-push] create_index for sitespecific_bao_dc_case_months
+1789158618327,[component-schema-push] create_index for sitespecific_bao_dc_case_months
+1789158618333,Table sitespecific_bao_dc_case_months created successfully.
+1789158618337,[component-schema-push] create_table for sitespecific_bao_dc_denial_letters
+1789158618346,[component-schema-push] create_index for sitespecific_bao_dc_denial_letters
+1789158618352,Table sitespecific_bao_dc_denial_letters created successfully.
+1789158618355,[component-schema-push] create_table for sitespecific_bao_dc_documents
+1789158618367,[component-schema-push] create_index for sitespecific_bao_dc_documents
+1789158618373,[component-schema-push] create_index for sitespecific_bao_dc_documents
+1789158618378,Table sitespecific_bao_dc_documents created successfully.
+1789158618382,[component-schema-push] create_table for sitespecific_bao_dc_events
+1789158618392,[component-schema-push] create_index for sitespecific_bao_dc_events
+1789158618397,Table sitespecific_bao_dc_events created successfully.
+1789158618530,"01:30:18 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_sitespecific.bao"",""description"":""Created variable \""component_schema_state_sitespecific.bao\"""",""meta"":{""args"":[{""name"":""component_schema_state_sitespecific.bao"",""value"":{""manifestVersion"":18,""lastSyncedAt"":""2026-09-11T20:30:17.837Z"",""tables"":[{""tableName"":""sitespecific_bao_employer_immediate_eligibility"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_employer_rates"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_rate_sources"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_rate_source_employers"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_distance_cache"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_bao_cobra_status"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_bao_cobra_qualifying_event"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_cobra_rates"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_cobra_cases"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_dp_rates"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_premium_rates"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_premium_files"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_premium_file_rows"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_withholding_allocations"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_sitespecific_bao_notes_tag_types"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_sitespecific_bao_notes_tags"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_notes_tags"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_bao_case_status"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_bao_case_type"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_bao_case_resolution"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""options_bao_appeal_denial_reason"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_cases"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_appeal_details"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_case_notes"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_case_comms"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_case_documents"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_dc_cases"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_dc_case_months"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_dc_denial_letters"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_dc_documents"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""},{""tableName"":""sitespecific_bao_dc_events"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""checksum"":""v18""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""c5b0002e-9f70-4679-b152-99fc626e33a8"",""name"":""component_schema_state_sitespecific.bao"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_employer_immediate_eligibility""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_employer_rates""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_rate_sources""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_rate_source_employers""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_distance_cache""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_bao_cobra_status""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_bao_cobra_qualifying_event""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_cobra_rates""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_cobra_cases""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_dp_rates""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_premium_rates""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_premium_files""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_premium_file_rows""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_withholding_allocations""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_sitespecific_bao_notes_tag_types""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_sitespecific_bao_notes_tags""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_notes_tags""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_bao_case_status""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_bao_case_type""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_bao_case_resolution""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""options_bao_appeal_denial_reason""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_cases""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_appeal_details""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_case_notes""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_case_comms""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_case_documents""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_dc_cases""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_dc_case_months""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_dc_denial_letters""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_dc_documents""},{""status"":""active"",""checksum"":""v18"",""appliedAt"":""2026-09-11T20:30:17.837Z"",""droppedAt"":null,""tableName"":""sitespecific_bao_dc_events""}],""lastSyncedAt"":""2026-09-11T20:30:17.837Z"",""manifestVersion"":18,""migrationVersion"":0}}}}"
+1789158618532,"01:30:18 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_sitespecific.bao"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158618534,provisioned: sitespecific.bao
+1789158618544,[component-schema-push] create_type for bulk_messages
+1789158618549,[component-schema-push] create_table for bulk_messages
+1789158618558,Table bulk_messages created successfully.
+1789158618562,[component-schema-push] create_table for bulk_messages_email
+1789158618571,Table bulk_messages_email created successfully.
+1789158618575,[component-schema-push] create_table for bulk_messages_sms
+1789158618584,Table bulk_messages_sms created successfully.
+1789158618588,[component-schema-push] create_table for bulk_messages_postal
+1789158618600,Table bulk_messages_postal created successfully.
+1789158618604,[component-schema-push] create_table for bulk_messages_inapp
+1789158618612,Table bulk_messages_inapp created successfully.
+1789158618617,[component-schema-push] create_type for bulk_participants
+1789158618622,[component-schema-push] create_table for bulk_participants
+1789158618633,Table bulk_participants created successfully.
+1789158618666,"01:30:18 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_bulk"",""description"":""Created variable \""component_schema_state_bulk\"""",""meta"":{""args"":[{""name"":""component_schema_state_bulk"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:18.534Z"",""tables"":[{""tableName"":""bulk_messages"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""bulk_messages_email"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""bulk_messages_sms"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""bulk_messages_postal"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""bulk_messages_inapp"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""checksum"":""v1""},{""tableName"":""bulk_participants"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""a9766b48-abee-43bd-9609-9aed47c6e4f5"",""name"":""component_schema_state_bulk"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""tableName"":""bulk_messages""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""tableName"":""bulk_messages_email""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""tableName"":""bulk_messages_sms""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""tableName"":""bulk_messages_postal""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""tableName"":""bulk_messages_inapp""},{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.534Z"",""droppedAt"":null,""tableName"":""bulk_participants""}],""lastSyncedAt"":""2026-09-11T20:30:18.534Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158618668,"01:30:18 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_bulk"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158618669,provisioned: bulk
+1789158618676,[component-schema-push] create_table for sftp_client_destinations
+1789158618685,Table sftp_client_destinations created successfully.
+1789158618704,"01:30:18 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_system.sftp.client"",""description"":""Created variable \""component_schema_state_system.sftp.client\"""",""meta"":{""args"":[{""name"":""component_schema_state_system.sftp.client"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:18.669Z"",""tables"":[{""tableName"":""sftp_client_destinations"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.669Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""c6f34a35-d3e4-4ccf-831e-e3bfe978d718"",""name"":""component_schema_state_system.sftp.client"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.669Z"",""droppedAt"":null,""tableName"":""sftp_client_destinations""}],""lastSyncedAt"":""2026-09-11T20:30:18.669Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158618705,"01:30:18 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_system.sftp.client"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158618707,provisioned: system.sftp.client
+1789158618715,[component-schema-push] create_table for plugin_configs_trust_provider_edi
+1789158618724,Table plugin_configs_trust_provider_edi created successfully.
+1789158618741,"01:30:18 PM [storage] INFO: Storage operation: variables.create {""service"":""sirius"",""module"":""variables"",""operation"":""create"",""entity_id"":""component_schema_state_trust.providers.edi"",""description"":""Created variable \""component_schema_state_trust.providers.edi\"""",""meta"":{""args"":[{""name"":""component_schema_state_trust.providers.edi"",""value"":{""manifestVersion"":1,""lastSyncedAt"":""2026-09-11T20:30:18.707Z"",""tables"":[{""tableName"":""plugin_configs_trust_provider_edi"",""status"":""active"",""appliedAt"":""2026-09-11T20:30:18.707Z"",""droppedAt"":null,""checksum"":""v1""}],""drift"":null,""migrationVersion"":0}}],""after"":{""id"":""bc37c72c-b134-4f76-afc0-e69c43216286"",""name"":""component_schema_state_trust.providers.edi"",""value"":{""drift"":null,""tables"":[{""status"":""active"",""checksum"":""v1"",""appliedAt"":""2026-09-11T20:30:18.707Z"",""droppedAt"":null,""tableName"":""plugin_configs_trust_provider_edi""}],""lastSyncedAt"":""2026-09-11T20:30:18.707Z"",""manifestVersion"":1,""migrationVersion"":0}}}}"
+1789158618743,"01:30:18 PM [storage] WARN: Entity metadata: logged entity id is not a record id {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged entity id is not a record id"",""meta"":{""entityId"":""component_schema_state_trust.providers.edi"",""tableName"":""variables"",""operation"":""mutation""}}"
+1789158618744,provisioned: trust.providers.edi
+1789158618765,{
+1789158618765,"  ""loader"": ""enable-production-components"","
+1789158618765,"  ""enabled"": ["
+1789158618765,"    ""bulk"","
+1789158618765,"    ""cardcheck"","
+1789158618765,"    ""employer.company"","
+1789158618765,"    ""ledger"","
+1789158618765,"    ""ledger.payment.batch"","
+1789158618765,"    ""sitespecific.bao"","
+1789158618765,"    ""system.sftp.client"","
+1789158618765,"    ""trust.benefits"","
+1789158618765,"    ""trust.benefits.scan"","
+1789158618765,"    ""trust.elections"","
+1789158618765,"    ""trust.providers"","
+1789158618765,"    ""trust.providers.edi"","
+1789158618765,"    ""worker.relations"""
+1789158618765,"  ],"
+1789158618765,"  ""provisioned"": ["
+1789158618765,"    ""bulk"","
+1789158618765,"    ""cardcheck"","
+1789158618765,"    ""employer.company"","
+1789158618765,"    ""ledger.payment.batch"","
+1789158618765,"    ""sitespecific.bao"","
+1789158618765,"    ""system.sftp.client"","
+1789158618765,"    ""trust.benefits"","
+1789158618765,"    ""trust.elections"","
+1789158618765,"    ""trust.providers.edi"","
+1789158618765,"    ""worker.relations"""
+1789158618765,  ]
+1789158618765,}
+1789158618766,DONE
+1789158618814,'"=== policies: npx tsx /app/scripts/s1-migration/seed-migration-policies.ts ==="
+1789158622853,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158622864,[db] driver=neon (serverless/WebSocket)
+1789158622865,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+1789158623486,"created: id=a3d9c8c5-1a3e-4507-98bd-9bafa19467af siriusId=PA name=""Participation Agreement"""
+1789158623492,"01:30:23 PM [storage] INFO: Storage operation: policies.createPolicy {""service"":""sirius"",""module"":""policies"",""operation"":""createPolicy"",""entity_id"":""a3d9c8c5-1a3e-4507-98bd-9bafa19467af"",""description"":""Created Policy [PA] Participation Agreement"",""meta"":{""args"":[{""siriusId"":""PA"",""name"":""Participation Agreement"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap).""}}],""after"":{""policy"":{""id"":""a3d9c8c5-1a3e-4507-98bd-9bafa19467af"",""siriusId"":""PA"",""name"":""Participation Agreement"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap).""}},""metadata"":{""policyId"":""a3d9c8c5-1a3e-4507-98bd-9bafa19467af"",""siriusId"":""PA"",""name"":""Participation Agreement""}}}}"
+1789158623499,"created: id=272b5132-2eb8-4367-b0ec-0a1e2d32139e siriusId=UH name=""Unite Here Plan"""
+1789158623502,"01:30:23 PM [storage] INFO: Storage operation: policies.createPolicy {""service"":""sirius"",""module"":""policies"",""operation"":""createPolicy"",""entity_id"":""272b5132-2eb8-4367-b0ec-0a1e2d32139e"",""description"":""Created Policy [UH] Unite Here Plan"",""meta"":{""args"":[{""siriusId"":""UH"",""name"":""Unite Here Plan"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap). Renamed from R/'Restaurant Plan' per the 2026-08-11 ruling.""}}],""after"":{""policy"":{""id"":""272b5132-2eb8-4367-b0ec-0a1e2d32139e"",""siriusId"":""UH"",""name"":""Unite Here Plan"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap). Renamed from R/'Restaurant Plan' per the 2026-08-11 ruling.""}},""metadata"":{""policyId"":""272b5132-2eb8-4367-b0ec-0a1e2d32139e"",""siriusId"":""UH"",""name"":""Unite Here Plan""}}}}"
+1789158623508,"created: id=636ef1c2-ac61-41fc-8cf7-5715182c1a57 siriusId=EC name=""Event Center Plan"""
+1789158623511,"01:30:23 PM [storage] INFO: Storage operation: policies.createPolicy {""service"":""sirius"",""module"":""policies"",""operation"":""createPolicy"",""entity_id"":""636ef1c2-ac61-41fc-8cf7-5715182c1a57"",""description"":""Created Policy [EC] Event Center Plan"",""meta"":{""args"":[{""siriusId"":""EC"",""name"":""Event Center Plan"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap).""}}],""after"":{""policy"":{""id"":""636ef1c2-ac61-41fc-8cf7-5715182c1a57"",""siriusId"":""EC"",""name"":""Event Center Plan"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap).""}},""metadata"":{""policyId"":""636ef1c2-ac61-41fc-8cf7-5715182c1a57"",""siriusId"":""EC"",""name"":""Event Center Plan""}}}}"
+1789158623520,"created: id=f967d187-5e88-42a4-9f23-f94279accc76 siriusId=COBRA name=""COBRA"""
+1789158623523,"01:30:23 PM [storage] INFO: Storage operation: policies.createPolicy {""service"":""sirius"",""module"":""policies"",""operation"":""createPolicy"",""entity_id"":""f967d187-5e88-42a4-9f23-f94279accc76"",""description"":""Created Policy [COBRA] COBRA"",""meta"":{""args"":[{""siriusId"":""COBRA"",""name"":""COBRA"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap).""}}],""after"":{""policy"":{""id"":""f967d187-5e88-42a4-9f23-f94279accc76"",""siriusId"":""COBRA"",""name"":""COBRA"",""data"":{""migrationNote"":""Core fund policy (seeded by seed-migration-policies for zero-preconfig bootstrap).""}},""metadata"":{""policyId"":""f967d187-5e88-42a4-9f23-f94279accc76"",""siriusId"":""COBRA"",""name"":""COBRA""}}}}"
+1789158623526,"created: id=ed1929c1-dd31-4dfe-a14f-d7ac3be274b6 siriusId=RES name=""RESTAURANT Plan"""
+1789158623529,"01:30:23 PM [storage] INFO: Storage operation: policies.createPolicy {""service"":""sirius"",""module"":""policies"",""operation"":""createPolicy"",""entity_id"":""ed1929c1-dd31-4dfe-a14f-d7ac3be274b6"",""description"":""Created Policy [RES] RESTAURANT Plan"",""meta"":{""args"":[{""siriusId"":""RES"",""name"":""RESTAURANT Plan"",""data"":{""migrationNote"":""Seeded 2026-08-06 (N27/P4). S1 plan distinct from Unite Here Plan (UH). Requires fund benefit configuration.""}}],""after"":{""policy"":{""id"":""ed1929c1-dd31-4dfe-a14f-d7ac3be274b6"",""siriusId"":""RES"",""name"":""RESTAURANT Plan"",""data"":{""migrationNote"":""Seeded 2026-08-06 (N27/P4). S1 plan distinct from Unite Here Plan (UH). Requires fund benefit configuration.""}},""metadata"":{""policyId"":""ed1929c1-dd31-4dfe-a14f-d7ac3be274b6"",""siriusId"":""RES"",""name"":""RESTAURANT Plan""}}}}"
+1789158623535,"created: id=8297ec99-99a6-4c9a-a1a6-9b532473d53d siriusId=TT name=""THERE THERE Restaurant Plan"""
+1789158623542,"01:30:23 PM [storage] INFO: Storage operation: policies.createPolicy {""service"":""sirius"",""module"":""policies"",""operation"":""createPolicy"",""entity_id"":""8297ec99-99a6-4c9a-a1a6-9b532473d53d"",""description"":""Created Policy [TT] THERE THERE Restaurant Plan"",""meta"":{""args"":[{""siriusId"":""TT"",""name"":""THERE THERE Restaurant Plan"",""data"":{""migrationNote"":""Seeded 2026-08-06 (N27/P4). S1 There There site plan. Requires fund benefit configuration.""}}],""after"":{""policy"":{""id"":""8297ec99-99a6-4c9a-a1a6-9b532473d53d"",""siriusId"":""TT"",""name"":""THERE THERE Restaurant Plan"",""data"":{""migrationNote"":""Seeded 2026-08-06 (N27/P4). S1 There There site plan. Requires fund benefit configuration.""}},""metadata"":{""policyId"":""8297ec99-99a6-4c9a-a1a6-9b532473d53d"",""siriusId"":""TT"",""name"":""THERE THERE Restaurant Plan""}}}}"
+1789158623549,"created: id=a2c5b1b9-62ae-49f1-a731-92eafdec1da1 siriusId=U name=""Inactive"""
+1789158623552,"01:30:23 PM [storage] INFO: Storage operation: policies.createPolicy {""service"":""sirius"",""module"":""policies"",""operation"":""createPolicy"",""entity_id"":""a2c5b1b9-62ae-49f1-a731-92eafdec1da1"",""description"":""Created Policy [U] Inactive"",""meta"":{""args"":[{""siriusId"":""U"",""name"":""Inactive"",""data"":{""migrationNote"":""Seeded 2026-08-06 (N27/P4). Represents S1 'Inactive' plan definitions AND absorbs election refs to deleted S1 policy nodes (2026-08-11 ruling). No active benefit config expected.""}}],""after"":{""policy"":{""id"":""a2c5b1b9-62ae-49f1-a731-92eafdec1da1"",""siriusId"":""U"",""name"":""Inactive"",""data"":{""migrationNote"":""Seeded 2026-08-06 (N27/P4). Represents S1 'Inactive' plan definitions AND absorbs election refs to deleted S1 policy nodes (2026-08-11 ruling). No active benefit config expected.""}},""metadata"":{""policyId"":""a2c5b1b9-62ae-49f1-a731-92eafdec1da1"",""siriusId"":""U"",""name"":""Inactive""}}}}"
+1789158623568,{
+1789158623568,"  ""created"": 7,"
+1789158623568,"  ""skipped"": 0,"
+1789158623568,"  ""renamedFromR"": 0,"
+1789158623568,"  ""totalPolicies"": 7,"
+1789158623568,"  ""policies"": ["
+1789158623568,    {
+1789158623568,"      ""id"": ""a3d9c8c5-1a3e-4507-98bd-9bafa19467af"","
+1789158623568,"      ""siriusId"": ""PA"","
+1789158623568,"      ""name"": ""Participation Agreement"""
+1789158623568,"    },"
+1789158623568,    {
+1789158623568,"      ""id"": ""272b5132-2eb8-4367-b0ec-0a1e2d32139e"","
+1789158623568,"      ""siriusId"": ""UH"","
+1789158623568,"      ""name"": ""Unite Here Plan"""
+1789158623568,"    },"
+1789158623568,    {
+1789158623568,"      ""id"": ""636ef1c2-ac61-41fc-8cf7-5715182c1a57"","
+1789158623568,"      ""siriusId"": ""EC"","
+1789158623568,"      ""name"": ""Event Center Plan"""
+1789158623568,"    },"
+1789158623568,    {
+1789158623568,"      ""id"": ""f967d187-5e88-42a4-9f23-f94279accc76"","
+1789158623568,"      ""siriusId"": ""COBRA"","
+1789158623568,"      ""name"": ""COBRA"""
+1789158623568,"    },"
+1789158623568,    {
+1789158623568,"      ""id"": ""ed1929c1-dd31-4dfe-a14f-d7ac3be274b6"","
+1789158623568,"      ""siriusId"": ""RES"","
+1789158623568,"      ""name"": ""RESTAURANT Plan"""
+1789158623568,"    },"
+1789158623568,    {
+1789158623568,"      ""id"": ""8297ec99-99a6-4c9a-a1a6-9b532473d53d"","
+1789158623568,"      ""siriusId"": ""TT"","
+1789158623568,"      ""name"": ""THERE THERE Restaurant Plan"""
+1789158623568,"    },"
+1789158623568,    {
+1789158623568,"      ""id"": ""a2c5b1b9-62ae-49f1-a731-92eafdec1da1"","
+1789158623568,"      ""siriusId"": ""U"","
+1789158623568,"      ""name"": ""Inactive"""
+1789158623568,    }
+1789158623568,  ]
+1789158623568,}
+1789158623583,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158623583,          INSERT INTO entity_metadata (
+1789158623583,"            context_id, entity_id,"
+1789158623583,"            created_date, created_by,"
+1789158623583,"            modified_date, modified_by"
+1789158623583,          )
+1789158623583,          VALUES (
+1789158623583,"            $1, $2,"
+1789158623583,"            $3, $4,"
+1789158623583,"            $5, $6"
+1789158623583,          )
+1789158623583,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158623583,"            rev = entity_metadata.rev + 1,"
+1789158623583,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158623583,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158623583,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158623583,            modified_by = CASE
+1789158623583,              WHEN entity_metadata.modified_date IS NULL
+1789158623583,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158623583,              THEN EXCLUDED.modified_by
+1789158623583,              ELSE entity_metadata.modified_by
+1789158623583,            END
+1789158623583,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158623583,          RETURNING id
+1789158623583,        
+1789158623583,"params: policies,a3d9c8c5-1a3e-4507-98bd-9bafa19467af,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),"
+1789158623583,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158623583,    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+1789158623583,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623583,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158623583,"  query: '
+' +"
+1789158623583,"    '          INSERT INTO entity_metadata (
+' +"
+1789158623583,"    '            context_id, entity_id,
+' +"
+1789158623583,"    '            created_date, created_by,
+' +"
+1789158623583,"    '            modified_date, modified_by
+' +"
+1789158623583,"    '          )
+' +"
+1789158623583,"    '          VALUES (
+' +"
+1789158623583,"    '            $1, $2,
+' +"
+1789158623583,"    '            $3, $4,
+' +"
+1789158623583,"    '            $5, $6
+' +"
+1789158623583,"    '          )
+' +"
+1789158623583,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158623583,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158623583,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158623583,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158623583,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158623583,"    '            modified_by = CASE
+' +"
+1789158623583,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158623583,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158623583,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158623583,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158623583,"    '            END
+' +"
+1789158623583,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158623583,"    '          RETURNING id
+' +"
+1789158623583,"    '        ',"
+1789158623583,  params: [
+1789158623583,"    'policies',"
+1789158623583,"    'a3d9c8c5-1a3e-4507-98bd-9bafa19467af',"
+1789158623583,"    2026-09-11T20:30:23.485Z,"
+1789158623583,"    null,"
+1789158623583,"    2026-09-11T20:30:23.485Z,"
+1789158623583,    null
+1789158623583,"  ],"
+1789158623583,  cause: Error: Cannot use a pool after calling end on the pool
+1789158623583,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158623583,      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+1789158623583,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158623583,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158623583,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623583,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158623583,}
+1789158623585,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158623585,          INSERT INTO entity_metadata (
+1789158623585,"            context_id, entity_id,"
+1789158623585,"            created_date, created_by,"
+1789158623585,"            modified_date, modified_by"
+1789158623585,          )
+1789158623585,          VALUES (
+1789158623585,"            $1, $2,"
+1789158623585,"            $3, $4,"
+1789158623585,"            $5, $6"
+1789158623585,          )
+1789158623585,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158623585,"            rev = entity_metadata.rev + 1,"
+1789158623585,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158623585,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158623585,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158623585,            modified_by = CASE
+1789158623585,              WHEN entity_metadata.modified_date IS NULL
+1789158623585,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158623585,              THEN EXCLUDED.modified_by
+1789158623585,              ELSE entity_metadata.modified_by
+1789158623585,            END
+1789158623585,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158623585,          RETURNING id
+1789158623585,        
+1789158623585,"params: policies,272b5132-2eb8-4367-b0ec-0a1e2d32139e,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),"
+1789158623585,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158623585,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623585,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158623585,"  query: '
+' +"
+1789158623585,"    '          INSERT INTO entity_metadata (
+' +"
+1789158623585,"    '            context_id, entity_id,
+' +"
+1789158623585,"    '            created_date, created_by,
+' +"
+1789158623585,"    '            modified_date, modified_by
+' +"
+1789158623585,"    '          )
+' +"
+1789158623585,"    '          VALUES (
+' +"
+1789158623585,"    '            $1, $2,
+' +"
+1789158623585,"    '            $3, $4,
+' +"
+1789158623585,"    '            $5, $6
+' +"
+1789158623585,"    '          )
+' +"
+1789158623585,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158623585,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158623585,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158623585,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158623585,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158623585,"    '            modified_by = CASE
+' +"
+1789158623585,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158623585,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158623585,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158623585,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158623585,"    '            END
+' +"
+1789158623585,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158623585,"    '          RETURNING id
+' +"
+1789158623585,"    '        ',"
+1789158623585,  params: [
+1789158623585,"    'policies',"
+1789158623585,"    '272b5132-2eb8-4367-b0ec-0a1e2d32139e',"
+1789158623585,"    2026-09-11T20:30:23.499Z,"
+1789158623585,"    null,"
+1789158623585,"    2026-09-11T20:30:23.499Z,"
+1789158623585,    null
+1789158623585,"  ],"
+1789158623585,  cause: Error: Cannot use a pool after calling end on the pool
+1789158623585,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158623585,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158623585,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158623585,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623585,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158623585,}
+1789158623625,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158623625,          INSERT INTO entity_metadata (
+1789158623625,"            context_id, entity_id,"
+1789158623625,"            created_date, created_by,"
+1789158623625,"            modified_date, modified_by"
+1789158623625,          )
+1789158623625,          VALUES (
+1789158623625,"            $1, $2,"
+1789158623625,"            $3, $4,"
+1789158623625,"            $5, $6"
+1789158623625,          )
+1789158623625,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158623625,"            rev = entity_metadata.rev + 1,"
+1789158623625,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158623625,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158623625,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158623625,            modified_by = CASE
+1789158623625,              WHEN entity_metadata.modified_date IS NULL
+1789158623625,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158623625,              THEN EXCLUDED.modified_by
+1789158623625,              ELSE entity_metadata.modified_by
+1789158623625,            END
+1789158623625,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158623625,          RETURNING id
+1789158623625,        
+1789158623625,"params: policies,636ef1c2-ac61-41fc-8cf7-5715182c1a57,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),"
+1789158623625,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158623625,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623625,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158623625,"  query: '
+' +"
+1789158623625,"    '          INSERT INTO entity_metadata (
+' +"
+1789158623625,"    '            context_id, entity_id,
+' +"
+1789158623625,"    '            created_date, created_by,
+' +"
+1789158623625,"    '            modified_date, modified_by
+' +"
+1789158623625,"    '          )
+' +"
+1789158623625,"    '          VALUES (
+' +"
+1789158623625,"    '            $1, $2,
+' +"
+1789158623625,"    '            $3, $4,
+' +"
+1789158623625,"    '            $5, $6
+' +"
+1789158623625,"    '          )
+' +"
+1789158623625,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158623625,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158623625,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158623625,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158623625,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158623625,"    '            modified_by = CASE
+' +"
+1789158623625,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158623625,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158623625,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158623625,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158623625,"    '            END
+' +"
+1789158623625,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158623625,"    '          RETURNING id
+' +"
+1789158623625,"    '        ',"
+1789158623625,  params: [
+1789158623625,"    'policies',"
+1789158623625,"    '636ef1c2-ac61-41fc-8cf7-5715182c1a57',"
+1789158623625,"    2026-09-11T20:30:23.508Z,"
+1789158623625,"    null,"
+1789158623625,"    2026-09-11T20:30:23.508Z,"
+1789158623625,    null
+1789158623625,"  ],"
+1789158623625,  cause: Error: Cannot use a pool after calling end on the pool
+1789158623625,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158623625,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158623625,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158623625,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623625,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158623625,}
+1789158623627,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158623627,          INSERT INTO entity_metadata (
+1789158623627,"            context_id, entity_id,"
+1789158623627,"            created_date, created_by,"
+1789158623627,"            modified_date, modified_by"
+1789158623627,          )
+1789158623627,          VALUES (
+1789158623627,"            $1, $2,"
+1789158623627,"            $3, $4,"
+1789158623627,"            $5, $6"
+1789158623627,          )
+1789158623627,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158623627,"            rev = entity_metadata.rev + 1,"
+1789158623627,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158623627,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158623627,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158623627,            modified_by = CASE
+1789158623627,              WHEN entity_metadata.modified_date IS NULL
+1789158623627,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158623627,              THEN EXCLUDED.modified_by
+1789158623627,              ELSE entity_metadata.modified_by
+1789158623627,            END
+1789158623627,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158623627,          RETURNING id
+1789158623627,        
+1789158623627,"params: policies,f967d187-5e88-42a4-9f23-f94279accc76,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),"
+1789158623627,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158623627,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623627,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158623627,"  query: '
+' +"
+1789158623627,"    '          INSERT INTO entity_metadata (
+' +"
+1789158623627,"    '            context_id, entity_id,
+' +"
+1789158623627,"    '            created_date, created_by,
+' +"
+1789158623627,"    '            modified_date, modified_by
+' +"
+1789158623627,"    '          )
+' +"
+1789158623627,"    '          VALUES (
+' +"
+1789158623627,"    '            $1, $2,
+' +"
+1789158623627,"    '            $3, $4,
+' +"
+1789158623627,"    '            $5, $6
+' +"
+1789158623627,"    '          )
+' +"
+1789158623627,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158623627,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158623627,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158623627,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158623627,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158623627,"    '            modified_by = CASE
+' +"
+1789158623627,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158623627,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158623627,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158623627,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158623627,"    '            END
+' +"
+1789158623627,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158623627,"    '          RETURNING id
+' +"
+1789158623627,"    '        ',"
+1789158623627,  params: [
+1789158623627,"    'policies',"
+1789158623627,"    'f967d187-5e88-42a4-9f23-f94279accc76',"
+1789158623627,"    2026-09-11T20:30:23.520Z,"
+1789158623627,"    null,"
+1789158623627,"    2026-09-11T20:30:23.520Z,"
+1789158623627,    null
+1789158623627,"  ],"
+1789158623627,  cause: Error: Cannot use a pool after calling end on the pool
+1789158623627,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158623627,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158623627,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158623627,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623627,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158623627,}
+1789158623660,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158623660,          INSERT INTO entity_metadata (
+1789158623660,"            context_id, entity_id,"
+1789158623660,"            created_date, created_by,"
+1789158623660,"            modified_date, modified_by"
+1789158623660,          )
+1789158623660,          VALUES (
+1789158623660,"            $1, $2,"
+1789158623660,"            $3, $4,"
+1789158623660,"            $5, $6"
+1789158623660,          )
+1789158623660,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158623660,"            rev = entity_metadata.rev + 1,"
+1789158623660,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158623660,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158623660,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158623660,            modified_by = CASE
+1789158623660,              WHEN entity_metadata.modified_date IS NULL
+1789158623660,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158623660,              THEN EXCLUDED.modified_by
+1789158623660,              ELSE entity_metadata.modified_by
+1789158623660,            END
+1789158623660,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158623660,          RETURNING id
+1789158623660,        
+1789158623660,"params: policies,ed1929c1-dd31-4dfe-a14f-d7ac3be274b6,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),"
+1789158623660,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158623660,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623660,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158623660,"  query: '
+' +"
+1789158623660,"    '          INSERT INTO entity_metadata (
+' +"
+1789158623660,"    '            context_id, entity_id,
+' +"
+1789158623660,"    '            created_date, created_by,
+' +"
+1789158623660,"    '            modified_date, modified_by
+' +"
+1789158623660,"    '          )
+' +"
+1789158623660,"    '          VALUES (
+' +"
+1789158623660,"    '            $1, $2,
+' +"
+1789158623660,"    '            $3, $4,
+' +"
+1789158623660,"    '            $5, $6
+' +"
+1789158623660,"    '          )
+' +"
+1789158623660,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158623660,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158623660,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158623660,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158623660,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158623660,"    '            modified_by = CASE
+' +"
+1789158623660,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158623660,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158623660,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158623660,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158623660,"    '            END
+' +"
+1789158623660,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158623660,"    '          RETURNING id
+' +"
+1789158623660,"    '        ',"
+1789158623660,  params: [
+1789158623660,"    'policies',"
+1789158623660,"    'ed1929c1-dd31-4dfe-a14f-d7ac3be274b6',"
+1789158623660,"    2026-09-11T20:30:23.526Z,"
+1789158623660,"    null,"
+1789158623660,"    2026-09-11T20:30:23.526Z,"
+1789158623660,    null
+1789158623660,"  ],"
+1789158623660,  cause: Error: Cannot use a pool after calling end on the pool
+1789158623660,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158623660,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158623660,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158623660,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623660,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158623660,}
+1789158623663,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158623663,          INSERT INTO entity_metadata (
+1789158623663,"            context_id, entity_id,"
+1789158623663,"            created_date, created_by,"
+1789158623663,"            modified_date, modified_by"
+1789158623663,          )
+1789158623663,          VALUES (
+1789158623663,"            $1, $2,"
+1789158623663,"            $3, $4,"
+1789158623663,"            $5, $6"
+1789158623663,          )
+1789158623663,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158623663,"            rev = entity_metadata.rev + 1,"
+1789158623663,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158623663,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158623663,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158623663,            modified_by = CASE
+1789158623663,              WHEN entity_metadata.modified_date IS NULL
+1789158623663,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158623663,              THEN EXCLUDED.modified_by
+1789158623663,              ELSE entity_metadata.modified_by
+1789158623663,            END
+1789158623663,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158623663,          RETURNING id
+1789158623663,        
+1789158623663,"params: policies,8297ec99-99a6-4c9a-a1a6-9b532473d53d,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:23 GMT-0700 (Pacific Daylight Time),"
+1789158623663,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158623663,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623663,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158623663,"  query: '
+' +"
+1789158623663,"    '          INSERT INTO entity_metadata (
+' +"
+1789158623663,"    '            context_id, entity_id,
+' +"
+1789158623663,"    '            created_date, created_by,
+' +"
+1789158623663,"    '            modified_date, modified_by
+' +"
+1789158623663,"    '          )
+' +"
+1789158623663,"    '          VALUES (
+' +"
+1789158623663,"    '            $1, $2,
+' +"
+1789158623663,"    '            $3, $4,
+' +"
+1789158623663,"    '            $5, $6
+' +"
+1789158623663,"    '          )
+' +"
+1789158623663,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158623663,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158623663,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158623663,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158623663,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158623663,"    '            modified_by = CASE
+' +"
+1789158623663,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158623663,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158623663,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158623663,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158623663,"    '            END
+' +"
+1789158623663,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158623663,"    '          RETURNING id
+' +"
+1789158623663,"    '        ',"
+1789158623663,  params: [
+1789158623663,"    'policies',"
+1789158623663,"    '8297ec99-99a6-4c9a-a1a6-9b532473d53d',"
+1789158623663,"    2026-09-11T20:30:23.535Z,"
+1789158623663,"    null,"
+1789158623663,"    2026-09-11T20:30:23.535Z,"
+1789158623663,    null
+1789158623663,"  ],"
+1789158623663,  cause: Error: Cannot use a pool after calling end on the pool
+1789158623663,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158623663,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158623663,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158623663,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158623663,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158623663,}
+1789158623698,'"=== employment statuses: npx tsx /app/scripts/s1-migration/seed-employment-statuses.ts ==="
+1789158626261,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158626271,[db] driver=neon (serverless/WebSocket)
+1789158626306,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+1789158626606,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Active"",""description"":""Created option \""Active\"""",""meta"":{""args"":[""employment-status"",{""name"":""Active"",""code"":""ACTIVE"",""employed"":true,""sequence"":10}],""after"":{""id"":""cffe6843-bd72-41f4-961c-db3d39e6147c"",""name"":""Active"",""code"":""ACTIVE"",""employed"":true,""description"":null,""sequence"":10,""data"":null}}}"
+1789158626617,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Initial Eligibility"",""description"":""Created option \""Initial Eligibility\"""",""meta"":{""args"":[""employment-status"",{""name"":""Initial Eligibility"",""code"":""INITELIG"",""employed"":true,""sequence"":20}],""after"":{""id"":""90b97afb-0b74-4dc3-9e52-9204b23dc91f"",""name"":""Initial Eligibility"",""code"":""INITELIG"",""employed"":true,""description"":null,""sequence"":20,""data"":null}}}"
+1789158626630,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""No Charge"",""description"":""Created option \""No Charge\"""",""meta"":{""args"":[""employment-status"",{""name"":""No Charge"",""code"":""NOCHARGE"",""employed"":true,""sequence"":30}],""after"":{""id"":""f04af822-d44f-4cd7-a7b8-f26106cd51fe"",""name"":""No Charge"",""code"":""NOCHARGE"",""employed"":true,""description"":null,""sequence"":30,""data"":null}}}"
+1789158626638,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Event Center Hours Purchasing"",""description"":""Created option \""Event Center Hours Purchasing\"""",""meta"":{""args"":[""employment-status"",{""name"":""Event Center Hours Purchasing"",""code"":""ECHP"",""employed"":true,""sequence"":40}],""after"":{""id"":""fb77e709-9620-41c6-88c6-46803d96b246"",""name"":""Event Center Hours Purchasing"",""code"":""ECHP"",""employed"":true,""description"":null,""sequence"":40,""data"":null}}}"
+1789158626652,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Disability"",""description"":""Created option \""Disability\"""",""meta"":{""args"":[""employment-status"",{""name"":""Disability"",""code"":""DISABILITY"",""employed"":false,""sequence"":50}],""after"":{""id"":""ef7d1f4f-e4ff-437e-868f-adbb2375dc76"",""name"":""Disability"",""code"":""DISABILITY"",""employed"":false,""description"":null,""sequence"":50,""data"":null}}}"
+1789158626659,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""FMLA"",""description"":""Created option \""FMLA\"""",""meta"":{""args"":[""employment-status"",{""name"":""FMLA"",""code"":""FMLA"",""employed"":false,""sequence"":60}],""after"":{""id"":""7ca9cacf-708d-4c43-8f85-6d5d3d5d473a"",""name"":""FMLA"",""code"":""FMLA"",""employed"":false,""description"":null,""sequence"":60,""data"":null}}}"
+1789158626674,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""LOA"",""description"":""Created option \""LOA\"""",""meta"":{""args"":[""employment-status"",{""name"":""LOA"",""code"":""LOA"",""employed"":false,""sequence"":70}],""after"":{""id"":""5bec2c46-626a-4320-b59c-95771a14d151"",""name"":""LOA"",""code"":""LOA"",""employed"":false,""description"":null,""sequence"":70,""data"":null}}}"
+1789158626697,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Military Leave"",""description"":""Created option \""Military Leave\"""",""meta"":{""args"":[""employment-status"",{""name"":""Military Leave"",""code"":""MILITARY"",""employed"":false,""sequence"":80}],""after"":{""id"":""098121d4-764a-454e-9b77-0c7ad5f34aa1"",""name"":""Military Leave"",""code"":""MILITARY"",""employed"":false,""description"":null,""sequence"":80,""data"":null}}}"
+1789158626710,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""COBRA"",""description"":""Created option \""COBRA\"""",""meta"":{""args"":[""employment-status"",{""name"":""COBRA"",""code"":""COBRA"",""employed"":false,""sequence"":90}],""after"":{""id"":""835ff3c0-2a76-4da0-be33-6aecaf4474ba"",""name"":""COBRA"",""code"":""COBRA"",""employed"":false,""description"":null,""sequence"":90,""data"":null}}}"
+1789158626739,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626739,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626739,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626740,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626740,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626743,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626747,"01:30:26 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Terminated"",""description"":""Created option \""Terminated\"""",""meta"":{""args"":[""employment-status"",{""name"":""Terminated"",""code"":""TERM"",""employed"":false,""sequence"":100}],""after"":{""id"":""aaf92acd-89d3-444a-8fd9-f3e20c92d286"",""name"":""Terminated"",""code"":""TERM"",""employed"":false,""description"":null,""sequence"":100,""data"":null}}}"
+1789158626749,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626749,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626749,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626749,"01:30:26 PM [storage] WARN: Entity metadata: logged table has no eligible metadata context {""service"":""sirius"",""module"":""entityMetadata"",""operation"":""refused"",""description"":""logged table has no eligible metadata context"",""meta"":{""tableName"":""options_employment_status"",""operation"":""mutation""}}"
+1789158626760,{
+1789158626760,"  ""loader"": ""seed-employment-statuses"","
+1789158626760,"  ""dryRun"": false,"
+1789158626760,"  ""present"": 0,"
+1789158626760,"  ""created"": 11"
+1789158626760,}
+1789158626760,NOTE: review the `employed` flag on the seeded statuses with the fund (Admin → Options → Employment Statuses) — it gates eligibility and the member-status scan.
+1789158626828,'"=== BAO ledger and hourly baseline: npx tsx /app/scripts/s1-migration/seed-bao-production-baseline.ts ==="
+1789158631620,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158631630,[db] driver=neon (serverless/WebSocket)
+1789158631631,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+1789158632140,"01:30:32 PM [app] INFO: Registered charge plugin: gbhet-legal-benefit {""service"":""charge-plugin-registry"",""triggers"":[""wmb_saved""],""requiredComponent"":""sitespecific.gbhet.legal""}"
+1789158632141,"01:30:32 PM [app] INFO: Registered charge plugin: gbhe-hourly-charge {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.gbhet""}"
+1789158632141,"01:30:32 PM [app] INFO: Registered charge plugin: gbhet-pension-sla-hourly {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.gbhet.pension""}"
+1789158632142,"01:30:32 PM [app] INFO: Registered charge plugin: payment-simple-allocation {""service"":""charge-plugin-registry"",""triggers"":[""payment_saved""]}"
+1789158632142,"01:30:32 PM [app] INFO: Registered charge plugin: btu-steward-attendance {""service"":""charge-plugin-registry"",""triggers"":[""participant_saved""],""requiredComponent"":""sitespecific.btu""}"
+1789158632143,"01:30:32 PM [app] INFO: Registered charge plugin: btu-dues-allocation {""service"":""charge-plugin-registry"",""triggers"":[""dues_import_saved""],""requiredComponent"":""sitespecific.btu""}"
+1789158632143,"01:30:32 PM [app] INFO: Registered charge plugin: sitespecific-bao-cobra {""service"":""charge-plugin-registry"",""triggers"":[""cron""],""requiredComponent"":""sitespecific.bao""}"
+1789158632143,"01:30:32 PM [app] INFO: Registered charge plugin: sitespecific-bao-dp {""service"":""charge-plugin-registry"",""triggers"":[""cron""],""requiredComponent"":""sitespecific.bao""}"
+1789158632145,"01:30:32 PM [app] INFO: Registered eligibility plugin: sitespecific-bao-buildup {""service"":""eligibility-plugin-registry""}"
+1789158632145,"01:30:32 PM [app] INFO: Registered charge plugin: sitespecific-bao-echp {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158632145,"01:30:32 PM [app] INFO: Registered charge plugin: sitespecific-bao-premium {""service"":""charge-plugin-registry"",""triggers"":[""wmb_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158632146,"01:30:32 PM [app] INFO: Registered charge plugin: bao-hourly {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158632146,"01:30:32 PM [app] INFO: Registered charge plugin: bao-er-report-to-ee-allocation {""service"":""charge-plugin-registry"",""triggers"":[""payment_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158632293,"01:30:32 PM [storage] INFO: Storage operation: ledger.accounts.create {""service"":""sirius"",""module"":""ledger.accounts"",""operation"":""create"",""entity_id"":""ffea9f09-910e-48be-82bc-8d4612b7f8ad"",""description"":""Created account \""Employee Contributions\"""",""meta"":{""args"":[{""name"":""Employee Contributions"",""description"":""Employee contribution ledger account"",""currencyCode"":""USD"",""isActive"":true}],""after"":{""id"":""ffea9f09-910e-48be-82bc-8d4612b7f8ad"",""name"":""Employee Contributions"",""description"":""Employee contribution ledger account"",""currencyCode"":""USD"",""isActive"":true,""data"":null,""siriusId"":null,""gatewayConfigId"":null}}}"
+1789158632298,"01:30:32 PM [storage] INFO: Storage operation: ledger.accounts.create {""service"":""sirius"",""module"":""ledger.accounts"",""operation"":""create"",""entity_id"":""01d9a5ee-1cc0-4422-8be5-3084baf9ce5c"",""description"":""Created account \""Employer Contributions\"""",""meta"":{""args"":[{""name"":""Employer Contributions"",""description"":""Employer contribution ledger account"",""currencyCode"":""USD"",""isActive"":true}],""after"":{""id"":""01d9a5ee-1cc0-4422-8be5-3084baf9ce5c"",""name"":""Employer Contributions"",""description"":""Employer contribution ledger account"",""currencyCode"":""USD"",""isActive"":true,""data"":null,""siriusId"":null,""gatewayConfigId"":null}}}"
+1789158632311,"01:30:32 PM [storage] INFO: Storage operation: pluginConfigs.create {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""create"",""entity_id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""description"":""Created charge configuration bao-hourly \""BAO Hourly\"""",""meta"":{""args"":[{""pluginKind"":""charge"",""pluginId"":""bao-hourly"",""enabled"":true,""name"":""BAO Hourly"",""siriusId"":""s1-migration.bao-hourly"",""ordering"":0,""data"":{""billedEmploymentStatusIds"":[""cffe6843-bd72-41f4-961c-db3d39e6147c"",""7ca9cacf-708d-4c43-8f85-6d5d3d5d473a"",""5bec2c46-626a-4320-b59c-95771a14d151"",""098121d4-764a-454e-9b77-0c7ad5f34aa1"",""aaf92acd-89d3-444a-8fd9-f3e20c92d286"",""10ad872b-8a3b-44e5-a7dd-af0d5de72bf0""],""nonBilledEmploymentStatusIds"":[""90b97afb-0b74-4dc3-9e52-9204b23dc91f"",""f04af822-d44f-4cd7-a7b8-f26106cd51fe"",""fb77e709-9620-41c6-88c6-46803d96b246"",""835ff3c0-2a76-4da0-be33-6aecaf4474ba""]}}],""after"":{""config"":{""id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""pluginKind"":""charge"",""pluginId"":""bao-hourly"",""enabled"":true,""name"":""BAO Hourly"",""siriusId"":""s1-migration.bao-hourly"",""ordering"":0,""isSingleton"":false,""data"":{""billedEmploymentStatusIds"":[""cffe6843-bd72-41f4-961c-db3d39e6147c"",""7ca9cacf-708d-4c43-8f85-6d5d3d5d473a"",""5bec2c46-626a-4320-b59c-95771a14d151"",""098121d4-764a-454e-9b77-0c7ad5f34aa1"",""aaf92acd-89d3-444a-8fd9-f3e20c92d286"",""10ad872b-8a3b-44e5-a7dd-af0d5de72bf0""],""nonBilledEmploymentStatusIds"":[""90b97afb-0b74-4dc3-9e52-9204b23dc91f"",""f04af822-d44f-4cd7-a7b8-f26106cd51fe"",""fb77e709-9620-41c6-88c6-46803d96b246"",""835ff3c0-2a76-4da0-be33-6aecaf4474ba""]}}}}}"
+1789158632337,"01:30:32 PM [storage] INFO: Storage operation: pluginConfigs.upsertSubsidiary {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""upsertSubsidiary"",""entity_id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""description"":""Updated charge configuration bao-hourly \""BAO Hourly\"" settings"",""meta"":{""args"":[""charge"",{""id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""scope"":""global"",""employerId"":null,""account"":""01d9a5ee-1cc0-4422-8be5-3084baf9ce5c""}],""before"":{""config"":{""id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""pluginKind"":""charge"",""pluginId"":""bao-hourly"",""enabled"":true,""name"":""BAO Hourly"",""siriusId"":""s1-migration.bao-hourly"",""ordering"":0,""isSingleton"":false,""data"":{""billedEmploymentStatusIds"":[""cffe6843-bd72-41f4-961c-db3d39e6147c"",""7ca9cacf-708d-4c43-8f85-6d5d3d5d473a"",""5bec2c46-626a-4320-b59c-95771a14d151"",""098121d4-764a-454e-9b77-0c7ad5f34aa1"",""aaf92acd-89d3-444a-8fd9-f3e20c92d286"",""10ad872b-8a3b-44e5-a7dd-af0d5de72bf0""],""nonBilledEmploymentStatusIds"":[""90b97afb-0b74-4dc3-9e52-9204b23dc91f"",""f04af822-d44f-4cd7-a7b8-f26106cd51fe"",""fb77e709-9620-41c6-88c6-46803d96b246"",""835ff3c0-2a76-4da0-be33-6aecaf4474ba""]}},""subsidiary"":null},""after"":{""config"":{""id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""pluginKind"":""charge"",""pluginId"":""bao-hourly"",""enabled"":true,""name"":""BAO Hourly"",""siriusId"":""s1-migration.bao-hourly"",""ordering"":0,""isSingleton"":false,""data"":{""billedEmploymentStatusIds"":[""cffe6843-bd72-41f4-961c-db3d39e6147c"",""7ca9cacf-708d-4c43-8f85-6d5d3d5d473a"",""5bec2c46-626a-4320-b59c-95771a14d151"",""098121d4-764a-454e-9b77-0c7ad5f34aa1"",""aaf92acd-89d3-444a-8fd9-f3e20c92d286"",""10ad872b-8a3b-44e5-a7dd-af0d5de72bf0""],""nonBilledEmploymentStatusIds"":[""90b97afb-0b74-4dc3-9e52-9204b23dc91f"",""f04af822-d44f-4cd7-a7b8-f26106cd51fe"",""fb77e709-9620-41c6-88c6-46803d96b246"",""835ff3c0-2a76-4da0-be33-6aecaf4474ba""]}},""subsidiary"":{""id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""scope"":""global"",""employerId"":null,""account"":""01d9a5ee-1cc0-4422-8be5-3084baf9ce5c""}},""changes"":{""subsidiary"":{""from"":null,""to"":{""id"":""5cb82bfa-8bf4-42c4-b197-5c63240ef9dc"",""scope"":""global"",""employerId"":null,""account"":""01d9a5ee-1cc0-4422-8be5-3084baf9ce5c""}}}}}"
+1789158632376,{
+1789158632376,"  ""loader"": ""seed-bao-production-baseline"","
+1789158632376,"  ""accounts"": {"
+1789158632376,"    ""created"": 2,"
+1789158632376,"    ""adopted"": 0"
+1789158632376,"  },"
+1789158632376,"  ""baoHourlyConfig"": ""created"","
+1789158632376,"  ""billedEmploymentStatuses"": ["
+1789158632376,"    ""Active"","
+1789158632376,"    ""FMLA"","
+1789158632376,"    ""LOA"","
+1789158632376,"    ""Military Leave"","
+1789158632376,"    ""Terminated"","
+1789158632376,"    ""Deceased"""
+1789158632376,"  ],"
+1789158632376,"  ""explicitlyNonBilledEmploymentStatuses"": ["
+1789158632376,"    ""Initial Eligibility"","
+1789158632376,"    ""No Charge"","
+1789158632376,"    ""Event Center Hours Purchasing"","
+1789158632376,"    ""COBRA"""
+1789158632376,"  ],"
+1789158632376,"  ""outsideBilledAllowlist"": ["
+1789158632376,"    ""Disability"""
+1789158632376,  ]
+1789158632376,}
+1789158632420,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158632420,          INSERT INTO entity_metadata (
+1789158632420,"            context_id, entity_id,"
+1789158632420,"            created_date, created_by,"
+1789158632420,"            modified_date, modified_by"
+1789158632420,          )
+1789158632420,          VALUES (
+1789158632420,"            $1, $2,"
+1789158632420,"            $3, $4,"
+1789158632420,"            $5, $6"
+1789158632420,          )
+1789158632420,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158632420,"            rev = entity_metadata.rev + 1,"
+1789158632420,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158632420,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158632420,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158632420,            modified_by = CASE
+1789158632420,              WHEN entity_metadata.modified_date IS NULL
+1789158632420,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158632420,              THEN EXCLUDED.modified_by
+1789158632420,              ELSE entity_metadata.modified_by
+1789158632420,            END
+1789158632420,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158632420,          RETURNING id
+1789158632420,        
+1789158632420,"params: ledger_accounts,01d9a5ee-1cc0-4422-8be5-3084baf9ce5c,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),"
+1789158632420,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158632420,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632420,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158632420,"  query: '
+' +"
+1789158632420,"    '          INSERT INTO entity_metadata (
+' +"
+1789158632420,"    '            context_id, entity_id,
+' +"
+1789158632420,"    '            created_date, created_by,
+' +"
+1789158632420,"    '            modified_date, modified_by
+' +"
+1789158632420,"    '          )
+' +"
+1789158632420,"    '          VALUES (
+' +"
+1789158632420,"    '            $1, $2,
+' +"
+1789158632420,"    '            $3, $4,
+' +"
+1789158632420,"    '            $5, $6
+' +"
+1789158632420,"    '          )
+' +"
+1789158632420,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158632420,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158632420,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158632420,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158632420,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158632420,"    '            modified_by = CASE
+' +"
+1789158632420,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158632420,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158632420,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158632420,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158632420,"    '            END
+' +"
+1789158632420,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158632420,"    '          RETURNING id
+' +"
+1789158632420,"    '        ',"
+1789158632420,  params: [
+1789158632420,"    'ledger_accounts',"
+1789158632420,"    '01d9a5ee-1cc0-4422-8be5-3084baf9ce5c',"
+1789158632420,"    2026-09-11T20:30:32.297Z,"
+1789158632420,"    null,"
+1789158632420,"    2026-09-11T20:30:32.297Z,"
+1789158632420,    null
+1789158632420,"  ],"
+1789158632420,  cause: Error: Cannot use a pool after calling end on the pool
+1789158632420,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158632420,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158632420,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158632420,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632420,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158632420,}
+1789158632423,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158632423,          INSERT INTO entity_metadata (
+1789158632423,"            context_id, entity_id,"
+1789158632423,"            created_date, created_by,"
+1789158632423,"            modified_date, modified_by"
+1789158632423,          )
+1789158632423,          VALUES (
+1789158632423,"            $1, $2,"
+1789158632423,"            $3, $4,"
+1789158632423,"            $5, $6"
+1789158632423,          )
+1789158632423,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158632423,"            rev = entity_metadata.rev + 1,"
+1789158632423,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158632423,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158632423,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158632423,            modified_by = CASE
+1789158632423,              WHEN entity_metadata.modified_date IS NULL
+1789158632423,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158632423,              THEN EXCLUDED.modified_by
+1789158632423,              ELSE entity_metadata.modified_by
+1789158632423,            END
+1789158632423,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158632423,          RETURNING id
+1789158632423,        
+1789158632423,"params: ledger_accounts,ffea9f09-910e-48be-82bc-8d4612b7f8ad,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),"
+1789158632423,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158632423,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632423,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158632423,"  query: '
+' +"
+1789158632423,"    '          INSERT INTO entity_metadata (
+' +"
+1789158632423,"    '            context_id, entity_id,
+' +"
+1789158632423,"    '            created_date, created_by,
+' +"
+1789158632423,"    '            modified_date, modified_by
+' +"
+1789158632423,"    '          )
+' +"
+1789158632423,"    '          VALUES (
+' +"
+1789158632423,"    '            $1, $2,
+' +"
+1789158632423,"    '            $3, $4,
+' +"
+1789158632423,"    '            $5, $6
+' +"
+1789158632423,"    '          )
+' +"
+1789158632423,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158632423,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158632423,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158632423,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158632423,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158632423,"    '            modified_by = CASE
+' +"
+1789158632423,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158632423,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158632423,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158632423,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158632423,"    '            END
+' +"
+1789158632423,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158632423,"    '          RETURNING id
+' +"
+1789158632423,"    '        ',"
+1789158632423,  params: [
+1789158632423,"    'ledger_accounts',"
+1789158632423,"    'ffea9f09-910e-48be-82bc-8d4612b7f8ad',"
+1789158632423,"    2026-09-11T20:30:32.291Z,"
+1789158632423,"    null,"
+1789158632423,"    2026-09-11T20:30:32.291Z,"
+1789158632423,    null
+1789158632423,"  ],"
+1789158632423,  cause: Error: Cannot use a pool after calling end on the pool
+1789158632423,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158632423,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158632423,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158632423,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632423,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158632423,}
+1789158632424,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158632424,          INSERT INTO entity_metadata (
+1789158632424,"            context_id, entity_id,"
+1789158632424,"            created_date, created_by,"
+1789158632424,"            modified_date, modified_by"
+1789158632424,          )
+1789158632424,          VALUES (
+1789158632424,"            $1, $2,"
+1789158632424,"            $3, $4,"
+1789158632424,"            $5, $6"
+1789158632424,          )
+1789158632424,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158632424,"            rev = entity_metadata.rev + 1,"
+1789158632424,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158632424,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158632424,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158632424,            modified_by = CASE
+1789158632424,              WHEN entity_metadata.modified_date IS NULL
+1789158632424,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158632424,              THEN EXCLUDED.modified_by
+1789158632424,              ELSE entity_metadata.modified_by
+1789158632424,            END
+1789158632424,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158632424,          RETURNING id
+1789158632424,        
+1789158632424,"params: plugin_configs,5cb82bfa-8bf4-42c4-b197-5c63240ef9dc,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),"
+1789158632424,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158632424,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632424,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158632424,"  query: '
+' +"
+1789158632424,"    '          INSERT INTO entity_metadata (
+' +"
+1789158632424,"    '            context_id, entity_id,
+' +"
+1789158632424,"    '            created_date, created_by,
+' +"
+1789158632424,"    '            modified_date, modified_by
+' +"
+1789158632424,"    '          )
+' +"
+1789158632424,"    '          VALUES (
+' +"
+1789158632424,"    '            $1, $2,
+' +"
+1789158632424,"    '            $3, $4,
+' +"
+1789158632424,"    '            $5, $6
+' +"
+1789158632424,"    '          )
+' +"
+1789158632424,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158632424,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158632424,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158632424,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158632424,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158632424,"    '            modified_by = CASE
+' +"
+1789158632424,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158632424,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158632424,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158632424,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158632424,"    '            END
+' +"
+1789158632424,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158632424,"    '          RETURNING id
+' +"
+1789158632424,"    '        ',"
+1789158632424,  params: [
+1789158632424,"    'plugin_configs',"
+1789158632424,"    '5cb82bfa-8bf4-42c4-b197-5c63240ef9dc',"
+1789158632424,"    2026-09-11T20:30:32.336Z,"
+1789158632424,"    null,"
+1789158632424,"    2026-09-11T20:30:32.336Z,"
+1789158632424,    null
+1789158632424,"  ],"
+1789158632424,  cause: Error: Cannot use a pool after calling end on the pool
+1789158632424,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158632424,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158632424,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158632424,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632424,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158632424,}
+1789158632425,DONE
+1789158632426,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158632426,          INSERT INTO entity_metadata (
+1789158632426,"            context_id, entity_id,"
+1789158632426,"            created_date, created_by,"
+1789158632426,"            modified_date, modified_by"
+1789158632426,          )
+1789158632426,          VALUES (
+1789158632426,"            $1, $2,"
+1789158632426,"            $3, $4,"
+1789158632426,"            $5, $6"
+1789158632426,          )
+1789158632426,          ON CONFLICT (entity_id) DO UPDATE SET
+1789158632426,"            rev = entity_metadata.rev + 1,"
+1789158632426,"            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),"
+1789158632426,"            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),"
+1789158632426,"            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),"
+1789158632426,            modified_by = CASE
+1789158632426,              WHEN entity_metadata.modified_date IS NULL
+1789158632426,                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+1789158632426,              THEN EXCLUDED.modified_by
+1789158632426,              ELSE entity_metadata.modified_by
+1789158632426,            END
+1789158632426,          WHERE entity_metadata.context_id = EXCLUDED.context_id
+1789158632426,          RETURNING id
+1789158632426,        
+1789158632426,"params: plugin_configs,5cb82bfa-8bf4-42c4-b197-5c63240ef9dc,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),,Fri Sep 11 2026 13:30:32 GMT-0700 (Pacific Daylight Time),"
+1789158632426,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158632426,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632426,    at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24) {
+1789158632426,"  query: '
+' +"
+1789158632426,"    '          INSERT INTO entity_metadata (
+' +"
+1789158632426,"    '            context_id, entity_id,
+' +"
+1789158632426,"    '            created_date, created_by,
+' +"
+1789158632426,"    '            modified_date, modified_by
+' +"
+1789158632426,"    '          )
+' +"
+1789158632426,"    '          VALUES (
+' +"
+1789158632426,"    '            $1, $2,
+' +"
+1789158632426,"    '            $3, $4,
+' +"
+1789158632426,"    '            $5, $6
+' +"
+1789158632426,"    '          )
+' +"
+1789158632426,"    '          ON CONFLICT (entity_id) DO UPDATE SET
+' +"
+1789158632426,"    '            rev = entity_metadata.rev + 1,
+' +"
+1789158632426,"    '            created_date = LEAST(entity_metadata.created_date, EXCLUDED.created_date),
+' +"
+1789158632426,"    '            created_by = COALESCE(entity_metadata.created_by, EXCLUDED.created_by),
+' +"
+1789158632426,"    '            modified_date = GREATEST(entity_metadata.modified_date, EXCLUDED.modified_date),
+' +"
+1789158632426,"    '            modified_by = CASE
+' +"
+1789158632426,"    '              WHEN entity_metadata.modified_date IS NULL
+' +"
+1789158632426,"    '                OR entity_metadata.modified_date <= EXCLUDED.modified_date
+' +"
+1789158632426,"    '              THEN EXCLUDED.modified_by
+' +"
+1789158632426,"    '              ELSE entity_metadata.modified_by
+' +"
+1789158632426,"    '            END
+' +"
+1789158632426,"    '          WHERE entity_metadata.context_id = EXCLUDED.context_id
+' +"
+1789158632426,"    '          RETURNING id
+' +"
+1789158632426,"    '        ',"
+1789158632426,  params: [
+1789158632426,"    'plugin_configs',"
+1789158632426,"    '5cb82bfa-8bf4-42c4-b197-5c63240ef9dc',"
+1789158632426,"    2026-09-11T20:30:32.310Z,"
+1789158632426,"    null,"
+1789158632426,"    2026-09-11T20:30:32.310Z,"
+1789158632426,    null
+1789158632426,"  ],"
+1789158632426,  cause: Error: Cannot use a pool after calling end on the pool
+1789158632426,      at file:///app/node_modules/@neondatabase/serverless/index.mjs:1345:74
+1789158632426,      at async <anonymous> (/app/node_modules/src/neon-serverless/session.ts:148:12)
+1789158632426,      at async NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:71:12)
+1789158632426,      at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158632426,      at async <anonymous> (/app/server/storage/system/entity-metadata.ts:537:24)
+1789158632426,}
+1789158632465,'"=== cron lockout: npx tsx /app/scripts/s1-migration/lockout-bootstrap-crons.ts ==="
+1789158640726,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158640739,[db] driver=neon (serverless/WebSocket)
+1789158640740,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+1789158641143,"01:30:41 PM [app] INFO: Registered data-retention plugin: delete-expired-hfe {""service"":""data-retention-registry""}"
+1789158641143,"01:30:41 PM [app] INFO: Registered data-retention plugin: dispatch-eba-cleanup {""service"":""data-retention-registry""}"
+1789158641144,"01:30:41 PM [app] INFO: Registered data-retention plugin: delete-expired-flood-events {""service"":""data-retention-registry""}"
+1789158641144,"01:30:41 PM [app] INFO: Registered data-retention plugin: delete-old-cron-logs {""service"":""data-retention-registry""}"
+1789158641621,"01:30:41 PM [app] INFO: Registered charge plugin: gbhet-legal-benefit {""service"":""charge-plugin-registry"",""triggers"":[""wmb_saved""],""requiredComponent"":""sitespecific.gbhet.legal""}"
+1789158641622,"01:30:41 PM [app] INFO: Registered charge plugin: gbhe-hourly-charge {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.gbhet""}"
+1789158641622,"01:30:41 PM [app] INFO: Registered charge plugin: gbhet-pension-sla-hourly {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.gbhet.pension""}"
+1789158641623,"01:30:41 PM [app] INFO: Registered charge plugin: payment-simple-allocation {""service"":""charge-plugin-registry"",""triggers"":[""payment_saved""]}"
+1789158641624,"01:30:41 PM [app] INFO: Registered charge plugin: btu-steward-attendance {""service"":""charge-plugin-registry"",""triggers"":[""participant_saved""],""requiredComponent"":""sitespecific.btu""}"
+1789158641624,"01:30:41 PM [app] INFO: Registered charge plugin: btu-dues-allocation {""service"":""charge-plugin-registry"",""triggers"":[""dues_import_saved""],""requiredComponent"":""sitespecific.btu""}"
+1789158641624,"01:30:41 PM [app] INFO: Registered charge plugin: sitespecific-bao-cobra {""service"":""charge-plugin-registry"",""triggers"":[""cron""],""requiredComponent"":""sitespecific.bao""}"
+1789158641625,"01:30:41 PM [app] INFO: Registered charge plugin: sitespecific-bao-dp {""service"":""charge-plugin-registry"",""triggers"":[""cron""],""requiredComponent"":""sitespecific.bao""}"
+1789158641626,"01:30:41 PM [app] INFO: Registered eligibility plugin: sitespecific-bao-buildup {""service"":""eligibility-plugin-registry""}"
+1789158641626,"01:30:41 PM [app] INFO: Registered charge plugin: sitespecific-bao-echp {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158641627,"01:30:41 PM [app] INFO: Registered charge plugin: sitespecific-bao-premium {""service"":""charge-plugin-registry"",""triggers"":[""wmb_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158641627,"01:30:41 PM [app] INFO: Registered charge plugin: bao-hourly {""service"":""charge-plugin-registry"",""triggers"":[""hours_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158641627,"01:30:41 PM [app] INFO: Registered charge plugin: bao-er-report-to-ee-allocation {""service"":""charge-plugin-registry"",""triggers"":[""payment_saved""],""requiredComponent"":""sitespecific.bao""}"
+1789158642168,"01:30:42 PM [app] INFO: Registered data-retention plugin: delete-expired-reports {""service"":""data-retention-registry""}"
+1789158642168,"01:30:42 PM [app] INFO: Registered data-retention plugin: edls-sheet-snapshots {""service"":""data-retention-registry""}"
+1789158642168,"01:30:42 PM [app] INFO: Registered cron plugin: data-retention {""service"":""cron-registry""}"
+1789158642169,"01:30:42 PM [app] INFO: Registered cron plugin: process-wmb-batch {""service"":""cron-registry""}"
+1789158642170,"01:30:42 PM [app] INFO: Registered cron plugin: scheduled-benefit-scan {""service"":""cron-registry""}"
+1789158642170,"01:30:42 PM [app] INFO: Registered cron plugin: worker-certification-active-scan {""service"":""cron-registry""}"
+1789158642171,"01:30:42 PM [app] INFO: Registered cron plugin: log-cleanup {""service"":""cron-registry""}"
+1789158642171,"01:30:42 PM [app] INFO: Registered cron plugin: btu-member-status-scan {""service"":""cron-registry""}"
+1789158642171,"01:30:42 PM [app] INFO: Registered cron plugin: ledger-charge-cron {""service"":""cron-registry""}"
+1789158642171,"01:30:42 PM [app] INFO: Registered cron plugin: bao-cobra-billing {""service"":""cron-registry""}"
+1789158642171,"01:30:42 PM [app] INFO: Registered cron plugin: bao-dp-billing {""service"":""cron-registry""}"
+1789158642172,"01:30:42 PM [app] INFO: Registered cron plugin: bao-cobra-status-scan {""service"":""cron-registry""}"
+1789158642172,"01:30:42 PM [app] INFO: Registered cron plugin: bao-member-status-scan {""service"":""cron-registry""}"
+1789158642172,"01:30:42 PM [app] INFO: Registered cron plugin: bao-cobra-case-reconcile {""service"":""cron-registry""}"
+1789158642173,"01:30:42 PM [app] INFO: Registered cron plugin: bao-dc-release-queued {""service"":""cron-registry""}"
+1789158642173,"01:30:42 PM [app] INFO: Registered cron plugin: bao-case-deadline-lapse {""service"":""cron-registry""}"
+1789158642173,"01:30:42 PM [app] INFO: Registered cron plugin: dispatch-job-poll {""service"":""cron-registry""}"
+1789158643574,"01:30:43 PM [app] INFO: Registered cron plugin: bulk-deliver {""service"":""cron-registry""}"
+1789158643574,"01:30:43 PM [app] INFO: Registered cron plugin: sitespecific-t631-dispatch-job-group-fetch {""service"":""cron-registry""}"
+1789158643575,"01:30:43 PM [app] INFO: Registered cron plugin: sitespecific-t631-facility-fetch {""service"":""cron-registry""}"
+1789158643575,"01:30:43 PM [app] INFO: Registered cron plugin: sitespecific-t631-tos-fetch {""service"":""cron-registry""}"
+1789158643576,"01:30:43 PM [app] INFO: Registered cron plugin: sitespecific-t631-worker-fetch {""service"":""cron-registry""}"
+1789158643576,"01:30:43 PM [app] INFO: Registered cron plugin: gbhet-pension-sla-reconcile {""service"":""cron-registry""}"
+1789158643576,"01:30:43 PM [app] INFO: Registered cron plugin: gbhet-pension-shares-reconcile {""service"":""cron-registry""}"
+1789158643576,"01:30:43 PM [app] INFO: Denorm plugin registered: worker_ms {""service"":""denorm-registry""}"
+1789158643577,"01:30:43 PM [app] INFO: Denorm plugin registered: worker_ws {""service"":""denorm-registry""}"
+1789158643577,"01:30:43 PM [app] INFO: Denorm plugin registered: worker_employment {""service"":""denorm-registry""}"
+1789158643577,"01:30:43 PM [app] INFO: Denorm plugin registered: grievance_name_denorm {""service"":""denorm-registry""}"
+1789158643633,"01:30:43 PM [app] INFO: Denorm plugin registered: grievance_timeline {""service"":""denorm-registry""}"
+1789158643633,"01:30:43 PM [app] INFO: Denorm plugin registered: tos_absence_reminder {""service"":""denorm-registry""}"
+1789158643633,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_job_event {""service"":""denorm-registry""}"
+1789158643633,"01:30:43 PM [app] INFO: Denorm plugin registered: grievance_deadline_reminder {""service"":""denorm-registry""}"
+1789158643634,"01:30:43 PM [app] INFO: Denorm plugin registered: employer_monthly {""service"":""denorm-registry""}"
+1789158643634,"01:30:43 PM [app] INFO: Denorm plugin registered: trust-wmb-start {""service"":""denorm-registry""}"
+1789158643634,"01:30:43 PM [app] INFO: Denorm plugin registered: trust-wmb-restart {""service"":""denorm-registry""}"
+1789158643634,"01:30:43 PM [app] INFO: Denorm plugin registered: trust-wmb-terminate {""service"":""denorm-registry""}"
+1789158643635,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_accepted {""service"":""denorm-registry""}"
+1789158643635,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_asi {""service"":""denorm-registry""}"
+1789158643635,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_ban {""service"":""denorm-registry""}"
+1789158643636,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_ban_facility {""service"":""denorm-registry""}"
+1789158643636,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_ban_jobtype {""service"":""denorm-registry""}"
+1789158643636,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_department {""service"":""denorm-registry""}"
+1789158643636,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_dnc {""service"":""denorm-registry""}"
+1789158643636,"01:30:43 PM [app] INFO: Denorm plugin registered: sitespecific_t631_interview {""service"":""denorm-registry""}"
+1789158643637,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_eba {""service"":""denorm-registry""}"
+1789158643637,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_hfe {""service"":""denorm-registry""}"
+1789158643637,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_hta_home_employer {""service"":""denorm-registry""}"
+1789158643637,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_primary_unavailable {""service"":""denorm-registry""}"
+1789158643637,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_singleshift {""service"":""denorm-registry""}"
+1789158643637,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_skill {""service"":""denorm-registry""}"
+1789158643638,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_status {""service"":""denorm-registry""}"
+1789158643638,"01:30:43 PM [app] INFO: Denorm plugin registered: dispatch_ws {""service"":""denorm-registry""}"
+1789158643638,"01:30:43 PM [app] INFO: Denorm plugin registered: worker_ban_active {""service"":""denorm-registry""}"
+1789158643638,"01:30:43 PM [app] INFO: Registered cron plugin: denorm_backfill {""service"":""cron-registry""}"
+1789158643638,"01:30:43 PM [app] INFO: Registered cron plugin: denorm_stale {""service"":""cron-registry""}"
+1789158643638,"01:30:43 PM [app] INFO: Registered cron plugin: ebs_pump {""service"":""cron-registry""}"
+1789158643640,"01:30:43 PM [app] INFO: Registered cron plugin: file-consistency-sweep {""service"":""cron-registry""}"
+1789158643640,"01:30:43 PM [app] INFO: Registered cron plugin: session-prune {""service"":""cron-registry""}"
+1789158643640,"01:30:43 PM [app] INFO: Registered cron plugin: entity_notes_orphan_sweep {""service"":""cron-registry""}"
+1789158643640,"01:30:43 PM [app] INFO: Registered cron plugin: entity_files_orphan_sweep {""service"":""cron-registry""}"
+1789158643640,"01:30:43 PM [app] INFO: Registered cron plugin: entity_metadata_orphan_sweep {""service"":""cron-registry""}"
+1789158643640,"01:30:43 PM [app] INFO: Registered cron plugin: wc-cache-sweep {""service"":""cron-registry""}"
+1789158643640,"01:30:43 PM [app] INFO: Registered cron plugin: cron-tick-emitter {""service"":""cron-registry""}"
+1789158643643,"01:30:43 PM [app] INFO: Cron plugins registered {""service"":""cron-plugins"",""plugins"":[""data-retention"",""process-wmb-batch"",""scheduled-benefit-scan"",""worker-certification-active-scan"",""log-cleanup"",""btu-member-status-scan"",""ledger-charge-cron"",""bao-cobra-billing"",""bao-dp-billing"",""bao-cobra-status-scan"",""bao-member-status-scan"",""bao-cobra-case-reconcile"",""bao-dc-release-queued"",""bao-case-deadline-lapse"",""dispatch-job-poll"",""bulk-deliver"",""sitespecific-t631-dispatch-job-group-fetch"",""sitespecific-t631-facility-fetch"",""sitespecific-t631-tos-fetch"",""sitespecific-t631-worker-fetch"",""gbhet-pension-sla-reconcile"",""gbhet-pension-shares-reconcile"",""denorm_backfill"",""denorm_stale"",""ebs_pump"",""file-consistency-sweep"",""session-prune"",""entity_notes_orphan_sweep"",""entity_files_orphan_sweep"",""entity_metadata_orphan_sweep"",""wc-cache-sweep"",""cron-tick-emitter""]}"
+1789158643643,"01:30:43 PM [app] INFO: Bootstrapping singleton plugin configs {""service"":""singleton-seeder""}"
+1789158643829,"01:30:43 PM [app] INFO: Seeded singleton plugin config: data-retention {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""data-retention""}"
+1789158643879,"01:30:43 PM [app] INFO: Seeded singleton plugin config: process-wmb-batch {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""process-wmb-batch""}"
+1789158643913,"01:30:43 PM [app] INFO: Seeded singleton plugin config: worker-certification-active-scan {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""worker-certification-active-scan""}"
+1789158643948,"01:30:43 PM [app] INFO: Seeded singleton plugin config: log-cleanup {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""log-cleanup""}"
+1789158643992,"01:30:43 PM [app] INFO: Seeded singleton plugin config: btu-member-status-scan {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""btu-member-status-scan""}"
+1789158644026,"01:30:44 PM [app] INFO: Seeded singleton plugin config: ledger-charge-cron {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""ledger-charge-cron""}"
+1789158644068,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bao-cobra-billing {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bao-cobra-billing""}"
+1789158644107,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bao-dp-billing {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bao-dp-billing""}"
+1789158644150,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bao-cobra-status-scan {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bao-cobra-status-scan""}"
+1789158644184,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bao-member-status-scan {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bao-member-status-scan""}"
+1789158644224,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bao-cobra-case-reconcile {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bao-cobra-case-reconcile""}"
+1789158644257,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bao-dc-release-queued {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bao-dc-release-queued""}"
+1789158644286,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bao-case-deadline-lapse {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bao-case-deadline-lapse""}"
+1789158644317,"01:30:44 PM [app] INFO: Seeded singleton plugin config: dispatch-job-poll {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""dispatch-job-poll""}"
+1789158644348,"01:30:44 PM [app] INFO: Seeded singleton plugin config: bulk-deliver {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""bulk-deliver""}"
+1789158644377,"01:30:44 PM [app] INFO: Seeded singleton plugin config: sitespecific-t631-dispatch-job-group-fetch {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""sitespecific-t631-dispatch-job-group-fetch""}"
+1789158644406,"01:30:44 PM [app] INFO: Seeded singleton plugin config: sitespecific-t631-facility-fetch {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""sitespecific-t631-facility-fetch""}"
+1789158644439,"01:30:44 PM [app] INFO: Seeded singleton plugin config: sitespecific-t631-tos-fetch {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""sitespecific-t631-tos-fetch""}"
+1789158644471,"01:30:44 PM [app] INFO: Seeded singleton plugin config: sitespecific-t631-worker-fetch {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""sitespecific-t631-worker-fetch""}"
+1789158644504,"01:30:44 PM [app] INFO: Seeded singleton plugin config: gbhet-pension-sla-reconcile {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""gbhet-pension-sla-reconcile""}"
+1789158644535,"01:30:44 PM [app] INFO: Seeded singleton plugin config: gbhet-pension-shares-reconcile {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""gbhet-pension-shares-reconcile""}"
+1789158644567,"01:30:44 PM [app] INFO: Seeded singleton plugin config: denorm_backfill {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""denorm_backfill""}"
+1789158644597,"01:30:44 PM [app] INFO: Seeded singleton plugin config: denorm_stale {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""denorm_stale""}"
+1789158644629,"01:30:44 PM [app] INFO: Seeded singleton plugin config: ebs_pump {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""ebs_pump""}"
+1789158644663,"01:30:44 PM [app] INFO: Seeded singleton plugin config: file-consistency-sweep {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""file-consistency-sweep""}"
+1789158644693,"01:30:44 PM [app] INFO: Seeded singleton plugin config: session-prune {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""session-prune""}"
+1789158644723,"01:30:44 PM [app] INFO: Seeded singleton plugin config: entity_notes_orphan_sweep {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""entity_notes_orphan_sweep""}"
+1789158644755,"01:30:44 PM [app] INFO: Seeded singleton plugin config: entity_files_orphan_sweep {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""entity_files_orphan_sweep""}"
+1789158644788,"01:30:44 PM [app] INFO: Seeded singleton plugin config: entity_metadata_orphan_sweep {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""entity_metadata_orphan_sweep""}"
+1789158644825,"01:30:44 PM [app] INFO: Seeded singleton plugin config: wc-cache-sweep {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""wc-cache-sweep""}"
+1789158644855,"01:30:44 PM [app] INFO: Seeded singleton plugin config: cron-tick-emitter {""service"":""singleton-seeder"",""kind"":""cron"",""pluginId"":""cron-tick-emitter""}"
+1789158644855,"01:30:44 PM [app] INFO: Singleton plugin config bootstrap completed {""service"":""singleton-seeder"",""created"":31,""skipped"":0,""errors"":0}"
+1789158644871,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""313e63b7-ded1-4dff-bbd3-29a8d0b498b8"",""description"":""Updated cron configuration bao-case-deadline-lapse \""BAO - Close Lapsed Cases\"""",""meta"":{""args"":[""313e63b7-ded1-4dff-bbd3-29a8d0b498b8"",{""enabled"":false}],""before"":{""config"":{""id"":""313e63b7-ded1-4dff-bbd3-29a8d0b498b8"",""pluginKind"":""cron"",""pluginId"":""bao-case-deadline-lapse"",""enabled"":true,""name"":""BAO - Close Lapsed Cases"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""313e63b7-ded1-4dff-bbd3-29a8d0b498b8"",""pluginKind"":""cron"",""pluginId"":""bao-case-deadline-lapse"",""enabled"":false,""name"":""BAO - Close Lapsed Cases"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""313e63b7-ded1-4dff-bbd3-29a8d0b498b8"",""pluginKind"":""cron"",""pluginId"":""bao-case-deadline-lapse"",""enabled"":true,""name"":""BAO - Close Lapsed Cases"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""313e63b7-ded1-4dff-bbd3-29a8d0b498b8"",""pluginKind"":""cron"",""pluginId"":""bao-case-deadline-lapse"",""enabled"":false,""name"":""BAO - Close Lapsed Cases"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644882,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""8ee03b34-072f-4350-90ea-311c70695c91"",""description"":""Updated cron configuration bao-cobra-case-reconcile \""BAO - COBRA Case Reconciliation\"""",""meta"":{""args"":[""8ee03b34-072f-4350-90ea-311c70695c91"",{""enabled"":false}],""before"":{""config"":{""id"":""8ee03b34-072f-4350-90ea-311c70695c91"",""pluginKind"":""cron"",""pluginId"":""bao-cobra-case-reconcile"",""enabled"":true,""name"":""BAO - COBRA Case Reconciliation"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""8ee03b34-072f-4350-90ea-311c70695c91"",""pluginKind"":""cron"",""pluginId"":""bao-cobra-case-reconcile"",""enabled"":false,""name"":""BAO - COBRA Case Reconciliation"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""8ee03b34-072f-4350-90ea-311c70695c91"",""pluginKind"":""cron"",""pluginId"":""bao-cobra-case-reconcile"",""enabled"":true,""name"":""BAO - COBRA Case Reconciliation"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""8ee03b34-072f-4350-90ea-311c70695c91"",""pluginKind"":""cron"",""pluginId"":""bao-cobra-case-reconcile"",""enabled"":false,""name"":""BAO - COBRA Case Reconciliation"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644892,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""3fcce7e6-aa38-476f-9bd9-2f6216cc194a"",""description"":""Updated cron configuration bao-dc-release-queued \""BAO DC — Release Queued Grant Months\"""",""meta"":{""args"":[""3fcce7e6-aa38-476f-9bd9-2f6216cc194a"",{""enabled"":false}],""before"":{""config"":{""id"":""3fcce7e6-aa38-476f-9bd9-2f6216cc194a"",""pluginKind"":""cron"",""pluginId"":""bao-dc-release-queued"",""enabled"":true,""name"":""BAO DC — Release Queued Grant Months"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""3fcce7e6-aa38-476f-9bd9-2f6216cc194a"",""pluginKind"":""cron"",""pluginId"":""bao-dc-release-queued"",""enabled"":false,""name"":""BAO DC — Release Queued Grant Months"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""3fcce7e6-aa38-476f-9bd9-2f6216cc194a"",""pluginKind"":""cron"",""pluginId"":""bao-dc-release-queued"",""enabled"":true,""name"":""BAO DC — Release Queued Grant Months"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""3fcce7e6-aa38-476f-9bd9-2f6216cc194a"",""pluginKind"":""cron"",""pluginId"":""bao-dc-release-queued"",""enabled"":false,""name"":""BAO DC — Release Queued Grant Months"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644904,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""022c46af-b563-409a-88c3-3eb0e0767dac"",""description"":""Updated cron configuration btu-member-status-scan \""BTU Member Status Scan\"""",""meta"":{""args"":[""022c46af-b563-409a-88c3-3eb0e0767dac"",{""enabled"":false}],""before"":{""config"":{""id"":""022c46af-b563-409a-88c3-3eb0e0767dac"",""pluginKind"":""cron"",""pluginId"":""btu-member-status-scan"",""enabled"":true,""name"":""BTU Member Status Scan"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""022c46af-b563-409a-88c3-3eb0e0767dac"",""pluginKind"":""cron"",""pluginId"":""btu-member-status-scan"",""enabled"":false,""name"":""BTU Member Status Scan"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""022c46af-b563-409a-88c3-3eb0e0767dac"",""pluginKind"":""cron"",""pluginId"":""btu-member-status-scan"",""enabled"":true,""name"":""BTU Member Status Scan"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""022c46af-b563-409a-88c3-3eb0e0767dac"",""pluginKind"":""cron"",""pluginId"":""btu-member-status-scan"",""enabled"":false,""name"":""BTU Member Status Scan"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644914,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""d5bf44b0-46e4-4cdd-88ae-54cae7f56da7"",""description"":""Updated cron configuration cron-tick-emitter \""Cron Tick Emitter\"""",""meta"":{""args"":[""d5bf44b0-46e4-4cdd-88ae-54cae7f56da7"",{""enabled"":false}],""before"":{""config"":{""id"":""d5bf44b0-46e4-4cdd-88ae-54cae7f56da7"",""pluginKind"":""cron"",""pluginId"":""cron-tick-emitter"",""enabled"":true,""name"":""Cron Tick Emitter"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""d5bf44b0-46e4-4cdd-88ae-54cae7f56da7"",""pluginKind"":""cron"",""pluginId"":""cron-tick-emitter"",""enabled"":false,""name"":""Cron Tick Emitter"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""d5bf44b0-46e4-4cdd-88ae-54cae7f56da7"",""pluginKind"":""cron"",""pluginId"":""cron-tick-emitter"",""enabled"":true,""name"":""Cron Tick Emitter"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""d5bf44b0-46e4-4cdd-88ae-54cae7f56da7"",""pluginKind"":""cron"",""pluginId"":""cron-tick-emitter"",""enabled"":false,""name"":""Cron Tick Emitter"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644925,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""02404988-237e-4861-ac52-470e97ec6328"",""description"":""Updated cron configuration data-retention \""Data Retention Sweep\"""",""meta"":{""args"":[""02404988-237e-4861-ac52-470e97ec6328"",{""enabled"":false}],""before"":{""config"":{""id"":""02404988-237e-4861-ac52-470e97ec6328"",""pluginKind"":""cron"",""pluginId"":""data-retention"",""enabled"":true,""name"":""Data Retention Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""02404988-237e-4861-ac52-470e97ec6328"",""pluginKind"":""cron"",""pluginId"":""data-retention"",""enabled"":false,""name"":""Data Retention Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""02404988-237e-4861-ac52-470e97ec6328"",""pluginKind"":""cron"",""pluginId"":""data-retention"",""enabled"":true,""name"":""Data Retention Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""02404988-237e-4861-ac52-470e97ec6328"",""pluginKind"":""cron"",""pluginId"":""data-retention"",""enabled"":false,""name"":""Data Retention Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644934,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""32fab662-095c-46cd-b154-904fec4294c6"",""description"":""Updated cron configuration denorm_backfill \""Denorm Backfill\"""",""meta"":{""args"":[""32fab662-095c-46cd-b154-904fec4294c6"",{""enabled"":false}],""before"":{""config"":{""id"":""32fab662-095c-46cd-b154-904fec4294c6"",""pluginKind"":""cron"",""pluginId"":""denorm_backfill"",""enabled"":true,""name"":""Denorm Backfill"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""32fab662-095c-46cd-b154-904fec4294c6"",""pluginKind"":""cron"",""pluginId"":""denorm_backfill"",""enabled"":false,""name"":""Denorm Backfill"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""32fab662-095c-46cd-b154-904fec4294c6"",""pluginKind"":""cron"",""pluginId"":""denorm_backfill"",""enabled"":true,""name"":""Denorm Backfill"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""32fab662-095c-46cd-b154-904fec4294c6"",""pluginKind"":""cron"",""pluginId"":""denorm_backfill"",""enabled"":false,""name"":""Denorm Backfill"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644943,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""149c743f-3e74-4728-9e94-c895d8af4f8e"",""description"":""Updated cron configuration denorm_stale \""Denorm Stale Recompute\"""",""meta"":{""args"":[""149c743f-3e74-4728-9e94-c895d8af4f8e"",{""enabled"":false}],""before"":{""config"":{""id"":""149c743f-3e74-4728-9e94-c895d8af4f8e"",""pluginKind"":""cron"",""pluginId"":""denorm_stale"",""enabled"":true,""name"":""Denorm Stale Recompute"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""149c743f-3e74-4728-9e94-c895d8af4f8e"",""pluginKind"":""cron"",""pluginId"":""denorm_stale"",""enabled"":false,""name"":""Denorm Stale Recompute"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""149c743f-3e74-4728-9e94-c895d8af4f8e"",""pluginKind"":""cron"",""pluginId"":""denorm_stale"",""enabled"":true,""name"":""Denorm Stale Recompute"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""149c743f-3e74-4728-9e94-c895d8af4f8e"",""pluginKind"":""cron"",""pluginId"":""denorm_stale"",""enabled"":false,""name"":""Denorm Stale Recompute"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644952,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""883750b3-e623-4214-860e-15f854f5a98e"",""description"":""Updated cron configuration dispatch-job-poll \""Dispatch Job Poll\"""",""meta"":{""args"":[""883750b3-e623-4214-860e-15f854f5a98e"",{""enabled"":false}],""before"":{""config"":{""id"":""883750b3-e623-4214-860e-15f854f5a98e"",""pluginKind"":""cron"",""pluginId"":""dispatch-job-poll"",""enabled"":true,""name"":""Dispatch Job Poll"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""883750b3-e623-4214-860e-15f854f5a98e"",""pluginKind"":""cron"",""pluginId"":""dispatch-job-poll"",""enabled"":false,""name"":""Dispatch Job Poll"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""883750b3-e623-4214-860e-15f854f5a98e"",""pluginKind"":""cron"",""pluginId"":""dispatch-job-poll"",""enabled"":true,""name"":""Dispatch Job Poll"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""883750b3-e623-4214-860e-15f854f5a98e"",""pluginKind"":""cron"",""pluginId"":""dispatch-job-poll"",""enabled"":false,""name"":""Dispatch Job Poll"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644962,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""c48813f4-90c0-4b58-8758-aea409a8d2fe"",""description"":""Updated cron configuration ebs_pump \""Scheduled Event Bus Pump\"""",""meta"":{""args"":[""c48813f4-90c0-4b58-8758-aea409a8d2fe"",{""enabled"":false}],""before"":{""config"":{""id"":""c48813f4-90c0-4b58-8758-aea409a8d2fe"",""pluginKind"":""cron"",""pluginId"":""ebs_pump"",""enabled"":true,""name"":""Scheduled Event Bus Pump"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""c48813f4-90c0-4b58-8758-aea409a8d2fe"",""pluginKind"":""cron"",""pluginId"":""ebs_pump"",""enabled"":false,""name"":""Scheduled Event Bus Pump"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""c48813f4-90c0-4b58-8758-aea409a8d2fe"",""pluginKind"":""cron"",""pluginId"":""ebs_pump"",""enabled"":true,""name"":""Scheduled Event Bus Pump"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""c48813f4-90c0-4b58-8758-aea409a8d2fe"",""pluginKind"":""cron"",""pluginId"":""ebs_pump"",""enabled"":false,""name"":""Scheduled Event Bus Pump"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644971,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""3e47ef58-e820-4e9d-9f09-3b0ecd6cc05d"",""description"":""Updated cron configuration entity_files_orphan_sweep \""Entity Files Orphan Sweep\"""",""meta"":{""args"":[""3e47ef58-e820-4e9d-9f09-3b0ecd6cc05d"",{""enabled"":false}],""before"":{""config"":{""id"":""3e47ef58-e820-4e9d-9f09-3b0ecd6cc05d"",""pluginKind"":""cron"",""pluginId"":""entity_files_orphan_sweep"",""enabled"":true,""name"":""Entity Files Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""3e47ef58-e820-4e9d-9f09-3b0ecd6cc05d"",""pluginKind"":""cron"",""pluginId"":""entity_files_orphan_sweep"",""enabled"":false,""name"":""Entity Files Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""3e47ef58-e820-4e9d-9f09-3b0ecd6cc05d"",""pluginKind"":""cron"",""pluginId"":""entity_files_orphan_sweep"",""enabled"":true,""name"":""Entity Files Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""3e47ef58-e820-4e9d-9f09-3b0ecd6cc05d"",""pluginKind"":""cron"",""pluginId"":""entity_files_orphan_sweep"",""enabled"":false,""name"":""Entity Files Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644981,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""da1d49f3-f0a6-4eac-8108-e7776f92878c"",""description"":""Updated cron configuration entity_metadata_orphan_sweep \""Entity Metadata Orphan Sweep\"""",""meta"":{""args"":[""da1d49f3-f0a6-4eac-8108-e7776f92878c"",{""enabled"":false}],""before"":{""config"":{""id"":""da1d49f3-f0a6-4eac-8108-e7776f92878c"",""pluginKind"":""cron"",""pluginId"":""entity_metadata_orphan_sweep"",""enabled"":true,""name"":""Entity Metadata Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""da1d49f3-f0a6-4eac-8108-e7776f92878c"",""pluginKind"":""cron"",""pluginId"":""entity_metadata_orphan_sweep"",""enabled"":false,""name"":""Entity Metadata Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""da1d49f3-f0a6-4eac-8108-e7776f92878c"",""pluginKind"":""cron"",""pluginId"":""entity_metadata_orphan_sweep"",""enabled"":true,""name"":""Entity Metadata Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""da1d49f3-f0a6-4eac-8108-e7776f92878c"",""pluginKind"":""cron"",""pluginId"":""entity_metadata_orphan_sweep"",""enabled"":false,""name"":""Entity Metadata Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158644989,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""dd77b53b-5068-49c4-8c76-da879be58a66"",""description"":""Updated cron configuration entity_notes_orphan_sweep \""Entity Notes Orphan Sweep\"""",""meta"":{""args"":[""dd77b53b-5068-49c4-8c76-da879be58a66"",{""enabled"":false}],""before"":{""config"":{""id"":""dd77b53b-5068-49c4-8c76-da879be58a66"",""pluginKind"":""cron"",""pluginId"":""entity_notes_orphan_sweep"",""enabled"":true,""name"":""Entity Notes Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""dd77b53b-5068-49c4-8c76-da879be58a66"",""pluginKind"":""cron"",""pluginId"":""entity_notes_orphan_sweep"",""enabled"":false,""name"":""Entity Notes Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""dd77b53b-5068-49c4-8c76-da879be58a66"",""pluginKind"":""cron"",""pluginId"":""entity_notes_orphan_sweep"",""enabled"":true,""name"":""Entity Notes Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""dd77b53b-5068-49c4-8c76-da879be58a66"",""pluginKind"":""cron"",""pluginId"":""entity_notes_orphan_sweep"",""enabled"":false,""name"":""Entity Notes Orphan Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158645000,"01:30:44 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""13e3aeec-b629-4161-9fd9-2170ef80a90a"",""description"":""Updated cron configuration session-prune \""Session Prune\"""",""meta"":{""args"":[""13e3aeec-b629-4161-9fd9-2170ef80a90a"",{""enabled"":false}],""before"":{""config"":{""id"":""13e3aeec-b629-4161-9fd9-2170ef80a90a"",""pluginKind"":""cron"",""pluginId"":""session-prune"",""enabled"":true,""name"":""Session Prune"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""13e3aeec-b629-4161-9fd9-2170ef80a90a"",""pluginKind"":""cron"",""pluginId"":""session-prune"",""enabled"":false,""name"":""Session Prune"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""13e3aeec-b629-4161-9fd9-2170ef80a90a"",""pluginKind"":""cron"",""pluginId"":""session-prune"",""enabled"":true,""name"":""Session Prune"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""13e3aeec-b629-4161-9fd9-2170ef80a90a"",""pluginKind"":""cron"",""pluginId"":""session-prune"",""enabled"":false,""name"":""Session Prune"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158645017,"01:30:45 PM [storage] INFO: Storage operation: pluginConfigs.update {""service"":""sirius"",""module"":""pluginConfigs"",""operation"":""update"",""entity_id"":""dfdabc84-d951-478f-a32f-9652c71761d7"",""description"":""Updated cron configuration wc-cache-sweep \""Web Client Cache Sweep\"""",""meta"":{""args"":[""dfdabc84-d951-478f-a32f-9652c71761d7"",{""enabled"":false}],""before"":{""config"":{""id"":""dfdabc84-d951-478f-a32f-9652c71761d7"",""pluginKind"":""cron"",""pluginId"":""wc-cache-sweep"",""enabled"":true,""name"":""Web Client Cache Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""after"":{""config"":{""id"":""dfdabc84-d951-478f-a32f-9652c71761d7"",""pluginKind"":""cron"",""pluginId"":""wc-cache-sweep"",""enabled"":false,""name"":""Web Client Cache Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}},""changes"":{""config"":{""from"":{""id"":""dfdabc84-d951-478f-a32f-9652c71761d7"",""pluginKind"":""cron"",""pluginId"":""wc-cache-sweep"",""enabled"":true,""name"":""Web Client Cache Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}},""to"":{""id"":""dfdabc84-d951-478f-a32f-9652c71761d7"",""pluginKind"":""cron"",""pluginId"":""wc-cache-sweep"",""enabled"":false,""name"":""Web Client Cache Sweep"",""siriusId"":null,""ordering"":0,""isSingleton"":true,""data"":{}}}}}}"
+1789158645404,{
+1789158645404,"  ""loader"": ""lockout-bootstrap-crons"","
+1789158645404,"  ""singletonConfigs"": 31,"
+1789158645404,"  ""totalCronConfigs"": 31,"
+1789158645404,"  ""disabledThisRun"": 15,"
+1789158645404,"  ""enabledAfter"": 0"
+1789158645404,}
+1789158645405,DONE
+1789158645478,'"=== genders: npx tsx /app/scripts/s1-migration/dev/seed-genders.ts ==="
+1789158648127,[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)
+1789158648139,[db] driver=neon (serverless/WebSocket)
+1789158648140,[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+1789158648449,"01:30:48 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Male"",""description"":""Created option \""Male\"""",""meta"":{""args"":[""gender"",{""name"":""Male"",""code"":""M""}],""after"":{""id"":""40e59b46-a812-422c-961d-55c9ea2329d1"",""name"":""Male"",""code"":""M"",""nota"":false,""sequence"":0,""data"":null}}}"
+1789158648459,"01:30:48 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Female"",""description"":""Created option \""Female\"""",""meta"":{""args"":[""gender"",{""name"":""Female"",""code"":""F""}],""after"":{""id"":""05f4daf1-ae20-4ce7-a5f3-2cdac1153abf"",""name"":""Female"",""code"":""F"",""nota"":false,""sequence"":0,""data"":null}}}"
+1789158648468,"01:30:48 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Nonbinary"",""description"":""Created option \""Nonbinary\"""",""meta"":{""args"":[""gender"",{""name"":""Nonbinary"",""code"":""NB""}],""after"":{""id"":""54ea9530-0a39-4359-8952-13ff25806118"",""name"":""Nonbinary"",""code"":""NB"",""nota"":false,""sequence"":0,""data"":null}}}"
+1789158648507,"01:30:48 PM [storage] INFO: Storage operation: options.create {""service"":""sirius"",""module"":""options"",""operation"":""create"",""entity_id"":""Other"",""description"":""Created option \""Other\"""",""meta"":{""args"":[""gender"",{""name"":""Other"",""code"":""O""}],""after"":{""id"":""56f52b5c-57f2-4287-8dd1-8258a180345e"",""name"":""Other"",""code"":""O"",""nota"":false,""sequence"":0,""data"":null}}}"
+1789158648514,"{""seeded"":5,""present"":0}"
+1789158648529,Error maintaining entity metadata: DrizzleQueryError: Failed query: 
+1789158648529,    SELECT 1
+1789158648529,    FROM information_schema.columns
+1789158648529,    WHERE table_schema = 'public'
+1789158648529,      AND table_name = 'entity_metadata'
+1789158648529,      AND column_name = 'context_id'
+1789158648529,    LIMIT 1
+1789158648529,  
+1789158648529,params: 
+1789158648529,    at NeonPreparedQuery.queryWithCache (/app/node_modules/src/pg-core/session.ts:73:11)
+1789158648529,    at runNextTicks (node:internal/process/task_queues:60:5)
+1789158648529,    at process.processImmediate (node:internal/timers:454:9)
+1789158648529,    at process.callbackTrampoline (node:internal/async_hooks:130:17)
+1789158648529,    at async NeonPreparedQuery.execute (/app/node_modules/src/neon-serverless/session.ts:147:11)
+1789158648529,    ... 2 lines matching cause stack trace ...
+1789158648529,    at async maintainEntityMetadata (/app/server/storage/middleware/logging.ts:840:7)
+1789158648529,    at async maintain (/app/server/storage/middleware/logging.ts:999:11)

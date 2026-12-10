@@ -1,0 +1,188 @@
+~ $ aws scheduler list-schedules \
+>   --region us-west-2 --group-name sirius-migration \
+>   --query 'Schedules[].{Name:Name,State:State}'
+[
+    {
+        "Name": "sirius-s1-daily-late-check",
+        "State": "ENABLED"
+    },
+    {
+        "Name": "sirius-s1-daily",
+        "State": "ENABLED"
+    }
+]
+~ $ 
+~ $ for name in sirius-s1-daily sirius-s1-daily-late-check; do
+>   aws scheduler get-schedule \
+>     --region us-west-2 --group-name sirius-migration --name "$name" \
+>     --query '{Name:Name,State:State,Expression:ScheduleExpression,Timezone:ScheduleExpressionTimezone,TargetArn:Target.Arn,Role:Target.RoleArn,Ecs:Target.EcsParameters,Retry:Target.RetryPolicy,DLQ:Target.DeadLetterConfig}'
+> done
+{
+{
+    "Name": "sirius-s1-daily",
+    "State": "ENABLED",
+    "Expression": "cron(1 0 ? * MON-FRI *)",
+    "Timezone": "America/Los_Angeles",
+    "TargetArn": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww",
+    "Role": "arn:aws:iam::142403088251:role/sirius-s1-daily-scheduler",
+    "Ecs": {
+        "TaskDefinitionArn": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:44",
+        "TaskCount": 1,
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+            "awsvpcConfiguration": {
+                "Subnets": [
+                    "subnet-0e7af2a6b4647bd81",
+                    "subnet-03699c6ad5e18300d"
+                ],
+                "SecurityGroups": [
+                    "sg-0efb70f1b05b295b4"
+                ],
+                "AssignPublicIp": "ENABLED"
+            }
+        }
+    },
+    "Retry": {
+        "MaximumEventAgeInSeconds": 60,
+        "MaximumRetryAttempts": 0
+    },
+    "DLQ": {
+        "Arn": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+    }
+}
+...skipping...
+    "TargetArn": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww",
+    "Role": "arn:aws:iam::142403088251:role/sirius-s1-daily-scheduler",
+    "Ecs": {
+        "TaskDefinitionArn": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:44",
+        "TaskCount": 1,
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+            "awsvpcConfiguration": {
+                "Subnets": [
+                    "subnet-0e7af2a6b4647bd81",
+                    "subnet-03699c6ad5e18300d"
+                ],
+                "SecurityGroups": [
+                    "sg-0efb70f1b05b295b4"
+                ],
+                "AssignPublicIp": "ENABLED"
+            }
+        }
+    },
+    "Retry": {
+        "MaximumEventAgeInSeconds": 60,
+        "MaximumRetryAttempts": 0
+    },
+    "DLQ": {
+        "Arn": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+    }
+}
+{
+    "Name": "sirius-s1-daily-late-check",
+    "State": "ENABLED",
+    "Expression": "cron(0 9 ? * MON-FRI *)",
+    "Timezone": "America/Los_Angeles",
+    "TargetArn": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww",
+    "Role": "arn:aws:iam::142403088251:role/sirius-s1-daily-scheduler",
+    "Ecs": {
+        "TaskDefinitionArn": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:44",
+        "TaskCount": 1,
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+            "awsvpcConfiguration": {
+                "Subnets": [
+                    "subnet-0e7af2a6b4647bd81",
+                    "subnet-03699c6ad5e18300d"
+                ],
+                "SecurityGroups": [
+                    "sg-0efb70f1b05b295b4"
+                ],
+                "AssignPublicIp": "ENABLED"
+            }
+        }
+    },
+    "Retry": {
+        "MaximumEventAgeInSeconds": 60,
+        "MaximumRetryAttempts": 0
+    },
+    "DLQ": {
+        "Arn": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+    }
+}
+/bin/bash: -c: line 2: syntax error: unexpected end of file
+/bin/bash: -c: line 2: syntax error: unexpected end of file
+/bin/bash: -c: line 1: unexpected EOF while looking for matching `''
+{eventTime,eventID,errorCode,errorMessage,identityArn:.userIdentity.arn,taskDefinition:.requestParameters.taskDefinition,failures:.responseElements.failures,tasks:[.responseElements.tasks[]?.taskArn]}]': No such file or dire...skipping...
+{
+    "Name": "sirius-s1-daily-late-check",
+    "State": "ENABLED",
+    "Expression": "cron(0 9 ? * MON-FRI *)",
+    "Timezone": "America/Los_Angeles",
+    "TargetArn": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww",
+    "Role": "arn:aws:iam::142403088251:role/sirius-s1-daily-scheduler",
+    "Ecs": {
+        "TaskDefinitionArn": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:44",
+        "TaskCount": 1,
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+            "awsvpcConfiguration": {
+                "Subnets": [
+                    "subnet-0e7af2a6b4647bd81",
+                    "subnet-03699c6ad5e18300d"
+                ],
+                "SecurityGroups": [
+                    "sg-0efb70f1b05b295b4"
+                ],
+                "AssignPublicIp": "ENABLED"
+            }
+        }
+    },
+    "Retry": {
+        "MaximumEventAgeInSeconds": 60,
+        "MaximumRetryAttempts": 0
+    },
+    "DLQ": {
+        "Arn": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+    }
+}
+...skipping...
+{
+    "Name": "sirius-s1-daily-late-check",
+    "State": "ENABLED",
+    "Expression": "cron(0 9 ? * MON-FRI *)",
+    "Timezone": "America/Los_Angeles",
+    "TargetArn": "arn:aws:ecs:us-west-2:142403088251:cluster/fc-web-server-4bcead-s7vk0xww",
+    "Role": "arn:aws:iam::142403088251:role/sirius-s1-daily-scheduler",
+    "Ecs": {
+        "TaskDefinitionArn": "arn:aws:ecs:us-west-2:142403088251:task-definition/sirius-migration:44",
+        "TaskCount": 1,
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+            "awsvpcConfiguration": {
+                "Subnets": [
+                    "subnet-0e7af2a6b4647bd81",
+                    "subnet-03699c6ad5e18300d"
+                ],
+                "SecurityGroups": [
+                    "sg-0efb70f1b05b295b4"
+                ],
+                "AssignPublicIp": "ENABLED"
+            }
+        }
+    },
+    "Retry": {
+        "MaximumEventAgeInSeconds": 60,
+        "MaximumRetryAttempts": 0
+    },
+    "DLQ": {
+        "Arn": "arn:aws:sqs:us-west-2:142403088251:sirius-s1-daily-scheduler-dlq"
+    }
+}
+~ $ --region us-west-2 \
+>   --lookup-attributes AttributeKey=EventName,AttributeValue=RunTask \
+>   --start-time 2026-11-20T07:45:00Z \
+>   --end-time 2026-11-20T08:15:00Z --output json |
+>   jq '[.Events[].CloudTrailEvent | fromjson | {eventTime,eventID,errorCode,errorMessage,identityArn:.userIdentity.arn,taskDefinition:.requestParameters.taskDefinition,failures:.responseElements.failures,tasks:[.responseElements.tasks[]?.taskArn]}]'
+bash: --region: command not found
+~ $ 
