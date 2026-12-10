@@ -1,0 +1,1667 @@
+[
+  {
+    "file": "tests/admin-permissions-api.test.ts"
+  },
+  {
+    "file": "tests/admin-permissions-ui.test.tsx"
+  },
+  {
+    "file": "tests/admin-permissions.test.ts"
+  },
+  {
+    "file": "tests/auth-identities-last-used.test.ts"
+  },
+  {
+    "file": "tests/core-migration-status.test.ts"
+  },
+  {
+    "file": "tests/cron-history.test.ts"
+  },
+  {
+    "file": "tests/entity-metadata-policy.test.ts"
+  },
+  {
+    "file": "tests/entity-metadata-route.test.ts"
+  },
+  {
+    "file": "tests/entity-metadata-seed.test.ts"
+  },
+  {
+    "file": "tests/entity-note-denorm-events.test.ts"
+  },
+  {
+    "file": "tests/options-form-payload.test.ts"
+  },
+  {
+    "file": "tests/permissions.test.ts"
+  },
+  {
+    "file": "tests/worker-delete-permission.test.ts"
+  },
+  {
+    "file": "tests/access-policies/request-inputs.test.ts"
+  },
+  {
+    "file": "tests/architecture/env-registry-scope.test.ts"
+  },
+  {
+    "file": "tests/auth/account-authority.test.ts"
+  },
+  {
+    "file": "tests/auth/account-revocation-storage.test.ts"
+  },
+  {
+    "file": "tests/auth/auth-settings-route.test.ts"
+  },
+  {
+    "file": "tests/auth/auth-user-fetch.test.ts"
+  },
+  {
+    "file": "tests/auth/bootstrap-route.test.ts"
+  },
+  {
+    "file": "tests/auth/browser-request-protection.test.ts"
+  },
+  {
+    "file": "tests/auth/development-assets.test.ts"
+  },
+  {
+    "file": "tests/auth/device-cookie.test.ts"
+  },
+  {
+    "file": "tests/auth/local-admin-account.test.ts"
+  },
+  {
+    "file": "tests/auth/login-destination.test.ts"
+  },
+  {
+    "file": "tests/auth/masquerade-menu-refresh.test.tsx"
+  },
+  {
+    "file": "tests/auth/masquerade-search-route.test.ts"
+  },
+  {
+    "file": "tests/auth/okta-refresh-recovery.test.ts"
+  },
+  {
+    "file": "tests/auth/provider-account-refusals.test.ts"
+  },
+  {
+    "file": "tests/auth/provisioning-email-conflict.test.ts"
+  },
+  {
+    "file": "tests/auth/quick-masquerade.test.tsx"
+  },
+  {
+    "file": "tests/auth/saml-live-config.test.ts"
+  },
+  {
+    "file": "tests/auth/saml-roundtrip.test.ts"
+  },
+  {
+    "file": "tests/auth/session-cookie-policy.test.ts"
+  },
+  {
+    "file": "tests/auth/session-device.test.ts"
+  },
+  {
+    "file": "tests/auth/session-idle-timeout.test.ts"
+  },
+  {
+    "file": "tests/auth/session-lifecycle.test.ts"
+  },
+  {
+    "file": "tests/auth/sign-in-events.test.ts"
+  },
+  {
+    "file": "tests/auth/user-email-identity.test.ts"
+  },
+  {
+    "file": "tests/auth/websocket-origin.test.ts"
+  },
+  {
+    "file": "tests/bringup/core-migration-component-tables.test.ts"
+  },
+  {
+    "file": "tests/bringup/drift-remediation.test.ts"
+  },
+  {
+    "file": "tests/bringup/half-migrated-report.test.ts"
+  },
+  {
+    "file": "tests/bringup/retained-session-history.test.ts"
+  },
+  {
+    "file": "tests/bringup/schema-drift-oneoff-scratch.test.ts"
+  },
+  {
+    "file": "tests/bulk/mail-csv-interactions.test.tsx"
+  },
+  {
+    "file": "tests/bulk/mail-csv-ui.test.tsx"
+  },
+  {
+    "file": "tests/bulk/mail-csv.test.ts"
+  },
+  {
+    "file": "tests/bulk/offline-postal-db.test.ts"
+  },
+  {
+    "file": "tests/cardchecks/report-search.test.ts"
+  },
+  {
+    "file": "tests/catalog/plugin-catalogs.test.ts"
+  },
+  {
+    "file": "tests/catalog/read-route.test.ts"
+  },
+  {
+    "file": "tests/components/additional-plugin-gates.test.ts"
+  },
+  {
+    "file": "tests/components/component-cache.test.ts"
+  },
+  {
+    "file": "tests/components/component-disable-dependents.test.ts"
+  },
+  {
+    "file": "tests/components/component-ownership.test.ts"
+  },
+  {
+    "file": "tests/components/component-state.test.ts"
+  },
+  {
+    "file": "tests/components/component-status-route.test.ts"
+  },
+  {
+    "file": "tests/components/configuration-coherency.test.ts"
+  },
+  {
+    "file": "tests/components/configuration-consumers.test.ts"
+  },
+  {
+    "file": "tests/components/configuration-multiprocess.test.ts"
+  },
+  {
+    "file": "tests/components/optional-component-maintenance-guards.test.ts"
+  },
+  {
+    "file": "tests/components/plugin-config-cache.test.ts"
+  },
+  {
+    "file": "tests/components/synchronous-alter.test.ts"
+  },
+  {
+    "file": "tests/comm/address-identity.test.ts"
+  },
+  {
+    "file": "tests/comm/address-parsing-lines.test.ts"
+  },
+  {
+    "file": "tests/comm/bulk-enqueue-recipients.test.ts"
+  },
+  {
+    "file": "tests/comm/bulk-enqueue-templates.test.ts"
+  },
+  {
+    "file": "tests/comm/bulk-list-action-interactions.test.tsx"
+  },
+  {
+    "file": "tests/comm/bulk-list-action-radix-dialog.test.tsx"
+  },
+  {
+    "file": "tests/comm/bulk-participant-enrollment-storage.test.ts"
+  },
+  {
+    "file": "tests/comm/bulk-postal-template-body.test.ts"
+  },
+  {
+    "file": "tests/comm/email-optin-settings.test.tsx"
+  },
+  {
+    "file": "tests/comm/email-sender-capability.test.ts"
+  },
+  {
+    "file": "tests/comm/existing-message-chooser-content.test.tsx"
+  },
+  {
+    "file": "tests/comm/letter-pdf-render.test.ts"
+  },
+  {
+    "file": "tests/comm/letter-pdf.test.ts"
+  },
+  {
+    "file": "tests/comm/letter-render-queue.test.ts"
+  },
+  {
+    "file": "tests/comm/letter-svg-pdf.test.ts"
+  },
+  {
+    "file": "tests/comm/letter-svg-timeout.test.ts"
+  },
+  {
+    "file": "tests/comm/letter-svg.test.ts"
+  },
+  {
+    "file": "tests/comm/letter-template-normalization.test.ts"
+  },
+  {
+    "file": "tests/comm/lob-letter-payload.test.ts"
+  },
+  {
+    "file": "tests/comm/lob-mailing-confirmation.test.ts"
+  },
+  {
+    "file": "tests/comm/lob-postal-lifecycle.test.ts"
+  },
+  {
+    "file": "tests/comm/lob-provider.test.ts"
+  },
+  {
+    "file": "tests/comm/lob-status-callback.test.ts"
+  },
+  {
+    "file": "tests/comm/manual-interaction-retirement.test.tsx"
+  },
+  {
+    "file": "tests/comm/medium-fields.test.ts"
+  },
+  {
+    "file": "tests/comm/message-defaults-pdf.test.ts"
+  },
+  {
+    "file": "tests/comm/message-defaults-send.test.ts"
+  },
+  {
+    "file": "tests/comm/message-defaults.test.ts"
+  },
+  {
+    "file": "tests/comm/postal-address-lines.test.ts"
+  },
+  {
+    "file": "tests/comm/postal-preview-errors.test.ts"
+  },
+  {
+    "file": "tests/comm/postal-runtime.test.ts"
+  },
+  {
+    "file": "tests/comm/postal-sender-status.test.ts"
+  },
+  {
+    "file": "tests/comm/remote-letter-pdf.test.ts"
+  },
+  {
+    "file": "tests/comm/signed-callbacks.test.ts"
+  },
+  {
+    "file": "tests/comm/template-html-delivery.test.ts"
+  },
+  {
+    "file": "tests/comm/twilio-callback.test.ts"
+  },
+  {
+    "file": "tests/comm/worker-comms-benefit-history-db.test.ts"
+  },
+  {
+    "file": "tests/comm/worker-comms-compliance-routes.test.ts"
+  },
+  {
+    "file": "tests/comm/worker-comms-compliance-service.test.ts"
+  },
+  {
+    "file": "tests/comm/worker-comms-compliance-ui.test.tsx"
+  },
+  {
+    "file": "tests/comm/worker-comms-compliance.test.ts"
+  },
+  {
+    "file": "tests/comm/worker-comms-help.test.ts"
+  },
+  {
+    "file": "tests/config/configuration-sidebar-state.test.ts"
+  },
+  {
+    "file": "tests/config/local-filesystem-policy.test.ts"
+  },
+  {
+    "file": "tests/configuration/navigation-layout-coverage.test.ts"
+  },
+  {
+    "file": "tests/contacts/email-access-cache.test.ts"
+  },
+  {
+    "file": "tests/contacts/email-identity.test.ts"
+  },
+  {
+    "file": "tests/cron/cron-execution-policy.test.ts"
+  },
+  {
+    "file": "tests/cron/cron-scheduler-policy.test.ts"
+  },
+  {
+    "file": "tests/cron/entity-metadata-sweep.test.ts"
+  },
+  {
+    "file": "tests/cron/execution-lock.test.ts"
+  },
+  {
+    "file": "tests/cron/history-timestamps.test.ts"
+  },
+  {
+    "file": "tests/cron/ownership.test.ts"
+  },
+  {
+    "file": "tests/cron/run-outcome.test.ts"
+  },
+  {
+    "file": "tests/cron/scheduler-ownership.test.ts"
+  },
+  {
+    "file": "tests/cron/semaphore-storage.test.ts"
+  },
+  {
+    "file": "tests/dashboard/plugin-callbacks.test.ts"
+  },
+  {
+    "file": "tests/dashboard/refresh-state.test.ts"
+  },
+  {
+    "file": "tests/dashboard/wmb-scan-status-links.test.tsx"
+  },
+  {
+    "file": "tests/database/database-error.test.ts"
+  },
+  {
+    "file": "tests/database/error-messages.test.ts"
+  },
+  {
+    "file": "tests/database/transaction-errors.test.ts"
+  },
+  {
+    "file": "tests/dispatch/job-started-eligibility.test.ts"
+  },
+  {
+    "file": "tests/employers/compliance-enqueue-snapshot.test.ts"
+  },
+  {
+    "file": "tests/employers/compliance-letter.test.ts"
+  },
+  {
+    "file": "tests/employers/compliance-queue-report.test.ts"
+  },
+  {
+    "file": "tests/employers/compliance-report-tokens.test.ts"
+  },
+  {
+    "file": "tests/employers/compliance-upload-storage.test.ts"
+  },
+  {
+    "file": "tests/employers/employers-table-links.test.tsx"
+  },
+  {
+    "file": "tests/employers/policy-history-order.test.ts"
+  },
+  {
+    "file": "tests/env/env-override-rows.test.ts"
+  },
+  {
+    "file": "tests/env/env-secret-fingerprint.test.ts"
+  },
+  {
+    "file": "tests/event-notifier/cardcheck-status.test.ts"
+  },
+  {
+    "file": "tests/event-notifier/cardcheck-storage-events.test.ts"
+  },
+  {
+    "file": "tests/event-notifier/worker-ban.test.ts"
+  },
+  {
+    "file": "tests/flood/migration.test.ts"
+  },
+  {
+    "file": "tests/flood/plugins.test.ts"
+  },
+  {
+    "file": "tests/flood/vendor-operation.test.ts"
+  },
+  {
+    "file": "tests/forms/contributions.test.tsx"
+  },
+  {
+    "file": "tests/help/workflow-coverage.test.ts"
+  },
+  {
+    "file": "tests/help/workflow-help-routes.test.ts"
+  },
+  {
+    "file": "tests/html/sanitize-totality.test.ts"
+  },
+  {
+    "file": "tests/html/template-editor-enhancements.test.ts"
+  },
+  {
+    "file": "tests/html/template-editor-history.test.ts"
+  },
+  {
+    "file": "tests/html/template-html-routes.test.ts"
+  },
+  {
+    "file": "tests/html/template-html.test.ts"
+  },
+  {
+    "file": "tests/html/template-normalization.test.ts"
+  },
+  {
+    "file": "tests/html/template-table-tools.test.ts"
+  },
+  {
+    "file": "tests/html/template-text-tools.test.ts"
+  },
+  {
+    "file": "tests/logs/private-log-events.test.ts"
+  },
+  {
+    "file": "tests/logs/private-log-transport.test.ts"
+  },
+  {
+    "file": "tests/logs/timestamps.test.ts"
+  },
+  {
+    "file": "tests/maintenance/external-services.test.ts"
+  },
+  {
+    "file": "tests/maintenance/startup-deferrals.test.ts"
+  },
+  {
+    "file": "tests/ledger/balance-history-postgres.test.ts"
+  },
+  {
+    "file": "tests/ledger/charge-plugin-availability.test.ts"
+  },
+  {
+    "file": "tests/ledger/checkout-credit-posting.test.ts"
+  },
+  {
+    "file": "tests/ledger/checkout-errors.test.ts"
+  },
+  {
+    "file": "tests/ledger/checkout-method-persistence.test.ts"
+  },
+  {
+    "file": "tests/ledger/checkout-selection.test.ts"
+  },
+  {
+    "file": "tests/ledger/ea-invoice-balance-order.test.tsx"
+  },
+  {
+    "file": "tests/ledger/ea-payment-attachment.test.tsx"
+  },
+  {
+    "file": "tests/ledger/employer-pay-action.test.tsx"
+  },
+  {
+    "file": "tests/ledger/entity-file-preview-ui.test.tsx"
+  },
+  {
+    "file": "tests/ledger/immutable-identity-audit.test.ts"
+  },
+  {
+    "file": "tests/ledger/immutable-identity-help.test.ts"
+  },
+  {
+    "file": "tests/ledger/immutable-identity-postgres.test.ts"
+  },
+  {
+    "file": "tests/ledger/online-checkout.test.ts"
+  },
+  {
+    "file": "tests/ledger/online-payment-authority.test.ts"
+  },
+  {
+    "file": "tests/ledger/online-payment-edit-guard.test.ts"
+  },
+  {
+    "file": "tests/ledger/online-payment-foundations.test.ts"
+  },
+  {
+    "file": "tests/ledger/online-payment-schema.test.ts"
+  },
+  {
+    "file": "tests/ledger/online-payment-storage.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-allocation-executor.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-allocation-validation.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-attachment-server.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-attachment-ui.test.tsx"
+  },
+  {
+    "file": "tests/ledger/payment-attempts-contract.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-authorization-editor.test.tsx"
+  },
+  {
+    "file": "tests/ledger/payment-batch-assignment.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-direction-reports.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-direction.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-form-regression-ui.test.tsx"
+  },
+  {
+    "file": "tests/ledger/payment-gateway-capability.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-gateway-providers.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-help.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-initiation.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-list-refresh.test.tsx"
+  },
+  {
+    "file": "tests/ledger/payment-method-customer-authority.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-methods-security.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-save-consistency.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-settlement.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-type-correction-ui.test.tsx"
+  },
+  {
+    "file": "tests/ledger/payment-type-correction.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-type-options-postgres.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-type-ordinary-save.test.ts"
+  },
+  {
+    "file": "tests/ledger/payment-wc-boundary.test.ts"
+  },
+  {
+    "file": "tests/ledger/shared-checkout-receipt.test.tsx"
+  },
+  {
+    "file": "tests/ledger/stripe-add-payment-method.test.tsx"
+  },
+  {
+    "file": "tests/ledger/stripe-saved-checkout-action.test.tsx"
+  },
+  {
+    "file": "tests/ledger/worker-fixture-log-redaction.test.ts"
+  },
+  {
+    "file": "tests/ledger/worker-hours-transactions.test.ts"
+  },
+  {
+    "file": "tests/ledger/worker-ledger-payment.test.tsx"
+  },
+  {
+    "file": "tests/ledger/worker-method-setup-routes.test.ts"
+  },
+  {
+    "file": "tests/ledger/worker-payable-routes.test.ts"
+  },
+  {
+    "file": "tests/ledger/worker-payable-storage-contract.test.ts"
+  },
+  {
+    "file": "tests/ledger/worker-payment-methods-access.test.tsx"
+  },
+  {
+    "file": "tests/migrations/auth-identity-refresh-repair.test.ts"
+  },
+  {
+    "file": "tests/migrations/core-migration-extensions.test.ts"
+  },
+  {
+    "file": "tests/migrations/ledger-payment-attachments-migration.test.ts"
+  },
+  {
+    "file": "tests/migrations/local-rename-guard.test.ts"
+  },
+  {
+    "file": "tests/migrations/notes-publish-compatibility.test.ts"
+  },
+  {
+    "file": "tests/migrations/process-metadata-publish-compatibility.test.ts"
+  },
+  {
+    "file": "tests/migrations/process-provenance-contract.test.ts"
+  },
+  {
+    "file": "tests/migrations/publish-compatibility.test.ts"
+  },
+  {
+    "file": "tests/migrations/trust-benefit-colors.test.ts"
+  },
+  {
+    "file": "tests/notes/delete-refusal-postgres.test.ts"
+  },
+  {
+    "file": "tests/notes/note-display.test.tsx"
+  },
+  {
+    "file": "tests/oneoff/routes.test.ts"
+  },
+  {
+    "file": "tests/oneoff/runner.test.ts"
+  },
+  {
+    "file": "tests/oneoff/test-plugin.test.ts"
+  },
+  {
+    "file": "tests/options/trust-benefit-colors.test.ts"
+  },
+  {
+    "file": "tests/plugins/browser-component-discovery.test.ts"
+  },
+  {
+    "file": "tests/plugins/menu-availability.test.ts"
+  },
+  {
+    "file": "tests/privacy/component.test.ts"
+  },
+  {
+    "file": "tests/privacy/displays.test.ts"
+  },
+  {
+    "file": "tests/privacy/mask-mode.test.ts"
+  },
+  {
+    "file": "tests/privacy/permissions.test.ts"
+  },
+  {
+    "file": "tests/privacy/session-adapter.test.ts"
+  },
+  {
+    "file": "tests/privacy/session-storage.test.ts"
+  },
+  {
+    "file": "tests/privacy/socket.test.ts"
+  },
+  {
+    "file": "tests/processes/lifecycle.test.ts"
+  },
+  {
+    "file": "tests/processes/retention-route.test.ts"
+  },
+  {
+    "file": "tests/processes/storage.test.ts"
+  },
+  {
+    "file": "tests/quicksearch/navigation.test.ts"
+  },
+  {
+    "file": "tests/quicksearch/worker-null-sid.test.ts"
+  },
+  {
+    "file": "tests/record-go/routes.test.ts"
+  },
+  {
+    "file": "tests/record-go/source-access.test.ts"
+  },
+  {
+    "file": "tests/restart/restart-safety.test.ts"
+  },
+  {
+    "file": "tests/server/public-image-sweep.test.ts"
+  },
+  {
+    "file": "tests/server/template-assets-postgres.test.ts"
+  },
+  {
+    "file": "tests/server/template-assets.test.ts"
+  },
+  {
+    "file": "tests/shared/date-range-status.test.ts"
+  },
+  {
+    "file": "tests/sitespecific/worker-dependent-coverage-storage-postgres.test.ts"
+  },
+  {
+    "file": "tests/snapshots/component-adapters.test.ts"
+  },
+  {
+    "file": "tests/storage/deferred-storage-drain.test.ts"
+  },
+  {
+    "file": "tests/storage/log-sampling-mode.test.ts"
+  },
+  {
+    "file": "tests/storage/table-exists-cache.test.ts"
+  },
+  {
+    "file": "tests/trust/benefit-color-select.test.tsx"
+  },
+  {
+    "file": "tests/trust/covered-worker-navigation.test.tsx"
+  },
+  {
+    "file": "tests/trust/election-create-defaults.test.ts"
+  },
+  {
+    "file": "tests/trust/election-create-pages.test.tsx"
+  },
+  {
+    "file": "tests/trust/election-policy-resolution.test.ts"
+  },
+  {
+    "file": "tests/trust/exemption-grant.test.ts"
+  },
+  {
+    "file": "tests/trust/exemption-source.test.ts"
+  },
+  {
+    "file": "tests/trust/trust-benefit-color-api.test.ts"
+  },
+  {
+    "file": "tests/trust/worker-benefits-eligibility-ui.test.tsx"
+  },
+  {
+    "file": "tests/vite/dev-html.test.ts"
+  },
+  {
+    "file": "tests/webclient/destination-policy-view.test.ts"
+  },
+  {
+    "file": "tests/webclient/endpoint-policy.test.ts"
+  },
+  {
+    "file": "tests/webclient/google-routes.test.ts"
+  },
+  {
+    "file": "tests/webclient/manual-read-provider-safety.test.ts"
+  },
+  {
+    "file": "tests/webclient/postal-vendor.test.ts"
+  },
+  {
+    "file": "tests/webclient/twilio-native-esm.test.ts"
+  },
+  {
+    "file": "tests/webclient/vendor-http.test.ts"
+  },
+  {
+    "file": "tests/webclient/wc-cache-route.test.ts"
+  },
+  {
+    "file": "tests/webclient/wc-one-door.test.ts"
+  },
+  {
+    "file": "tests/webclient/wc-vendor-config-meta.test.ts"
+  },
+  {
+    "file": "tests/webclient/wc-vendor-contract.test.ts"
+  },
+  {
+    "file": "tests/webclient/wc-vendor-default.test.ts"
+  },
+  {
+    "file": "tests/webservices/authentication-provider-boundary.test.ts"
+  },
+  {
+    "file": "tests/webservices/client-test-execution.test.ts"
+  },
+  {
+    "file": "tests/webservices/client-test-target.test.ts"
+  },
+  {
+    "file": "tests/webservices/maintenance.test.ts"
+  },
+  {
+    "file": "tests/webservices/usage-alerts.test.ts"
+  },
+  {
+    "file": "tests/webservices/wc-requests-route.test.ts"
+  },
+  {
+    "file": "tests/wizard-feeds/blank-hours.test.ts"
+  },
+  {
+    "file": "tests/wizard-feeds/live-step-state.test.ts"
+  },
+  {
+    "file": "tests/wizard-feeds/tax-identity-access.test.ts"
+  },
+  {
+    "file": "tests/wizard-feeds/tax-identity-persistence.test.ts"
+  },
+  {
+    "file": "tests/wizard-feeds/tax-identity-privacy.test.ts"
+  },
+  {
+    "file": "tests/wizard-feeds/tax-identity.test.ts"
+  },
+  {
+    "file": "tests/wmb/auto-rescan-sources.test.ts"
+  },
+  {
+    "file": "tests/wmb/benefits-scan-dependent.test.ts"
+  },
+  {
+    "file": "tests/wmb/dependent-linked-outcomes.test.ts"
+  },
+  {
+    "file": "tests/wmb/scan-outcome-counts.test.ts"
+  },
+  {
+    "file": "tests/wmb/wmb-queue-index-migration.test.ts"
+  },
+  {
+    "file": "tests/wmb/wmb-queue-index-postgres.test.ts"
+  },
+  {
+    "file": "tests/wmb/wmb-queue-storage-postgres.test.ts"
+  },
+  {
+    "file": "tests/wmb/wmb-scan-queue-storage.test.ts"
+  },
+  {
+    "file": "tests/wmb/wmb-terminate-events.test.ts"
+  },
+  {
+    "file": "tests/wmb/worker-benefit-role-history.test.ts"
+  },
+  {
+    "file": "tests/wmb/worker-contact-delete-lock-order.test.ts"
+  },
+  {
+    "file": "tests/wizards/attachments-behavior.test.ts"
+  },
+  {
+    "file": "tests/wizards/attachments-concurrency-db.test.ts"
+  },
+  {
+    "file": "tests/wizards/current-election-benefits-ui.test.tsx"
+  },
+  {
+    "file": "tests/wizards/current-election-benefits.test.ts"
+  },
+  {
+    "file": "tests/wizards/dependent-gender-fields.test.tsx"
+  },
+  {
+    "file": "tests/wizards/enrollment-dependent-age-ui.test.tsx"
+  },
+  {
+    "file": "tests/wizards/enrollment-dependent-age.test.ts"
+  },
+  {
+    "file": "tests/wizards/enrollment-dependent-gender.test.ts"
+  },
+  {
+    "file": "tests/wizards/enrollment-launchers-ui.test.tsx"
+  },
+  {
+    "file": "tests/wizards/enrollment-next-dispatch.test.ts"
+  },
+  {
+    "file": "tests/wizards/enrollment-next-ui.test.tsx"
+  },
+  {
+    "file": "tests/wizards/entity-files-guard.test.ts"
+  },
+  {
+    "file": "tests/wizards/feed-date-validation.test.ts"
+  },
+  {
+    "file": "tests/wizards/feed-non-address-validation.test.ts"
+  },
+  {
+    "file": "tests/wizards/generic-run-polling-ui.test.tsx"
+  },
+  {
+    "file": "tests/wizards/generic-run-recovery.test.ts"
+  },
+  {
+    "file": "tests/wizards/mutation-policy.test.ts"
+  },
+  {
+    "file": "tests/wizards/process-polling-ui.test.tsx"
+  },
+  {
+    "file": "tests/wizards/validation-progress-db.test.ts"
+  },
+  {
+    "file": "tests/wizards/validation-run.test.ts"
+  },
+  {
+    "file": "tests/workers/directory-ui.test.tsx"
+  },
+  {
+    "file": "tests/workers/employer-display.test.ts"
+  },
+  {
+    "file": "tests/workers/secure-worker-export.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-benefit-role-filters.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-directory-db.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-directory-filters.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-export-db-scale.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-export-role-filter-validation.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-export.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-sirius-id-authority.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-sirius-id-varchar-postgres.test.ts"
+  },
+  {
+    "file": "tests/workers/worker-ssn-list.test.ts"
+  },
+  {
+    "file": "components/bookmark/tests/authority.test.ts"
+  },
+  {
+    "file": "components/bookmark/tests/bookmark-button.test.tsx"
+  },
+  {
+    "file": "components/contract.chat/tests/answer-markdown.test.tsx"
+  },
+  {
+    "file": "components/contract.chat/tests/experience.test.ts"
+  },
+  {
+    "file": "components/contract.chat/tests/vendors.test.ts"
+  },
+  {
+    "file": "components/contract.chat.foray/tests/vendors.test.ts"
+  },
+  {
+    "file": "components/debug/tests/request-date-and-routes.test.ts"
+  },
+  {
+    "file": "components/dispatch.asi/tests/access-policy-startup.test.ts"
+  },
+  {
+    "file": "components/dispatch.dnc/tests/access-policy-startup.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls-sheets-pagination.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-log-notes.test.ts"
+  },
+  {
+    "file": "components/system.session_history/tests/session-history-retention.test.ts"
+  },
+  {
+    "file": "components/system.sftp.client/tests/credential-boundary.test.ts"
+  },
+  {
+    "file": "components/worker.badges/tests/worker-badge-from-note.test.ts"
+  },
+  {
+    "file": "components/worker.badges/tests/worker-badges.test.ts"
+  },
+  {
+    "file": "components/worker.relations/tests/eligibility-unavailable.test.ts"
+  },
+  {
+    "file": "components/worker.skills/tests/dispatch-form-composition.test.ts"
+  },
+  {
+    "file": "components/worker.skills/tests/record-go.test.ts"
+  },
+  {
+    "file": "components/debug/tests/auth/saml-role-diagnostics.test.ts"
+  },
+  {
+    "file": "components/edls/tests/comm/view-access.test.ts"
+  },
+  {
+    "file": "components/grievance/tests/quicksearch/query-sql.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/edi/carrier-layout-csv.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/edi/coverage-family-projection.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/edi/coverage-source-classification.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/edi/provider-edi-conformance.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/help/benefits-workflow-help.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/bao-care-incentives.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/cobra-allocation-rescan.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/cobra-lifecycle-reconciliation.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/cobra-lifecycle.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/cobra-statement-eligibility.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/ea-payment-attachment.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/payment-allocation-help.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/withholding-allocation-ui.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/ledger/worker-dp-payment-link.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/options/worker-ms-api.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/options/worker-ms-threshold.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/notes/bao-note-tags.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/notes/note-card-contributions.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/notes/note-delete-migration-postgres.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/notes/note-help.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/privacy/displays.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/top-navigation/cobra-menu.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-case-management.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-case-member-notice.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-case-new-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-case-routes.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-case-status-notifier.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-cobra-case-links.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-cobra-case-save.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-cobra-case-worker-link.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-cobra-help-routes.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-cobra-reconciliation-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-cobra-relationship-triggers.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dc-attestation-queue.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dc-dashboard-contract.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dc-grant.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dc-reporting.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dc-return-to-draft-notifier.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dc-routes.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dc-workflow.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-disability-credit.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-billing.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-dashboard-contract.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-eligibility.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-payment-state-bulk.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-rates-2026.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-report-routes.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-dp-reporting.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-ee-contribution-billing.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-ee-contribution-rates-routes.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-ee-contribution-rates.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-ee-contributions.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-hourly-imported-base.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-migration-registry.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-monthly-hours-date.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-open-enrollment-ownership.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-threshold-eligibility.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-worker-coverage-dashboard-plugin.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-worker-coverage-dashboard.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/bao-worker-coverage-widget.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/echp-request-date.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/open-enrollment-navigation.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-bao-dc-start-case-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-benefits-summary-help.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-dependent-coverage-ranges.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-imported-coverage-authority.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-imported-coverage-storage-postgres.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-monthly-coverage-history.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-monthly-coverage-route.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-monthly-coverage-runs.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/sitespecific/worker-monthly-coverage-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/bao-dc-corrections.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/bao-exemptions.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/bao-process-scale.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/current-election-benefits.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/enrollment-dependent-age.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/enrollment-launchers-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/enrollment-next-browser.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/enrollment-next-dispatch.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/enrollment-next-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/enrollment-self-service.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/feed-address-validation.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/historical-upload-files.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/open-enrollment-action-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/open-enrollment-help.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wizards/process-run.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/assignment-explorer-routes.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/assignment-explorer.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/assignment-metadata-mode.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/assignment-update-age.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/assignment-worker-ids.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/live-query.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/next-assignments.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/retained-assignment-row-storage.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/sheet-access-policies.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/sheet-date-filters.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/sheet-write-routes.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/sheets-storage-pagination.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/sheets-storage-writes.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/worker-assignments-route.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/worker-directory-route.test.ts"
+  },
+  {
+    "file": "components/edls/tests/edls/workers-storage.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wmb/industry-rescan.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao/tests/wmb/rescan-sources.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/help/migration-monitoring-help.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/notes/bulk-reconcile-migration.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/notes/delete-policy-postgres.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/appeal-catalog.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/daily-automation.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/date-transforms.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/employer-rate-sync.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/files.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/financial-identity.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-repair-wiring.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-repair.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/financial-link-storage-events.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/financial-money-loaders.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/financial-sync-fleet.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/fleet-gate.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/fleet-version-check.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/hourly-repair-output.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/loader-log-sampling.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/ownership-preflight.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/postal-lines-replay.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/relationship-dates.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/route-open-cleanup-postgres.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/run-history-read-state.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/scan-queue.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/scheduled-daily-late.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/scheduled-financial-path.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/sirius-id-ownership-snapshot.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/sirius-id-ownership.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/timezone-contract.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/timezone-pin-structure.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/wmb-event-phase.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/wmb-historical-backfill.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/s1-migration/worker-sirius-id-boundary.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/sitespecific/s1-options-threshold-loader.test.ts"
+  },
+  {
+    "file": "components/sitespecific.bao.s1migration/tests/sitespecific/s1-run-rejects.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman/tests/removability/host-reference-boundary.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman/tests/removability/menu-contributions.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman/tests/sitespecific/freeman-crewleads-transfer.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman/tests/sitespecific/t631-ein-reconciliation.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman/tests/sitespecific/t631-overhead-replay.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman/tests/webservices/edls-passport-export-mapper.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman/tests/webservices/edls-sheet-export-status.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman.authorization/tests/webclient/manual-read-provider-safety.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman.authorization/tests/webservices/authentication.test.ts"
+  },
+  {
+    "file": "components/sitespecific.freeman.edls_migrate/tests/sitespecific/recovery-component-gate.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/blank-hours.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/gbhet-benefit-gates.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/gbhet-benefit-mapping.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/gbhet-benefit-setup.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-confirmation-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-payer.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-payment-events.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-payment-reconciliation.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-payment-submission.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-preview-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-run-persistence.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-upload-completion.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-upload-forecast.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-upload-population.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-upload-processing.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizards/feed-address-validation.test.ts"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizards/validation-polling-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.gbhet.legal/tests/wizards/validation-stalled-ui.test.tsx"
+  },
+  {
+    "file": "components/sitespecific.gbhet.shifts/tests/wizard-feeds/tax-identity-feed-paths.test.ts"
+  },
+  {
+    "file": "components/sitespecific.hta/tests/wizard-feeds/tax-identity-feed-paths.test.ts"
+  },
+  {
+    "file": "components/sitespecific.t631.client/tests/sitespecific/component-declarations.test.ts"
+  },
+  {
+    "file": "components/sitespecific.t631.client/tests/sitespecific/t631-arrive-route.test.ts"
+  },
+  {
+    "file": "components/sitespecific.t631.client/tests/sitespecific/t631-cron-execution.test.ts"
+  },
+  {
+    "file": "components/sitespecific.t631.client/tests/sitespecific/t631-missing-strategy.test.ts"
+  },
+  {
+    "file": "components/sitespecific.t631.client/tests/sitespecific/t631-sync-routes.test.ts"
+  },
+  {
+    "file": "components/system.session_history/tests/auth/session-device-storage.test.ts"
+  },
+  {
+    "file": "components/system.session_history/tests/auth/session-history-api.test.ts"
+  },
+  {
+    "file": "components/system.session_history/tests/auth/session-history-page.test.ts"
+  },
+  {
+    "file": "components/system.session_history/tests/auth/session-history.test.ts"
+  },
+  {
+    "file": "components/system.session_history/tests/event-notifier/new-ip-sign-in.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/carrier-layout-csv.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/coverage-evidence.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/coverage-segments.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/coverage-spans.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/coverage-starts-postgres.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/deliver-export.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/deliver-ui.test.tsx"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/delta-edi.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/delta-run-ownership-db.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/null-sid.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/provider-edi-conformance.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/termination-output.test.ts"
+  },
+  {
+    "file": "components/trust.providers.edi/tests/edi/termination-policy.test.ts"
+  },
+  {
+    "file": "components/worker.aat/tests/edls/public-schedule-answers.test.ts"
+  },
+  {
+    "file": "components/worker.aat/tests/edls/requested-schedule-notice.test.tsx"
+  },
+  {
+    "file": "components/worker.aat/tests/edls/worker-removal-notices.test.ts"
+  },
+  {
+    "file": "components/worker.aat/tests/event-notifier/recipient-templates.test.ts"
+  },
+  {
+    "file": "components/worker.aat/tests/event-notifier/template-capability.test.ts"
+  },
+  {
+    "file": "components/worker.ratings/tests/edls/available-workers-query.test.ts"
+  },
+  {
+    "file": "components/worker.ratings/tests/edls/worker-directory-storage.test.ts"
+  },
+  {
+    "file": "components/worker.relations/tests/options/worker-election-relationships.test.ts"
+  },
+  {
+    "file": "components/worker.relations/tests/wizards/enrollment-self-service.test.ts"
+  }
+]

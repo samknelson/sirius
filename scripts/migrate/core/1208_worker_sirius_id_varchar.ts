@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { registerMigration, type Migration } from "../../../server/services/migration-runner";
+import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
 import { workerSiriusIdVarcharDefaultFunctionSql } from "../../../server/services/worker-sirius-id-default-sql";
 
 export async function applyWorkerSiriusIdVarcharMigration(tx: {

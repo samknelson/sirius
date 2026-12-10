@@ -47,8 +47,9 @@ describe("payment save consistency contracts", () => {
     expect(paymentRoutesSource).toContain(
       "const { result, notifications, enriched } = await runInTransaction(async () =>",
     );
+    // Main serializes the edit path on the payment row lock instead.
     expect(paymentRoutesSource).toContain(
-      "const { payment, notifications, enriched, batchIds, auditSummary } = await runInTransaction(async () =>",
+      "storage.ledger.payments.withLocked(id, async () =>",
     );
     expect(batchRoutesSource).toContain(
       "outcome = await runInTransaction(async (): Promise<AttachOutcome | AttachError> =>",

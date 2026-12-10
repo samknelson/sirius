@@ -39,7 +39,11 @@ describe("wizard Entity Files boundary", () => {
       join(process.cwd(), "server/modules/entity-files.ts"), "utf8",
     );
     expect(routeSource).toContain('if (context.id === "wizard")');
-    expect(routeSource).toContain("createWizardAttachmentRecord({");
+    // Main moved the record write into the shared upload service.
+    const uploadSource = await readFile(
+      join(process.cwd(), "server/services/entity-files/upload.ts"), "utf8",
+    );
+    expect(uploadSource).toContain("createWizardAttachmentRecord({");
   });
 
   it("keeps deleting status terminal at the storage boundary", async () => {

@@ -1,7 +1,8 @@
-import { Mail, Phone, MapPin, Calendar, IdCard, Gift, Building2, Home, Briefcase, Users } from "lucide-react";
+import { Mail, Phone, MapPin, Calendar, IdCard, Building2, Home, Briefcase, Users } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ContactPostal, PhoneNumber as PhoneNumberType, WorkerId, WorkerIdType, TrustWmb, TrustBenefit, Employer, WorkerWs, EmploymentStatus, BargainingUnit } from "@shared/schema";
+import { ContactPostal, PhoneNumber as PhoneNumberType, WorkerId, WorkerIdType, Employer, WorkerWs, EmploymentStatus, BargainingUnit } from "@shared/schema";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { WorkerLayout, useWorkerLayout } from "@/components/layouts/WorkerLayout";
@@ -24,11 +25,6 @@ interface CurrentEmploymentEntry {
   home: boolean;
   employer: Employer;
   employmentStatus: EmploymentStatus;
-}
-
-interface WorkerBenefit extends TrustWmb {
-  benefit: TrustBenefit;
-  employer: Employer;
 }
 
 interface MemberStatus {
@@ -95,18 +91,6 @@ function WorkerDetailsContent() {
     queryKey: ["/api/options/worker-id-type"],
   });
 
-  // Fetch worker benefits
-  const { data: allBenefits = [], isLoading: isLoadingBenefits } = useQuery<WorkerBenefit[]>({
-    queryKey: ["/api/workers", worker.id, "benefits"],
-    queryFn: async () => {
-      const response = await fetch(`/api/workers/${worker.id}/benefits`);
-      if (!response.ok) {
-        throw new Error("Failed to fetch worker benefits");
-      }
-      return response.json();
-    },
-  });
-
   // Fetch work statuses
   const { data: workStatuses = [] } = useQuery<WorkerWs[]>({
     queryKey: ["/api/options/worker-ws"],
@@ -136,11 +120,6 @@ function WorkerDetailsContent() {
   const now = new Date();
   const currentMonth = now.getMonth() + 1; // JavaScript months are 0-indexed
   const currentYear = now.getFullYear();
-
-  // Filter benefits for current month/year
-  const currentBenefits = allBenefits.filter(
-    (benefit) => benefit.month === currentMonth && benefit.year === currentYear
-  );
 
   // Find primary address (prefer primary+active, then just primary, then just active)
   const primaryAddress = addresses.find(addr => addr.isPrimary && addr.isActive) 
@@ -214,7 +193,7 @@ function WorkerDetailsContent() {
               </label>
               {worker.ssn ? (
                 <p className="text-foreground font-mono" data-testid="text-worker-ssn">
-                  {worker.ssn.replace(/(\d{3})(\d{2})(\d{4})/, '$1-$2-$3')}
+                  Saved (not displayed)
                 </p>
               ) : (
                 <div className="flex items-center gap-2">
@@ -373,63 +352,7 @@ function WorkerDetailsContent() {
           )}
         </div>
 
-        {/* Current Benefits */}
-        <div className="pt-4 border-t border-border">
-          <h3 className="text-lg font-semibold text-foreground mb-3 flex items-center gap-2">
-            <Gift size={18} />
-            Current Benefits
-          </h3>
-          {isLoadingBenefits ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : currentBenefits.length === 0 ? (
-            <p className="text-sm text-muted-foreground" data-testid="text-no-current-benefits">
-              No current benefit records
-            </p>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground mb-3">
-                Benefits received this month ({new Date(currentYear, currentMonth - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })})
-              </p>
-              <div className="space-y-2">
-                {currentBenefits.map((benefit) => (
-                  <div 
-                    key={benefit.id}
-                    className="flex items-center justify-between p-3 rounded-md bg-muted/30"
-                    data-testid={`current-benefit-${benefit.id}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Gift size={16} className="text-muted-foreground" />
-                      {benefit.benefit ? (
-                        <span className="font-medium text-foreground">
-                          {benefit.benefit.name}
-                        </span>
-                      ) : (
-                        <span className="font-medium text-muted-foreground">
-                          Unknown Benefit
-                        </span>
-                      )}
-                      <span className="text-sm text-muted-foreground">-</span>
-                      {benefit.employer ? (
-                        <Link href={`/employers/${benefit.employer.id}`}>
-                          <span className="text-sm text-foreground hover:underline cursor-pointer">
-                            {benefit.employer.name}
-                          </span>
-                        </Link>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          Unknown Employer
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <ComponentSlot name="workers.overview.sections" props={{ workerId: worker.id }} />
 
         {/* Contact Information */}
         <div className="pt-4 border-t border-border">

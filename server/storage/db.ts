@@ -30,10 +30,10 @@ import {
 } from "@shared/database-url";
 import { getEnvironmentVariable } from "../config/env-registry";
 import { getDatabaseUrlSource, isIamAuth } from "../config/assemble-database-url";
-import { recordDatabaseIdentity, type BringUpDatabaseIdentity } from "../services/bringup-report";
+import { recordDatabaseIdentity, type BringUpDatabaseIdentity } from "../services/boot/bringup-report";
 import { buildPgPoolConfig, parseConnectionUrl } from "./pg-pool-config";
 
-// Resolution order (BAO external-database pattern): EXTERNAL_DATABASE_URL is
+// Resolution order: EXTERNAL_DATABASE_URL is
 // authoritative for EVERY DB consumer — the shared resolver in
 // shared/database-url.ts is the single source of truth (enforced by
 // scripts/dev/check-db-url-resolution.ts).
@@ -262,7 +262,7 @@ if (driverKind === "neon") {
     console.warn(
       "[db] TLS certificate verification is OFF (sslmode is missing or set to " +
         "require/no-verify). For production, use sslmode=verify-full and provide " +
-        "the server CA via NODE_EXTRA_CA_CERTS — see docs/aurora.md.",
+        "the server CA via NODE_EXTRA_CA_CERTS — see docs/operations/aurora.md.",
     );
   }
 }
@@ -384,6 +384,18 @@ async function applySessionTimeZone(client: any): Promise<void> {
  * same borrower afterward, preserving transaction and release ownership.
  */
 const rawPoolConnect = poolInstance.connect.bind(poolInstance);
+const checkoutInitializers = new Set<(client: pg.PoolClient) => Promise<void>>();
+
+/** Session controls must settle before a client is delivered to its borrower. */
+export function registerPoolCheckoutInitializer(initializer: (client: pg.PoolClient) => Promise<void>): void {
+  checkoutInitializers.add(initializer);
+}
+
+async function initializeCheckout(client: pg.PoolClient): Promise<void> {
+  await applySessionTimeZone(client);
+  for (const initializer of checkoutInitializers) await initializer(client);
+}
+
 (poolInstance as any).connect = (callback?: (...args: any[]) => void) => {
   if (callback) {
     return rawPoolConnect((error: Error | undefined, client: any, release: any) => {
@@ -391,12 +403,16 @@ const rawPoolConnect = poolInstance.connect.bind(poolInstance);
         callback(error, client, release);
         return;
       }
-      void applySessionTimeZone(client).then(() => callback(undefined, client, release));
+      void initializeCheckout(client).then(
+        () => callback(undefined, client, release),
+        error => { release(error); callback(error); },
+      );
     });
   }
 
   return rawPoolConnect().then(async (client: any) => {
-    await applySessionTimeZone(client);
+    try { await initializeCheckout(client as pg.PoolClient); }
+    catch (error) { client.release(true); throw error; }
     return client;
   });
 };

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { WizardStepper } from "@/components/wizards/WizardStepper";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -7,8 +7,16 @@ import { wizardComponentRegistry } from "@/plugins/wizards/registry";
 import { SchemaFormStep } from "./SchemaFormStep";
 import type { WizardManifest, WizardStepManifest } from "./types";
 import { NextSubmissionContext, type NextSubmission } from "./NextSubmission";
-import { PolicySummary } from "@/plugins/wizards/trust_provider_edi/PolicySummary";
-import { CarrierIdentity } from "@/plugins/wizards/trust_provider_edi/CarrierIdentity";
+import { componentBrowserContributions } from "@/generated/component-contributions";
+
+/** A component-contributed header for one wizard type (`<wizardType>:Header`). */
+function wizardHeaderFor(wizardType: string) {
+  for (const c of componentBrowserContributions) {
+    const Header = c.pluginViews?.wizardHeaders?.[`${wizardType}:Header`];
+    if (Header) return Header;
+  }
+  return undefined;
+}
 
 interface FrameworkWizardBodyProps {
   wizardId: string;
@@ -42,6 +50,7 @@ function ActiveWizardBody({
   data,
   manifest,
 }: FrameworkWizardBodyProps) {
+  const WizardHeader = wizardHeaderFor(wizardType);
   const { toast } = useToast();
   const [submission, register] = useState<NextSubmission | null>(null);
   const [navigating, setNavigating] = useState(false);
@@ -114,8 +123,7 @@ function ActiveWizardBody({
       )}
 
       {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
-      {wizardType === "trust_provider_edi" && <CarrierIdentity data={data} />}
-      {wizardType === "trust_provider_edi" && <PolicySummary data={data} manifest={manifest} />}
+      {WizardHeader && <Suspense fallback={null}><WizardHeader data={data} manifest={manifest} /></Suspense>}
       {currentStep && (
         <StepBody
           wizardId={wizardId}

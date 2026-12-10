@@ -1,0 +1,1 @@
+nd I'll keep the small "what contexts exist" catalog distinct from the existing admin-gated token-graph endpoint so nothing accidentally widens the latter.

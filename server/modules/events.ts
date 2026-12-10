@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import { participantWorkerFacts } from "../services/participant-worker-facts";
 import { storage } from "../storage";
 import { createUnifiedOptionsStorage } from "../storage/unified-options";
 import { insertEventSchema, insertEventOccurrenceSchema } from "@shared/schema";
@@ -14,7 +15,6 @@ import {
   validateParticipantStatus
 } from "./event-categories";
 import { insertEventParticipantSchema } from "@shared/schema";
-import { executeChargePlugins, TriggerType, type ParticipantSavedContext } from "../plugins/ledger/charge";
 import { logger } from "../logger";
 import { eventBus, EventType } from "../services/event-bus";
 
@@ -444,8 +444,8 @@ export function registerEventsRoutes(
       
       const participant = await storage.eventParticipants.create(validation.data);
       
-      // Execute charge plugins for participant save (fire-and-forget, errors logged internally)
-      void executeParticipantChargePlugins(
+      // Publish the saved participation for notifications and optional integrations.
+      void emitParticipantSaved(
         participant.id,
         id,
         event.eventTypeId,
@@ -499,9 +499,9 @@ export function registerEventsRoutes(
       
       const participant = await storage.eventParticipants.update(participantId, updateData);
       
-      // Execute charge plugins for participant update (fire-and-forget, errors logged internally)
+      // Publish the updated participation.
       if (participant) {
-        void executeParticipantChargePlugins(
+        void emitParticipantSaved(
           participantId,
           eventId,
           event.eventTypeId,
@@ -536,8 +536,8 @@ export function registerEventsRoutes(
       
       await storage.eventParticipants.delete(participantId);
       
-      // Execute charge plugins with null status to clean up any ledger entries (fire-and-forget, errors logged internally)
-      void executeParticipantChargePlugins(
+      // A null status lets optional consumers reconcile a removed participation.
+      void emitParticipantSaved(
         participantId,
         eventId,
         event.eventTypeId,
@@ -694,8 +694,8 @@ export function registerEventsRoutes(
 
       const participant = await storage.eventParticipants.create(validation.data);
 
-      // Execute charge plugins (fire-and-forget)
-      void executeParticipantChargePlugins(
+      // Publish the check-in without requiring any optional consumer.
+      void emitParticipantSaved(
         participant.id,
         id,
         event.eventTypeId,
@@ -741,8 +741,8 @@ export function registerEventsRoutes(
     return contact?.id || null;
   }
 
-  // Helper to execute charge plugins after participant save
-  async function executeParticipantChargePlugins(
+  // Events owns publication; optional consumers own their side effects.
+  async function emitParticipantSaved(
     participantId: string,
     eventId: string,
     eventTypeId: string,
@@ -753,7 +753,7 @@ export function registerEventsRoutes(
     try {
       const worker = await storage.workers.getWorkerByContactId(contactId);
       const workerId = worker?.id || null;
-      const isSteward = workerId ? await storage.workerStewardAssignments.isWorkerSteward(workerId) : false;
+      const { isSteward } = workerId ? await participantWorkerFacts(workerId) : { isSteward: false };
 
       const payload = {
         participantId,
@@ -766,33 +766,9 @@ export function registerEventsRoutes(
         isSteward,
       };
 
-      // Emit event for any listeners (future notification plugins, etc.)
-      eventBus.emit(EventType.PARTICIPANT_SAVED, payload).catch(err => {
-        logger.error("Failed to emit PARTICIPANT_SAVED event", {
-          service: "events",
-          participantId,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      });
-
-      // Execute charge plugins directly (for backwards compatibility with notifications)
-      const context: ParticipantSavedContext = {
-        trigger: TriggerType.PARTICIPANT_SAVED,
-        ...payload,
-      };
-
-      const result = await executeChargePlugins(context);
-      
-      if (result.totalTransactions.length > 0 || (result.notifications && result.notifications.length > 0)) {
-        logger.info("Charge plugins executed for participant", {
-          service: "events",
-          participantId,
-          transactionCount: result.totalTransactions.length,
-          notificationCount: result.notifications?.length || 0,
-        });
-      }
+      await eventBus.emit(EventType.PARTICIPANT_SAVED, payload);
     } catch (error) {
-      logger.error("Failed to execute charge plugins for participant", {
+      logger.error("Failed to publish saved participation", {
         service: "events",
         participantId,
         error: error instanceof Error ? error.message : String(error),
@@ -879,8 +855,8 @@ export function registerEventsRoutes(
       
       const participant = await storage.eventParticipants.create(validation.data);
       
-      // Execute charge plugins for participant save (fire-and-forget, errors logged internally)
-      void executeParticipantChargePlugins(
+      // Publish the saved self-registration.
+      void emitParticipantSaved(
         participant.id,
         id,
         event.eventTypeId,
@@ -933,9 +909,9 @@ export function registerEventsRoutes(
       
       const participant = await storage.eventParticipants.update(existing.id, { status });
       
-      // Execute charge plugins for participant update (fire-and-forget, errors logged internally)
+      // Publish the updated self-registration.
       if (participant) {
-        void executeParticipantChargePlugins(
+        void emitParticipantSaved(
           existing.id,
           id,
           event.eventTypeId,

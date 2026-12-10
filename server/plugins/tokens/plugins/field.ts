@@ -44,7 +44,7 @@ async function followForeignKeyName(
     const targetConfig = getTableConfig(target);
     const targetKeyCol = ref.foreignColumns[0].name;
     return memo(ctx, `fk-name:${targetConfig.name}:${value}`, () =>
-      ctx.storage.bulkTokens.getNameByReference(
+      ctx.storage.tokenEntities.getNameByReference(
         targetConfig.name,
         targetKeyCol,
         value,

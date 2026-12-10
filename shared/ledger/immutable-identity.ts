@@ -1,3 +1,4 @@
+import { getDatabaseError } from "../utils/database-error";
 /** Identity echoes are accepted for older clients; they are not edit permissions. */
 export const EA_IDENTITY_FIELDS = ["entityType", "entityId", "accountId"] as const;
 export const ACCOUNT_IDENTITY_FIELDS = ["currencyCode"] as const;
@@ -26,13 +27,10 @@ export function assertUnchangedLedgerIdentity(
 /** PostgreSQL/Drizzle may wrap a trigger exception in a query error. */
 export function ledgerIdentityConflictMessage(error: unknown): string | undefined {
   if (error instanceof LedgerIdentityConflict) return error.message;
-  let current = error as { code?: string; constraint?: string; cause?: unknown } | undefined;
-  for (let depth = 0; current && depth < 5; depth++) {
-    if (current.code === "23514") {
-      if (current.constraint === "ledger_ea_identity_immutable") return EA_IDENTITY_MESSAGE;
-      if (current.constraint === "ledger_accounts_currency_immutable") return ACCOUNT_CURRENCY_MESSAGE;
-    }
-    current = current.cause as typeof current;
-  }
+  const database = getDatabaseError(error);
+  if (database?.code !== "23514") return undefined;
+  if (database.constraint === "ledger_ea_identity_immutable") return EA_IDENTITY_MESSAGE;
+  if (database.constraint === "ledger_accounts_currency_immutable") return ACCOUNT_CURRENCY_MESSAGE;
+  return undefined;
   return undefined;
 }

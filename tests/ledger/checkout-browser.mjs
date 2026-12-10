@@ -260,8 +260,8 @@ try {
   await clickButton("Review payment");
    await page.waitForFunction(() => document.body.textContent.includes("$267.35 to COBRA account using a saved card"));
   await assertNoOverflow("COBRA review");
-  mkdirSync(path.join(root, "generated-artifacts"), { recursive: true });
-  const screenshotPath = path.join(root, "generated-artifacts/checkout-browser-cobra-review.png");
+  mkdirSync(path.join(root, "scratch/verification/checkout"), { recursive: true });
+  const screenshotPath = path.join(root, "scratch/verification/checkout/checkout-browser-cobra-review.png");
   await page.screenshot({ path: screenshotPath, fullPage: true });
 
   await clickButton("Edit");
@@ -437,7 +437,7 @@ try {
   assert.ok(!adminContent.includes("Test mode only") && !adminContent.includes("Test purpose"));
   assert.ok(!adminContent.includes("Visa") && !adminContent.includes("Save this payment method"));
   await assertNoOverflow("administrator checkout");
-  await page.screenshot({ path: path.join(root, "generated-artifacts/admin-assisted-checkout.png"), fullPage: true });
+  await page.screenshot({ path: path.join(root, "scratch/verification/checkout/admin-assisted-checkout.png"), fullPage: true });
   await clickLabel(ADMIN_PAYMENT_CONFIRMATION.text);
   await clickButton("Review payment");
   htmlFailure = "session";

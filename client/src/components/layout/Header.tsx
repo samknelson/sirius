@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTerm } from "@/contexts/TerminologyContext";
 import { MaskModeControl, usePersonalDisplay } from "@/privacy/MaskMode";
@@ -12,7 +13,6 @@ import {
   Building2,
   UserCog,
   Home,
-  Bookmark,
   ChevronDown,
   ChevronRight,
   Calendar,
@@ -55,6 +55,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -273,32 +276,41 @@ export default function Header() {
     );
   };
 
+  const renderDesktopMenuItem = (item: ResolvedMenuItem): React.ReactNode => {
+    const Icon = getIcon(item.icon);
+    return (
+      <div key={item.id}>
+        {item.separatorBefore && <DropdownMenuSeparator />}
+        {item.children?.length ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger data-testid={item.testId || `menu-${item.id}`}>
+              <Icon className="h-4 w-4 mr-2" />
+              {itemLabel(item)}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>{item.children.map(renderDesktopMenuItem)}</DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ) : (
+          <DropdownMenuItem asChild>
+            <Link href={item.href || "#"} className="w-full">
+              <div className="flex items-center cursor-pointer" data-testid={item.testId || `menu-${item.id}`}>
+                <Icon className="h-4 w-4 mr-2" />
+                {itemLabel(item)}
+                <CountBadge count={badgeTotal(item)} testId={`badge-menu-${item.id}`} className="ml-2" />
+              </div>
+            </Link>
+          </DropdownMenuItem>
+        )}
+      </div>
+    );
+  };
+
   const renderDesktopDropdown = (item: ResolvedMenuItem) => {
     const trigger = <DropdownMenuTrigger asChild>{desktopControl(item, true)}</DropdownMenuTrigger>;
     return (
       <DropdownMenu>
         {withCompactTooltip(item, trigger)}
         <DropdownMenuContent align="start">
-          {item.children!.map((child) => {
-            const ChildIcon = getIcon(child.icon);
-            return (
-              <div key={child.id}>
-                {child.separatorBefore && <DropdownMenuSeparator />}
-                <DropdownMenuItem asChild>
-                  <Link href={child.href || "#"} className="w-full">
-                    <div
-                      className="flex items-center cursor-pointer"
-                      data-testid={child.testId || `menu-${child.id}`}
-                    >
-                      <ChildIcon className="h-4 w-4 mr-2" />
-                      {itemLabel(child)}
-                      <CountBadge count={badgeTotal(child)} testId={`badge-menu-${child.id}`} className="ml-2" />
-                    </div>
-                  </Link>
-                </DropdownMenuItem>
-              </div>
-            );
-          })}
+          {item.children!.map(renderDesktopMenuItem)}
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -321,7 +333,7 @@ export default function Header() {
     );
   };
 
-  const renderMobileSection = (item: ResolvedMenuItem) => {
+  const renderMobileSection = (item: ResolvedMenuItem): React.ReactNode => {
     const Icon = getIcon(item.icon);
     const expanded = !!mobileExpanded[item.id];
     return (
@@ -345,7 +357,7 @@ export default function Header() {
         </button>
         {expanded && (
           <div className="space-y-1" id={`mobile-section-${item.id}`}>
-            {item.children!.map((child) => renderMobileLeaf(child, true))}
+            {item.children!.map((child) => child.children?.length ? renderMobileSection(child) : renderMobileLeaf(child, true))}
           </div>
         )}
       </div>
@@ -458,19 +470,7 @@ export default function Header() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {(hasPermission("bookmark") || hasPermission("admin")) && (
-                  <>
-                    <DropdownMenuItem asChild>
-                      <Link href="/bookmarks" className="w-full">
-                        <div className="flex items-center cursor-pointer" data-testid="menu-bookmarks">
-                          <Bookmark className="h-4 w-4 mr-2" />
-                          Bookmarks
-                        </div>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
+                <ComponentSlot name="profile.dropdown.items" props={{}} />
                 {localAuthEnabled && (
                   <>
                     <DropdownMenuItem asChild>

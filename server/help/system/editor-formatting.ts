@@ -10,8 +10,7 @@ export const editorFormattingDetails = `
 
 export const richEditorFormattingHelp: SystemHelpEntry = {
   id: "system:rich-editor-formatting",
-  paths: ["/config/helps", "/config/site", "/config/workers/tos", "/ledger/accounts/%/settings",
-    "/contract/%/article/%/edit", "/trust-benefits/%/edit", "/cardcheck-definitions/%/edit"],
+  paths: ["/config/helps", "/config/site", "/config/workers/tos", "/ledger/accounts/%/settings"],
   summary: "Use shared typography presets, Fund color swatches, and block backgrounds when editing formatted content.",
   details: editorFormattingDetails,
 };

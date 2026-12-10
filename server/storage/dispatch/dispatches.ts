@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
 import { getClient, runInTransaction } from '../transaction-context';
 import { 
@@ -45,7 +46,7 @@ export class PrimaryDispatchConflictError extends Error {
 }
 
 function isPrimaryDispatchUniqueViolation(err: unknown): boolean {
-  const e = err as { code?: string; constraint?: string; message?: string } | null;
+  const e = getDatabaseError(err);
   if (!e) return false;
   return (
     e.code === "23505" &&

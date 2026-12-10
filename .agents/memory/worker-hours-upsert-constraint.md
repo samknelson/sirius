@@ -15,7 +15,7 @@ the dev AND prod databases even though the schema file declares it — declaring
 in the schema only takes effect once it is pushed to the DB.
 
 **Symptom:** "there is no unique or exclusion constraint matching the ON CONFLICT
-specification" on `worker-hours.upsertWorkerHours`. In the GBHE Legal feed this is
+specification" on `worker-hours.upsertWorkerHours`. In row-oriented imports this is
 caught per-row and the row is reported as success-with-issues, so hours silently
 do NOT get written; in a direct edit path it can surface as a 500.
 

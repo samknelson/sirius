@@ -54,7 +54,7 @@ import { storage } from "../../server/storage";
 import {
   BaoMonthlyHoursWizard,
   UNMATCHED_INVALID_SSN_MESSAGE,
-} from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
+} from "../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours";
 import {
   confirmIdentityReviewItem,
   getIdentityReviewDetail,

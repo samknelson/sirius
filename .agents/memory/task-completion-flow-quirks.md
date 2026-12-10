@@ -22,7 +22,7 @@ sees besides the commit message).
 
 ## 2. A deploy "Reconcile" merge on the branch gets linearized into duplicate picks
 
-If the "Push to bao-*" workflow ran while the task branch was open,
+If the deployment push workflow ran while the task branch was open,
 `push-branch.sh` leaves an `-s ours` commit "Reconcile origin/<branch> before
 deployment push" (zero content change) whose second parent is the deploy
 branch's rewritten-SHA history. The platform's task rebase does not preserve

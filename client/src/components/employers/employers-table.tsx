@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { Fragment, useState, useMemo, useEffect } from "react";
 import { ArrowUpDown, Building2, Eye, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,7 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Employer, TrustBenefit } from "@shared/schema";
+import { Employer } from "@shared/schema";
+import { ComponentWrappers } from "@/lib/component-contributions";
+import { ReadTableSections } from "@/lib/contributed-table-sections";
 import { Company } from "@shared/schema/employer/company-schema";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -22,43 +24,6 @@ type EmployerWithCompany = Employer & {
   currentPolicyId?: string | null;
   currentPolicyName?: string | null;
 };
-type BenefitWithIcon = TrustBenefit & {
-  benefitTypeIcon?: string | null;
-  color?: string | null;
-  benefitTypeName?: string | null;
-  benefitTypeSequence?: number | null;
-};
-
-interface BenefitGroup {
-  key: string;
-  name: string;
-  benefits: BenefitWithIcon[];
-}
-
-function groupBenefitsByType(benefits: BenefitWithIcon[]): BenefitGroup[] {
-  const groups = new Map<string, BenefitGroup & { sequence: number }>();
-  for (const b of benefits) {
-    const key = b.benefitType ?? "__none__";
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        key,
-        name: b.benefitTypeName || "Other",
-        sequence: b.benefitTypeSequence ?? Number.MAX_SAFE_INTEGER,
-        benefits: [],
-      };
-      groups.set(key, group);
-    }
-    group.benefits.push(b);
-  }
-  const list = Array.from(groups.values());
-  list.sort((a, b) => a.sequence - b.sequence || a.name.localeCompare(b.name));
-  for (const g of list) {
-    g.benefits.sort((a, b) => a.name.localeCompare(b.name));
-  }
-  return list;
-}
-
 interface ContactIndicator {
   contactId: string;
   contactName: string | null;
@@ -86,11 +51,10 @@ interface EmployersTableProps {
   selectedIds?: Set<string>;
   onSelectionChange?: (selectedIds: Set<string>) => void;
   workerCounts?: Record<string, number>;
-  benefitCounts?: Record<string, Record<string, number>>;
+  extensionData?: unknown;
+  enableExtensions?: boolean;
   contactIndicators?: Record<string, ContactIndicator[]>;
   countsLoading?: boolean;
-  showBenefits?: boolean;
-  benefits?: BenefitWithIcon[];
 }
 
 const avatarColors = [
@@ -107,7 +71,7 @@ interface EmployerType {
   data?: { icon?: string } | null;
 }
 
-export function EmployersTable({ employers, isLoading, includeInactive, onToggleInactive, showCompany, companies = [], selectable = false, selectedIds, onSelectionChange, workerCounts, benefitCounts, contactIndicators, countsLoading = false, showBenefits = false, benefits = [] }: EmployersTableProps) {
+export function EmployersTable({ employers, isLoading, includeInactive, onToggleInactive, showCompany, companies = [], selectable = false, selectedIds, onSelectionChange, workerCounts, extensionData, enableExtensions = false, contactIndicators, countsLoading = false }: EmployersTableProps) {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTypeId, setSelectedTypeId] = useState<string>("all");
@@ -193,8 +157,6 @@ export function EmployersTable({ employers, isLoading, includeInactive, onToggle
     setSortOrder(sortOrder === "asc" ? "desc" : "asc");
   };
 
-  const benefitGroups = useMemo(() => groupBenefitsByType(benefits), [benefits]);
-
   if (isLoading) {
     return (
       <Card className="shadow-sm overflow-hidden">
@@ -216,7 +178,8 @@ export function EmployersTable({ employers, isLoading, includeInactive, onToggle
     );
   }
 
-  return (
+  const content = (
+    <ReadTableSections table="employers" enabled={enableExtensions}>{sections => (
     <>
       <Card className="shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-border bg-muted/30">
@@ -310,19 +273,10 @@ export function EmployersTable({ employers, isLoading, includeInactive, onToggle
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-muted/20">
-              {showBenefits && benefitGroups.length > 0 && (
+              {sections.some(section => section.columnCount > 0) && (
                 <tr>
                   <th colSpan={(selectable ? 1 : 0) + 3} />
-                  {benefitGroups.map((g) => (
-                    <th
-                      key={g.key}
-                      colSpan={g.benefits.length}
-                      className="px-2 py-1.5 text-center text-[10px] font-semibold text-muted-foreground uppercase tracking-wider border-l border-border"
-                      data-testid={`th-benefit-group-${g.key}`}
-                    >
-                      {g.name}
-                    </th>
-                  ))}
+                  {sections.map(section => <Fragment key={section.id}>{section.groupHeaders}</Fragment>)}
                   <th />
                 </tr>
               )}
@@ -365,28 +319,7 @@ export function EmployersTable({ employers, isLoading, includeInactive, onToggle
                 <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   <span>Workers</span>
                 </th>
-                {showBenefits && benefitGroups.map((g) =>
-                  g.benefits.map((b, i) => (
-                    <th
-                      key={b.id}
-                      className={`px-2 py-3 text-center text-xs font-medium text-muted-foreground whitespace-nowrap ${i === 0 ? "border-l border-border" : ""}`}
-                      title={b.name}
-                      data-testid={`th-benefit-${b.id}`}
-                    >
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span
-                            className="inline-flex justify-center"
-                            style={b.color ? { color: b.color } : undefined}
-                          >
-                            {renderIcon(b.benefitTypeIcon || "Circle", b.color ? "w-4 h-4" : "w-4 h-4 text-muted-foreground")}
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>{b.name}</TooltipContent>
-                      </Tooltip>
-                    </th>
-                  ))
-                )}
+                {sections.map(section => <Fragment key={section.id}>{section.headers}</Fragment>)}
                 <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <span>Actions</span>
                 </th>
@@ -502,27 +435,17 @@ export function EmployersTable({ employers, isLoading, includeInactive, onToggle
                       <span className="text-muted-foreground tabular-nums">0</span>
                     )}
                   </td>
-                  {showBenefits && benefitGroups.map((g) =>
-                    g.benefits.map((b, i) => {
-                    const count = benefitCounts?.[employer.id]?.[b.id] ?? 0;
-                    return (
-                      <td
-                        key={b.id}
-                        className={`px-2 py-4 whitespace-nowrap text-center text-sm ${i === 0 ? "border-l border-border" : ""}`}
-                        data-testid={`text-employer-benefit-count-${employer.id}-${b.id}`}
-                      >
-                        {countsLoading && !benefitCounts ? (
-                          <Skeleton className="h-4 w-6 mx-auto" />
-                        ) : count > 0 ? (
-                          <span className="font-medium tabular-nums">{count}</span>
-                        ) : (
-                          <span className="text-muted-foreground tabular-nums">0</span>
-                        )}
-                      </td>
-                    );
-                  }))}
+                  {sections.map(section => <Fragment key={section.id}>{section.cells(employer)}</Fragment>)}
                   <td className="px-6 py-4 whitespace-nowrap text-sm">
                     <div className="flex items-center space-x-2">
+                      <Link
+                        href={`/employers/${employer.id}/wizards`}
+                        className="text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+                        aria-label={`View ${employer.name} Wizards`}
+                        data-testid={`link-employer-wizards-${employer.id}`}
+                      >
+                        Wizards
+                      </Link>
                       <Link href={`/employers/${employer.id}`}>
                         <Button
                           variant="ghost"
@@ -558,5 +481,9 @@ export function EmployersTable({ employers, isLoading, includeInactive, onToggle
         )}
       </Card>
     </>
+    )}</ReadTableSections>
   );
+  return enableExtensions
+    ? <ComponentWrappers name="employers.table" props={{ extensionData, countsLoading }}>{content}</ComponentWrappers>
+    : content;
 }

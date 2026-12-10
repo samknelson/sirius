@@ -31,7 +31,7 @@ function registerDispatchEligKind(): void {
     // Validates the supplied config against the plugin's JSON Schema.
     validateConfig: async (plugin, config) => {
       if (!plugin.configSchema) return { valid: true };
-      const { validateAgainstSchema } = await import("../../../lib/json-schema-validator");
+      const { validateAgainstSchema } = await import("../../../utils/json-schema-validator");
       const result = validateAgainstSchema(plugin.configSchema, config);
       if (result.valid) return { valid: true };
       return { valid: false, errors: result.errors ?? ["Invalid configuration"] };
@@ -104,18 +104,7 @@ export function initializeDispatchEligSystem(): void {
 }
 
 // Plugin registrations (side-effect imports — each file self-registers).
-import "./plugins/ban";
-import "./plugins/ban-facility";
-import "./plugins/ban-jobtype";
-import "./plugins/dnc";
-import "./plugins/department";
-import "./plugins/eba";
-import "./plugins/hfe";
-import "./plugins/skill";
 import "./plugins/status";
 import "./plugins/ws";
-import "./plugins/singleshift";
 import "./plugins/started";
 import "./plugins/accepted";
-import "./plugins/hta-home-employer";
-import "./plugins/sitespecific-t631-interview";

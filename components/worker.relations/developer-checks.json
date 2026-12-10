@@ -1,0 +1,7 @@
+{
+  "historicalTableReferences": {
+    "scripts/migrate/components/worker.relations/001_add_trust_wmb_source_relation_fk.ts": {
+      "trust_wmb": "Retained, currently undiscovered migration snapshot conditionally repairs the historical source-relation FK only when both tables exist. Keep its identity without activating it or adding a Benefits prerequisite."
+    }
+  }
+}

@@ -1,16 +1,16 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import multer from "multer";
+import { createBoundedUpload } from "../../middleware/bounded-upload";
+import { createLargeJsonBodyParser } from "../../middleware/bounded-body";
 import { storage } from "../../storage";
 import { runInTransaction } from "../../storage/transaction-context";
 import { logger } from "../../logger";
-import { validateAgainstSchema } from "../../lib/json-schema-validator";
+import { validateAgainstSchema } from "../../utils/json-schema-validator";
 import { enforcePluginGating } from "../_core";
 import { wizardPluginRegistry } from "./registry";
 import { buildContentDisposition } from "../../utils/content-disposition";
 import { enforceWizardEntityAccess, enforceWizardRecordAccess } from "./entity-access";
-import { isEnrollmentWizard } from "./enrollment/identity";
-import { WorkerTrustElectionValidationError } from "../../storage/trust/elections";
 import { WizardStepRefusal } from "./step-refusal";
+import { InputValidationError } from "../../utils/input-validation-error";
 import type {
   WizardPlugin,
   WizardStepHandler,
@@ -18,17 +18,20 @@ import type {
   WizardStepResult,
 } from "./types";
 import type { Wizard } from "@shared/schema";
+import { onAfterCommit, runOutsideTransaction } from "../../storage/transaction-context";
 import { randomUUID } from "node:crypto";
 import { startValidationRun, validationProgressWriter } from "./validation-run";
 import { withWizardValidationWrite } from "../../storage/wizard-validation-lock";
-import { startProcessRun, PROCESS_PROTOCOL } from "./process-run";
+import { startProcessRun } from "./process-run";
 import { checkAccessInline } from "../../services/access-policy-evaluator";
 import {
   BAO_MONTHLY_HOURS_CORRECTION_TYPE,
   CORRECTION_RERUN_ADMIN_ONLY,
   isBaoMonthlyHoursType,
   isBaoUploadCompleted,
-} from "@shared/wizard-process-lifecycle";
+  PROCESS_PROTOCOL,
+} from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
+import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 
 type AuthMiddleware = (
   req: Request,
@@ -43,10 +46,7 @@ const SERVICE = "wizard-dispatcher";
 // import ships a ZIP of PDF signature images, which the legacy route
 // allowed up to 500MB — keep parity here so consolidating onto the
 // dispatcher does not silently shrink that ceiling.
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 500 * 1024 * 1024 },
-});
+const upload = createBoundedUpload(500 * 1024 * 1024);
 
 /**
  * Load the wizard, confirm it is driven by a registered wizard plugin,
@@ -82,7 +82,7 @@ async function loadRegisteredWizard(
   // to the owning entity's users — the plugin-level gate above does not do
   // this. Non-entity wizards skip it and keep their plugin-level gating.
   if (plugin.entityType) {
-    const entityGate = isEnrollmentWizard(wizard.type)
+    const entityGate = plugin.strictRecordAccess
       ? await enforceWizardRecordAccess(wizard.id, req)
       : await enforceWizardEntityAccess(
       plugin,
@@ -105,6 +105,11 @@ async function loadRegisteredWizard(
       wizard.type === BAO_MONTHLY_HOURS_CORRECTION_TYPE && isBaoUploadCompleted(wizard) &&
       !(await checkAccessInline(req, "admin")).granted) {
     res.status(403).json({ message: CORRECTION_RERUN_ADMIN_ONLY });
+    return null;
+  }
+  const refusal = await getWizardMutationRefusal(wizard, "dispatch", req);
+  if (refusal) {
+    res.status(409).json({ message: refusal });
     return null;
   }
   return { wizard, plugin };
@@ -217,21 +222,33 @@ export function registerWizardDispatcherRoutes(
   app: Express,
   requireAuth: AuthMiddleware,
 ): void {
+  const largeJson = createLargeJsonBodyParser();
+  const admitJson = (action: "submit" | "run") => async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const loaded = await loadRegisteredWizard(req, res);
+      if (!loaded) return;
+      const step = await resolveStep(loaded.plugin, req.params.stepId, req, res);
+      if (!step) return;
+      if (!step[action]) {
+        return res.status(400).json({ message: `Step '${step.id}' does not support ${action}` });
+      }
+      res.locals.wizardBodyAdmission = { loaded, step };
+      largeJson(req, res, next);
+    } catch (error) {
+      next(error);
+    }
+  };
+  const admitted = (res: Response) => res.locals.wizardBodyAdmission as {
+    loaded: { wizard: Wizard; plugin: WizardPlugin }; step: WizardStepHandler;
+  };
   // form / review steps
   app.post(
     "/api/wizards/:id/dispatch/:stepId/submit",
     requireAuth,
+    admitJson("submit"),
     async (req, res) => {
       try {
-        const loaded = await loadRegisteredWizard(req, res);
-        if (!loaded) return;
-        const step = await resolveStep(
-          loaded.plugin,
-          req.params.stepId,
-          req,
-          res,
-        );
-        if (!step) return;
+        const { loaded, step } = admitted(res);
         if (!step.submit) {
           return res
             .status(400)
@@ -249,17 +266,21 @@ export function registerWizardDispatcherRoutes(
               .json({ message: "Invalid input", errors: result.errors });
           }
         }
-        const ctx = buildStepContext(loaded.wizard, step.id, input, req);
-        const out = await step.submit(ctx);
-        const updated = await persistStepResult(loaded.wizard.id, loaded.plugin.id, step.id, out,
-          ["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id) ? loaded.wizard.data : undefined);
+        const expectedData = loaded.plugin.optimisticDataWrites
+          ? loaded.wizard.data : undefined;
+        const submit = async (wizard: Wizard) => {
+          const ctx = buildStepContext(wizard, step.id, input, req);
+          const out = await step.submit!(ctx);
+          return persistStepResult(wizard.id, loaded.plugin.id, step.id, out, expectedData);
+        };
+        const updated = step.serializeSubmit
+          ? await storage.wizards.withLocked(loaded.wizard.id, submit)
+          : await submit(loaded.wizard);
         if (!updated) return res.status(409).json({ message: "The wizard changed or generation is active. Reload before saving." });
         res.json(updated);
       } catch (error) {
-        // Storage-level election validation failures (e.g. the cross-
-        // subscriber dual-coverage rule) are user-correctable input
-        // problems, not dispatch failures — surface them as 400s.
-        if (error instanceof WorkerTrustElectionValidationError) {
+        // Domain input failures are user-correctable, not dispatch failures.
+        if (error instanceof InputValidationError) {
           return res.status(400).json({ message: error.message });
         }
         if (error instanceof WizardStepRefusal) {
@@ -321,7 +342,7 @@ export function registerWizardDispatcherRoutes(
         const ctx = buildStepContext(loaded.wizard, step.id, {}, req, file);
         const out = await step.submit(ctx);
         const updated = await persistStepResult(loaded.wizard.id, loaded.plugin.id, step.id, out,
-          loaded.plugin.id === "bao_exemptions" ? loaded.wizard.data : undefined);
+          loaded.plugin.optimisticDataWrites ? loaded.wizard.data : undefined);
         if (!updated) return res.status(409).json({ message: "The wizard changed. Reload before uploading again." });
         res.json(updated);
       } catch (error) {
@@ -344,20 +365,20 @@ export function registerWizardDispatcherRoutes(
   app.post(
     "/api/wizards/:id/dispatch/:stepId/run",
     requireAuth,
+    admitJson("run"),
     async (req, res) => {
-      const loaded = await loadRegisteredWizard(req, res);
-      if (!loaded) return;
-      const step = await resolveStep(
-        loaded.plugin,
-        req.params.stepId,
-        req,
-        res,
-      );
-      if (!step) return;
+      const { loaded, step } = admitted(res);
       if (!step.run) {
         return res
           .status(400)
           .json({ message: `Step '${step.id}' does not support run` });
+      }
+      if (step.beforeRun) {
+        try {
+          await step.beforeRun(buildStepContext(loaded.wizard, step.id, (req.body?.input ?? {}) as Record<string, unknown>, req));
+        } catch (error) {
+          return res.status(400).json({ message: error instanceof Error ? error.message : "Run prerequisites are not ready" });
+        }
       }
       if (step.id === "validate" && step.component === "GbhetValidate") {
         try {
@@ -376,9 +397,10 @@ export function registerWizardDispatcherRoutes(
         if (processBlocker) return res.status(400).json({ message: processBlocker });
         try {
           const started = await startProcessRun(loaded.wizard, step, (wizard, runId) =>
-            buildStepContext(wizard, step.id, (req.body?.input ?? {}) as Record<string, unknown>, req, undefined, runId));
+            buildStepContext(wizard, step.id, (req.body?.input ?? {}) as Record<string, unknown>, req, undefined, runId),
+            loaded.plugin.managedProcess?.protocol ?? PROCESS_PROTOCOL);
           return started
-            ? res.status(202).json({ started: true, protocol: PROCESS_PROTOCOL })
+            ? res.status(202).json({ started: true, protocol: loaded.plugin.managedProcess?.protocol ?? PROCESS_PROTOCOL })
             : res.status(409).json({ message: "Process is running or has already been attempted. A stale heartbeat does not authorize retry. Do not resubmit; ask an administrator to reconcile this run." });
         } catch {
           return res.status(503).json({ message: "Process admission could not be confirmed. Refresh status before taking any action; do not automatically resubmit." });
@@ -410,7 +432,7 @@ export function registerWizardDispatcherRoutes(
         return res.status(400).json({ message: error instanceof Error ? error.message : "Invalid run request." });
       }
       const boundedWrite = <T,>(write: () => Promise<T>) =>
-        loaded.plugin.id === "trust_provider_edi" ? withWizardValidationWrite(write) : write();
+        loaded.plugin.scopedRunProgressWrites ? withWizardValidationWrite(write) : write();
       let started;
       try {
         started = await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
@@ -424,10 +446,9 @@ export function registerWizardDispatcherRoutes(
         failedAt: null,
         startedAt: new Date().toISOString(),
         heartbeatAt: new Date().toISOString(),
-      }, true, loaded.plugin.id === "bao_exemptions" && step.id === "validate"
-        ? { validationSnapshot: null, confirmedSnapshot: null } : {},
+      }, true, step.startData ?? {},
       undefined, undefined, loaded.plugin.id, step.retrySafe ? "safe-retry" : "initial",
-      ["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id) ? loaded.wizard.data : undefined));
+      loaded.plugin.optimisticDataWrites ? loaded.wizard.data : undefined));
       } catch {
         return res.status(503).json({ message: "Run admission could not be confirmed. Refresh status before retrying." });
       }
@@ -437,7 +458,18 @@ export function registerWizardDispatcherRoutes(
       // Kick off the work and respond immediately.
       res.status(202).json({ started: true, runId });
 
-      void (async () => {
+      const notifyPersisted = (wizard: Wizard | undefined, outcome: "completed" | "failed") => {
+        if (!wizard || !step.afterRunPersisted) return;
+        onAfterCommit(() => runOutsideTransaction(() => {
+          void step.afterRunPersisted!(wizard, outcome).catch(error => {
+            logger.error("Wizard post-persistence hook failed", {
+              service: SERVICE, wizardId: wizard.id, step: step.id,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          });
+        }));
+      };
+      onAfterCommit(() => runOutsideTransaction(() => { void (async () => {
         let ownershipLost = false;
         const writer = validationProgressWriter(async patch => {
           const start = performance.now();
@@ -455,18 +487,28 @@ export function registerWizardDispatcherRoutes(
           const fresh = await storage.wizards.getById(loaded.wizard.id);
           if (!fresh) return;
           const ctx = buildStepContext(fresh, step.id, input, req, undefined, runId);
-          if (loaded.plugin.id === "trust_provider_edi") ctx.reportProgress = async (percentComplete, details) => {
+          if (loaded.plugin.bufferedRunProgress) ctx.reportProgress = async (percentComplete, details) => {
             if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
             writer.report({ percentComplete, ...details });
           };
           const out = await step.run!(ctx);
           writer.stop();
           if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
-          await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
+          const saved = await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
             status: "completed",
             completedAt: new Date().toISOString(),
             percentComplete: 100,
           }, false, out?.data ?? {}, out?.status));
+          if (!saved) {
+            logger.warn("Wizard run finished after losing ownership; result not recorded", { service: SERVICE, wizardId: loaded.wizard.id, runId, step: step.id });
+            return;
+          }
+          let persisted: Wizard | undefined = saved;
+          if (out?.nextStep) {
+            if (!loaded.plugin.steps.some(candidate => candidate.id === out.nextStep)) throw new Error("Run returned an unknown next step");
+            persisted = await storage.wizards.update(loaded.wizard.id, { currentStep: out.nextStep });
+          }
+          notifyPersisted(persisted, "completed");
         } catch (error) {
           writer.stop();
           logger.error("Wizard dispatch run failed", {
@@ -481,7 +523,8 @@ export function registerWizardDispatcherRoutes(
             failedAt: new Date().toISOString(),
             error:
               error instanceof Error ? error.message : "Run failed",
-          }));
+          }, false, {}, step.failureStatus));
+          notifyPersisted(await storage.wizards.getById(loaded.wizard.id), "failed");
         } finally {
           writer.stop();
           clearInterval(heartbeat);
@@ -489,7 +532,7 @@ export function registerWizardDispatcherRoutes(
       })().catch(error => logger.error("Wizard terminal status could not be persisted", {
         service: SERVICE, wizardId: loaded.wizard.id, step: step.id,
         error: error instanceof Error ? error.message : String(error),
-      }));
+      })); }));
     },
   );
 
@@ -517,7 +560,7 @@ export function registerWizardDispatcherRoutes(
         if (step.getData) {
           const ctx = buildStepContext(loaded.wizard, step.id, {}, req);
           const payload = await step.getData(ctx);
-          if (["trust_provider_edi", "bao_exemptions"].includes(loaded.plugin.id)) res.setHeader("Cache-Control", "private, no-store");
+          if (loaded.plugin.optimisticDataWrites) res.setHeader("Cache-Control", "private, no-store");
           return res.json(payload);
         }
         if (step.kind !== "results") {
@@ -661,7 +704,7 @@ export function registerWizardDispatcherRoutes(
           if (idx >= steps.length - 1) {
             return res.status(400).json({ message: "Already on last step" });
           }
-          const state = wizardPluginRegistry.stepState(
+          const state = await wizardPluginRegistry.stepState(
             plugin,
             steps[idx],
             wizard,
@@ -689,7 +732,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: next.id,
-            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || ["trust_provider_edi", "bao_exemptions"].includes(plugin.id) ? {} : { data }),
+            ...(plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }
@@ -712,7 +755,7 @@ export function registerWizardDispatcherRoutes(
           }
           const updated = await storage.wizards.update(wizard.id, {
             currentStep: prev.id,
-            ...((wizard.data as any)?.progress?.process?.protocol === PROCESS_PROTOCOL || ["trust_provider_edi", "bao_exemptions"].includes(plugin.id) ? {} : { data }),
+            ...(plugin.mutationPolicy?.preserveDataOnNavigate?.(wizard) ? {} : { data }),
           }, plugin.id);
           return res.json(updated);
         }

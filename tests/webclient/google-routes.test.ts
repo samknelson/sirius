@@ -13,6 +13,25 @@ vi.mock("../../server/storage/wc-cache", async (original) => {
   const actual = await original<typeof import("../../server/storage/wc-cache")>();
   return { ...actual, wcCacheStorage: { ...actual.wcCacheStorage, canStore: fake.canStore } };
 });
+// Main's vendor transport is node:https behind the destination policy, not
+// global fetch; route it to the fake so this suite stays offline.
+vi.mock("../../server/services/webclient/vendor-http", async (original) => {
+  const actual = await original<typeof import("../../server/services/webclient/vendor-http")>();
+  return {
+    ...actual,
+    createVendorHttp: (pluginId: string, policy: () => any) => {
+      let refused: unknown;
+      return {
+        async fetch(url: string, init: RequestInit) {
+          try { actual.validateVendorUrl(pluginId, url, policy()); }
+          catch (error) { refused = error; throw error; }
+          return fake.fetch(url, init);
+        },
+        throwIfRefused() { if (refused) throw refused; },
+      };
+    },
+  };
+});
 import { getDrivingDistanceMiles } from "../../server/services/driving-distance";
 import { setMaintenanceActive, MaintenanceModeError } from "../../server/services/maintenance-flag";
 import { getWcVendorPlugin } from "../../server/plugins/wc-vendors/registry";

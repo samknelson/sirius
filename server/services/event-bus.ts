@@ -3,15 +3,12 @@ import { logger } from "../logger";
 
 import type {
   DispatchJob,
-  DispatchJobFore,
-  EdlsSheet,
-  EnrollmentType,
-  Grievance,
-  GrievanceSettlement,
   WorkerDispatchStatus,
 } from "@shared/schema";
 
+
 export const EVENT_BUS_MAX_EMIT_DEPTH = 100;
+
 
 export class EventBusEmitDepthExceededError extends Error {
   readonly depth: number;
@@ -68,45 +65,21 @@ export enum EventType {
   SESSION_DELETE_AFTER = "session.delete.after",
   HOURS_SAVED = "hours.saved",
   PAYMENT_SAVED = "payment.saved",
-  WMB_SAVED = "wmb.saved",
+  COMM_STATUS_CALLBACK_APPLIED = "comm.status.callback.applied",
   PARTICIPANT_SAVED = "participant.saved",
-  DISPATCH_DNC_SAVED = "dispatch.dnc.saved",
-  DISPATCH_HFE_SAVED = "dispatch.hfe.saved",
-  DISPATCH_EBA_SAVED = "dispatch.eba.saved",
   DISPATCH_STATUS_SAVED = "dispatch.status.saved",
   DISPATCH_SAVED = "dispatch.saved",
   DISPATCH_JOB_SAVED = "dispatch.job.saved",
-  DISPATCH_FORE_SAVED = "dispatch.fore.saved",
-  SITESPECIFIC_T631_INTERVIEW_SAVED = "sitespecific.t631.interview.saved",
-  DISPATCH_DEPARTMENT_SAVED = "dispatch.department.saved",
   WORKER_BAN_SAVED = "worker.ban.saved",
   WORKER_BAN_DENORM_FLIPPED = "worker.ban.denorm-flipped",
-  WORKER_SKILL_SAVED = "worker.skill.saved",
   WORKER_WS_CHANGED = "worker.ws.changed",
   WORKER_WSH_SAVED = "worker.wsh.saved",
   WORKER_MSH_SAVED = "worker.msh.saved",
-  STEWARD_ASSIGNMENT_SAVED = "steward.assignment.saved",
-  GRIEVANCE_SAVED = "grievance.saved",
-  TRUST_ELECTION_SAVED = "trust.election.saved",
-  TRUST_EXEMPTION_SAVED = "trust.exemption.saved",
   WORKER_RELATION_SAVED = "worker.relation.saved",
   CONTACT_ELIGIBILITY_SAVED = "contact.eligibility.saved",
-  CARDCHECK_SAVED = "cardcheck.saved",
-  BAO_COBRA_CASE_SAVED = "bao.cobra.case.saved",
-  BAO_DC_CASE_SAVED = "bao.dc.case.saved",
-  BAO_DC_DENIAL_LETTER_SAVED = "bao.dc.denial-letter.saved",
-  BAO_CASE_STATUS_SAVED = "bao.case.status.saved",
   LEDGER_ENTRY_SAVED = "ledger.entry.saved",
   WORKER_EMPLOYMENT_SAVED = "worker.employment.saved",
   EMPLOYER_INDUSTRY_SAVED = "employer.industry.saved",
-  GRIEVANCE_STATUS_HISTORY_SAVED = "grievance.status-history.saved",
-  GRIEVANCE_TIMELINE_CHANGED = "grievance.timeline.changed",
-  GRIEVANCE_ASSIGNMENT_SAVED = "grievance.assignment.saved",
-  GRIEVANCE_SETTLEMENT_SAVED = "grievance.settlement.saved",
-  EDLS_SHEET_SAVED = "edls.sheet.saved",
-  TRUST_WMB_SCAN_COMPLETED = "trust.wmb.scan.completed",
-  TRUST_WMB_SCAN_WORKER_COMPLETED = "trust.wmb.scan.worker.completed",
-  TOS_ABSENCE_REMINDER = "tos.absence.reminder",
   // Wall-clock heartbeats from the tick emitter cron; see CronTickPayload.
   // One type per period so the bus routes a tick only to the handlers that
   // asked for that period, rather than waking every subscriber every time.
@@ -116,15 +89,12 @@ export enum EventType {
   CRON_TICK_4H = "cron.tick.4h",
   CRON_TICK_8H = "cron.tick.8h",
   CRON_TICK_DAY = "cron.tick.day",
-  GRIEVANCE_DEADLINE_REMINDER = "grievance.deadline.reminder",
   EMPLOYER_MONTHLY = "employer.monthly",
   PLUGIN_CONFIG_SAVED = "plugin.config.saved",
   // Record deletions, announced after the delete commits. One per record type
   // that can carry notes or file attachments; see the payloads below.
   WORKER_DELETE_AFTER = "worker.delete.after",
   EMPLOYER_DELETE_AFTER = "employer.delete.after",
-  TRUST_PROVIDER_DELETE_AFTER = "trust.provider.delete.after",
-  GRIEVANCE_DELETE_AFTER = "grievance.delete.after",
   LEDGER_PAYMENT_DELETE_AFTER = "ledger.payment.delete.after",
   LEDGER_PAYMENT_BATCH_DELETE_AFTER = "ledger.payment-batch.delete.after",
   CRON = "cron",
@@ -194,6 +164,9 @@ export interface SessionDeleteAfterPayload {
 }
 
 export interface PaymentSavedPayload {
+  /** The saving route already awaited charge reconciliation. Other listeners
+   * still receive the committed event, but billing must not execute it twice. */
+  chargesHandled?: boolean;
   paymentId: string;
   amount: string;
   status: string;
@@ -210,27 +183,10 @@ export interface PaymentSavedPayload {
   allocationStatementYmd?: string;
   /**
    * The payment's `details` JSON. Must be included on every emission so
-   * detail-marker-driven plugins (e.g. `baoUploadSource` → the BAO ER-report
-   * allocation plugin) behave identically on the async event-bus path and
+   * detail-marker-driven plugins behave identically on the async event-bus path and
    * the synchronous executor path.
    */
   details?: Record<string, unknown> | null;
-}
-
-export interface WmbSavedPayload {
-  wmbId: string;
-  workerId: string;
-  employerId: string;
-  benefitId: string;
-  year: number;
-  month: number;
-  /**
-   * Which worker_relations row sourced the WMB (NULL/absent = the worker's
-   * own subscriber row; set = dependent coverage). Lets charge plugins
-   * retarget dependent-row saves to the subscriber's charge.
-   */
-  sourceRelationId?: string | null;
-  isDeleted?: boolean;
 }
 
 export interface ParticipantSavedPayload {
@@ -242,25 +198,6 @@ export interface ParticipantSavedPayload {
   status: string | null;
   workerId: string | null;
   isSteward: boolean;
-}
-
-export interface DispatchDncSavedPayload {
-  dncId: string;
-  workerId: string;
-  employerId: string;
-  type: string;
-  isDeleted?: boolean;
-}
-
-export interface DispatchHfeSavedPayload {
-  hfeId: string;
-  workerId: string;
-  employerId: string;
-  isDeleted?: boolean;
-}
-
-export interface DispatchEbaSavedPayload {
-  workerId: string;
 }
 
 export interface DispatchStatusSavedPayload {
@@ -303,49 +240,6 @@ export interface DispatchJobSavedPayload {
   jobId: string;
 }
 
-export interface DispatchDepartmentSavedPayload {
-  entryId: string;
-  workerId: string;
-  departmentId: string;
-  preference: string;
-  isDeleted?: boolean;
-}
-
-export interface SitespecificT631InterviewSavedPayload {
-  interviewId: string;
-  workerId: string;
-  jobId: string;
-  /** The interview's status after the save (or at deletion). */
-  status: string;
-  /**
-   * Status before the save: null on create (no prior row), the previous
-   * value on update/delete. Notifiers compare against `status` to detect
-   * real transitions. `undefined` only on legacy emits that predate the field.
-   */
-  previousStatus: string | null;
-  /** True when the save is a deletion (notifiers generally skip these). */
-  isDeleted: boolean;
-}
-
-export interface DispatchForeSavedPayload {
-  foreId: string;
-  jobId: string;
-  workerId: string;
-  /** Whether the worker was added to or removed from the job's forepersons. */
-  action: "added" | "removed";
-  /**
-   * The membership row this event added or removed, and the job it is on,
-   * both as of the event. Whole rows rather than a couple of copied
-   * values: a consumer can then describe either record in full without a
-   * lookup that would race the next write — and a removal's membership row
-   * is already gone by the time anyone consumes this. The job is never
-   * missing: a membership only exists while its job does, and both are
-   * captured in the transaction that writes the membership.
-   */
-  fore: DispatchJobFore;
-  job: DispatchJob;
-}
-
 export interface WorkerBanSavedPayload {
   banId: string;
   workerId: string;
@@ -369,12 +263,6 @@ export interface WorkerBanDenormFlippedPayload {
   active: boolean;
 }
 
-export interface WorkerSkillSavedPayload {
-  workerSkillId: string;
-  workerId: string;
-  skillId: string;
-  isDeleted?: boolean;
-}
 
 export interface WorkerWsChangedPayload {
   workerId: string;
@@ -402,107 +290,6 @@ export interface WorkerMshSavedPayload {
   effectiveYmd?: string | null;
 }
 
-export interface StewardAssignmentSavedPayload {
-  assignmentId: string;
-  workerId: string;
-  employerId: string;
-  bargainingUnitId: string;
-  operation: "created" | "updated" | "deleted";
-}
-
-export interface GrievanceSavedPayload {
-  grievanceId: string;
-}
-
-/**
- * Emitted after any grievance status-history mutation (create/update/delete)
- * commits. Consumed by the `grievance_timeline` denorm plugin to recompute the
- * grievance's timeline steps (which only needs `grievanceId`).
- *
- * Also carries the grievance's derived *current* status before and after the
- * mutation, so a notifier can detect a genuine transition ("grievance attained
- * status X") without re-querying: the current status is the latest-dated
- * status-history entry. Both ids are null when the grievance has no history at
- * that point in time (e.g. `previous*` on the very first entry, `new*` after
- * the last entry is deleted). Status names are resolved for rendering and may be
- * null if the referenced status option is missing.
- *
- * `newStatusHistoryId` identifies the status-history ROW that is current after
- * the mutation. A consumer that has to render the transition loads that exact
- * row rather than re-reading "the grievance's current status", which a later
- * transition could have moved on by then.
- */
-export interface GrievanceStatusHistorySavedPayload {
-  grievanceId: string;
-  previousStatusId: string | null;
-  previousStatusName: string | null;
-  newStatusId: string | null;
-  newStatusName: string | null;
-  newStatusHistoryId: string | null;
-}
-
-/**
- * Emitted after a grievance save commits ONLY when the grievance's
- * `timeline_template_id` actually changed (set, swapped, or cleared) — so the
- * `grievance_timeline` denorm plugin does not recompute on every unrelated
- * grievance edit.
- */
-export interface GrievanceTimelineChangedPayload {
-  grievanceId: string;
-}
-
-export interface GrievanceAssignmentSavedPayload {
-  grievanceId: string;
-  userId: string;
-  roleId: string;
-  operation: "created" | "updated" | "deleted";
-}
-
-export interface GrievanceSettlementSavedPayload {
-  grievanceId: string;
-  settlementId: string;
-  operation: "created" | "updated" | "deleted";
-  /**
-   * The settlement row as of the event (the pre-delete row on delete).
-   * Carried in full so a consumer can describe the settlement even for a
-   * delete, where the row no longer exists by the time it runs.
-   */
-  row: GrievanceSettlement;
-  /**
-   * The grievance the settlement is on, as of the event, with the parts its
-   * display title is composed from (both live outside the row: the name is
-   * denormalised, the category name is a join). A settlement notice names
-   * the grievance, so re-reading it at delivery time would let a later
-   * rename change the wording — or a later deletion drop the notice.
-   */
-  grievance: Grievance | null;
-  grievanceTitleParts: { name: string | null; categoryName: string | null } | null;
-}
-
-export interface TrustElectionSavedPayload {
-  electionId: string;
-  workerId: string;
-  /**
-   * Which enrollment stream this election belongs to. May be null for legacy
-   * or manually-created elections that carry no type; per-type notifiers skip
-   * those via `shouldDispatch`.
-   */
-  enrollmentType: EnrollmentType | null;
-  /** Effective period of the election (YYYY-MM-DD); endYmd null = open-ended. */
-  startYmd: string;
-  endYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
-export interface TrustExemptionSavedPayload {
-  exemptionId: string;
-  workerId: string;
-  benefitId: string;
-  startYmd: string;
-  endYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
 /**
  * Emitted after a worker relationship (subscriber → dependent) create,
  * update, or delete commits. When an update moves the date range, storage
@@ -526,155 +313,12 @@ export interface WorkerRelationSavedPayload {
  * a birth-date change (read by the Ageout rule) or a change to the
  * contact's PRIMARY postal address situation — a primary added, replaced,
  * deactivated, or its coordinates arriving via geocoding (read by the
- * geographic BAO Start rules). Non-eligibility contact edits (name, phone,
+ * geographic eligibility rules). Non-eligibility contact edits (name, phone,
  * email) intentionally do NOT emit this event.
  */
 export interface ContactEligibilitySavedPayload {
   contactId: string;
   field: "birthDate" | "address";
-}
-
-/**
- * Emitted after a cardcheck write that changes the worker's signed-cardcheck
- * situation commits: a create with status "signed", an update that moves the
- * status to or from "signed" (sign / revoke), or a delete. Pure metadata
- * edits that leave signed-ness unchanged do NOT emit. `signedYmd` is the
- * cardcheck's signed date (the effective month for eligibility), null when
- * the card was never signed.
- */
-export interface CardcheckSavedPayload {
-  cardcheckId: string;
-  workerId: string;
-  status: string;
-  signedYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
-/**
- * Emitted after a BAO COBRA case create, update, or delete commits. When an
- * update moves the coverage window, storage emits BOTH the old and the new
- * window (two events) so listeners can cover every affected period —
- * mirroring the worker-relation pattern. The covered person (not the
- * subscriber) is the worker whose benefits the case drives.
- */
-export interface BaoCobraCaseSavedPayload {
-  caseId: string;
-  coveredPersonWorkerId: string;
-  cobraEffectiveYmd: string;
-  maxPeriodYmd: string | null;
-  operation: "created" | "updated" | "deleted";
-}
-
-/**
- * Emitted after a Disability Credit case lifecycle change commits: case
- * opened/closed/voided, or a case month added/voided. Storage is the single
- * emission point; every emission is backed by a claimed row in the
- * append-only `sitespecific_bao_dc_events` table (unique dedupe key), so a
- * repeated operation NEVER emits twice.
- */
-export interface BaoDcCaseSavedPayload {
-  caseId: string;
-  workerId: string;
-  dcEventType:
-    | "case_month_granted"
-    | "case_month_queued"
-    | "case_month_released"
-    | "case_month_reconciled"
-    | "case_opened"
-    | "case_closed"
-    | "case_voided"
-    | "case_month_added"
-    | "case_month_voided"
-    | "case_status_changed"
-    | "case_extension_requested"
-    | "document_uploaded"
-    | "document_superseded"
-    | "attestations_updated";
-  /** First-of-month Ymd for month events, null for case-level events. */
-  workMonthYmd: string | null;
-  /** Status-transition snapshot fields; present for case_status_changed. */
-  previousStatus?: import("@shared/schema").BaoDcCaseStatus;
-  status?: import("@shared/schema").BaoDcCaseStatus;
-  reason?: string;
-  actorUserId?: string;
-  createdByUserId?: string | null;
-  /**
-   * True only for the explicit approver return action. Automatic checklist
-   * bounces remain false/absent and therefore do not notify the case creator.
-   */
-  explicitApproverReturn?: boolean;
-}
-
-/**
- * Emitted after a generic BAO case is created or a lifecycle update
- * commits. Carries the committed case row plus the previous/current
- * status identity and event-time display names, so listeners (the
- * `bao_case_status` notifier) can filter genuine transitions and render
- * a message that later case edits cannot rewrite. Emitted via
- * onAfterCommit — never for rolled-back writes.
- */
-export interface BaoCaseStatusSavedPayload {
-  caseId: string;
-  entityType: string;
-  entityId: string;
-  /** The committed case row as this write left it. */
-  row: import("@shared/schema").BaoCase;
-  /** null on creation; the pre-write status id on updates. */
-  previousStatusId: string | null;
-  statusId: string;
-  /** Event-time display names, captured inside the writing transaction. */
-  statusName: string;
-  entityName: string | null;
-  /**
-   * Assignee identity across the write: null previous on creation, the
-   * pre-write assignee on updates. Lets listeners detect a genuine
-   * assignment change (including assignment-only saves where the status
-   * did not move). `assigneeName` is the event-time display name,
-   * captured inside the writing transaction like `statusName`.
-   * `undefined` only on legacy emits that predate these fields.
-   */
-  previousAssigneeUserId?: string | null;
-  assigneeUserId?: string;
-  assigneeName?: string | null;
-  /**
-   * Benefit Appeal facts as the case detail endpoint reports them at this
-   * write (the appealed benefit, the denial reason, and the SPD citation
-   * snapshotted with the denial), captured inside the writing transaction
-   * so a letter quotes what the detail screen showed. All null on a case
-   * that is not an appeal; `undefined` only on legacy emits that predate
-   * these fields.
-   */
-  benefitName?: string | null;
-  denialReasonName?: string | null;
-  spdCitation?: string | null;
-  /**
-   * The effective acting user who performed this write (masquerade-aware:
-   * the masqueraded identity, matching every other actor surface). Null
-   * when the write had no resolvable actor (e.g. system/batch paths).
-   */
-  actorUserId?: string | null;
-  operation: "created" | "updated";
-  /**
-   * A member notice may be initiated for a future lifecycle status while the
-   * case remains in the status represented above. Used by benefit-appeal
-   * submission to mail the Auto-Denied notice before Lob confirms mailing.
-   */
-  memberNoticeTarget?: {
-    statusId: string;
-    statusName: string;
-    deadlineYmd: string;
-  };
-}
-
-/**
- * Emitted after a Disability Credit denial letter is recorded or voided.
- * Same idempotent claim-before-emit contract as BAO_DC_CASE_SAVED.
- */
-export interface BaoDcDenialLetterSavedPayload {
-  denialLetterId: string;
-  workerId: string;
-  dcEventType: "denial_letter_recorded" | "denial_letter_voided";
-  letterYmd: string;
 }
 
 /**
@@ -718,9 +362,8 @@ export interface WorkerEmploymentSavedPayload {
 
 /**
  * Emitted after an employer update commits ONLY when the employer's industry
- * assignment actually changed (set, swapped, or cleared). BAO Buildup and
- * BAO Threshold resolve their hour thresholds through the employer's
- * industry, so this silently changes eligibility math for every worker at
+ * assignment actually changed (set, swapped, or cleared). Eligibility rules
+ * can resolve thresholds through the employer's industry, changing eligibility for workers at
  * the employer; listeners react with an employer-scoped rescan.
  */
 export interface EmployerIndustrySavedPayload {
@@ -729,64 +372,6 @@ export interface EmployerIndustrySavedPayload {
   newIndustryId: string | null;
 }
 
-/**
- * Emitted after an EDLS sheet create or update commits. Carries the sheet's
- * status before and after the write so a notifier can detect a genuine
- * arrival at a status: `previousStatus` is null on create (the sheet "arrives"
- * at its initial status), and equals the pre-update status on update. The
- * whole sheet row rides on the payload so consumers can describe it without
- * re-querying a row that may have changed since.
- *
- * The save's history entry is NOT carried here and is not a listener's job: it
- * is written inside the save's own transaction, so a consumer of this event
- * can rely on the history of every earlier save already being committed. See
- * `captureEntitySnapshot`.
- */
-export interface EdlsSheetSavedPayload {
-  sheetId: string;
-  previousStatus: string | null;
-  newStatus: string;
-  sheet: EdlsSheet;
-}
-
-/**
- * Per-worker scan-result event, emitted after one worker's WMB scan queue job
- * result is recorded (successfully). Carries the per-benefit actions
- * (including per-plugin eligibility results) so listeners — e.g. the
- * trust-wmb-terminate denorm plugin — can react without re-reading the queue.
- */
-export interface TrustWmbScanWorkerCompletedPayload {
-  queueId: string;
-  workerId: string;
-  month: number;
-  year: number;
-  actions: Array<{
-    benefitId: string;
-    benefitName: string;
-    scanType: string;
-    eligible: boolean;
-    action: string;
-    executed?: boolean;
-    pluginResults: Array<{
-      pluginKey: string;
-      eligible: boolean;
-      reason?: string;
-      warning?: string;
-    }>;
-  }>;
-}
-
-export interface TrustWmbScanCompletedPayload {
-  statusId: string;
-  month: number;
-  year: number;
-  totalProcessed: number;
-  successCount: number;
-  failedCount: number;
-  benefitsStarted: number;
-  benefitsContinued: number;
-  benefitsTerminated: number;
-}
 
 /**
  * The heartbeat periods the tick emitter can emit, finest first.
@@ -831,30 +416,6 @@ export interface CronTickPayload {
  * plugin; delivered by the `tos-absence-notifier` event-notifier plugin.
  * `offset` is the number of days after `absenceStartDate` this reminder fires.
  */
-export interface TosAbsenceReminderPayload {
-  tosId: string;
-  workerId: string;
-  contactId: string | null;
-  offset: number;
-  absenceStartDate: string;
-}
-
-/**
- * A single grievance deadline reminder that fell due. Emitted by the generic
- * EBS pump cron from an `ebs_denorm` row scheduled by the
- * `grievance_deadline_reminder` denorm plugin; delivered by the
- * `grievance-deadline-notifier` event-notifier plugin. `offset` is the number
- * of days BEFORE `dueDate` this reminder fires; `dueDate` is the step's due
- * date (YYYY-MM-DD). `stepName` is the timeline step's display name (null if it
- * can no longer be resolved).
- */
-export interface GrievanceDeadlineReminderPayload {
-  grievanceId: string;
-  stepId: string;
-  stepName: string | null;
-  dueDate: string;
-  offset: number;
-}
 
 /**
  * A single employer-monthly event that fell due. Emitted by the generic EBS
@@ -879,7 +440,9 @@ export interface EmployerMonthlyPayload {
  * the commit and best effort: it can never fail or roll back the delete.
  *
  * Only the record's id is carried. A handler that needs more cannot have it —
- * the row is gone by the time the event is delivered.
+ * the row is gone by the time the event is delivered. A component whose
+ * records carry notes or attachments registers its own delete event the
+ * same way (see `registerComponentEvent`).
  */
 export interface WorkerDeleteAfterPayload {
   workerId: string;
@@ -887,14 +450,6 @@ export interface WorkerDeleteAfterPayload {
 
 export interface EmployerDeleteAfterPayload {
   employerId: string;
-}
-
-export interface TrustProviderDeleteAfterPayload {
-  trustProviderId: string;
-}
-
-export interface GrievanceDeleteAfterPayload {
-  grievanceId: string;
 }
 
 export interface LedgerPaymentDeleteAfterPayload {
@@ -933,7 +488,32 @@ export interface LogPayload {
   ipAddress: string | null;
 }
 
-export interface EventPayloadMap {
+/** Optional components augment payloads without widening event names to string. */
+export interface ComponentEventPayloadMap {}
+export type EventName = EventType | keyof ComponentEventPayloadMap;
+const componentEvents = new Set<keyof ComponentEventPayloadMap>();
+export function registerComponentEvent<T extends keyof ComponentEventPayloadMap>(name: T): T {
+  if (!name || componentEvents.has(name) || (Object.values(EventType) as string[]).includes(name)) {
+    throw new Error(`Duplicate or invalid component event: ${name}`);
+  }
+  componentEvents.add(name);
+  return name;
+}
+export function getEventTypes(): EventName[] {
+  return [...Object.values(EventType), ...componentEvents];
+}
+
+/** Committed vendor status facts only; never message contents or a raw vendor response. */
+export interface CommStatusCallbackAppliedPayload {
+  commId: string;
+  medium: string;
+  providerId: string;
+  providerStatus: string;
+  status: string;
+  occurredAt: Date;
+}
+
+export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.ENTITY_NOTE_SAVE_AFTER]: EntityNoteChangedPayload;
   [EventType.ENTITY_NOTE_DELETE_AFTER]: EntityNoteChangedPayload;
   [EventType.AUTH_SIGN_IN_AFTER]: SignInAfterPayload;
@@ -942,67 +522,40 @@ export interface EventPayloadMap {
   [EventType.SESSION_DELETE_AFTER]: SessionDeleteAfterPayload;
   [EventType.HOURS_SAVED]: HoursSavedPayload;
   [EventType.PAYMENT_SAVED]: PaymentSavedPayload;
-  [EventType.WMB_SAVED]: WmbSavedPayload;
+  [EventType.COMM_STATUS_CALLBACK_APPLIED]: CommStatusCallbackAppliedPayload;
   [EventType.PARTICIPANT_SAVED]: ParticipantSavedPayload;
-  [EventType.DISPATCH_DNC_SAVED]: DispatchDncSavedPayload;
-  [EventType.DISPATCH_HFE_SAVED]: DispatchHfeSavedPayload;
-  [EventType.DISPATCH_EBA_SAVED]: DispatchEbaSavedPayload;
   [EventType.DISPATCH_STATUS_SAVED]: DispatchStatusSavedPayload;
   [EventType.DISPATCH_SAVED]: DispatchSavedPayload;
   [EventType.DISPATCH_JOB_SAVED]: DispatchJobSavedPayload;
-  [EventType.DISPATCH_FORE_SAVED]: DispatchForeSavedPayload;
-  [EventType.SITESPECIFIC_T631_INTERVIEW_SAVED]: SitespecificT631InterviewSavedPayload;
-  [EventType.DISPATCH_DEPARTMENT_SAVED]: DispatchDepartmentSavedPayload;
   [EventType.WORKER_BAN_SAVED]: WorkerBanSavedPayload;
   [EventType.WORKER_BAN_DENORM_FLIPPED]: WorkerBanDenormFlippedPayload;
-  [EventType.WORKER_SKILL_SAVED]: WorkerSkillSavedPayload;
   [EventType.WORKER_WS_CHANGED]: WorkerWsChangedPayload;
   [EventType.WORKER_WSH_SAVED]: WorkerWshSavedPayload;
   [EventType.WORKER_MSH_SAVED]: WorkerMshSavedPayload;
-  [EventType.STEWARD_ASSIGNMENT_SAVED]: StewardAssignmentSavedPayload;
-  [EventType.GRIEVANCE_SAVED]: GrievanceSavedPayload;
-  [EventType.TRUST_ELECTION_SAVED]: TrustElectionSavedPayload;
-  [EventType.TRUST_EXEMPTION_SAVED]: TrustExemptionSavedPayload;
   [EventType.WORKER_RELATION_SAVED]: WorkerRelationSavedPayload;
   [EventType.CONTACT_ELIGIBILITY_SAVED]: ContactEligibilitySavedPayload;
-  [EventType.CARDCHECK_SAVED]: CardcheckSavedPayload;
-  [EventType.BAO_COBRA_CASE_SAVED]: BaoCobraCaseSavedPayload;
-  [EventType.BAO_DC_CASE_SAVED]: BaoDcCaseSavedPayload;
-  [EventType.BAO_DC_DENIAL_LETTER_SAVED]: BaoDcDenialLetterSavedPayload;
-  [EventType.BAO_CASE_STATUS_SAVED]: BaoCaseStatusSavedPayload;
   [EventType.LEDGER_ENTRY_SAVED]: LedgerEntrySavedPayload;
   [EventType.WORKER_EMPLOYMENT_SAVED]: WorkerEmploymentSavedPayload;
   [EventType.EMPLOYER_INDUSTRY_SAVED]: EmployerIndustrySavedPayload;
-  [EventType.GRIEVANCE_STATUS_HISTORY_SAVED]: GrievanceStatusHistorySavedPayload;
-  [EventType.GRIEVANCE_TIMELINE_CHANGED]: GrievanceTimelineChangedPayload;
-  [EventType.GRIEVANCE_ASSIGNMENT_SAVED]: GrievanceAssignmentSavedPayload;
-  [EventType.GRIEVANCE_SETTLEMENT_SAVED]: GrievanceSettlementSavedPayload;
-  [EventType.EDLS_SHEET_SAVED]: EdlsSheetSavedPayload;
-  [EventType.TRUST_WMB_SCAN_COMPLETED]: TrustWmbScanCompletedPayload;
-  [EventType.TRUST_WMB_SCAN_WORKER_COMPLETED]: TrustWmbScanWorkerCompletedPayload;
-  [EventType.TOS_ABSENCE_REMINDER]: TosAbsenceReminderPayload;
   [EventType.CRON_TICK_10M]: CronTickPayload;
   [EventType.CRON_TICK_1H]: CronTickPayload;
   [EventType.CRON_TICK_2H]: CronTickPayload;
   [EventType.CRON_TICK_4H]: CronTickPayload;
   [EventType.CRON_TICK_8H]: CronTickPayload;
   [EventType.CRON_TICK_DAY]: CronTickPayload;
-  [EventType.GRIEVANCE_DEADLINE_REMINDER]: GrievanceDeadlineReminderPayload;
   [EventType.EMPLOYER_MONTHLY]: EmployerMonthlyPayload;
   [EventType.PLUGIN_CONFIG_SAVED]: PluginConfigSavedPayload;
   [EventType.WORKER_DELETE_AFTER]: WorkerDeleteAfterPayload;
   [EventType.EMPLOYER_DELETE_AFTER]: EmployerDeleteAfterPayload;
-  [EventType.TRUST_PROVIDER_DELETE_AFTER]: TrustProviderDeleteAfterPayload;
-  [EventType.GRIEVANCE_DELETE_AFTER]: GrievanceDeleteAfterPayload;
   [EventType.LEDGER_PAYMENT_DELETE_AFTER]: LedgerPaymentDeleteAfterPayload;
   [EventType.LEDGER_PAYMENT_BATCH_DELETE_AFTER]: LedgerPaymentBatchDeleteAfterPayload;
   [EventType.CRON]: CronPayload;
   [EventType.LOG]: LogPayload;
 }
 
-export type EventHandler<T extends EventType> = (payload: EventPayloadMap[T]) => Promise<void>;
+export type EventHandler<T extends EventName> = (payload: EventPayloadMap[T]) => Promise<void>;
 
-export interface OnOptions<T extends EventType> {
+export interface OnOptions<T extends EventName> {
   name: string;
   description: string;
   event: T;
@@ -1030,7 +583,7 @@ export interface EmitFailure {
 
 export interface RecentEmitEntry {
   emittedAt: Date;
-  eventType: EventType;
+  eventType: EventName;
   payload: unknown;
   payloadTruncated: boolean;
   handlerCount: number;
@@ -1070,16 +623,16 @@ function capturePayload(payload: unknown): { value: unknown; truncated: boolean 
 
 interface EmitDepthStore {
   depth: number;
-  rootEventType: EventType;
+  rootEventType: EventName;
 }
 
 class EventBus {
-  private handlers = new Map<EventType, RegisteredHandler[]>();
+  private handlers = new Map<EventName, RegisteredHandler[]>();
   private handlerIdCounter = 0;
-  private recentEmits = new Map<EventType, RecentEmitEntry[]>();
+  private recentEmits = new Map<EventName, RecentEmitEntry[]>();
   private emitDepthAls = new AsyncLocalStorage<EmitDepthStore>();
 
-  on<T extends EventType>(opts: OnOptions<T>): string {
+  on<T extends EventName>(opts: OnOptions<T>): string {
     const { name, description, event, handler } = opts;
     if (!name || !description) {
       throw new Error(`eventBus.on requires name and description (event=${event})`);
@@ -1125,7 +678,7 @@ class EventBus {
    * which must only mark a scheduled event `sent` when every handler ran
    * cleanly) should use {@link emitWithFailures} instead.
    */
-  async emit<T extends EventType>(eventType: T, payload: EventPayloadMap[T]): Promise<void> {
+  async emit<T extends EventName>(eventType: T, payload: EventPayloadMap[T]): Promise<void> {
     await this.dispatch(eventType, payload);
   }
 
@@ -1136,14 +689,14 @@ class EventBus {
    * emit storm — a thrown depth error is NOT a handler failure and is surfaced
    * to the caller directly.
    */
-  async emitWithFailures<T extends EventType>(
+  async emitWithFailures<T extends EventName>(
     eventType: T,
     payload: EventPayloadMap[T],
   ): Promise<EmitFailure[]> {
     return this.dispatch(eventType, payload);
   }
 
-  private async dispatch<T extends EventType>(
+  private async dispatch<T extends EventName>(
     eventType: T,
     payload: EventPayloadMap[T],
   ): Promise<EmitFailure[]> {
@@ -1224,7 +777,7 @@ class EventBus {
     });
   }
 
-  private recordEmit<T extends EventType>(
+  private recordEmit<T extends EventName>(
     eventType: T,
     payload: EventPayloadMap[T],
     handlers: RegisteredHandler[],
@@ -1277,7 +830,7 @@ class EventBus {
     }
   }
 
-  getHandlerCount(eventType?: EventType): number {
+  getHandlerCount(eventType?: EventName): number {
     if (eventType) {
       return this.handlers.get(eventType)?.length || 0;
     }
@@ -1291,14 +844,14 @@ class EventBus {
 
   getRegistry(): Record<string, HandlerInfo[]> {
     const out: Record<string, HandlerInfo[]> = {};
-    for (const eventType of Object.values(EventType)) {
+    for (const eventType of getEventTypes()) {
       const handlers = this.handlers.get(eventType) || [];
       out[eventType] = handlers.map(h => ({ id: h.id, name: h.name, description: h.description }));
     }
     return out;
   }
 
-  getRecentEmits(eventType?: EventType, limit?: number): RecentEmitEntry[] {
+  getRecentEmits(eventType?: EventName, limit?: number): RecentEmitEntry[] {
     const collect: RecentEmitEntry[] = [];
     if (eventType) {
       collect.push(...(this.recentEmits.get(eventType) || []));

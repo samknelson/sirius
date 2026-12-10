@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PolicyContext } from "../../shared/access-policies";
 import employerMine from "../../shared/access-policies/employer/mine";
 import employerView from "../../shared/access-policies/employer/view";
-import employerStewardView from "../../shared/access-policies/employer/steward-view";
+import employerStewardView from "../../components/worker.steward/shared/access-policies/employer/steward-view";
 import { employerTabTree } from "../../shared/tabRegistry";
 
 interface ContextOptions {

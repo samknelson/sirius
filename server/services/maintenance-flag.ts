@@ -52,7 +52,8 @@ import type { Response } from "express";
  * The name is what an operator reads in the refusal, so it is the system's own
  * name.
  */
-export type ExternalService =
+export interface ComponentExternalServices {}
+export type ExternalService = keyof ComponentExternalServices
   | "Twilio"
   | "SendGrid"
   | "Lob"
@@ -60,10 +61,8 @@ export type ExternalService =
   | "Census"
   | "OpenStates"
   | "Stripe"
-  | "T631"
-  | "Freeman EDLS"
-  | "Freeman Authorization"
   | "BTU"
+  | "Foray Contract Chat"
   | "Web service test";
 
 let maintenanceActive = false;

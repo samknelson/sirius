@@ -23,7 +23,10 @@ import { PaymentCancellationError, PaymentInitiationRejected } from "../payment-
 
 /** Build a Stripe client from the per-config resolved secret. */
 function client(ctx: PaymentGatewayContext): Stripe {
-  return new Stripe(ctx.apiKey);
+  return new Stripe(ctx.apiKey, {
+    httpClient: Stripe.createFetchHttpClient((url: string, init?: RequestInit) =>
+      ctx.http.fetch(String(url), init)),
+  });
 }
 
 /** Provider config data may carry a publishable key + payment types. */
@@ -177,6 +180,7 @@ const SETUP_ELIGIBLE_TYPE_IDS = new Set(
  */
 const stripePaymentGatewayPlugin: PaymentVendorImplementation = {
   id: "stripe",
+  httpTransport: "webclient",
   name: "Stripe",
   description:
     "Stripe payment gateway. Each configuration names the secret that holds the Stripe API credentials.",

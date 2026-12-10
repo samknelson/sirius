@@ -102,6 +102,6 @@ describe("strict payment-allocation ledger writes", () => {
   it("retains legacy soft-failure behavior for non-strict charge callers", async () => {
     bulkCreate.mockRejectedValueOnce(new Error("injected non-payment failure"));
 
-    await expect(createLedgerEntries([transaction], false)).resolves.toBeUndefined();
+    await expect(createLedgerEntries([transaction], false)).resolves.toBe(1);
   });
 });

@@ -1,0 +1,101 @@
+{
+  "status": "completed_with_limitations",
+  "sourceRevision": "1fee327877ec22238945f018540f6d4ac02eb7b6",
+  "date": "2026-12-05",
+  "remediationPerformed": false,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "title": "Worker details and unfiltered CSV expose complete SSNs",
+      "confidence": "high",
+      "classification": "confirmed_disclosure_behavior",
+      "source": ["server/modules/workers/export.ts:60-83", "server/modules/workers/export.ts:127", "server/modules/workers/export.ts:212", "server/modules/workers/export.ts:298", "server/modules/workers/export.ts:390-407", "server/modules/workers/export.ts:469-470", "server/storage/workers.ts:606", "server/storage/workers.ts:777-812", "shared/permissions.ts:189-190", "server/routes.ts:916-934", "server/storage/workers.ts:949-975", "server/storage/workers/row-projection.ts:1-5", "shared/access-policies/worker/view.ts:29-36", "server/app-init.ts:153-157"],
+      "path": "Staff GET export -> batch selects w.ssn -> formatted CSV column; worker.view GET detail -> getWorker retains ssn -> raw record spread into JSON",
+      "prerequisites": ["Authenticated staff for CSV or worker.view grant for detail (including broad workers.view without staff)", "Workers in the authorized population"],
+      "impact": "Bulk tax-identifier disclosure contrary to the stated search-only/no-display contract",
+      "mitigations": ["Session/staff checks", "Streaming and database deadlines"],
+      "validation": "Real CSV route and invalid fixture returned HTTP 200/full identifier; actual policy grants read-only permission and actual storage projection preserves SSN; detail endpoint source-traced, not fully HTTP/DB-exercised",
+      "recommendation": "Remove complete SSNs from ordinary public worker DTOs and exports while preserving required internal identity operations; explicit authority/auditing for any approved full-number workflow"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "title": "Anonymous request bodies enter the global 50 MiB parser before authentication",
+      "confidence": "high_for_ordering_not_capacity",
+      "classification": "confirmed_admission_with_unmeasured_availability_impact",
+      "source": ["server/app-init.ts:119-145", "server/app-init.ts:273", "server/middleware/browser-request-protection.ts:69-78", "server/auth/index.ts:129-140"],
+      "path": "Anonymous GET body -> safe-method origin bypass -> express.json 50mb -> later authentication",
+      "prerequisites": ["Network reachability; no account or Origin required"],
+      "impact": "Shared pre-authentication memory/CPU consumption under repeated/concurrent bodies",
+      "mitigations": ["Deployment edge limits may help but were not verified", "Multipart limits cover a different boundary"],
+      "validation": "Real origin middleware and source parser configuration; 21-byte JSON body parsed before synthetic 401; no load test",
+      "recommendation": "Reject bodies on bodyless routes; small global limits; explicit admitted/authenticated large parsers with compression, deadline and concurrency budgets"
+    },
+    {
+      "id": "F3",
+      "severity": "high",
+      "title": "Known vulnerable SheetJS reader handles uploaded spreadsheets",
+      "confidence": "high_for_package_and_reachability",
+      "classification": "confirmed_vulnerable_dependency_exposure_not_exploit",
+      "source": ["package.json:164", "package-lock.json:node_modules/xlsx", "server/plugins/wizards/plugins/feed-steps.ts:67-87", "server/plugins/wizards/plugins/feed-steps.ts:142-153", "server/plugins/wizards/engine/feed.ts:280,692", "server/plugins/wizards/dispatcher.ts:258-273"],
+      "advisories": ["CVE-2023-30533", "CVE-2024-22363", "GHSA-4r6h-8v6p-xvw6", "GHSA-5pgg-2g8v-p4x9"],
+      "version": "xlsx 0.18.5",
+      "path": "Authorized wizard upload -> parseFileToRows -> synchronous XLSX.read",
+      "prerequisites": ["Authorized importer, or malicious external document accepted by an operator"],
+      "impact": "Known prototype-pollution/regular-expression denial-of-service reader weaknesses",
+      "mitigations": ["Wizard policy/ownership and compressed transfer limits"],
+      "validation": "Authoritative version/range and real source path; no malicious workbook executed",
+      "recommendation": "Select a maintained reviewed reader/distribution; preserve format/identifier semantics; isolate time/memory/expansion/concurrency"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "title": "Worker CSV emits formula-capable text unchanged",
+      "confidence": "high_for_output",
+      "classification": "confirmed_output_risk_client_execution_not_tested",
+      "source": ["server/modules/workers/export.ts:69-88", "server/modules/workers/export.ts:390-407"],
+      "path": "Untrusted text -> export row -> CSV stringify -> user opens spreadsheet",
+      "prerequisites": ["Control of exported text, including external imports", "Spreadsheet-opening action"],
+      "impact": "Formula interpretation, deceptive calculations or client-dependent external requests; no server RCE claim",
+      "mitigations": ["CSV delimiter quoting and attachment disposition do not neutralize formulas"],
+      "validation": "Synthetic =1+1 name emitted unchanged by real export handler",
+      "recommendation": "Consistent export-only neutralization for all untrusted columns, including contributed IDs, without corrupting numeric/date fields"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "title": "SAML strategy leaves request correlation at never",
+      "confidence": "high_for_configuration",
+      "classification": "confirmed_configuration_weakness_full_replay_unverified",
+      "source": ["server/auth/providers/saml.ts:440-454", "node_modules/@node-saml/node-saml/lib/saml.js:89,633-648,798-825"],
+      "path": "SAML callback -> node-saml signed assertion processing -> account/session",
+      "prerequisites": ["SAML-enabled installation", "Valid assertion within acceptance conditions or forced-login scenario"],
+      "impact": "Conditional replay/login-CSRF risk without SP request binding or application assertion consumption",
+      "mitigations": ["Assertion signatures", "Audience/time checks", "Active account checks"],
+      "validation": "Actual SDK accepted an unissued request ID under defaults and rejected it in always mode; no signed assertion generated/replayed",
+      "recommendation": "Choose SP/IdP-initiated modes explicitly; correlate requests where applicable and enforce one-time assertion IDs across replicas without blindly breaking IdP-initiated launches"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "title": "BTU signature ZIP processing has no expanded-output budget",
+      "confidence": "high_for_source",
+      "classification": "confirmed_missing_budget_exhaustion_not_tested",
+      "source": ["server/plugins/wizards/plugins/btu-cardcheck-sig-import.ts:65-72", "server/plugins/wizards/plugins/btu-cardcheck-sig-import.ts:101,261,288-313"],
+      "path": "Admin BTU signature wizard -> ZIP entry getData -> expanded buffer -> attachment",
+      "prerequisites": ["Enabled sitespecific.btu", "Wizard admin policy", "Accepted untrusted archive"],
+      "impact": "Disproportionate shared-process memory/CPU consumption",
+      "mitigations": ["Component/admin/ownership gates", "Multipart transfer reservations"],
+      "validation": "Source trace and small 64 KiB actual AdmZip round-trip; no oversized archive or full wizard exploit",
+      "recommendation": "Bound entry count, per-entry/total expansion, ratio, concurrency and time during inflation; isolate killable processing"
+    }
+  ],
+  "additionalIssues": [
+    {"id": "A1", "classification": "confirmed_reliability_admission_mismatch", "title": "No-Origin payment webhook blocked by browser guard before signature handler", "source": ["server/middleware/browser-request-protection.ts:69-103", "server/modules/ledger/payment-attempts.ts:987-1003"], "validation": "Synthetic POST through real middleware returned 403; signature handler not reached"},
+    {"id": "D1", "classification": "deployment_condition_unverified", "title": "Database TLS may encrypt without verifying peer certificate", "source": ["server/storage/db.ts:74-98,261-266"], "recommendation": "Verify production CA and verify-full settings; no live database contacted"},
+    {"id": "D2", "classification": "deployment_condition_unverified", "title": "Verify bootstrap window, debug flags, session secrets, edge limits, public filesystems and log retention"}
+  ],
+  "scannerLimitations": ["SAST incomplete with zero returned results; not clean", "First combined scan payload exceeded session memory; retained repeated results used", "Dependency record counts are not distinct application exploits"],
+  "evidence": ["evidence/boundary-probes.mts", "evidence/boundary-probe-results.json", "evidence/dependency-triage.json", "evidence/privacy-triage.json", "evidence/static-scan.json"]
+}

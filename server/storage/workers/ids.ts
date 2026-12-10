@@ -1,14 +1,32 @@
 import { createNoopValidator } from '../utils/validation';
-import { getClient } from '../transaction-context';
-import { workerIds, optionsWorkerIdType, type WorkerId, type InsertWorkerId } from "@shared/schema";
-import { eq, and, inArray, sql } from "drizzle-orm";
+import { getClient, runInTransaction } from '../transaction-context';
+import { ALTERNATE_TAX_ID, ALTERNATE_TAX_NAME, normalizeAlternateTaxId, redactTaxIdRecord, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
+import { workers, workerIds, optionsWorkerIdType, type WorkerId, type InsertWorkerId } from "@shared/schema";
+import { eq, and, inArray, ne, isNull, sql } from "drizzle-orm";
 import { type StorageLoggingConfig } from "../middleware/logging";
 import { SYSTEM_WORKER_ID_TYPES } from "@shared/worker-identity";
+import { identityRead, invalidateIdentityReads, lockWorkerIdentities, withLockedIdentityReads } from "./identity-read-scope";
 
 /**
  * Stub validator - add validation logic here when needed
  */
 export const validate = createNoopValidator();
+
+/** Read-only feature prerequisite. Missing reference data is never repaired
+ * during a request or boot; provisioning belongs to core migration 1136.
+ */
+async function requireAlternateTaxIdType(): Promise<void> {
+  const rows = await identityRead(["alternate-tax-id-type"], () => getClient()
+    .select({ id: optionsWorkerIdType.id }).from(optionsWorkerIdType).where(and(
+      eq(optionsWorkerIdType.id, ALTERNATE_TAX_ID),
+      eq(optionsWorkerIdType.siriusId, ALTERNATE_TAX_ID),
+      eq(optionsWorkerIdType.name, ALTERNATE_TAX_NAME),
+      isNull(optionsWorkerIdType.validator),
+    )));
+  if (rows.length === 0) {
+    throw new TaxIdentityReviewError("Alternate Tax ID configuration is missing or invalid. Ask an administrator to apply database migrations or correct the worker ID type before retrying.");
+  }
+}
 
 /** Escape a literal string for safe embedding in a Postgres regex. */
 function escapeRegex(value: string): string {
@@ -27,8 +45,9 @@ export interface WorkerIdForList {
 }
 
 export interface WorkerIdStorage {
-  getWorkerIdsByWorkerId(workerId: string): Promise<WorkerId[]>;
-  getWorkerId(id: string): Promise<WorkerId | undefined>;
+  withLockedIdentityReads<T>(work: () => Promise<T>): Promise<T>;
+  getWorkerIdsByWorkerId(workerId: string, includeSensitive?: boolean): Promise<WorkerId[]>;
+  getWorkerId(id: string, includeSensitive?: boolean): Promise<WorkerId | undefined>;
   createWorkerId(workerId: InsertWorkerId): Promise<WorkerId>;
   updateWorkerId(id: string, workerId: Partial<InsertWorkerId>): Promise<WorkerId | undefined>;
   deleteWorkerId(id: string): Promise<boolean>;
@@ -78,51 +97,78 @@ export function createWorkerIdStorage(): WorkerIdStorage {
         .orderBy(workerIds.workerId, workerIds.typeId, workerIds.value, workerIds.id);
     },
 
-    async getWorkerIdsByWorkerId(workerId: string): Promise<WorkerId[]> {
+    withLockedIdentityReads,
+    async getWorkerIdsByWorkerId(workerId: string, includeSensitive = false): Promise<WorkerId[]> {
       const client = getClient();
-      return client.select().from(workerIds).where(eq(workerIds.workerId, workerId));
+      return client.select().from(workerIds).where(and(eq(workerIds.workerId, workerId),
+        includeSensitive ? undefined : ne(workerIds.typeId, ALTERNATE_TAX_ID)));
     },
 
-    async getWorkerId(id: string): Promise<WorkerId | undefined> {
+    async getWorkerId(id: string, includeSensitive = false): Promise<WorkerId | undefined> {
       const client = getClient();
-      const [workerId] = await client.select().from(workerIds).where(eq(workerIds.id, id));
+      const [workerId] = await client.select().from(workerIds).where(and(eq(workerIds.id, id),
+        includeSensitive ? undefined : ne(workerIds.typeId, ALTERNATE_TAX_ID)));
       return workerId || undefined;
     },
 
     async createWorkerId(insertWorkerId: InsertWorkerId): Promise<WorkerId> {
       validate.validateOrThrow(insertWorkerId);
-      const client = getClient();
-      const [workerId] = await client
-        .insert(workerIds)
-        .values(insertWorkerId)
-        .returning();
-      return workerId;
+      invalidateIdentityReads();
+      const data = { ...insertWorkerId };
+      if (data.typeId === ALTERNATE_TAX_ID) data.value = normalizeAlternateTaxId(data.value);
+      try {
+        return await runInTransaction(async () => {
+          if (data.typeId === ALTERNATE_TAX_ID) await requireAlternateTaxIdType();
+          const [workerId] = await getClient().insert(workerIds).values(data).returning();
+          return workerId;
+        });
+      } catch (error) {
+        if (error instanceof TaxIdentityReviewError) throw error;
+        if (data.typeId === ALTERNATE_TAX_ID) throw new TaxIdentityReviewError("Alternate Tax ID could not be saved. It may already belong to another worker; review IDs before retrying.");
+        throw error;
+      }
     },
 
     async updateWorkerId(id: string, workerIdUpdate: Partial<InsertWorkerId>): Promise<WorkerId | undefined> {
       validate.validateOrThrow(id);
-      const client = getClient();
-      const [workerId] = await client
-        .update(workerIds)
-        .set(workerIdUpdate)
-        .where(eq(workerIds.id, id))
-        .returning();
-      return workerId || undefined;
+      invalidateIdentityReads();
+      const current = await this.getWorkerId(id, true);
+      if (!current) return undefined;
+      const data = { ...workerIdUpdate };
+      if ((current.typeId === ALTERNATE_TAX_ID || data.typeId === ALTERNATE_TAX_ID)
+        && (data.workerId && data.workerId !== current.workerId || data.typeId && data.typeId !== current.typeId)) {
+        throw new TaxIdentityReviewError("Do not reassign a tax identifier or change its type. Review and correct the worker's IDs instead.");
+      }
+      const sensitive = current.typeId === ALTERNATE_TAX_ID;
+      if (sensitive) data.value = normalizeAlternateTaxId(data.value ?? current.value);
+      try {
+        return await runInTransaction(async () => {
+          if (sensitive) await requireAlternateTaxIdType();
+          const [workerId] = await getClient().update(workerIds).set(data).where(eq(workerIds.id, id)).returning();
+          return workerId || undefined;
+        });
+      } catch (error) {
+        if (error instanceof TaxIdentityReviewError) throw error;
+        if (sensitive) throw new TaxIdentityReviewError("Alternate Tax ID could not be saved. Review conflicting worker IDs before retrying.");
+        throw error;
+      }
     },
 
     async deleteWorkerId(id: string): Promise<boolean> {
+      invalidateIdentityReads();
       const client = getClient();
       const result = await client.delete(workerIds).where(eq(workerIds.id, id)).returning();
       return result.length > 0;
     },
 
     async getByTypeAndValues(typeId: string, values: string[]): Promise<Array<{ value: string; workerId: string }>> {
+      if (typeId === ALTERNATE_TAX_ID) return [];
       if (values.length === 0) return [];
       const client = getClient();
-      const results = await client
+      const results = await identityRead(["values", typeId, ...[...values].sort()], async () => client
         .select({ value: workerIds.value, workerId: workerIds.workerId })
         .from(workerIds)
-        .where(and(eq(workerIds.typeId, typeId), inArray(workerIds.value, values)));
+        .where(and(eq(workerIds.typeId, typeId), inArray(workerIds.value, values))));
       return results;
     },
 
@@ -137,12 +183,16 @@ export function createWorkerIdStorage(): WorkerIdStorage {
     },
 
     async getWorkerIdByTypeAndValue(typeId: string, value: string): Promise<WorkerId | undefined> {
+      if (typeId === ALTERNATE_TAX_ID) {
+        value = normalizeAlternateTaxId(value);
+        await requireAlternateTaxIdType();
+      }
       const client = getClient();
-      const [row] = await client
+      const [row] = await identityRead(["holder", typeId, value], async () => client
         .select()
         .from(workerIds)
         .where(and(eq(workerIds.typeId, typeId), eq(workerIds.value, value)))
-        .limit(1);
+        .limit(1));
       return row || undefined;
     },
 
@@ -175,6 +225,7 @@ export function createWorkerIdStorage(): WorkerIdStorage {
     },
 
     async getWorkerIdsByTypeAndValueWithOptionalPrefix(typeId: string, value: string): Promise<WorkerId[]> {
+      if (typeId === ALTERNATE_TAX_ID) return [];
       const client = getClient();
       return client
         .select()
@@ -190,7 +241,7 @@ export function createWorkerIdStorage(): WorkerIdStorage {
       const results = await client
         .select({ id: optionsWorkerIdType.id, name: optionsWorkerIdType.name })
         .from(optionsWorkerIdType)
-        .where(sql`(${optionsWorkerIdType.data}->>'showOnLists')::boolean = true`)
+        .where(and(ne(optionsWorkerIdType.id, ALTERNATE_TAX_ID), sql`(${optionsWorkerIdType.data}->>'showOnLists')::boolean = true`))
         .orderBy(optionsWorkerIdType.sequence, optionsWorkerIdType.name, optionsWorkerIdType.id);
       return results;
     },
@@ -218,6 +269,7 @@ export function createWorkerIdStorage(): WorkerIdStorage {
     },
 
     async getWorkerIdsByTypeForWorkerIds(typeId: string, workerIdsList: string[]): Promise<{ workerId: string; value: string }[]> {
+      if (typeId === ALTERNATE_TAX_ID) return [];
       if (workerIdsList.length === 0) return [];
       const client = getClient();
       const results = await client
@@ -249,11 +301,12 @@ export const workerIdLoggingConfig: StorageLoggingConfig<WorkerIdStorage> = {
   methods: {
     createWorkerId: {
       enabled: true,
+      logArgs: args => [redactTaxIdRecord(args[0])],
       getEntityId: (args) => args[0]?.workerId || 'new worker ID',
       metadataEntityId: (_args, result) => result?.id,
       getHostEntityId: (args, result) => result?.workerId || args[0]?.workerId, // Worker ID is the host
       after: async (args, result, storage) => {
-        return result; // Capture created worker ID
+        return redactTaxIdRecord(result);
       },
       getDescription: async (args, result, beforeState, afterState, storage) => {
         const client = getClient();
@@ -268,20 +321,22 @@ export const workerIdLoggingConfig: StorageLoggingConfig<WorkerIdStorage> = {
         }
         
         // Get the value
-        const value = workerId?.value || 'unknown';
+        const value = redactTaxIdRecord(workerId)?.value || 'unknown';
         
         return `Created ${typeName} with value "${value}"`;
       }
     },
     updateWorkerId: {
       enabled: true,
+      logArgs: args => [args[0], { ...args[1], value: args[1]?.value === undefined ? undefined : "[REDACTED]" }],
       getEntityId: (args) => args[0], // Worker ID record ID
       getHostEntityId: (args, result, beforeState) => result?.workerId || beforeState?.workerId, // Worker ID is the host
       before: async (args, storage) => {
-        return await storage.getWorkerId(args[0]); // Current state
+        const row = await storage.getWorkerId(args[0], true);
+        return row && redactTaxIdRecord(row);
       },
       after: async (args, result, storage) => {
-        return result; // New state (diff auto-calculated)
+        return redactTaxIdRecord(result);
       },
       getDescription: async (args, result, beforeState, afterState, storage) => {
         const client = getClient();
@@ -297,7 +352,7 @@ export const workerIdLoggingConfig: StorageLoggingConfig<WorkerIdStorage> = {
         }
         
         // Get the new value
-        const newValue = updates?.value || workerId?.value || 'unknown';
+        const newValue = workerId?.typeId === ALTERNATE_TAX_ID ? "[REDACTED]" : updates?.value || workerId?.value || 'unknown';
         
         return `Updated ${typeName} to "${newValue}"`;
       }
@@ -307,7 +362,8 @@ export const workerIdLoggingConfig: StorageLoggingConfig<WorkerIdStorage> = {
       getEntityId: (args) => args[0], // Worker ID record ID
       getHostEntityId: (args, result, beforeState) => beforeState?.workerId, // Worker ID is the host
       before: async (args, storage) => {
-        return await storage.getWorkerId(args[0]); // Capture what's being deleted
+        const row = await storage.getWorkerId(args[0], true);
+        return row && redactTaxIdRecord(row);
       },
       getDescription: async (args, result, beforeState, afterState, storage) => {
         const client = getClient();

@@ -1,0 +1,14 @@
+{
+  "kind": "fixture-only-microbenchmark",
+  "timings": {
+    "postgresInitdbMs": 559.7629569999999,
+    "postgresStartMs": 111.71016699999996,
+    "postgresConnectDdlQueryMs": 29.83648100000005,
+    "chromiumPipeLaunchMs": 1449.763254,
+    "chromiumLocalPageMs": 68.81910400000015,
+    "chromiumCloseMs": 103.31996000000026,
+    "postgresStopMs": 102.3829310000001,
+    "postgresRemoveMs": 7.003137000000152
+  },
+  "caveat": "One local lifecycle; not full schema or Vite/browser-suite startup; psql includes CLI overhead"
+}

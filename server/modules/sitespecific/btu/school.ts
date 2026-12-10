@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireComponent } from "../../components";
 import { storage } from "../../../storage";
@@ -68,7 +69,7 @@ export function registerBtuSchoolRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A school type with this Sirius ID already exists" });
       }
       console.error("Failed to create BTU school type:", error);
@@ -92,7 +93,7 @@ export function registerBtuSchoolRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A school type with this Sirius ID already exists" });
       }
       console.error("Failed to update BTU school type:", error);
@@ -165,7 +166,7 @@ export function registerBtuSchoolRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A region with this Sirius ID already exists" });
       }
       console.error("Failed to create BTU region:", error);
@@ -189,7 +190,7 @@ export function registerBtuSchoolRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "A region with this Sirius ID already exists" });
       }
       console.error("Failed to update BTU region:", error);
@@ -276,7 +277,7 @@ export function registerBtuSchoolRoutes(
       if (error.name === "ZodError") {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
-      if (error.code === "23505") {
+      if (getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "School attributes already exist for this employer" });
       }
       console.error("Failed to create BTU school attributes:", error);

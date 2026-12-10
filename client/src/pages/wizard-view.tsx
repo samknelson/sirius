@@ -1,17 +1,19 @@
+import { ComponentSlot, ComponentWrappers, useWizardRecordView } from "@/lib/component-contributions";
 import { useParams, useLocation, Link } from "wouter";
 import { useEffect } from "react";
-import { isEnrollmentWizard } from "@shared/enrollment-wizards";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted, isBaoUploadCompleted } from "@shared/wizard-process-lifecycle";
+import { BAO_PROCESS_DELETE_REFUSAL, isBaoProcessAdmitted, isBaoUploadCompleted } from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Wand2, ArrowLeft, Trash2, AlertTriangle, Clock, FileText } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Wand2, ArrowLeft, Trash2, AlertTriangle, Clock, Undo2, FileText } from "lucide-react";
 import { format } from "@/lib/date-format";
 import { queryClient, apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAccessCheck } from "@/hooks/use-access-check";
 import { RetentionSettings } from "@/components/wizards/RetentionSettings";
 import { FrameworkWizardBody } from "@/components/wizards/framework/FrameworkWizardBody";
 import type { WizardManifest } from "@/components/wizards/framework/types";
@@ -27,6 +29,7 @@ export default function WizardView() {
   const { id } = useParams<{ id: string }>();
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
+  const { canAccess: isAdmin } = useAccessCheck("admin", id);
 
   const { data: wizard, isLoading: wizardLoading, error: wizardError } = useQuery<Wizard>({
     queryKey: [`/api/wizards/${id}`],
@@ -36,31 +39,37 @@ export default function WizardView() {
     refetchInterval: (query) => {
       const m = (query.state.data as any)?.manifest as WizardManifest | undefined;
       if (!m) return false;
-      return m.steps.some(s => s.progress?.status === "in_progress") ? 1000 : false;
+      return m.steps.some(s => s.kind === "run" && s.progress?.status === "in_progress") ? 1000 : false;
     },
   });
 
   const manifest = (wizard as any)?.manifest as WizardManifest | undefined;
+  const recordView = useWizardRecordView(wizard);
+  const redirect = wizard ? recordView?.redirect?.(wizard) : undefined;
+  const deleteRefusal = wizard ? (s1ImportedUpload(wizard.data) ? S1_MIGRATED_DELETE_REFUSAL : isBaoProcessAdmitted(wizard) ? BAO_PROCESS_DELETE_REFUSAL : recordView?.deleteRefusal?.(wizard) ?? null) : null;
   useEffect(() => {
-    if (wizard?.type === "bao_exemptions" && location === `/wizards/${id}`) {
-      setLocation(`/wizards/bao-exemptions/${id}`, { replace: true });
+    if (redirect && redirect !== location && location === `/wizards/${id}`) {
+      setLocation(redirect, { replace: true });
     }
-  }, [wizard?.type, id, location, setLocation]);
+  }, [redirect, id, location, setLocation]);
 
   const { data: allWizardTypes } = useQuery<WizardType[]>({
     queryKey: ["/api/wizard-types"],
-    enabled: !!wizard && !isEnrollmentWizard(wizard.type),
+    enabled: !!wizard && manifest?.isEnrollment !== true,
   });
 
   const wizardType = allWizardTypes?.find(t => t.name === wizard?.type);
+  // Running a global report does not grant permission to edit retention
+  // or delete the wizard. Keep existing entity-wizard controls unchanged.
+  const canManageWizard = isAdmin || !!wizard?.entityId;
 
   const { data: employer } = useQuery<Employer>({
     queryKey: [`/api/employers/${wizard?.entityId}`],
     enabled: !!wizard?.entityId && wizardType?.entityType === 'employer',
   });
 
-  // File count for the Delete tab.
-  const { data: wizardFiles = [] } = useQuery<any[]>({
+  // The file list also supplies attachment counts and owner-contributed views.
+  const { data: wizardFiles = [], isLoading: filesLoading, isError: filesError } = useQuery<any[]>({
     queryKey: ["/api/wizards", id, "files"],
     enabled: !!wizard && !!id,
   });
@@ -99,8 +108,7 @@ export default function WizardView() {
 
   const wizardData = wizard?.data as WizardData | undefined;
   const migrated = s1ImportedUpload(wizard?.data);
-  const deleteRefusal = migrated ? S1_MIGRATED_DELETE_REFUSAL
-    : wizard && isBaoProcessAdmitted(wizard) ? BAO_PROCESS_DELETE_REFUSAL : null;
+  const isCancelled = wizard?.status === "cancelled";
 
   if (wizardError && !wizard) {
     return (
@@ -140,6 +148,7 @@ export default function WizardView() {
   }
 
   return (
+    <ComponentWrappers name="wizard.view" props={{ wizard, wizardFiles, filesLoading, filesError }}>
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
       {wizardError && <p role="alert" className="mb-4 text-destructive">Cannot refresh wizard status. Showing the last saved status; polling will continue. Do not resubmit Process.</p>}
@@ -155,6 +164,9 @@ export default function WizardView() {
               </h1>
               <p className="text-sm text-muted-foreground">
                 Created {format(new Date(wizard.date), 'PPP')}
+                {isCancelled && (
+                  <Badge variant="destructive" className="ml-2" data-testid="badge-cancelled">Cancelled</Badge>
+                )}
               </p>
             </div>
           </div>
@@ -191,16 +203,17 @@ export default function WizardView() {
             <Wand2 className="h-4 w-4 mr-2" />
             Wizard
           </TabsTrigger>
-          {wizardType?.isReport && (
+          {wizardType?.isReport && canManageWizard && (
             <TabsTrigger value="retention" data-testid="tab-retention">
               <Clock className="h-4 w-4 mr-2" />
               Retention
             </TabsTrigger>
           )}
-          <TabsTrigger value="delete" data-testid="tab-delete">
+          <ComponentSlot name="wizard.tab-triggers" props={{ wizard, canManageWizard }} />
+          {canManageWizard && <TabsTrigger value="delete" data-testid="tab-delete">
             <Trash2 className="h-4 w-4 mr-2" />
             Delete
-          </TabsTrigger>
+          </TabsTrigger>}
         </TabsList>
 
         <TabsContent value="wizard">
@@ -221,7 +234,7 @@ export default function WizardView() {
           )}
         </TabsContent>
 
-        {wizardType?.isReport && (
+        {wizardType?.isReport && canManageWizard && (
           <TabsContent value="retention">
             <RetentionSettings 
               wizardId={wizard.id} 
@@ -231,7 +244,9 @@ export default function WizardView() {
           </TabsContent>
         )}
 
-        <TabsContent value="delete">
+        <ComponentSlot name="wizard.panels" props={{ wizard, canManageWizard }} />
+
+        {canManageWizard && <TabsContent value="delete">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-destructive">
@@ -296,8 +311,9 @@ export default function WizardView() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
       </Tabs>
     </div>
+    </ComponentWrappers>
   );
 }

@@ -1,0 +1,76 @@
+---
+name: Additional framework guidance
+description: Supplementary reusable framework, infrastructure and product guidance.
+---
+
+Feature-specific decisions live with their owning components. These pointers
+retain the supplementary guidance that applies independently of those features.
+
+- Environment variables — [in-app overrides](env-overrides-framework.md) (env wins unless released; all registered vars overridable; one ENV_{NAME} row) and [registry](env-var-registry.md) (all reads through getEnvironmentVariable; even comments trigger the checker).
+- [PUBLIC_URL single base-URL source](public-url-registry.md) — Replit domain vars are UNREGISTERED; all public-origin reads go through PUBLIC_URL (transform holds the fallback chain); external callbacks use getPublicBaseUrl.
+- Config UIs — [route dormancy](plugin-config-route-dormancy.md) needs an explicit deny set; RJSF v6 [formContext](rjsf-v6-widget-formcontext.md) and [onChange](rjsf-custom-field-onchange.md) differ.
+- [Denorm backfill is enqueue-then-recompute](denorm-backfill-enqueue-semantics.md) — backfillAllDenorm only enqueues stale rows + deletes widows; compute/write happens later in denorm_stale cron, so admin "rebuild now" is async-eventual.
+- [Trust-provider EDI authority](../../components/trust.providers.edi/.agents/memory/scoping.md) — benefit-scoped; conflicts are excluded and acknowledged, never staff-picked; start dates come from restart events, never a history scan.
+- Policy/preview boundaries — [skipCache delegation](policy-delegation-cache-staleness.md) can serve stale auth; [Studio preview](template-studio-host-pattern.md) is self-describing and shares delivery fields.
+- Framework ownership — [token plugins](token-plugin-framework.md) keep legacy ids valid and audience gates closed; [auth reconcile](auth-provisioning-reconcile.md) never claims locally held roles.
+- [ProtectedRoute entityId extraction](protectedroute-entityid-extraction.md) — /dispatch/job/:id/* tabs with a policyId must pass entityId explicitly (URL extractor grabs "job" as the id).
+- [Template preview contexts](template-preview-subjects.md) — context is raw root JSON or an entity ref; entity refs gated per token KIND (fail closed, same id checked+loaded); persona keys belong to the kind owning the leaf.
+- Derived registry behavior — [cache by registry+component revisions](derived-registry-cache-versioning.md); [regenerate relation segments on late registration](derived-token-segments.md).
+- Template gates — [hidden channels](notifier-hidden-template-channels.md) must retain schema groups; [real-record preview](preview-record-gating.md) re-gates every named id at render.
+- Write contracts — [dead capabilities](dead-capability-removal.md) should be removed, not silently no-oped; [unique optional blanks](optional-unique-blank-to-null.md) trim to NULL before insert.
+- Env-var surfaces — [presentation is shared](env-variable-presentation-shared.md) (feature screens render the ONE shared row, caller supplies only the input) + [change-effect "reload"](env-change-effect-reload.md) (boot gate asserts both registries; "waiting on restart" is a hashed baseline diff).
+- [Platform history re-parenting](platform-history-reparenting.md) — main gets rewritten into content-identical commits with new parents; long-lived config branches re-conflict forever — rebuild them, don't merge.
+- [Divergent deployment branch reconciliation](task-merge-divergent-deploy-branch.md) — prove remote changes existed together in one main ancestor before a history-only merge; later edits can defeat reverse-patch checks.
+- [Credential redaction in logs](audit-log-credential-redaction.md) — bearer-like values leak via TWO paths (storage before/after payload AND the API responsePreview key allowlist); log identifiers + hasX booleans, prove with a canary scan.
+- [Looped assertions](loop-assertion-hides-later-failures.md) — report each route independently rather than hiding later failures behind the first assertion.
+- [Migration version-counter collision](migration-version-collision.md) — merged low-version migrations are silently skipped after the shared counter; filenames and registration are both required.
+- [Notifier postal templates](notifier-postal-template-channel.md) — postal is a first-class token-template channel; preserve its HTML letter wrapping when adopting shared delivery shaping.
+- [Address parsing evidence](address-parsing-evidence.md) — comma count does not prove a second line; separate state/ZIP segments and building-only vendor answers need independent locality evidence.
+- [EDLS schedule answer authority](../../components/edls/.agents/memory/edls-schedule-answer-authority.md) — an AAT bearer link intentionally authorizes its worker’s final EDLS accept/decline response; legacy schedule links remain read-only.
+- [Storage audit sampling](storage-audit-sampling.md) — loader sampling may suppress audit hooks and rows, but successful mutations must still maintain complete entity metadata.
+- [Standalone storage shutdown](standalone-storage-shutdown.md) — migration scripts must drain deferred metadata and DB-backed logs before closing NeonPool, or shutdown can crash after successful work.
+- [Relaying a remote system's answer](relayed-remote-answer.md) — redact the credential out of RELAYED content (bodies/headers/errors), not just our own request; envelope flag decides success, never HTTP 200.
+- Ledger integrity — [reconciliation scope symmetry](reconciliation-scope-symmetry.md) keeps unrelated balances untouched; [fingerprint fast paths](fingerprint-fast-path-target-proof.md) need target proof after restore/truncation; [upsert movement events](ledger-upsert-movement-events.md) emit old/new coordinates after commit.
+- [Lob pagination](lob-html-pagination-limits.md) — padded blocks cannot establish pagination for arbitrary multi-page HTML.
+- [Webhook replay must retry unfinished effects](webhook-replay-unfinished-effects.md) — duplicate receipt proves ingestion, not completion; replays must resume any uncommitted internal side effect.
+- [Browser fixture lifecycle](browser-fixture-lifecycle.md) — print failures before bounded Vite cleanup; wait for closing confirmation portals before typing into the underlying editor.
+- [Queue existence/index coupling](queue-existence-index-coupling.md) — LIMIT 1 can regress without an active-run index; measure populated and empty probes and deploy them together.
+- Worker exports — [sensitive filters](worker-list-sensitive-filters.md) stay body-only with opaque caches; [keyset traversal](worker-export-traversal-consistency.md) may move rows if sort keys change mid-download.
+- [Payment safety decisions](payment-safety-index.md) — checkout authority, cancellation, provider-entry proof, allocation hydration, currency discovery and historical corrections.
+- [WMB inferred event ownership](wmb-inferred-event-ownership.md) — coverage gaps ≠ failed scans; producer and span reader must share the multi-owner scan rule.
+- [Navigation measurement and scroll width](nav-measurement-scrollwidth.md) — invisible absolute width probes still enlarge scrollWidth unless clipped inside a zero-width wrapper.
+- [Feed validation final-error classification](feed-validation-final-error-classification.md) — classify unmapped-only rows after subclass error adjustments, not before a subclass removes accepted format errors.
+- [Validation heartbeat vs ownership](validation-heartbeat-ownership.md) — missing persisted progress does not prove stopped work; fence execution separately and cancel blocked writes in PostgreSQL.
+- [Mockup artifact install timing](mockup-artifact-install-timing.md) — artifact workflow can start before scaffold dependencies are ready; wait for install before diagnosing missing Vite.
+- [Worker coverage month relationship](worker-coverage-month-relationship.md) — user prefers explicit work-month → coverage-month mapping and “Hours grant coverage in”; future thresholds remain separate from decisions.
+- [Monthly coverage history direction](monthly-coverage-history-direction.md) — user chose status-run accordions; sole recorded No Election is Unenrolled, never inferred from missing evidence.
+- [Benefit History design direction](benefit-history-design-direction.md) — user chose grouped coverage eras for further design; this is not production approval, and dependent-provided benefits remain separate.
+- ContentEditable objects — [selection](contenteditable-object-selection.md) can report adjacent carets; [linked-image moves](linked-image-contenteditable-move.md) must move the whole anchor at release.
+- [Template editor engine compatibility](template-editor-engine-compatibility.md) — do not migrate stored email/postal HTML to a schema editor until its fixture proves lossless import/export and source parity.
+- [Published template image retention](published-template-image-retention.md) — sent emails and copied HTML outlive templates; cancellation/removal cannot authorize deleting an uploaded asset.
+- [Flex toolbar width measurement](flex-toolbar-width-measurement.md) — computed auto margins consume the remaining width; exclude them when budgeting optional controls.
+- [Editor menus inside dialogs](editor-menus-inside-dialogs.md) — Escape can close the outer Radix dialog even when React handles it in an inner menu; prevent dialog dismissal while that menu is open.
+- [Isolated renderer cancellation](isolated-renderer-cancellation.md) — timeout must stop CPU work and await exit; native conversion and inherited worker CLI flags can defeat isolation assumptions.
+- [Browser callback compiler boundary](browser-callback-transpiler-boundary.md) — Puppeteer callbacks can capture compiler helpers under tsx that Vitest omits; verify both real runtime transforms.
+- [Mask Mode approval boundary](mask-mode-approval-boundary.md) — approved screen-only masking supersedes strict refusals; admin toggle, unchanged canonical data and unstructured content; no compliance claim.
+- [Enrollment dependent-age scope](enrollment-dependent-age-boundary.md) — dependent's 26th birthday, add-only; no handicapped-child exception or monthly eligibility policy change.
+- [Enrollment self-service authority](enrollment-self-service-authority.md) — worker scope limits worker accounts; staff may still complete guided enrollment for any worker without their own worker link.
+- [Studio template library route](studio-template-library-route.md) — Template Studio reuses the staff CRUD list with medium/context filters; 401/403 hides Templates, never add a parallel studio route.
+- [Credential redaction in vendor replies](credential-redaction-in-vendor-replies.md) — scrub what the REMOTE says back (echo, headers, status line, escaped spellings); fragment masking IS a leak.
+- Freeman migration — [verification](freeman-migration-verification.md) (one-time, no permanent tests), [passport envelope](../../components/sitespecific.freeman/.agents/memory/freeman-passport-response-envelope.md), [count semantics](freeman-migration-count-semantics.md), [worker ID precedence](freeman-worker-id-precedence.md) (EIN first, T631 only when unmatched).
+- [Postgres sessions](postgres-sessions.md) — checkout initialization must finish before handoff; idle-status polling never renews the deadline.
+- [Configured external auth fails closed](configured-external-auth-fail-closed.md) — saved external-auth selection is the contract; disabled/unavailable verifier must refuse, never fall back to a default credential mode.
+- [Credentials in SPA entry URLs](spa-entry-url-credentials.md) — remove before app bootstrap, set initial no-referrer policy, dispatch once, and never retain in query caches or page state.
+- [Retained assignment generations](../../components/edls/.agents/memory/retained-assignment-generations.md) — a durable assignment ID can represent successive fillings, even in the same crew; stale actions need the filling's generation.
+- [Which logger reaches the log viewer](log-surface-console-vs-viewer.md) — app `logger` is console-only; only `storageLogger` writes winston_logs, so framework catch-and-log failures are NOT in the admin viewer.
+- [Server-fed nav sections](nav-section-fed-by-server-registry.md) — registry-fed nav items must feed path helpers too; distinguish loading and failed loads from empty lists.
+- [Branch-scoped CI/deploy dirs](branch-scoped-ci-files.md) — .github/deploy are branch-owned, never main; gitignore cannot untrack their files.
+- [Generated API doc addressing](generated-api-doc-addressing.md) — document addresses must invert the request resolver exactly: ids beat aliases, aliases can be ambiguous; keep the pair in one leaf.
+- [Quicksearch role-as-access](quicksearch-role-as-access.md) — role lists are the access decision; framework-gated sensitive clauses, pure clause planners, and cmdk `shouldFilter={false}`.
+- [Postgres verification targets](postgres-verification-target.md) — connectionString overrides a separate database option; assert current_database before disposable fixture writes.
+- [Carrier termination authority](carrier-termination-authority.md) — new wizard defaults differ from legacy omission; ended-person inclusion never filters active members or authorizes status codes.
+- [Shared email footer activation](shared-email-footer-boundary.md) — confirm Fund link destinations before activation; software verification uses fictional content and does not authorize live defaults.
+- [Fund authoring boundary](fund-authoring-boundary.md) — Fund presets are authoring conveniences, not exclusive colors, bulk document restyling, or seeded Benefit Color options.
+- [JSON null progress](jsonb-progress-null.md) — SQL COALESCE preserves JSON null; object merges can become arrays and silently lose run ownership.
+- [Coverage span direction](coverage-span-direction.md) — maintained denorm spans supersede event-only feed reconstruction for both continuity and endings; Carelon staging is distinct from synthetic proof.
+- Provenance UI — [sort tiebreaks](retiring-a-sort-tiebreak-timestamp.md) must preserve business ordering; [metadata maintenance](entity-metadata-maintenance.md) is storage-middleware driven.

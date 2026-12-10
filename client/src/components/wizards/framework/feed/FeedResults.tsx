@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -37,7 +38,7 @@ interface ResultsData {
   progress?: { status?: string; percentComplete?: number; error?: string; heartbeatAt?: string } | null;
 }
 
-function Stat({
+export function Stat({
   label,
   value,
   tone,
@@ -293,40 +294,6 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
             </div>
           )}
 
-          {/* Card check import */}
-          {(r.cardchecksCreated !== undefined ||
-            r.skippedDuplicate !== undefined ||
-            (Array.isArray(r.notFoundBpsIds) &&
-              r.notFoundBpsIds.length > 0)) && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {r.cardchecksCreated !== undefined && (
-                  <Stat
-                    label="Card Checks Created"
-                    value={r.cardchecksCreated}
-                    tone="success"
-                  />
-                )}
-                {r.skippedDuplicate !== undefined && (
-                  <Stat label="Skipped (duplicate)" value={r.skippedDuplicate} />
-                )}
-                {Array.isArray(r.notFoundBpsIds) && (
-                  <Stat label="Not Found" value={r.notFoundBpsIds.length} />
-                )}
-              </div>
-              {Array.isArray(r.notFoundBpsIds) &&
-                r.notFoundBpsIds.length > 0 && (
-                  <Alert>
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Workers not found</AlertTitle>
-                    <AlertDescription className="font-mono text-xs break-words">
-                      {r.notFoundBpsIds.join(", ")}
-                    </AlertDescription>
-                  </Alert>
-                )}
-            </div>
-          )}
-
           {/* Dues allocation */}
           {(r.allocatedWorkers !== undefined ||
             r.skippedDuplicateCount !== undefined) && (
@@ -351,19 +318,7 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
             </div>
           )}
 
-          {/* Benefits + charges (GBHET) */}
-          {Array.isArray(r.benefitsSummary) && r.benefitsSummary.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-medium">Benefits Created</h3>
-              <div className="flex flex-wrap gap-2">
-                {r.benefitsSummary.map((b: any) => (
-                  <Badge key={b.benefitId} variant="secondary">
-                    {b.benefitName}: {b.count}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
+          <ComponentSlot name="wizard.feed.results.extensions" props={{ results: r }} />
           {r.chargesSummary && (
             <Alert>
               <CheckCircle2 className="h-4 w-4" />
@@ -375,7 +330,7 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
             </Alert>
           )}
 
-          {/* Inactivity scan (HTA) */}
+          {/* Inactivity scan */}
           {r.inactivityScan?.ran && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Stat label="Scanned" value={r.inactivityScan.scanned} />
@@ -438,7 +393,11 @@ export function FeedResults({ wizardId, step }: WizardStepComponentProps) {
         </CardContent>
       </Card>
 
-      {/* Dues card-check comparison report + rescan */}
+      {r.cardCheckComparisonUnavailable && <Alert><AlertDescription>
+        Card Check comparison and membership rescanning were unavailable for this dues import.
+        The dues results above do not establish card-signature or membership status.
+      </AlertDescription></Alert>}
+      {/* BTU-owned dues card-check comparison report + rescan */}
       {comparison && (
         <Card>
           <CardHeader>

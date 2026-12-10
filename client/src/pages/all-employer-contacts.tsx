@@ -1,3 +1,4 @@
+import { formatEmployerLabel, sortEmployerOptions } from "@/lib/employer-options";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Link } from "wouter";
-import { ListBulkAction } from "@/components/bulk/list-bulk-action";
+import { ComponentSlot } from "@/lib/component-contributions";
+import type { ContactListMessageActionProps } from "@/lib/contact-list-message-slot";
 import { BulkProvisionUsersAction } from "@/components/bulk/bulk-provision-users-action";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -122,6 +124,7 @@ export default function AllEmployerContacts() {
     if (!employerContacts?.length) return;
 
     const csvData = employerContacts.map(ec => ({
+      "Contact ID": ec.contact.id,
       "Employer": ec.employer.name,
       "Contact Type": ec.contactType?.name || "",
       "Position": ec.position || "",
@@ -170,6 +173,7 @@ export default function AllEmployerContacts() {
     }
 
     const csvData = Array.from(grouped.values()).map(({ contact, contactTypes, positions, employers }) => ({
+      "Contact ID": contact.id,
       "Display Name": contact.displayName || "",
       "Title": contact.title || "",
       "First Name": contact.given || "",
@@ -283,15 +287,11 @@ export default function AllEmployerContacts() {
             isSelectingAllMatching={isSelectingAll}
             onCompleted={() => setSelectedIds(new Set())}
           />
-          <ListBulkAction
-            selectedContactIds={Array.from(selectedIds)}
-            totalMatching={totalMatching}
-            visibleSelectedCount={visibleSelectedCount}
-            onSelectAllMatching={handleSelectAllMatching}
-            isSelectingAllMatching={isSelectingAll}
-            sourceLabel="Employer Contacts"
-            testIdPrefix="employer-contacts-bulk-action"
-          />
+          <ComponentSlot name="contact-list.message-action" props={{
+            selectedContactIds: Array.from(selectedIds), totalMatching, visibleSelectedCount,
+            onSelectAllMatching: handleSelectAllMatching, isSelectingAllMatching: isSelectingAll,
+            sourceLabel: "Employer Contacts", testIdPrefix: "employer-contacts-bulk-action",
+          } satisfies ContactListMessageActionProps} />
         </div>
       </div>
 
@@ -314,9 +314,9 @@ export default function AllEmployerContacts() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All employers</SelectItem>
-                  {employers?.map((employer) => (
+                  {sortEmployerOptions(employers ?? []).map((employer) => (
                     <SelectItem key={employer.id} value={employer.id}>
-                      {employer.name}
+                      {formatEmployerLabel(employer)}
                     </SelectItem>
                   ))}
                 </SelectContent>

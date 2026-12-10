@@ -19,7 +19,8 @@ export const administrationHelp: SystemHelpEntry[] = [
       <h3>Purpose</h3><p>Review the offered option lists and maintain choices for the selected type.</p>
       <h3>Before you start</h3><p>Administrator access and the list's required component are needed. Some lists use their own dedicated page; do not assume every catalog entry is editable through the generic editor.</p>
       <h3>How to use this page</h3><ol><li>Confirm the list type and existing identifiers before adding or editing a choice.</li><li>Before exporting, review whether the selected list contains sensitive local configuration.</li><li>For import, select intended Create new records and Update matched records options, then inspect Preview.</li><li>Before enabling <strong>Delete records missing from the file</strong>, verify the file is complete: applying can permanently remove omitted choices.</li><li>Apply only the reviewed plan and inspect results.</li></ol>
-      <h3>Limitations and common problems</h3><p>A preview does not write changes. Shared choices can be referenced by many records; deleting or changing them can alter offered workflows or be refused by references. Do not import one list's file into another type.</p>`,
+      <h3>Limitations and common problems</h3><p>A preview does not write changes. Shared choices can be referenced by many records; deleting or changing them can alter offered workflows or be refused by references. Do not import one list's file into another type.</p>
+      <p>Import preview and apply each accept an uncompressed JSON request of up to 50 MiB, including the file text and JSON formatting, transferred within two minutes. If it is too large, reduce the import. If capacity is unavailable, wait one minute before retrying. Check the current list before repeating an apply whose result was interrupted.</p>`,
   },
   {
     id: "system:worker-relationship-election-options",
@@ -38,9 +39,9 @@ export const administrationHelp: SystemHelpEntry[] = [
     summary: "Configure each attachment area with its own filesystem, directory, and extension rules before enabling uploads or changing record-tab availability.",
     details: `
       <h3>Purpose</h3><p>Maintain the file areas used by entity attachments and published template images.</p>
-      <h3>Before you start</h3><p>Administrator access and an available configured filesystem are required. Each area's component and Configured switch determine availability. Letter Templates, Bulk Messages, and Workers Public Files require public storage and a recipient-reachable HTTPS PUBLIC_URL. Ordinary Workers attachments remain separate; do not make their private filesystem public.</p>
+      <h3>Before you start</h3><p>Administrator access and an available configured filesystem are required. Each area's component and Configured switch determine availability. Letter Templates and Workers Public Files require public storage and a recipient-reachable HTTPS PUBLIC_URL. Ordinary Workers attachments remain separate; do not make their private filesystem public.</p>
       <h3>How to use this page</h3><ol><li>Find the intended entity area, such as Payments or Payment Batches.</li><li>Choose Filesystem and set Directory using the tokens offered for that area.</li><li>Set Allowed extensions and review the Configured switch before saving.</li><li>For published template images, follow the public-storage and reachable HTTPS requirements shown on the card.</li></ol>
-      <h3>Results and status meanings</h3><p>Disabling an area can hide its tab and refuse its routes. Existing migrated attachments may remain readable even when new-upload prerequisites are missing. Studio offers upload only for an existing letter template, bulk draft, or explicitly targeted worker. Notifier settings, employer/provider compose, and message defaults use image URLs instead. Uploading publishes the image immediately and permanently: canceling edits, removing an image from HTML, deleting its owner, and orphan cleanup do not revoke its URL. Never upload confidential documents to these public areas.</p>
+      <h3>Results and status meanings</h3><p>Disabling an area can hide its tab and refuse its routes. Existing migrated attachments may remain readable even when new-upload prerequisites are missing. Studio offers upload only for an existing letter template or explicitly targeted worker. Notifier settings, employer/provider compose, and message defaults use image URLs instead. Uploading publishes the image immediately and permanently: canceling edits, removing an image from HTML, deleting its owner, and orphan cleanup do not revoke its URL. Never upload confidential documents to these public areas.</p>
       <h3>Limitations and common problems</h3><p>Changing configuration does not move or repair every existing stored object. Published images accept PNG/JPEG up to 1 MB and must remain reachable by recipients. Do not delete published assets because a draft no longer uses them.</p>`,
   },
   {
@@ -106,23 +107,34 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:linked-user-settings",
-    paths: ["/config/employers/user-settings", "/config/trust/providers/user-settings", "/config/workers/user-settings", "/config/workers/list-settings"],
+    paths: ["/config/employers/user-settings", "/config/workers/user-settings"],
     summary: "Configure linked-user defaults or worker-list behavior for the selected audience without assuming those settings create every account or grant universal access.",
     details: `
-      <h3>Purpose</h3><p>Maintain employer, provider, or worker user defaults, or the separate worker-list settings shown by the page.</p>
-      <h3>Before you start</h3><p>Administrator access and each required login or cardcheck component are needed. Worker, employer, and provider roles serve different scopes.</p>
+      <h3>Purpose</h3><p>Maintain employer or worker user defaults, or the separate worker-list settings shown by the page.</p>
+      <h3>Before you start</h3><p>Administrator access and each required login component are needed. Worker and employer roles serve different scopes.</p>
       <h3>How to use this page</h3><ol><li>Confirm the audience named by the page.</li><li>Review configured required and optional roles or list settings.</li><li>Before saving, check how linked users or filtered worker lists will be affected.</li></ol>
       <h3>Limitations and common problems</h3><p>A default role does not authorize all organization records. Changing list settings is not changing worker evidence. Existing account linkage and sign-in-provider identity require separate review.</p>`,
   },
   {
     id: "system:system-status-logs",
-    paths: ["/config/system-status", "/config/logs", "/admin/debug/event-bus"],
+    paths: ["/config/system-status", "/admin/debug/event-bus"],
     summary: "Inspect system status, retained logs, or debug events without treating a missing entry as proof that background work never ran.",
     details: `
       <h3>Purpose</h3><p>Use read-only status and log views to identify the failing subsystem and available evidence.</p>
       <h3>Before you start</h3><p>Administrator access is required; Event Bus also requires Debug. Logs can contain sensitive operational information and must not be copied into global help.</p>
       <h3>How to use this page</h3><ol><li>Check the selected time range and filters.</li><li>Read the actual failure or blocker and identify its source workflow.</li><li>Before any clear, purge, or debug action, review whether evidence or business behavior will change.</li></ol>
       <h3>Limitations and common problems</h3><p>Not every console event is retained in the administrative log viewer. A missing log does not prove no work occurred. A ready server does not prove every scheduled job, vendor, or queue is healthy.</p>`,
+  },
+  {
+    id: "system:system-log-retention",
+    paths: ["/config/logs/retention"],
+    summary: "Browse System Logs and choose how long each exact module and operation combination is retained, with Keep always as the default.",
+    details: `
+      <h3>Purpose</h3><p>Use <strong>Logs</strong> to browse, filter, search and open entry details. Use <strong>Retention</strong> to review counts and saved retention policies.</p>
+      <h3>Before you start</h3><p>Administrator access is required. Shortening retention permits irreversible deletion of System Logs on a future live sweep. Review your evidence requirements before saving.</p>
+      <h3>How to use this page</h3><ol><li>Open <strong>Retention</strong> and review module/type, operation/action and entry counts, including saved combinations with zero entries.</li><li>Choose <strong>Keep always</strong> or <strong>Keep for days</strong> and enter a positive whole number from 1 to 3650.</li><li>Select <strong>Save retention</strong> and check the save result. Use <strong>Refresh counts</strong> to update counts without losing unsaved edits.</li></ol>
+      <h3>Results and status meanings</h3><p>New or unconfigured combinations use <strong>Keep always</strong>. <strong>Unspecified</strong> matches only missing values, not every value; empty strings are separate categories. Rules match the exact pair, with no wildcards. A day is an elapsed 24-hour period.</p><p>Saving a policy does not delete entries. The enabled <strong>Log entries</strong> data-retention plugin reads the saved policy at execution time. The shared <strong>Data Retention Sweep</strong> normally runs daily at 3 AM system time, unless rescheduled or disabled. Each run handles up to 500 entries; remaining expired entries wait for later sweeps. In <strong>test</strong> mode the sweep reports what the batch would delete and never deletes entries; live mode reports actual deletions.</p>
+      <h3>Limitations and common problems</h3><p>If counts fail, retry with <strong>Refresh counts</strong>. Invalid saved settings refuse cleanup rather than choosing another policy; correct the variable in Options. Missing timestamps are never expired. This policy covers only System Logs, not console or external logs. Cron execution history and <strong>Delete Old Cron Logs</strong> remain separate and unchanged. Not every event is retained, so a missing entry does not prove that work never ran.</p>`,
   },
   {
     id: "system:environment-timezone",
@@ -168,11 +180,11 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:background-work-monitoring",
-    paths: ["/admin/ebs", "/admin/wmb-scan-queue", "/admin/wmb-scan/%"],
-    summary: "Review scheduled events and benefit-scan queue evidence, distinguishing waiting, running, failed, and completed work before retry or cleanup actions.",
+    paths: ["/admin/ebs"],
+    summary: "Review scheduled event evidence, distinguishing waiting, running, failed, and completed work before retry or cleanup actions.",
     details: `
-      <h3>Purpose</h3><p>Inspect the saved state and results of deferred events or monthly benefit scans.</p>
-      <h3>Before you start</h3><p>Administrator access and relevant scan components are required. These are different queues; an event scheduler is not a benefit decision history.</p>
+      <h3>Purpose</h3><p>Inspect the saved state and results of deferred events.</p>
+      <h3>Before you start</h3><p>Administrator access is required. An event scheduler is not a business decision history.</p>
       <h3>How to use this page</h3><ol><li>Check the queue type, period, record, and current filters.</li><li>Open the saved item and inspect results or failure information.</li><li>Before retry, run, cancel, or cleanup controls, review whether work can send notifications or change coverage records.</li></ol>
       <h3>Limitations and common problems</h3><p>Waiting work can depend on environment scheduling and component state. A stale browser view is not proof the worker stopped. Inspect committed effects before retrying; removal of queue evidence is not a reversal of business effects.</p>`,
   },
@@ -185,17 +197,5 @@ export const administrationHelp: SystemHelpEntry[] = [
       <h3>Before you start</h3><p>Administrator access and usable filesystem configuration are required. Stored files can contain personal evidence or assets referenced by sent communications.</p>
       <h3>How to use this page</h3><ol><li>Find the intended object and inspect its metadata.</li><li>Download only when authorized and keep the content securely.</li><li>Before any deletion, check entity and published-asset references and the displayed warning.</li></ol>
       <h3>Limitations and common problems</h3><p>A missing file can reflect inaccessible storage, not absence of a database record. Removing an object is not an approved replacement for entity attachment cleanup. Sent messages can outlive their templates and still need published images.</p>`,
-  },
-  {
-    id: "system:s1-migration-monitoring",
-    paths: ["/config/s1-migration", "/admin/oneoff/s1-migration"],
-    summary: "Review S1 migration status, Sirius ID ownership, and retained run history in the read-only One-off Jobs dashboard.",
-    details: `
-      <h3>Purpose</h3><p>Inspect staging status, target readiness, Sirius ID ownership decisions, and retained import run reports. This dashboard does not execute migrations.</p>
-      <h3>Before you start</h3><p>You must be signed in as an administrator, the S1 migration component must be enabled, and the <strong>S1 Migration</strong> Oneoff configuration must be enabled. The normal configuration lifecycle creates it disabled. Use <a href="/admin/plugin-configs/oneoff">One-off plugin configurations</a> to enable it; this does not enable import execution or its schedule.</p>
-      <h3>How to use this page</h3><ol><li>Open <a href="/admin/oneoff/s1-migration">S1 Migration in One-off Jobs</a> and select its enabled configuration.</li><li>Review status, ownership blockers, and run history. Use the dashboard refresh controls to read current evidence.</li><li>Follow the separately approved CLI runbook for any import, repair, or cleanup. None of those operations can be started here.</li></ol>
-      <h3>Results and status meanings</h3><p>Missing staging is reported explicitly. A ready target or a completed run is not independent proof of full business reconciliation. Sensitive run-report values are redacted. Concurrent ownership reads share work only while the read is in flight.</p>
-      <p>Employer-upload history imports create actual read-only monthly wizards without files or processing. Approved historical rejects remain counted; they are not successful imports. Dry-run planning is not a completed source-to-destination reconciliation. Import execution remains CLI-only.</p>
-      <h3>Limitations and common problems</h3><p>The old S1 Migration link redirects to this same Oneoff view. If access is refused, check administrator access, the required component, and configuration enablement. A failed read is not an empty history. Do not change worker identifier authority or reprocess financial records simply to dismiss a warning.</p>`,
   },
 ];

@@ -1,3 +1,4 @@
+import "../../generated/component-server-modules";
 import { z } from "zod";
 import {
   registerPluginKind,
@@ -7,6 +8,7 @@ import {
 } from "../_core";
 import { logger } from "../../logger";
 import { wcVendorRegistry } from "./registry";
+import { describeVendorDestinationPolicy } from "../../services/webclient/endpoint-policy";
 import type { RegisteredWcVendorPlugin } from "./types";
 import type {
   PluginConfigEnvelopeField,
@@ -14,11 +16,6 @@ import type {
 } from "../_core/config-adapter";
 import { canonicalizeWcVendorOperationName } from "./types";
 import { isPaymentGatewayPlugin } from "../../modules/ledger/payment-gateway-definition";
-import {
-  BTU_CARDCHECK_PLUGIN_ID,
-  LEGACY_BTU_CHROMIUM_PATH,
-  LEGACY_BTU_SITE_URL,
-} from "./plugins/btu-cardcheck";
 import {
   listEnvironmentVariables,
   registerEnvironmentVariable,
@@ -69,6 +66,17 @@ export function registerWcVendorPluginKind(): void {
     // kind. Do not reintroduce a gate here or in the generic config router.
     requiredPolicy: "admin",
     sortEntries: (a, b) => a.id.localeCompare(b.id),
+    // Decoration happens only after the generic manifest route's kind and
+    // per-plugin gates. Do not put deployment settings in public catalogs.
+    decorateEntries: (entries) => entries.map((entry) => {
+      const plugin = wcVendorRegistry.get(entry.id)!;
+      return {
+        ...entry,
+        effectiveDestinationPolicy: describeVendorDestinationPolicy(
+          plugin, (id) => wcVendorRegistry.has(id),
+        ),
+      };
+    }),
     // Delegate provider-specific config validation (e.g. Stripe's `pk_`
     // publishable-key prefix) to the plugin. The generic create/update path
     // already enforces required per-plugin fields from `configFields`; this
@@ -472,66 +480,9 @@ export async function migrateLegacyCivicWcVendorConfigs(): Promise<void> {
   );
 }
 
-const BTU_SCRAPE_CONFIG_MIGRATION_LOCK = "wc-vendors:btu-scrape-config-migration";
-
-export function planLegacyBtuScrapeWcVendorConfig(input: {
-  hasExistingConfig: boolean;
-  username?: string;
-  passwordSecretIsSet: boolean;
-}): Record<string, unknown> | null {
-  if (input.hasExistingConfig || !input.username?.trim() || !input.passwordSecretIsSet) {
-    return null;
-  }
-  return {
-    secretName: "BTU_SCRAPER_PASSWORD",
-    siteUrl: LEGACY_BTU_SITE_URL,
-    username: input.username.trim(),
-    chromiumPath: LEGACY_BTU_CHROMIUM_PATH,
-  };
-}
-
-/** Seed the canonical BTU connection without ever reading or persisting its password. */
-export async function migrateLegacyBtuScrapeWcVendorConfig(): Promise<void> {
-  const { storage } = await import("../../storage");
-  const { withFrameworkWrite } = await import("../../middleware/request-context");
-  const { getEnvironmentVariable } = await import("../../config/env-registry");
-  await withFrameworkWrite(() =>
-    storage.advisoryLock.withTransactionLock(
-      BTU_SCRAPE_CONFIG_MIGRATION_LOCK,
-      async () => {
-        const existing = await storage.pluginConfigs.getByKindAndPlugin(
-          "wc-vendors",
-          BTU_CARDCHECK_PLUGIN_ID,
-        );
-        const passwordMeta = listEnvironmentVariables().find(
-          (entry) => entry.name === "BTU_SCRAPER_PASSWORD",
-        );
-        const data = planLegacyBtuScrapeWcVendorConfig({
-          hasExistingConfig: existing.length > 0,
-          username: getEnvironmentVariable("BTU_SCRAPER_USERNAME"),
-          passwordSecretIsSet: passwordMeta?.isSet === true,
-        });
-        if (!data) return;
-        const row = await storage.pluginConfigs.create({
-          pluginKind: "wc-vendors",
-          pluginId: BTU_CARDCHECK_PLUGIN_ID,
-          enabled: true,
-          name: "BTU Card Check",
-          ordering: 0,
-          data,
-        });
-        await storage.pluginConfigs.upsertSubsidiary("wc-vendors", { id: row.id });
-      },
-    ),
-  );
-}
-
 // Plugin registrations (side-effect imports — each file self-registers).
 import "./plugins/stripe";
 import "./plugins/dummy";
-import "./plugins/sitespecific-t631";
-import "./plugins/sitespecific-freeman-edls-migrate";
-import "./plugins/sitespecific-freeman-authorization";
 import "./plugins/postal";
 import "./plugins/email";
 import "./plugins/sms-twilio";

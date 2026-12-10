@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
-import { useLocation } from 'wouter';
+import { useState } from 'react';
+import { useLocation, useSearch } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
+import AuthCheckError from '@/components/auth/AuthCheckError';
+import { hasRecentSamlAttempt, markSamlAttempt } from '@/lib/saml-attempt';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Loader2, LogIn, LogOut, UserPlus } from 'lucide-react';
-import { SignIn, SignedIn, SignedOut, useClerk } from '@clerk/clerk-react';
+import { SignIn, Show, useClerk } from '@clerk/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -21,6 +23,8 @@ import {
 import { queryClient } from '@/lib/queryClient';
 import { sanitizeHtml } from '@shared/utils/html';
 import { useSiteSettings, useVariableValue } from '@/lib/use-variable';
+import { useLoginReturn } from '@/components/auth/LoginRedirect';
+import { clearLoginDestination } from '@/lib/login-destination';
 
 const CLERK_ENABLED = !!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -28,32 +32,7 @@ type ProviderInfo = { type: string; isDefault: boolean };
 interface ProvidersResponse {
   providers: ProviderInfo[];
   defaultProvider?: string;
-}
-
-function useAuthProviders() {
-  const [providers, setProviders] = useState<ProviderInfo[]>([]);
-  const [workerRegistrationEnabled, setWorkerRegistrationEnabled] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/auth/providers', { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : { providers: [], workerRegistrationEnabled: false }))
-      .then((data) => {
-        if (!cancelled) {
-          setProviders(data.providers || []);
-          setWorkerRegistrationEnabled(!!data.workerRegistrationEnabled);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setProviders([]);
-          setWorkerRegistrationEnabled(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return { providers, workerRegistrationEnabled };
+  workerRegistrationEnabled?: boolean;
 }
 
 /**
@@ -219,7 +198,10 @@ function ClerkNotProvisionedMessage() {
       <Button
         variant="outline"
         className="w-full"
-        onClick={() => signOut({ redirectUrl: "/login" })}
+        onClick={() => {
+          clearLoginDestination();
+          return signOut({ redirectUrl: "/login" });
+        }}
         data-testid="button-clerk-signout"
       >
         <LogOut className="mr-2 h-4 w-4" />
@@ -231,8 +213,9 @@ function ClerkNotProvisionedMessage() {
 
 export default function LoginPage() {
   const [, setLocation] = useLocation();
-  const { isAuthenticated, isLoading } = useAuth();
-  const { workerRegistrationEnabled } = useAuthProviders();
+  const { isAuthenticated, isLoading, authReady, authError } = useAuth();
+  const search = useSearch();
+  useLoginReturn(isAuthenticated && authReady && !authError, search);
 
   const { data: providersData, isError: providersError } = useQuery<ProvidersResponse>({
     queryKey: ['/api/auth/providers'],
@@ -240,6 +223,7 @@ export default function LoginPage() {
   });
 
   const localEnabled = !!providersData?.providers?.some((p) => p.type === 'local');
+  const workerRegistrationEnabled = !!providersData?.workerRegistrationEnabled;
   const buttonProviders = (providersData?.providers ?? []).filter(
     (p) => !NON_BUTTON_PROVIDERS.has(p.type),
   );
@@ -276,9 +260,10 @@ export default function LoginPage() {
       key: 'clerk',
       node: (
         <>
-          <SignedOut>
+          <Show when="signed-out">
             <SignIn
               routing="hash"
+              forceRedirectUrl="/"
               appearance={{
                 elements: {
                   rootBox: 'w-full',
@@ -301,10 +286,10 @@ export default function LoginPage() {
                 </Button>
               </div>
             )}
-          </SignedOut>
-          <SignedIn>
+          </Show>
+          <Show when="signed-in">
             <ClerkNotProvisionedMessage />
-          </SignedIn>
+          </Show>
         </>
       ),
     });
@@ -318,6 +303,7 @@ export default function LoginPage() {
             <Button
               key={provider.type}
               onClick={() => {
+                if (provider.type === 'saml') markSamlAttempt();
                 // The generic login route dispatches to the default
                 // provider; non-default providers are selected explicitly.
                 window.location.href = provider.isDefault
@@ -339,19 +325,8 @@ export default function LoginPage() {
     });
   }
 
-  useEffect(() => {
-    if (isAuthenticated && !isLoading) {
-      const redirectTo = sessionStorage.getItem('redirectAfterLogin');
-      if (redirectTo) {
-        sessionStorage.removeItem('redirectAfterLogin');
-        setLocation(redirectTo);
-      } else {
-        setLocation('/dashboard');
-      }
-    }
-  }, [isAuthenticated, isLoading, setLocation]);
-
-  if (isLoading) {
+  if (authError) return <AuthCheckError />;
+  if (isLoading || !authReady) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900">
         <div className="flex items-center space-x-2">
@@ -365,6 +340,14 @@ export default function LoginPage() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
       <Card className="w-full max-w-md">
+        {hasRecentSamlAttempt() && !isAuthenticated && (
+          <p role="alert" className="m-6 mb-0 text-sm text-destructive">
+            Your single sign-on attempt did not establish a signed-in session here.
+            Please try the sign-in button again. If this continues, ask an administrator
+            to check the SAML roundtrip entries in System Logs. A missing callback
+            entry means this server did not observe the return; it does not identify why.
+          </p>
+        )}
         <CardHeader className="text-center">
           <div className="flex justify-center mb-2">
             <div className="p-3 bg-primary/10 rounded-full">

@@ -1,0 +1,52 @@
+{
+  "definition": "shared/component.ts",
+  "developerChecks": "developer-checks.json",
+  "storage": "server/storage.ts",
+  "startup": "server/startup.ts",
+  "metadata": "server/metadata.ts",
+  "client": "client/src/contributions.tsx",
+  "contributions": "shared/contributions.ts",
+  "shared": [
+    "shared/comms-compliance.ts",
+    "shared/worker-benefit-role-filters.ts",
+    "shared/coverage-span.ts",
+    "shared/employer-counts.ts",
+    "shared/coverage-source-classification.ts",
+    "shared/monthly-coverage-decision.ts"
+  ],
+  "server": [
+    "server/options.ts",
+    "server/plugins/trust/eligibility/index.ts",
+    "server/plugins/system/denorm/plugins/trustWmbStart.ts",
+    "server/plugins/system/denorm/plugins/trustWmbRestart.ts",
+    "server/plugins/system/denorm/plugins/workerBenefitRoleHistory.ts",
+    "server/plugins/system/denorm/plugins/workerBenefitCoverageSpans.ts",
+    "server/plugins/dashboard/plugins/benefit-summary.ts",
+    "server/plugins/wizards/plugins/benefit-election-enrollment.ts",
+    "server/plugins/wizards/plugins/life-event-enrollment.ts",
+    "server/plugins/wizards/plugins/report-elections-only-one-violations.ts"
+  ],
+  "schema": [
+    "shared/schema/trust/benefits-schema.ts",
+    "shared/schema/trust/benefit-eligibility-schema.ts",
+    "shared/schema/trust/coverage-readiness-schema.ts"
+  ],
+  "coreMigrations": [
+    "scripts/migrate/core/1008_add_trust_benefit_sirius_id.ts",
+    "scripts/migrate/core/1009_add_benefit_type_sirius_id.ts",
+    "scripts/migrate/core/1137_add_trust_wmb_source_relation.ts",
+    "scripts/migrate/core/1146_add_trust_benefit_color.ts",
+    "scripts/migrate/core/1147_add_trust_benefit_color.ts",
+    "scripts/migrate/core/1148_add_trust_benefit_show_on_worker_list.ts",
+    "scripts/migrate/core/1152_add_trust_benefit_provider.ts",
+    "scripts/migrate/core/1190_add_worker_benefit_role_history_wmb_indexes.ts",
+    "scripts/migrate/core/1207_normalize_trust_benefit_colors.ts",
+    "scripts/migrate/core/1224_edi_readiness_index.ts",
+    "scripts/migrate/core/1227_coverage_readiness_work.ts"
+  ],
+  "migrations": [
+    "scripts/migrate/components/trust.benefits/001_backfill_trust_eligibility_configs.ts",
+    "scripts/migrate/components/trust.benefits/002_create_trust_wmb_events.ts",
+    "scripts/migrate/components/trust.benefits/003_create_worker_benefit_role_history_denorm.ts"
+  ]
+}

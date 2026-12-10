@@ -2,8 +2,9 @@ import { insertFileSchema, type File } from "@shared/schema";
 import { storage } from "../../storage";
 import { fileSystemService } from "../../services/files";
 import { logger } from "../../logger";
-import { BAO_PROCESS_DELETE_REFUSAL, isBaoMonthlyHoursType, isBaoProcessAdmitted } from "@shared/wizard-process-lifecycle";
+import { BAO_PROCESS_DELETE_REFUSAL, isBaoMonthlyHoursType, isBaoProcessAdmitted } from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import { s1ImportedUpload, S1_MIGRATED_DELETE_REFUSAL } from "@shared/s1-imported-upload";
+import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 import {
   expandDirectoryTemplate,
   isExtensionAllowed,
@@ -44,6 +45,8 @@ export async function createWizardAttachmentRecord(input: {
   metadata?: unknown;
   displayName?: string;
 }) {
+  const refusal = await getWizardMutationRefusal(await storage.wizards.getById(input.wizardId), "attachment-write");
+  if (refusal) throw new WizardAttachmentConfigurationError(refusal);
   const usable = await resolveUsableContextConfig(CONTEXT);
   if (!usable.config) throw new WizardAttachmentConfigurationError(usable.reason);
   if (!isExtensionAllowed(input.fileName, usable.config.allowed)) {
@@ -97,13 +100,21 @@ export const S1_ATTACHMENT_REFUSAL =
  * S1-sourced wizard files (any `files.metadata.s1`, written by the S1 file
  * loader) are kept as the source evidence: refuse every app-side change
  * (rename, data, delete) to one. Other attachments on the same wizard, and
- * uploading a replacement, are unaffected. Returns the refusal message, or
- * null when the change may proceed.
+ * non-S1 wizards, are unaffected.
  */
-export function s1WizardAttachmentRefusal(file: { metadata?: unknown } | null | undefined): string | null {
+export function s1WizardAttachmentRefusal(file: Pick<File, "metadata"> | null | undefined): string | null {
   const metadata = file?.metadata;
   return metadata && typeof metadata === "object" && (metadata as Record<string, unknown>).s1 != null
     ? S1_ATTACHMENT_REFUSAL : null;
+}
+
+/**
+ * Ask the enabled wizard owner before changing attachment bytes or metadata.
+ * Returns a refusal only; ordinary file authorization still applies.
+ */
+export async function wizardAttachmentMutationRefusal(wizardId: string | null | undefined): Promise<string | null> {
+  if (!wizardId) return null;
+  return getWizardMutationRefusal(await storage.wizards.getById(wizardId), "attachment-write");
 }
 
 export async function listWizardAttachments(wizardId: string): Promise<File[]> {
@@ -179,10 +190,14 @@ export async function deleteWizardWithAttachments(
       const current = await storage.wizards.getById(wizardId);
       if (current && s1ImportedUpload(current.data)) return S1_MIGRATED_DELETE_REFUSAL;
       if (current && isBaoProcessAdmitted(current)) return BAO_PROCESS_DELETE_REFUSAL;
+      const refusal = await getWizardMutationRefusal(current, "delete");
+      if (refusal) return refusal;
       if (current && current.status !== "deleting") {
-        // The atomic UPDATE refuses Process admitted after the read above.
-        if (!await storage.wizards.update(wizardId, { status: "deleting" }) && isBaoMonthlyHoursType(current.type)) {
-          return BAO_PROCESS_DELETE_REFUSAL;
+        // A failed atomic admission must never be followed by file cleanup.
+        if (!await storage.wizards.update(wizardId, { status: "deleting" })) {
+          return (isBaoMonthlyHoursType(current.type) ? BAO_PROCESS_DELETE_REFUSAL : null) ??
+            await getWizardMutationRefusal(await storage.wizards.getById(wizardId), "delete") ??
+            "The wizard changed or cannot be deleted. Refresh before trying again.";
         }
       }
       return null;
@@ -215,6 +230,8 @@ export async function deleteWizardWithAttachments(
 
 /** New attachments first, with a narrowly scoped legacy-row compatibility read. */
 export async function getWizardAttachment(fileId: string, wizardId: string): Promise<File | undefined> {
+  const refusal = await getWizardMutationRefusal(await storage.wizards.getById(wizardId), "attachment-processing");
+  if (refusal) throw new WizardAttachmentConfigurationError(refusal);
   const attached = await storage.entityFiles.getByFileId(CONTEXT, wizardId, fileId);
   if (attached) return attached.file;
   const legacy = await storage.files.getById(fileId);

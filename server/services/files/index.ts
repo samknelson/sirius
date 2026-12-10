@@ -1,7 +1,7 @@
 /**
  * High-level file service — the single entry point routes / wizards / esig
  * code use to move bytes. DB rows stay in server/storage/files.ts; this layer
- * only talks to filesystem providers.
+ * talks to filesystem providers and invalidates approval before replacing keys.
  *
  * Ordering rules (kept by the callers, supported here):
  * - CREATE: write the object FIRST, insert the DB row second. A failed insert
@@ -56,6 +56,10 @@ export const fileSystemService = {
     const storagePath =
       options.customPath?.replace(/^\/+/, "") ||
       `${Date.now()}-${sanitizeFileName(options.fileName)}`;
+    // A reused key must never inherit approval, even if a later replacement
+    // restores the original bytes. Invalidate BEFORE writing (failure is safe).
+    const { storage } = await import("../../storage");
+    await storage.files.invalidateInlineApproval(options.fileSystemId, storagePath);
     await provider.write(storagePath, options.fileContent, { mimeType: options.mimeType });
     return { storagePath, size: options.fileContent.length };
   },
@@ -143,15 +147,17 @@ export const fileSystemService = {
   },
 
   /**
-   * A time-limited direct URL when the provider supports one; null for
-   * providers (local) that must be streamed through the app.
+   * Browser-facing provider links are disabled: their responses cannot enforce
+   * the core content-bound isolation policy. Use fileDeliveryUrl instead.
    */
   async getSignedUrl(
     fileSystemId: string,
     storagePath: string,
     expiresInSeconds: number,
   ): Promise<string | null> {
-    return getFileSystemProvider(fileSystemId).getSignedUrl(storagePath, expiresInSeconds);
+    // Provider URLs cannot guarantee our sandbox CSP or bind classification to
+    // the bytes subsequently served. Never hand them to a browser.
+    return null;
   },
 
   /** Whether a filesystem is declared public in the environment config. */

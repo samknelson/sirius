@@ -1,0 +1,30 @@
+# Technical output only. Reports/evidence are tracked by default.
+/.cache/
+**/node_modules/
+**/.cache/
+**/__pycache__/
+**/.git/
+**/.env
+**/.env.*
+
+# Existing clean registered worktree, not an ordinary retained report directory.
+/live-recovery-20261203/
+# Clean ancestor source copy removed by main's consolidation; not retained reports.
+/bao-merge/repo/
+
+# Disposable Trust verification source copies, browser output and private PG data.
+/trust-all-absent-current/
+/trust-election-absent-current/
+/trust-final-proof/
+/trust-provider-checks/
+/trust-providers-absent-current/
+
+# Exact preserved exceptions; see consolidation/migration.json. Not Git-backed.
+/bao-merge/backup-resolved.tgz
+/uploads/mpdf_1792932453684.tgz
+/bao-stg-extras/s1-rehearsal-reject-triage.xlsx
+/verification/generated-artifacts/contract-chat/server-build/
+/verification/generated-artifacts/contract-chat/native-smoke.mjs
+/uploads/**/06-strategy-revision*
+/uploads/**/Pasted--ledger-*
+/uploads/**/Pasted--payment-*

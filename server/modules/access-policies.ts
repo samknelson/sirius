@@ -15,6 +15,34 @@ import {
 import { storage } from '../storage';
 import { isEntityContextAvailable } from './entity-contexts';
 import { logger } from '../logger';
+import { alterHooks } from '@shared/alter';
+import { tabEntityPolicyHook, tabVisibilityHook } from '@shared/tab-visibility';
+
+type PolicyInputValue = string | number | boolean | null;
+export const policyRequestInputsHook = alterHooks.declare<
+  Record<string, PolicyInputValue>,
+  { readonly policyId: string; readonly inputs: Readonly<Record<string, unknown>> }
+>({
+  id: "access.policy-request-inputs",
+  description: "Validate additional inputs to the policy evaluation endpoint",
+  semantics: "Claim only validated scalar query inputs by their supplied names. Unclaimed inputs are refused; identity and server records cannot be replaced.",
+});
+
+/** Endpoint-owned boundary: extension inputs can never replace a loaded record. */
+export async function validatePolicyRequestInputs(
+  policyId: string,
+  inputs: Readonly<Record<string, unknown>>,
+): Promise<Record<string, PolicyInputValue> | null> {
+  const values = await alterHooks.run(policyRequestInputsHook, {}, { policyId, inputs });
+  const keys = Object.keys(inputs);
+  if (keys.some(key => !Object.hasOwn(values, key))) return null;
+  for (const [key, value] of Object.entries(values)) {
+    if (!Object.hasOwn(inputs, key) || ["__proto__", "prototype", "constructor", "entityId", "entityType", "user", "storage"].includes(key)) return null;
+    if (value !== null && typeof value !== "string" && typeof value !== "boolean" &&
+      !(typeof value === "number" && Number.isFinite(value))) return null;
+  }
+  return values;
+}
 
 /**
  * Check if a tab's component requirement is met
@@ -106,7 +134,13 @@ export function registerAccessPolicyRoutes(app: Express) {
   app.get("/api/access/policies/:policyId", requireAuth, async (req, res) => {
     try {
       const { policyId } = req.params;
-      const { entityId, entityType } = req.query;
+      const { entityId, entityType, ...inputs } = req.query;
+      if ((entityId !== undefined && typeof entityId !== "string") ||
+          (entityType !== undefined && typeof entityType !== "string")) {
+        return res.status(400).json({ message: "Invalid entity identity" });
+      }
+      const validatedInputs = await validatePolicyRequestInputs(policyId, inputs);
+      if (!validatedInputs) return res.status(400).json({ message: "Invalid or unsupported policy input" });
       
       // Get the policy by ID - check both declarative and modular registries
       let policy = accessPolicyRegistry.get(policyId);
@@ -145,7 +179,7 @@ export function registerAccessPolicyRoutes(app: Express) {
       }
       
       // For ledger EA entities, look up the EA to get its entity type and ID
-      // Set resolvedEntityId to the underlying entity (employer/worker/provider ID)
+      // Set resolvedEntityId to the underlying entity ID
       // so policy delegation can correctly evaluate entity-level access
       if (entityType === 'ea' && entityId) {
         const ea = await storage.ledger.ea.get(entityId as string);
@@ -154,6 +188,11 @@ export function registerAccessPolicyRoutes(app: Express) {
           resolvedEntityId = ea.entityId;
         }
       }
+
+      if (Object.keys(validatedInputs).some(key => entityData && Object.hasOwn(entityData, key))) {
+        return res.status(400).json({ message: "Policy input conflicts with server context" });
+      }
+      if (Object.keys(validatedInputs).length) entityData = { ...entityData, ...validatedInputs };
       
       // Build context from request
       const context = await buildContext(req);
@@ -245,10 +284,8 @@ export function registerAccessPolicyRoutes(app: Express) {
       const entityPolicyMap: Record<string, string> = {
         worker: 'worker.view',
         employer: 'employer.view',
-        provider: 'trust.provider.mine',
         company: 'staff',
         employer_contact: 'employer.manage',
-        provider_contact: 'trust.provider.mine',
         policy: 'authenticated',
         event: 'authenticated',
         bargaining_unit: 'authenticated',
@@ -258,28 +295,25 @@ export function registerAccessPolicyRoutes(app: Express) {
         dispatch_job_type: 'authenticated',
         ledger_account: 'staff',
         ledger_payment: 'staff',
-        trust_benefit: 'staff',
         worker_hours: 'staff',
         user: 'admin',
         ws_client: 'admin',
-        bulk_message: 'bulk.edit',
         ledger_payment_batch: 'staff',
         dispatch_job_group: 'staff',
-        trust_election: 'staff',
-        comm: 'staff',
-        grievance: 'staff',
-        grievanceTimelineTemplate: 'admin',
-        contract: 'staff',
-        bao_cobra_case: 'staff',
-        edls_sheet: 'edls.sheet.view',
+        comm: 'comm.view',
         business_calendar: 'admin',
         options: 'admin',
         ws: 'admin',
         wc: 'admin',
         denorm: 'admin',
         record_metadata: 'admin',
+        system_logs: 'admin',
       };
-      const basePolicy = entityPolicyMap[entityType] || 'authenticated';
+      const basePolicy = await alterHooks.run(
+        tabEntityPolicyHook,
+        entityPolicyMap[entityType] || 'authenticated',
+        { entityType },
+      );
       const baseAccessResult = await checkAccess(basePolicy, context.user, resolvedEntityId);
       
       if (!baseAccessResult.granted) {
@@ -334,9 +368,20 @@ export function registerAccessPolicyRoutes(app: Express) {
           }
         }
 
+        let visible = granted;
+        if (granted) {
+          try {
+            visible = await alterHooks.run(tabVisibilityHook, true, {
+              entityType, entityId: resolvedEntityId, tabId: tab.id,
+            });
+          } catch {
+            visible = false;
+          }
+        }
         results.push({
           tabId: tab.id,
           granted,
+          visible,
           reason,
         });
       }

@@ -4,7 +4,7 @@ import {
   bargainingUnits,
   optionsWorkerWs,
 } from "@shared/schema";
-import { WORKER_EXTRA_FIELDS } from "../../../storage/bulk/tokens";
+import { WORKER_EXTRA_FIELDS } from "../../../storage/token-entities";
 import { registerTokenPlugin } from "../registry";
 import { memo, tokenEntityOf, type TokenEntity, type TokenEvalContext } from "../types";
 
@@ -13,7 +13,7 @@ export async function loadWorkerEntity(
   contactId: string,
 ): Promise<TokenEntity | null> {
   const row = await memo(ctx, `worker-row:${contactId}`, async () => {
-    return (await ctx.storage.bulkTokens.getWorkerRowByContactId(contactId)) ?? null;
+    return (await ctx.storage.tokenEntities.getWorkerRowByContactId(contactId)) ?? null;
   });
   if (!row) return null;
   return { kind: "worker", row, table: workers };
@@ -69,24 +69,6 @@ const MEMBER_STATUS_SAMPLE_SETS = [
   { id: "martian", label: "Martian", values: { name: "Member in good standing" } },
   { id: "historical", label: "Historical", values: { name: "Member in good standing" } },
   { id: "mythological", label: "Mythological", values: { name: "Withdrawn" } },
-];
-
-const CARDCHECK_SAMPLE_SETS = [
-  {
-    id: "martian",
-    label: "Martian",
-    values: { type: "Authorization", status: "Signed", signed_date: "March 14, 2031" },
-  },
-  {
-    id: "historical",
-    label: "Historical",
-    values: { type: "Authorization", status: "Signed", signed_date: "December 10, 1843" },
-  },
-  {
-    id: "mythological",
-    label: "Mythological",
-    values: { type: "Authorization", status: "Not signed", signed_date: "—" },
-  },
 ];
 
 /**
@@ -145,7 +127,7 @@ registerTokenPlugin({
     previewEntity: {
       gate: { scope: "record", policy: "worker.view" },
       async load(storage, id) {
-        const row = await storage.bulkTokens.getWorkerRowById(id);
+        const row = await storage.tokenEntities.getWorkerRowById(id);
         if (!row) return null;
         return {
           entity: { kind: "worker", row, table: workers },
@@ -163,7 +145,6 @@ registerTokenPlugin({
     return loadWorkerEntity(ctx, ctx.contactId);
   },
 });
-
 /**
  * `{{contact.worker…}}` — the worker record behind a contact, the
  * mirror of `{{worker.contact…}}`.
@@ -225,7 +206,7 @@ registerTokenPlugin({
     const buId = w?.row.bargainingUnitId;
     if (typeof buId !== "string") return null;
     const row = await memo(ctx, `bu-row:${buId}`, async () => {
-      return (await ctx.storage.bulkTokens.getBargainingUnitRow(buId)) ?? null;
+      return (await ctx.storage.tokenEntities.getBargainingUnitRow(buId)) ?? null;
     });
     if (!row) return null;
     const out: TokenEntity = { kind: "bargaining_unit", row, table: bargainingUnits };
@@ -251,7 +232,7 @@ registerTokenPlugin({
     const wsId = w?.row.wsId;
     if (typeof wsId !== "string") return null;
     const row = await memo(ctx, `ws-row:${wsId}`, async () => {
-      return (await ctx.storage.bulkTokens.getWorkStatusRow(wsId)) ?? null;
+      return (await ctx.storage.tokenEntities.getWorkStatusRow(wsId)) ?? null;
     });
     if (!row) return null;
     const out: TokenEntity = { kind: "work_status", row, table: optionsWorkerWs };
@@ -281,116 +262,13 @@ registerTokenPlugin({
     if (!Array.isArray(msIds) || msIds.length === 0) return null;
     const ids = msIds.filter((v): v is string => typeof v === "string");
     const names = await memo(ctx, `ms-names:${[...ids].sort().join(",")}`, () =>
-      ctx.storage.bulkTokens.getMemberStatusNames(ids),
+      ctx.storage.tokenEntities.getMemberStatusNames(ids),
     );
     if (names.length === 0) return null;
     const out: TokenEntity = {
       kind: "member_status",
       row: { name: names.join(" / ") },
     };
-    return out;
-  },
-});
-
-/**
- * {{worker.cardcheck.field(name="type"|"status"|"signed_date")}} — the
- * worker's most recent cardcheck.
- *
- * Card checks are an optional component: where it is switched off there
- * are no card checks to speak of (its tables need not even exist), and
- * the worker's Cardchecks tab — the page the derived link leaves point
- * at — is not reachable. So the segment is gated the way the dispatch
- * segments are gated on dispatch, and the `path`/`url` leaves inherit
- * the gate through the location declaration below. Gating narrows what
- * is OFFERED; a template that already names the segment keeps
- * validating and renders blank.
- */
-registerTokenPlugin({
-  metadata: {
-    id: "token.worker.cardcheck",
-    name: "Cardcheck",
-    description: "The worker's most recent cardcheck",
-    segmentName: "cardcheck",
-    inputTypes: ["worker"],
-    outputType: "cardcheck",
-    requiredComponent: "cardcheck",
-    // Assembled in code rather than read straight from a table: `type`
-    // is the definition's name, and `worker_id` is the cardcheck column
-    // the location below is built from.
-    entityFields: ["type", "status", "signed_date", "worker_id"],
-    sampleSets: CARDCHECK_SAMPLE_SETS,
-    // No page of its own: the worker's cardchecks tab is where the
-    // record is listed, reached through the row's worker id.
-    entityLocation: {
-      tabEntity: "worker",
-      idField: "worker_id",
-      defaultTab: "cardchecks",
-    },
-  },
-  async resolve(entity, _args, ctx) {
-    const w = tokenEntityOf(entity, "worker");
-    const workerId = w?.row.id;
-    if (typeof workerId !== "string") return null;
-    const cc = await memo(ctx, `cardcheck:${workerId}`, async () => {
-      return (await ctx.storage.bulkTokens.getLatestCardcheckForWorker(workerId)) ?? null;
-    });
-    if (!cc) return null;
-    const status = cc.status
-      ? cc.status.charAt(0).toUpperCase() + cc.status.slice(1).toLowerCase()
-      : null;
-    const out: TokenEntity = {
-      kind: "cardcheck",
-      row: {
-        workerId: cc.workerId,
-        type: cc.type,
-        status,
-        signedDate: cc.signedDate,
-      },
-    };
-    return out;
-  },
-});
-
-/**
- * {{worker.building_rep.field(name="display_name")}} — the contact
- * record of the steward assigned to the worker's employer and
- * bargaining unit (excluding the worker themself).
- */
-registerTokenPlugin({
-  metadata: {
-    id: "token.worker.building_rep",
-    name: "Building rep",
-    description: "Contact of the steward for this worker's bargaining unit and employer",
-    segmentName: "building_rep",
-    inputTypes: ["worker"],
-    outputType: "contact",
-    entityTable: contacts,
-  },
-  async resolve(entity, _args, ctx) {
-    const w = tokenEntityOf(entity, "worker");
-    if (!w) return null;
-    const buId = w.row.bargainingUnitId;
-    const employerId =
-      w.row.homeEmployerId ??
-      (Array.isArray(w.row.employerIds) ? w.row.employerIds[0] : null) ??
-      null;
-    if (typeof employerId !== "string" || typeof buId !== "string") return null;
-    const workerId = typeof w.row.id === "string" ? w.row.id : null;
-    const row = await memo(
-      ctx,
-      `building-rep:${employerId}:${buId}:${workerId}`,
-      async () => {
-        return (
-          (await ctx.storage.bulkTokens.getBuildingRepContactRow(
-            employerId,
-            buId,
-            workerId,
-          )) ?? null
-        );
-      },
-    );
-    if (!row) return null;
-    const out: TokenEntity = { kind: "contact", row, table: contacts };
     return out;
   },
 });

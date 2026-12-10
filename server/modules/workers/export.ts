@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from "express";
 import { stringify } from "csv-stringify/sync";
 import type { EmployerStorage } from "../../storage/employers/employers";
-import type { CardcheckStorage } from "../../storage/cardchecks";
+import type { CardcheckStorage } from "../../../components/cardcheck/server/storage/cardchecks";
 import type {
   WorkerIdStorage,
   ShowOnListsIdType,
@@ -16,16 +16,18 @@ import { buildContentDisposition } from "../../utils/content-disposition";
 import {
   isCacheInitialized,
   isComponentEnabledSync,
-} from "../../services/component-cache";
+} from "../../services/component/cache";
 import {
   WorkerBenefitRoleFilterError,
-} from "@shared/worker-benefit-role-filters";
+} from "../../../components/trust.benefits/shared/worker-benefit-role-filters";
 import { parseWorkerSsnFilter, WorkerSsnFilterError } from "./ssn-filter";
 import { WorkerDirectoryFilterError } from "@shared/worker-directory-filters";
 import { getWorkerExportSets, resolveWorkerExportGroups, WorkerExportGroupError, type WorkerExportGroup } from "@shared/worker-export";
 import { isSystemWorkerIdType } from "@shared/worker-identity";
 import type { CommEmailOptinStorage, CommSmsOptinStorage } from "../../storage/comm";
 import { parseWorkersWithDetailsFilters } from "./directory-filters";
+import { toPublicWorkerListRow } from "../../storage/workers/row-projection";
+import { normalizeWorkerFilterExtensions } from "../../storage/workers/query-extensions";
 
 export interface WorkerExportDependencies {
   workers: Pick<WorkerStorage, "getWorkersForExportBatch">;
@@ -69,17 +71,8 @@ function withExportTimeout<T>(
   });
 }
 
-function formatSSN(ssn: string | null): string {
-  if (!ssn) return "";
-  const digits = ssn.replace(/\D/g, "");
-  if (digits.length === 9) {
-    return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
-  }
-  return ssn;
-}
-
 function workerToCsvRow(
-  worker: WorkerWithDetails,
+  worker: Omit<WorkerWithDetails, "ssn">,
   showOnListsTypes: ShowOnListsIdType[],
   workerIdMap: Map<string, Map<string, string>>,
   employerNameMap: Map<string, string>,
@@ -97,7 +90,6 @@ function workerToCsvRow(
     "Middle Name": worker.middle || "",
     "Last Name": worker.family || "",
   };
-  if (includeSsn) row.SSN = formatSSN(worker.ssn);
 
   for (const idType of showOnListsTypes) {
     row[`identifier:${idType.id}`] = workerIdMap.get(worker.id)?.get(idType.id) || "";
@@ -141,13 +133,6 @@ function workerToCsvRow(
   };
   row["Address Deliverability"] = !worker.address_id ? "" :
     addressStatuses[worker.address_deliverability ?? ""] ?? "Unknown";
-
-  if (includeBenefits) {
-    row["Current Benefits"] = (worker.benefits || [])
-      .filter((benefit: any) => benefit && benefit.name)
-      .map((benefit: any) => benefit.name)
-      .join("; ");
-  }
 
   return row;
 }
@@ -238,6 +223,7 @@ export function registerWorkerExportRoute(
         const groups: WorkerExportGroup[] = resolveWorkerExportGroups(query.groups, getWorkerExportSets(components, []), query.includeBenefits);
         const includeSensitive = groups.includes("sensitive") && !ssnFilter;
         const includeBenefits = groups.includes("benefits");
+        const roleFilters = normalizeWorkerFilterExtensions(query);
 
         // These labels define the CSV shape and are read once. Per-worker
         // enrichment is intentionally done below for only the current batch.
@@ -289,6 +275,7 @@ export function registerWorkerExportRoute(
               includeBenefits,
               exportGroups: groups,
               includeSensitive,
+              ...roleFilters,
             },
             cursor,
             EXPORT_BATCH_SIZE,
@@ -350,14 +337,14 @@ export function registerWorkerExportRoute(
               ].filter(Boolean).join("; "));
           }
           const employerNameMap = new Map(
-            employerRecords.map((employer) => [employer.id, employer.name]),
+            employerRecords.map((employer: { id: string; name: string }) => [employer.id, employer.name] as [string, string]),
           );
           const cardcheckDates = includeCardchecks
-            ? new Map(signedDates.map(record => [record.workerId, record.signedDate]))
+            ? new Map<string, string | null>(signedDates.map((record: { workerId: string; signedDate: string | null }) => [record.workerId, record.signedDate]))
             : null;
           const csvRows = workers.map((worker: WorkerWithDetails) =>
             workerToCsvRow(
-              worker,
+              toPublicWorkerListRow(worker),
               showOnListsTypes,
               workerIdMap,
               employerNameMap,

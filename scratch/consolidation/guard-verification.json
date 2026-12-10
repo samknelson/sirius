@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "check": "clean fresh checkout passes",
+      "passed": true
+    },
+    {
+      "check": "blanket scratch Git ignore rejected",
+      "passed": true
+    },
+    {
+      "check": "missing local Docker protection rejected",
+      "passed": true
+    },
+    {
+      "check": "missing PDF exclusion rejected",
+      "passed": true
+    },
+    {
+      "check": "later Docker re-inclusion rejected",
+      "passed": true
+    },
+    {
+      "check": "unapproved root rejected",
+      "passed": true
+    },
+    {
+      "check": "nested-repository Git link rejected",
+      "passed": true
+    },
+    {
+      "check": "stable upload moved intact with manifest",
+      "passed": true
+    },
+    {
+      "check": "symlink upload refused without deletion",
+      "passed": true
+    },
+    {
+      "check": "fresh/in-progress upload refused without deletion",
+      "passed": true
+    }
+  ]
+}

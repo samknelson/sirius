@@ -1,6 +1,6 @@
 import { normalizeWorkerDirectoryFilters } from "@shared/worker-directory-filters";
-import { normalizeWorkerBenefitRoleFilters } from "@shared/worker-benefit-role-filters";
-import { isCacheInitialized, isComponentEnabledSync } from "../../services/component-cache";
+import { normalizeWorkerBenefitRoleFilters } from "../../../components/trust.benefits/shared/worker-benefit-role-filters";
+import { isCacheInitialized, isComponentEnabledSync } from "../../services/component/cache";
 import type { WorkersExportParams } from "../../storage/workers";
 
 /** One parser for list, all-matching selection and streaming exports. */

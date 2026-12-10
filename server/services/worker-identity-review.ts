@@ -436,7 +436,7 @@ export async function previewIdentityReviewMove(id: string, to: MoveTarget): Pro
 async function uploadedBirthDate(payload: unknown): Promise<string | null> {
   const raw = payload && typeof payload === "object" ? (payload as Record<string, unknown>).dateOfBirth : null;
   if (raw === null || raw === undefined || raw === "") return null;
-  const { baoMonthlyHours } = await import("../plugins/wizards/engine/types/bao_monthly_hours");
+  const { baoMonthlyHours } = await import("../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours");
   return baoMonthlyHours.normalizeUploadedDate(raw);
 }
 

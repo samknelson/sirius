@@ -1,3 +1,4 @@
+import { associatedDocumentPolicy } from "@shared/document-access-policy";
 import type { Express, Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
 import { insertFileSchema } from "@shared/schema";
@@ -6,16 +7,15 @@ import {
   fileSystemService,
   isFileSystemConfigured,
   getFileSystemConfig,
-  getFileSystemProvider,
   FileSystemNotConfiguredError,
   FilePathTraversalError,
 } from "../services/files";
-import { LocalFileSystemProvider } from "../services/files/providers/local";
-import multer from "multer";
+import { createBoundedUpload } from "../middleware/bounded-upload";
 import { logger } from "../logger";
-import { buildContentDisposition } from "../utils/content-disposition";
+import { sendFileResponse, fileDeliveryUrl } from "../services/files/serving-policy";
+import { updateFileInlineApproval } from "../services/files/inline-approval";
 import { getEntityFileContext } from "../services/entity-files/registry";
-import { isTemplateAsset } from "../services/entity-files/template-assets";
+import { isTemplateAsset, AttachmentError } from "../services/entity-files/template-assets";
 
 /**
  * For files owned by the entity-files framework (entityType
@@ -53,12 +53,7 @@ async function resolveDownloadName(file: {
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 type PermissionMiddleware = (permissionKey: string) => (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 
-const upload = multer({ 
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 50 * 1024 * 1024,
-  }
-});
+const upload = createBoundedUpload(50 * 1024 * 1024);
 
 export function registerFileRoutes(
   app: Express, 
@@ -66,8 +61,8 @@ export function registerFileRoutes(
   requirePermission: PermissionMiddleware
 ) {
   app.post("/api/files", 
-    upload.single('file'),
     requireAuth,
+    upload.single('file'),
     async (req, res) => {
       try {
         if (!req.file) {
@@ -93,13 +88,12 @@ export function registerFileRoutes(
           // Map entity types to their edit policies
           const entityPolicyMap: Record<string, string> = {
             'esig': 'esig.edit',
-            'cardcheck': 'cardcheck.edit',
             'worker': 'worker.edit',
             'employer': 'employer.view',
             // Add more entity types as needed
           };
           
-          const policyToCheck = entityPolicyMap[entityType];
+          const policyToCheck = associatedDocumentPolicy(entityType, "edit", "file", entityPolicyMap[entityType]);
           
           if (!policyToCheck) {
             // Unknown entity type - deny access to prevent bypass
@@ -235,13 +229,7 @@ export function registerFileRoutes(
 
       const fileContent = await fileSystemService.download(file.fileSystemId, file.storagePath);
       
-      const mime = file.mimeType || 'application/octet-stream';
-      const inlineEligible = mime.startsWith('image/') || mime === 'application/pdf';
-      const disposition = req.query.download === '1' || !inlineEligible ? 'attachment' : 'inline';
-      res.setHeader('Content-Type', mime);
-      res.setHeader('Content-Disposition', buildContentDisposition(disposition, await resolveDownloadName(file)));
-      res.setHeader('Content-Length', file.size);
-      res.send(fileContent);
+      await sendFileResponse(res, file, fileContent, await resolveDownloadName(file), req.query.download === '1');
     } catch (error) {
       console.error('File download error:', error);
       if (error instanceof FileSystemNotConfiguredError) {
@@ -254,7 +242,6 @@ export function registerFileRoutes(
   app.get("/api/files/:id/url", requireAccess('file.read', (req) => req.params.id), async (req, res) => {
     try {
       const { id } = req.params;
-      const { expiresIn = 3600 } = req.query;
       
       const file = await storage.files.getById(id);
       
@@ -262,18 +249,8 @@ export function registerFileRoutes(
         return res.status(404).json({ message: "File not found" });
       }
 
-      const url = await fileSystemService.getSignedUrl(
-        file.fileSystemId,
-        file.storagePath, 
-        parseInt(expiresIn as string)
-      );
-      if (!url) {
-        return res.status(400).json({
-          message: "This filesystem does not support signed URLs; use the download endpoint instead.",
-        });
-      }
-      
-      res.json({ url, expiresIn });
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ url: fileDeliveryUrl(file.id, req.query.download === "1"), expiresIn: 0 });
     } catch (error) {
       console.error('Generate signed URL error:', error);
       if (error instanceof FileSystemNotConfiguredError) {
@@ -282,6 +259,27 @@ export function registerFileRoutes(
       res.status(500).json({ message: "Failed to generate signed URL" });
     }
   });
+
+  // Separate from file.update: ordinary upload/edit rights cannot self-approve.
+  app.put("/api/files/:id/inline-approval",
+    requireAuth,
+    requireAccess("file.read", (req) => req.params.id),
+    requireAccess("admin"),
+    async (req, res) => {
+      if (!req.body || Object.keys(req.body).length !== 1 || typeof req.body.trusted !== "boolean") {
+        return res.status(400).json({ message: "Provide only trusted as a boolean." });
+      }
+      try {
+        const result = await updateFileInlineApproval(req.params.id, req.body.trusted);
+        res.setHeader("Cache-Control", "no-store");
+        return res.json(result);
+      } catch (error) {
+        if (error instanceof AttachmentError) return res.status(error.status).json({ message: error.message });
+        if (error instanceof FileSystemNotConfiguredError) return res.status(503).json({ message: error.message });
+        logger.error("File inline approval failed", { service: "files", error });
+        return res.status(500).json({ message: "Failed to change file inline approval" });
+      }
+    });
 
   app.patch("/api/files/:id", requireAccess('file.update', (req) => req.params.id), async (req, res) => {
     try {
@@ -293,8 +291,8 @@ export function registerFileRoutes(
       }
       if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
       if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
-        const { s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
-        const refusal = s1WizardAttachmentRefusal(existing);
+        const { wizardAttachmentMutationRefusal, s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = s1WizardAttachmentRefusal(existing) ?? await wizardAttachmentMutationRefusal(existing.entityId);
         if (refusal) return res.status(409).json({ message: refusal });
       }
 
@@ -335,8 +333,8 @@ export function registerFileRoutes(
       }
       if (isTemplateAsset(existing)) return res.status(409).json({ message: "Published template images are retained and immutable." });
       if (existing.entityType === "entity-files:wizard" || existing.entityType === "wizard") {
-        const { s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
-        const refusal = s1WizardAttachmentRefusal(existing);
+        const { wizardAttachmentMutationRefusal, s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+        const refusal = s1WizardAttachmentRefusal(existing) ?? await wizardAttachmentMutationRefusal(existing.entityId);
         if (refusal) return res.status(409).json({ message: refusal });
       }
 
@@ -368,8 +366,8 @@ export function registerFileRoutes(
   });
 
   // Public serving route: files on a PUBLIC filesystem are readable without
-  // auth at a stable app URL. Local filesystems are streamed from disk (with
-  // strict path-traversal protection); providers that can mint URLs redirect.
+  // auth at a stable app URL. ALL providers use the same controlled response;
+  // remote redirects would bypass content verification and isolation headers.
   app.get(/^\/public-files\/([^/]+)\/(.+)$/, async (req, res) => {
     const fileSystemId = req.params[0];
     const storagePath = req.params[1];
@@ -391,19 +389,8 @@ export function registerFileRoutes(
         return res.status(404).json({ message: "Not found" });
       }
 
-      const provider = getFileSystemProvider(fileSystemId);
-      if (provider instanceof LocalFileSystemProvider) {
-        const content = await provider.read(storagePath);
-        const mime = fileRow.mimeType || 'application/octet-stream';
-        res.setHeader('Content-Type', mime);
-        res.setHeader('Content-Length', content.length);
-        res.setHeader('Cache-Control', 'public, max-age=300');
-        return res.send(content);
-      }
-
-      const url = await provider.getSignedUrl(storagePath, 300);
-      if (url) return res.redirect(url);
-      return res.status(404).json({ message: "Not found" });
+      const content = await fileSystemService.download(fileSystemId, storagePath);
+      return await sendFileResponse(res, fileRow, content, fileRow.fileName, req.query.download === '1');
     } catch (error) {
       if (error instanceof FilePathTraversalError) {
         return res.status(400).json({ message: "Invalid path" });

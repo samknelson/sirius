@@ -6,6 +6,7 @@ import {
   provisionClerkAccount,
 } from "../../../services/clerk-provisioning";
 import { logger } from "../../../logger";
+import { employerOnboardingExtensions } from "../employer-onboarding-extensions";
 
 const SERVICE = "employer-onboarding-plugin";
 
@@ -18,7 +19,6 @@ const processSchema = z.object({
   typeId: z.string().uuid().nullable().optional(),
   industryId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional().default(true),
-  benefitIds: z.array(z.string().uuid()).optional().default([]),
   ledgerAccountIds: z.array(z.string().uuid()).optional().default([]),
   contacts: z
     .array(
@@ -64,12 +64,11 @@ async function createEmployerFromWizard(
     typeId: wizardData.typeId,
     industryId: wizardData.industryId,
     isActive: wizardData.isActive ?? true,
-    benefitIds: wizardData.benefitIds || [],
     ledgerAccountIds: wizardData.ledgerAccountIds || [],
     contacts: wizardData.contacts || [],
   });
 
-  if (!parsed.success) {
+  if (!parsed.success || !employerOnboardingExtensions("process", wizardData).valid) {
     throw new Error("Invalid wizard data for processing");
   }
 
@@ -252,7 +251,7 @@ async function createEmployerFromWizard(
  * and contacts (dispatcher `submit` steps), then a `run` step creates the
  * employer + contacts + promoted users + ledger links, and finally a
  * read-only review. The initial-worker-load hand-off spawns a child
- * `gbhet_legal_workers_monthly` wizard via the generic create route — the
+ * component-provided worker-import wizard via the generic create route — the
  * `worker_load` step also accepts a `submit` that records the child
  * wizard id, so nothing here needs a wizard-specific route. Plugin-level
  * `staff` gating preserves the one explicit gate the legacy process route
@@ -288,7 +287,7 @@ export const employerOnboardingPlugin: WizardPlugin = {
     {
       id: "attributes",
       name: "Attributes",
-      description: "Set employer type, industry, and benefit funds",
+       description: "Set employer attributes and accounts",
       kind: "custom",
       component: "AttributesStep",
       getState: () => "completed",
@@ -296,14 +295,13 @@ export const employerOnboardingPlugin: WizardPlugin = {
         const input = ctx.input as {
           typeId?: string | null;
           industryId?: string | null;
-          benefitIds?: string[];
           ledgerAccountIds?: string[];
         };
         return {
           data: {
+            ...employerOnboardingExtensions("attributes", input).data,
             typeId: input.typeId ?? null,
             industryId: input.industryId ?? null,
-            benefitIds: input.benefitIds ?? [],
             ledgerAccountIds: input.ledgerAccountIds ?? [],
           },
         };
@@ -332,7 +330,7 @@ export const employerOnboardingPlugin: WizardPlugin = {
       id: "worker_load",
       name: "Worker Load",
       description:
-        "Create the employer and load initial workers via GBHET Legal wizard",
+        "Create the employer and optionally load initial workers",
       kind: "run",
       component: "WorkerLoadStep",
       getState: (wizard) => {

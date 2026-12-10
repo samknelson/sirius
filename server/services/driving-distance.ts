@@ -8,9 +8,8 @@ const METERS_PER_MILE = 1609.344;
 /**
  * The Routes call on the web client framework.
  *
- * Uncached here on purpose: the durable answer store for this question is the
- * BAO distance cache (`storage.baoDistanceCache`), which the callers own and
- * consult before ever reaching this module. Registering a second cache on the
+ * Uncached here on purpose: callers own the durable answer store and
+ * consult it before reaching this module. Registering a second cache on the
  * framework would buy the same route twice into two tables. What the framework
  * supplies is the maintenance refusal, the writable-database gate and the one
  * description of what was attempted. The gate matters because a route is

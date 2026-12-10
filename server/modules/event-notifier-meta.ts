@@ -83,7 +83,7 @@ export function registerEventNotifierMetaRoutes(
    *
    * Both answers below vary with the config being edited — the defaults
    * because a notifier's fallback text can depend on its other settings
-   * (the T631 link target varies with recipientKind), the seeds because
+   * (a notifier's link target can vary with recipientKind), the seeds because
    * which recent events count as this notifier's depends on the same
    * settings — so the editor passes it as ?config=<json>. Malformed
    * JSON is read as "no config stated" rather than refused: the editor
@@ -133,7 +133,12 @@ export function registerEventNotifierMetaRoutes(
         if (!loaded.ok) {
           return res.status(loaded.status).json({ message: loaded.message });
         }
-        res.json(loaded.plugin.tokenTemplates.defaultTemplates(loaded.configData));
+        const { defaultTemplatesFor } = await import("../plugins/event-notifier/token-templates");
+        const variant = typeof req.query.variant === "string" ? req.query.variant : undefined;
+        if (variant && !loaded.plugin.tokenTemplates.variants?.[variant]) {
+          return res.status(400).json({ message: "Unknown notifier template variant" });
+        }
+        res.json(defaultTemplatesFor(loaded.plugin, loaded.configData, variant));
       } catch (error: any) {
         res.status(500).json({
           message: error.message || "Failed to load the notifier's default templates",

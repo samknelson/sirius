@@ -9,9 +9,9 @@ import {
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { WizardStepManifest } from "./types";
-import { EnrollmentSubmitOnNextStep } from "./enrollment/EnrollmentDateStep";
+import { ComponentWrappers, useWizardRecordView } from "@/lib/component-contributions";
 
-interface SchemaFormStepProps {
+export interface SchemaFormStepProps {
   wizardId: string;
   wizardType: string;
   step: WizardStepManifest;
@@ -25,18 +25,18 @@ interface SchemaFormStepProps {
  * through the fixed dispatcher route.
  */
 export function SchemaFormStep({ wizardId, wizardType, step, data }: SchemaFormStepProps) {
-  if (step.submitOnNext) {
-    return <EnrollmentSubmitOnNextStep wizardId={wizardId} wizardType={wizardType} step={step} data={data} />;
-  }
-  return <SavedSchemaFormStep wizardId={wizardId} wizardType={wizardType} step={step} data={data} />;
+  return <ComponentWrappers name="wizard.schema-step" props={{ wizardId, wizardType, step, data }} loadingFallback={null}>
+    <SavedSchemaFormStep wizardId={wizardId} wizardType={wizardType} step={step} data={data} />
+  </ComponentWrappers>;
 }
 
 function SavedSchemaFormStep({ wizardId, wizardType, step, data }: SchemaFormStepProps) {
   const { toast } = useToast();
+  const recordView = useWizardRecordView({ id: wizardId, type: wizardType, data });
   const [formData, setFormData] = useState<Record<string, unknown>>(
     step.formData ?? (data?.config as Record<string, unknown>) ?? {},
   );
-  const generationActive = wizardType === "trust_provider_edi" && data?.progress?.run?.status === "in_progress";
+  const generationActive = recordView?.formReadOnly?.(data) ?? false;
 
   const submitMutation = useMutation({
     mutationFn: async (input: Record<string, unknown>) =>

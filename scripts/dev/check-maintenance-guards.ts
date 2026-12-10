@@ -1,4 +1,5 @@
 #!/usr/bin/env tsx
+import { discoverOptionalComponents } from "../optional-components";
 /**
  * Check Outbound Calls Go Through The Web Client Framework
  *
@@ -69,23 +70,18 @@ const GUARD_MODULE = "server/services/maintenance-flag.ts";
  * rule 1.
  */
 const OUTBOUND_MODULES = [
+  "server/services/webclient/vendor-http.ts",
+  "server/services/webclient/twilio-http.ts",
   "server/services/comm/letter-pdf.ts",
   "server/services/comm/remote-letter-pdf.ts",
   "server/services/comm/validators/address.ts",
-  "server/services/google-civics.ts",
-  "server/services/google-geocode.ts",
-  "server/services/driving-distance.ts",
-  "server/services/census-geocoder.ts",
-  "server/modules/sitespecific/t631/client/fetch.ts",
-  "server/modules/sitespecific/btu/scraper-import.ts",
-  "server/plugins/wizards/plugins/btu-cardcheck-scrape-import.ts",
-  "server/services/objectStorage.ts",
   "server/services/container-facts.ts",
   "server/modules/webservices/test-request-http.ts",
   "server/services/files/providers/s3.ts",
   "server/services/files/providers/replit.ts",
   "server/services/files/providers/local.ts",
-  "server/services/file-transfer-client.ts",
+  ...discoverOptionalComponents().flatMap(p => Object.entries(p.maintenanceGuards ?? {})
+    .filter(([, guard]) => "standaloneExemptions" in guard).map(([path]) => path)),
   "server/auth/providers/replit.ts",
   "server/auth/providers/okta.ts",
   "server/auth/okta-admin.ts",
@@ -175,7 +171,7 @@ const VENDOR_MARKERS: { pattern: RegExp; what: string }[] = [
 /**
  * Files that name a vendor without making a vendor call, with the reason.
  */
-const VENDOR_MARKER_EXEMPT: Record<string, string> = {
+export const VENDOR_MARKER_EXEMPT: Record<string, string> = {
   "server/services/comm/callback-handlers/twilio.ts":
     "Imports the Twilio SDK only for twilio.validateRequest(), an offline signature " +
     "check over an INBOUND webhook. It sends nothing and reaches no network.",
@@ -197,9 +193,6 @@ const VENDOR_MARKER_EXEMPT: Record<string, string> = {
   "server/plugins/wc-vendors/plugins/census-geocoder.ts":
     "The Census endpoint is called only by a registered wc-vendor operation handler; " +
     "HANDLERS_ON_FRAMEWORK audits that delegation and the framework supplies refusal.",
-  "server/plugins/wc-vendors/plugins/btu-cardcheck.ts":
-    "The BTU browser and PDF endpoints are reached only by registered wc-vendor operation handlers; " +
-    "HANDLERS_ON_FRAMEWORK audits that delegation and the framework supplies refusal.",
   "server/services/webclient/client.ts":
     "The fetch callback is the web-client framework's intentional transport boundary. It is the " +
     "framework implementation itself, not a caller that can bypass the framework.",
@@ -218,6 +211,11 @@ const VENDOR_MARKER_EXEMPT: Record<string, string> = {
  * production code can.
  */
 const FRAMEWORK_ONLY_IMPORTS: { name: string; allowed: string[]; why: string }[] = [
+  {
+    name: "createVendorHttp",
+    allowed: ["server/services/webclient/wc-vendor-context.ts"],
+    why: "Only the resolved webclient vendor context may create a plugin-bound HTTP capability; other importers could skip framework gates.",
+  },
   {
     name: "getWcVendorHandler",
     allowed: ["server/services/webclient/wc-vendor-context.ts"],
@@ -510,7 +508,7 @@ function auditFrameworkOnlyImports(files: string[]): Violation[] {
 }
 
 /** Only server code is gated; see the header for why client/ and scripts/ are not. */
-const SCANNED_PREFIXES = ["server/", "shared/"];
+const SCANNED_PREFIXES = ["server/", "shared/", "components/"];
 const SCANNED_EXTENSIONS = [".ts", ".tsx"];
 
 interface Violation {
@@ -541,6 +539,7 @@ function listWorkingTreeFiles(): string[] {
 
 function isScanned(file: string): boolean {
   if (!SCANNED_PREFIXES.some((p) => file.startsWith(p))) return false;
+  if (file.startsWith("components/") && !/^components\/[^/]+\/(?:server|shared)\//.test(file)) return false;
   return SCANNED_EXTENSIONS.some((e) => file.endsWith(e));
 }
 
@@ -776,6 +775,14 @@ function functionsReachableFrom(
  * silently cover the next method somebody adds to it.
  */
 const OFF_FRAMEWORK_FUNCTIONS: Record<string, Record<string, string>> = {
+  "server/services/webclient/vendor-http.ts": {
+    executeVendorHttps: "The actual socket handoff of the framework-internal checked capability; its factory is import-restricted to resolved webclient contexts.",
+    createVendorHttp: "Framework-internal HTTPS capability; its factory is import-restricted to resolved webclient contexts, after the normal dispatch gates.",
+    fetch: "Framework-internal HTTPS capability; plugin-bound host policy and socket resolver enforce destinations. Its factory has only one allowed framework importer.",
+  },
+  "server/services/webclient/twilio-http.ts": {
+    request: "SDK adapter delegates only to the supplied plugin-bound webclient HTTP capability; it must not recurse through wcRequest or double-count a vendor operation.",
+  },
   "server/services/comm/letter-pdf.ts": {
     renderQueuedLetterPdf:
       "Queue-owned local renderer callback: Chromium networking is intercepted and " +
@@ -803,17 +810,18 @@ const OFF_FRAMEWORK_FUNCTIONS: Record<string, Record<string, string>> = {
       "Downloads and validates an existing PDF with the shared maintenance refusal " +
       "before the bounded file transfer; Lob printing itself goes through wcRequest.",
   },
-  "server/services/objectStorage.ts": {
+  "server/services/files/providers/replit.ts": {
     checkStorageServiceAvailable:
       "Restricted Replit object-storage sidecar health check.",
     signObjectURL:
       "Restricted Replit object-storage sidecar request for a signed object URL.",
-    uploadFile: "Upload to a signed object-storage URL.",
-    downloadFile: "Download from a signed object-storage URL.",
-    deleteFile: "Delete through a signed object-storage URL.",
-    getFileMetadata: "Read metadata through a signed object-storage URL.",
-    generateSignedUrl: "Generate a signed object-storage URL through the storage sidecar.",
-    fileExists: "Check object existence through the storage sidecar.",
+    read: "Configured Replit filesystem provider: download from a signed object URL.",
+    write: "Configured Replit filesystem provider: upload to a signed object URL.",
+    delete: "Configured Replit filesystem provider: delete through a signed object URL.",
+    sign: "Configured Replit filesystem provider: requests a bucket-scoped signed URL from the storage sidecar.",
+    headObject: "Configured Replit filesystem provider: read metadata through a signed object URL.",
+    stat: "Configured Replit filesystem provider: metadata through the storage sidecar.",
+    getSignedUrl: "Configured Replit filesystem provider: sign a GET URL through the storage sidecar.",
   },
   "server/services/container-facts.ts": {
     fetchEcsMetadata:
@@ -865,32 +873,8 @@ const OFF_FRAMEWORK_FUNCTIONS: Record<string, Record<string, string>> = {
     replitCallbackHandler:
       "Inbound Replit callback that initializes the configured authentication strategy.",
   },
-  "server/services/file-transfer-client.ts": {
-    withSftpClient:
-      "Intentional SFTP transport for the configured file-transfer destination; this is " +
-      "file-transfer infrastructure, not a wc-vendor operation.",
-    withFtpClient:
-      "Intentional FTP transport for the configured file-transfer destination; this is " +
-      "file-transfer infrastructure, not a wc-vendor operation.",
-    testConnect:
-      "Runs the explicitly requested SFTP/FTP connection test for a file-transfer destination.",
-    testList:
-      "Runs the explicitly requested SFTP/FTP listing operation for a file-transfer destination.",
-    testCd:
-      "Runs the explicitly requested SFTP/FTP directory operation for a file-transfer destination.",
-    testUpload:
-      "Runs the explicitly requested SFTP/FTP upload operation for a file-transfer destination.",
-    streamDownload:
-      "Runs the explicitly requested SFTP/FTP download operation for a file-transfer destination.",
-    testConnectTransport:
-      "Callback used only by the explicitly requested SFTP file-transfer connection test.",
-    testListTransport:
-      "Callback used only by the explicitly requested SFTP file-transfer listing test.",
-    testCdTransport:
-      "Callback used only by the explicitly requested SFTP file-transfer directory test.",
-    testUploadTransport:
-      "Callback used only by the explicitly requested SFTP file-transfer upload test.",
-  },
+  ...Object.fromEntries(discoverOptionalComponents().flatMap(p => Object.entries(p.maintenanceGuards ?? {})
+    .flatMap(([path, guard]) => "standaloneExemptions" in guard ? [[path, guard.standaloneExemptions]] : []))),
   "server/storage/db.ts": {
     iamPasswordProvider:
       "Generates an expiring AWS RDS IAM signer token for the database driver's password " +
@@ -938,7 +922,7 @@ const PAYMENT_VENDOR_HANDLER_NAMES = [
   "detachMethod", "createPaymentIntent", "retrievePaymentIntent", "constructWebhookEvent",
   "createPaymentSession", "retrievePayment", "verifyWebhook", "cancelPayment",
 ];
-const HANDLERS_ON_FRAMEWORK: Record<
+export const HANDLERS_ON_FRAMEWORK: Record<
   string,
   {
     /**
@@ -956,6 +940,8 @@ const HANDLERS_ON_FRAMEWORK: Record<
     vendorIdentifiers: string[];
   }
 > = {
+  ...Object.fromEntries(discoverOptionalComponents().flatMap(p => Object.entries(p.maintenanceGuards ?? {})
+    .filter(([, guard]) => "handlerContainers" in guard))),
   "server/plugins/wc-vendors/plugins/stripe.ts": {
     handlerContainers: ["stripePaymentGatewayPlugin"],
     handlerProperty: "run",
@@ -969,19 +955,6 @@ const HANDLERS_ON_FRAMEWORK: Record<
     handlerProperty: "run",
     directHandlerNames: PAYMENT_VENDOR_HANDLER_NAMES,
     vendorIdentifiers: [],
-  },
-  "server/plugins/wc-vendors/plugins/sitespecific-t631.ts": {
-    // T631 has no SDK: it reaches its remote service with a bare `fetch`, and
-    // the remote operations are written in their own map that the plugin
-    // literal spreads in, so both maps are named here.
-    handlerContainers: ["operations", "t631RemoteOperations"],
-    handlerProperty: "run",
-    vendorIdentifiers: ["fetch"],
-  },
-  "server/plugins/wc-vendors/plugins/sitespecific-freeman-edls-migrate.ts": {
-    handlerContainers: ["operations", "remoteOperations"],
-    handlerProperty: "run",
-    vendorIdentifiers: ["fetch"],
   },
   "server/plugins/wc-vendors/plugins/postal.ts": {
     handlerContainers: ["operations"],
@@ -998,11 +971,6 @@ const HANDLERS_ON_FRAMEWORK: Record<
     handlerProperty: "run",
     vendorIdentifiers: ["client"],
   },
-  "server/plugins/wc-vendors/plugins/btu-cardcheck.ts": {
-    handlerContainers: ["operations"],
-    handlerProperty: "run",
-    vendorIdentifiers: ["puppeteer", "goto", "pdf", "fetch"],
-  },
   "server/plugins/wc-vendors/plugins/census-geocoder.ts": {
     handlerContainers: ["operations"],
     handlerProperty: "run",
@@ -1014,11 +982,6 @@ const HANDLERS_ON_FRAMEWORK: Record<
     vendorIdentifiers: ["fetch"],
   },
   "server/plugins/wc-vendors/plugins/openstates.ts": {
-    handlerContainers: ["operations"],
-    handlerProperty: "run",
-    vendorIdentifiers: ["fetch"],
-  },
-  "server/plugins/wc-vendors/plugins/sitespecific-freeman-authorization.ts": {
     handlerContainers: ["operations"],
     handlerProperty: "run",
     vendorIdentifiers: ["fetch"],
@@ -1301,7 +1264,7 @@ function isWcVendorRegistration(node: ts.CallExpression, sf: ts.SourceFile): boo
  */
 function discoverTransportBearingPlugins(files: string[]): string[] {
   return files.filter((file) => {
-    if (!file.startsWith(WC_VENDOR_PLUGIN_PREFIX) || !file.endsWith(".ts")) return false;
+    if (!(file.startsWith(WC_VENDOR_PLUGIN_PREFIX) || /^components\/[^/]+\/server\/plugins\/wc-vendors\/plugins\//.test(file)) || !file.endsWith(".ts")) return false;
     const sf = parse(file);
     let registers = false;
     const visit = (node: ts.Node): void => {
@@ -1803,6 +1766,25 @@ export function findViolations(): Violation[] {
   }
   violations.push(...auditUnlistedVendorModules(scanned));
   violations.push(...auditFrameworkOnlyImports(scanned));
+  for (const file of transportPlugins) {
+    const sf = parse(file);
+    if (!/httpTransport:\s*["']webclient["']/.test(sf.text)) continue;
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression;
+        const rawFetch = (ts.isIdentifier(callee) && callee.text === "fetch") ||
+          ((ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
+            ["globalThis.fetch", "global.fetch", 'globalThis["fetch"]', "globalThis['fetch']"].includes(callee.getText(sf)));
+        if (rawFetch) violations.push({
+          file, line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+          detail: "declares webclient HTTP transport but calls global fetch, bypassing destination policy",
+          remedy: "Use the resolved vendor context's http.fetch capability; do not fall back to global fetch.",
+        });
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
   return violations;
 }
 

@@ -8,6 +8,7 @@ const stripeSdk = vi.hoisted(() => ({ retrieve: vi.fn(), cancel: vi.fn() }));
 vi.mock("stripe", async importOriginal => {
   const { default: RealStripe } = await importOriginal<typeof import("stripe")>();
   return { default: class {
+  static createFetchHttpClient() { return {}; }
   paymentIntents = stripeSdk;
   webhooks = new RealStripe("sk_test_fixture").webhooks;
 } };

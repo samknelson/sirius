@@ -1,22 +1,8 @@
 import type { Request } from 'express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { CommStatusHandler, CommStatusUpdate } from './index';
-import {
-  getEnvironmentVariable,
-  registerEnvironmentVariables,
-} from '../../../config/env-registry';
+import { freshTimestamp, verificationConfig, webhookSecret, type CallbackRequest } from "./verification";
 
-registerEnvironmentVariables([
-  {
-    name: 'LOB_WEBHOOK_SECRET',
-    description: 'Signing secret for the account-level Lob status webhook.',
-    secret: true,
-    category: 'core',
-    changeTakesEffect: 'immediate',
-  },
-]);
-
-const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 const MAILING_CONFIRMED_EVENTS = new Set([
   'letter.mailed',
   'letter.in_transit',
@@ -37,13 +23,6 @@ export function isLobMailingConfirmedEvent(providerStatus: string): boolean {
   return MAILING_CONFIRMED_EVENTS.has(providerStatus);
 }
 
-function headerValue(req: Request, name: string): string | undefined {
-  const value = typeof req.get === 'function'
-    ? req.get(name)
-    : (req as Request & { header?: (headerName: string) => string | undefined }).header?.(name);
-  return value?.trim() || undefined;
-}
-
 function validDate(value: unknown): Date | undefined {
   if (typeof value !== 'string') return undefined;
   const parsed = new Date(value);
@@ -54,38 +33,24 @@ export class LobStatusHandler implements CommStatusHandler {
   readonly providerId = 'lob';
   readonly medium = 'postal' as const;
 
-  async validateRequest(req: Request): Promise<{ valid: boolean; error?: string }> {
-    const secret = getEnvironmentVariable('LOB_WEBHOOK_SECRET');
-    if (!secret) return { valid: false, error: 'LOB_WEBHOOK_SECRET is not configured' };
-
-    const signature = headerValue(req, 'Lob-Signature');
-    const timestamp = headerValue(req, 'Lob-Signature-Timestamp');
-    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
-    if (!signature || !timestamp || !rawBody) {
-      return { valid: false, error: 'Missing Lob signature headers or raw request body' };
+  async validateRequest(req: Request, vendorConfigId?: string): Promise<{ valid: boolean; error?: string }> {
+    try {
+      const signature = req.headers["lob-signature"];
+      const timestamp = req.headers["lob-signature-timestamp"];
+      const raw = (req as CallbackRequest).rawCallbackBody;
+      if (typeof signature !== "string" || !/^[a-fA-F0-9]{64}$/.test(signature) ||
+          !freshTimestamp(timestamp) || !Buffer.isBuffer(raw)) {
+        return { valid: false, error: "Missing or invalid Lob signature, timestamp, or raw body" };
+      }
+      const config = await verificationConfig("lob", vendorConfigId);
+      const secret = webhookSecret(config.webhookSecretName);
+      // Protocol reference: Lob's "Using webhooks / Webhook signatures".
+      const expected = createHmac("sha256", secret).update(timestamp).update(".").update(raw).digest();
+      const valid = timingSafeEqual(expected, Buffer.from(signature, "hex"));
+      return valid ? { valid: true } : { valid: false, error: "Invalid Lob signature" };
+    } catch {
+      return { valid: false, error: "Lob callback verification unavailable or invalid" };
     }
-
-    const timestampSeconds = Number(timestamp);
-    if (!Number.isFinite(timestampSeconds)) {
-      return { valid: false, error: 'Invalid Lob signature timestamp' };
-    }
-    if (Math.abs(Date.now() / 1000 - timestampSeconds) > SIGNATURE_TOLERANCE_SECONDS) {
-      return { valid: false, error: 'Lob signature timestamp is outside the allowed window' };
-    }
-
-    const expected = createHmac('sha256', secret)
-      .update(`${timestamp}.${rawBody.toString('utf8')}`)
-      .digest('hex');
-    const receivedBuffer = Buffer.from(signature, 'utf8');
-    const expectedBuffer = Buffer.from(expected, 'utf8');
-    if (
-      receivedBuffer.length !== expectedBuffer.length
-      || !timingSafeEqual(receivedBuffer, expectedBuffer)
-    ) {
-      return { valid: false, error: 'Invalid Lob webhook signature' };
-    }
-
-    return { valid: true };
   }
 
   parseStatusUpdate(req: Request): CommStatusUpdate {

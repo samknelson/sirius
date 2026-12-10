@@ -2,14 +2,14 @@ import { BaseWizard, WizardStep, WizardStatus, createStandardStatuses } from './
 import { storage } from '../../../storage/index.js';
 import { FEED_UPLOAD_MIME_TYPES } from "../../../../shared/feed-upload-mime";
 import type { InsertFile, File } from '@shared/schema';
-import { parse as parseCSV } from 'csv-parse/sync';
 import { stringify as stringifyCSV } from 'csv-stringify/sync';
-import * as XLSX from 'xlsx';
+import { readSpreadsheetRows } from "../../../services/files/spreadsheet-reader";
+import { resolveTaxIdentity, claimTaxWorker, findTaxIdentityConflicts } from "../../../storage/workers/tax-identity";
+import { classifyTaxIdentity } from "@shared/utils/worker-tax-identity";
 import {
   createWizardAttachment, downloadWizardAttachment, listWizardAttachments,
   removeWizardAttachment, getWizardAttachment,
 } from '../attachments.js';
-import { parseSSN, validateSSN } from '@shared/utils/ssn';
 import { logger } from '../../../logger.js';
 import { ValidationPhaseError } from '../validation-diagnostics';
 import type { ManagedProcessRun } from '../process-run';
@@ -27,13 +27,13 @@ registerEnvironmentVariable({
 });
 
 /**
- * Cache of parsed upload rows keyed by file id. File contents are immutable
- * (re-uploading always creates a NEW files row and `associateFile` clears
- * downstream state), so entries never go stale; the cap only bounds memory.
- * Cached rows are the post-`filterEmptyColumns` raw rows — column mapping
- * and header handling are applied per call (cheap, in-memory) so a mapping
- * change never needs invalidation either. Callers must treat the cached
- * arrays as read-only.
+ * Cache of parsed upload rows keyed by file id plus column mapping. File
+ * contents are immutable (re-uploading always creates a NEW files row and
+ * `associateFile` clears downstream state), so entries never go stale; the
+ * cap only bounds memory. The mapping is part of the key because spreadsheet
+ * parsing reads mapped tax-identifier columns as their original cell text.
+ * Cached rows are the post-`filterEmptyColumns` raw rows; header handling is
+ * applied per call. Callers must treat the cached arrays as read-only.
  */
 const parsedRowsCache = new Map<string, any[][]>();
 const PARSED_ROWS_CACHE_MAX = 8;
@@ -134,12 +134,6 @@ export interface FeedConfig {
   };
 }
 
-export interface BenefitFieldConfig {
-  fieldId: string; // The field ID from the column mapping (e.g., 'benefit_1')
-  benefitId: string; // The trust benefit ID to create WMB records for
-  benefitName?: string; // Display name of the benefit (for UI)
-}
-
 export interface FeedData {
   recordCount?: number;
   generatedAt?: Date;
@@ -151,7 +145,6 @@ export interface FeedData {
   mode?: 'create' | 'update'; // Whether this feed creates new records or updates existing ones
   validationResults?: ValidationResults;
   processResults?: ProcessResults;
-  benefitConfig?: BenefitFieldConfig[]; // Configuration for benefit eligibility fields
 }
 
 export interface ValidationError {
@@ -194,12 +187,6 @@ export interface RowResult {
   message: string;
 }
 
-export interface BenefitSummary {
-  benefitId: string;
-  benefitName: string;
-  count: number;
-}
-
 export interface ChargesSummary {
   count: number;
   totalAmount: string;
@@ -217,7 +204,6 @@ export interface ProcessResults {
   rowResults: RowResult[]; // Detailed results for each row
   resultsFileId?: string; // ID of the generated results CSV file
   completedAt?: Date;
-  benefitsSummary?: BenefitSummary[]; // Summary of benefits created by type
   chargesSummary?: ChargesSummary; // Summary of charges generated
   inactivityScan?: {
     ran: boolean;
@@ -233,7 +219,8 @@ export interface ProcessResults {
 export interface FeedField {
   id: string;
   name: string;
-  type: 'string' | 'number' | 'date' | 'benefit';
+  /** CSV primitive or a semantic type declared and validated by the subclass. */
+  type: string;
   required: boolean; // Required in all cases
   requiredForCreate?: boolean; // Required only when creating new records
   requiredForUpdate?: boolean; // Required only when updating existing records
@@ -243,7 +230,6 @@ export interface FeedField {
   maxLength?: number;
   pattern?: string;
   displayOrder?: number;
-  isBenefitEligibility?: boolean; // Whether this field indicates benefit eligibility
 }
 
 function assertRealCalendarDate(
@@ -264,8 +250,38 @@ function assertRealCalendarDate(
 
 const ADDRESS_FIELD_IDS = new Set(['addressLine1', 'addressLine2', 'city', 'state', 'postalCode']);
 
+export interface FeedProcessingExtension {
+  processWorker(workerId: string, row: Record<string, any>, wizard: unknown): Promise<string[]>;
+  finish(): Promise<Partial<ProcessResults>>;
+}
+
 export abstract class FeedWizard extends BaseWizard {
+  /** Each processing run gets isolated subclass state; never mutate the singleton. */
+  protected createProcessingExtension(_processRun?: ManagedProcessRun): FeedProcessingExtension {
+    return { processWorker: async () => [], finish: async () => ({}) };
+  }
   isFeed: boolean = true;
+  /** Optional observation of an actually created worker, before later row work. */
+  protected async workerCreated(_workerId: string): Promise<void> {}
+  /** Run-local observation of the actual resolved/claimed worker, before row writes. */
+  protected async workerResolved(_rowIndex: number, _workerId: string): Promise<void> {}
+  /** Subclasses can require row data only when identity resolution finds no worker. */
+  protected async validateNewWorkerRow(_row: Record<string, any>, _rowIndex: number): Promise<ValidationError[]> { return []; }
+
+  /** Same parser/mapping used by Legal forecasts and actual feed processing. */
+  async readMappedRows(wizard: { id: string; data: unknown }): Promise<Record<string, any>[]> {
+    const data = (wizard.data ?? {}) as Record<string, any>;
+    validateMappingDuplicates(data.columnMapping ?? {});
+    const mapping = normalizeColumnMapping(data.columnMapping ?? {});
+    const file = data.uploadedFileId && await getWizardAttachment(data.uploadedFileId, wizard.id);
+    if (!file) throw new Error("No uploaded file found");
+    const buffer = await downloadWizardAttachment(file.id, wizard.id);
+    let rows = await readSpreadsheetRows(buffer, file.mimeType, { mapping });
+    rows = filterEmptyColumns(rows);
+    return (data.hasHeaders !== false ? rows.slice(1) : rows).map(row =>
+      Object.fromEntries(Object.entries(mapping).filter(([, field]) => field && field !== "_unmapped")
+        .map(([column, field]) => [field, row[parseInt(column.replace("col_", ""))]])));
+  }
 
   /** Run-local, read-only lookup preparation; subclasses must not mutate rows here. */
   protected async prepareValidationRows(_rows: Record<string, any>[], _mode: 'create' | 'update'): Promise<void> {}
@@ -342,29 +358,21 @@ export abstract class FeedWizard extends BaseWizard {
       // SSN validation using centralized utility
       if (field.format === 'ssn') {
         try {
-          // Parse SSN to normalize format
-          const parsed = parseSSN(String(value));
-          // Validate SSN according to SSA rules
-          const validation = validateSSN(parsed);
-          if (!validation.valid) {
-            errors.push({
-              rowIndex,
-              field: field.id,
-              message: validation.error || 'Invalid SSN',
-              value
-            });
-          } else {
-            // Store the normalized SSN back into the row for downstream processing
-            row[field.id] = parsed;
+          const resolved = await resolveTaxIdentity(storage, value);
+          if (mode === "create" && !resolved.worker) {
+            errors.push(...await this.validateNewWorkerRow(row, rowIndex));
+          }
+          if (mode === "update" && !resolved.worker) {
+            errors.push({ rowIndex, field: field.id, message: "No worker matches this identifier. Correct the row or ask staff to review it." });
           }
         } catch (error) {
           errors.push({
             rowIndex,
             field: field.id,
-            message: error instanceof Error ? error.message : 'Invalid SSN format',
-            value
+            message: error instanceof Error ? error.message : 'Identity lookup failed; retry validation'
           });
         }
+        continue; // Never echo an identifier in length/pattern validation errors.
       }
 
       // Max length validation
@@ -426,6 +434,8 @@ export abstract class FeedWizard extends BaseWizard {
     const tRows = Date.now();
 
     const totalRows = mappedRows.length;
+    const identityErrors = this.getFields?.().some(field => field.id === "ssn")
+      ? await findTaxIdentityConflicts(storage, mappedRows) : new Map<number, string>();
     let validRows = 0;
     let invalidRows = 0;
     const allErrors: ValidationError[] = [];
@@ -442,6 +452,7 @@ export abstract class FeedWizard extends BaseWizard {
         const rowErrors = await this.validateRow(row, rowIndex, mode).catch(error => {
           throw new ValidationPhaseError('rows', error);
         });
+        if (identityErrors.has(rowIndex)) rowErrors.push({ rowIndex, field: "ssn", message: identityErrors.get(rowIndex)! });
 
         if (rowErrors.length === 0) {
           validRows++;
@@ -463,7 +474,7 @@ export abstract class FeedWizard extends BaseWizard {
 
       // Report progress
       if (onProgress) {
-        onProgress({
+        await onProgress({
           processed: Math.min(i + batchSize, totalRows),
           total: totalRows,
           validRows,
@@ -666,30 +677,19 @@ export abstract class FeedWizard extends BaseWizard {
     }
 
     // Parse once, reuse everywhere: the file's parsed rows are cached by
-    // file id, so validate/verify/preview/process after the first load skip
+    // file id and mapping, so validate/verify/preview/process after the first load skip
     // the download + parse entirely.
-    let rawRows: any[][] | undefined = getCachedParsedRows(file.id);
+    const cacheKey = `${file.id}|${JSON.stringify(columnMapping)}`;
+    let rawRows: any[][] | undefined = getCachedParsedRows(cacheKey);
     if (!rawRows) {
       const t0 = Date.now();
       const buffer = await downloadWizardAttachment(file.id, wizardId);
       const tParse = Date.now();
 
-      if (file.mimeType === 'text/csv') {
-        rawRows = parseCSV(buffer, {
-          columns: false,
-          skip_empty_lines: true,
-          relax_column_count: true
-        });
-      } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
-        const workbook = XLSX.read(buffer, { type: 'buffer' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-      } else {
-        throw new Error('Unsupported file type');
-      }
+      rawRows = await readSpreadsheetRows(buffer, file.mimeType, { mapping: columnMapping });
 
       rawRows = filterEmptyColumns(rawRows!);
-      setCachedParsedRows(file.id, rawRows);
+      setCachedParsedRows(cacheKey, rawRows);
       feedProfile('loadMappedRows:download+parse', t0, { downloadMs: tParse - t0, fileId: file.id, rows: rawRows.length });
     }
 
@@ -742,23 +742,12 @@ export abstract class FeedWizard extends BaseWizard {
 
     const tProcess = Date.now();
 
-    // Prefetch existing workers for every SSN in the file in ONE query
-    // (instead of a per-row lookup). Rows whose SSN is absent from the map
-    // are new workers; the map is kept current as workers are created so a
-    // duplicate SSN later in the file resolves to the just-created worker —
-    // identical to the old per-row lookup behavior.
-    const allSsns: string[] = [];
-    for (const row of mappedRows) {
-      const raw = row.ssn?.toString().trim();
-      if (raw) allSsns.push(raw);
-    }
-    const workersBySsn = await storage.workers.getWorkersBySSNs(allSsns);
     processRun?.phase("rows");
-    feedProfile('processFeedData:ssn-prefetch', tProcess, { ssns: allSsns.length, matched: workersBySsn.size });
-    const lookupWorker = (normalizedSsn: string) => workersBySsn.get(normalizedSsn.replace(/[^0-9]/g, ''));
+    feedProfile('processFeedData:load', tProcess, { rows: mappedRows.length });
 
     // Process in batches
     const totalRows = mappedRows.length;
+    const identityErrors = await findTaxIdentityConflicts(storage, mappedRows);
     let createdCount = 0;
     let updatedCount = 0;
     let failureCount = 0;
@@ -766,8 +755,7 @@ export abstract class FeedWizard extends BaseWizard {
     const allErrors: ProcessError[] = [];
     const rowResults: RowResult[] = [];
     
-    // Track all created benefits for summary aggregation
-    const allCreatedBenefits: Array<{ benefitId: string; benefitName: string; wmbId: string }> = [];
+    const extension = this.createProcessingExtension(processRun);
 
     for (let i = 0; i < totalRows; i += batchSize) {
       const batch = mappedRows.slice(i, Math.min(i + batchSize, totalRows));
@@ -781,29 +769,15 @@ export abstract class FeedWizard extends BaseWizard {
         const row = batch[j];
         
         try {
+          if (identityErrors.has(rowIndex)) throw new Error(identityErrors.get(rowIndex)!);
           // Extract worker data from row
           const rawSSN = row.ssn?.toString().trim();
           const firstName = row.firstName?.toString().trim();
           const lastName = row.lastName?.toString().trim();
           const rawBirthDate = row.dateOfBirth?.toString().trim();
 
-          // Parse SSN early to normalize format (strips non-digits, pads with zeros)
-          let ssn: string | undefined;
-          let ssnSsaWarning: string | null = null;
-          if (rawSSN) {
-            try {
-              ssn = parseSSN(rawSSN);
-            } catch (error) {
-              throw new Error(`Invalid SSN format: ${error instanceof Error ? error.message : 'Unknown error'}`);
-            }
-            // Well-formed but SSA-rule-invalid SSNs (e.g. ITIN-style values
-            // whose area starts with 9) are accepted with a warning rather
-            // than failing the row; malformed SSNs above still fail.
-            const ssaCheck = validateSSN(ssn);
-            if (!ssaCheck.valid) {
-              ssnSsaWarning = `SSN accepted with warning: ${ssaCheck.error || 'does not follow SSA issuance rules'}`;
-            }
-          }
+          // Resolve the ORIGINAL cell, before any lossy SSN preprocessing.
+          const resolvedIdentity = await resolveTaxIdentity(storage, rawSSN);
 
           // Parse birth date to YYYY-MM-DD format if provided
           const birthDate = rawBirthDate ? this.parseDate(rawBirthDate) : null;
@@ -844,14 +818,15 @@ export abstract class FeedWizard extends BaseWizard {
 
           if (mode === 'update' && !explicitCreate) {
             // Update mode: find existing worker by SSN
-            if (!ssn) {
+            if (!rawSSN && !chosenWorkerId) {
               throw new Error('SSN is required for update mode');
             }
 
-            const existingWorker = chosenWorkerId ? { id: chosenWorkerId } : lookupWorker(ssn);
+            const existingWorker = chosenWorkerId ? { id: chosenWorkerId } : resolvedIdentity.worker;
             if (!existingWorker) {
-              throw new Error(`No worker found with SSN ${ssn}`);
+              throw new Error("No worker matches this identifier. Correct the row or ask staff to review it.");
             }
+            await this.workerResolved(rowIndex, existingWorker.id);
 
             // Update worker name components if provided
             if (!chosenWorkerId && (firstName || lastName)) {
@@ -871,11 +846,8 @@ export abstract class FeedWizard extends BaseWizard {
             let hoursError: string | undefined;
             let contactInfoProcessed = true;
             let contactInfoError: string | undefined;
-            let benefitsCreated = 0;
-            let benefitsSkipped = 0;
-            let benefitsErrors: string[] = [];
 
-            // Process worker hours if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker hours if this wizard type supports it
             if (typeof (this as any).processWorkerHours === 'function') {
               try {
                 await (this as any).processWorkerHours(existingWorker.id, row, wizard);
@@ -885,7 +857,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker contact info if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker contact info if this wizard type supports it
             if (typeof (this as any).processWorkerContactInfo === 'function') {
               try {
                 await (this as any).processWorkerContactInfo(existingWorker.id, row);
@@ -895,23 +867,9 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker benefits if this wizard type supports it (for gbhet_legal_workers wizards)
-            if (typeof (this as any).processWorkerBenefits === 'function') {
-              try {
-                const benefitResult = await (this as any).processWorkerBenefits(existingWorker.id, row, wizard);
-                benefitsCreated = benefitResult.created || 0;
-                benefitsSkipped = benefitResult.skipped || 0;
-                benefitsErrors = benefitResult.errors || [];
-                // Collect created benefits for summary
-                if (benefitResult.createdBenefits) {
-                  allCreatedBenefits.push(...benefitResult.createdBenefits);
-                }
-              } catch (err: any) {
-                benefitsErrors.push(err.message || 'Benefits processing failed');
-              }
-            }
+            const extensionIssues = await extension.processWorker(existingWorker.id, row, wizard);
 
-            // Process worker payments if this wizard type supports it (e.g. BAO withholding)
+            // Process worker payments if this wizard type supports it.
             let paymentsError: string | undefined;
             if (typeof (this as any).processWorkerPayments === 'function') {
               try {
@@ -925,10 +883,9 @@ export abstract class FeedWizard extends BaseWizard {
             const processingIssues: string[] = [];
             if (decisionNote) processingIssues.push(decisionNote);
             for (const issue of identityIssues) processingIssues.push(`identity review: ${issue}`);
-            if (ssnSsaWarning) processingIssues.push(ssnSsaWarning);
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
-            if (benefitsErrors.length > 0) processingIssues.push(`benefits: ${benefitsErrors.join(', ')}`);
+            processingIssues.push(...extensionIssues);
             if (paymentsError) processingIssues.push(`payments: ${paymentsError}`);
             
             rowResults.push({
@@ -939,7 +896,7 @@ export abstract class FeedWizard extends BaseWizard {
             });
             
             if (onProgress) {
-              onProgress({
+              await onProgress({
                 processed: rowIndex + 1,
                 total: totalRows,
                 createdCount,
@@ -951,12 +908,6 @@ export abstract class FeedWizard extends BaseWizard {
             }
 
           } else {
-            // Create mode: upsert behavior (update if SSN exists, create if not)
-            // SSN is REQUIRED for all workers in feed
-            if (!ssn) {
-              throw new Error('SSN is required for all workers in the feed');
-            }
-
             if (!firstName && !lastName) {
               throw new Error('First name or last name is required');
             }
@@ -973,10 +924,10 @@ export abstract class FeedWizard extends BaseWizard {
             // earlier row of this file) also creates without the SSN rather
             // than posting to that holder.
             const createWithoutSsn = explicitCreate
-              && (!!(decided as { withoutSsn?: boolean }).withoutSsn || !!lookupWorker(ssn));
+              && (!!(decided as { withoutSsn?: boolean }).withoutSsn || !!resolvedIdentity.worker);
 
             // Check if worker with this SSN already exists (prefetched map)
-            const existingWorker = (decided && 'workerId' in decided) || explicitCreate ? undefined : lookupWorker(ssn);
+            const existingWorker = (decided && 'workerId' in decided) || explicitCreate ? undefined : resolvedIdentity.worker;
             if (decided && 'workerId' in decided) {
               workerId = decided.workerId;
               keepIdentity = true;
@@ -985,36 +936,37 @@ export abstract class FeedWizard extends BaseWizard {
               // Worker exists, update it
               workerId = existingWorker.id;
             } else {
-              // Give the wizard type a chance to veto creation (e.g. BAO's
-              // verify-new-workers step). Throwing here fails the row; a
+              // Give the wizard type a chance to veto creation.
+              // Throwing here fails the row; a
               // returned string is attached to the row as a warning while
               // creation still proceeds.
               if (typeof (this as any).canCreateWorker === 'function') {
-                const warning = await (this as any).canCreateWorker(ssn, row, wizard, rowIndex);
+                const creationIdentity = resolvedIdentity.identity.value;
+                const warning = await (this as any).canCreateWorker(creationIdentity, row, wizard, rowIndex);
                 if (typeof warning === 'string' && warning) {
                   creationWarning = warning;
                 }
               }
               // Worker doesn't exist, create new one
+              const newWorkerErrors = await this.validateNewWorkerRow(row, rowIndex);
+              if (newWorkerErrors.length) throw new Error(newWorkerErrors.map(error => error.message).join("; "));
               const fullName = [firstName, lastName].filter(Boolean).join(' ');
-              const newWorker = await storage.workers.createWorker(fullName);
-              workerId = newWorker.id;
-              // Set SSN for the new worker. SSA-rule-invalid (e.g. ITIN-style)
-              // SSNs are accepted here with a per-row warning; parse and
-              // duplicate checks remain blocking in storage.
-              if (!createWithoutSsn) {
-                const created = await storage.workers.updateWorkerSSN(workerId, ssn, { allowSsaRuleInvalid: !!ssnSsaWarning, reason: "upload" });
-                // Keep the prefetch map current so a duplicate SSN later in the
-                // file resolves to this just-created worker.
-                if (created) {
-                  workersBySsn.set(ssn.replace(/[^0-9]/g, ''), created);
-                }
+              if (createWithoutSsn) {
+                const newWorker = await storage.workers.createWorker(fullName);
+                workerId = newWorker.id;
+                isNewWorker = true;
+                await this.workerCreated(workerId);
+              } else {
+                const claimed = await claimTaxWorker(storage, rawSSN, fullName, "create");
+                workerId = claimed.worker.id;
+                isNewWorker = claimed.created;
+                if (claimed.created) await this.workerCreated(workerId);
               }
-              isNewWorker = true;
-              if (typeof (this as any).afterCreateWorker === 'function') {
+              if (isNewWorker && typeof (this as any).afterCreateWorker === 'function') {
                 await (this as any).afterCreateWorker(workerId, rowIndex, wizard);
               }
             }
+            await this.workerResolved(rowIndex, workerId);
 
             // Update name components if provided
             if (!keepIdentity && (firstName || lastName)) {
@@ -1034,11 +986,8 @@ export abstract class FeedWizard extends BaseWizard {
             let hoursError: string | undefined;
             let contactInfoProcessed = true;
             let contactInfoError: string | undefined;
-            let benefitsCreated = 0;
-            let benefitsSkipped = 0;
-            let benefitsErrors: string[] = [];
 
-            // Process worker hours if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker hours if this wizard type supports it
             if (typeof (this as any).processWorkerHours === 'function') {
               try {
                 await (this as any).processWorkerHours(workerId, row, wizard);
@@ -1048,7 +997,7 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker contact info if this wizard type supports it (for gbhet_legal_workers wizards)
+            // Process worker contact info if this wizard type supports it
             if (typeof (this as any).processWorkerContactInfo === 'function') {
               try {
                 await (this as any).processWorkerContactInfo(workerId, row);
@@ -1058,23 +1007,9 @@ export abstract class FeedWizard extends BaseWizard {
               }
             }
 
-            // Process worker benefits if this wizard type supports it (for gbhet_legal_workers wizards)
-            if (typeof (this as any).processWorkerBenefits === 'function') {
-              try {
-                const benefitResult = await (this as any).processWorkerBenefits(workerId, row, wizard);
-                benefitsCreated = benefitResult.created || 0;
-                benefitsSkipped = benefitResult.skipped || 0;
-                benefitsErrors = benefitResult.errors || [];
-                // Collect created benefits for summary
-                if (benefitResult.createdBenefits) {
-                  allCreatedBenefits.push(...benefitResult.createdBenefits);
-                }
-              } catch (err: any) {
-                benefitsErrors.push(err.message || 'Benefits processing failed');
-              }
-            }
+            const extensionIssues = await extension.processWorker(workerId, row, wizard);
 
-            // Process worker payments if this wizard type supports it (e.g. BAO withholding)
+            // Process worker payments if this wizard type supports it.
             let paymentsError: string | undefined;
             if (typeof (this as any).processWorkerPayments === 'function') {
               try {
@@ -1095,10 +1030,9 @@ export abstract class FeedWizard extends BaseWizard {
             const processingIssues: string[] = [];
             if (creationWarning) processingIssues.push(creationWarning);
             for (const issue of identityIssues) processingIssues.push(`identity review: ${issue}`);
-            if (ssnSsaWarning) processingIssues.push(ssnSsaWarning);
             if (!hoursProcessed) processingIssues.push(`hours: ${hoursError}`);
             if (!contactInfoProcessed) processingIssues.push(`contact info: ${contactInfoError}`);
-            if (benefitsErrors.length > 0) processingIssues.push(`benefits: ${benefitsErrors.join(', ')}`);
+            processingIssues.push(...extensionIssues);
             if (paymentsError) processingIssues.push(`payments: ${paymentsError}`);
             
             rowResults.push({
@@ -1109,7 +1043,7 @@ export abstract class FeedWizard extends BaseWizard {
             });
 
             if (onProgress) {
-              onProgress({
+              await onProgress({
                 processed: rowIndex + 1,
                 total: totalRows,
                 createdCount,
@@ -1128,7 +1062,7 @@ export abstract class FeedWizard extends BaseWizard {
           allErrors.push({
             rowIndex,
             message: errorMessage,
-            data: row
+            data: { ...row, ssn: "[REDACTED]" }
           });
           
           rowResults.push({
@@ -1138,7 +1072,7 @@ export abstract class FeedWizard extends BaseWizard {
           });
 
           if (onProgress) {
-            onProgress({
+            await onProgress({
               processed: rowIndex + 1,
               total: totalRows,
               createdCount,
@@ -1175,51 +1109,8 @@ export abstract class FeedWizard extends BaseWizard {
       // Continue without results file - don't fail the whole process
     }
 
-    // Aggregate benefits by type
-    const benefitsSummary: BenefitSummary[] = [];
-    const benefitCounts = new Map<string, { benefitId: string; benefitName: string; count: number }>();
-    for (const benefit of allCreatedBenefits) {
-      const existing = benefitCounts.get(benefit.benefitId);
-      if (existing) {
-        existing.count++;
-      } else {
-        benefitCounts.set(benefit.benefitId, {
-          benefitId: benefit.benefitId,
-          benefitName: benefit.benefitName,
-          count: 1
-        });
-      }
-    }
-    benefitsSummary.push(...Array.from(benefitCounts.values()));
-
-    // Query ledger for charges created from the WMBs
-    let chargesSummary: ChargesSummary | undefined;
-    if (allCreatedBenefits.length > 0) {
-      try {
-        const wmbIds = allCreatedBenefits.map(b => b.wmbId);
-        // Fetch ledger entries for each WMB
-        const allLedgerEntries: Array<{ amount: string | null }> = [];
-        for (const wmbId of wmbIds) {
-          const entries = await storage.ledger.entries.getByReference('wmb', wmbId);
-          allLedgerEntries.push(...entries);
-        }
-        // Always set chargesSummary when benefits are created, even if no ledger entries
-        const totalAmount = allLedgerEntries.reduce((sum: number, entry: { amount: string | null }) => {
-          return sum + parseFloat(entry.amount || '0');
-        }, 0);
-        chargesSummary = {
-          count: allLedgerEntries.length,
-          totalAmount: totalAmount.toFixed(2)
-        };
-      } catch (err) {
-        if (processRun) throw new Error("Process charge summary failed");
-        console.error('Failed to query ledger entries for charges summary:', err);
-        // Set zero charges on error so UI doesn't break
-        chargesSummary = { count: 0, totalAmount: '0.00' };
-      }
-    }
-
     const results: ProcessResults = {
+      ...await extension.finish(),
       totalRows,
       createdCount,
       updatedCount,
@@ -1230,8 +1121,6 @@ export abstract class FeedWizard extends BaseWizard {
       rowResults,
       resultsFileId,
       completedAt: new Date(),
-      benefitsSummary: benefitsSummary.length > 0 ? benefitsSummary : undefined,
-      chargesSummary
     };
 
     // Save processing results to wizard data
@@ -1261,6 +1150,10 @@ export abstract class FeedWizard extends BaseWizard {
     hasHeaders: boolean,
     rowResults: RowResult[]
   ): Promise<string> {
+    const wizard = await storage.wizards.getById(wizardId);
+    const mapping = normalizeColumnMapping((wizard?.data as any)?.columnMapping ?? {});
+    const taxColumns = Object.entries(mapping).filter(([, field]) => field === "ssn")
+      .map(([column]) => parseInt(column.replace("col_", "")));
     // Create lookup map for row results (data rows are 0-indexed)
     const resultsMap = new Map<number, RowResult>();
     rowResults.forEach(result => {
@@ -1287,7 +1180,10 @@ export abstract class FeedWizard extends BaseWizard {
     const dataStartIndex = hasHeaders ? 1 : 0;
     for (let i = dataStartIndex; i < rawRows.length; i++) {
       const dataRowIndex = i - dataStartIndex; // 0-indexed data row
-      const originalRow = rawRows[i];
+      const originalRow = [...rawRows[i]];
+      for (const column of taxColumns) {
+        if (classifyTaxIdentity(originalRow[column]).kind !== "ssn") originalRow[column] = "[REDACTED]";
+      }
       const result = resultsMap.get(dataRowIndex);
       
       if (result) {
@@ -1409,7 +1305,7 @@ export abstract class FeedWizard extends BaseWizard {
     const allowedMimeTypes = FEED_UPLOAD_MIME_TYPES;
     
     if (fileData.mimeType && !allowedMimeTypes.includes(fileData.mimeType)) {
-      throw new Error('Invalid file type. Only CSV and XLSX files are supported.');
+      throw new Error('Invalid file type. Only CSV, XLS and XLSX files are supported.');
     }
 
     // New framework uploads have already atomically created the files +

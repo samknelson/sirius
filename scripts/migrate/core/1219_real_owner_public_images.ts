@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { registerMigration, type Migration } from "../../../server/services/migration-runner";
+import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
 import { getEnvironmentVariable, isEnvironmentVariableSetInProcess } from "../../../server/config/env-registry";
 import { parseFileSystemsEnv } from "../../../server/services/files/config";
 import { decodeHtmlEntities } from "../../../shared/utils/html/entities";

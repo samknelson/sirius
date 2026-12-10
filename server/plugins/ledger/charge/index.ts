@@ -6,6 +6,7 @@ import {
   baseSearchSchemaShape,
 } from "../../_core";
 import { chargePluginRegistry } from "./registry";
+import { registerParticipantChargeListener } from "./listener";
 
 export * from "./types";
 export * from "./base";
@@ -131,22 +132,10 @@ export function registerChargePluginKind(): void {
     // its duplicate-collision rejection for this kind.
   });
   kindRegistered = true;
+  // Participation is the only event-owned trigger (see ./README.md).
+  registerParticipantChargeListener();
 }
 
-// Import and register all plugins
+// Import and register Ledger's built-in plugins.
 // import "./plugins/hourFixed"; // Temporarily disabled - no charge plugins active
-// import "./plugins/gbhetLegalHourly"; // Replaced by gbhetLegalBenefit
-import "./plugins/gbhetLegalBenefit";
-import "./plugins/gbheHourlyCharge";
-import "./plugins/gbhetPensionSlaHourly";
 import "./plugins/paymentSimpleAllocation";
-import "./plugins/btuStewardAttendance";
-import "./plugins/btuDuesAllocation";
-import "./plugins/sitespecific-bao-cobra";
-import "./plugins/sitespecific-bao-dp";
-import "./plugins/sitespecific-bao-ee-contribution";
-import "./plugins/sitespecific-bao-echp";
-import "./plugins/sitespecific-bao-premium";
-import "./plugins/sitespecific-bao-hourly";
-import "./plugins/sitespecific-bao-er-report-to-ee-allocation";
-import "./plugins/sitespecific-bao-care-incentive";

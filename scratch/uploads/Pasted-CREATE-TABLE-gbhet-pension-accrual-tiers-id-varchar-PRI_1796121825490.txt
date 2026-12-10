@@ -1,0 +1,102 @@
+CREATE TABLE "gbhet_pension_accrual_tiers" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"year" integer NOT NULL,
+	"min_hours" numeric(10,2) NOT NULL,
+	"accrual_pct" numeric(10,4) NOT NULL,
+	"data" jsonb,
+	CONSTRAINT "gbhet_pension_accrual_tiers_year_hours_unique" UNIQUE("year","min_hours")
+);
+CREATE TABLE "gbhet_pension_ai_factors" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"age" integer NOT NULL CONSTRAINT "gbhet_pension_ai_factors_age_unique" UNIQUE,
+	"factor" numeric(20,6) NOT NULL,
+	"data" jsonb
+);
+CREATE TABLE "gbhet_pension_annual_summary" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"worker_id" varchar NOT NULL,
+	"year" integer NOT NULL,
+	"total_pension_hours" numeric(10,2) DEFAULT '0' NOT NULL,
+	"classification_id" varchar,
+	"is_special_designation" boolean DEFAULT false NOT NULL,
+	"tier_id" varchar,
+	"accrual_pct" numeric(6,4),
+	"monthly_benefit_rate" numeric(12,2),
+	"annual_accrual" numeric(12,2),
+	"qualified" boolean DEFAULT false NOT NULL,
+	"qualification_threshold_hours" numeric(10,2) DEFAULT '500' NOT NULL,
+	"data" jsonb,
+	CONSTRAINT "gbhet_pension_annual_summary_worker_year_unique" UNIQUE("worker_id","year")
+);
+CREATE TABLE "gbhet_pension_benefit_schedules" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"year" integer NOT NULL,
+	"plan" varchar(1) DEFAULT 'A' NOT NULL,
+	"monthly_benefit_rate" numeric(12,2) NOT NULL,
+	"data" jsonb,
+	CONSTRAINT "gbhet_pension_benefit_schedules_year_plan_unique" UNIQUE("year","plan")
+);
+CREATE TABLE "gbhet_pension_early_retirement_factors" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"reason" varchar(50) NOT NULL CONSTRAINT "gbhet_pension_early_retirement_factors_reason_unique" UNIQUE,
+	"monthly_factor" numeric(12,8) NOT NULL,
+	"data" jsonb
+);
+CREATE TABLE "gbhet_pension_employer_plans" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"employer_id" varchar NOT NULL CONSTRAINT "gbhet_pension_employer_plans_employer_unique" UNIQUE,
+	"plan" varchar(1) DEFAULT 'A' NOT NULL,
+	"data" jsonb
+);
+CREATE TABLE "gbhet_pension_interest_rates" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"year" integer NOT NULL CONSTRAINT "gbhet_pension_interest_rates_year_unique" UNIQUE,
+	"rate" numeric(12,8) NOT NULL,
+	"data" jsonb
+);
+CREATE TABLE "gbhet_pension_payout_factors" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"election_type" varchar(20) NOT NULL,
+	"subscriber_age" integer NOT NULL,
+	"beneficiary_age" integer,
+	"factor_year" integer DEFAULT 0 NOT NULL,
+	"factor" numeric(12,6) NOT NULL,
+	"data" jsonb,
+	CONSTRAINT "gbhet_pension_payout_factors_type_ages_year_unique" UNIQUE("election_type","subscriber_age","beneficiary_age","factor_year")
+);
+CREATE TABLE "gbhet_pension_plan_years" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"year" integer NOT NULL CONSTRAINT "gbhet_pension_plan_years_year_unique" UNIQUE,
+	"accrual_method" varchar(20) NOT NULL,
+	"contribution_pct" numeric(6,4),
+	"special_designation_contribution_pct" numeric(6,4),
+	"qualification_threshold_hours" numeric(10,2) DEFAULT '500' NOT NULL,
+	"special_designation_monthly_hours" numeric(10,2) DEFAULT '135' NOT NULL,
+	"share_value" numeric(12,6),
+	"notes" text,
+	"data" jsonb
+);
+CREATE TABLE "gbhet_pension_share_values" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"effective_date" varchar(10) NOT NULL CONSTRAINT "gbhet_pension_share_values_date_unique" UNIQUE,
+	"share_value" numeric(12,6) NOT NULL,
+	"data" jsonb
+);
+CREATE TABLE "sitespecific_bao_employer_immediate_eligibility" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"employer_id" varchar NOT NULL CONSTRAINT "sitespecific_bao_employer_immediate_eligibility_employer_id_uni" UNIQUE,
+	"start_ymd" date NOT NULL,
+	"end_ymd" date NOT NULL,
+	"data" jsonb
+);
+CREATE TABLE "sitespecific_freeman_edls_migrate" (
+	"id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+	"nid" varchar NOT NULL CONSTRAINT "sitespecific_freeman_edls_migrate_nid_unique" UNIQUE,
+	"type" varchar NOT NULL,
+	"data" jsonb DEFAULT '{}' NOT NULL
+);
+ALTER TABLE "sitespecific_bao_employer_immediate_eligibility" ADD CONSTRAINT "sitespecific_bao_employer_immediate_eligibilit_employer_id_fkey" FOREIGN KEY ("employer_id") REFERENCES "employers"("id") ON DELETE CASCADE;
+ALTER TABLE "gbhet_pension_annual_summary" ADD CONSTRAINT "gbhet_pension_annual_summary_classification_id_options_classifi" FOREIGN KEY ("classification_id") REFERENCES "options_classifications"("id") ON DELETE SET NULL;
+ALTER TABLE "gbhet_pension_annual_summary" ADD CONSTRAINT "gbhet_pension_annual_summary_tier_id_gbhet_pension_accrual_tier" FOREIGN KEY ("tier_id") REFERENCES "gbhet_pension_accrual_tiers"("id") ON DELETE SET NULL;
+ALTER TABLE "gbhet_pension_annual_summary" ADD CONSTRAINT "gbhet_pension_annual_summary_worker_id_fkey" FOREIGN KEY ("worker_id") REFERENCES "workers"("id") ON DELETE CASCADE;
+ALTER TABLE "gbhet_pension_employer_plans" ADD CONSTRAINT "gbhet_pension_employer_plans_employer_id_fkey" FOREIGN KEY ("employer_id") REFERENCES "employers"("id") ON DELETE CASCADE;

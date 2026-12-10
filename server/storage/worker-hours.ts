@@ -73,8 +73,8 @@ export interface WorkerHoursStorage {
   /**
    * Upsert one hours row keyed by (worker, employer, year, month, day).
    * `day` defaults to 1 — the historical single-row-per-month behavior.
-   * Callers that need MULTIPLE rows in the same month (e.g. the BAO FMLA
-   * split writing an Active row and an FMLA row) pass distinct days.
+   * Callers that need MULTIPLE rows in the same month, such as separate
+   * work-status rows, pass distinct days.
    *
    * `options.skipHomeEmployerEvent` — when true, the pre/post
    * `deriveHomeEmployerId` queries and `emitEmploymentSavedIfChanged` call are
@@ -92,7 +92,7 @@ export interface WorkerHoursStorage {
   getWorkerHoursForMonth(workerId: string, employerId: string, year: number, month: number): Promise<Array<{ id: string; day: number }>>;
   /**
    * Bulk read for all workers in a given (employer, year, month): returns a
-   * Map<workerId, [{id, day}]>. Used by the BAO upload wizard to pre-load the
+   * Map<workerId, [{id, day}]>. Upload processors can pre-load the
    * full month's existing rows in ONE query before processing begins, so
    * `reconcileMonthRows` never hits the DB per-worker during the loop.
    */
@@ -103,6 +103,11 @@ export interface WorkerHoursStorage {
    * correction Preview to show what a correction replaces.
    */
   getPostedHoursForEmployerMonth(employerId: string, year: number, month: number): Promise<Map<string, Array<{ day: number; hours: number; employmentStatusId: string }>>>;
+  /**
+   * All hours rows for one employer + reporting period (year/month). Used by
+   * the wizard-cancellation flow to enumerate what a monthly upload wrote.
+   */
+  listByEmployerPeriod(employerId: string, year: number, month: number): Promise<Array<{ id: string; workerId: string; hours: string | null }>>;
   getDistinctWorkerIdsByStatusAndMonths(
     statusIds: string[],
     months: Array<{ year: number; month: number }>,
@@ -777,6 +782,8 @@ export function createWorkerHoursStorage(
         .insert(workerHours)
         .values({
           ...data,
+          // Default day 1 keeps the legacy monthly-granularity behavior;
+          // weekly importers pass the week date's day.
           day: data.day ?? 1,
         })
         .onConflictDoUpdate({
@@ -837,6 +844,25 @@ export function createWorkerHoursStorage(
 
       await notifyWorkerDataChanged(savedHours.workerId);
       return { data: savedHours, notifications };
+    },
+
+    async listByEmployerPeriod(employerId: string, year: number, month: number): Promise<Array<{ id: string; workerId: string; hours: string | null }>> {
+      const client = getClient();
+      const rows = await client
+        .select({
+          id: workerHours.id,
+          workerId: workerHours.workerId,
+          hours: workerHours.hours,
+        })
+        .from(workerHours)
+        .where(
+          and(
+            eq(workerHours.employerId, employerId),
+            eq(workerHours.year, year),
+            eq(workerHours.month, month),
+          ),
+        );
+      return rows as Array<{ id: string; workerId: string; hours: string | null }>;
     },
 
     async getWorkerHoursForMonth(workerId: string, employerId: string, year: number, month: number): Promise<Array<{ id: string; day: number }>> {

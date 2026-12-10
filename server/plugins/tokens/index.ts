@@ -77,9 +77,8 @@ function registerTokenKind(): void {
     label: "Tokens",
     description:
       "Chained template tokens ({{worker.field(name=\"job_title\")}}, {{contact.address.field(name=\"street\")}}) resolved per recipient when messages are rendered.",
-    // Token authoring surfaces (bulk messages) are gated by bulk.edit;
-    // the kind itself carries the same policy for manifest visibility.
-    requiredPolicy: "bulk.edit",
+    // Context and preview-record policies authorize each authoring surface.
+    requiredPolicy: "authenticated",
     sortEntries: (a, b) => a.id.localeCompare(b.id),
   });
   kindRegistered = true;
@@ -131,16 +130,9 @@ import "./plugins/contact";
 import "./plugins/worker";
 import "./plugins/employer";
 import "./plugins/employer-contact";
-import "./plugins/trust-provider";
 import "./plugins/system";
 import "./plugins/address";
-import "./plugins/bulk-participant";
 import "./plugins/event";
 import "./plugins/session";
-import "./plugins/sitespecific-t631-interview";
-import "./plugins/sitespecific-bao-case";
-import "./plugins/sitespecific-bao-appeal";
 import "./plugins/dispatch";
-import "./plugins/edls";
-import "./plugins/grievance";
 import "./plugins/compliance";

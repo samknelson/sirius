@@ -1,3 +1,6 @@
+/** Optional projections declared by their discovered owners, not by the host. */
+export interface WorkerDirectoryRecordExtensions {}
+
 /** Additional directory filters; singular fields remain supported for saved/legacy callers. */
 export interface WorkerDirectoryFilters {
   employerIds?: string[];
@@ -7,7 +10,6 @@ export interface WorkerDirectoryFilters {
   workStatusIds?: string[];
   workStatusActive?: "yes" | "no";
   bargainingUnitIds?: string[];
-  benefitIds?: string[];
   representativeIds?: string[];
   fieldRepIds?: string[];
   isSteward?: "yes" | "no";
@@ -17,24 +19,28 @@ export class WorkerDirectoryFilterError extends Error {}
 
 const arrayKeys = [
   "employerIds", "employmentStatusIds", "memberStatusIds", "workStatusIds",
-  "bargainingUnitIds", "benefitIds", "representativeIds", "fieldRepIds",
+  "bargainingUnitIds", "representativeIds", "fieldRepIds",
 ] as const;
+
+export function normalizeWorkerIdList(raw: unknown, key: string): string[] | undefined {
+  if (raw === undefined || raw === null || raw === "") return;
+  if (typeof raw !== "string" && !Array.isArray(raw)) {
+    throw new WorkerDirectoryFilterError(`${key} must be a list of IDs`);
+  }
+  const values = typeof raw === "string" ? raw.split(",") : raw;
+  if (values.length > 1000 || values.some(value => typeof value !== "string" || value.length > 255)) {
+    throw new WorkerDirectoryFilterError(`${key} must contain at most 1000 valid IDs`);
+  }
+  const ids = [...new Set((values as string[]).map(value => value.trim()).filter(value => value && value !== "all"))];
+  return ids.length ? ids : undefined;
+}
 
 /** Accept JSON arrays or the existing query serializer's comma-separated strings. */
 export function normalizeWorkerDirectoryFilters(input: Record<string, unknown>): WorkerDirectoryFilters {
   const result: WorkerDirectoryFilters = {};
   for (const key of arrayKeys) {
-    const raw = input[key];
-    if (raw === undefined || raw === null || raw === "") continue;
-    if (typeof raw !== "string" && !Array.isArray(raw)) {
-      throw new WorkerDirectoryFilterError(`${key} must be a list of IDs`);
-    }
-    const values = typeof raw === "string" ? raw.split(",") : raw;
-    if (values.length > 1000 || values.some(value => typeof value !== "string" || value.length > 255)) {
-      throw new WorkerDirectoryFilterError(`${key} must contain at most 1000 valid IDs`);
-    }
-    const ids = [...new Set((values as string[]).map(value => value.trim()).filter(value => value && value !== "all"))];
-    if (ids.length) result[key] = ids;
+    const ids = normalizeWorkerIdList(input[key], key);
+    if (ids) result[key] = ids;
   }
   const mode = input.employmentMode;
   if (mode !== undefined && mode !== "") {

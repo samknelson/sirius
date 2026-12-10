@@ -29,7 +29,8 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
       <h3>Purpose</h3><p>Review SFTP client destinations, connection settings, logs, and supported test operations.</p>
       <h3>Before you start</h3><p>Administrator access and SFTP Client are required. Confirm the intended remote organization and use approved credential handling; never store connection secrets in help.</p>
       <h3>How to use this page</h3><ol><li>Review destination identity and Connection before changing settings.</li><li>Read Logs to investigate an existing failure first.</li><li>Before a connection test, listing, directory change, or upload, confirm authorization for that remote system.</li><li>For upload, verify Current Path and the actual file: this sends content to the remote destination.</li></ol>
-      <h3>Limitations and common problems</h3><p>A successful connection does not prove directory permissions or downstream file acceptance. A failed response after upload is not proof the remote file was absent. Inspect remote outcomes through approved procedures before retrying.</p>`,
+      <h3>Limitations and common problems</h3><p>A successful connection does not prove directory permissions or downstream file acceptance. A failed response after upload is not proof the remote file was absent. Inspect remote outcomes through approved procedures before retrying.</p>
+      <p>Test uploads accept at most 50 MiB for the complete uncompressed request, including base64 encoding and JSON formatting, and must finish transferring within two minutes. The original file must therefore be smaller than 50 MiB. If shared capacity is unavailable, wait one minute before retrying.</p>`,
   },
   {
     id: "system:business-calendars",
@@ -102,13 +103,9 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
     details: `
       <h3>Purpose</h3><p>Control which optional application components are enabled.</p>
       <h3>Before you start</h3><p>Administrator access is required. This is not merely a cosmetic switch: schema-managing components can need database setup and may refuse changes when prerequisites are not satisfied.</p>
-      <p><strong>Mask Mode</strong> is disabled by default, including upgrades.
-      Enable it here, then use the admin-only screen masking toggle in the application header.
-      No fresh sign-in or server restart is required. Disabling it ends screen masking,
-      not login sessions; stop recording before confirming.
-      Re-enabling does not automatically turn masking back ON. Raw browser data,
-      downloads and unstructured content remain unchanged.</p>
-      <h3>How to use this page</h3><ol><li>Read the component description, dependencies, and current state.</li><li>Before changing state, review users, workflows, and plugin configurations that rely on it.</li><li>Apply the intended change and inspect the returned result before assuming the feature is available.</li></ol>
+      <h3>How to use this page</h3><ol><li>Read the component description, dependencies, and current state.</li><li>Compare <strong>Required components</strong> with <strong>Uses if available</strong>. Required components are prerequisites. Optional references describe extra integrations, not prerequisites, and show whether the other component is enabled, disabled, or not installed.</li><li>Before changing state, review users, workflows, and plugin configurations that rely on it.</li><li>Apply the intended change and inspect the returned result before assuming the feature is available.</li></ol>
+      <p><strong>Uses if available</strong> never enables another component or prevents disabling it. An enabled label reports the component switch, not integration health: permissions, database setup and integration-specific checks still apply. Optional references do not affect prerequisite readiness.</p>
+      <h3>Results and status meanings</h3><p>Enabled components with declared prerequisites show a read-only readiness summary beside their name. <strong>Prerequisites unavailable</strong> lists prerequisites that are not enabled or are enabled but missing declared database tables. Enable prerequisites separately; missing tables need database setup attention. <strong>Declared prerequisites ready</strong> means only these checks passed, not that the whole feature is healthy. <strong>Checking prerequisites…</strong> and <strong>Prerequisite readiness unavailable</strong> do not mean ready. Select <strong>Refresh prerequisites</strong> to check again. Readiness does not change settings, repair tables, or enable anything automatically.</p><p>Enable and disable remain explicit actions. Disabling a prerequisite is refused while enabled components depend on it; disable those components separately first. Components are never automatically disabled together.</p>
       <h3>Limitations and common problems</h3><p>Disabling a component can hide tabs and refuse related routes or actions; it does not prove all pending work or retained data were deleted. If setup fails, investigate the stated blocker rather than repeatedly toggling the component.</p>`,
   },
   {

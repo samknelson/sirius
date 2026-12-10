@@ -1,0 +1,20 @@
+{
+  "migrationEntries": {
+    "tracked": 172,
+    "excluded": 289
+  },
+  "filesVerified": 172,
+  "scratch/reviews/component-dependency-review-2026-12-04/REPORT.md": {
+    "bytesRead": 21737,
+    "sha256": "cb72421e19dac27a720cfc4c2fc474eb6322290f1ee80877003cae8be2676030"
+  },
+  "scratch/reviews/component-dependency-review-2026-12-04/edge-inventory.json": {
+    "bytesRead": 911393,
+    "sha256": "436ad2c1290bbd9f80a180420a66cd8d83339ba5ca14a936e3be69904266f7dc"
+  },
+  "scratch/consolidation/REPORT.md": {
+    "bytesRead": 5667,
+    "sha256": "57cc92bbc9115150bce2b90a0ce1bc91767f76ea779e5be701c1d6596dcaa419"
+  },
+  "method": "Independent depth-one file:// Git clone; all tracked migration entries rehashed"
+}

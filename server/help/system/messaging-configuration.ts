@@ -1,6 +1,6 @@
 import type { SystemHelpEntry } from "./index";
 
-const contactRoots = ["/workers/%", "/users/%", "/employer-contacts/%", "/trust-provider-contacts/%"];
+const contactRoots = ["/workers/%", "/users/%", "/employer-contacts/%"];
 
 export const messagingConfigurationHelp: SystemHelpEntry[] = [
   {
@@ -26,28 +26,6 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>Accepted, sent, delivered, and read are different evidence. If status is uncertain, investigate the existing record instead of assuming a failed browser request means no message was sent.</p>`,
   },
   {
-    id: "system:bulk-message-preparation",
-    paths: ["/bulk/list", "/bulk/%", "/bulk/%/edit", "/bulk/%/message", "/bulk/%/recipients/list", "/bulk/%/recipients/add", "/bulk/%/logs"],
-    summary: "Prepare reusable bulk content and an explicit recipient list, then inspect tokens and channel eligibility before queuing actual delivery.",
-    details: `
-      <h3>Purpose</h3><p>Maintain the bulk message, selected recipients, and content for each offered medium.</p>
-      <h3>Before you start</h3><p>Bulk access requires its component and the bulk-edit access policy; ordinary staff access alone is not sufficient. Recipient addition and delivery have their own validation.</p>
-      <h3>How to use this page</h3><ol><li>Open the intended message and check its description and state.</li><li>Add and review recipients and their media. The saved participant list is not every future result of the original search.</li><li>Save each medium's required fields in Message; use Studio for tokenized content.</li><li>Check token coverage and defaults for recipients with missing data.</li><li>Review recipient status and Logs before delivery. Protect recipient exports as personal information.</li></ol>
-      <h3>Results and status meanings</h3><p>Saving content or adding a recipient does not send. A participant can be processed with a linked communication or fail before one is created. Inspect the communication's own delivery status when present.</p>
-      <h3>Limitations and common problems</h3><p>Duplicate participants for the same media may be skipped or refused. Missing token data can use defaults, which may still produce misleading text; review the warning before queuing. Contact, consent, and provider restrictions can prevent delivery even when someone is in the recipient list.</p>`,
-  },
-  {
-    id: "system:bulk-message-delivery",
-    paths: ["/bulk/%/deliver", "/bulk/%/test"],
-    summary: "Check real test destinations and recipient readiness before delivery, then follow participant and communication outcomes rather than the message label alone.",
-    details: `
-      <h3>Purpose</h3><p>Use Test for a selected contact and Deliver to manage the saved message's delivery queue.</p>
-      <h3>Before you start</h3><p>Bulk-edit access is required. A test actually sends to the selected contact and can incur charges. Check Test Medium and destination before selecting <strong>Send Test</strong>.</p>
-      <h3>How to use this page</h3><ol><li>Review saved content and token coverage.</li><li>If testing, deliberately select an authorized test contact and inspect the resulting communication.</li><li>Before actual delivery, check the full recipient list and missing-token warning.</li><li>Set a future Send Date if needed and select <strong>Queue for Delivery</strong>.</li><li>Monitor Delivery Progress and individual recipient failures.</li></ol>
-      <h3>Results and status meanings</h3><p>Queued work waits for delivery processing. <strong>Mark Sent</strong> changes the message label; it is not evidence that each recipient received it. <strong>Cancel</strong> removes queued intent, not messages already sent. <strong>Reset to Draft</strong> does not undo delivery or automatically erase processed participant evidence.</p>
-      <h3>Limitations and common problems</h3><p>Do not assume resetting and requeuing safely resends every recipient. Already processed participants are guarded against duplicate processing. Investigate failed and linked communication records before choosing a retry action.</p>`,
-  },
-  {
     id: "system:letter-template-studio",
     paths: ["/admin/letter-templates", "/admin/letter-templates/%"],
     summary: "Maintain reusable message templates for the correct medium and token context, previewing records before applying content to a sending workflow.",
@@ -70,13 +48,13 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:eligibility-plugin-configuration",
-    paths: ["/admin/plugin-configs/trust-eligibility", "/policies/%/eligibility", "/admin/plugin-configs/dispatch-eligibility", "/config/dispatch-job-type/%/eligibility-plugins"],
-    summary: "Configure scoped eligibility checks and review which records they apply to before enabling rules used by benefits or dispatch decisions.",
+    paths: ["/admin/plugin-configs/dispatch-eligibility", "/config/dispatch-job-type/%/eligibility-plugins"],
+    summary: "Configure scoped eligibility checks and review which records they apply to before enabling rules used by dispatch decisions.",
     details: `
-      <h3>Purpose</h3><p>Maintain eligibility conditions for benefits or dispatch in the scope shown by the host page.</p>
-      <h3>Before you start</h3><p>Administrator access and the relevant component are required. Benefit eligibility is not dispatch eligibility; use the correct kind and policy or job-type scope.</p>
-      <h3>How to use this page</h3><ol><li>Review existing enabled configurations in this scope.</li><li>Choose an offered plugin and fill its required fields and applicability.</li><li>Review start or continuation conditions where offered and any unavailable-choice warnings.</li><li>Save and enable only after checking the affected population.</li></ol>
-      <h3>Results and status meanings</h3><p>Rules are consumed by later eligibility evaluation. A saved rule is not an assignment, election, or coverage grant. Dispatch eligibility does not establish a worker's availability or acceptance.</p>
+      <h3>Purpose</h3><p>Maintain eligibility conditions<!-- eligibility-domain-purpose --> in the scope shown by the host page.</p>
+      <h3>Before you start</h3><p>Administrator access and the relevant component are required. Use the kind and scope shown by the host page.<!-- eligibility-domain-scope --></p>
+      <h3>How to use this page</h3><ol><li>Review existing enabled configurations in this scope.</li><li>Choose an offered plugin and fill its required fields and applicability.</li><li>Review any unavailable-choice warnings.<!-- eligibility-domain-review --></li><li>Save and enable only after checking the affected population.</li></ol>
+      <h3>Results and status meanings</h3><p>Rules are consumed by later eligibility evaluation. A saved rule is not an assignment.<!-- eligibility-domain-results --> Dispatch eligibility does not establish a worker's availability or acceptance.</p>
       <h3>Limitations and common problems</h3><p>Do not assume a save reruns historical decisions. A selected unavailable value may need clearing before an otherwise unrelated edit can save. Check the plugin's validation and scope instead of copying settings from a different kind.</p>`,
   },
   {
@@ -86,6 +64,7 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
     details: `
       <h3>Purpose</h3><p>Maintain the configured rules used to calculate and reconcile charges.</p>
       <h3>Before you start</h3><p>Administrator access and required ledger or site features are needed. Verify the account, payment type direction, rates, and plugin-specific prerequisites before enabling a financial rule.</p>
+      <p>Participation charge plugins also require Events. BTU Steward Attendance additionally requires BTU Customization and Shop Stewards. These rules are unavailable when a required feature is disabled; retained configurations cannot charge while Ledger is disabled. Events participation remains usable without Ledger.</p>
       <h3>How to use this page</h3><ol><li>Inspect existing enabled rules for overlapping scope.</li><li>Choose the intended plugin and complete its schema.</li><li>Review effective dates and financial targets before saving or enabling.</li><li>Review subsequent ledger evidence through the relevant workflow.</li></ol>
       <h3>Limitations and common problems</h3><p>A save is not proof of a charge run or a provider collection. Consumers can reconcile later; do not promise historical recalculation from a configuration edit. Missing rates or ambiguous configuration need correction before processing affected work.</p>`,
   },
@@ -122,23 +101,12 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:benefit-policy-configuration",
-    paths: ["/trust-benefits", "/trust-benefits/add", "/trust-benefits/%", "/policies/%", "/policies/%/edit", "/policies/%/benefits", "/config/policies", "/config/default-policy"],
-    summary: "Maintain benefits and policy membership, checking assignment dates and eligibility rules before changes affect later coverage evaluation.",
+    paths: ["/policies/%", "/policies/%/edit", "/config/policies", "/config/default-policy"],
+    summary: "Maintain policy records and the default policy, checking existing assignments before saving changes.",
     details: `
-      <h3>Purpose</h3><p>Define benefit records, their policy membership, and the default policy used by the application.</p>
-      <h3>Before you start</h3><p>Benefit and policy editing have separate staff or administrator checks. Default policy changes require administrator access. Check existing employer policy history and the intended benefit type.</p>
-      <h3>How to use this page</h3><ol><li>Review the existing benefit or policy before adding another.</li><li>Check active dates, linked benefits, and applicable eligibility configuration.</li><li>Review who receives a changed default before saving it.</li><li>Use the relevant worker scan preview to assess later coverage effects.</li></ol>
-      <h3>Limitations and common problems</h3><p>A policy assignment is not an election or coverage grant. Changing a default or benefit definition does not prove existing recorded coverage has been recalculated. Resolve missing policy or benefit links rather than treating empty eligibility as a positive decision.</p>`,
-  },
-  {
-    id: "system:open-enrollment-windows",
-    paths: ["/config/trust/open-enrollment-windows"],
-    summary: "Set the BAO Open Enrollment plan year and dates that control when staff can start the enrollment workflow for a worker.",
-    details: `
-      <h3>Purpose</h3><p>Control when staff can start BAO Open Enrollment for a worker. The enrollment takes effect on January 1 of the selected plan year.</p>
-      <h3>Before you start</h3><p>You need administrator access, BAO, Trust Elections, and Trust Benefits enabled. A window controls the available dates; it is not an election for any worker.</p>
-      <h3>How to use this page</h3><ol><li>Review the saved windows and their <strong>Open now</strong> or <strong>Closed</strong> status.</li><li>Select <strong>Add Window</strong>, or use the row's edit action to set <strong>Plan year</strong>, <strong>Opens on</strong>, <strong>Closes on</strong>, and optional <strong>Notes</strong>.</li><li>Save when the plan year and dates are correct. The close date must be on or after the open date, and only one window can exist for each plan year. Saving an <strong>Open now</strong> window requires confirmation because it may immediately change when staff can launch Open Enrollment.</li><li>Before deleting a window, consider that it can stop new Open Enrollment launches during those dates. Confirm the delete prompt to remove it.</li></ol>
-      <h3>Results and status meanings</h3><p><strong>Open now</strong> means today's date is within the saved open and close dates, including both endpoints. Staff can then start the workflow if the worker also passes its enrollment checks. Editing or deleting a window does not change elections already posted.</p>
-      <h3>Limitations and common problems</h3><p>A window alone does not satisfy the worker's other enrollment checks, select benefits, or post an election. The enrollment wizard also requires the relevant components and refuses workers blocked by its existing eligibility or COBRA rules. Fix date or duplicate-plan-year errors before saving again.</p>`,
+      <h3>Purpose</h3><p>Maintain policy records and the default policy used by the application.</p>
+      <h3>Before you start</h3><p>Policy editing requires its staff or administrator checks. Default policy changes require administrator access. Review existing assignments first.</p>
+      <h3>How to use this page</h3><ol><li>Review the existing policy before adding another.</li><li>Check the intended record and its current assignments.</li><li>Review who receives a changed default before saving it.</li></ol>
+      <h3>Limitations and common problems</h3><p>Changing a default does not prove that existing records have been recalculated. Additional configuration and workflows depend on the enabled features that use the policy.</p>`,
   },
 ];

@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from '../../server/storage/database';
 
 // Ledger account IDs
@@ -123,7 +124,7 @@ async function createEaEntry(accountId: string, employerId: string): Promise<str
     return ea.id;
   } catch (error: any) {
     // If EA already exists, fetch it
-    if (error.message?.includes('duplicate') || error.code === '23505') {
+    if (error.message?.includes('duplicate') || getDatabaseError(error)?.code === '23505') {
       const existing = await storage.ledger.ea.getByEntity('employer', employerId);
       const match = existing.find(e => e.accountId === accountId);
       if (match) {

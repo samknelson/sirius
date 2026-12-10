@@ -203,7 +203,8 @@ function main() {
     });
   }
   
-  const outputPath = process.argv[3] ?? path.join(process.cwd(), 'attached_assets/parsed-school-schedules.json');
+  const outputPath = process.argv[3] ?? path.join(process.cwd(), 'scratch/school-schedules/parsed-school-schedules.json');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(allSchools, null, 2));
   
   console.log(`\nGenerated ${allSchools.length} school schedule records`);

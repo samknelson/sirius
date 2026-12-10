@@ -1,4 +1,3 @@
-import { s1Payments } from '../../server/plugins/system/oneoff/plugins/s1-migration/payments';
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
@@ -16,6 +15,7 @@ vi.mock("../../server/storage/transaction-context", () => ({
   runInTransaction: (fn: () => Promise<unknown>) => state.als.getStore() ? fn()
     : state.db.transaction((tx: any) => state.als.run(tx, fn)),
   onAfterCommit: vi.fn(),
+  runOutsideTransaction: (fn: () => unknown) => state.als.exit(fn),
 }));
 vi.mock("../../server/storage", () => ({ get storage() { return state.storage; } }));
 vi.mock("../../server/logger", () => ({
@@ -26,7 +26,10 @@ vi.mock("../../server/storage/middleware/logging", () => ({
   defineLoggingConfig: (value: unknown) => value,
   withStorageLogging: (value: unknown) => value,
 }));
-vi.mock("../../server/services/event-bus", () => ({ eventBus: { emit: vi.fn() }, EventType: {} }));
+vi.mock("../../server/services/event-bus", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../server/services/event-bus")>();
+  return { ...actual, eventBus: { ...actual.eventBus, on: vi.fn(), emit: vi.fn() } };
+});
 vi.mock("../../server/modules/components", () => ({ requireComponent: () => (_req: any, _res: any, next: any) => next() }));
 vi.mock("../../server/services/access-policy-evaluator", () => ({
   requireAccess: (policy: string) => (req: any, res: any, next: any) => {
@@ -42,7 +45,9 @@ vi.mock("../../server/services/access-policy-evaluator", () => ({
 }));
 vi.mock("../../server/utils/pdfGenerator", () => ({ generateInvoicePdf: vi.fn() }));
 vi.mock("../../server/modules/ledger/transaction-query", () => ({ respondWithTransactions: vi.fn() }));
-vi.mock("../../server/services/migration-runner", () => ({ registerMigration: vi.fn() }));
+vi.mock("../../server/services/boot/migration-runner", () => ({
+  registerMigration: vi.fn(), registerMigrationExtension: vi.fn(), registerComponentMigration: vi.fn(),
+}));
 import migration from "../../scripts/migrate/core/1206_lock_ledger_identity";
 import { installLedgerIdentityProtection } from "../../server/storage/ledger/identity-protection";
 import { createLedgerStorage } from "../../server/storage/ledger";
@@ -87,7 +92,7 @@ describe("permanent ledger identity across HTTP, storage and PostgreSQL", () => 
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(), status text NOT NULL, allocated boolean NOT NULL DEFAULT false,
         amount numeric(10,2) NOT NULL, payment_type varchar NOT NULL REFERENCES options_ledger_payment_type,
         ledger_ea_id varchar NOT NULL REFERENCES ledger_ea, details jsonb, date_received timestamp,
-        date_cleared timestamp, memo text,
+        date_cleared timestamp, memo text, upload_wizard_id varchar,
         checkout_state text, checkout_key text, checkout_provider_ref text, checkout_gateway_id varchar,
         checkout_account_id varchar, checkout_worker_id varchar, checkout_creator_id varchar, checkout_method_id varchar,
         checkout_currency varchar(10), checkout_data jsonb, checkout_created_at timestamp, checkout_updated_at timestamp
@@ -261,8 +266,8 @@ describe("permanent ledger identity across HTTP, storage and PostgreSQL", () => 
   });
   it("leaves transaction-level reconciliation and allocations writable, never EA ownership", async () => {
     await state.storage.ledger.entries.update("charge", { eaId: "destination" });
-    // Approved source-proof repair uses this path, not ea.update.
-    await s1Payments.updateForMigration("payment", { ledgerEaId: "destination" });
+    // Financial rows may be reattributed, unlike permanent entity-account identity.
+    await pool.query("UPDATE ledger_payments SET ledger_ea_id=$1 WHERE id=$2", ["destination", "payment"]);
     await state.storage.ledger.entries.update("allocation", { eaId: "destination" });
     expect(await state.storage.ledger.ea.getBalance("destination")).toBe("60.00");
     expect(await state.storage.ledger.ea.getBalance("ea")).toBe("0.00");
@@ -274,7 +279,7 @@ describe("permanent ledger identity across HTTP, storage and PostgreSQL", () => 
   it("runs the aggregate integrity procedure read-only without exposing participant or gateway IDs", async () => {
     const before = await snapshot();
     const output = execFileSync("psql", ["-X", "-h", root, "-U", "postgres", "-d", "postgres",
-      "--set=ON_ERROR_STOP=1", "--file=docs/ledger-identity-review.sql"], { encoding: "utf8" });
+      "--set=ON_ERROR_STOP=1", "--file=docs/audits/ledger-identity/ledger-identity-review.sql"], { encoding: "utf8" });
     expect(output).toContain("coordinate_mismatches");
     expect(output).toContain("observed_payment_reattributions");
     expect(output).toContain("ROLLBACK");
@@ -305,8 +310,4 @@ it("installs after bootstrap and before routes, and before enabling ledger acces
   const branch = enable.indexOf('componentId === "ledger" && enabled');
   expect(branch).toBeGreaterThan(-1);
   expect(enable.indexOf("await installLedgerIdentityProtection()", branch)).toBeLessThan(enable.indexOf("await updateComponentCache(componentId, enabled)", branch));
-  const repair = readFileSync("scripts/s1-migration/lib/financial-link-repair.ts", "utf8");
-  expect(repair).toContain("storage.ledger.entries.update");
-  expect(repair).toContain("s1Payments.updateForMigration");
-  expect(repair).not.toContain("storage.ledger.ea.update");
 });

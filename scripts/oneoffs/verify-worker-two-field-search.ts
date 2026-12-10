@@ -24,7 +24,7 @@ import { storage } from "../../server/storage";
 import { db } from "../../server/storage/db";
 import { optionsWorkerIdType } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { loadComponentCache } from "../../server/services/component-cache";
+import { loadComponentCache } from "../../server/services/component/cache";
 import {
   getEnvironmentVariable,
   registerEnvironmentVariables,

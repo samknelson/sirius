@@ -4,7 +4,7 @@ import { sendEmail } from "../comm/senders/email";
 import { sendInapp } from "../comm/senders/inapp";
 import { storage } from "../../storage";
 import { logger } from "../../logger";
-import { isComponentEnabledSync, isCacheInitialized } from "../component-cache";
+import { isComponentEnabledSync, isCacheInitialized } from "../component/cache";
 import { createUnifiedOptionsStorage } from "../../storage/unified-options";
 import { createDispatchJobStorage } from "../../storage/dispatch/jobs";
 import { createDispatchStorage } from "../../storage/dispatch/dispatches";
@@ -13,7 +13,24 @@ import type {
   NotificationMedia,
 } from "@shared/schema/dispatch/eligibility-config";
 import type { Comm } from "@shared/schema";
-import { absoluteUrl } from "../../lib/base-url";
+import { absoluteUrl } from "../../utils/base-url";
+import { alterHooks } from "@shared/alter";
+
+interface DispatchNotificationMessage {
+  smsMessage: string;
+  emailSubject: string;
+  emailBody: string;
+  inappTitle: string;
+  inappBody: string;
+}
+
+export const dispatchNotificationMessageHook = alterHooks.declareSync<
+  DispatchNotificationMessage, { employerName: string; dispatchUrl: string }
+>({
+  id: "dispatch.notification-message",
+  description: "Alter dispatch offer notification text",
+  semantics: "Changes content only; recipients, channels, consent and dispatch authorization are unchanged.",
+});
 
 const SERVICE_NAME = "dispatch-notifications";
 const COMPONENT_ID = "dispatch";
@@ -126,15 +143,15 @@ function buildNotificationMessage(
   inappTitle: string;
   inappBody: string;
 } {
-  const messageText = `HTA Connect: A new dispatch offer from ${employerName} is available for you. Click here to view details and respond: ${dispatchUrl}. Reply STOP to opt out.`;
+  const messageText = `A new dispatch offer from ${employerName} is available for you. Click here to view details and respond: ${dispatchUrl}. Reply STOP to opt out.`;
 
-  return {
+  return alterHooks.runSync(dispatchNotificationMessageHook, {
     smsMessage: messageText,
     emailSubject: `Job Offer from ${employerName}`,
     emailBody: messageText,
     inappTitle: `Job Offer`,
     inappBody: `Job offer from ${employerName}.`,
-  };
+  }, { employerName, dispatchUrl });
 }
 
 async function sendDispatchNotifications(

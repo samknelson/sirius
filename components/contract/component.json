@@ -1,0 +1,11 @@
+{
+  "definition": "shared/component.ts",
+  "schema": ["shared/schema/contract/schema.ts"],
+  "storage": "server/storage.ts",
+  "metadata": "server/metadata.ts",
+  "startup": "server/startup.ts",
+  "server": ["server/help.ts"],
+  "contributions": "shared/contributions.ts",
+  "client": "client/src/contributions.tsx",
+  "migrations": ["scripts/migrate/components/contract/001_create_contract_tables.ts"]
+}

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { ledgerPayments, optionsLedgerPaymentType } from "@shared/schema";
-import type { OptionsBeforeWrite } from "../../storage/options-definition";
+import type { OptionsBeforeWrite } from "../../storage/unified-options";
 
 /** Ordinary saves cannot reinterpret already-cleared payments. The separate
  * audited correction workflow deliberately does not use ordinary option saves. */

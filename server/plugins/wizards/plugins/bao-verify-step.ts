@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { WizardStepContext, WizardStepHandler } from "../types";
-import type { BaoMonthlyHoursWizard } from "../engine/types/bao_monthly_hours";
+import type { BaoMonthlyHoursWizard } from "../../../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours";
 import {
   VERIFY_SCAN_VERSION,
   blockingRows,
@@ -37,7 +37,7 @@ import { getEffectiveUser } from "../../../modules/masquerade";
 import { IDENTITY_SCENARIO_LABELS, SSN_DOCUMENT_FILE_TYPE, type IdentityScenario } from "@shared/worker-identity";
 import { validateSSN } from "@shared/utils/ssn";
 import { uploadLaunchArguments } from "@shared/s1-imported-upload";
-import { resolveHoursBenefitLag } from "../../../services/sitespecific/bao/dc-grant";
+import { resolveHoursBenefitLag } from "../../../../components/sitespecific.bao/server/services/sitespecific/bao/dc-grant";
 import { getEntityFileContext } from "../../../services/entity-files/registry";
 import { uploadEntityAttachment } from "../../../services/entity-files/upload";
 import { logger } from "../../../logger";

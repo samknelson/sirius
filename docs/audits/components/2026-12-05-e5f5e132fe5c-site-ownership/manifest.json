@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-05",
+  "sourceRevision": "e5f5e132fe5cbc4253f59193530d7cfea09120d0",
+  "algorithm": "sha256",
+  "excludes": [
+    "manifest.json"
+  ],
+  "files": [
+    {
+      "path": "METHOD.md",
+      "bytes": 10492,
+      "sha256": "f79ff655918a0ff7113717a22edf6be9a986d4c4e6b303731c4f48ffc94d1ddc"
+    },
+    {
+      "path": "REPORT.md",
+      "bytes": 22779,
+      "sha256": "2cda4b5ef9b01259c7f0b4db0dc369b4626452510feadd9570b8746b08512f94"
+    },
+    {
+      "path": "SURFACES.md",
+      "bytes": 50148,
+      "sha256": "3e198f95204c9231a0dc45974b18797fbfaff1f3cf8aef40b00fb12207785601"
+    },
+    {
+      "path": "component-declarations.json",
+      "bytes": 28853,
+      "sha256": "f6dbffd39ea0a546992e4de79d4828c7bd7c970e09271e397edf0c3a8a4fc08d"
+    },
+    {
+      "path": "forward-surfaces.json",
+      "bytes": 354762,
+      "sha256": "fa5e6e20b51bf2774da1485c8a80e00cd2f11ead4e196fc24854e245e07d1aee"
+    },
+    {
+      "path": "inventory.json",
+      "bytes": 54162,
+      "sha256": "76c313c164e37696128120d464e4bafcef4a3a30f9a1e934944ae146346a8dc9"
+    },
+    {
+      "path": "related-tasks.json",
+      "bytes": 4692,
+      "sha256": "7dbb2d6673fb7ca0e51fd120b64b0b7c5b22df8af49eb585bd8a578c37aa290e"
+    },
+    {
+      "path": "source-searches.json",
+      "bytes": 3231205,
+      "sha256": "93b44710c52265f94fa880bc694b036cdc7feb600152f659b135f23b304527d1"
+    },
+    {
+      "path": "structural-evidence.json",
+      "bytes": 1751366,
+      "sha256": "e6665cc6383865a9e23c97552e5a276c275c912b69594899ffcec6e7fd00b806"
+    },
+    {
+      "path": "surface-review.json",
+      "bytes": 1502394,
+      "sha256": "8b9fa9bcdf1c41905bfc0f52c1433576bd0a46fd8d7db2c1e58b4391a592dc31"
+    },
+    {
+      "path": "verification.json",
+      "bytes": 4628,
+      "sha256": "5cbc842389c9e3d5d7158676d5d1fe19c6f8f0b22a925beb5c5cfa3e35668231"
+    }
+  ]
+}

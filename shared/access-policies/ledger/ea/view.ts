@@ -1,4 +1,6 @@
 import { definePolicy, registerPolicy, type PolicyContext } from '../../index';
+import { alterHooks } from '../../../alter';
+import { ledgerEaEntityAccessHook } from './entity-access';
 
 async function evaluateLedgerEaAccess(ctx: PolicyContext): Promise<{ granted: boolean; reason: string }> {
   if (await ctx.hasPermission('staff')) {
@@ -24,12 +26,9 @@ async function evaluateLedgerEaAccess(ctx: PolicyContext): Promise<{ granted: bo
     case 'worker':
       policyId = 'worker.ledger';
       break;
-    case 'provider':
-    case 'trust_provider':
-      policyId = 'trust.provider.ledger';
-      break;
     default:
-      return { granted: false, reason: `Unsupported entity type: ${entityType}` };
+      return await alterHooks.run(ledgerEaEntityAccessHook, null, { ctx, entityType, entityId, intent: 'view' })
+        ?? { granted: false, reason: `Unsupported entity type: ${entityType}` };
   }
   
   const granted = await ctx.checkPolicy(policyId, entityId);
@@ -46,7 +45,7 @@ const policy = definePolicy({
     { permission: 'staff' },
     { policy: 'employer.ledger', attribute: 'for employer entity accounts' },
     { policy: 'worker.ledger', attribute: 'for worker entity accounts' },
-    { policy: 'trust.provider.ledger', attribute: 'for provider entity accounts' }
+    ...alterHooks.implementations(ledgerEaEntityAccessHook).flatMap(implementation => implementation.metadata.requirements),
   ],
   
   evaluate: evaluateLedgerEaAccess,

@@ -1,0 +1,483 @@
+
+──────── docker-build-variants — Docker recipes match universal and variant ignores preserve the full baseline
+[docker-build-variants] FAILED:
+  - docker/Dockerfile.universal.dockerignore must contain the complete, unchanged .dockerignore baseline with no additional rules. Copy .dockerignore to docker/Dockerfile.universal.dockerignore. See docs/docker-build-variants.md; Docker does not merge ignore files.
+  - docker/Dockerfile.freeman.dockerignore must contain the complete, unchanged .dockerignore baseline followed by exactly the HTA exclusions and eight approved Freeman rules. Copy .dockerignore to docker/Dockerfile.freeman.dockerignore and append the documented suffix for docker/Dockerfile.freeman. See docs/docker-build-variants.md; Docker does not merge ignore files.
+  - docker/Dockerfile.bao.dockerignore must contain the complete, unchanged .dockerignore baseline followed by exactly the HTA exclusions. Copy .dockerignore to docker/Dockerfile.bao.dockerignore and append the documented suffix for docker/Dockerfile.bao. See docs/docker-build-variants.md; Docker does not merge ignore files.
+  - docker/Dockerfile.t631.dockerignore must contain the complete, unchanged .dockerignore baseline followed by exactly the HTA exclusions and one approved T631 rule. Copy .dockerignore to docker/Dockerfile.t631.dockerignore and append the documented suffix for docker/Dockerfile.t631. See docs/docker-build-variants.md; Docker does not merge ignore files.
+  - components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal.dockerignore must contain the complete, unchanged .dockerignore baseline followed by exactly the HTA exclusions and six approved site-specific rules. Copy .dockerignore to components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal.dockerignore and append the documented suffix for components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal. See docs/docker-build-variants.md; Docker does not merge ignore files.
+
+──────── env-registry — every environment variable is read through the registry
+
+[check-env-registry] FAILED — direct process.env usage found.
+
+All environment variable access in server/, shared/, and scripts/ must go
+through getEnvironmentVariable() from server/config/env-registry.ts,
+with the variable registered (name, description, secret flag, category).
+
+Violations:
+  components/trust.providers.edi/tests/edi/coverage-evidence.test.ts:56  afterEach(() => { delete process.env[variable]; vi.restoreAllMocks(); });
+  components/trust.providers.edi/tests/edi/coverage-evidence.test.ts:249  process.env[variable] = "false";
+  components/trust.providers.edi/tests/edi/coverage-starts-postgres.test.ts:18  describe.skipIf(process.env.EDI_COVERAGE_STARTS_PG !== "1")("segment start statement on real PostgreSQL", () => {
+
+Even mentioning `process.env` in a comment fails this check — reword it.
+For sanctioned whole-environment passthrough (child processes), use
+getRawProcessEnv(). Genuinely impossible cases may be added to the
+EXEMPT_FILES list in scripts/dev/check-env-registry.ts with a comment
+justifying the exemption.
+
+
+──────── storage-encapsulation — all database access goes through the storage layer
+Checking storage encapsulation...
+
+[storage-encapsulation] check crashed: Error [TransformError]: Transform failed with 1 error:
+/home/runner/workspace/scratch/bao-merge/repo/shared/schema.ts:1400:7: ERROR: Expected "}" but found "{"
+    at failureErrorWithLog (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:1467:15)
+    at /home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:736:50
+    at responseCallbacks.<computed> (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:603:9)
+    at handleIncomingPacket (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:658:12)
+    at Socket.readFromStdout (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:581:7)
+    at Socket.emit (node:events:514:28)
+    at addChunk (node:internal/streams/readable:569:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:520:3)
+    at Readable.push (node:internal/streams/readable:400:5)
+    at Pipe.onStreamRead (node:internal/stream_base_commons:194:23)
+
+──────── denorm-declarations — denorm plugins declare the storage they read and write
+Checking denorm plugin storage declarations...
+
+✓ No denorm declaration violations found.
+
+Checked 32 plugin(s); 9 sole-writer claim(s) verified codebase-wide.
+
+──────── html-utils — HTML escaping/sanitizing lives in the one shared library
+[check-html-utils] OK — escaping, entity decoding and sanitization all live in shared/utils/html/, and every dangerouslySetInnerHTML either sanitizes or is allowlisted with a reason (3477 files scanned).
+
+──────── constraint-names — no generated constraint name exceeds Postgres's 63-char limit
+
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+Error [TransformError]: Transform failed with 1 error:
+/home/runner/workspace/scratch/bao-merge/repo/shared/schema.ts:1400:7: ERROR: Expected "}" but found "{"
+    at failureErrorWithLog (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:1467:15)
+    at /home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:736:50
+    at responseCallbacks.<computed> (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:603:9)
+    at handleIncomingPacket (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:658:12)
+    at Socket.readFromStdout (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:581:7)
+    at Socket.emit (node:events:514:28)
+    at addChunk (node:internal/streams/readable:569:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:520:3)
+    at Readable.push (node:internal/streams/readable:400:5)
+    at Pipe.onStreamRead (node:internal/stream_base_commons:194:23)
+
+Node.js v24.22.3
+
+──────── database-error-inspection — PostgreSQL diagnostics come from the shared database-error inspector
+[check-database-error-inspection] FAILED
+  scripts/s1-migration/dev/smoke-contact-type-cleanup.ts:81  ins.code
+  scripts/s1-migration/load-benefit-history.ts:159  meta.constraint
+  scripts/s1-migration/load-benefit-history.ts:159  meta.constraint
+  server/modules/ledger/ea.ts:25  current.code
+  server/modules/sitespecific/bao/cases.ts:82  error?.code
+  server/modules/sitespecific/bao/cases.ts:82  error?.cause?.code
+  server/modules/sitespecific/bao/cobra.ts:147  error.code
+  server/modules/sitespecific/bao/cobra.ts:152  error.code
+  server/modules/sitespecific/bao/cobra.ts:188  error.code
+  server/modules/sitespecific/bao/cobra.ts:193  error.code
+  server/modules/sitespecific/bao/cobra.ts:607  error.code
+  server/modules/sitespecific/bao/cobra.ts:683  error.code
+  server/modules/sitespecific/bao/dp-rates.ts:119  error.code
+  server/modules/sitespecific/bao/dp-rates.ts:124  error.code
+  server/modules/sitespecific/bao/dp-rates.ts:161  error.code
+  server/modules/sitespecific/bao/dp-rates.ts:166  error.code
+  server/modules/sitespecific/bao/ee-contribution-rates.ts:77  error.code
+  server/modules/sitespecific/bao/ee-contribution-rates.ts:82  error.code
+  server/modules/sitespecific/bao/ee-contribution-rates.ts:111  error.code
+  server/modules/sitespecific/bao/ee-contribution-rates.ts:116  error.code
+  server/modules/sitespecific/bao/employer-rates.ts:99  error.code
+  server/modules/sitespecific/bao/employer-rates.ts:148  error.code
+  server/modules/sitespecific/bao/premium-rates.ts:78  error.code
+  server/modules/sitespecific/bao/premium-rates.ts:83  error.code
+  server/modules/sitespecific/bao/premium-rates.ts:117  error.code
+  server/modules/sitespecific/bao/premium-rates.ts:122  error.code
+  server/modules/sitespecific/bao/rate-sources.ts:121  error.code
+  server/modules/sitespecific/bao/rate-sources.ts:152  error.code
+  server/modules/trust/benefits.ts:78  (error?.code ?? error?.cause?.code)
+  server/modules/trust/benefits.ts:167  (error?.code ?? error?.cause?.code)
+  server/storage/worker-ban-seed.ts:130  e?.constraint
+  shared/ledger/immutable-identity.ts:31  current.code
+  shared/ledger/immutable-identity.ts:32  current.constraint
+  shared/ledger/immutable-identity.ts:33  current.constraint
+
+Obtain PostgreSQL diagnostics through getDatabaseError(error) from shared/utils/database-error.ts.
+Compare the returned code/constraint in the business caller; do not inspect raw errors or cause chains.
+Filesystem and vendor error codes are not PostgreSQL SQLSTATEs and are not restricted.
+
+──────── component-table-order — component manifest tables sort into a valid FK creation order
+
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+Error [TransformError]: Transform failed with 1 error:
+/home/runner/workspace/scratch/bao-merge/repo/shared/schema.ts:1400:7: ERROR: Expected "}" but found "{"
+    at failureErrorWithLog (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:1467:15)
+    at /home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:736:50
+    at responseCallbacks.<computed> (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:603:9)
+    at handleIncomingPacket (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:658:12)
+    at Socket.readFromStdout (/home/runner/workspace/scratch/bao-merge/repo/node_modules/tsx/node_modules/esbuild/lib/main.js:581:7)
+    at Socket.emit (node:events:514:28)
+    at addChunk (node:internal/streams/readable:569:12)
+    at readableAddChunkPushByteMode (node:internal/streams/readable:520:3)
+    at Readable.push (node:internal/streams/readable:400:5)
+    at Pipe.onStreamRead (node:internal/stream_base_commons:194:23)
+
+Node.js v24.22.3
+
+──────── component-manifest-coverage — every pgTable in a component's schema module is listed in its manifest
+✓ Component manifest-coverage check passed: 140 pgTable declaration(s) across 43 schema-managing component(s) are all listed in their component's manifest.
+
+──────── core-migration-component-tables — core migrations guard every component-owned table they touch
+✓ Core-migration component-table check passed: 176 core migration(s), 8 use(s) of component-owned tables, each behind an existence check.
+
+──────── lockfile-registry — lockfile tarball URLs point at the public npm registry
+
+[check-lockfile-registry] FAILED — 204 resolved URL(s) in package-lock.json do not point at registry.npmjs.org.
+
+Cause: an `npm install` was run inside this Replit workspace. Installs here
+go through Replit's internal npm proxy, which rewrites the `resolved` URLs of
+the packages it touches. That host does not resolve outside Replit, so CI and
+the Docker build fail at `npm ci` with EAI_AGAIN. Versions and integrity
+hashes are unaffected — only the URL host is wrong.
+
+Offending host(s): package-firewall.replit.internal
+
+Offending packages:
+  node_modules/@aws-sdk/client-sns  http://package-firewall.replit.internal/npm/@aws-sdk/client-sns/-/client-sns-3.1184.0.tgz
+  node_modules/@aws-sdk/core  http://package-firewall.replit.internal/npm/@aws-sdk/core/-/core-3.981.2.tgz
+  node_modules/@aws-sdk/credential-provider-env  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-env/-/credential-provider-env-3.972.86.tgz
+  node_modules/@aws-sdk/credential-provider-http  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-http/-/credential-provider-http-3.972.89.tgz
+  node_modules/@aws-sdk/credential-provider-ini  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-ini/-/credential-provider-ini-3.973.33.tgz
+  node_modules/@aws-sdk/credential-provider-login  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-login/-/credential-provider-login-3.972.94.tgz
+  node_modules/@aws-sdk/credential-provider-node  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-node/-/credential-provider-node-3.972.100.tgz
+  node_modules/@aws-sdk/credential-provider-process  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-process/-/credential-provider-process-3.972.86.tgz
+  node_modules/@aws-sdk/credential-provider-sso  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-sso/-/credential-provider-sso-3.973.30.tgz
+  node_modules/@aws-sdk/credential-provider-web-identity  http://package-firewall.replit.internal/npm/@aws-sdk/credential-provider-web-identity/-/credential-provider-web-identity-3.972.92.tgz
+  node_modules/@aws-sdk/nested-clients  http://package-firewall.replit.internal/npm/@aws-sdk/nested-clients/-/nested-clients-3.998.5.tgz
+  node_modules/@aws-sdk/signature-v4-multi-region  http://package-firewall.replit.internal/npm/@aws-sdk/signature-v4-multi-region/-/signature-v4-multi-region-3.996.52.tgz
+  node_modules/@aws-sdk/token-providers  http://package-firewall.replit.internal/npm/@aws-sdk/token-providers/-/token-providers-3.1177.0.tgz
+  node_modules/@aws-sdk/types  http://package-firewall.replit.internal/npm/@aws-sdk/types/-/types-3.975.1.tgz
+  node_modules/@aws-sdk/xml-builder  http://package-firewall.replit.internal/npm/@aws-sdk/xml-builder/-/xml-builder-3.972.43.tgz
+  node_modules/@fast-csv/format  http://package-firewall.replit.internal/npm/@fast-csv/format/-/format-4.3.5.tgz
+  node_modules/@fast-csv/format/node_modules/@types/node  http://package-firewall.replit.internal/npm/@types/node/-/node-14.18.63.tgz
+  node_modules/@fast-csv/parse  http://package-firewall.replit.internal/npm/@fast-csv/parse/-/parse-4.3.6.tgz
+  node_modules/@fast-csv/parse/node_modules/@types/node  http://package-firewall.replit.internal/npm/@types/node/-/node-14.18.63.tgz
+  node_modules/@replit/vite-plugin-cartographer  http://package-firewall.replit.internal/npm/@replit/vite-plugin-cartographer/-/vite-plugin-cartographer-0.6.1.tgz
+  node_modules/@resvg/resvg-wasm  http://package-firewall.replit.internal/npm/@resvg/resvg-wasm/-/resvg-wasm-2.6.2.tgz
+  node_modules/@smithy/core  http://package-firewall.replit.internal/npm/@smithy/core/-/core-3.41.1.tgz
+  node_modules/@smithy/fetch-http-handler  http://package-firewall.replit.internal/npm/@smithy/fetch-http-handler/-/fetch-http-handler-5.8.1.tgz
+  node_modules/@smithy/node-http-handler  http://package-firewall.replit.internal/npm/@smithy/node-http-handler/-/node-http-handler-4.14.2.tgz
+  node_modules/@smithy/signature-v4  http://package-firewall.replit.internal/npm/@smithy/signature-v4/-/signature-v4-5.7.5.tgz
+  node_modules/@smithy/types  http://package-firewall.replit.internal/npm/@smithy/types/-/types-4.20.0.tgz
+  node_modules/@types/better-sqlite3  http://package-firewall.replit.internal/npm/@types/better-sqlite3/-/better-sqlite3-9.6.0.tgz
+  node_modules/@types/css-tree  http://package-firewall.replit.internal/npm/@types/css-tree/-/css-tree-3.2.0.tgz
+  node_modules/archiver  http://package-firewall.replit.internal/npm/archiver/-/archiver-5.3.2.tgz
+  node_modules/archiver-utils  http://package-firewall.replit.internal/npm/archiver-utils/-/archiver-utils-2.1.0.tgz
+  node_modules/archiver-utils/node_modules/isarray  http://package-firewall.replit.internal/npm/isarray/-/isarray-1.0.0.tgz
+  node_modules/archiver-utils/node_modules/readable-stream  http://package-firewall.replit.internal/npm/readable-stream/-/readable-stream-2.3.8.tgz
+  node_modules/archiver-utils/node_modules/safe-buffer  http://package-firewall.replit.internal/npm/safe-buffer/-/safe-buffer-5.1.2.tgz
+  node_modules/archiver-utils/node_modules/string_decoder  http://package-firewall.replit.internal/npm/string_decoder/-/string_decoder-1.1.1.tgz
+  node_modules/archiver/node_modules/tar-stream  http://package-firewall.replit.internal/npm/tar-stream/-/tar-stream-2.2.0.tgz
+  node_modules/array-buffer-byte-length  http://package-firewall.replit.internal/npm/array-buffer-byte-length/-/array-buffer-byte-length-1.0.2.tgz
+  node_modules/arraybuffer.prototype.slice  http://package-firewall.replit.internal/npm/arraybuffer.prototype.slice/-/arraybuffer.prototype.slice-1.0.4.tgz
+  node_modules/async-function  http://package-firewall.replit.internal/npm/async-function/-/async-function-1.0.0.tgz
+  node_modules/available-typed-arrays  http://package-firewall.replit.internal/npm/available-typed-arrays/-/available-typed-arrays-1.0.7.tgz
+  node_modules/aws-ssl-profiles  http://package-firewall.replit.internal/npm/aws-ssl-profiles/-/aws-ssl-profiles-1.1.2.tgz
+  node_modules/balanced-match  http://package-firewall.replit.internal/npm/balanced-match/-/balanced-match-1.0.2.tgz
+  node_modules/better-sqlite3  http://package-firewall.replit.internal/npm/better-sqlite3/-/better-sqlite3-11.10.0.tgz
+  node_modules/big-integer  http://package-firewall.replit.internal/npm/big-integer/-/big-integer-1.6.52.tgz
+  node_modules/binary  http://package-firewall.replit.internal/npm/binary/-/binary-0.3.0.tgz
+  node_modules/bindings  http://package-firewall.replit.internal/npm/bindings/-/bindings-1.5.0.tgz
+  node_modules/bl  http://package-firewall.replit.internal/npm/bl/-/bl-4.1.0.tgz
+  node_modules/bl/node_modules/buffer  http://package-firewall.replit.internal/npm/buffer/-/buffer-5.7.1.tgz
+  node_modules/bluebird  http://package-firewall.replit.internal/npm/bluebird/-/bluebird-3.4.7.tgz
+  node_modules/brace-expansion  http://package-firewall.replit.internal/npm/brace-expansion/-/brace-expansion-1.1.22.tgz
+  node_modules/buffer-indexof-polyfill  http://package-firewall.replit.internal/npm/buffer-indexof-polyfill/-/buffer-indexof-polyfill-1.0.2.tgz
+  node_modules/buffers  http://package-firewall.replit.internal/npm/buffers/-/buffers-0.1.1.tgz
+  node_modules/call-bind  http://package-firewall.replit.internal/npm/call-bind/-/call-bind-1.0.9.tgz
+  node_modules/chainsaw  http://package-firewall.replit.internal/npm/chainsaw/-/chainsaw-0.1.0.tgz
+  node_modules/chownr  http://package-firewall.replit.internal/npm/chownr/-/chownr-1.1.4.tgz
+  node_modules/compress-commons  http://package-firewall.replit.internal/npm/compress-commons/-/compress-commons-4.1.2.tgz
+  node_modules/concat-map  http://package-firewall.replit.internal/npm/concat-map/-/concat-map-0.0.1.tgz
+  node_modules/core-util-is  http://package-firewall.replit.internal/npm/core-util-is/-/core-util-is-1.0.3.tgz
+  node_modules/crc32-stream  http://package-firewall.replit.internal/npm/crc32-stream/-/crc32-stream-4.0.3.tgz
+  node_modules/css-tree  http://package-firewall.replit.internal/npm/css-tree/-/css-tree-3.2.1.tgz
+  node_modules/data-view-buffer  http://package-firewall.replit.internal/npm/data-view-buffer/-/data-view-buffer-1.0.2.tgz
+  node_modules/data-view-byte-length  http://package-firewall.replit.internal/npm/data-view-byte-length/-/data-view-byte-length-1.0.2.tgz
+  node_modules/data-view-byte-offset  http://package-firewall.replit.internal/npm/data-view-byte-offset/-/data-view-byte-offset-1.0.1.tgz
+  node_modules/decompress-response  http://package-firewall.replit.internal/npm/decompress-response/-/decompress-response-6.0.0.tgz
+  node_modules/deep-extend  http://package-firewall.replit.internal/npm/deep-extend/-/deep-extend-0.6.0.tgz
+  node_modules/duplexer2  http://package-firewall.replit.internal/npm/duplexer2/-/duplexer2-0.1.4.tgz
+  node_modules/duplexer2/node_modules/isarray  http://package-firewall.replit.internal/npm/isarray/-/isarray-1.0.0.tgz
+  node_modules/duplexer2/node_modules/readable-stream  http://package-firewall.replit.internal/npm/readable-stream/-/readable-stream-2.3.8.tgz
+  node_modules/duplexer2/node_modules/safe-buffer  http://package-firewall.replit.internal/npm/safe-buffer/-/safe-buffer-5.1.2.tgz
+  node_modules/duplexer2/node_modules/string_decoder  http://package-firewall.replit.internal/npm/string_decoder/-/string_decoder-1.1.1.tgz
+  node_modules/es-abstract  http://package-firewall.replit.internal/npm/es-abstract/-/es-abstract-1.24.2.tgz
+  node_modules/es-abstract-get  http://package-firewall.replit.internal/npm/es-abstract-get/-/es-abstract-get-1.0.0.tgz
+  node_modules/es-object-atoms  http://package-firewall.replit.internal/npm/es-object-atoms/-/es-object-atoms-1.1.2.tgz
+  node_modules/es-to-primitive  http://package-firewall.replit.internal/npm/es-to-primitive/-/es-to-primitive-1.3.4.tgz
+  node_modules/exceljs  http://package-firewall.replit.internal/npm/exceljs/-/exceljs-4.4.0.tgz
+  node_modules/exceljs/node_modules/saxes  http://package-firewall.replit.internal/npm/saxes/-/saxes-5.0.1.tgz
+  node_modules/expand-template  http://package-firewall.replit.internal/npm/expand-template/-/expand-template-2.0.3.tgz
+  node_modules/fast-csv  http://package-firewall.replit.internal/npm/fast-csv/-/fast-csv-4.3.6.tgz
+  node_modules/file-uri-to-path  http://package-firewall.replit.internal/npm/file-uri-to-path/-/file-uri-to-path-1.0.0.tgz
+  node_modules/for-each  http://package-firewall.replit.internal/npm/for-each/-/for-each-0.3.5.tgz
+  node_modules/fs-constants  http://package-firewall.replit.internal/npm/fs-constants/-/fs-constants-1.0.0.tgz
+  node_modules/fs.realpath  http://package-firewall.replit.internal/npm/fs.realpath/-/fs.realpath-1.0.0.tgz
+  node_modules/fstream  http://package-firewall.replit.internal/npm/fstream/-/fstream-1.0.12.tgz
+  node_modules/function.prototype.name  http://package-firewall.replit.internal/npm/function.prototype.name/-/function.prototype.name-1.2.0.tgz
+  node_modules/generate-function  http://package-firewall.replit.internal/npm/generate-function/-/generate-function-2.3.1.tgz
+  node_modules/generator-function  http://package-firewall.replit.internal/npm/generator-function/-/generator-function-2.0.1.tgz
+  node_modules/get-symbol-description  http://package-firewall.replit.internal/npm/get-symbol-description/-/get-symbol-description-1.1.0.tgz
+  node_modules/github-from-package  http://package-firewall.replit.internal/npm/github-from-package/-/github-from-package-0.0.0.tgz
+  node_modules/glob  http://package-firewall.replit.internal/npm/glob/-/glob-7.2.3.tgz
+  node_modules/globalthis  http://package-firewall.replit.internal/npm/globalthis/-/globalthis-1.0.4.tgz
+  node_modules/has-bigints  http://package-firewall.replit.internal/npm/has-bigints/-/has-bigints-1.1.0.tgz
+  node_modules/has-proto  http://package-firewall.replit.internal/npm/has-proto/-/has-proto-1.2.0.tgz
+  node_modules/hasown  http://package-firewall.replit.internal/npm/hasown/-/hasown-2.0.4.tgz
+  node_modules/immediate  http://package-firewall.replit.internal/npm/immediate/-/immediate-3.0.6.tgz
+  node_modules/inflight  http://package-firewall.replit.internal/npm/inflight/-/inflight-1.0.6.tgz
+  node_modules/ini  http://package-firewall.replit.internal/npm/ini/-/ini-1.3.8.tgz
+  node_modules/internal-slot  http://package-firewall.replit.internal/npm/internal-slot/-/internal-slot-1.1.0.tgz
+  node_modules/is-array-buffer  http://package-firewall.replit.internal/npm/is-array-buffer/-/is-array-buffer-3.0.5.tgz
+  node_modules/is-async-function  http://package-firewall.replit.internal/npm/is-async-function/-/is-async-function-2.1.1.tgz
+  node_modules/is-bigint  http://package-firewall.replit.internal/npm/is-bigint/-/is-bigint-1.1.0.tgz
+  node_modules/is-boolean-object  http://package-firewall.replit.internal/npm/is-boolean-object/-/is-boolean-object-1.2.2.tgz
+  node_modules/is-callable  http://package-firewall.replit.internal/npm/is-callable/-/is-callable-1.2.7.tgz
+  node_modules/is-data-view  http://package-firewall.replit.internal/npm/is-data-view/-/is-data-view-1.0.2.tgz
+  node_modules/is-document.all  http://package-firewall.replit.internal/npm/is-document.all/-/is-document.all-1.0.0.tgz
+  node_modules/is-finalizationregistry  http://package-firewall.replit.internal/npm/is-finalizationregistry/-/is-finalizationregistry-1.1.1.tgz
+  node_modules/is-generator-function  http://package-firewall.replit.internal/npm/is-generator-function/-/is-generator-function-1.1.2.tgz
+  node_modules/is-map  http://package-firewall.replit.internal/npm/is-map/-/is-map-2.0.3.tgz
+  node_modules/is-negative-zero  http://package-firewall.replit.internal/npm/is-negative-zero/-/is-negative-zero-2.0.3.tgz
+  node_modules/is-number-object  http://package-firewall.replit.internal/npm/is-number-object/-/is-number-object-1.1.1.tgz
+  node_modules/is-property  http://package-firewall.replit.internal/npm/is-property/-/is-property-1.0.2.tgz
+  node_modules/is-set  http://package-firewall.replit.internal/npm/is-set/-/is-set-2.0.3.tgz
+  node_modules/is-shared-array-buffer  http://package-firewall.replit.internal/npm/is-shared-array-buffer/-/is-shared-array-buffer-1.0.4.tgz
+  node_modules/is-string  http://package-firewall.replit.internal/npm/is-string/-/is-string-1.1.1.tgz
+  node_modules/is-symbol  http://package-firewall.replit.internal/npm/is-symbol/-/is-symbol-1.1.1.tgz
+  node_modules/is-typed-array  http://package-firewall.replit.internal/npm/is-typed-array/-/is-typed-array-1.1.15.tgz
+  node_modules/is-weakmap  http://package-firewall.replit.internal/npm/is-weakmap/-/is-weakmap-2.0.2.tgz
+  node_modules/is-weakref  http://package-firewall.replit.internal/npm/is-weakref/-/is-weakref-1.1.1.tgz
+  node_modules/is-weakset  http://package-firewall.replit.internal/npm/is-weakset/-/is-weakset-2.0.4.tgz
+  node_modules/isarray  http://package-firewall.replit.internal/npm/isarray/-/isarray-2.0.5.tgz
+  node_modules/jszip  http://package-firewall.replit.internal/npm/jszip/-/jszip-3.10.2.tgz
+  node_modules/jszip/node_modules/isarray  http://package-firewall.replit.internal/npm/isarray/-/isarray-1.0.0.tgz
+  node_modules/jszip/node_modules/pako  http://package-firewall.replit.internal/npm/pako/-/pako-1.0.11.tgz
+  node_modules/jszip/node_modules/readable-stream  http://package-firewall.replit.internal/npm/readable-stream/-/readable-stream-2.3.8.tgz
+  node_modules/jszip/node_modules/safe-buffer  http://package-firewall.replit.internal/npm/safe-buffer/-/safe-buffer-5.1.2.tgz
+  node_modules/jszip/node_modules/string_decoder  http://package-firewall.replit.internal/npm/string_decoder/-/string_decoder-1.1.1.tgz
+  node_modules/lazystream  http://package-firewall.replit.internal/npm/lazystream/-/lazystream-1.0.1.tgz
+  node_modules/lazystream/node_modules/isarray  http://package-firewall.replit.internal/npm/isarray/-/isarray-1.0.0.tgz
+  node_modules/lazystream/node_modules/readable-stream  http://package-firewall.replit.internal/npm/readable-stream/-/readable-stream-2.3.8.tgz
+  node_modules/lazystream/node_modules/safe-buffer  http://package-firewall.replit.internal/npm/safe-buffer/-/safe-buffer-5.1.2.tgz
+  node_modules/lazystream/node_modules/string_decoder  http://package-firewall.replit.internal/npm/string_decoder/-/string_decoder-1.1.1.tgz
+  node_modules/lie  http://package-firewall.replit.internal/npm/lie/-/lie-3.3.0.tgz
+  node_modules/listenercount  http://package-firewall.replit.internal/npm/listenercount/-/listenercount-1.0.1.tgz
+  node_modules/lodash.defaults  http://package-firewall.replit.internal/npm/lodash.defaults/-/lodash.defaults-4.2.0.tgz
+  node_modules/lodash.difference  http://package-firewall.replit.internal/npm/lodash.difference/-/lodash.difference-4.5.0.tgz
+  node_modules/lodash.escaperegexp  http://package-firewall.replit.internal/npm/lodash.escaperegexp/-/lodash.escaperegexp-4.1.2.tgz
+  node_modules/lodash.flatten  http://package-firewall.replit.internal/npm/lodash.flatten/-/lodash.flatten-4.4.0.tgz
+  node_modules/lodash.groupby  http://package-firewall.replit.internal/npm/lodash.groupby/-/lodash.groupby-4.6.0.tgz
+  node_modules/lodash.isequal  http://package-firewall.replit.internal/npm/lodash.isequal/-/lodash.isequal-4.5.0.tgz
+  node_modules/lodash.isfunction  http://package-firewall.replit.internal/npm/lodash.isfunction/-/lodash.isfunction-3.0.9.tgz
+  node_modules/lodash.isnil  http://package-firewall.replit.internal/npm/lodash.isnil/-/lodash.isnil-4.0.0.tgz
+  node_modules/lodash.isundefined  http://package-firewall.replit.internal/npm/lodash.isundefined/-/lodash.isundefined-3.0.1.tgz
+  node_modules/lodash.union  http://package-firewall.replit.internal/npm/lodash.union/-/lodash.union-4.6.0.tgz
+  node_modules/lodash.uniq  http://package-firewall.replit.internal/npm/lodash.uniq/-/lodash.uniq-4.5.0.tgz
+  node_modules/long  http://package-firewall.replit.internal/npm/long/-/long-5.3.2.tgz
+  node_modules/lru.min  http://package-firewall.replit.internal/npm/lru.min/-/lru.min-1.1.5.tgz
+  node_modules/mdn-data  http://package-firewall.replit.internal/npm/mdn-data/-/mdn-data-2.27.1.tgz
+  node_modules/mimic-response  http://package-firewall.replit.internal/npm/mimic-response/-/mimic-response-3.1.0.tgz
+  node_modules/minimatch  http://package-firewall.replit.internal/npm/minimatch/-/minimatch-3.1.5.tgz
+  node_modules/mkdirp-classic  http://package-firewall.replit.internal/npm/mkdirp-classic/-/mkdirp-classic-0.5.3.tgz
+  node_modules/mysql2  http://package-firewall.replit.internal/npm/mysql2/-/mysql2-3.26.1.tgz
+  node_modules/mysql2/node_modules/iconv-lite  http://package-firewall.replit.internal/npm/iconv-lite/-/iconv-lite-0.7.3.tgz
+  node_modules/napi-build-utils  http://package-firewall.replit.internal/npm/napi-build-utils/-/napi-build-utils-2.0.0.tgz
+  node_modules/node-abi  http://package-firewall.replit.internal/npm/node-abi/-/node-abi-3.104.0.tgz
+  node_modules/object.assign  http://package-firewall.replit.internal/npm/object.assign/-/object.assign-4.1.7.tgz
+  node_modules/own-keys  http://package-firewall.replit.internal/npm/own-keys/-/own-keys-1.0.2.tgz
+  node_modules/path-is-absolute  http://package-firewall.replit.internal/npm/path-is-absolute/-/path-is-absolute-1.0.1.tgz
+  node_modules/possible-typed-array-names  http://package-firewall.replit.internal/npm/possible-typed-array-names/-/possible-typed-array-names-1.1.0.tgz
+  node_modules/prebuild-install  http://package-firewall.replit.internal/npm/prebuild-install/-/prebuild-install-7.1.3.tgz
+  node_modules/prebuild-install/node_modules/tar-fs  http://package-firewall.replit.internal/npm/tar-fs/-/tar-fs-2.1.6.tgz
+  node_modules/prebuild-install/node_modules/tar-stream  http://package-firewall.replit.internal/npm/tar-stream/-/tar-stream-2.2.0.tgz
+  node_modules/process-nextick-args  http://package-firewall.replit.internal/npm/process-nextick-args/-/process-nextick-args-2.0.1.tgz
+  node_modules/rc  http://package-firewall.replit.internal/npm/rc/-/rc-1.2.8.tgz
+  node_modules/readdir-glob  http://package-firewall.replit.internal/npm/readdir-glob/-/readdir-glob-1.1.3.tgz
+  node_modules/readdir-glob/node_modules/brace-expansion  http://package-firewall.replit.internal/npm/brace-expansion/-/brace-expansion-2.1.8.tgz
+  node_modules/readdir-glob/node_modules/minimatch  http://package-firewall.replit.internal/npm/minimatch/-/minimatch-5.1.9.tgz
+  node_modules/reflect.getprototypeof  http://package-firewall.replit.internal/npm/reflect.getprototypeof/-/reflect.getprototypeof-1.0.10.tgz
+  node_modules/rimraf  http://package-firewall.replit.internal/npm/rimraf/-/rimraf-2.7.1.tgz
+  node_modules/safe-array-concat  http://package-firewall.replit.internal/npm/safe-array-concat/-/safe-array-concat-1.1.4.tgz
+  node_modules/safe-push-apply  http://package-firewall.replit.internal/npm/safe-push-apply/-/safe-push-apply-1.0.0.tgz
+  node_modules/safe-regex-test  http://package-firewall.replit.internal/npm/safe-regex-test/-/safe-regex-test-1.1.0.tgz
+  node_modules/semver  http://package-firewall.replit.internal/npm/semver/-/semver-7.8.6.tgz
+  node_modules/set-proto  http://package-firewall.replit.internal/npm/set-proto/-/set-proto-1.0.0.tgz
+  node_modules/setimmediate  http://package-firewall.replit.internal/npm/setimmediate/-/setimmediate-1.0.5.tgz
+  node_modules/simple-concat  http://package-firewall.replit.internal/npm/simple-concat/-/simple-concat-1.0.1.tgz
+  node_modules/simple-get  http://package-firewall.replit.internal/npm/simple-get/-/simple-get-4.0.1.tgz
+  node_modules/specificity  http://package-firewall.replit.internal/npm/specificity/-/specificity-1.0.0.tgz
+  node_modules/specificity/node_modules/css-tree  http://package-firewall.replit.internal/npm/css-tree/-/css-tree-2.3.1.tgz
+  node_modules/specificity/node_modules/mdn-data  http://package-firewall.replit.internal/npm/mdn-data/-/mdn-data-2.0.30.tgz
+  node_modules/sql-escaper  http://package-firewall.replit.internal/npm/sql-escaper/-/sql-escaper-1.10.3.tgz
+  node_modules/stop-iteration-iterator  http://package-firewall.replit.internal/npm/stop-iteration-iterator/-/stop-iteration-iterator-1.1.0.tgz
+  node_modules/string.prototype.trim  http://package-firewall.replit.internal/npm/string.prototype.trim/-/string.prototype.trim-1.2.11.tgz
+  node_modules/string.prototype.trimend  http://package-firewall.replit.internal/npm/string.prototype.trimend/-/string.prototype.trimend-1.0.10.tgz
+  node_modules/string.prototype.trimstart  http://package-firewall.replit.internal/npm/string.prototype.trimstart/-/string.prototype.trimstart-1.0.8.tgz
+  node_modules/strip-json-comments  http://package-firewall.replit.internal/npm/strip-json-comments/-/strip-json-comments-2.0.1.tgz
+  node_modules/tmp  http://package-firewall.replit.internal/npm/tmp/-/tmp-0.2.7.tgz
+  node_modules/traverse  http://package-firewall.replit.internal/npm/traverse/-/traverse-0.3.10.tgz
+  node_modules/tunnel-agent  http://package-firewall.replit.internal/npm/tunnel-agent/-/tunnel-agent-0.6.0.tgz
+  node_modules/typed-array-buffer  http://package-firewall.replit.internal/npm/typed-array-buffer/-/typed-array-buffer-1.0.3.tgz
+  node_modules/typed-array-byte-length  http://package-firewall.replit.internal/npm/typed-array-byte-length/-/typed-array-byte-length-1.0.3.tgz
+  node_modules/typed-array-byte-offset  http://package-firewall.replit.internal/npm/typed-array-byte-offset/-/typed-array-byte-offset-1.0.5.tgz
+  node_modules/typed-array-length  http://package-firewall.replit.internal/npm/typed-array-length/-/typed-array-length-1.0.8.tgz
+  node_modules/typedarray.prototype.slice  http://package-firewall.replit.internal/npm/typedarray.prototype.slice/-/typedarray.prototype.slice-1.0.6.tgz
+  node_modules/unbox-primitive  http://package-firewall.replit.internal/npm/unbox-primitive/-/unbox-primitive-1.1.0.tgz
+  node_modules/unzipper  http://package-firewall.replit.internal/npm/unzipper/-/unzipper-0.10.14.tgz
+  node_modules/unzipper/node_modules/isarray  http://package-firewall.replit.internal/npm/isarray/-/isarray-1.0.0.tgz
+  node_modules/unzipper/node_modules/readable-stream  http://package-firewall.replit.internal/npm/readable-stream/-/readable-stream-2.3.8.tgz
+  node_modules/unzipper/node_modules/safe-buffer  http://package-firewall.replit.internal/npm/safe-buffer/-/safe-buffer-5.1.2.tgz
+  node_modules/unzipper/node_modules/string_decoder  http://package-firewall.replit.internal/npm/string_decoder/-/string_decoder-1.1.1.tgz
+  node_modules/uuid  http://package-firewall.replit.internal/npm/uuid/-/uuid-8.3.2.tgz
+  node_modules/which-boxed-primitive  http://package-firewall.replit.internal/npm/which-boxed-primitive/-/which-boxed-primitive-1.1.1.tgz
+  node_modules/which-builtin-type  http://package-firewall.replit.internal/npm/which-builtin-type/-/which-builtin-type-1.2.1.tgz
+  node_modules/which-collection  http://package-firewall.replit.internal/npm/which-collection/-/which-collection-1.0.2.tgz
+  node_modules/which-typed-array  http://package-firewall.replit.internal/npm/which-typed-array/-/which-typed-array-1.1.24.tgz
+  node_modules/zip-stream  http://package-firewall.replit.internal/npm/zip-stream/-/zip-stream-4.1.1.tgz
+  node_modules/zip-stream/node_modules/archiver-utils  http://package-firewall.replit.internal/npm/archiver-utils/-/archiver-utils-3.0.4.tgz
+
+Fix (rewrites the host only, leaves versions and integrity hashes alone):
+
+  sed -E -i 's#https?://package-firewall\.replit\.(local|internal)/npm/#https://registry.npmjs.org/#g' package-lock.json
+
+Then re-run this check. If the host above is not the Replit proxy, do not
+blind-rewrite it — work out where it came from first.
+
+
+──────── main-branch-files — deployment config is tracked on carrying branches, never on main
+[check-main-branch-files] OK — on branch "m", which is neither main nor a carrying branch (freeman-dev, freeman-uat); no requirement either way.
+
+──────── carrying-branch-drift — carrying branches hold no application work that is missing from main
+[check-carrying-branch-drift] OK — on branch "m", not a carrying branch (freeman-dev, freeman-uat); nothing to compare.
+
+──────── component-imports — components import, hold foreign keys into, or name in raw SQL only themselves, core, or declared dependencies
+Component import boundary violations:
+
+  client/src/plugins/wizards/report_trust_coverage_conflicts/ResultsTable.tsx:8 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  client/src/plugins/wizards/report_trust_coverage_conflicts/ResultsTable.tsx:9 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/plugins/ledger/charge/plugins/sitespecific-bao-dp.ts:18 imports from components/worker.relations. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/plugins/wizards/engine/types/bao_monthly_hours.ts:4 imports from components/sitespecific.gbhet.legal. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/plugins/wizards/plugins/report-trust-coverage-conflicts.ts:5 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/plugins/wizards/plugins/report-trust-coverage-conflicts.ts:8 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/plugins/wizards/plugins/report-trust-coverage-conflicts.ts:9 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/services/coverage-spans/compare.ts:1 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/services/coverage-spans/compare.ts:2 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/services/coverage-spans/compare.ts:3 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/services/coverage-spans/compare.ts:4 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/services/coverage-spans/source-readiness.ts:2 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  server/services/coverage-spans/source-readiness.ts:3 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/edi-smoke-helpers.ts:26 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/s1-relationship-endpoint-retarget-smoke.ts:19 imports from components/worker.relations. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-carelon.ts:32 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-carelon.ts:33 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-carelon.ts:34 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-dentwell.ts:28 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-dentwell.ts:29 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-dentwell.ts:30 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-framework-extensions.ts:31 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-framework-extensions.ts:41 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-framework-extensions.ts:47 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-framework-extensions.ts:48 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-hinge.ts:26 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-hinge.ts:27 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-hinge.ts:28 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-local11.ts:27 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-local11.ts:28 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-local11.ts:29 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-mlk.ts:26 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-mlk.ts:27 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-mlk.ts:28 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-reltype-rp-ex.ts:15 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-reltype-rp-ex.ts:16 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-reltype-rp-ex.ts:17 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-reltype-rp-ex.ts:18 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-smf-fixedwidth.ts:31 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-smf-fixedwidth.ts:32 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-smf-fixedwidth.ts:36 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-smf-fixedwidth.ts:42 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-smf-fixedwidth.ts:48 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-wmb-dependents.ts:33 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-wmb-dependents.ts:34 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-wmb-dependents.ts:35 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/smoke-edi-wmb-dependents.ts:36 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/oneoffs/test-hours-impact-horizon.ts:26 imports from components/sitespecific.gbhet.legal. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  scripts/s1-migration/load-relationships.ts:70 imports from components/worker.relations. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+  tests/wizards/validation-progress-db.test.ts:146 imports from components/trust.providers.edi. Core may import only from core-registered component directories; reach an optional component through the generated registration modules.
+
+Move shared code into the component both depend on (or into core), or declare the dependency.
+
+──────── maintenance-guards — outbound vendor calls are refused during maintenance mode
+
+[check-maintenance-guards] FAILED
+
+An outbound call can bypass maintenance mode.
+
+Maintenance mode makes the database read-only, but an SMS, an email, a
+letter or a metered geocode cannot be rolled back when maintenance ends.
+The refusal, the failure hold and the audit trail all live in the web
+client framework, so every outbound call goes through wcRequest / wcUncachedRequest
+from server/services/webclient.
+
+  server/plugins/wc-vendors/plugins/google-geocoding.ts:154  declares webclient HTTP transport but calls global fetch, bypassing destination policy
+      → Use the resolved vendor context's http.fetch capability; do not fall back to global fetch.
+
+
+──────── theme-color-vars — theme colour variables are named as-is, never wrapped in hsl()
+[check-theme-color-vars] OK — no theme colour variable is wrapped in a colour function (32 whole-colour variables, 3491 files scanned).
+
+──────── date-formatting — browser code formats dates through the zone-aware wrapper
+[check-date-formatting] OK — browser code formats dates through @/lib/date-format (1101 files scanned).
+
+──────── provenance-columns — no new bespoke created/modified column outside the documented keep list
+Checking for bespoke provenance columns...
+
+✓ No bespoke provenance columns outside the allowlist (34 allowlisted column(s) across 306 schema file(s)).
+
+──────── browser-timezone — only the resolver plumbing asks what zone the browser is in
+[check-browser-timezone] OK — no browser code asks where the browser is (1098 files scanned, 5 exempt).
+
+════════ architecture lint summary
+  FAIL  docker-build-variants
+  FAIL  env-registry
+  FAIL  storage-encapsulation
+  PASS  denorm-declarations
+  PASS  html-utils
+  FAIL  constraint-names
+  FAIL  database-error-inspection
+  FAIL  component-table-order
+  PASS  component-manifest-coverage
+  PASS  core-migration-component-tables
+  FAIL  lockfile-registry
+  PASS  main-branch-files
+  PASS  carrying-branch-drift
+  FAIL  component-imports
+  FAIL  maintenance-guards
+  PASS  theme-color-vars
+  PASS  date-formatting
+  PASS  provenance-columns
+  PASS  browser-timezone
+
+[lint] FAILED — 9 of 19 rule(s): docker-build-variants, env-registry, storage-encapsulation, constraint-names, database-error-inspection, component-table-order, lockfile-registry, component-imports, maintenance-guards. Each rule's own output above says how to fix it.
+

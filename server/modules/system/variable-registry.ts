@@ -4,10 +4,7 @@ import type { InsertVariable } from "@shared/schema";
 import { TERMINOLOGY_VARIABLE_NAME, terminologySchema, TERM_REGISTRY } from "@shared/terminology";
 import { buildContext, checkAccess } from "../../services/access-policy-evaluator";
 import { isComponentEnabled } from "../components";
-import { dispatchEbaSettingsSchema } from "../dispatch/eba-config";
 import { dispatchSeniorityResetSettingsSchema } from "../dispatch/seniority-reset-config";
-import { dispatchDncNotificationConfigSchema } from "../dispatch/dnc-config";
-import { workerBanNotificationConfigSchema } from "../worker-ban-config";
 import { entityFilesConfigSchema } from "../../services/entity-files/config";
 import { entityNotesConfigSchema } from "../../services/entity-notes/config";
 import { authSettingsSchema } from "../../auth/auth-settings";
@@ -43,6 +40,7 @@ import {
   workerMatchStopLevelsSchema,
   workerMatchUploadModeSchema,
 } from "../../services/worker-match/settings";
+import { LOG_RETENTION_VARIABLE, logRetentionPolicySchema } from "@shared/log-retention";
 
 /**
  * Unified per-variable registry.
@@ -111,6 +109,7 @@ const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
   [WORKER_MATCH_SETTING_VARIABLES.fundContactEmail]: {
     readTier: "admin", writeTier: "admin", schema: workerMatchFundContactEmailSchema, onWrite: invalidateWorkerMatchSettings,
   },
+  [LOG_RETENTION_VARIABLE]: { readTier: "admin", writeTier: "admin", schema: logRetentionPolicySchema },
   "message_defaults:email": { readTier: "admin", writeTier: "admin", schema: emailMessageDefaultsSchema },
   "message_defaults:postal": { readTier: "admin", writeTier: "admin", schema: postalMessageDefaultsSchema },
   // Role assignments for externally scoped users (admin read/write).
@@ -127,43 +126,14 @@ const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
   employer_user_roles_optional: {
     schema: z.array(z.string()).transform((ids) => Array.from(new Set(ids))),
   },
-  trust_provider_user_roles_required: {
-    schema: z.array(z.string()).transform((ids) => Array.from(new Set(ids))),
-  },
-  trust_provider_user_roles_optional: {
-    schema: z.array(z.string()).transform((ids) => Array.from(new Set(ids))),
-  },
-
-  // Staff-readable, gated by the grievance component (deadline coloring)
-  "grievance.deadline_thresholds": { readTier: "staff", component: "grievance" },
 
   // Dispatch-owned settings (component-gated in both directions)
-  dispatch_eba_settings: {
-    readTier: "authenticated",
-    component: "dispatch",
-    schema: dispatchEbaSettingsSchema,
-  },
   dispatch_seniority_reset_settings: {
     component: "dispatch",
     schema: dispatchSeniorityResetSettingsSchema.transform((v) => ({
       triggerStatuses: Array.from(new Set(v.triggerStatuses)),
     })),
   },
-  dispatch_dnc_notifications: {
-    component: "dispatch",
-    schema: dispatchDncNotificationConfigSchema,
-  },
-
-  // Teamsters 631: member-status option IDs to sync (admin read/write,
-  // gated by the sitespecific.t631.client component). Stored by option ID
-  // so renaming a status does not lose the selection.
-  "sitespecific.t631.ms_to_sync": {
-    component: "sitespecific.t631.client",
-    schema: z.array(z.string()).transform((ids) => Array.from(new Set(ids))),
-  },
-
-  // Worker ban notification settings (admin read/write)
-  worker_ban_notifications: { schema: workerBanNotificationConfigSchema },
 
   // Auth settings: provisioning modes + SAML role mappings (admin read/write).
   // Role existence is additionally validated by PUT /api/admin/auth-settings.
@@ -187,15 +157,6 @@ const VARIABLE_REGISTRY: Record<string, VariableRegistryEntry> = {
     readTier: "authenticated",
     component: "ledger",
     schema: onlinePaymentAuthorizationTextsSchema,
-  },
-
-  // Worker TOS absence banner HTML (any authenticated user can read,
-  // staff can write; gated by the worker.tos component)
-  "worker.tos.absent_banner": {
-    readTier: "authenticated",
-    writeTier: "staff",
-    component: "worker.tos",
-    schema: z.string(),
   },
 
   // Fully public — needed by logged-out pages (login screen, header badge)
@@ -286,6 +247,14 @@ function buildEnvOverrideEntry(rowName: string): VariableRegistryEntry {
       await refreshEnvOverrides();
     },
   };
+}
+
+/** Component declarations use the same validation/access boundary as core. */
+export function registerVariableEntry(name: string, entry: VariableRegistryEntry): void {
+  if (!name || Object.hasOwn(VARIABLE_REGISTRY, name) || name.startsWith(ENV_OVERRIDE_ROW_PREFIX)) {
+    throw new Error(`Duplicate or reserved variable entry: ${name}`);
+  }
+  VARIABLE_REGISTRY[name] = Object.freeze({ ...entry });
 }
 
 function resolveEntry(name: string): VariableRegistryEntry | undefined {

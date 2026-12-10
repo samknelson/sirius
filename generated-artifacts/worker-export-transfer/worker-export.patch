@@ -1,0 +1,265 @@
+diff --git a/server/help/system/worker-records.ts b/server/help/system/worker-records.ts
+index 0fcb970b2..0659ca127 100644
+--- a/server/help/system/worker-records.ts
++++ b/server/help/system/worker-records.ts
+@@ -7,6 +7,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
+     summary: "Find workers using the available filters, check existing identities before creating a record, and protect sensitive information in exports.",
+     details: `
+       <h3>Purpose</h3><p>Use the worker directory to find a person and open their record.</p>
++      <p><strong>Export CSV</strong> includes the worker's current Work Status alongside membership information. When card checks are enabled, it also includes <strong>Card Check Signature Date</strong>: the latest recorded signature date among that worker's signed card checks, in YYYY-MM-DD format. A blank date means no dated signed card check was found. Pending or revoked card checks do not supply this date. This column is omitted when card checks are disabled.</p>
+       <h3>Before you start</h3><p>Directory access uses the worker-list policy; adding workers requires staff access. Filter and export availability depend on your permissions and enabled features.</p>
+       <h3>How to use this page</h3><ol><li>Use the Name/ID search for names, Sirius IDs, or configured worker IDs. If you have SSN access, you can also search a full SSN or exactly its last four digits.</li><li>Expand the filter sections you need: Contact, Membership, Employment, Work Status, Benefits, and Political. Only sections and controls supported by enabled features appear. Contact contains email, phone, and address search.</li><li>Choose filter values, then select <strong>Apply</strong>. Editing a selection does not change the displayed results until you apply it. Closing a section keeps its draft selections.</li><li>Use <strong>All</strong>, <strong>None</strong>, or <strong>Invert</strong> in multiselects. These actions include choices hidden by the dropdown search. None removes that filter; it does not request zero workers. Group All/None changes only that metadata group.</li><li>Review applied filter chips. Remove a chip to remove that applied restriction, or use <strong>Clear</strong> to reset the search and filters.</li><li>Open a matching record and confirm it is the intended person. Before <strong>Export CSV</strong>, check the applied filters: the download can contain sensitive personal information. Export and select-all use the applied population, not unsubmitted draft changes.</li><li>If no matching person exists and you have create access, open Add and complete the required identity fields.</li></ol>
+       <h3>Results and status meanings</h3><p>Selecting an employer for a new search defaults to <strong>Currently employed, including leave</strong>. This uses the configured Employed flag on the latest employment status at a selected employer, not a status name or employment elsewhere. Choose <strong>Ever worked there</strong> for historical employment or the specific-status mode to choose latest employment statuses. An explicit mode stays selected when you edit the employer list; removing every employer clears employer-dependent settings. Restored legacy employer filters retain their historical meaning.</p><p><strong>Work Status</strong> describes the worker overall and is separate from employer-relative Employment. Membership statuses are grouped by their configured industry. Benefits includes current benefit filters and, where offered, Subscriber and Dependent history controls. Their optional month ranges concern the earliest retained role coverage, not just current coverage.</p><p>Configured list worker IDs appear as labeled lines below the name, in configured order. Missing values are omitted. When list ID types are configured, they replace the Sirius-ID subtitle; the job-title subtitle remains. Without configured list types, the Sirius-ID subtitle remains.</p>
+diff --git a/server/modules/workers/export.ts b/server/modules/workers/export.ts
+index 374fc3a75..72c645f5a 100644
+--- a/server/modules/workers/export.ts
++++ b/server/modules/workers/export.ts
+@@ -1,6 +1,7 @@
+ import type { Express, RequestHandler } from "express";
+ import { stringify } from "csv-stringify/sync";
+ import type { EmployerStorage } from "../../storage/employers/employers";
++import type { CardcheckStorage } from "../../storage/cardchecks";
+ import type {
+   WorkerIdStorage,
+   ShowOnListsIdType,
+@@ -32,6 +33,7 @@ export interface WorkerExportDependencies {
+   >;
+   employers: Pick<EmployerStorage, "getByIds">;
+   getMemberStatusOptions: () => Promise<Array<{ id: string; name: string }>>;
++  cardchecks: Pick<CardcheckStorage, "getLatestSignedDatesByWorkerIds">;
+ }
+ 
+ const EXPORT_BATCH_SIZE = 250;
+@@ -80,6 +82,7 @@ function workerToCsvRow(
+   memberStatusNameMap: Map<string, string>,
+   includeBenefits: boolean,
+   includeSsn: boolean,
++  cardcheckDates: Map<string, string | null> | null,
+ ): Record<string, string> {
+   const row: Record<string, string> = {
+     "First Name": worker.given || "",
+@@ -101,6 +104,11 @@ function workerToCsvRow(
+     .filter((name): name is string => !!name)
+     .join("; ");
+ 
++  if (cardcheckDates) {
++    row["Card Check Signature Date"] = cardcheckDates.get(worker.id) || "";
++  }
++  row["Work Status"] = worker.work_status_name || "";
++
+   const employerIds: string[] = (worker as any).denorm_employer_ids || [];
+   row["Employer(s)"] = employerIds
+     .map((id) => employerNameMap.get(id))
+@@ -130,6 +138,7 @@ function buildColumns(
+   showOnListsTypes: ShowOnListsIdType[],
+   includeBenefits: boolean,
+   includeSsn: boolean,
++  includeCardchecks: boolean,
+ ): string[] {
+   return [
+     "First Name",
+@@ -140,6 +149,8 @@ function buildColumns(
+     "Job Title",
+     "Bargaining Unit",
+     "Member Status",
++    ...(includeCardchecks ? ["Card Check Signature Date"] : []),
++    "Work Status",
+     "Employer(s)",
+     "Street",
+     "Address Line 2",
+@@ -314,7 +325,8 @@ export function registerWorkerExportRoute(
+         const memberStatusNameMap = new Map<string, string>(
+           memberStatusOptions.map((option) => [option.id, option.name]),
+         );
+-        const columns = buildColumns(showOnListsTypes, includeBenefits, !ssnFilter);
++        const includeCardchecks = isCacheInitialized() && isComponentEnabledSync("cardcheck");
++        const columns = buildColumns(showOnListsTypes, includeBenefits, !ssnFilter, includeCardchecks);
+ 
+         const filename = `workers_export_${new Date()
+           .toISOString()
+@@ -384,13 +396,16 @@ export function registerWorkerExportRoute(
+             ) as Set<string>,
+           ];
+           const enrichmentStartedAt = Date.now();
+-          const [workerIdRecords, employerRecords] = await withExportTimeout(
++          const [workerIdRecords, employerRecords, signedDates] = await withExportTimeout(
+             Promise.all([
+               dependencies.workerIds.getWorkerIdsForListByWorkerIds(
+                 workerIdsList,
+                 showOnListsTypes,
+               ),
+               dependencies.employers.getByIds(employerIds),
++              includeCardchecks
++                ? dependencies.cardchecks.getLatestSignedDatesByWorkerIds(workerIdsList)
++                : Promise.resolve([]),
+             ]),
+             "batch enrichment",
+           );
+@@ -408,6 +423,9 @@ export function registerWorkerExportRoute(
+           const employerNameMap = new Map(
+             employerRecords.map((employer) => [employer.id, employer.name]),
+           );
++          const cardcheckDates = includeCardchecks
++            ? new Map(signedDates.map(record => [record.workerId, record.signedDate]))
++            : null;
+           const csvRows = workers.map((worker: WorkerWithDetails) =>
+             workerToCsvRow(
+               worker,
+@@ -417,6 +435,7 @@ export function registerWorkerExportRoute(
+               memberStatusNameMap,
+               includeBenefits,
+               !ssnFilter,
++              cardcheckDates,
+             ),
+           );
+ 
+diff --git a/server/routes.ts b/server/routes.ts
+index 3ccd77903..ecedc85e3 100644
+--- a/server/routes.ts
++++ b/server/routes.ts
+@@ -843,6 +843,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
+     workers: storage.workers,
+     workerIds: storage.workerIds,
+     employers: storage.employers,
++    cardchecks: storage.cardchecks,
+     getMemberStatusOptions: async () => {
+       const config = getOptionsType("worker-ms");
+       return config ? config.getAll() : [];
+diff --git a/server/storage/cardchecks.ts b/server/storage/cardchecks.ts
+index feccc6c0c..d29ae1027 100644
+--- a/server/storage/cardchecks.ts
++++ b/server/storage/cardchecks.ts
+@@ -226,6 +226,7 @@ export interface CardcheckStorage {
+    * (mirrors the member-status scan's semantics).
+    */
+   getSignedWorkerIds(workerIds: string[], definitionIds?: string[]): Promise<string[]>;
++  getLatestSignedDatesByWorkerIds(workerIds: string[]): Promise<Array<{ workerId: string; signedDate: string | null }>>;
+   getCardcheckReport(filters: CardcheckReportFilters): Promise<CardcheckReportItem[]>;
+   createCardcheck(data: InsertCardcheck): Promise<Cardcheck>;
+   updateCardcheck(id: string, data: Partial<InsertCardcheck>): Promise<Cardcheck | undefined>;
+@@ -380,6 +381,20 @@ export function createCardcheckStorage(): CardcheckStorage {
+       return summaries;
+     },
+ 
++    async getLatestSignedDatesByWorkerIds(workerIds: string[]): Promise<Array<{ workerId: string; signedDate: string | null }>> {
++      if (workerIds.length === 0) return [];
++      return getClient()
++        .select({
++          workerId: cardchecks.workerId,
++          // Format in PostgreSQL to preserve the stored calendar date without
++          // applying the server/browser timezone to a date-only CSV field.
++          signedDate: sql<string | null>`to_char(max(${cardchecks.signedDate}), 'YYYY-MM-DD')`,
++        })
++        .from(cardchecks)
++        .where(and(inArray(cardchecks.workerId, workerIds), eq(cardchecks.status, "signed")))
++        .groupBy(cardchecks.workerId);
++    },
++
+     async getSignedWorkerIds(workerIds: string[], definitionIds?: string[]): Promise<string[]> {
+       if (workerIds.length === 0) return [];
+       const client = getClient();
+diff --git a/tests/workers/worker-export-db-scale.test.ts b/tests/workers/worker-export-db-scale.test.ts
+index 3d2463af8..d41966839 100644
+--- a/tests/workers/worker-export-db-scale.test.ts
++++ b/tests/workers/worker-export-db-scale.test.ts
+@@ -172,6 +172,7 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
+             getWorkerIdsForListByWorkerIds: async () => [],
+           },
+           employers: { getByIds: async () => [] },
++          cardchecks: { getLatestSignedDatesByWorkerIds: async () => [] },
+           getMemberStatusOptions: async () => [],
+         });
+         const server = http.createServer(app);
+diff --git a/tests/workers/worker-export-role-filter-validation.test.ts b/tests/workers/worker-export-role-filter-validation.test.ts
+index 0a53f300a..965c168f6 100644
+--- a/tests/workers/worker-export-role-filter-validation.test.ts
++++ b/tests/workers/worker-export-role-filter-validation.test.ts
+@@ -33,6 +33,7 @@ describe("worker export role-filter validation", () => {
+           getWorkerIdsForListByWorkerIds: vi.fn(),
+         },
+         employers: { getByIds: vi.fn() },
++        cardchecks: { getLatestSignedDatesByWorkerIds: vi.fn() },
+         getMemberStatusOptions,
+       },
+     );
+diff --git a/tests/workers/worker-export.test.ts b/tests/workers/worker-export.test.ts
+index ec08cc376..891304503 100644
+--- a/tests/workers/worker-export.test.ts
++++ b/tests/workers/worker-export.test.ts
+@@ -7,6 +7,12 @@ import { registerWorkerExportRoute } from "../../server/modules/workers/export";
+ import { parseWorkerSsnFilter } from "../../server/modules/workers/ssn-filter";
+ import type { WorkerExportCursor, WorkerWithDetails } from "../../server/storage/workers";
+ 
++const cardcheckFeature = vi.hoisted(() => ({ enabled: false }));
++vi.mock("../../server/services/component-cache", () => ({
++  isCacheInitialized: () => true,
++  isComponentEnabledSync: (id: string) => id === "cardcheck" && cardcheckFeature.enabled,
++}));
++
+ const batchCalls: Array<{
+   params: Record<string, unknown>;
+   cursor: WorkerExportCursor | null;
+@@ -102,6 +108,10 @@ beforeAll(async () => {
+         }));
+       }),
+     },
++    cardchecks: {
++      getLatestSignedDatesByWorkerIds: async (ids: string[]) =>
++        ids.includes("worker-1") ? [{ workerId: "worker-1", signedDate: "2026-06-15" }] : [],
++    },
+     getMemberStatusOptions: getStatusOptions = vi.fn(async () => [
+       { id: "member-status-1", name: "Good Standing" },
+     ]),
+@@ -119,6 +129,7 @@ afterAll(async () => {
+ });
+ 
+ beforeEach(() => {
++  cardcheckFeature.enabled = false;
+   rows = [];
+   batchCalls.length = 0;
+   workerIdCalls.length = 0;
+@@ -159,6 +170,8 @@ describe("GET /api/workers/export", () => {
+     expect(secure.status).toBe(200);
+     const csv = await secure.text();
+     expect(csv).not.toContain("SSN");
++    expect(csv).not.toContain("Card Check Signature Date");
++    expect(csv).toContain("Work Status");
+     expect(batchCalls.at(-1)?.params).toMatchObject({ ...filters, ssnFilter: { mode: "last4", digits: "6789" } });
+   });
+   it("rejects invalid directory filters before starting a CSV response", async () => {
+@@ -181,6 +194,7 @@ describe("GET /api/workers/export", () => {
+     }
+   });
+   it("streams complete ordered batches with stable columns, enrichment, and CSV escaping", async () => {
++    cardcheckFeature.enabled = true;
+     rows = Array.from({ length: 251 }, (_, index) => makeWorker(index + 1));
+ 
+     const response = await fetch(
+@@ -198,12 +212,15 @@ describe("GET /api/workers/export", () => {
+       "First Name": 'Ada, "A"',
+       "Employee ID": "E-worker-1",
+       "Member Status": "Good Standing",
++      "Work Status": "Active",
++      "Card Check Signature Date": "2026-06-15",
+       "Employer(s)": "Acme, Inc.",
+       "Current Benefits": "Medical, Core",
+     });
+     expect(firstRecord.Street).toBe("1 Main\nSuite 2");
+     expect(firstRecord["Address Line 2"]).toBe("Unit 4B");
+     expect(lastRecord["First Name"]).toBe("Given 251");
++    expect(lastRecord["Card Check Signature Date"]).toBe("");
+     expect(batchCalls.map((call) => call.cursor)).toEqual([
+       null,
+       { values: ["250"] },
+diff --git a/tests/workers/worker-ssn-list.test.ts b/tests/workers/worker-ssn-list.test.ts
+index 67cbee395..3391a0568 100644
+--- a/tests/workers/worker-ssn-list.test.ts
++++ b/tests/workers/worker-ssn-list.test.ts
+@@ -57,6 +57,7 @@ beforeAll(async () => {
+     workers: { getWorkersForExportBatch: batch },
+     workerIds: { getShowOnListsIdTypes: async () => [], getWorkerIdsForListByWorkerIds: async () => [] },
+     employers: { getByIds: async () => [] },
++    cardchecks: { getLatestSignedDatesByWorkerIds: async () => [] },
+     getMemberStatusOptions: async () => [],
+   });
+   server = http.createServer(app);

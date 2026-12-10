@@ -1,0 +1,2 @@
+- [Enqueue choices](bulk-enqueue-modal-choices.md) — new/existing messages and optional templates; preserve a compliance message's captured report.
+- [Offline mailing completion](offline-mail-download-completion.md) — CSV download completes history; outstanding recipients by default, no live postal call.

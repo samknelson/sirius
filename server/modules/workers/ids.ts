@@ -1,19 +1,22 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express } from "express";
 import { storage } from "../../storage";
 import { createUnifiedOptionsStorage } from "../../storage/unified-options";
 import { checkAccessInline, requireAccess } from "../../services/access-policy-evaluator";
+import { getEffectiveUser } from "../masquerade";
+import { ALTERNATE_TAX_ID, TaxIdentityReviewError } from "@shared/utils/worker-tax-identity";
 import { isSystemWorkerIdType } from "@shared/worker-identity";
 import { WorkerSsnIdentityError } from "../../storage/workers/ssn-identity";
-
-/**
- * System worker ID types (Reported SSN (unconfirmed), Incorrectly reported
- * SSN, Previous SSN, Alternate Tax ID) are written only by the upload and the
- * SSN services, never by hand; their values are SSN-shaped, so only staff
- * see them.
- */
 const SYSTEM_ID_REFUSAL = "This ID is maintained by the system (SSN handling) and cannot be added, edited or deleted here.";
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
+
+async function canManageTaxIds(req: any): Promise<boolean> {
+  const { dbUser } = await getEffectiveUser(req.session, req.user);
+  return !!dbUser && (await storage.users.userHasPermission(dbUser.id, "admin")
+    || await storage.users.userHasPermission(dbUser.id, "staff")
+      && await storage.users.userHasPermission(dbUser.id, "workers.ssn"));
+}
 
 export function registerWorkerIdsRoutes(
   app: Express,
@@ -24,7 +27,9 @@ export function registerWorkerIdsRoutes(
   app.get("/api/workers/:workerId/ids", requireAccess('worker.view', req => req.params.workerId), async (req, res) => {
     try {
       const { workerId } = req.params;
-      const workerIds = await storage.workerIds.getWorkerIdsByWorkerId(workerId);
+      const sensitive = req.query.includeSensitive === "true";
+      if (sensitive && !await canManageTaxIds(req)) return res.status(403).json({ message: "Staff and SSN access are required to manage Alternate Tax IDs." });
+      const workerIds = await storage.workerIds.getWorkerIdsByWorkerId(workerId, sensitive);
       const staff = (await checkAccessInline(req, 'staff')).granted;
       if (!staff) {
         return res.json(workerIds.filter((row) => !isSystemWorkerIdType(row.typeId)));
@@ -50,7 +55,8 @@ export function registerWorkerIdsRoutes(
   app.get("/api/worker-ids/:id", requireAuth, requirePermission("staff"), async (req, res) => {
     try {
       const { id } = req.params;
-      const workerId = await storage.workerIds.getWorkerId(id);
+      const workerId = await storage.workerIds.getWorkerId(id, true);
+      if (workerId?.typeId === ALTERNATE_TAX_ID && !await canManageTaxIds(req)) return res.status(403).json({ message: "SSN access is required." });
       
       if (!workerId) {
         res.status(404).json({ message: "Worker ID not found" });
@@ -68,6 +74,7 @@ export function registerWorkerIdsRoutes(
     try {
       const { workerId } = req.params;
       const { typeId, value } = req.body;
+      if (typeId === ALTERNATE_TAX_ID && !await canManageTaxIds(req)) return res.status(403).json({ message: "SSN access is required." });
       
       if (!typeId || typeof typeId !== 'string' || !typeId.trim()) {
         return res.status(400).json({ message: "Type ID is required" });
@@ -116,10 +123,14 @@ export function registerWorkerIdsRoutes(
       
       res.status(201).json(newWorkerId);
     } catch (error: any) {
-      console.error("Error creating worker ID:", error);
+      if (error instanceof TaxIdentityReviewError) return res.status(400).json({ message: error.message });
+      console.error("Error creating worker ID");
       
       // Check for unique constraint violation
-      if (error.code === '23505' && error.constraint === 'worker_ids_type_id_value_unique') {
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_worker_id_type_id_unique') {
+        return res.status(409).json({ message: "This worker already has an ID of this type. Edit or delete the existing ID first." });
+      }
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_type_id_value_unique') {
         return res.status(409).json({ 
           message: "This ID value already exists for this type. Worker IDs must be unique." 
         });
@@ -134,13 +145,15 @@ export function registerWorkerIdsRoutes(
     try {
       const { id } = req.params;
       const { typeId, value } = req.body;
-
-      const current = await storage.workerIds.getWorkerId(id);
-      if (!current) {
+      const saved = await storage.workerIds.getWorkerId(id, true);
+      if (!saved) {
         return res.status(404).json({ message: "Worker ID not found" });
       }
-      if (isSystemWorkerIdType(current.typeId) || (typeof typeId === "string" && isSystemWorkerIdType(typeId.trim()))) {
+      if (isSystemWorkerIdType(saved.typeId) || (typeof typeId === "string" && isSystemWorkerIdType(typeId.trim()))) {
         return res.status(403).json({ message: SYSTEM_ID_REFUSAL });
+      }
+      if ((saved.typeId === ALTERNATE_TAX_ID || typeId === ALTERNATE_TAX_ID) && !await canManageTaxIds(req)) {
+        return res.status(403).json({ message: "SSN access is required." });
       }
       
       const updates: any = {};
@@ -165,7 +178,7 @@ export function registerWorkerIdsRoutes(
         }
         
         // Get the worker ID to check its type
-        const existingWorkerId = await storage.workerIds.getWorkerId(id);
+        const existingWorkerId = await storage.workerIds.getWorkerId(id, true);
         if (!existingWorkerId) {
           return res.status(404).json({ message: "Worker ID not found" });
         }
@@ -200,10 +213,14 @@ export function registerWorkerIdsRoutes(
       
       res.json(updatedWorkerId);
     } catch (error: any) {
-      console.error("Error updating worker ID:", error);
+      if (error instanceof TaxIdentityReviewError) return res.status(400).json({ message: error.message });
+      console.error("Error updating worker ID");
       
       // Check for unique constraint violation
-      if (error.code === '23505' && error.constraint === 'worker_ids_type_id_value_unique') {
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_worker_id_type_id_unique') {
+        return res.status(409).json({ message: "This worker already has an ID of this type. Edit or delete the existing ID first." });
+      }
+      if (getDatabaseError(error)?.code === '23505' && getDatabaseError(error)?.constraint === 'worker_ids_type_id_value_unique') {
         return res.status(409).json({ 
           message: "This ID value already exists for this type. Worker IDs must be unique." 
         });
@@ -217,10 +234,11 @@ export function registerWorkerIdsRoutes(
   app.delete("/api/worker-ids/:id", requireAuth, requirePermission("staff"), async (req, res) => {
     try {
       const { id } = req.params;
-      const current = await storage.workerIds.getWorkerId(id);
-      if (current && isSystemWorkerIdType(current.typeId)) {
+      const saved = await storage.workerIds.getWorkerId(id, true);
+      if (saved && isSystemWorkerIdType(saved.typeId)) {
         return res.status(403).json({ message: SYSTEM_ID_REFUSAL });
       }
+      if (saved?.typeId === ALTERNATE_TAX_ID && !await canManageTaxIds(req)) return res.status(403).json({ message: "SSN access is required." });
       const deleted = await storage.workerIds.deleteWorkerId(id);
       
       if (!deleted) {

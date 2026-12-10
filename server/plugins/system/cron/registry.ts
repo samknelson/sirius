@@ -15,6 +15,8 @@ export const cronPluginRegistry = new PluginRegistry<CronPlugin, CronManifestEnt
   getMetadata: (p) => p.metadata,
   toManifestEntry: (p) => ({
     ...p.metadata,
+    defaultSchedule: p.defaultSchedule,
+    defaultEnabled: p.defaultEnabled,
     configSchema: p.configSchema,
     uiSchema: p.uiSchema,
     // Surface the derived-schedule trait so the generic admin UI can render
@@ -44,6 +46,7 @@ export function getCronPlugin(id: string): CronPlugin | undefined {
 export async function executeCronPlugin(
   id: string,
   context: CronJobContext,
+  assertExecutionOwned: () => void = () => {},
 ): Promise<CronJobResult> {
   const plugin = cronPluginRegistry.get(id);
   if (!plugin) {
@@ -54,7 +57,10 @@ export async function executeCronPlugin(
   const serviceName = `cron-${id}`;
 
   try {
+    assertExecutionOwned();
     const result = await plugin.execute(context);
+    // A plugin finishing after local lease authority expired must not emit success.
+    assertExecutionOwned();
     logger.info(`${modePrefix}${result.message}`, {
       service: serviceName,
       jobId: context.jobId,

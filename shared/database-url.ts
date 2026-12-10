@@ -1,7 +1,7 @@
 /**
  * SINGLE source of truth for database connection-string resolution.
  *
- * Resolution rule (BAO external-database pattern): `EXTERNAL_DATABASE_URL`
+ * Resolution rule: `EXTERNAL_DATABASE_URL`
  * is authoritative for EVERY DB consumer — runtime pool (server/storage/db.ts),
  * logger gating (server/logger.ts), drizzle-kit (drizzle.config.ts) and
  * db-push (scripts/db-push.ts). One identical rule everywhere so schema

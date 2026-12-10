@@ -1,15 +1,27 @@
 import { WebSocket, WebSocketServer } from "ws";
 import type { Server } from "http";
 import type { IncomingMessage } from "http";
-import { parse as parseCookie } from "cookie";
+import type { Duplex } from "stream";
 import { logger } from "../logger";
-import { guardedPresentationDelivery } from "../privacy/socket";
+import { hasTrustedExplicitOrigin } from "../middleware/browser-request-protection";
+import { onSessionAuthorityEnded, sessionSocketIdentity } from "../auth/socket-authority";
+import { runOutsideTransaction } from "../storage/transaction-context";
+import { currentSessionAccounts, withRequestAccounts } from "../auth/account-authority";
+import { ParserBudget } from "../middleware/parser-budget";
 
-interface UserConnection {
+interface SocketAuthority {
+  sid: string;
+  ownerId: string;
   userId: string;
-  sessionId: string;
+  generation: unknown;
+  store: { get(sid: string, callback: (error: unknown, sess?: any) => void): void };
+}
+
+interface UserConnection extends SocketAuthority {
   ws: WebSocket;
   lastPing: number;
+  active: boolean;
+  unsubscribe: () => void;
 }
 
 interface AlertUpdateMessage {
@@ -37,6 +49,7 @@ type WebSocketMessage = AlertUpdateMessage | NotificationSummaryMessage | BadgeG
 const connections: Map<string, Set<UserConnection>> = new Map();
 let wss: WebSocketServer | null = null;
 let pingInterval: NodeJS.Timeout | null = null;
+let removeUpgradeListener: (() => void) | null = null;
 
 type ConnectionListener = (userId: string) => void;
 const connectionListeners: Set<ConnectionListener> = new Set();
@@ -101,76 +114,179 @@ export function initializeWebSocket(
   server: Server,
   sessionMiddleware: any
 ): WebSocketServer {
-  // Use `noServer` mode and route upgrades by path manually. Attaching with
-  // `{ server, path: "/ws" }` makes the `ws` library install an `upgrade`
-  // listener that aborts EVERY non-matching upgrade with HTTP 400 — including
-  // Vite's HMR socket (path "/"). That breaks hot-reload in development (the
-  // browser shows a failed/invalid WebSocket, which surfaces as the preview
-  // "not loading"). With `noServer` we only claim the "/ws" path and leave all
-  // other upgrades (Vite HMR, etc.) for their own handlers.
-  wss = new WebSocketServer({ noServer: true });
-
-  server.on("upgrade", (req, socket, head) => {
-    let pathname = "";
-    try {
-      pathname = new URL(req.url ?? "", "http://localhost").pathname;
-    } catch {
-      pathname = (req.url ?? "").split("?")[0];
-    }
-
-    if (pathname !== "/ws") {
-      // Not ours — leave the socket alone for other upgrade listeners
-      // (e.g. Vite HMR). Do NOT destroy it.
+  // The automatic { server, path } listener rejects other listeners' paths.
+  // Own only /ws, in every environment; Vite HMR keeps its own upgrade path.
+  // ws 8.23 also bounds fragment/chunk bookkeeping independently of payload bytes.
+  const socketOptions = {
+    noServer: true, path: "/ws", maxPayload: 4096,
+    perMessageDeflate: false, maxFragments: 128, maxBufferedChunks: 128,
+    closeTimeout: 1000,
+  };
+  const appWss = new WebSocketServer(socketOptions);
+  const pendingBudget = new ParserBudget({
+    active: 32, perKey: 4, attempts: 120, totalAttempts: 600, keys: 4096,
+  });
+  const connectionBudget = new ParserBudget({
+    active: 1024, perKey: 8, attempts: 60, totalAttempts: 600, keys: 4096,
+  });
+  const pending = new Set<Duplex>();
+  const authorized = new WeakMap<IncomingMessage, SocketAuthority>();
+  const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    if (req.url?.split("?")[0] !== "/ws") return;
+    const refuse = (status: string) => {
+      const timer = setTimeout(() => socket.destroy(), 1000);
+      timer.unref();
+      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => {
+        clearTimeout(timer);
+        socket.destroy();
+      });
+    };
+    // This session-authorized endpoint requires an explicit canonical Origin
+    // even for non-browser clients. No Referer, Host, forwarded-header, or
+    // missing-Origin exemption: Origin is a browser boundary, not client auth.
+    if (!hasTrustedExplicitOrigin(req.headers.origin)) {
+      refuse("403 Forbidden");
       return;
     }
-
-    wss!.handleUpgrade(req, socket, head, (ws) => {
-      wss!.emit("connection", ws, req);
-    });
-  });
+    if (head.length > 4096) return refuse("413 Payload Too Large");
+    // Transport address only: arbitrary X-Forwarded-For is not a rate identity.
+    const release = pendingBudget.acquire(req.socket.remoteAddress ?? "unknown");
+    if (!release) return refuse("429 Too Many Requests");
+    socket.pause();
+    pending.add(socket);
+    let stopped = false;
+    const stop = () => { stopped = true; pending.delete(socket); };
+    const onError = () => { stop(); socket.destroy(); };
+    socket.once("close", stop);
+    socket.once("error", onError);
+    const timer = setTimeout(() => {
+      stop();
+      socket.destroy();
+    }, 5000);
+    timer.unref();
+    // No ws receiver exists until session AND durable account authority pass.
+    void (async () => {
+      try {
+        const authority = await authenticateConnection(req, sessionMiddleware);
+        if (stopped || socket.destroyed || wss !== appWss) return;
+        if (!authority || !await validateAuthority(authority)) return refuse("401 Unauthorized");
+        if (stopped || socket.destroyed || wss !== appWss) return;
+        const releaseConnection = connectionBudget.acquire(authority.userId);
+        if (!releaseConnection) return refuse("429 Too Many Requests");
+        socket.once("close", releaseConnection);
+        authorized.set(req, authority);
+        appWss.handleUpgrade(req, socket, head, ws => {
+          ws.once("close", releaseConnection);
+          appWss.emit("connection", ws, req);
+        });
+        socket.resume();
+      } catch {
+        if (!stopped && !socket.destroyed) refuse("401 Unauthorized");
+      } finally {
+        clearTimeout(timer);
+        pending.delete(socket);
+        socket.off("close", stop);
+        socket.off("error", onError);
+        // Keep a hung authority lookup counted even after timeout/disconnect:
+        // otherwise repeated disconnects create unlimited outstanding DB work.
+        release();
+      }
+    })();
+  };
+  server.on("upgrade", onUpgrade);
+  removeUpgradeListener = () => {
+    server.off("upgrade", onUpgrade);
+    pending.forEach(socket => socket.destroy());
+    pending.clear();
+  };
+  wss = appWss;
 
   wss.on("connection", async (ws: WebSocket, req: IncomingMessage) => {
+    // Install handlers before asynchronous sign-in checks. A peer may disappear
+    // while the session store is answering; never register it afterwards.
+    let connection: UserConnection | undefined;
+    ws.on("close", () => {
+      if (connection) removeConnection(connection.userId, connection);
+    });
+    ws.on("error", () => {
+      if (connection) removeConnection(connection.userId, connection);
+    });
     try {
-      const userId = await authenticateConnection(req, sessionMiddleware);
+      const authority = authorized.get(req);
+      authorized.delete(req);
       
-      if (!userId) {
+      if (!authority || ws.readyState !== WebSocket.OPEN) {
         ws.close(4001, "Unauthorized");
         return;
       }
 
-      const connection: UserConnection = {
-        userId,
-        sessionId: (req as any).sessionID,
+      const userId = authority.userId;
+      const established: UserConnection = {
+        ...authority,
         ws,
         lastPing: Date.now(),
+        active: true,
+        unsubscribe: () => {},
       };
+      connection = established;
+      established.unsubscribe = onSessionAuthorityEnded(authority.sid, () => {
+        refuseConnection(established);
+      });
 
-      addConnection(userId, connection);
+      // Read again after subscribing, covering revocation during restoration.
+      if (!await validateConnection(established) || !established.active || wss !== appWss) {
+        refuseConnection(established);
+        return;
+      }
+      addConnection(userId, established);
       logger.debug("WebSocket connection established", { 
         service: "websocket",
         userId 
       });
 
-      ws.on("message", (data) => {
+      let messageWindow = Date.now();
+      let messageCount = 0;
+      let pendingMessages = 0;
+      let messageAuthorityCheck: Promise<boolean> | undefined;
+      ws.on("message", async (data) => {
+        if (Date.now() - messageWindow >= 60_000) {
+          messageWindow = Date.now();
+          messageCount = 0;
+        }
+        // Bound JSON work and asynchronous authority reads, not only frame bytes.
+        if (++messageCount > 120 || pendingMessages >= 16) {
+          refuseConnection(established);
+          return;
+        }
+        pendingMessages++;
         try {
           const message = JSON.parse(data.toString());
           if (message.type === "pong") {
-            connection.lastPing = Date.now();
+            // Transport liveness is not authenticated activity.
+            established.lastPing = Date.now();
           } else if (
             message.type === "notification_summary_ack" &&
             typeof message.id === "string"
           ) {
+            // A normal burst of toast acknowledgements shares one live
+            // authority read, rather than disconnecting or dropping siblings.
+            messageAuthorityCheck ??= validateConnection(established).finally(() => {
+              messageAuthorityCheck = undefined;
+            });
+            if (!await messageAuthorityCheck || !established.active) return;
             // The client confirmed it rendered this summary; let the outbox
             // drop it so it is not re-sent on the next reconnect.
             notifyAckListeners(userId, message.id);
           }
         } catch {
           // Ignore invalid messages
+        } finally {
+          pendingMessages--;
         }
       });
 
       ws.on("close", () => {
-        removeConnection(userId, connection);
+        removeConnection(userId, established);
         logger.debug("WebSocket connection closed", { 
           service: "websocket",
           userId 
@@ -183,7 +299,7 @@ export function initializeWebSocket(
           userId,
           error: error.message,
         });
-        removeConnection(userId, connection);
+        removeConnection(userId, established);
       });
 
       ws.send(JSON.stringify({ type: "connected" }));
@@ -214,7 +330,11 @@ export function initializeWebSocket(
           connection.ws.terminate();
           removeConnection(userId, connection);
         } else if (connection.ws.readyState === WebSocket.OPEN) {
-          connection.ws.send(JSON.stringify({ type: "ping" }));
+          void validateConnection(connection).then(valid => {
+            if (valid && connection.active && connection.ws.readyState === WebSocket.OPEN) {
+              connection.ws.send(JSON.stringify({ type: "ping" }));
+            }
+          });
         }
       });
     });
@@ -227,33 +347,66 @@ export function initializeWebSocket(
 function authenticateConnection(
   req: IncomingMessage,
   sessionMiddleware: any
-): Promise<string | null> {
-  return new Promise((resolve) => {
+): Promise<SocketAuthority | null> {
+  return new Promise((resolve, reject) => {
     const mockRes = {
       setHeader: () => {},
       end: () => {},
     };
 
-    sessionMiddleware(req, mockRes, async () => {
+    sessionMiddleware(req, mockRes, (error?: unknown) => {
+      if (error) return reject(error);
       const session = (req as any).session;
-      if (!session?.passport?.user?.dbUser?.id) { resolve(null); return; }
-      
-      // Check for masquerade first
-      if (session?.masqueradeUserId) {
-        resolve(session.masqueradeUserId);
-        return;
-      }
-      
-      // Get user ID from Passport session (session.passport.user.dbUser.id)
-      const passportUser = session?.passport?.user;
-      if (passportUser?.dbUser?.id) {
-        resolve(passportUser.dbUser.id);
-        return;
-      }
-      
-      resolve(null);
+      const identity = sessionSocketIdentity(session);
+      const sid = (req as any).sessionID;
+      const store = (req as any).sessionStore;
+      if (!identity || !sid || !store?.get) return resolve(null);
+      resolve({ ...identity, sid, store, generation: session._socketAuthorityVersion ?? null });
     });
   });
+}
+
+function refuseConnection(connection: UserConnection): void {
+  removeConnection(connection.userId, connection);
+  connection.ws.close(4001, "Session ended");
+}
+
+/** Re-read persisted authority, never touch/renew it or trust a client pong. */
+async function validateAuthority(connection: SocketAuthority): Promise<boolean> {
+  try {
+    const sess = await runOutsideTransaction(() => new Promise<any>((resolve, reject) => {
+      connection.store.get(connection.sid, (error, value) => error ? reject(error) : resolve(value));
+    }));
+    const identity = sessionSocketIdentity(sess);
+    const expiresAt = sess?.passport?.user?.expires_at;
+    const cookieExpires = sess?.cookie?.expires;
+    if (
+      !identity || identity.ownerId !== connection.ownerId || identity.userId !== connection.userId ||
+      (sess?._socketAuthorityVersion ?? null) !== connection.generation ||
+      (expiresAt != null && (!Number.isFinite(Number(expiresAt)) || Date.now() >= Number(expiresAt) * 1000)) ||
+      (cookieExpires != null && (!Number.isFinite(Date.parse(cookieExpires)) || Date.now() >= Date.parse(cookieExpires)))
+    ) {
+      return false;
+    }
+    // Each delivery observes live database state, not the HTTP request's cache.
+    const authority = await withRequestAccounts(() => currentSessionAccounts(sess));
+    if (!authority) {
+      return false;
+    }
+    return true;
+  } catch {
+    // A failed authority read is not permission to deliver private data.
+    return false;
+  }
+}
+
+async function validateConnection(connection: UserConnection): Promise<boolean> {
+  if (!connection.active || connection.ws.readyState !== WebSocket.OPEN) return false;
+  if (!await validateAuthority(connection)) {
+    refuseConnection(connection);
+    return false;
+  }
+  return connection.active && connection.ws.readyState === WebSocket.OPEN;
 }
 
 function addConnection(userId: string, connection: UserConnection): void {
@@ -264,6 +417,8 @@ function addConnection(userId: string, connection: UserConnection): void {
 }
 
 function removeConnection(userId: string, connection: UserConnection): void {
+  connection.active = false;
+  connection.unsubscribe();
   const userConnections = connections.get(userId);
   if (userConnections) {
     userConnections.delete(connection);
@@ -275,13 +430,12 @@ function removeConnection(userId: string, connection: UserConnection): void {
 
 /**
  * Send `message` to every OPEN socket the user currently has. Returns true if
- * an attempt was queued for at least one open socket, false if the user has no
- * open connection right now. Each attempt rechecks presentation state before
- * sending; a true return is NOT proof of delivery. Callers that need a
+ * the message was handed to at least one open socket, false if the user has no
+ * open connection right now (nothing was delivered). Callers that need a
  * delivery guarantee (e.g. the flash-summary toast) use the return value to
  * decide whether to retain and replay the message when the user reconnects.
  */
-export function broadcastToUser(userId: string, message: WebSocketMessage): boolean {
+export async function broadcastToUser(userId: string, message: WebSocketMessage): Promise<boolean> {
   const userConnections = connections.get(userId);
   if (!userConnections || userConnections.size === 0) {
     return false;
@@ -289,20 +443,10 @@ export function broadcastToUser(userId: string, message: WebSocketMessage): bool
 
   const messageStr = JSON.stringify(message);
   let delivered = false;
-  userConnections.forEach((connection) => {
-    if (connection.ws.readyState === WebSocket.OPEN) {
+  await Promise.all([...userConnections].map(async (connection) => {
+    if (await validateConnection(connection) && connection.active && connection.ws.readyState === WebSocket.OPEN) {
       try {
-        void guardedPresentationDelivery(connection.sessionId, connection.userId,
-          () => new Promise<void>((resolve, reject) => {
-            if (connection.ws.readyState !== WebSocket.OPEN) { reject(new Error("Closed")); return; }
-            connection.ws.send(messageStr, error => error ? reject(error) : resolve());
-          }), {
-            read: async sid => (await import("../storage")).storage.sessions.getSessionData(sid),
-          }).then(sent => {
-            if (!sent && connection.ws.readyState === WebSocket.OPEN) {
-              connection.ws.close(4003, "Session ended or actor changed");
-            }
-          });
+        connection.ws.send(messageStr);
         delivered = true;
       } catch (error) {
         logger.error("Failed to send WebSocket message", {
@@ -312,20 +456,20 @@ export function broadcastToUser(userId: string, message: WebSocketMessage): bool
         });
       }
     }
-  });
+  }));
   return delivered;
 }
 
-export function broadcastAlertUpdate(userId: string, unreadCount: number): void {
-  broadcastToUser(userId, {
+export function broadcastAlertUpdate(userId: string, unreadCount: number): Promise<boolean> {
+  return broadcastToUser(userId, {
     type: "alert_update",
     payload: { unreadCount },
   });
 }
 
 /** One-shot feedback only: disconnected browsers silently miss this flash. */
-export function broadcastBadgeGrant(userId: string, badgeName: string): void {
-  broadcastToUser(userId, {
+export function broadcastBadgeGrant(userId: string, badgeName: string): Promise<boolean> {
+  return broadcastToUser(userId, {
     type: "badge_granted",
     payload: { badgeName },
   });
@@ -342,7 +486,7 @@ export function broadcastNotificationSummary(
   userId: string,
   id: string,
   counts: Partial<Record<"email" | "sms" | "inapp" | "postal", number>>,
-): boolean {
+): Promise<boolean> {
   return broadcastToUser(userId, {
     type: "notification_summary",
     id,
@@ -363,6 +507,8 @@ export function getUserConnectionCount(userId: string): number {
 }
 
 export function shutdown(): void {
+  removeUpgradeListener?.();
+  removeUpgradeListener = null;
   if (pingInterval) {
     clearInterval(pingInterval);
     pingInterval = null;
@@ -371,10 +517,13 @@ export function shutdown(): void {
   if (wss) {
     connections.forEach((userConnections) => {
       userConnections.forEach((connection) => {
+        removeConnection(connection.userId, connection);
         connection.ws.close(1001, "Server shutting down");
       });
     });
     connections.clear();
+    // Includes peers still waiting for their initial session lookup.
+    wss.clients.forEach(ws => ws.close(1001, "Server shutting down"));
     wss.close();
     wss = null;
   }

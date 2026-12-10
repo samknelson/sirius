@@ -114,9 +114,69 @@ All paths are relative to the component directory and must resolve to existing f
 
 ---
 
-## Phase 1: Core Files With Re-Applied BAO Behavior
+## Phase 1: Merge & Conflict Resolution
 
-*(To be populated during Phase 1 conflict resolution.)*
+- **Date:** 2026-12-10
+- **Merge command:** `git merge -X find-renames=40% origin/main` (`7f0848860` into `bao-merge-main`)
+- **Initial conflicts:** 128 conflicts across 130 files:
+  - **37 file-location conflicts:** moved to git's suggested `components/...` paths and fixed relative imports.
+  - **4 historical-upload / migrated-upload files:** deleted superseded `HistoricalUploadFiles.tsx`, `shared/historical-employer-upload.ts`, `historical-upload-files.test.ts`, `WizardRecordLabels.tsx`, and `WizardRecordView.tsx`; kept `components/sitespecific.bao/tests/wizards/migrated-s1-uploads.test.ts`; updated `components/sitespecific.bao/client/src/contributions.tsx` and `components/sitespecific.bao/server/storage/wizard-policy.ts` to use `@shared/s1-imported-upload`.
+  - **2 modify/delete retired tests (`tests/wizards/bao-validation-parity.test.ts`, `tests/wizards/bao-validation-scale.test.ts`):** deleted both — `origin/main` intentionally retired them as one-time diagnostic scale tests (`components/sitespecific.bao/docs/bao-validation-diagnostics.md`), and BAO's only commits touching them since Dec 2 (`064f2e8af`, `812caa23e`) merely kept them compiling.
+  - **3 `.agents/memory/*` and 3 `docs/audits/*` files:** kept both sides' facts.
+  - **36 `components/*` content conflicts:** kept `origin/main`'s component structure/imports and re-applied BAO behavior (including porting BAO's `laterPreviousMonthOutcome` into `components/trust.benefits.scan/server/storage/termination-replay.ts` and BAO's `importedChargeCents`/`importedPaymentCents` into `components/sitespecific.bao/server/storage/ledger-evidence.ts`).
+  - **44 core content conflicts:** recorded in full below for Phase 4 rework.
+  - **Moved client plugin re-exports:** moved `client/src/plugins/wizards/bao_monthly_hours_correction/` to `components/sitespecific.bao/client/src/plugins/wizards/bao_monthly_hours_correction/`.
+  - **`Dockerfile` / `.dockerignore`:** left at `origin/main`'s Universal version (Phase 5 restores the BAO migration image separately).
+- **Verification:** `npm run components:discover` (54 optional components), `npm run check` (`tsconfig.server.json` + `tsconfig.client.json`) passed with zero errors; `git grep -n '<<<<<<<'` returned zero conflict markers (only 3 literal regex strings in pre-existing `scratch/bao-merge/*.py`).
+
+### Core Files With Re-Applied BAO Behavior (44 files — rework targets for Phase 4)
+
+| Core File | BAO Behavior Re-Applied / Disposition |
+| --- | --- |
+| `client/src/App.tsx` | Kept `/config/duplicate-worker-uploads` route (`DuplicateWorkerUploadsSettingsPage`); dropped `StewardSettingsPage` (moved to `components/worker.steward`). |
+| `client/src/components/layout/Header.tsx` | Re-applied `<CountBadge>` count badges inside `origin/main`'s `renderDesktopMenuItem` dropdown items. |
+| `client/src/components/layouts/WorkerLayout.tsx` | Kept worker Merge action button (`WORKER_MERGE_PERMISSION`, `workerMergeUrl`) alongside `origin/main`'s `RECORD_ACTIONS_SLOT`. |
+| `client/src/components/wizards/framework/FrameworkWizardBody.tsx` | Took `origin/main`'s contributed `WizardHeader` (`<wizardType>:Header`) mechanism instead of hardcoded EDI headers. |
+| `client/src/components/wizards/framework/RunProgressView.tsx` | Took `origin/main`'s generalized `step.managedProcess === true` handling (covers BAO monthly/correction process steps). |
+| `client/src/components/worker/IDsManagement.tsx` | Re-applied system worker ID lock/filtering (`isSystemWorkerIdType`, `ALT_TAX_ID_SUBTYPE_LABELS`) and staff SSN history query alongside `origin/main`'s `ALTERNATE_TAX_ID` / `SAVED_SSN` handling. |
+| `client/src/components/workers/workers-table.tsx` | Re-applied configurable `WorkerExportDialog` / `readWorkerExportResponse` / `WorkerExportGroup` imports alongside `origin/main`'s `ReadTableSections` and employer sorting. |
+| `client/src/config/navigation-registry.ts` | Kept `/config/duplicate-worker-uploads` admin nav entry; dropped `/config/workers/list-settings` (moved to `components/cardcheck`). |
+| `client/src/pages/employer-wizards.tsx` | Re-applied `Migrated from S1` and `Correction` badges (`s1ImportedUpload`, `isCorrectionUpload`, `uploadLaunchArguments`) alongside `origin/main`'s `ComponentWrappers`. |
+| `client/src/pages/wizard-view.tsx` | Re-applied `MigratedUploadBanner`, `CorrectionBanner`, `MonthlyUploadCorrections`, and S1-migrated / BAO-process-admitted delete refusals alongside `origin/main`'s `isCancelled` and `filesLoading`/`filesError`. |
+| `scripts/dev/check-storage-encapsulation.ts` | Kept `report_workers_duplicate_calibration.ts` in the legacy encapsulation baseline; dropped retired `report_gbhet_legal_compliance.ts`. |
+| `scripts/migrate/index.ts` | Kept both BAO (`1227`–`1232`) and `origin/main` (`1229`, `1231`–`1233`, `./baseline/*`) migration imports; version collisions (`1229`, `1231`, `1232`) are resolved in Phase 2. |
+| `server/help/system/denorm.ts` | Re-applied BAO's updated EDI stale-span warning help paragraph while preserving `origin/main`'s `<!-- denorm-source-guidance -->` marker. |
+| `server/help/system/finance-uploads.ts` | Re-applied BAO's S1 deferred-payments, migrated S1 uploads, and monthly-hours correction help guidance while preserving `origin/main`'s `<!-- bulk-handoff -->` marker. |
+| `server/help/system/index.ts` | Kept only `baoStaleEmploymentHelp` in core; dropped help modules moved into optional components (`edi-termination-guidance`, `trust-providers`, `trust-benefit-colors`). |
+| `server/modules/employer-compliance.ts` | Took `origin/main`'s `loadComplianceReport` and `complianceBulkEnqueueHook` delegation (Phase 4 to check correction-count display). |
+| `server/modules/entity-files.ts` | Re-applied `s1WizardAttachmentRefusal` on wizard attachment update/delete alongside `origin/main`'s `wizardAttachmentMutationRefusal`. |
+| `server/modules/files.ts` | Re-applied `s1WizardAttachmentRefusal` on direct `/api/files/:id` update/delete alongside `origin/main`'s `wizardAttachmentMutationRefusal`. |
+| `server/modules/options-write-rules.ts` | Re-applied `systemOptionRefusal` guard before `origin/main`'s `checkContributedOptionsDelete`. |
+| `server/modules/system/variable-registry.ts` | Re-applied `WORKER_MATCH_SETTING_VARIABLES` (duplicate-worker upload mode, stop levels, fund contact email) alongside `origin/main`'s `LOG_RETENTION_VARIABLE`. |
+| `server/modules/wizards.ts` | Re-applied `carriesS1Provenance` write refusal, wizard `data` object validation, and BAO server-owned status guard alongside `origin/main`'s `wizard-mutation-policy` and `recordUpdateRefusal`. |
+| `server/modules/workers/export.ts` | Re-applied BAO's configurable column-group CSV export (`WorkerExportGroup`, `includeSensitive`, cardcheck dates, email/SMS opt-ins, `parseWorkersWithDetailsFilters`) alongside `origin/main`'s `normalizeWorkerFilterExtensions` and `toPublicWorkerListRow`. |
+| `server/modules/workers/ids.ts` | Re-applied system worker ID write/delete refusals (`isSystemWorkerIdType`, `SYSTEM_ID_REFUSAL`) and staff `employerName` enrichment alongside `origin/main`'s `ALTERNATE_TAX_ID` / `includeSensitive` gating. |
+| `server/plugins/menu/plugins/default.ts` | Re-applied BAO's Possible Duplicates / Identity Review menu items under Workers. |
+| `server/plugins/system/cron/index.ts` | Took `origin/main` — BAO cron plugins now register via `components/sitespecific.bao/component.json`. |
+| `server/plugins/wizards/attachments.ts` | Re-applied `s1WizardAttachmentRefusal`, `S1_MIGRATED_DELETE_REFUSAL`, and `BAO_PROCESS_DELETE_REFUSAL` alongside `origin/main`'s `wizardAttachmentMutationRefusal` and `getWizardMutationRefusal`. |
+| `server/plugins/wizards/dispatcher.ts` | Re-applied `WizardStepRefusal`, BAO `bao-process-v1` lock, correction rerun admin-only guard, and `getRunBlocker` check alongside `origin/main`'s `InputValidationError` and `getWizardMutationRefusal`. |
+| `server/plugins/wizards/engine/feed.ts` | Re-applied BAO Verify Workers row identity decisions (`resolveRowWorker`, `afterRowWorker`, `afterCreateWorker`, `createWithoutSsn`, `keepIdentity`, `decisionNote`) alongside `origin/main`'s `resolveTaxIdentity` and `claimTaxWorker`. |
+| `server/plugins/wizards/entity-access.ts` | Took `origin/main`'s `getWizardMutationRefusal` record-access enforcement (dropped `isEnrollmentWizard` moved to `components/trust.benefits`). |
+| `server/plugins/wizards/plugins/feed-steps.ts` | Re-applied `FEED_UPLOAD_MIME_TYPES`, `feedUploadMapMetadata`, `parseFileToRows`, and per-upload `fieldsFor` alongside `origin/main`'s `requiredFieldGroups`. |
+| `server/routes.ts` | Re-applied worker merge, possible duplicates, identity review route registrations and `parseWorkersWithDetailsFilters` / `WorkerBenefitRoleFilterError` alongside `origin/main`'s `ALTERNATE_TAX_ID`, `toPublicWorker`, and `registerWorkerDetailRoute`. |
+| `server/storage/contacts.ts` | Re-applied duplicate-worker name-token refresh import alongside `origin/main`'s `normalizeContactEmail` and `invalidateContactIdentityAccess`. |
+| `server/storage/entity-metadata-record-tables.ts` | Kept `worker_identity_review`, `worker_ssn_history`, and `worker_not_duplicate` metadata entries; dropped component tables moved to component `metadata` manifests. |
+| `server/storage/ledger.ts` | Dropped `getCobraLifecycleEvidence` / `getCobraStatementMonthEvidence` (moved to `storage.baoLedger` in `components/sitespecific.bao`); retained BAO's `getS1ImportedChargesByMonth` and `listDpS1DuplicateMonths` for Phase 4 move. |
+| `server/storage/system/entity-metadata-policy.ts` | Kept both `"worker_aat"` (BAO) and `"trust_wmb"` (`origin/main`) in excluded metadata tables. |
+| `server/storage/wizards.ts` | Re-applied `refuseProvenanceWrite`, `dataKeepingProvenance`, `migratedDeletionAllowed`, 5-arg `withOwnedRun(id, expectedType, step, runId, work)`, and `bao_monthly_hours_correction` process-once guards alongside `origin/main`'s `withLocked`, `wizardMutationAllowed`, `validateContributedWizardInput`, and `getWizardMutationRefusal`. |
+| `server/storage/worker-hours.ts` | Kept both `getPostedHoursForEmployerMonth` (BAO correction preview) and `listByEmployerPeriod` (`origin/main` cancellation flow). |
+| `server/storage/workers/ids.ts` | Kept both `getExportIdTypes` / `SYSTEM_WORKER_ID_TYPES` (BAO) and `withLockedIdentityReads` / `includeSensitive` (`origin/main`). |
+| `server/storage/workers.ts` | Re-applied BAO worker-match / SSN-history / `WorkerExportGroup` / `WorkerBenefitRoleFilters` imports and `WorkersExportParams` alongside `origin/main`'s `WorkerDirectoryRecordExtensions` and bargaining-unit query columns. |
+| `shared/access-policies/employer/view.ts` | Re-applied `diagnoseEmployerContactDenial` denial reason after `origin/main`'s `employerViewExtensionHook` denies. |
+| `shared/tabRegistry.ts` | Took `origin/main` — `grievances` and `sitespecific-bao-immediate-eligibility` tabs now live in component `shared/contributions.ts`. |
+| `tests/wizards/feed-date-validation.test.ts` | Kept BAO's Excel serial date tests alongside `origin/main`'s shared-parser test label. |
+| `tests/workers/worker-directory-db.test.ts` | Took `origin/main`'s `componentFixtures` loop so core tests stay decoupled from `trust_benefits`. |
+| `tests/workers/worker-export.test.ts` | Kept BAO's `getWorkerExportSets` / `SYSTEM_WORKER_ID_TYPES` / `cardcheckFeature` export tests matching re-applied `server/modules/workers/export.ts`. |
 
 ## Phase 2: Migration Numbering & Boot Verification
 

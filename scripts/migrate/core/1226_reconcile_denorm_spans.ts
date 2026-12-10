@@ -1,5 +1,5 @@
 import spans from "./1225_denorm_spans";
-import { registerMigration, type Migration } from "../../../server/services/migration-runner";
+import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
 
 // Staging used 1225 for the retired EDI termination-evidence indexes.
 // Replay the idempotent span schema above that counter so those databases

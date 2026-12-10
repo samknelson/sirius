@@ -1,9 +1,14 @@
 {
-  "include": ["client/src/**/*", "shared/**/*", "server/**/*", "tests/**/*"],
-  "exclude": ["node_modules", "build", "dist"],
+  "include": ["client/src/**/*", "shared/**/*", "server/**/*", "tests/**/*", "components/**/*"],
+  // Historical scripts explicitly relocated into legacy-oneoffs retain their
+  // original checking scope; maintained component scripts remain checked.
+  "exclude": [
+    "node_modules", "build", "dist",
+    "components/*/scripts/legacy-oneoffs/**/*"
+  ],
   "compilerOptions": {
     "incremental": true,
-    "tsBuildInfoFile": "./node_modules/typescript/tsbuildinfo",
+    "tsBuildInfoFile": "./.cache/typescript/tsbuildinfo",
     "noEmit": true,
     "target": "ES2020",
     "module": "ESNext",

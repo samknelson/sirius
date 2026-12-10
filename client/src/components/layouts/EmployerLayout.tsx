@@ -6,8 +6,8 @@ import { Employer } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BookmarkButton } from "@/components/ui/bookmark-button";
-import { DebugRecordViewer } from "@/components/debug/DebugRecordViewer";
+import { ComponentSlot } from "@/lib/component-contributions";
+import { RECORD_ACTIONS_SLOT, type RecordActionsProps } from "@/lib/record-actions";
 import { useEmployerTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { RecordTitleBar } from "@/components/shared/RecordTitleBar";
@@ -125,8 +125,8 @@ export function EmployerLayout({ activeTab, children }: EmployerLayoutProps) {
         icon={<Building2 className="text-primary-foreground" size={16} />}
         title={employer.name}
         titleTestId={`text-employer-name-${employer.id}`}
-        badges={<BookmarkButton entityType="employer" entityId={employer.id} entityName={employer.name} />}
-        actions={<DebugRecordViewer record={employer} entityLabel="Employer" />}
+        badges={<ComponentSlot name="employer.header.badges" props={{ employerId: employer.id, entityName: employer.name }} />}
+        actions={<ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: employer, entityLabel: "Employer" } satisfies RecordActionsProps} />}
         backLink={EMPLOYER_BACK_LINK}
         recordId={employer.id}
       />

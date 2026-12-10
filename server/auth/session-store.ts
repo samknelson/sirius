@@ -6,6 +6,7 @@ import {
   getSessionIdleTimeoutSettings,
   type SessionIdleTimeoutSettings,
 } from "./session-idle-timeout";
+import { currentSessionAccounts } from "./account-authority";
 
 const getStorage = () => storage;
 type ObservedSessionData = session.SessionData & { _presentationObserved?: string };
@@ -89,6 +90,7 @@ export class StorageSessionStore extends session.Store {
       .then(async (value: unknown) => {
         const sess = value as session.SessionData | undefined;
         if (!sess) return null;
+        if (this.isAuthenticated(sess) && !await currentSessionAccounts(sess)) return null;
         const settings = await getSessionIdleTimeoutSettings(getStorage());
         return this.applyAuthenticatedActivity(sid, sess, settings, false);
       })

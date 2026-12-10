@@ -1,0 +1,309 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Component dependency review — 2026-12-04</title><style>
+body{font:16px/1.6 system-ui,sans-serif;color:#17212b;background:#f2f4f7;margin:0}
+main{max-width:1080px;margin:auto;background:white;padding:40px}
+h1,h2,h3{line-height:1.25}h2{border-top:1px solid #ddd;padding-top:24px;margin-top:36px}
+code{font-size:.88em;background:#eef1f5;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+td{vertical-align:top;padding:8px;border:1px solid #d5dce3}tr:first-child{background:#edf2f7;font-weight:650}
+.bullet{margin:.4em 0;padding-left:10px}
+@media(max-width:650px){main{padding:20px}body{font-size:15px}}
+</style></head><body><main><h1>Component dependency review — 2026-12-04</h1>
+<p><strong>Complete review of the four requested dependency questions. Read-only: no application changes.</strong></p>
+<p>This report and its evidence are retained in the <strong>main workspace</strong> at <code>scratch/reviews/component-dependency-review-2026-12-04/</code>. This is a reconstructed audit, not a recovered copy of the missing isolated audit. Snapshot: <code>36910fb24210c4db2b623372730d9a5088901c3f</code>. It includes the merged BAO Facilities/Elections prerequisite fix and core WMB relationship-independence fix.</p>
+<h2>Bottom line</h2>
+<p>1. <strong>Generic features still contain BTU-specific dependencies.</strong> Card Check is    the most serious: its organizing endpoint directly queries BTU tables without    requiring BTU. Steward contains two BTU-specific plugins. There are additional    gated BTU integrations in the ledger and communication-compliance code. 2. <strong>No non-parent BAO/GBHET/Freeman/T631/HTA cross-site dependency was found.</strong>    The problematic non-parent site-specific target is BTU, used by generic code.    All five declared dependencies on site-specific components are parent links. 3. <strong>Several undeclared functional dependencies remain.</strong> The highest-priority    additional ones are benefit scanning → elections, EDI → trust providers,    BAO → benefit scanning, and the provider/ledger integration. 4. <strong>No declared cycles.</strong> There are real feature-level cycles involving Card    Check/BTU and Ledger/Trust Providers; a dispatch parent/child feedback path    with an off-state write hole; and a script-only EDLS/TOS cycle. Not every    source-graph cycle is a real component prerequisite cycle.</p>
+<p><code>A → B</code> means A consumes B. A source integration is not automatically a reason to make all of A require all of B. Prefer moving site-specific implementations to their owner and gating optional operations.</p>
+<h2>1. Non-site-specific components using site-specific components</h2>
+<h3>F1. Card Check → BTU: confirmed ungated data dependency — high priority</h3>
+<p class="bullet">• <code>server/storage/cardchecks.ts:800-829</code>: <code>getOrganizingEmployerList</code> joins</p>
+<p>  <code>sitespecific_btu_school_attributes</code> and <code>sitespecific_btu_regions</code>;   <code>getOrganizingSchoolTypes</code> reads <code>sitespecific_btu_school_types</code>.</p>
+<p class="bullet">• <code>server/modules/cardchecks.ts:467-478</code>: <code>/api/employers/organizing</code> requires</p>
+<p>  authentication, staff and <strong>Card Check</strong>, then calls both methods. It does   not require BTU.</p>
+<p class="bullet">• <code>shared/components.ts:253-263</code>: Card Check has no declared BTU dependency.</p>
+<p><strong>Effect:</strong> Card Check without BTU&#x27;s tables can fail on the employer query. The school-type method catches every error and returns <code>[]</code>, hiding its own missing-table problem; that does not protect the employer query. <strong>Recommendation:</strong> move BTU enrichment/report implementation to BTU and leave a generic organizing result in Card Check. Do not make generic Card Check require BTU.</p>
+<h3>F2. Steward → BTU: confirmed implementation-ownership dependency</h3>
+<p class="bullet">• <code>components/worker.steward/server/plugins/wizards/plugins/btu-building-rep-import.ts:3,89,114-133</code>:</p>
+<p>  BTU building-rep wizard directly imports and uses BTU worker-import storage.</p>
+<p class="bullet">• <code>components/worker.steward/server/plugins/ledger/charge/plugins/btuStewardAttendance.ts:78-79,107-119</code>:</p>
+<p>  BTU-only attendance charging lives in Steward and calls ledger/events storage.</p>
+<p class="bullet">• <code>components/worker.steward/server/startup.ts:6-8</code>: these implementations are</p>
+<p>  imported by Steward startup.</p>
+<p>The wizard and charge plugin explicitly require BTU at runtime; this is <strong>not</strong> an unconditional invocation of BTU storage whenever Steward runs. Nevertheless, generic Steward contains BTU&#x27;s source implementation and an import into BTU storage. That is the wrong direction under the requested separation policy. <strong>Recommendation:</strong> move both plugins into BTU, with their per-operation requirements on Steward, Ledger and Events where applicable. Keep Steward generic; do not add a Steward → BTU hard declaration.</p>
+<p>There is also an old HTTP implementation under <code>components/worker.steward/server/modules/sitespecific/btu/building-rep-import.ts</code>. Its registration function has no caller in the scanned production source. Its ungated route definitions are <strong>dormant code</strong>, not evidence of an exposed ungated HTTP endpoint.</p>
+<h3>F3. Ledger implementation contains a BTU-only charge plugin — gated ownership concern</h3>
+<p><code>server/plugins/ledger/charge/plugins/btuDuesAllocation.ts:25-36</code> defines <code>btu-dues-allocation</code> and requires <code>sitespecific.btu</code>. It does not demonstrate that ordinary ledger operations require BTU. It does show site-specific implementation in the generic ledger plugin tree. <strong>Recommendation:</strong> move the plugin into BTU, rather than declaring Ledger dependent on BTU.</p>
+<h3>F4. Worker Comms Compliance → BTU Political — intentional gated integration</h3>
+<p><code>server/storage/worker-comms-compliance.ts:59-72</code> checks <code>isComponentEnabledSync(&quot;sitespecific.btu.political&quot;)</code> before querying political officials. Generic population filtering also contains BTU territory/political branches guarded by the matching component in <code>server/storage/workers.ts:445,532,558-559</code>.</p>
+<p><strong>Effect:</strong> these paths do not establish a mandatory dependency or an unguarded table read. They do embed BTU concepts in reusable filtering/compliance code. <strong>Recommendation:</strong> lower-priority extraction behind a component-supplied population-filter/options contribution, if the policy is to remove *all* site-specific knowledge from generic code. Do not add a hard dependency.</p>
+<p>BTU code still physically lives in several core directories and schemas. Its registration/import from central startup is not itself a generic component depending on another site&#x27;s behavior. It is separately an incomplete extraction.</p>
+<h2>2. Dependencies on a site-specific component other than a parent</h2>
+<p>The declared graph has exactly these site-specific-target edges:</p>
+<div class="table"><table><tbody>
+<tr><td>Consumer</td><td>Provider</td><td>Decision</td></tr>
+<tr><td><code>sitespecific.bao.s1migration</code></td><td><code>sitespecific.bao</code></td><td>Allowed parent</td></tr>
+<tr><td><code>sitespecific.freeman.edls_migrate</code></td><td><code>sitespecific.freeman</code></td><td>Allowed parent</td></tr>
+<tr><td><code>sitespecific.gbhet.legal</code></td><td><code>sitespecific.gbhet</code></td><td>Allowed parent</td></tr>
+<tr><td><code>sitespecific.gbhet.pension</code></td><td><code>sitespecific.gbhet</code></td><td>Allowed parent</td></tr>
+<tr><td><code>sitespecific.gbhet.shifts</code></td><td><code>sitespecific.gbhet</code></td><td>Allowed parent</td></tr>
+</tbody></table></div>
+<p>No declared non-parent site-specific target was found. The observed non-parent concerns are <strong>F1–F4</strong>, all involving BTU targets. No source evidence of GBHET consuming BAO, BAO consuming GBHET, or another unrelated site-to-site dependency was found in the import, storage-namespace, literal component-reference and table-reference review. This is a negative static finding, not a proof about dynamically constructed identifiers or data-selected plugin configurations.</p>
+<h2>3. Undeclared dependencies beyond the BAO fixes already merged</h2>
+<h3>F5. Benefit scanning → Trust Elections — high priority</h3>
+<p class="bullet">• <code>shared/components.ts:359-364</code>: <code>trust.benefits.scan</code> declares only</p>
+<p>  <code>trust.benefits</code>.</p>
+<p class="bullet">• <code>server/services/benefits-scan.ts:610</code>: policy resolution unconditionally</p>
+<p>  calls <code>storage.workerTrustElections.getActiveByWorkerAsOf</code>.</p>
+<p class="bullet">• <code>server/storage/wmb-scan-queue.ts:166,179,243</code>: discovery reads</p>
+<p>  <code>worker_trust_elections</code>.</p>
+<p class="bullet">• <code>server/services/benefits-scan.ts:422</code> checks Benefits, not Elections.</p>
+<p><strong>Effect:</strong> an independently enabled scan can hit a missing Elections table or consume Elections functionality while Elections is disabled. BAO&#x27;s new dependency on Elections does not fix a non-BAO scan deployment. <strong>Recommendation:</strong> either make Elections a declared scan prerequisite, or implement and gate a genuine election-free policy/discovery path. Do not assume the provider is enabled because its table was retained.</p>
+<h3>F6. Provider EDI → Trust Providers; BAO also consumes that provider — high priority</h3>
+<p class="bullet">• <code>components/trust.providers.edi/shared/component.ts</code>: declares SFTP,</p>
+<p>  Relationships and Benefits, <strong>not</strong> <code>trust.providers</code>.</p>
+<p class="bullet">• <code>components/trust.providers.edi/server/modules/trust/provider-edi-dashboard.ts:89-92,155-158</code>:</p>
+<p>  dashboard always lists trust providers; route gates EDI, not Trust Providers.</p>
+<p class="bullet">• <code>components/sitespecific.bao/server/modules/sitespecific/bao/premium-files.ts:154</code>:</p>
+<p>  premium generation reads a trust provider to resolve its ledger account.</p>
+<p class="bullet">• The S1 seed tool similarly lists/creates providers at</p>
+<p>  <code>components/sitespecific.bao.s1migration/scripts/s1-migration/seed-trust-config.ts:61,93</code>.</p>
+<p><strong>Effect:</strong> these consumers can use Trust Provider functionality with its component disabled. Provider data is core-retained, so this is not necessarily a missing-table failure. The missing prerequisite/availability contract is real. <strong>Recommendation:</strong> declare <code>trust.providers</code> on EDI if it is inherently provider-based. That would also cover BAO transitively through its existing EDI prerequisite; avoid redundant declarations unless independently justified.</p>
+<h3>F7. BAO → Benefit Scan — operational dependency, not declared</h3>
+<p class="bullet">• <code>components/sitespecific.bao/server/services/industry-benefits-rescan.ts:12-13,25-28</code>:</p>
+<p>  the industry-change handler checks BAO and Benefits, then enqueues a scan.</p>
+<p class="bullet">• <code>server/services/wmb-scan-queue.ts:362-382</code>: enqueue does not independently</p>
+<p>  require <code>trust.benefits.scan</code>.</p>
+<p class="bullet">• BAO also reads scan state/history in</p>
+<p>  <code>components/sitespecific.bao/server/services/sitespecific/bao/worker-coverage-dashboard.ts:239</code>   and <code>worker-monthly-coverage-history.ts:383</code>.</p>
+<p class="bullet">• BAO&#x27;s updated declaration includes Facilities and Elections, but not Scan.</p>
+<p><strong>Effect:</strong> BAO can enqueue automatic work while scanning is disabled. Its queue reads are also not component-gated. Historical reads may legitimately be desired after disabling scans; they should not be conflated with permission to schedule new scans. The history reader handles rejected queries as partial results, which is error tolerance, not a component-availability contract. <strong>Recommendation:</strong> decide whether Scan is required for BAO. If optional, gate enqueue/drain behavior and explicitly preserve any intended historical read behavior; otherwise declare the prerequisite.</p>
+<h3>F8. Trust Providers ↔ Ledger — undeclared two-way feature coupling</h3>
+<p class="bullet">• <code>server/modules/trust/providers.ts:92-104</code>: setting a provider ledger account</p>
+<p>  calls ledger account storage; the route requires Trust Providers, not Ledger.</p>
+<p class="bullet">• <code>server/modules/ledger/ea.ts:60-62,321-322</code>: generic ledger listing/PDF naming</p>
+<p>  reads Trust Providers for <code>trust_provider</code> entities; routes require Ledger.</p>
+<p class="bullet">• Neither component declares the other.</p>
+<p><strong>Effect:</strong> each can use functionality from the disabled counterpart. The ledger-to-provider path is conditional on the entity type, so Ledger does not require Providers for all activity. <strong>Recommendation:</strong> gate the optional account-link operation on Ledger, and resolve provider display data through an enabled entity-provider contribution or explicitly gated enrichment. Do <strong>not</strong> add mutual hard declarations.</p>
+<h3>F9. Steward → Bargaining Units — undeclared functional prerequisite candidate</h3>
+<p class="bullet">• <code>components/worker.steward/shared/component.ts</code> has no dependency list.</p>
+<p class="bullet">• <code>components/worker.steward/shared/schema/worker/steward/schema.ts:11,21-25</code>:</p>
+<p>  every assignment has a non-null bargaining-unit ID and FK.</p>
+<p class="bullet">• <code>components/worker.steward/server/storage/worker-steward-assignments.ts:318,401</code></p>
+<p>  and dashboard <code>server/plugins/dashboard/plugins/my-steward.ts:40</code> read   Bargaining Units without a matching component check.</p>
+<p><strong>Effect:</strong> Steward&#x27;s data model requires bargaining-unit records while its enable contract does not require Bargaining Units. Those tables are core tables, so this is not inherently a missing-table crash. <strong>Recommendation:</strong> a declared <code>bargainingunits</code> prerequisite is the clearest fit if every steward assignment must keep that non-null relationship.</p>
+<h3>F10. Trust Elections → Benefits — undeclared validation dependency</h3>
+<p><code>server/modules/trust/elections.ts:35-40</code> reads all benefits when validating multiple selected benefits. <code>trust.elections</code> declares no Benefits prerequisite. <strong>Effect:</strong> Elections consumes disabled Benefits functionality; table retention may conceal the mismatch. <strong>Recommendation:</strong> declare the functional prerequisite if Elections is always benefit-based, or explicitly scope/gate that validation. This is independent of BAO&#x27;s corrected Elections declaration.</p>
+<h3>F11. GBHET Shifts → Bargaining Units — lower-priority optional enrichment</h3>
+<p><code>components/sitespecific.gbhet.shifts/server/plugins/wizards/engine/types/gbhe_local26_hourly.ts:932-934</code> reads all bargaining units to choose Local 26, while the component declares only GBHET and Ledger. No bargaining-unit component check protects that read. The importer already warns and permits no matching unit, so this need not become a global hard prerequisite. <strong>Recommendation:</strong> gate this optional lookup and use its existing warning/ no-assignment behavior when Bargaining Units is off.</p>
+<h3>F12. EDLS seed tool → TOS — undeclared tool dependency</h3>
+<p><code>components/edls/scripts/oneoffs/seed-sheets-and-tos.ts:279,305</code> writes TOS without a component preflight. TOS declares EDLS, not vice versa. <strong>Recommendation:</strong> move the combined sample-data tool to TOS and require the needed components before it writes. Do not make EDLS require TOS.</p>
+<h2>4. Circular dependencies: actual versus apparent</h2>
+<div class="table"><table><tbody>
+<tr><td>Cycle or apparent cycle</td><td>Classification</td><td>Concern / disposition</td></tr>
+<tr><td>Declared graph</td><td><strong>No cycles</strong></td><td>All 69 component declarations inspected.</td></tr>
+<tr><td>Card Check → BTU → Card Check</td><td><strong>Real feature coupling</strong></td><td>F1 plus BTU dashboard&#x27;s cardcheck queries in <code>server/plugins/dashboard/plugins/btu-bu-summary.ts:16,63-82</code>. BTU is required there; Card Check is not. Extract BTU organizing implementation and gate Card Check stats as an optional BTU integration.</td></tr>
+<tr><td>Ledger → Trust Providers → Ledger</td><td><strong>Real conditional feature coupling</strong></td><td>F8. Optional integration operations should not become mutual hard dependencies.</td></tr>
+<tr><td>Dispatch → Dispatch Facility → Dispatch</td><td><strong>Parent/child feedback with a write-guard gap</strong></td><td>Child declares Dispatch. Parent delegates facility updates in <code>server/storage/dispatch/jobs.ts:174-180</code>. Non-null IDs are checked, but <code>validateJobFacility</code> at <code>server/modules/dispatch/jobs.ts:27-35</code> returns success for <code>null</code> before checking the child. Update passes null through at <code>:327-334</code>; child <code>clearForJob</code> deletes its table at <code>server/storage/dispatch/facility.ts:157-161</code>. With child off and table absent, clearing can fail. The facility GET route <strong>is</strong> correctly gated at <code>server/modules/dispatch/jobs.ts:130-131</code>. Gate the optional write path, not a reverse hard declaration.</td></tr>
+<tr><td>EDLS → TOS → EDLS</td><td><strong>Tool-only cycle</strong></td><td>F12. Not a production runtime cycle.</td></tr>
+<tr><td>Bargaining Units → Card Check → Bargaining Units</td><td><strong>Dormant reverse method</strong></td><td><code>getCardcheckSignedSummary</code> at <code>server/storage/bargaining-units.ts:198-233</code> has no caller beyond its own declaration/implementation. Card Check actively reads BUs at <code>server/modules/cardchecks.ts:535</code>. Do not call this a confirmed live cycle. Retire or relocate the unused specialized summary.</td></tr>
+<tr><td>Benefits → Scan → Elections → Benefits</td><td><strong>Overstated by source-level SCC</strong></td><td>Benefits imports <code>wmbScanWindow</code> at <code>server/storage/trust/wmb.ts:21</code>; that module is a pure calendar calculation, not use of the optional Scan service. Exclude that helper edge from functional prerequisite cycles. F5/F10 still stand independently.</td></tr>
+</tbody></table></div>
+<p>These are component/capability cycles, not proof of JavaScript module initialization cycles. Callbacks and shared registries were not converted into pairwise hard dependencies.</p>
+<h2>Candidate links reviewed but not treated as new hard-dependency defects</h2>
+<p class="bullet">• <strong>BAO → Facilities/Elections:</strong> now declared by the merged fix; not outstanding.</p>
+<p class="bullet">• <strong>Core WMB → Relationships:</strong> the merged fix guards relationship-backed reads.</p>
+<p>  Queue discovery probes <code>tableExists(&quot;worker_relations&quot;)</code> at   <code>server/storage/wmb-scan-queue.ts:155</code> before constructing that branch.   Do not reintroduce a universal Relationships prerequisite.</p>
+<p class="bullet">• <strong>BAO → Exemptions:</strong> intentional guarded integration.</p>
+<p>  <code>cases.ts:40</code> checks availability; <code>appeal-outcomes.ts:88-112</code> validates the   component before granting; <code>bao-exemptions.ts:103,187-191</code> declares the   plugin&#x27;s required component and rechecks gating during processing.</p>
+<p class="bullet">• <strong>Debug → Dispatch:</strong> correctly gated route at</p>
+<p>  <code>components/debug/server/modules/eligible-workers-sql.ts:8</code>.</p>
+<p class="bullet">• <strong>Worker Skills → Dispatch:</strong> registration of an eligibility plugin in the</p>
+<p>  shared dispatch framework; import alone does not prove Skills requires   Dispatch enabled.</p>
+<p class="bullet">• <strong>Steward → Card Check:</strong> registration against an organizing alter hook in</p>
+<p>  <code>components/worker.steward/server/host-participation.ts:7-12</code>; optional host   integration, not a reason to make Steward require Card Check.</p>
+<p class="bullet">• <strong>Steward → Ledger/Events:</strong> the BTU attendance plugin slice. Track with F2;</p>
+<p>  do not force every generic Steward deployment to enable the whole slice.</p>
+<p class="bullet">• <strong>Dispatch Fore/T631 Interviews → Bulk:</strong> imports of <code>WORKER_EXTRA_FIELDS</code></p>
+<p>  in token producers are shared metadata reuse, not demonstrated use of the   optional bulk-message service.</p>
+<p class="bullet">• <strong>Ledger → Payment Batch:</strong> the table imports in <code>server/storage/ledger.ts:8</code></p>
+<p>  serve batch storage factories later in that shared file (starting <code>:2686</code>).   Whole-file attribution falsely labels them as generic Ledger behavior.</p>
+<p class="bullet">• <strong>Dispatch → Job Groups:</strong> the job-group route module gates its own component;</p>
+<p>  whole-directory ownership labels can overstate this as an ungated parent edge.</p>
+<p class="bullet">• <strong>T631 Interviews → Dispatch Facility:</strong> optional interview enrichment catches</p>
+<p>  lookup failures at <code>components/sitespecific.t631.interviews/server/modules/sitespecific/t631/interviews.ts:460</code>.   It should explicitly check the component rather than using catch as availability   detection, but is not evidence Interviews requires facility support to work.</p>
+<p class="bullet">• <strong>Freeman → Job Groups/Facility:</strong> transitively covered through EDLS; not an</p>
+<p>  undeclared prerequisite.</p>
+<p class="bullet">• <strong>BTU → Bargaining Units:</strong> genuine integration in</p>
+<p>  <code>server/modules/sitespecific/btu/csg.ts:625</code>, but unlike BTU → Card Check it   does not create a cross-site dependency. Review whether the CSG slice should   require Bargaining Units or gate it locally.</p>
+<p class="bullet">• <strong>Event → Ledger:</strong> use of charge-framework integration in the events module;</p>
+<p>  not independently established as a mandatory Ledger prerequisite.</p>
+<h2>Priority order</h2>
+<p>1. Remove BTU table assumptions from generic Card Check (F1). 2. Resolve Scan → Elections (F5). 3. Resolve EDI → Providers and BAO&#x27;s transitive provider availability (F6). 4. Define BAO scan-off behavior (F7). 5. Move BTU-specific Steward and Ledger implementations to BTU (F2/F3). 6. Gate the Ledger/Providers linking/enrichment operations and Dispatch Facility    clear path rather than adding circular declarations (F8 / cycle table). 7. Resolve Steward → Bargaining Units and Elections → Benefits (F9/F10). 8. Gate GBHET&#x27;s optional BU lookup, move the EDLS seed tool, and clean dormant    specialized methods (F11/F12). 9. Extract the already-gated BTU political/filter knowledge if complete generic    source isolation is desired (F4).</p>
+<p>These are recommendations only. No dependencies were added and no remediation tasks were created by this review.</p>
+<h2>Complete maps, evidence and reproducibility</h2>
+<p class="bullet">• <code>MAPS.md</code>: full per-component declared and source-observed adjacency tables,</p>
+<p>  including components with no edges.</p>
+<p class="bullet">• <code>maps.json</code>: all 69 declarations, direct dependency lists, transitive closure,</p>
+<p>  observed neighbor sets, candidate SCCs, storage namespace ownership and   explicit core-source ownership prefixes.</p>
+<p class="bullet">• <code>edge-inventory.json</code>: 2,485 deduplicated evidence records from 3,709 tracked</p>
+<p>  TypeScript files, with source location, edge kind, component ownership,   direct/transitive declaration coverage and code-scope classification.</p>
+<p class="bullet">• <code>rebuild.ts</code>: retained disposable extraction tool.</p>
+<p class="bullet">• <code>candidates.txt</code> / <code>rebuild.log</code>: raw discrepancy/cycle candidates, <strong>not</strong></p>
+<p>  the reviewed findings. Use this report for adjudication.</p>
+<p class="bullet">• <code>REPORT.html</code>: self-contained report plus complete adjacency tables.</p>
+<p>Extraction: <code>npx tsx scratch/reviews/component-dependency-review-2026-12-04/rebuild.ts</code>. No schema, component settings, application source, dependency packages or application workflows were changed or executed to produce this review.</p>
+<h3>Important limits</h3>
+<p>The reconstructed extraction is narrower than the missing audit&#x27;s advertised inventory; its record count must not be compared as a measure of improvement. It resolves literal imports/re-exports, explicit storage namespace accesses, literal component gates and the existing schema/table audit. It does not resolve every barrel-exported symbol, destructured/aliased storage call, computed property, client request-to-route edge, dynamic plugin selection, event flow or injected callback. Framework-mediated interactions were manually distinguished where relevant, not exhaustively enumerated.</p>
+<p>Ownership of core-resident components is explicit path/namespace attribution, not a claim that directory names prove ownership of every function. Shared files can contain child implementations and pure helpers; the reviewed exceptions above correct such false positives. File-level gate markers in the inventory are candidates only, never proof a particular call is guarded. No runtime absence/disable matrix was executed; concrete failure cases are source-based findings. No claim of exhaustive absence of hidden dependencies is made.</p>
+<p>The original report was not recovered. This retained report supplies the answers, maps and evidence for the current review rather than pretending to be that original document.</p>
+<h1>Complete component adjacency maps</h1>
+<p>Snapshot: <code>36910fb24210c4db2b623372730d9a5088901c3f</code>. 69 components.</p>
+<p>Direction: consumer → provider. — means no extracted neighbors.</p>
+<p>The observed map contains source-level candidates, not confirmed mandatory prerequisites. Read REPORT.md for manual dispositions and extraction limits. In particular it includes shared-helper and dormant-code false positives.</p>
+<h2>Declared direct dependencies</h2>
+<div class="table"><table><tbody>
+<tr><td>Component</td><td>Providers</td></tr>
+<tr><td><code>bargainingunits</code></td><td>—</td></tr>
+<tr><td><code>bookmark</code></td><td>—</td></tr>
+<tr><td><code>bulk</code></td><td>—</td></tr>
+<tr><td><code>cardcheck</code></td><td>—</td></tr>
+<tr><td><code>contract</code></td><td>—</td></tr>
+<tr><td><code>contract.chat</code></td><td><code>contract</code></td></tr>
+<tr><td><code>contract.chat.foray</code></td><td><code>contract.chat</code></td></tr>
+<tr><td><code>debug</code></td><td>—</td></tr>
+<tr><td><code>dispatch</code></td><td>—</td></tr>
+<tr><td><code>dispatch.asi</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.ban</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.bullpen</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.department</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.dnc</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.eba</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.facility</code></td><td><code>dispatch</code>, <code>facility</code></td></tr>
+<tr><td><code>dispatch.fore</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.hfe</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.job_group</code></td><td>—</td></tr>
+<tr><td><code>dispatch.singleshift</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>edls</code></td><td><code>dispatch.job_group</code>, <code>facility</code></td></tr>
+<tr><td><code>employer.company</code></td><td>—</td></tr>
+<tr><td><code>employer.login</code></td><td>—</td></tr>
+<tr><td><code>event</code></td><td>—</td></tr>
+<tr><td><code>facility</code></td><td>—</td></tr>
+<tr><td><code>grievance</code></td><td>—</td></tr>
+<tr><td><code>grievance.contract</code></td><td><code>grievance</code>, <code>contract</code></td></tr>
+<tr><td><code>grievance.settlement</code></td><td><code>grievance</code></td></tr>
+<tr><td><code>internationalization</code></td><td>—</td></tr>
+<tr><td><code>internationalization.weglot</code></td><td><code>internationalization</code></td></tr>
+<tr><td><code>ledger</code></td><td>—</td></tr>
+<tr><td><code>ledger.dummy_gateway</code></td><td>—</td></tr>
+<tr><td><code>ledger.payment.batch</code></td><td>—</td></tr>
+<tr><td><code>ledger.stripe</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.bao</code></td><td><code>ledger</code>, <code>trust.benefits</code>, <code>trust.providers.edi</code>, <code>worker.relations</code>, <code>facility</code>, <code>trust.elections</code></td></tr>
+<tr><td><code>sitespecific.bao.s1migration</code></td><td><code>sitespecific.bao</code>, <code>cardcheck</code>, <code>trust.benefits</code>, <code>trust.benefits.eligibility.exemptions</code>, <code>trust.elections</code>, <code>worker.relations</code></td></tr>
+<tr><td><code>sitespecific.btu</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.btu.political</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.freeman</code></td><td><code>edls</code></td></tr>
+<tr><td><code>sitespecific.freeman.authorization</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.freeman.edls_migrate</code></td><td><code>edls</code>, <code>sitespecific.freeman</code></td></tr>
+<tr><td><code>sitespecific.gbhet</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.gbhet.legal</code></td><td><code>sitespecific.gbhet</code>, <code>ledger</code>, <code>trust.benefits</code></td></tr>
+<tr><td><code>sitespecific.gbhet.pension</code></td><td><code>sitespecific.gbhet</code>, <code>ledger</code></td></tr>
+<tr><td><code>sitespecific.gbhet.shifts</code></td><td><code>sitespecific.gbhet</code>, <code>ledger</code></td></tr>
+<tr><td><code>sitespecific.hta</code></td><td><code>dispatch</code>, <code>employer.company</code></td></tr>
+<tr><td><code>sitespecific.t631</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.t631.client</code></td><td><code>edls</code>, <code>worker.tos</code>, <code>worker.aat</code></td></tr>
+<tr><td><code>sitespecific.t631.interviews</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>system.mask_mode</code></td><td>—</td></tr>
+<tr><td><code>system.session_history</code></td><td>—</td></tr>
+<tr><td><code>system.sftp.client</code></td><td>—</td></tr>
+<tr><td><code>trust.benefits</code></td><td>—</td></tr>
+<tr><td><code>trust.benefits.eligibility.exemptions</code></td><td><code>trust.benefits</code></td></tr>
+<tr><td><code>trust.benefits.scan</code></td><td><code>trust.benefits</code></td></tr>
+<tr><td><code>trust.elections</code></td><td>—</td></tr>
+<tr><td><code>trust.providers</code></td><td>—</td></tr>
+<tr><td><code>trust.providers.edi</code></td><td><code>system.sftp.client</code>, <code>worker.relations</code>, <code>trust.benefits</code></td></tr>
+<tr><td><code>trust.providers.login</code></td><td>—</td></tr>
+<tr><td><code>worker.aat</code></td><td><code>edls</code></td></tr>
+<tr><td><code>worker.badges</code></td><td>—</td></tr>
+<tr><td><code>worker.certifications</code></td><td><code>worker.skills</code></td></tr>
+<tr><td><code>worker.comms_compliance</code></td><td>—</td></tr>
+<tr><td><code>worker.login</code></td><td>—</td></tr>
+<tr><td><code>worker.ratings</code></td><td><code>edls</code></td></tr>
+<tr><td><code>worker.relations</code></td><td>—</td></tr>
+<tr><td><code>worker.skills</code></td><td>—</td></tr>
+<tr><td><code>worker.steward</code></td><td>—</td></tr>
+<tr><td><code>worker.tos</code></td><td><code>edls</code></td></tr>
+</tbody></table></div>
+<h2>Source-observed dependencies</h2>
+<div class="table"><table><tbody>
+<tr><td>Component</td><td>Providers</td></tr>
+<tr><td><code>bargainingunits</code></td><td><code>cardcheck</code></td></tr>
+<tr><td><code>bookmark</code></td><td>—</td></tr>
+<tr><td><code>bulk</code></td><td><code>cardcheck</code></td></tr>
+<tr><td><code>cardcheck</code></td><td><code>bargainingunits</code>, <code>sitespecific.btu</code></td></tr>
+<tr><td><code>contract</code></td><td>—</td></tr>
+<tr><td><code>contract.chat</code></td><td>—</td></tr>
+<tr><td><code>contract.chat.foray</code></td><td><code>contract.chat</code></td></tr>
+<tr><td><code>debug</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch</code></td><td><code>dispatch.facility</code>, <code>dispatch.job_group</code>, <code>facility</code></td></tr>
+<tr><td><code>dispatch.asi</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.ban</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.bullpen</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.department</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.dnc</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.eba</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.facility</code></td><td><code>dispatch</code>, <code>facility</code></td></tr>
+<tr><td><code>dispatch.fore</code></td><td><code>bulk</code>, <code>dispatch</code></td></tr>
+<tr><td><code>dispatch.hfe</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>dispatch.job_group</code></td><td>—</td></tr>
+<tr><td><code>dispatch.singleshift</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>edls</code></td><td><code>dispatch.job_group</code>, <code>facility</code>, <code>worker.tos</code></td></tr>
+<tr><td><code>employer.company</code></td><td>—</td></tr>
+<tr><td><code>employer.login</code></td><td>—</td></tr>
+<tr><td><code>event</code></td><td><code>ledger</code></td></tr>
+<tr><td><code>facility</code></td><td>—</td></tr>
+<tr><td><code>grievance</code></td><td>—</td></tr>
+<tr><td><code>grievance.contract</code></td><td><code>contract</code>, <code>grievance</code></td></tr>
+<tr><td><code>grievance.settlement</code></td><td><code>grievance</code></td></tr>
+<tr><td><code>internationalization</code></td><td>—</td></tr>
+<tr><td><code>internationalization.weglot</code></td><td>—</td></tr>
+<tr><td><code>ledger</code></td><td><code>ledger.payment.batch</code>, <code>trust.providers</code></td></tr>
+<tr><td><code>ledger.dummy_gateway</code></td><td>—</td></tr>
+<tr><td><code>ledger.payment.batch</code></td><td>—</td></tr>
+<tr><td><code>ledger.stripe</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.bao</code></td><td><code>facility</code>, <code>ledger</code>, <code>trust.benefits</code>, <code>trust.benefits.eligibility.exemptions</code>, <code>trust.benefits.scan</code>, <code>trust.elections</code>, <code>trust.providers</code>, <code>trust.providers.edi</code>, <code>worker.relations</code></td></tr>
+<tr><td><code>sitespecific.bao.s1migration</code></td><td><code>cardcheck</code>, <code>ledger</code>, <code>sitespecific.bao</code>, <code>trust.benefits</code>, <code>trust.benefits.eligibility.exemptions</code>, <code>trust.benefits.scan</code>, <code>trust.elections</code>, <code>trust.providers</code>, <code>worker.relations</code></td></tr>
+<tr><td><code>sitespecific.btu</code></td><td><code>bargainingunits</code>, <code>cardcheck</code></td></tr>
+<tr><td><code>sitespecific.btu.political</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.freeman</code></td><td><code>dispatch.job_group</code>, <code>edls</code>, <code>facility</code></td></tr>
+<tr><td><code>sitespecific.freeman.authorization</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.freeman.edls_migrate</code></td><td><code>dispatch.job_group</code>, <code>edls</code>, <code>facility</code>, <code>sitespecific.freeman</code></td></tr>
+<tr><td><code>sitespecific.gbhet</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.gbhet.legal</code></td><td><code>ledger</code>, <code>trust.benefits</code></td></tr>
+<tr><td><code>sitespecific.gbhet.pension</code></td><td><code>ledger</code></td></tr>
+<tr><td><code>sitespecific.gbhet.shifts</code></td><td><code>bargainingunits</code>, <code>ledger</code></td></tr>
+<tr><td><code>sitespecific.hta</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>sitespecific.t631</code></td><td>—</td></tr>
+<tr><td><code>sitespecific.t631.client</code></td><td><code>dispatch.job_group</code>, <code>edls</code>, <code>facility</code>, <code>worker.aat</code>, <code>worker.tos</code></td></tr>
+<tr><td><code>sitespecific.t631.interviews</code></td><td><code>bulk</code>, <code>dispatch</code>, <code>dispatch.facility</code></td></tr>
+<tr><td><code>system.mask_mode</code></td><td>—</td></tr>
+<tr><td><code>system.session_history</code></td><td>—</td></tr>
+<tr><td><code>system.sftp.client</code></td><td>—</td></tr>
+<tr><td><code>trust.benefits</code></td><td><code>trust.benefits.scan</code></td></tr>
+<tr><td><code>trust.benefits.eligibility.exemptions</code></td><td>—</td></tr>
+<tr><td><code>trust.benefits.scan</code></td><td><code>trust.benefits</code>, <code>trust.elections</code>, <code>worker.relations</code></td></tr>
+<tr><td><code>trust.elections</code></td><td><code>trust.benefits</code></td></tr>
+<tr><td><code>trust.providers</code></td><td><code>ledger</code></td></tr>
+<tr><td><code>trust.providers.edi</code></td><td><code>system.sftp.client</code>, <code>trust.benefits</code>, <code>trust.providers</code>, <code>worker.relations</code></td></tr>
+<tr><td><code>trust.providers.login</code></td><td>—</td></tr>
+<tr><td><code>worker.aat</code></td><td><code>edls</code></td></tr>
+<tr><td><code>worker.badges</code></td><td>—</td></tr>
+<tr><td><code>worker.certifications</code></td><td><code>worker.skills</code></td></tr>
+<tr><td><code>worker.comms_compliance</code></td><td><code>sitespecific.btu.political</code></td></tr>
+<tr><td><code>worker.login</code></td><td>—</td></tr>
+<tr><td><code>worker.ratings</code></td><td><code>edls</code></td></tr>
+<tr><td><code>worker.relations</code></td><td>—</td></tr>
+<tr><td><code>worker.skills</code></td><td><code>dispatch</code></td></tr>
+<tr><td><code>worker.steward</code></td><td><code>bargainingunits</code>, <code>cardcheck</code>, <code>event</code>, <code>ledger</code>, <code>sitespecific.btu</code></td></tr>
+<tr><td><code>worker.tos</code></td><td><code>edls</code></td></tr>
+</tbody></table></div></main></body></html>

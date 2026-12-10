@@ -1,0 +1,15 @@
+{
+  "definition": "shared/component.ts",
+  "schema": ["shared/schema/trust/providers-schema.ts"],
+  "storage": "server/storage.ts",
+  "startup": "server/startup.ts",
+  "metadata": "server/metadata.ts",
+  "client": "client/src/contributions.tsx",
+  "contributions": "shared/contributions.ts",
+  "shared": [
+    "shared/access-policies/trust/provider/mine.ts",
+    "shared/access-policies/trust/provider/ledger.ts"
+  ],
+  "server": ["server/plugins/tokens/plugins/trust-provider.ts"],
+  "coreMigrations": ["scripts/migrate/core/1074_rename_trust_provider_file_context.ts"]
+}

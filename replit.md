@@ -4,8 +4,45 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 ## Run & Operate
 
+-   **Runtime:** Node **24.22.3** (LTS), npm **11.19.1** (bundled).
+    `.node-version` and `package.json` record the exact supported versions.
+    Use Replit's standard Node 24 module. The owner selected its supplied
+    patch rather than custom runtime provisioning.
+    The existing `stable-25_05` channel is unchanged.
+    Reload the environment after changes; `node -v` and
+    `npm -v` must report those versions before installing with `npm ci`.
+    Docker pins both Bookworm stages to the same Node patch; Package CI
+    pins are maintained separately on their owning branches, using local
+    Git worktrees without switching this workspace away from `main`.
+    Source changes
+    alone do not upgrade a deployed service: its image must be rebuilt
+    and deployed separately.
+
 -   **Starting the project runs the app, and nothing else.** No check runs
     alongside it.
+
+-   **Docker variants:** `docker/Dockerfile.universal` is authoritative;
+    Freeman, BAO, T631 and GBHET Legal recipes are identical ordinary-file copies.
+    Standard Docker recipes and companion ignores belong in root `docker/`,
+    independent of optional component source. Root `Dockerfile` and `.dockerignore`
+    must always exist as ordinary, byte-identical copies of
+    `docker/Dockerfile.universal` and `docker/Dockerfile.universal.dockerignore`,
+    respectively, for default/fallback builds. The intentional non-recipe exception
+    is `scratch/.dockerignore` containing `*`; every effective companion also
+    excludes `/scratch/` because nested markers are not inherited.
+    The complete application baseline is `docker/Dockerfile.universal.dockerignore`;
+    each application variant adds only its approved exclusions. The PDF derived
+    image keeps its independent fixture-only allowlist and opt-in browser.
+    Prefer explicit `docker build -f docker/Dockerfile.<variant> ... .`;
+    bare `docker build .` remains supported and builds Universal.
+    GBHET Legal uses `docker build -f docker/Docker.gbhet-legal -t sirius:gbhet-legal .`.
+    Universal retains HTA; all other variants exclude it. Freeman and T631
+    exclude `components/sitespecific.gbhet*`; Freeman also excludes BAO,
+    grievance, SFTP, EDI, worker-login, employer-login, trust and Contract Chat.
+    GBHET Legal excludes exactly the six documented Freeman/T631 directories.
+    External workflows must separately update former root/component path selections.
+    See `docs/operations/docker-build-variants.md`. The existing architecture-lint gate's
+    `docker-build-variants` rule enforces copy/ignore consistency.
 
 -   **Automated gates — exactly three** (registered validations, run on
     every task completion; no manual invocation needed):
@@ -44,7 +81,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 -   **`npm run lint` is the architecture-lint suite** — one entry point for
     every repo-wide architecture rule (`scripts/dev/lint.ts`). It runs all
-    fifteen rules and reports **every** violation in one pass rather than
+    default-selected rules and reports **every** violation in one pass rather than
     stopping at the first, each with its own fix instructions:
     `env-registry`, `storage-encapsulation`, `denorm-declarations`,
     `html-utils`, `constraint-names`, `component-table-order`,
@@ -56,13 +93,38 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     A new repo-wide rule is added to the `RULES` table in that file — never
     as its own workflow.
 
+    `route-consumers` is advisory: missing in-repository consumers are not proof
+    that a route is unused or safe to delete. Its source-only scan does not boot
+    the app or contact services. `npm run lint -- route-consumers` writes nothing;
+    `npm run audit:routes` explicitly retains a new dated report and inventory
+    under `docs/audits/routes/`. Scanner failures still fail lint.
+
+    `storage-consumers` is an **explicit-only advisory**, not part of the default
+    rule selection: `npx tsx scripts/dev/lint.ts storage-consumers`. Its source
+    binding pass needs substantial memory and time, so do not add it to routine
+    lint or replace it with a full application typecheck. `npm run audit:storage`
+    uses the same engine to retain a new report and JSON inventory under
+    `docs/audits/storage/`; `npm run audit:storage -- --check` is read-only.
+    Candidates do not fail the advisory, but parse errors/nonconvergence do.
+
+    `database-error-inspection` also scans production source in components and
+    maintained scripts: obtain PostgreSQL diagnostics with
+    `getDatabaseError` from `shared/utils/database-error.ts`, then compare the
+    returned SQLSTATE/constraint in the caller. Raw SQLSTATE checks and raw
+    PostgreSQL constraint reads fail the gate; filesystem/vendor codes do not.
+
 -   **Vitest is selective by default.** During development, run one subject
     or file (`npm test -- tests/<subject>`) or run `npm run test:affected`
     (optionally `-- <base-ref>`; default `origin/main`). The affected command
     uses Vitest's import graph and falls back to the full suite for declared
     broad-impact files such as schemas, registries, test configuration, and
     package configuration. Run `npm run test:slow` only when auditing suite
-    cost; it reports tests over 250 ms and files over 2 seconds.
+    cost; it reports cases over 250 ms and modules over 2 seconds.
+    Use `--save-report scratch/test-cost/latest.json` on that
+    single run, then `npm run test:slow -- --report <saved-path>` to summarize
+    without executing tests again. Collection and tests/hooks diagnostics are
+    separate from case durations and external wall time; missing timings are
+    unavailable, not zero fixture cost. See `docs/development/test-slow.md`.
 -   **Do not repeatedly run the full suite during a task.** Focused or
     affected tests are the normal iterative check. At most one full-suite run
     belongs at final validation, and only when the change is broad enough to
@@ -106,6 +168,25 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 ## Where things live
 
+-   **Optional components**: each `components/<component-id>/` directory is
+    exactly one component (folder name = component ID) and mirrors the host's
+    shared/server/client/script boundaries; delete the directory to retire it.
+    Run `npm run components:discover` after adding or removing one when
+    invoking TypeScript directly; normal npm dev/check/build and schema
+    tooling discover automatically. See `docs/architecture/optional-components.md` for the
+    manifest, dependency/import rules and retained-schema safety. Component
+    operator tools live inside their component directory.
+
+-   **Component alter hooks**: `shared/alter/` holds the typed replacement-value
+    framework; `docs/architecture/alter-hooks.md` documents declaration, invocation,
+    component-owned registration, startup closure and catalog projection.
+    The shared catalog framework exposes two ordinary admin-gated catalogs:
+    **Alter Hooks** (`alter-hooks`) for declarations and **Alter Hook
+    Implementations** (`alter-hook-implementations`) for component-owned callbacks.
+    Both derive on read; implementations are filtered by component and ordered
+    by hook, then execution order. They use plain hook/callback ids, with no
+    parent/child relationship or special renderer.
+
 -   **Database Schema**: `server/schema.ts` (implied by Drizzle ORM usage)
 -   **API Routes**: `server/modules/` (feature-based modules)
 -   **Frontend Pages**: `client/src/pages/` (lazy-loaded)
@@ -115,11 +196,73 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     asset is needed)
 -   **Imported frontend assets**: `client/src/assets/` (images and other files
     imported by application code and processed by Vite)
--   **Chat uploads**: `attached_assets/` is temporary local working storage for
-    Replit file drops and is ignored by Git; do not import application assets
-    from it
+-   **Chat uploads**: Replit may create `attached_assets/` as an upload intake.
+    Move completed inputs using `npx tsx scripts/tools/retain-uploads.ts`, review
+    credentials/private data, and stage the actual retained files in
+    `scratch/uploads/`. Do not keep a second permanent working area or import
+    application assets from intake.
 -   **Generated frontend output**: `dist/public/` is build output and must not
     be edited or used as a source location
+-   **ONE working directory: `scratch/`.** Put temporary, non-public and
+    unfinished/internal working material here: reports, audits, uploads, screenshots,
+    diagnostic notes, exports, evidence and ad-hoc scripts. Use topic subfolders;
+    reviews can use `scratch/reviews/`. Do not recreate root `reports/`,
+    `generated-artifacts/`, `exports/` or `screenshots/`. **Ask the owner
+    explicitly before creating ANY new root directory for scratch/temporary
+    work.** Keep existing `docs/` in place; the owner explicitly rejected moving
+    it. Source, maintained tooling and normal build/runtime paths keep their
+    required locations; scratch is not application source or a public asset path.
+-   **Retain working files in Git.** Actual reports and evidence here are tracked
+    by default so task application transfers their contents. Write and checkpoint
+    long reports as work proceeds. Before expensive isolated work, commit a
+    starter report and prove it can be read from Git. Before completing, verify
+    the full committed report and evidence in a fresh Git extraction; after
+    application, read them back in main. State which workspace was verified.
+    Never equate Library metadata, chat text, a Git link or an ignored file with
+    retained delivery. Deliver the full report plus an attachment; do not clear
+    or overwrite earlier reports.
+-   **Permanent security-audit exception:** keep deep security assessments and
+    sanitized evidence in `docs/audits/security/<date>-<source-revision>/`, with
+    its retained index. These are permanent Git-tracked records, not disposable
+    reports. Never delete, ignore, relocate or replace them during task closure,
+    integration or cleanup. Commit a starter before long work and checkpoint
+    findings. The existing working-files gate verifies manifests; post-merge setup
+    verifies actual committed report bytes automatically. Exclude this private
+    archive from publishing, Docker and public file access, never from Git.
+-   **Recurring component audits:** keep the relocation/dependency report snapshots
+    in `docs/audits/components/`, as explicitly requested by the owner. Run
+    `npx tsx scripts/tools/audit-components.ts` to add a new dated snapshot, not
+    overwrite an earlier one. Commit the actual tables, JSON evidence and manifests;
+    an asset attachment alone is not retention. This is maintained audit history,
+    not disposable scratch or generated build output.
+    The owner permanently excludes `sitespecific.bao.s1migration` and
+    `sitespecific.freeman.edls_migrate` from dependency cleanup/review; keep their
+    source/declarations unchanged for cleanup, retain raw audit evidence, and do
+    not exempt them from normal discovery or application dependency checks.
+-   **Technical/privacy exceptions are explicit.** Never commit credentials,
+    session cookies, signed links or private-record dumps. Keep dependencies,
+    repository internals and disposable compiler/build caches out of Git; use
+    `scratch/.cache/` for regenerable tooling. Narrow preserved exceptions are
+    listed in `scratch/.gitignore` and the consolidation inventory, and are NOT
+    retained by checkpoints. Report each exception rather than hiding whole
+    working folders behind blanket ignores.
+-   **Scratch must never ship.** Preserve `/scratch/` in `.replitignore` and EVERY
+    effective Docker context-root/Dockerfile-specific ignore file, including PDF
+    variants. Keep tracked `scratch/.dockerignore` containing `*` as a protective
+    non-recipe exception to Docker-file centralization. Docker does not inherit
+    nested ignore files: that marker protects scratch-root contexts, not a
+    parent context. Keep scratch out of static serving and Vite file access.
+    The existing architecture lint's `working-files` rule checks these boundaries.
+-   **Repository documentation** starts at `docs/README.md`: maintained shared
+    contracts/runbooks live by audience; deliberately curated dated audits and
+    indispensable evidence stay together in `docs/audits/` (including test-cost
+    and the owner's planned security assessment). Audits are retained, not current
+    clearance. Unfinished/internal working reports belong in tracked `scratch/`,
+    not an extra archive directory. Maintained component-specific guidance stays
+    with its removable owner; link it centrally rather than copying it. Each
+    maintained page names its audience and update trigger; each audit records its
+    snapshot, limits and open findings. Preserve machine-read inputs and update
+    their readers when moving them. Application assets keep their source locations.
 -   **Access Control Policies**: `server/modules/*/access.ts` (implied by entity-based policy architecture)
 -   **UI Theme**: `tailwind.config.ts` (implied by Tailwind CSS with "new-york" theme)
 -   **Plugin Framework**: shared base `server/plugins/_core/` (kind
@@ -130,10 +273,13 @@ Sirius is a full-stack web application designed for comprehensive worker managem
     opposed to a plugin) is gated by the non-negotiable rule
     "A new plugin kind is a deliberate architectural decision" below.
 -   **Wizards**: `server/wizards/types/`, `client/src/components/wizards/steps/`
--   **Wizard Plugin Framework (spike)**: `server/plugins/wizards/` (sixth plugin kind on `server/plugins/_core/`; fixed dispatcher routes so adding a wizard adds zero routes), pilot at `server/plugins/wizards/plugins/report-gbhet-legal-compliance.ts`; client generic renderers `client/src/components/wizards/framework/`, escape-hatch component registry `client/src/plugins/wizards/`
+-   **Wizard Plugin Framework (spike)**: `server/plugins/wizards/` (sixth plugin kind on `server/plugins/_core/`; fixed dispatcher routes so adding a wizard adds zero routes), client generic renderers `client/src/components/wizards/framework/`, escape-hatch component registry `client/src/plugins/wizards/`
 -   **Dispatch System**: `server/modules/dispatch/`, `client/src/pages/dispatch/`
 -   **Ledger System**: `server/modules/ledger/`, `client/src/pages/ledger/`
--   **SFTP Client Destinations**: `server/modules/sftp-client-destination/`, `client/src/pages/config/sftp-client-destinations/`
+-   **File transfers and provider EDI**: `components/system.sftp.client/` and
+    `components/trust.providers.edi/`; EDI requires SFTP. Remove EDI alone or
+    remove both while stopped, then discover/build/restart. Ownership guidance
+    lives with SFTP in `docs/ownership-scope.md` inside its directory.
 
 ## Stable layout CSS ids (public contract)
 
@@ -163,8 +309,7 @@ only debugging surface on external deployments — persist the full raw error
 and request payload so problems can be diagnosed without server-log access.
 
 Check the checked-out branch BEFORE editing any file. Application code is
-written on `main` only. If the workspace is on `freeman-dev` (or any other
-deployment branch) and the work touches anything outside `.github/` and
+written on `main` only. If the workspace is on a deployment branch and the work touches anything outside `.github/` and
 `deploy/`, stop and say so instead of committing to the wrong branch — code
 landing on a deployment branch is what causes the recurring merge conflicts.
 
@@ -174,12 +319,11 @@ landing on a deployment branch is what causes the recurring merge conflicts.
     never contain `.github/` or `deploy/` — both are gitignored on main and
     were stripped from its history (the Replit Git token lacks the
     `workflow` scope, and the deploy env files must not reach origin).
--   **`freeman-dev` and `freeman-uat` → `freeman` remote only, never
-    origin.** Each carries `.github/` (CI workflows) and `deploy/` on top of
+-   **Package deployment branches → their own remotes only, never origin.** Each carries `.github/` (CI workflows) and `deploy/` on top of
     main, and nothing else of its own. To update either: merge `main` into
-    it, then push it to the `freeman` remote.
--   **Merges only ever run `main` → `freeman-*`, never the reverse.** Both
-    Freeman branches carry commits that add the CI files and commits that
+    it, then push it to its deployment remote.
+-   **Merges only ever run `main` → deployment branches, never the reverse.** Both
+    package deployment branches carry commits that add the CI files and commits that
     delete them. Merging either branch into `main` pulls that add/delete
     history into `main`'s ancestry, which can move the merge base for the
     *other* branch onto a commit where the CI files exist. When it does,
@@ -188,19 +332,19 @@ landing on a deployment branch is what causes the recurring merge conflicts.
     modify/delete conflict for edited ones. Whether it bites in any given
     case depends on the resulting graph, so treat it as a hazard to stay
     away from rather than a rule to reason around: the CI files have
-    already been destroyed on `freeman-uat` twice. If real code is
-    stranded on a Freeman branch, cherry-pick it onto `main` instead of
+    already been destroyed on a deployment branch twice. If real code is
+    stranded on a package deployment branch, cherry-pick it onto `main` instead of
     merging the branch.
--   **Never point a task agent at a Freeman branch.** Application work is
+-   **Never point a task agent at a package deployment branch.** Application work is
     done on `main` only. A task agent branches from a tree that has no CI
     files, and the "commit prior to merge" snapshot it writes records them
-    as deleted — which is exactly how `freeman-uat` lost them.
--   Edits to `.github/` or `deploy/` are committed on a Freeman branch only,
+    as deleted — which is exactly how a deployment branch lost them.
+-   Edits to `.github/` or `deploy/` are committed on a package deployment branch only,
     using `git add -f` (the paths are gitignored). The on-disk copies in the
     main working tree are untracked-and-ignored — do not `git add` them.
--   **If the CI files vanish from a Freeman branch again**, restore them
+-   **If the CI files vanish from a package deployment branch again**, restore them
     from a known-good source *for that environment* — the branch's own last
-    good commit or a backup ref, and the other Freeman branch only while the
+    good commit or a backup ref, and the other package deployment branch only while the
     two are known to be identical:
 
         git checkout <known-good-ref> -- .github deploy && git commit
@@ -213,12 +357,12 @@ landing on a deployment branch is what causes the recurring merge conflicts.
 -   The `main-branch-files` architecture-lint rule enforces the first bullet:
     on `main` it fails when any `.github/` or `deploy/` file is tracked
     (`git ls-tree`, not `git status`) and tells you to run
-    `git rm -r --cached .github deploy`. On a Freeman branch it fails when
+    `git rm -r --cached .github deploy`. On a package deployment branch it fails when
     those directories have gone missing instead.
 -   The `carrying-branch-drift` architecture-lint rule catches the opposite
-    accident: a finished feature merged onto a Freeman branch because that
+    accident: a finished feature merged onto a package deployment branch because that
     was the branch checked out when the work completed, leaving it
-    unreachable from `main`. It runs only on a Freeman branch and fails when
+    unreachable from `main`. It runs only on a package deployment branch and fails when
     that branch changed anything outside `.github/` and `deploy/` that still
     differs from `main`, naming the paths and the `git checkout <branch> --
     <paths>` repair. A branch merely *behind* `main` passes.
@@ -232,14 +376,43 @@ landing on a deployment branch is what causes the recurring merge conflicts.
 
 ## Gotchas
 
--   **S1→S2 migration / loader-operations gotchas live in `docs/GOTCHAS.md`**
-    (election bundle-name trap, cumulative rate display, end-of-run reject
-    gates, ECS image pinning, …). Read it before running or debugging
-    migration loaders.
+### Preserve apparently unused code before deletion
+
+When retiring code because it appears unused, **comment it out rather than
+delete it**. First review actual callers, contracts, aliases and dynamic/external
+entry points; an audit's no-caller result alone is not proof. Leave uncertain or
+actively used candidates unchanged.
+
+Preserve each confirmed candidate's full implementation in place as line
+comments, headed by this standard comment:
+
+```ts
+// apparently-unused-YYYYMMDD: Appears unused after caller review; preserved for restoration or later removal.
+```
+
+Use the date it is commented out (for the 2026-12-05 cleanup:
+`apparently-unused-20261205`). Use the same marker on matching contract
+declarations and any supporting code/imports commented out solely for that
+candidate. Preserve existing comments and enough context for restoration; prefer
+line comments so nested block comments cannot accidentally reactivate code.
+Do not introduce stubs or alter active callers just to retire a candidate.
+Permanent purging is a separate explicitly approved cleanup, never an automatic
+consequence of age or a search for this marker. Apply this practice consistently
+to future apparently-unused-code cleanups.
+
+- **Tax identifiers in worker uploads:** use the shared classifier/resolver on the
+  original SSN-column text, never the lossy SSN parser first. See
+  `docs/operations/imports/alternate-tax-ids.md` for normalization, placeholder rules and the
+  existing validation/IDs-editor correction workflow.
+
+-   **Migration and loader-operation gotchas live with the owning component.**
+    Read its operational documentation before running or debugging its loaders.
+    General development workflow reminders live in `docs/development/GOTCHAS.md`.
 -   **Facility Contact Sync**: Renaming a facility must go through `storage.facilities.updateContactName` to keep the facility and its associated contact in sync.
 -   **Wizard Access Control**: While `/wizards/:id` only requires authentication, the API endpoints enforce granular authorization.
 -   **T631 Facility Sync**: The `sitespecific-t631-facility-fetch` cron job is disabled by default and gated by the `sitespecific.t631.client` component. It only syncs `name` and `sirius_id` and does not delete local-only rows or write arbitrary `data` jsonb.
 -   **Component-owned plugin-config subsidiaries**: `plugin_configs_dispatch` (dispatch) and `plugin_configs_benefit_eligibility` (trust.benefits) are owned by their components' `schemaManifest` and created by schema-push on enable — they are NOT core tables. `plugin_configs_event_notifier` and the charge / dashboard / cron / wc_vendors subsidiaries stay core.
+-   **Optional-component operations**: Read the owner's operational guidance before resetting or repairing its tables. Bulk Messaging's publication prerequisite is documented in `components/bulk/README.md`.
 -   **A component becoming schema-managing while already enabled**: the startup component-migration runner self-heals. If an enabled component gains a `schemaManifest`/migrations but has no `component_schema_state_<id>` variable yet (that variable is normally created by the enable flow), the runner initializes it via `enableComponentSchema` (idempotent for an already-present, drift-free table) instead of hard-failing boot. This is what lets already-enabled deployments pick up a newly component-owned table without a per-deployment baseline.
 
 ## Always restart the `Start application` workflow after server-side or shared changes
@@ -276,46 +449,44 @@ previous result.
 
 # Non-Negotiable Rules
 
-## User-facing changes MUST include in-app help
+## Automatic in-app help authoring is paused
 
-For planning **and** implementation of any user-facing feature or screen
-change (including changed actions, labels, permissions, prerequisites, or
-status meanings), load
-[in-app-help-authoring](.agents/skills/in-app-help-authoring/SKILL.md).
-Add or update the affected help in the existing `/config/helps` framework
-**in the same task** as the change; do not defer it to a documentation task.
-If no help update is needed, record a specific reason in the task's
-completion notes (for example, a visual-only adjustment that leaves the
-existing guidance accurate). Help-content-only work also uses this skill.
+Do not automatically create or expand help for user-facing changes, and do
+not require help updates or help-verification work in every task.
+Use [in-app-help-authoring](.agents/skills/in-app-help-authoring/SKILL.md)
+only when the user explicitly requests help-content work.
 
-Prefer code-owned built-in system entries for product documentation.
-Preserve database-backed, admin-authored entries for organization-specific
-guidance; do not overwrite or replace them with product help.
-
-Applicable task plans and acceptance criteria must include help verification:
-confirm the guidance describes the shipped behavior, is listed at
-`/config/helps`, shows its summary and any details on intended pages, and
-does not match unrelated pages. Follow the skill's checklist and report
-what was verified, any verification limits, or the no-update rationale
-before completing the task.
+The existing help framework remains enabled. Preserve existing help unless
+the user asks to change or remove it, including database-backed local guidance.
+This pause remains in effect until the owner explicitly re-enables automatic
+help authoring.
 
 ## All schema changes MUST ship with a migration
 
 There is exactly one way to change the database shape: write a migration
 file under `scripts/migrate/` and register it from
-`scripts/migrate/index.ts`. The startup drift gate (`server/services/
-schema-drift-check.ts`) reflects the live database, compares it to the
+`scripts/migrate/index.ts`. The startup drift gate
+(`server/services/boot/schema-drift-check.ts`) reflects the live database, compares it to the
 expected Drizzle schema for the core plus every currently-enabled
 schema-managing component, and refuses to boot the server if anything is
 missing, extra, or mistyped.
 
 **File layout:**
 
+-   Drizzle-generated SQL, journals and snapshots go to `.local/drizzle/`,
+    an already Git-ignored, disposable tooling directory, NOT the application's
+    migration stream. The obsolete root `migrations/` baseline has been removed;
+    Git retains its history. Startup upgrades use the registered TypeScript
+    migrations below. Empty-database bootstrap uses the current schema and
+    stamps the normal migration counters, not generated SQL.
 -   `scripts/migrate/core/<NNN>_<name>.ts` — global migrations (anything
     in `shared/schema.ts` that is not owned by a component manifest).
     Tracked by the `migrations_version` variable.
 -   `scripts/migrate/components/<componentId>/<NNN>_<name>.ts` —
-    per-component migrations. Tracked by the
+    per-component migrations remaining in core. Removable components keep
+    theirs under `components/<componentId>/scripts/migrate/` and declare them
+    in `component.json`; discovery generates their startup imports.
+    Both use the existing component migration registry. Tracked by the
     `component_schema_state_<componentId>.migrationVersion` field inside
     the existing component-state variable (no new bookkeeping table).
     The counter persists across disable/enable cycles, so re-enabling a
@@ -358,7 +529,7 @@ missing, extra, or mistyped.
     per-deployment scripts that bring a database into sync at a known
     point in time. Baselines are registered as core migrations at version
     `>= 1000` and run exactly once like any other migration. They MUST be
-    idempotent on re-run. See `docs/baselining.md` for the full
+    idempotent on re-run. See `docs/operations/baselining.md` for the full
     procedure.
 
 **Forbidden:**
@@ -420,11 +591,15 @@ The rest of `scripts/` is split by who runs it and when:
     `lint.ts` or a case under `tests/` — never a new script here with
     its own workflow or registered validation.
 -   `scripts/tools/` — repeatable operational tools and data audits a
-    human runs deliberately, never automatically: the Freeman
+    human runs deliberately, never automatically: the package deployment
     auto-approve poller, the structure-change git review tool, and the
     signed-document sanitize audit. Run via
     `npx tsx scripts/tools/<name>.ts`.
 -   `scripts/oneoffs/` — one-time-use scripts, as above.
+
+These directories hold executable source, not its generated output. Keep
+reusable one-off script entrypoints in `scripts/oneoffs/`, but write their
+disposable results to unique OS temporary directories as described above.
 
 ## A regression test must earn its place
 
@@ -566,9 +741,11 @@ existing files already in that directory.
 
 ## All database access MUST go through the storage layer
 
-This is a hard, project-wide rule with **no exceptions**. Every database
+This is a hard, project-wide rule except for the explicitly approved
+contracts below. Every ordinary service/route database
 query — read or write, one row or one million — must be issued from a
-method on a storage module under `server/storage/`. Anything else is a
+method on a storage module under `server/storage/` (or its component's
+`server/storage/`). Anything else is a
 bug.
 
 **Forbidden anywhere outside `server/storage/`** (this includes every
@@ -595,8 +772,7 @@ Routes stay thin; all SQL lives in storage.
 It is acceptable **only inside a storage method**, never inside a
 route handler, service, plugin, or cron job.
 
-**Plugin opt-in for direct read-only DB access:** Plugins are the one
-sanctioned exception. A plugin whose only database need is a single,
+**Plugin opt-in for direct read-only DB access:** A plugin whose only database need is a single,
 pure-read query it alone uses may run that query inline with
 `storage.readOnly.query(...)` instead of adding a one-off storage
 method — but it MUST opt in by declaring `needsReadOnlyDb: true` in its
@@ -604,11 +780,47 @@ metadata (`BasePluginMetadata` in `server/plugins/_core/types.ts`,
 surfaced by the dashboard, trust-eligibility, charge, and
 event-notifier registries). This keeps the escape hatch visible and
 auditable. **Mutations always stay in storage** — the opt-in covers
-reads only. The `storage-encapsulation` architecture-lint rule
-(`npx tsx scripts/dev/lint.ts storage-encapsulation`) fails any file under
-`server/plugins/` that calls `readOnly.query(...)` without declaring
-`needsReadOnlyDb` (shared plugin-kind infrastructure such as
-`server/plugins/trust/eligibility/executor.ts` is allowlisted there).
+reads only.
+
+**Intentional oneoff access:** Oneoff plugins and their runner intentionally
+support direct database reads and writes, including the explicit
+`preflightDatabaseAccess` / `executeDatabaseAccess: "read-write"` client
+contract and runner bookkeeping. The owner confirmed this is not
+storage-encapsulation cleanup debt; do not refactor that contract as part of
+ordinary service cleanup.
+
+**Approved completed-migration exception:** The Freeman EDLS migration has
+already run. The owner approved its direct SQL indefinitely until eventual
+component disposal, with no refactoring requirement or cleanup deadline.
+Its existing component baseline records that approval; do not broaden it.
+
+**What the lint enforces:** The `storage-encapsulation` architecture-lint
+rule (`npx tsx scripts/dev/lint.ts storage-encapsulation`) scans `server/`
+and every `components/<id>/server/` (not tests or `scripts/`). Outside
+`server/storage/**` and each component's `server/storage/**` it fails a
+file that value-imports the db module (`db`, `pool`, … — static or
+dynamic), `getClient` from a storage module (including via a namespace
+binding of one), or a query value from
+`drizzle-orm` (operators, `sql`, dialects; pure introspection helpers such
+as `getTableColumns`/`getTableConfig`/`is` are allowed). It also fails
+schema-table imports (`@shared/schema` or any `shared/schema/**`) when the
+file builds queries — the table is passed to `.from/.insert/.update/
+.delete/…Join`, or the file has another query import. Type-only imports,
+Zod insert/validation schemas, enums, and tables passed purely as
+declarations to a framework (metadata contexts, token roots) are fine.
+Plugin files that declare `needsReadOnlyDb` (or are listed as plugin-kind
+infrastructure, e.g. `server/plugins/trust/eligibility/executor.ts` and
+the wizard engine types) may use drizzle operators and tables for their
+read queries, but still fail on `.insert/.update/.delete(table)` builders
+or INSERT/UPDATE/DELETE/MERGE/TRUNCATE/DDL in SQL text (any `sql`
+template, `sql.raw`, or string passed to `.execute`/`.query`); the rule
+self-tests its detector against `scripts/dev/storage-encapsulation-fixtures.ts`
+first. Any other plugin
+calling `readOnly.query(...)` without `needsReadOnlyDb` fails. Files that
+violated the rule when it was tightened are listed with reasons in
+`scripts/dev/storage-encapsulation-baseline.ts`. The baseline only
+shrinks: a new violating file fails, and an entry whose file is gone or
+clean also fails until it is deleted. Never add entries.
 
 **Cross-domain query helpers:** When a feature needs to query several
 unrelated tables (for example, contact-link resolution touches
@@ -630,7 +842,7 @@ of those imports, the work belongs in a storage method.
 response. They must contain zero query logic.
 
 If you find yourself wanting to break this rule, the answer is always
-to add a new storage method instead. See `docs/architecture-decisions.md`
+to add a new storage method instead. See `docs/architecture/architecture-decisions.md`
 (the **Database Access Architecture** entry under System Design Choices)
 for the rationale (audit logging, access control, validation,
 separation of concerns).
@@ -706,6 +918,25 @@ nested `max-w-7xl` is harmless inside the layout's container). New config
 pages can simply render their content directly and rely on the layout for
 width.
 
+# Security: accepted residual risks (Aug 2026 scan remediation)
+
+-   **`xlsx` (SheetJS)** — high advisories (prototype pollution, ReDoS)
+    with **no fixed version published**. Retained with mitigations:
+    spreadsheets are only parsed from staff-authenticated wizard/import
+    uploads (never anonymous input) and all upload routes enforce multer
+    file-size limits. Revisit if a fixed release or drop-in maintained
+    fork appears; replacing with `exceljs` would touch all wizard
+    import/export paths.
+-   **`vite`/`esbuild` (dev tooling)** — moderate advisory on the dev
+    server only; not part of the production bundle. The Vite 5→6 major
+    upgrade is deferred.
+-   **SAST `fs-express` flags on `server/services/quickstart.ts`** —
+    verified false positives: every user-supplied quickstart name goes
+    through `resolveQuickstartPath()` (strict `[a-zA-Z0-9_-]` allowlist
+    plus a post-resolve containment check inside `QUICKSTARTS_DIR`).
+-   Remaining `npm audit` moderates are transitive
+    (officeparser→file-type, @google-cloud/storage→uuid,
+    drizzle-kit→esbuild-kit) with no non-breaking fix path.
 ## A new plugin kind is a deliberate architectural decision
 
 A **plugin kind** is a category of pluggable implementation registered
@@ -816,11 +1047,10 @@ kind):
 The step-by-step procedure, once the decision has been made and signed
 off, is in `server/plugins/_core/README.md` ("Introducing a brand-new
 plugin kind").
-
 # Where to read more
 
 -   **Architecture decisions** (YMD date convention, charge plugin
-    idempotency, VDB pension reconciliation, etc.) — `docs/architecture-decisions.md`
+    idempotency, reconciliation, etc.) — `docs/architecture/architecture-decisions.md`
 -   **S1→S2 migration** (mapping spec, transformations, open questions,
     prod query pack) — `docs/s1-migration/`; operating procedure —
     `scripts/s1-migration/RUNBOOK.md` (§1: every migration command needs
@@ -828,20 +1058,20 @@ plugin kind").
     write; this workspace pins the dev app the same way through a
     workspace-level `TZ` environment variable — do not remove it; the
     bao-* web services get theirs from Flight Control, §12 step 0);
-    operational traps — `docs/GOTCHAS.md`
+    operational traps — `docs/development/GOTCHAS.md`
 -   **System architecture & external dependencies** (full stack
     breakdown, system design choices, third-party libraries) —
-    `docs/architecture.md`
+    `docs/architecture/architecture.md`
 -   **Baselining a deployment** (procedure for a new Repl whose DB
-    predates the per-component migration framework) — `docs/baselining.md`
+    predates the per-component migration framework) — `docs/operations/baselining.md`
 -   **Bespoke provenance columns** (the inventory of per-table
     `created_at`/`created_by` columns being retired into
     `entity_metadata`, the rule for repointing their reads, and the
     keep list behind the `provenance-columns` lint rule) —
-    `docs/provenance-columns.md`
+    `docs/architecture/provenance-columns.md`
 -   **Aurora / plain-Postgres support** (automatic Neon-vs-pg driver
     selection, `DATABASE_DRIVER` override, `sslmode` handling, and the
-    `ALLOW_EMPTY_DB_BOOTSTRAP=1` empty-database bootstrap) — `docs/aurora.md`
+    `ALLOW_EMPTY_DB_BOOTSTRAP=1` empty-database bootstrap) — `docs/operations/aurora.md`
 -   **Plugin Framework contract** (how to add a plugin, the shared URL
     surface, and the procedure for a brand-new kind) —
     `server/plugins/_core/README.md`. Whether a new kind is warranted at

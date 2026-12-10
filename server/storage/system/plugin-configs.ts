@@ -1,4 +1,7 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
+import { componentPluginConfigSubsidiaries } from "../../generated/component-storage";
+import type { ComponentPluginConfigSubsidiaryRows, ComponentSubsidiarySearchParams } from "./plugin-configs-subsidiary";
 import { getClient, isInTransaction, onAfterCommit, runInTransaction } from '../transaction-context';
 import { defineLoggingConfig } from "../middleware/logging";
 import {
@@ -6,13 +9,13 @@ import {
   type PluginConfig,
   type InsertPluginConfig,
   type PluginConfigCharge,
-  type PluginConfigBenefitEligibility,
   type PluginConfigDispatch,
   type PluginConfigDashboard,
   type PluginConfigQuicksearch,
   type PluginConfigWcVendors,
   type PluginConfigEventNotifier,
   type PluginConfigCron,
+  type PluginConfigFlood,
 } from "@shared/schema";
 import { eq, and, sql, type SQL } from "drizzle-orm";
 // Import the cycle-safe `_core` submodule directly (NOT the `_core/index.ts`
@@ -20,16 +23,16 @@ import { eq, and, sql, type SQL } from "drizzle-orm";
 import { isSingletonPluginType } from "../../plugins/_core/kinds";
 import { eventBus, EventType } from "../../services/event-bus";
 import { logger } from "../../logger";
+import { notifyLocalConfigurationCommit } from "../../services/configuration-cache-registry";
 import {
   createChargeSubsidiaryStorage,
-  createBenefitEligibilitySubsidiaryStorage,
   createDispatchSubsidiaryStorage,
   createDashboardSubsidiaryStorage,
   createQuicksearchSubsidiaryStorage,
   createWcVendorsSubsidiaryStorage,
   createEventNotifierSubsidiaryStorage,
   createCronSubsidiaryStorage,
-  createTrustProviderEdiSubsidiaryStorage,
+  createFloodSubsidiaryStorage,
   type SubsidiaryStorage,
 } from "./plugin-configs-subsidiary";
 
@@ -57,12 +60,10 @@ export class SingletonViolationError extends Error {
  * unrelated unique conflict (e.g. `sirius_id`) as a singleton conflict.
  */
 function isUniqueViolation(err: unknown, constraint: string): boolean {
+  const dbError = getDatabaseError(err);
   return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: string }).code === "23505" &&
-    (err as { constraint?: string }).constraint === constraint
+    dbError?.code === "23505" &&
+    dbError.constraint === constraint
   );
 }
 
@@ -80,6 +81,7 @@ function emitConfigSaved(
   operation: "create" | "update" | "delete",
 ): void {
   onAfterCommit(() => {
+    notifyLocalConfigurationCommit();
     eventBus
       .emit(EventType.PLUGIN_CONFIG_SAVED, { kind, id, operation })
       .catch((err) => {
@@ -99,14 +101,15 @@ function emitConfigSaved(
  * with no relational dimensions (e.g. "dashboard") has `null`.
  */
 export type PluginConfigSubsidiary =
+  | ComponentPluginConfigSubsidiaryRows[keyof ComponentPluginConfigSubsidiaryRows]
   | PluginConfigCharge
-  | PluginConfigBenefitEligibility
   | PluginConfigDispatch
   | PluginConfigDashboard
   | PluginConfigQuicksearch
   | PluginConfigWcVendors
   | PluginConfigEventNotifier
   | PluginConfigCron
+  | PluginConfigFlood
   | null;
 
 /**
@@ -125,7 +128,7 @@ export interface PluginConfigWithSubsidiary {
  * ignored by the dispatcher (route-level validation via the per-kind adapter
  * is responsible for rejecting malformed input).
  */
-export interface PluginConfigSearchParams {
+export interface PluginConfigSearchParams extends ComponentSubsidiarySearchParams {
   // Base dimensions (every kind)
   pluginId?: string;
   enabled?: boolean;
@@ -134,10 +137,6 @@ export interface PluginConfigSearchParams {
   scope?: string;
   employerId?: string | null;
   account?: string | null;
-  // Benefit-eligibility subsidiary
-  policy?: string | null;
-  benefit?: string | null;
-  appliesTo?: string | null;
   // Dispatch subsidiary
   jobType?: string | null;
   // Dashboard subsidiary: admin single-role filter (`role` — configs whose
@@ -289,15 +288,20 @@ export function createPluginConfigStorage(): PluginConfigStorage {
    */
   const subsidiaries: Record<string, SubsidiaryStorage<PluginConfigSubsidiary & object, any>> = {
     charge: createChargeSubsidiaryStorage() as SubsidiaryStorage<any, any>,
-    "trust-eligibility": createBenefitEligibilitySubsidiaryStorage() as SubsidiaryStorage<any, any>,
     "dispatch-eligibility": createDispatchSubsidiaryStorage() as SubsidiaryStorage<any, any>,
     dashboard: createDashboardSubsidiaryStorage() as SubsidiaryStorage<any, any>,
     quicksearch: createQuicksearchSubsidiaryStorage() as SubsidiaryStorage<any, any>,
     "wc-vendors": createWcVendorsSubsidiaryStorage() as SubsidiaryStorage<any, any>,
     "event-notifier": createEventNotifierSubsidiaryStorage() as SubsidiaryStorage<any, any>,
     cron: createCronSubsidiaryStorage() as SubsidiaryStorage<any, any>,
-    "trust-provider-edi": createTrustProviderEdiSubsidiaryStorage() as SubsidiaryStorage<any, any>,
+    flood: createFloodSubsidiaryStorage() as SubsidiaryStorage<any, any>,
   };
+  for (const descriptor of componentPluginConfigSubsidiaries) {
+    if (Object.hasOwn(subsidiaries, descriptor.kind)) {
+      throw new Error(`Duplicate plugin-config subsidiary kind: ${descriptor.kind}`);
+    }
+    subsidiaries[descriptor.kind] = descriptor.create();
+  }
 
   /** Fetch the subsidiary row for a base config of a given type, if any. */
   async function getSubsidiary(type: string, id: string): Promise<PluginConfigSubsidiary> {

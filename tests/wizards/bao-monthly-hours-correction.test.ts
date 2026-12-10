@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { storage } from "../../server/storage";
-import { baoMonthlyHoursCorrection } from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
+import { baoMonthlyHoursCorrection } from "../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours";
 import {
   baoMonthlyHoursCorrectionPlugin,
   baoMonthlyHoursPlugin,
   prepareBaoDataUpdate,
-} from "../../server/plugins/wizards/plugins/bao-monthly-hours";
+} from "../../components/sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours";
 import { WITHHOLDING_NOT_COLLECTED_REFUSAL } from "../../shared/s1-imported-upload";
-import { CORRECTION_REQUIRES_COMPLETED_MONTHLY } from "../../shared/wizard-process-lifecycle";
+import { CORRECTION_REQUIRES_COMPLETED_MONTHLY } from "../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 
 /**
  * Corrections are their own wizard type: created only against a completed

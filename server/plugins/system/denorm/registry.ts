@@ -1,6 +1,6 @@
 import { logger, storageLogger } from "../../../logger";
 import { randomUUID } from "node:crypto";
-import { isCacheInitialized } from "../../../services/component-cache";
+import { isCacheInitialized } from "../../../services/component/cache";
 import { eventBus, EventType } from "../../../services/event-bus";
 import { storage } from "../../../storage";
 import { PluginRegistry, isPluginComponentEnabledSync } from "../../_core";

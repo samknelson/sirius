@@ -18,6 +18,14 @@ export type DashboardContentResolver = (
   ctx: DashboardContentContext,
 ) => Promise<any>;
 
+export type DashboardActionContextResult =
+  | { ok: true; query: Record<string, unknown>; settings?: unknown }
+  | { ok: false; status: number; message: string };
+
+export type DashboardActionContextResolver = (
+  ctx: Pick<DashboardContentContext, "dbUser" | "req" | "storage">,
+) => Promise<DashboardActionContextResult>;
+
 export interface DashboardPluginUiSchema {
   [key: string]: any;
 }
@@ -51,6 +59,12 @@ export interface DashboardPluginClient {
 }
 
 export interface DashboardPlugin extends BasePluginMetadata {
+  /**
+   * First-time audience for configurations missing their roles subsidiary.
+   * Only runs for an enabled plugin. Empty/no-longer-valid roles defer the
+   * backfill; an existing audience is never changed by this callback.
+   */
+  initialRoleIds?: (ctx: Pick<DashboardContentContext, "storage">) => Promise<string[]>;
   /** JSON Schema for plugin settings. May be sync or async (e.g. dynamic, role-based). */
   settingsSchema?: JsonSchema | (() => Promise<JsonSchema>);
   /** Optional uiSchema for RJSF. May be sync or async. */
@@ -66,9 +80,17 @@ export interface DashboardPlugin extends BasePluginMetadata {
   /**
    * Content resolver(s). May be a single resolver (served at /content)
    * or a map of action → resolver (served at /content/:action).
-   * Plugins with no server-side content (e.g. bookmarks) may omit this.
+   * Plugins with no server-side content may omit this.
    */
   content?: DashboardContentResolver | Record<string, DashboardContentResolver>;
+  /**
+   * Explicit action-specific subject authorization/context. The framework
+   * still enforces component/policy gates and supplies the effective actor.
+   * Declared actions use this instead of member roles/target-user scoping;
+   * the callback must authorize its subject and discard untrusted selectors.
+   * Omitted actions retain the ordinary dashboard authorization path.
+   */
+  actionContexts?: Record<string, DashboardActionContextResolver>;
   /**
    * Client rendering metadata. Plugins without this block do not appear on
    * the dashboard (headless plugins).

@@ -6,8 +6,8 @@ import { Company } from "@shared/schema/employer/company-schema";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BookmarkButton } from "@/components/ui/bookmark-button";
-import { DebugRecordViewer } from "@/components/debug/DebugRecordViewer";
+import { ComponentSlot } from "@/lib/component-contributions";
+import { RECORD_ACTIONS_SLOT, type RecordActionsProps } from "@/lib/record-actions";
 import { useCompanyTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { RecordTitleBar } from "@/components/shared/RecordTitleBar";
@@ -121,8 +121,8 @@ export function CompanyLayout({ activeTab, children }: CompanyLayoutProps) {
         icon={<Building className="text-primary-foreground" size={16} />}
         title={company.name}
         titleTestId={`text-company-name-${company.id}`}
-        badges={<BookmarkButton entityType="company" entityId={company.id} entityName={company.name} />}
-        actions={<DebugRecordViewer record={company} entityLabel="Company" />}
+        badges={<ComponentSlot name="company.header.badges" props={{ companyId: company.id, entityName: company.name }} />}
+        actions={<ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: company, entityLabel: "Company" } satisfies RecordActionsProps} />}
         backLink={COMPANY_BACK_LINK}
         recordId={company.id}
       />

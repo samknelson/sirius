@@ -9,12 +9,12 @@ import { checkFlood, recordFloodEvent } from "../../flood/service";
 import {
   LOCAL_LOGIN_FLOOD_EVENT,
   LOCAL_PASSWORD_CHANGE_FLOOD_EVENT,
-} from "../../flood/events";
+} from "../../flood/constants";
 import { requireAccess } from "../../services/access-policy-evaluator";
 import { getDbUserFromSession } from "../helpers";
 
 const loginBodySchema = z.object({
-  email: z.string().email().max(320),
+  email: z.string().trim().email().max(320),
   password: z.string().min(1).max(200),
 });
 

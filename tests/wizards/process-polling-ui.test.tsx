@@ -6,15 +6,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../../client/src/lib/queryClient";
 import { RunProgressView } from "../../client/src/components/wizards/framework/RunProgressView";
 
+// This suite checks the neutral renderer, without any per-type UI policy.
+vi.mock("../../client/src/lib/component-contributions", () => ({
+  useWizardRecordView: () => undefined,
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe("BAO Process browser tracking", () => {
+describe("Managed process browser tracking", () => {
   let container: HTMLDivElement, root: Root;
   let status: string, heartbeat: string | undefined, offline: boolean, problem: string | null, polls: number, posts: number;
   let rowIssues: number;
   const render = () => root.render(<QueryClientProvider client={queryClient}>
-    <RunProgressView wizardId="process-fixture" wizardType="bao_monthly_hours" data={{}}
-      step={{ id: "process", name: "Process", kind: "run", state: "pending" }} />
+    <RunProgressView wizardId="process-fixture" wizardType="example_feed" data={{}}
+      step={{ id: "process", name: "Process", kind: "run", state: "pending", managedProcess: true }} />
   </QueryClientProvider>);
   const advance = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   beforeEach(() => {
@@ -27,7 +32,7 @@ describe("BAO Process browser tracking", () => {
       if (url.includes("/dispatch/")) return new Response(JSON.stringify({ persistenceProblem: problem }));
       polls++;
       return new Response(JSON.stringify({ data: { progress: { process: {
-        status, heartbeatAt: heartbeat, runId: "safe-run", protocol: "bao-process-v1",
+        status, heartbeatAt: heartbeat, runId: "safe-run", protocol: "example-process-v1",
         phase: status === "failed" ? "execution-failed" : "rows", processed: 1200, total: 2009,
         rowIssues, partialPostingRisk: rowIssues > 0,
         error: status === "failed" ? "Processing failed. Some records may already be posted. Do not resubmit." : undefined,

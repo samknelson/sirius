@@ -43,7 +43,7 @@ vi.mock("../../server/services/entity-files/config", () => ({
   isExtensionAllowed: mocks.extensionAllowed,
 }));
 vi.mock("../../server/plugins/wizards/registry", () => ({
-  wizardPluginRegistry: { get: mocks.pluginGet },
+  wizardPluginRegistry: { get: mocks.pluginGet, list: () => [] },
 }));
 vi.mock("../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: vi.fn(),
@@ -402,12 +402,34 @@ describe("persisted wizard authorization", () => {
 
   it("uses the plugin's exact entity policy and owning entity id", async () => {
     mocks.pluginGet.mockReturnValue({
-      entityType: "worker", entityAccessPolicy: "worker.cobra",
+      entityType: "worker", entityAccessPolicy: "worker.fixture-lifecycle",
     });
     const check = vi.fn(async (policy: string, entityId?: string) =>
-      policy === "worker.cobra" && entityId === "emp-1");
+      policy === "worker.fixture-lifecycle" && entityId === "emp-1");
     expect((await checkWizardRecordAccess("wiz-1", check, async () => true)).ok).toBe(true);
-    expect(check).toHaveBeenLastCalledWith("worker.cobra", "emp-1");
+    expect(check).toHaveBeenLastCalledWith("worker.fixture-lifecycle", "emp-1");
+  });
+
+  it.each(["admin", "staff", "worker"])("runs an owner's record-identity refusal before %s authorization", async role => {
+    const identity = vi.fn(() => "Stored identity is inconsistent");
+    mocks.pluginGet.mockReturnValue({ entityType: "employer", getRecordIdentityError: identity });
+    const check = vi.fn(async (policy: string) => policy === role);
+    expect(await checkWizardRecordAccess("wiz-1", check, async () => true))
+      .toEqual({ ok: false, status: 403, message: "Stored identity is inconsistent" });
+    expect(identity).toHaveBeenCalledWith(wizard);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("continues ordinary authorization after a valid owner identity, but never runs a disabled owner", async () => {
+    const identity = vi.fn(() => undefined);
+    mocks.pluginGet.mockReturnValue({
+      entityType: "employer", requiredComponent: "fixture.optional", getRecordIdentityError: identity,
+    });
+    expect((await checkWizardRecordAccess("wiz-1", async policy => policy === "admin", async () => true)).ok).toBe(true);
+    expect(identity).toHaveBeenCalledOnce();
+    identity.mockClear();
+    expect((await checkWizardRecordAccess("wiz-1", async () => true, async () => false)).ok).toBe(false);
+    expect(identity).not.toHaveBeenCalled();
   });
 
   it("allows a real-shaped unscoped staff wizard and enforces its component", async () => {

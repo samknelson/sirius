@@ -8,6 +8,9 @@ import type { WcVendorContext } from "../../server/plugins/wc-vendors/types";
 const context = {
   credential: { secretName: "LOB_TEST_SECRET", value: "test_key" },
   config: { id: "lob-config", pluginKind: "wc-vendors", pluginId: "lob", enabled: true, ordering: 0, data: {} },
+  // Main sends through the vendor context's transport; route it to the
+  // (stubbed) global fetch so this suite stays offline.
+  http: { fetch: (url: string | URL, init?: RequestInit) => fetch(url, init) },
 } as WcVendorContext;
 const provider = {
   sendLetter: (args: SendLetterParams) =>

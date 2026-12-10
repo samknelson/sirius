@@ -32,7 +32,7 @@ const plugin = () => wizardPluginRegistry.get(TYPE)!;
 const step = (id: string) => plugin().steps.find(s => s.id === id)!;
 
 // Never run financial fixtures against the application's configured database.
-describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequential("Care Incentives with real transactional ownership", () => {
+describe.skipIf((databaseSourceInfo as any).source !== "isolated-test")("Care Incentives with real transactional ownership", () => {
   let origin: string;
   let server: ReturnType<ReturnType<typeof express>["listen"]>;
   let workerId: string, accountId: string, noteTypeId: string;

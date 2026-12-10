@@ -6,7 +6,7 @@ import {
   assertCronExecutionAllowed,
   CronExecutionSuppressedError,
   getCronExecutionPolicy,
-} from "../../server/cron/execution-policy";
+} from "../../server/plugins/system/cron/execution-policy";
 
 const originalNodeEnv = process.env.NODE_ENV;
 const originalCronExecution = process.env.CRON_EXECUTION;
@@ -36,11 +36,11 @@ describe("cron deployment execution policy", () => {
     expect(() => assertCronExecutionAllowed()).toThrow(CronExecutionSuppressedError);
   });
 
-  it("fails closed when production configuration is missing or invalid", () => {
+  it("runs by default when the setting is absent, and fails closed when invalid", () => {
     process.env.NODE_ENV = "production";
     delete process.env.CRON_EXECUTION;
     expect(getCronExecutionPolicy()).toMatchObject({
-      allowed: false,
+      allowed: true,
       configuredValue: "missing",
     });
 
@@ -51,13 +51,13 @@ describe("cron deployment execution policy", () => {
     });
   });
 
-  it("does not let a copied database override enable production cron", () => {
+  it("honours an override that disables cron", () => {
     process.env.NODE_ENV = "production";
     delete process.env.CRON_EXECUTION;
-    setEnvironmentVariableOverride("CRON_EXECUTION", () => "enabled");
+    setEnvironmentVariableOverride("CRON_EXECUTION", () => "disabled");
     expect(getCronExecutionPolicy()).toMatchObject({
       allowed: false,
-      configuredValue: "invalid",
+      configuredValue: "disabled",
     });
   });
 

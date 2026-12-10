@@ -263,9 +263,10 @@ export function registerPreVerifyWorkerRoute(
       }
 
       if (result.status === "no_contact") {
+        // Do not log identifiers derived from the SSN lookup — keeps any
+        // SSN-tainted dataflow out of the logs entirely.
         logger.warn("Worker pre-verification failed: contact not found", {
-          workerId: result.workerId,
-          contactId: result.contactId,
+          providerType: options.providerType,
         });
         return res.status(404).json({
           message:
@@ -275,7 +276,6 @@ export function registerPreVerifyWorkerRoute(
 
       if (result.status === "field_mismatch") {
         logger.info("Worker pre-verification failed: field mismatch", {
-          workerId: result.workerId,
           fnMatch: result.fnMatch,
           lnMatch: result.lnMatch,
           dobMatch: result.dobMatch,
@@ -297,7 +297,6 @@ export function registerPreVerifyWorkerRoute(
           identities.some((i: any) => i.providerType === options.providerType)
         ) {
           logger.info("Worker pre-verification blocked: already registered", {
-            workerId: result.workerId,
             providerType: options.providerType,
           });
           return res.status(409).json({
@@ -318,7 +317,6 @@ export function registerPreVerifyWorkerRoute(
       });
 
       logger.info("Worker pre-verification successful", {
-        workerId: result.workerId,
         providerType: options.providerType,
       });
 
@@ -329,7 +327,11 @@ export function registerPreVerifyWorkerRoute(
         contactEmail: result.contactEmail,
       });
     } catch (error) {
-      logger.error("Worker pre-verification error", { error });
+      // Log only the error message — never the raw error/request objects,
+      // which could carry PII (SSN, DOB) from the verification payload.
+      logger.error("Worker pre-verification error", {
+        error: error instanceof Error ? error.message : String(error),
+      });
       res
         .status(500)
         .json({ message: "An unexpected error occurred. Please try again." });

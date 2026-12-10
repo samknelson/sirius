@@ -1,4 +1,5 @@
 import { definePolicy, registerPolicy, type PolicyContext } from '../index';
+import { associatedDocumentPolicy } from "../../document-access-policy";
 
 const policy = definePolicy({
   id: 'file.delete',
@@ -34,10 +35,9 @@ const policy = definePolicy({
       const policyMap: Record<string, string> = {
         worker: 'worker.edit',
         employer: 'employer.mine',
-        cardcheck: 'cardcheck.edit',
       };
       
-      const targetPolicy = policyMap[entityType];
+      const targetPolicy = associatedDocumentPolicy(entityType, "edit", "file", policyMap[entityType]);
       if (targetPolicy) {
         const hasAccess = await ctx.checkPolicy(targetPolicy, entityId);
         if (hasAccess) {

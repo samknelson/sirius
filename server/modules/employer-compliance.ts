@@ -2,39 +2,25 @@ import type { Express, Request, Response } from "express";
 import { storage } from "../storage";
 import { requireAccess } from "../services/access-policy-evaluator";
 import { requireComponent } from "./components";
-import { createBulkParticipantStorage } from "../storage/bulk/participants";
-import { insertBulkMessageSchema } from "@shared/schema/bulk/schema";
-import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "@shared/wizard-process-lifecycle";
+import { complianceScopeSchema } from "@shared/employer-compliance";
+import { loadComplianceReport, validateComplianceReferences, complianceLetterValues } from "../services/employer-compliance";
+import { alterHooks } from "@shared/alter";
+import type { complianceReportSnapshotSchema } from "@shared/employer-compliance";
+import type { z } from "zod";
+
+export const complianceEnqueueHook = alterHooks.declare<{
+  bulkMessageId: string; participantsCreated: number; participantsExpected: number;
+  participantFailures: number; participantsSkipped: number;
+} | { error: { message: string; status: number } } | null, {
+  input: Record<string, unknown>; snapshot: z.infer<typeof complianceReportSnapshotSchema>;
+  employerIds: string[]; contactIds: string[];
+}>({
+  id: "employer-compliance.enqueue",
+  description: "Enqueue an authorized compliance report through its optional delivery owner",
+  semantics: "The host validates report and recipient authority. One enabled contributor locks the target draft, preserves saved snapshots and enqueues transactionally. No contributor means unavailable, never success.",
+});
 
 type RequireAuth = (req: Request, res: Response, next: () => void) => void;
-
-interface MonthCell {
-  year: number;
-  month: number;
-  wizardId: string | null;
-  status: string | null;
-  currentStep: string | null;
-  balanceDelta: string | null;
-  /** Correction uploads for this employer/month (never affect status). */
-  correctionsCount: number;
-}
-
-/** Monthly upload types whose corrections are a separate wizard type. */
-const CORRECTION_TYPE_FOR: Record<string, string> = {
-  bao_monthly_hours: BAO_MONTHLY_HOURS_CORRECTION_TYPE,
-};
-
-interface ComplianceRow {
-  employerId: string;
-  employerName: string;
-  siriusId: string | null;
-  isActive: boolean;
-  companyId: string | null;
-  companyName: string | null;
-  months: MonthCell[];
-  balances: Record<string, string | null>;
-  totalBalance: string;
-}
 
 export function registerEmployerComplianceRoutes(
   app: Express,
@@ -69,7 +55,9 @@ export function registerEmployerComplianceRoutes(
             .json({ message: "wizardType, year, month are required and must be valid" });
         }
 
-        const span = Math.max(1, Math.min(24, monthsBackNum));
+        if (!Number.isInteger(monthsBackNum)) {
+          return res.status(400).json({ message: "monthsBack must be an integer" });
+        }
 
         let ledgerAccountIds: string[] = [];
         if (Array.isArray(ledgerAccountIdsParam)) {
@@ -83,142 +71,15 @@ export function registerEmployerComplianceRoutes(
             .filter((s) => s.length > 0);
         }
 
-        const employersWithUploads =
-          await storage.wizardEmployerMonthly.listAllEmployersWithUploadsForRange(
-            yearNum,
-            monthNum,
-            wizardType,
-            span,
-          );
-
-        // Status reads the monthly type only; corrections are just counted.
-        const correctionCounts = new Map<string, number>();
-        const correctionType = CORRECTION_TYPE_FOR[wizardType];
-        if (correctionType) {
-          const withCorrections =
-            await storage.wizardEmployerMonthly.listAllEmployersWithUploadsForRange(
-              yearNum,
-              monthNum,
-              correctionType,
-              span,
-            );
-          for (const { employer, uploads } of withCorrections) {
-            for (const u of uploads) {
-              const key = `${employer.id}|${u.year}-${u.month}`;
-              correctionCounts.set(key, (correctionCounts.get(key) ?? 0) + 1);
-            }
-          }
-        }
-
-        const monthPeriods: Array<{ year: number; month: number }> = [];
-        for (let i = span - 1; i >= 0; i--) {
-          const d = new Date(yearNum, monthNum - 1 - i, 1);
-          monthPeriods.push({ year: d.getFullYear(), month: d.getMonth() + 1 });
-        }
-
-        const allActiveEmployers = employersWithUploads.filter((e) => e.employer.isActive);
-        const initialEmployerIds = allActiveEmployers.map((e) => e.employer.id);
-
-        const companyByEmployer =
-          await storage.employerCompanies.getByEmployerIdsWithCompanyName(initialEmployerIds);
-        const companyMap = new Map<string, { id: string; name: string }>();
-        companyByEmployer.forEach((c, employerId) => {
-          companyMap.set(employerId, { id: c.companyId, name: c.companyName });
+        const parsedScope = complianceScopeSchema.safeParse({
+          wizardType, year: yearNum, month: monthNum,
+          monthsBack: Math.max(1, Math.min(24, monthsBackNum)), ledgerAccountIds,
         });
-
-        const companyFilter = typeof companyId === "string" ? companyId : null;
-        const activeEmployers = companyFilter
-          ? allActiveEmployers.filter((e) => {
-              const m = companyMap.get(e.employer.id);
-              if (companyFilter === "__none__") return !m;
-              return m?.id === companyFilter;
-            })
-          : allActiveEmployers;
-        const employerIds = activeEmployers.map((e) => e.employer.id);
-
-        const balanceMap = new Map<string, Map<string, string>>();
-        const balanceRows = await storage.ledger.entries.getBalancesByEntityAndAccount(
-          "employer",
-          employerIds,
-          ledgerAccountIds,
-        );
-        for (const r of balanceRows) {
-          if (!balanceMap.has(r.entityId)) {
-            balanceMap.set(r.entityId, new Map());
-          }
-          balanceMap.get(r.entityId)!.set(r.accountId, r.total);
-        }
-
-        const monthlyDeltaMap = new Map<string, Map<string, number>>();
-        const monthKeys = monthPeriods.map(
-          (p) => `${p.year}-${String(p.month).padStart(2, "0")}`,
-        );
-        const monthlyRows = await storage.ledger.entries.getMonthlyDeltasByEntityAndAccount(
-          "employer",
-          employerIds,
-          ledgerAccountIds,
-          monthKeys,
-        );
-        for (const r of monthlyRows) {
-          if (!monthlyDeltaMap.has(r.entityId)) {
-            monthlyDeltaMap.set(r.entityId, new Map());
-          }
-          monthlyDeltaMap.get(r.entityId)!.set(r.ym, Number(r.total));
-        }
-
-        const rows: ComplianceRow[] = activeEmployers.map(({ employer, uploads }) => {
-          const sortedUploads = [...uploads].sort((a, b) => {
-            const ad = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-            const bd = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-            return bd - ad;
-          });
-          const employerMonthlyDeltas = monthlyDeltaMap.get(employer.id);
-          const months: MonthCell[] = monthPeriods.map((p) => {
-            const u = sortedUploads.find((up) => up.year === p.year && up.month === p.month);
-            const ymKey = `${p.year}-${String(p.month).padStart(2, "0")}`;
-            const delta = employerMonthlyDeltas?.get(ymKey);
-            return {
-              year: p.year,
-              month: p.month,
-              wizardId: u ? u.id : null,
-              status: u ? u.status : null,
-              currentStep: u ? u.currentStep : null,
-              correctionsCount: correctionCounts.get(`${employer.id}|${p.year}-${p.month}`) ?? 0,
-              balanceDelta:
-                ledgerAccountIds.length > 0 && delta !== undefined
-                  ? delta.toFixed(2)
-                  : null,
-            };
-          });
-
-          const accountBalances: Record<string, string | null> = {};
-          let total = 0;
-          const employerBalances = balanceMap.get(employer.id);
-          for (const accountId of ledgerAccountIds) {
-            const v = employerBalances?.get(accountId) ?? null;
-            accountBalances[accountId] = v;
-            if (v !== null) total += Number(v);
-          }
-
-          const company = companyMap.get(employer.id);
-
-          return {
-            employerId: employer.id,
-            employerName: employer.name,
-            siriusId: employer.siriusId,
-            isActive: employer.isActive,
-            companyId: company?.id ?? null,
-            companyName: company?.name ?? null,
-            months,
-            balances: accountBalances,
-            totalBalance: total.toFixed(2),
-          };
+        if (!parsedScope.success) return res.status(400).json({ message: "Invalid compliance report settings" });
+        const report = await loadComplianceReport(storage, parsedScope.data, {
+          companyId: typeof companyId === "string" ? companyId : null,
         });
-
-        res.json({
-          monthPeriods,
-          rows,
-        });
+        res.json({ ...report, scope: parsedScope.data });
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Failed to load compliance dashboard";
@@ -283,25 +144,20 @@ export function registerEmployerComplianceRoutes(
     },
   );
 
-  app.post(
-    "/api/employer-compliance/queue-bulk",
-    requireAuth,
-    requireComponent("ledger"),
-    requireAccess("bulk.edit"),
-    async (req, res) => {
-      try {
-        const { name, medium, employerIds, contactTypeIds } = req.body ?? {};
+}
 
-        const parsed = insertBulkMessageSchema.safeParse({
-          name,
-          medium,
-          status: "draft",
-        });
-        if (!parsed.success) {
-          return res
-            .status(400)
-            .json({ message: "Validation failed", errors: parsed.error.issues });
+/** Authorized delivery routes delegate report and recipient authority here. */
+export async function prepareAndEnqueueComplianceReport(req: Request, res: Response) {
+      try {
+        const { name, medium, employerIds, contactTypeIds, reportScope, bulkMessageId, templateIds } = req.body ?? {};
+
+        const parsedScope = complianceScopeSchema.safeParse(reportScope);
+        if (!parsedScope.success) {
+          return res.status(400).json({ message: "Valid compliance report settings are required" });
         }
+        await validateComplianceReferences(storage, parsedScope.data);
+        const runAt = new Date().toISOString();
+        const report = await loadComplianceReport(storage, parsedScope.data);
 
         if (!Array.isArray(employerIds) || employerIds.length === 0) {
           return res.status(400).json({ message: "employerIds is required" });
@@ -311,6 +167,10 @@ export function registerEmployerComplianceRoutes(
         );
         if (employerIdList.length === 0) {
           return res.status(400).json({ message: "employerIds is required" });
+        }
+        const selectedRows = report.rows.filter(row => employerIdList.includes(row.employerId));
+        if (new Set(selectedRows.map(row => row.employerId)).size !== new Set(employerIdList).size) {
+          return res.status(400).json({ message: "A selected employer is no longer available in the report" });
         }
 
         const typeIdList: string[] = Array.isArray(contactTypeIds)
@@ -325,7 +185,14 @@ export function registerEmployerComplianceRoutes(
         const seen = new Set<string>();
         const contactIds: string[] = [];
         const employersCovered = new Set<string>();
+        const employerByContact: Record<string, string> = {};
         for (const r of rows) {
+          if (employerByContact[r.contactId] && employerByContact[r.contactId] !== r.employerId) {
+            return res.status(400).json({
+              message: "A selected contact represents multiple employers. Queue those employers separately so each letter has an unambiguous report.",
+            });
+          }
+          employerByContact[r.contactId] = r.employerId;
           employersCovered.add(r.employerId);
           if (!seen.has(r.contactId)) {
             seen.add(r.contactId);
@@ -336,47 +203,34 @@ export function registerEmployerComplianceRoutes(
           (id) => !employersCovered.has(id),
         );
 
-        const bulk = await storage.bulkMessages.create(parsed.data);
-        const participantStorage = createBulkParticipantStorage();
-        const mediums = parsed.data.medium;
-
-        const tasks: Array<Promise<{ ok: boolean; reason?: string }>> = [];
-        for (const contactId of contactIds) {
-          for (const m of mediums) {
-            tasks.push(
-              participantStorage
-                .create({ messageId: bulk.id, contactId, medium: m })
-                .then(() => ({ ok: true }))
-                .catch((err) => ({
-                  ok: false,
-                  reason: err instanceof Error ? err.message : "unknown",
-                })),
-            );
-          }
-        }
-        const results = await Promise.all(tasks);
-        const participantsCreated = results.filter((r) => r.ok).length;
-        const expected = contactIds.length * mediums.length;
-        const failures = results.filter((r) => !r.ok);
-        const uniqueViolations = failures.filter(
-          (r) => r.reason && /unique|duplicate/i.test(r.reason),
-        ).length;
-        const realFailures = failures.length - uniqueViolations;
+        const { wizardPluginRegistry } = await import("../plugins/wizards/registry");
+        const accounts = await Promise.all(parsedScope.data.ledgerAccountIds.map(id => storage.ledger.accounts.get(id)));
+        const snapshot = {
+              scope: parsedScope.data,
+              runAt,
+              wizardName: wizardPluginRegistry.get(parsedScope.data.wizardType)!.name,
+              accountName: accounts.map(account => account!.name).join(", "),
+              employerByContact,
+              valuesByEmployer: Object.fromEntries(report.rows.map(row => [
+                row.employerId, complianceLetterValues(row.employerName, row.months, report.monthPeriods),
+              ])),
+        };
+        const queued = await alterHooks.run(complianceEnqueueHook, null, {
+          input: { name, medium, bulkMessageId, templateIds }, snapshot,
+          employerIds: employerIdList, contactIds,
+        });
+        if (!queued) return res.status(409).json({ message: "Message delivery is unavailable" });
+        if ("error" in queued) return res.status(queued.error.status).json({ message: queued.error.message });
 
         res.status(201).json({
-          bulkMessageId: bulk.id,
-          participantsCreated,
-          participantsExpected: expected,
-          participantFailures: realFailures,
+          ...queued,
           contactCount: contactIds.length,
           employerCount: employerIdList.length,
           employersWithoutContacts,
         });
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "Failed to queue bulk message";
+          error instanceof Error ? error.message : "Failed to prepare report delivery";
         res.status(500).json({ message });
       }
-    },
-  );
 }

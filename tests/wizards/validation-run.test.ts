@@ -3,7 +3,7 @@ import { storage } from "../../server/storage";
 import { startValidationRun, validationPersistenceProblem, validationProgressWriter } from "../../server/plugins/wizards/validation-run";
 import type { WizardStepHandler } from "../../server/plugins/wizards/types";
 import { withWizardValidationWrite } from "../../server/storage/wizard-validation-lock";
-import { db } from "../../server/storage/db";
+import { db, databaseSourceInfo } from "../../server/storage/db";
 import { runOutsideTransaction } from "../../server/storage/transaction-context";
 import { sql } from "drizzle-orm";
 
@@ -22,7 +22,7 @@ async function waitUntil(predicate: () => boolean | Promise<boolean>) {
 const makeContext = (wizard: any, runId: string): any => ({ wizardId: wizard.id, wizard, storage, runId, reportProgress: async () => {} });
 const ids: string[] = [];
 async function create() {
-  const wizard = await storage.wizards.create({ type: "bao_monthly_hours", status: "draft", currentStep: "validate", data: {} });
+  const wizard = await storage.wizards.create({ type: "example_feed", status: "draft", currentStep: "validate", data: {} });
   ids.push(wizard.id);
   return wizard;
 }
@@ -31,7 +31,8 @@ afterEach(async () => {
   for (const id of ids.splice(0)) await storage.wizards.delete(id);
 });
 
-describe.sequential("validation execution and persistence boundaries", () => {
+// Opt in through vitest.wizard-isolated.config.ts; never write application data.
+describe.skipIf(String(databaseSourceInfo.source) !== "isolated-test")("validation execution and persistence boundaries", () => {
   it("returns no persistence problem before any run exists", () => {
     expect(validationPersistenceProblem("never-started")).toBeNull();
     expect(validationPersistenceProblem("never-started", "unused-run")).toBeNull();

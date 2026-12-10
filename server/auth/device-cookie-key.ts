@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { randomBytes } from "node:crypto";
 import { getEnvironmentVariable } from "../config/env-registry";
 import { captureAppliedRestartVariable } from "../services/env-restart-pending";
@@ -34,7 +35,7 @@ export function createDeviceCookieKeyResolver(): () => Promise<string> {
           name: ROW_NAME, value: randomBytes(32).toString("base64url"),
         });
       } catch (error) {
-        if ((error as { code?: string })?.code !== "23505") throw error;
+        if (getDatabaseError(error)?.code !== "23505") throw error;
         row = await storage.variables.getByName(ROW_NAME);
         if (!row) throw error;
       }

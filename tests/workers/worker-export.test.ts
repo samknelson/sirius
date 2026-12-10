@@ -3,6 +3,7 @@ import http from "node:http";
 import express from "express";
 import { parse } from "csv-parse/sync";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { alterHooks } from "../../shared/alter";
 import { registerWorkerExportRoute } from "../../server/modules/workers/export";
 import { parseWorkerSsnFilter } from "../../server/modules/workers/ssn-filter";
 import type { WorkerExportCursor, WorkerWithDetails } from "../../server/storage/workers";
@@ -62,17 +63,13 @@ function makeWorker(index: number, extra: Record<string, unknown> = {}) {
     address_country: "UK",
     address_is_primary: true,
     bargaining_unit_name: "Unit A",
-    benefit_types: [],
-    benefit_ids: [],
-    benefits: index === 1
-      ? [{ id: "benefit-1", name: "Medical, Core", typeName: "Medical", typeIcon: null, color: null }]
-      : [],
     denorm_ms_ids: ["member-status-1"],
     ...extra,
   } as unknown as WorkerWithDetails;
 }
 
 beforeAll(async () => {
+  alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
   const app = express();
   app.use(express.json());
   const passThrough: any = (_req: any, _res: any, next: any) => next();
@@ -286,7 +283,7 @@ describe("GET /api/workers/export", () => {
     const filters = {
       employerIds: ["A", "B"], employmentMode: "custom", employmentStatusIds: ["leave"],
       bargainingUnitIds: ["unit"], memberStatusIds: ["member"], workStatusIds: ["ws"],
-      workStatusActive: "yes", benefitIds: ["medical"], representativeIds: ["official"],
+      workStatusActive: "yes", representativeIds: ["official"],
       fieldRepIds: ["rep-contact"], isSteward: "yes",
     };
     const query = new URLSearchParams(Object.entries(filters).map(([key, value]) => [key, String(value)]));
@@ -329,7 +326,7 @@ describe("GET /api/workers/export", () => {
     rows = Array.from({ length: 251 }, (_, index) => makeWorker(index + 1));
 
     const response = await fetch(
-      `${baseUrl}/api/workers/export?nameIdSearch=Ada&contactSearch=example&sortBy=firstName&sortOrder=desc&employerId=employer-1&contactStatus=has_email&includeBenefits=true`,
+      `${baseUrl}/api/workers/export?nameIdSearch=Ada&contactSearch=example&sortBy=firstName&sortOrder=desc&employerId=employer-1&contactStatus=has_email`,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/csv");
@@ -346,7 +343,6 @@ describe("GET /api/workers/export", () => {
       "Work Status": "Active",
       "Card Check Signature Date": "2026-06-15",
       "Employer(s)": "Acme, Inc.",
-      "Current Benefits": "Medical, Core",
     });
     expect(firstRecord.Street).toBe("1 Main\nSuite 2");
     expect(firstRecord["Address Line 2"]).toBe("Unit 4B");
@@ -364,7 +360,6 @@ describe("GET /api/workers/export", () => {
       sortOrder: "desc",
       employerId: "employer-1",
       contactStatus: "has_email",
-      includeBenefits: true,
     });
     expect(workerIdCalls.map((ids) => ids.length)).toEqual([250, 1]);
     expect(employerIdCalls).toEqual([["employer-1"], ["employer-1"]]);
@@ -427,16 +422,6 @@ describe("GET /api/workers/export", () => {
     } finally {
       await new Promise<void>((resolve, reject) => proxy.close(error => error ? reject(error) : resolve()));
     }
-  });
-
-  it("does not request or emit benefit data when the option is absent", async () => {
-    rows = [makeWorker(1)];
-
-    const response = await fetch(`${baseUrl}/api/workers/export`);
-    const csv = await response.text();
-
-    expect(csv).not.toContain("Current Benefits");
-    expect(batchCalls[0].params).toMatchObject({ includeBenefits: false });
   });
 
   it("ends without another database batch after the client disconnects", async () => {
@@ -537,7 +522,7 @@ describe("SSN-filtered worker exports", () => {
     const response = await fetch(`${baseUrl}/api/workers/export`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ssn: "123-45-6789", nameIdSearch: "Ada", includeBenefits: true }),
+      body: JSON.stringify({ ssn: "123-45-6789", nameIdSearch: "Ada" }),
     });
     expect(response.status).toBe(200);
     const text = await response.text();
@@ -550,7 +535,6 @@ describe("SSN-filtered worker exports", () => {
     expect(batchCalls[0].params).toMatchObject({
       ssnFilter: { mode: "full", digits: "123456789" },
       nameIdSearch: "Ada",
-      includeBenefits: true,
     });
 
     const lastFour = await fetch(`${baseUrl}/api/workers/export`, {

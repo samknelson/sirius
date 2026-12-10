@@ -5,7 +5,6 @@ import type { BasePluginMetadata } from "../../_core";
 export enum TriggerType {
   HOURS_SAVED = "hours_saved",
   PAYMENT_SAVED = "payment_saved",
-  WMB_SAVED = "wmb_saved",
   PARTICIPANT_SAVED = "participant_saved",
   CRON = "cron",
   DUES_IMPORT_SAVED = "dues_import_saved",
@@ -42,23 +41,9 @@ export interface PaymentSavedContext {
   allocationStatementYmd?: string;
   /**
    * The payment's `details` JSON (when the emitter has it). Lets plugins key
-   * off detail markers — e.g. `baoUploadSource` routes the payment to the
-   * BAO ER-report allocation plugin and suppresses simple allocation.
+   * off owned detail markers to select their allocation handling.
    */
   details?: Record<string, unknown> | null;
-}
-
-export interface WmbSavedContext {
-  trigger: TriggerType.WMB_SAVED;
-  wmbId: string;
-  workerId: string;
-  employerId: string;
-  benefitId: string;
-  year: number;
-  month: number;
-  /** worker_relations row that sourced the WMB; set = dependent coverage. */
-  sourceRelationId?: string | null;
-  isDeleted?: boolean;
 }
 
 export interface ParticipantSavedContext {
@@ -78,8 +63,8 @@ export interface CronContext {
   jobId: string;
   mode: "live" | "test";
   /**
-   * When set, CRON-triggered plugins that support scoping (e.g. the BAO COBRA
-   * premium plugin) restrict their sweep to this worker's cases. Used by the
+   * When set, CRON-triggered plugins that support scoping restrict their
+   * sweep to this worker's records. Used by the
    * election-saved fast path so a save bills immediately without sweeping
    * every case; the nightly full sweep remains the safety net.
    */
@@ -98,6 +83,15 @@ export interface DuesImportSavedContext {
   accountId: string;
   deductionCode: string | null;
   memo: string | null;
+  /**
+   * Statement date (YYYY-MM-DD) of the reporting week this dues row belongs
+   * to. Set by weekly-granular importers that
+   * emit one event per worker-week; weekly dues plugins require it.
+   */
+  weekYmd?: string;
+  /** Employer that withheld the dues, for weekly dues memos. */
+  withholdingEmployerId?: string | null;
+  withholdingEmployerName?: string | null;
 }
 
 export interface CareIncentiveSavedContext {
@@ -110,7 +104,13 @@ export interface CareIncentiveSavedContext {
   rowIndex: number;
 }
 
-export type PluginContext = HoursSavedContext | PaymentSavedContext | WmbSavedContext | ParticipantSavedContext | CronContext | DuesImportSavedContext | CareIncentiveSavedContext;
+/** Optional producers augment contexts without making Ledger import them. */
+export interface ComponentChargeContexts {}
+export type ChargeTrigger = TriggerType | keyof ComponentChargeContexts;
+export type PluginContext =
+  | HoursSavedContext | PaymentSavedContext | ParticipantSavedContext
+  | CronContext | DuesImportSavedContext | CareIncentiveSavedContext
+  | ComponentChargeContexts[keyof ComponentChargeContexts];
 
 export interface LedgerTransaction {
   chargePlugin: string;
@@ -148,7 +148,7 @@ export interface PluginExecutionResult {
 }
 
 export interface ChargePluginMetadata extends BasePluginMetadata {
-  triggers: TriggerType[];
+  triggers: ChargeTrigger[];
   defaultScope: "global" | "employer";
   /**
    * Which scopes a configuration of this plugin may use. The unified

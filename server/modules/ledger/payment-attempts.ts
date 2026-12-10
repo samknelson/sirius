@@ -18,7 +18,7 @@ import { onlinePaymentSettingsSchema, onlinePaymentAuthorizationTextsSchema, ONL
 import { z } from "zod";
 import { calculateCheckoutSelection, type CheckoutSelectionInput } from "@shared/ledger/checkout-selection";
 import { enforceFloodLimit, FloodError } from "../../flood/service";
-import { CHECKOUT_FLOOD_EVENT } from "../../flood/events";
+import { CHECKOUT_FLOOD_EVENT } from "../../flood/constants";
 import { PaymentCancellationError, PaymentInitiationRejected } from "../../plugins/wc-vendors/payment-types";
 import { checkoutPaymentTypes, initiatePayment } from "./payment-initiation";
 import { ensureCustomer } from "./payment-methods";

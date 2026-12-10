@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-05",
+  "sourceRevision": "e5f5e132fe5cbc4253f59193530d7cfea09120d0",
+  "workspace": "isolated task workspace, main branch; not post-merge main",
+  "result": "passed",
+  "sourceHashesVerified": 4354,
+  "sourceCodeDiff": "No changes relative to source revision under components/server/shared/client/src/scripts/tests; only dated audit documents and existing index changed.",
+  "semanticGroups": 25,
+  "semanticGroupCounts": {
+    "relocate": 2,
+    "delegate_branch": 5,
+    "component_owned": 9,
+    "core_primitive": 6,
+    "unresolved": 3
+  },
+  "forwardLiteralSurfaces": 483,
+  "verifiedLocalAliases": 6,
+  "additionalAliasSurfaces": 42,
+  "reconciledSurfaces": 525,
+  "surfaceCounts": {
+    "core_primitive": 239,
+    "component_owned": 269,
+    "unresolved": 5,
+    "relocate": 12
+  },
+  "unresolvedSurfaces": [
+    "storage.contacts.addresses",
+    "storage.employers.searchEmployers",
+    "storage.ledger.ea",
+    "storage.ledger.entries",
+    "storage.ledger.entries.getCobraStatementMonthEvidence"
+  ],
+  "discoveredComponents": 69,
+  "siteSpecificOwners": 15,
+  "siteSourceFiles": 980,
+  "structuralEdges": 4184,
+  "unresolvedImports": [
+    {
+      "file": "components/sitespecific.bao/scripts/legacy-oneoffs/bao-fmla-ledger-integration.ts",
+      "line": 23,
+      "specifier": "../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours"
+    },
+    {
+      "file": "components/sitespecific.bao/scripts/legacy-oneoffs/bao-hours-upload-profile.ts",
+      "line": 23,
+      "specifier": "../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours"
+    },
+    {
+      "file": "components/sitespecific.bao/scripts/legacy-oneoffs/bao-hours-upload-profile.ts",
+      "line": 26,
+      "specifier": "../../components/sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours"
+    },
+    {
+      "file": "components/sitespecific.bao/tests/wizards/bao-process-scale.test.ts",
+      "line": 35,
+      "specifier": "../../server/plugins/wizards/plugins/gbhet-legal-workers"
+    }
+  ],
+  "ambiguousStorageNamespaces": [],
+  "rawSearchReplay": [
+    {
+      "id": "forward-storage",
+      "matches": 2290,
+      "result": "passed"
+    },
+    {
+      "id": "forward-contracts",
+      "matches": 944,
+      "result": "passed"
+    },
+    {
+      "id": "forward-http",
+      "matches": 839,
+      "result": "passed"
+    },
+    {
+      "id": "reverse-site-identities",
+      "matches": 1430,
+      "result": "passed"
+    },
+    {
+      "id": "scan-entrypoints",
+      "matches": 28,
+      "result": "passed"
+    },
+    {
+      "id": "dues-and-worker-branches",
+      "matches": 113,
+      "result": "passed"
+    },
+    {
+      "id": "specialized-primitives",
+      "matches": 61,
+      "result": "passed"
+    },
+    {
+      "id": "btu-registrars",
+      "matches": 91,
+      "result": "passed"
+    },
+    {
+      "id": "owner-assemblies",
+      "matches": 73,
+      "result": "passed"
+    },
+    {
+      "id": "helper-callers",
+      "matches": 80,
+      "result": "passed"
+    },
+    {
+      "id": "alias-bindings-and-calls",
+      "matches": 124,
+      "result": "passed"
+    }
+  ],
+  "checks": [
+    "All source hashes match working-tree bytes; application source diff to pinned Git revision is empty.",
+    "All retained JSON parsed; 525 surface rows are unique and every reviewGroup resolves to one of 25 semantic decisions.",
+    "All report links and explicit implementation paths resolve; methods with generic type parameters manually checked.",
+    "All 11 raw searches replay exactly, comparing sorted file/line/text/matches tuples.",
+    "git diff --check passed.",
+    "All bundle files are Git-visible (check-ignore exits 1).",
+    "Final report/evidence committed and extracted from Git into a fresh temporary directory; every byte compared, manifest hashes checked."
+  ],
+  "retention": {
+    "manifestExcludes": [
+      "manifest.json"
+    ],
+    "verificationRecordContainsNoRecursiveHash": true,
+    "committedFreshExtraction": "passed; exact shell method recorded in METHOD.md",
+    "mainWorkspaceAfterMerge": "not accessible; not verified"
+  },
+  "notRun": [
+    "Application/workflow startup",
+    "Database queries or data changes",
+    "Vendor or other remote requests",
+    "Traffic capture or external-consumer verification",
+    "Application/browser/source-removal test suites",
+    "New scanner or lint gate"
+  ],
+  "help": "No user-facing feature or screen change; no in-app help update applicable.",
+  "memory": "Index reviewed below its visibility cap; no new durable lesson beyond source-derivable audit findings."
+}

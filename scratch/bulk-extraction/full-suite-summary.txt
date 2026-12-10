@@ -1,0 +1,150 @@
+tests/access-policies/request-inputs.test.ts
+  TypeError: alterHooks.declareSync is not a function
+tests/auth/provider-account-refusals.test.ts
+  Error: [vitest] No "registerEnvironmentVariable" export is defined on the "../../server/config/env-registry" mock. Did you forget to return it from "vi.mock"?
+tests/ledger/checkout-method-persistence.test.ts
+  Error: [vitest] No "withStorageLogging" export is defined on the "../../server/storage/middleware/logging" mock. Did you forget to return it from "vi.mock"?
+tests/webclient/wc-vendor-contract.test.ts
+  Error: [vitest] No "createWcStatsStorage" export is defined on the "../../server/storage/wc-stats" mock. Did you forget to return it from "vi.mock"?
+components/worker.skills/tests/record-go.test.ts
+  Error: Synchronous alter component capability required
+components/sitespecific.bao/tests/ledger/cobra-allocation-rescan.test.ts
+  Error: [vitest] No "registerComponentEvent" export is defined on the "../../../../server/services/event-bus" mock. Did you forget to return it from "vi.mock"?
+components/sitespecific.bao/tests/ledger/cobra-lifecycle-reconciliation.test.ts
+  Error: [vitest] No "registerComponentEvent" export is defined on the "../../../../server/services/event-bus" mock. Did you forget to return it from "vi.mock"?
+components/sitespecific.bao/tests/ledger/cobra-lifecycle.integration.test.ts
+components/sitespecific.bao/tests/sitespecific/bao-case-management.test.ts
+  Error: BAO case tests require two workers, one staff user, and a worker note type
+components/sitespecific.bao/tests/sitespecific/bao-case-routes.test.ts
+  Error: Route harness prerequisites unavailable
+components/sitespecific.bao/tests/sitespecific/bao-dc-grant.test.ts
+  Error: DC grant tests require one staff user
+components/sitespecific.bao/tests/sitespecific/bao-dc-routes.test.ts
+  Error: DC route harness prerequisites unavailable
+components/sitespecific.bao/tests/sitespecific/bao-disability-credit.test.ts
+  Error: DC tests require two workers and one staff user
+components/sitespecific.bao/tests/sitespecific/bao-dp-report-storage-bulk.test.ts
+  Error: [vitest] No "registerComponentEvent" export is defined on the "../../../../server/services/event-bus" mock. Did you forget to return it from "vi.mock"?
+components/sitespecific.bao/tests/sitespecific/bao-threshold-eligibility.test.ts
+  Error: no employment status available in test DB
+components/sitespecific.bao/tests/wizards/bao-process-scale.test.ts
+  Error: Cannot find module '/components/sitespecific.bao/server/plugins/wizards/plugins/gbhet-legal-workers' imported from /home/runner/workspace/components/sitespecific.bao/tests/wizards/bao-process-scale.test.ts
+components/sitespecific.bao.s1migration/tests/s1-migration/wmb-historical-backfill.test.ts
+  Error: Failed query: insert into "trust_benefits" ("id", "sirius_id", "name", "benefit_type", "color_option_id", "show_on_worker_list", "is_active", "description", "provider_id") values (default, default, $1, default, default, def
+components/sitespecific.bao.s1migration/tests/s1-migration/worker-sirius-id-boundary.test.ts
+  Error: ENOENT: no such file or directory, open 'scripts/s1-migration/load-contacts-workers.ts'
+components/trust.benefits/tests/wmb/worker-benefit-role-history.test.ts
+  Error: Failed query: insert into "trust_benefits" ("id", "sirius_id", "name", "benefit_type", "color_option_id", "show_on_worker_list", "is_active", "description", "provider_id") values (default, $1, $2, default, default, default,
+tests/admin-permissions.test.ts
+  Error: Alter registration has not closed
+tests/entity-note-denorm-events.test.ts
+  Error: [vitest] No "runInTransaction" export is defined on the "../server/storage/transaction-context" mock. Did you forget to return it from "vi.mock"?
+tests/bringup/retained-session-history.test.ts
+  TypeError: storage.variables.getJsonState is not a function
+tests/comm/message-defaults.test.ts
+  Error: Alter registration has not closed
+tests/comm/postal-address-lines.test.ts
+  Error: Alter registration has not closed
+tests/comm/worker-comms-help.test.ts
+  AssertionError: expected '\n    <h3>Purpose</h3>\n    <p>Compar…' to contain 'Neither action sends'
+tests/components/configuration-consumers.test.ts
+  AssertionError: expected false to be true // Object.is equality
+tests/components/configuration-multiprocess.test.ts
+  AssertionError: expected 6n to be 7n // Object.is equality
+tests/configuration/navigation-layout-coverage.test.ts
+  AssertionError: expected 'import { Switch, Route, Redirect, use…' to match /path="\/trust-benefits…/trust-benefits\
+tests/cron/scheduler-ownership.test.ts
+  Error: [vitest] No "createInfrastructurePool" export is defined on the "../../server/storage/db" mock. Did you forget to return it from "vi.mock"?
+tests/employers/compliance-letter.test.ts
+  Error: Alter registration has not closed
+tests/event-notifier/cardcheck-storage-events.test.ts
+  TypeError: Cannot read properties of undefined (reading 'status')
+tests/flood/plugins.test.ts
+  AssertionError: expected [ 'fixture-resource', …(10) ] to deeply equal [ 'fixture-resource', …(8) ]
+tests/html/template-html.test.ts
+  AssertionError: expected '<p>{{user.field(name="email")}}</p><i…' to be '<p>{{user.field(name="email")}}</p>' // Object.is equality
+tests/ledger/immutable-identity-help.test.ts
+tests/ledger/payment-attachment-server.test.ts
+  AssertionError: expected 'import type { Express, Request, Respo…' to contain 'fileSize: 50 * 1024 * 1024'
+tests/ledger/payment-direction.test.ts
+  AssertionError: expected false to be true // Object.is equality
+tests/maintenance/external-services.test.ts
+  AssertionError: expected "vi.fn()" to be called at least once
+tests/privacy/displays.test.ts
+  Error: ENOENT: no such file or directory, open 'client/src/components/wizards/framework/enrollment/DependentsStep.tsx'
+tests/server/template-assets-postgres.test.ts
+  Error: Failed query: select "entity_files"."id", "entity_files"."context_id", "entity_files"."entity_id", "entity_files"."file_id", "entity_files"."type_id", "entity_files"."name", "entity_files"."data", "files"."id", "files"."fil
+components/system.sftp.client/tests/credential-boundary.test.ts
+  AssertionError: expected false to be true // Object.is equality
+components/bulk/tests/bulk/offline-postal-db.test.ts
+  AssertionError: expected Error: Failed query: CREATE TEMP TABLE bu… { …(2) } to be Error: intentional fixture rollback // Object.is equality
+components/bulk/tests/html/template-html-routes.test.ts
+  AssertionError: expected '<p>Hello</p><img data-token="bait"><s…' to contain '{{user.field(name="email")}}'
+components/sitespecific.bao/tests/ledger/cobra-lifecycle.test.ts
+  Error: Alter registration has not closed
+components/sitespecific.bao/tests/notes/bao-note-tags.test.ts
+  AssertionError: expected undefined to be truthy
+components/sitespecific.bao/tests/sitespecific/bao-cobra-case-worker-link.test.tsx
+components/sitespecific.bao/tests/sitespecific/bao-cobra-help-routes.test.ts
+  AssertionError: expected { Object (message) } to deep equally contain ObjectContaining{…}
+components/sitespecific.bao/tests/sitespecific/bao-cobra-relationship-triggers.test.ts
+  TypeError: h.handlers.get(...) is not a function
+components/sitespecific.bao/tests/sitespecific/bao-dp-dashboard-contract.test.ts
+  Error: ENOENT: no such file or directory, open '/home/runner/workspace/components/sitespecific.bao/client/src/App.tsx'
+components/sitespecific.bao/tests/sitespecific/worker-benefits-summary-help.test.ts
+  AssertionError: expected undefined to be defined
+components/sitespecific.bao/tests/wizards/current-election-benefits.test.ts
+  Error: Component cache not initialized. Call loadComponentCache() first.
+components/trust.benefits/tests/wizards/current-election-benefits.test.ts
+  Error: Component cache not initialized. Call loadComponentCache() first.
+components/sitespecific.bao/tests/wizards/enrollment-next-browser.test.ts
+  AssertionError: expected true to be false // Object.is equality
+components/sitespecific.bao/tests/wizards/enrollment-self-service.test.ts
+  AssertionError: expected 429 to be 200 // Object.is equality
+components/sitespecific.bao/tests/wizards/open-enrollment-help.test.ts
+  AssertionError: expected undefined to be defined
+components/sitespecific.bao.s1migration/tests/s1-migration/loader-log-sampling.test.ts
+  AssertionError: expected '/**\n * B1–B10: S1 attachment reconci…' to match /async function main\(\) \{\s+const st…/
+components/sitespecific.bao.s1migration/tests/s1-migration/scan-queue.test.ts
+  TypeError: getClient(...).select is not a function
+components/sitespecific.bao.s1migration/tests/s1-migration/wmb-event-phase.test.ts
+  Error: ENOENT: no such file or directory, open 'scripts/s1-migration/sync.ts'
+components/sitespecific.freeman/tests/removability/host-reference-boundary.test.ts
+  AssertionError: expected [ …(48) ] to deeply equal []
+components/sitespecific.freeman/tests/removability/menu-contributions.test.ts
+  Error: Alter registration has not closed
+components/sitespecific.gbhet.legal/tests/wizard-feeds/blank-hours.test.ts
+components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-payment-reconciliation.test.ts
+  AssertionError: expected false to be true // Object.is equality
+components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-preview-ui.test.tsx
+  Error: useAuth must be used within an AuthProvider
+components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-run-persistence.test.ts
+  TypeError: Cannot read properties of undefined (reading 'wizardBodyAdmission')
+components/sitespecific.gbhet.legal/tests/wizard-feeds/legal-upload-processing.test.ts
+  AssertionError: expected [Function] to throw error including 'Run validation again' but got 'Cannot read properties of undefined (…'
+components/system.session_history/tests/auth/session-device-storage.test.ts
+  TypeError: Cannot read properties of undefined (reading 'maskMode')
+components/trust.benefits/tests/trust/trust-benefit-color-api.test.ts
+  AssertionError: expected 404 to be 400 // Object.is equality
+components/trust.benefits/tests/wizards/enrollment-dependent-gender.test.ts
+  Error: Component cache not initialized. Call loadComponentCache() first.
+components/trust.benefits/tests/wizards/enrollment-next-dispatch.test.ts
+  TimeoutError: Waiting for selector `[data-testid="checkbox-benefit-medical"]` failed
+components/trust.benefits/tests/wizards/enrollment-self-service.test.ts
+  AssertionError: expected 429 to be 200 // Object.is equality
+components/trust.benefits/tests/wmb/worker-contact-delete-lock-order.test.ts
+  AssertionError: expected false to be true // Object.is equality
+components/trust.providers.edi/tests/edi/deliver-export.test.ts
+  AssertionError: expected 500 to be 200 // Object.is equality
+components/trust.providers.edi/tests/edi/delta-run-ownership-db.test.ts
+  Error: Component cache not initialized. Call loadComponentCache() first.
+components/worker.aat/tests/event-notifier/recipient-templates.test.ts
+  AssertionError: expected 5 to be 4 // Object.is equality
+components/worker.aat/tests/event-notifier/template-capability.test.ts
+  AssertionError: expected { Object (type, properties) } to be { Object (type, properties) } // Object.is equality
+components/worker.relations/tests/options/worker-election-relationships.test.ts
+  Error: Alter registration has not closed
+Test Files  75 failed | 477 passed | 22 skipped (574)
+Tests  185 failed | 5459 passed | 271 skipped (5915)
+Errors  3 errors
+Duration  760.83s (import 46%, tests 46%, transform 5%, environment 4%)

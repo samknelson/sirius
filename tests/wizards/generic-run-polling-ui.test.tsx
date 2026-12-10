@@ -6,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../../client/src/lib/queryClient";
 import { RunProgressView } from "../../client/src/components/wizards/framework/RunProgressView";
 
+// This suite checks the neutral renderer, without any per-type UI policy.
+vi.mock("../../client/src/lib/component-contributions", () => ({
+  useWizardRecordView: () => undefined,
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("generic run recovery controls", () => {

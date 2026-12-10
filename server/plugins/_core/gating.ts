@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { isComponentEnabledSync } from "../../services/component-cache";
+import { isComponentEnabledSync } from "../../services/component/cache";
 import { checkAccessInline } from "../../services/access-policy-evaluator";
 import type { BasePluginMetadata } from "./types";
 
@@ -24,20 +24,15 @@ async function isComponentEnabled(componentId: string): Promise<boolean> {
  * before warm-up (extra-safe path).
  */
 export function isPluginComponentEnabledSync(meta: BasePluginMetadata): boolean {
-  if (meta.requiredComponent && !isComponentEnabledSync(meta.requiredComponent)) {
-    return false;
-  }
-  return (meta.requiredComponents ?? []).every(isComponentEnabledSync);
+  return [...(meta.requiredComponent ? [meta.requiredComponent] : []), ...(meta.requiredComponents ?? [])]
+    .every(isComponentEnabledSync);
 }
 
 export async function isPluginComponentEnabledAsync(
   meta: BasePluginMetadata,
 ): Promise<boolean> {
-  if (meta.requiredComponent && !(await isComponentEnabled(meta.requiredComponent))) {
-    return false;
-  }
-  for (const componentId of meta.requiredComponents ?? []) {
-    if (!(await isComponentEnabled(componentId))) return false;
+  for (const id of [...(meta.requiredComponent ? [meta.requiredComponent] : []), ...(meta.requiredComponents ?? [])]) {
+    if (!(await isComponentEnabled(id))) return false;
   }
   return true;
 }
@@ -69,16 +64,13 @@ export async function enforcePluginGating(
   meta: BasePluginMetadata,
   req: Request,
 ): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
-  for (const componentId of [
-    ...(meta.requiredComponent ? [meta.requiredComponent] : []),
-    ...(meta.requiredComponents ?? []),
-  ]) {
-    const enabled = await isComponentEnabled(componentId);
+  for (const component of [...(meta.requiredComponent ? [meta.requiredComponent] : []), ...(meta.requiredComponents ?? [])]) {
+    const enabled = await isComponentEnabled(component);
     if (!enabled) {
       return {
         ok: false,
         status: 403,
-        message: `Component '${componentId}' not enabled`,
+        message: `Component '${component}' not enabled`,
       };
     }
   }

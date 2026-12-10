@@ -9,7 +9,7 @@ import { format } from "@/lib/date-format";
 import { WizardLauncher } from "@/components/wizards/WizardLauncher";
 import type { Wizard } from "@/lib/wizard-types";
 import { uploadLaunchArguments } from "@shared/s1-imported-upload";
-import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "@shared/wizard-process-lifecycle";
+import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "../../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 
 /** The original upload a correction was created against, when recorded. */
 export function correctsWizardId(wizard: { data?: unknown }): string | null {

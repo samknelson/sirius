@@ -1,7 +1,9 @@
 import { storage } from "../storage";
+import { alterHooks } from "@shared/alter";
+import { contactLinkCandidatesHook } from "../services/contact-link-contributions";
 
 export interface ContactLink {
-  type: "worker" | "employer_contact" | "trust_provider_contact";
+  type: string;
   url: string;
   label: string;
   entityName: string;
@@ -18,16 +20,18 @@ export async function resolveContactLinks(contactId: string): Promise<ContactLin
   return map.get(contactId) ?? { contactId, links: [], mainLink: null };
 }
 
-function pickMainLink(links: ContactLink[]): ContactLink | null {
-  if (links.length === 0) return null;
-  const byType = (t: ContactLink["type"]) => links.filter(l => l.type === t);
-  const workerLinks = byType("worker");
-  if (workerLinks.length > 0) return workerLinks[0];
-  const providerLinks = byType("trust_provider_contact");
-  if (providerLinks.length > 0) return providerLinks[0];
-  const employerLinks = byType("employer_contact");
-  if (employerLinks.length > 0) return employerLinks[0];
-  return links[0];
+function pickMainLink(links: ContactLink[], priorities: ReadonlyMap<ContactLink, number>): ContactLink | null {
+  let selected: ContactLink | null = null;
+  let selectedPriority = Infinity;
+  for (const link of links) {
+    const priority = priorities.get(link)
+      ?? (link.type === "worker" ? 0 : link.type === "employer_contact" ? 20 : 100);
+    if (priority < selectedPriority) {
+      selected = link;
+      selectedPriority = priority;
+    }
+  }
+  return selected;
 }
 
 export async function resolveContactLinksForMany(contactIds: string[]): Promise<Map<string, ContactLinksResult>> {
@@ -38,11 +42,11 @@ export async function resolveContactLinksForMany(contactIds: string[]): Promise<
     resultMap.set(cid, { contactId: cid, links: [], mainLink: null });
   }
 
-  const [contactNames, workerRows, ecRows, tpcRows] = await Promise.all([
+  const [contactNames, workerRows, ecRows, candidates] = await Promise.all([
     storage.contactLinks.getContactNames(contactIds),
     storage.contactLinks.getWorkersByContactIds(contactIds),
     storage.contactLinks.getEmployerContactsByContactIds(contactIds),
-    storage.contactLinks.getTrustProviderContactsByContactIds(contactIds),
+    alterHooks.run(contactLinkCandidatesHook, [], { contactIds }),
   ]);
 
   const nameMap = new Map(contactNames.map(c => [c.id, c.displayName]));
@@ -67,18 +71,18 @@ export async function resolveContactLinksForMany(contactIds: string[]): Promise<
     });
   }
 
-  for (const tpc of tpcRows) {
-    const entry = resultMap.get(tpc.contactId)!;
-    entry.links.push({
-      type: "trust_provider_contact",
-      url: `/trust-provider-contacts/${tpc.id}`,
-      label: `Provider: ${tpc.providerName}`,
-      entityName: tpc.providerName,
-    });
+  const priorities = new Map<ContactLink, number>();
+  for (const candidate of candidates) {
+    const entry = resultMap.get(candidate.contactId);
+    if (!entry || !Number.isFinite(candidate.priority) || candidate.priority <= 0) {
+      throw new Error("Invalid contributed contact destination");
+    }
+    entry.links.push(candidate.link);
+    priorities.set(candidate.link, candidate.priority);
   }
 
   for (const entry of resultMap.values()) {
-    entry.mainLink = pickMainLink(entry.links);
+    entry.mainLink = pickMainLink(entry.links, priorities);
   }
 
   return resultMap;

@@ -11,7 +11,7 @@ import { eq, and, asc, count, getTableName, isNull } from "drizzle-orm";
 import { type StorageLoggingConfig } from "./middleware/logging";
 import { fileSystemService } from "../services/files";
 import { logger } from "../logger";
-import { fileContextTables, isFileContextAvailable } from "./entity-files-context-tables";
+import { getFileContextTable, isFileContextAvailable } from "./entity-files-context-tables";
 import { AttachmentError, refuseTemplateAssetMutation } from "../services/entity-files/template-assets";
 import { getEntityFileContext } from "../services/entity-files/registry";
 
@@ -172,7 +172,7 @@ export function createEntityFilesStorage(): EntityFilesStorage {
       return runInTransaction(async () => {
         const client = getClient();
         if (getEntityFileContext(contextId)?.publishedAsset) {
-          const table = fileContextTables[contextId];
+          const table = getFileContextTable(contextId);
           if (!table || !isFileContextAvailable(contextId)) throw new AttachmentError(404, "File area is unavailable.");
           const [owner] = await client.select({ id: (table as any).id }).from(table).where(eq((table as any).id, entityId)).for("update");
           if (!owner) throw new AttachmentError(404, "File owner does not exist.");
@@ -228,7 +228,7 @@ export function createEntityFilesStorage(): EntityFilesStorage {
       limit: number,
     ): Promise<Array<{ id: string; entityId: string }>> {
       if (getEntityFileContext(contextId)?.publishedAsset) return [];
-      const table = fileContextTables[contextId];
+      const table = getFileContextTable(contextId);
       // Never anti-join against a table that may not exist: a disabled
       // component's attachments are left alone rather than treated as orphans.
       if (!table || !isFileContextAvailable(contextId)) return [];
@@ -314,8 +314,8 @@ export function createEntityFilesStorage(): EntityFilesStorage {
  */
 async function fileHostTable(contextId: unknown): Promise<string | undefined> {
   if (typeof contextId !== "string") return undefined;
-  const { fileContextTables } = await import("./entity-files-context-tables");
-  const table = fileContextTables[contextId];
+  const { getFileContextTable } = await import("./entity-files-context-tables");
+  const table = getFileContextTable(contextId);
   return table ? getTableName(table) : undefined;
 }
 

@@ -1,4 +1,5 @@
 import { clerkMiddleware, getAuth, createClerkClient } from "@clerk/express";
+import { isUserEmailConflict } from "@shared/utils/user-email";
 import type { Express, RequestHandler } from "express";
 import type { AuthProvider, ClerkProviderConfig, AuthenticatedUser } from "../types";
 import { storage } from "../../storage";
@@ -19,8 +20,7 @@ import {
 import { maybeProvisionUser } from "../provisioning";
 import { createHash } from "node:crypto";
 import { runWithSessionAuthentication } from "../session-authentication-context";
-import { parseSSN } from "@shared/utils/ssn";
-import { z } from "zod";
+import { recordAccountRefusal, type AccountAccessResult } from "./account-refusal";
 
 function logLoginEvent(user: any, externalId: string, accountLinked: boolean) {
   // PII triage: audit login events carry userId + provider externalId only;
@@ -56,7 +56,7 @@ export async function resolveClerkUser(
     lastName?: string | null;
     profileImageUrl?: string | null;
   }
-): Promise<{ allowed: boolean; user?: any }> {
+): Promise<AccountAccessResult> {
   const { email, firstName, lastName, profileImageUrl } = clerkUserData;
 
   // PII triage: log only the provider externalId; email/name stay out of logs.
@@ -70,12 +70,12 @@ export async function resolveClerkUser(
     const user = await storage.users.getUser(identity.userId);
     if (!user) {
       logger.warn("Auth identity found but user missing", { identityId: identity.id });
-      return { allowed: false };
+      return { allowed: false, reason: "identity_found_but_user_missing" };
     }
 
     if (!user.isActive) {
       logger.info("User account is inactive", { userId: user.id });
-      return { allowed: false };
+      return { allowed: false, reason: "inactive_account" };
     }
 
     // T27 reconciliation: a migration-owned identity worker link must match
@@ -135,7 +135,7 @@ export async function resolveClerkUser(
 
   if (!email) {
     logger.info("No email available from Clerk user", { clerkUserId });
-    return { allowed: false };
+    return { allowed: false, reason: "missing_email" };
   }
 
   const user = await storage.users.getUserByEmail(email);
@@ -152,7 +152,7 @@ export async function resolveClerkUser(
     if (!provisioned) {
       // PII triage: identify the failed attempt by provider externalId, not email.
       logger.info("No provisioned account found for email", { clerkUserId });
-      return { allowed: false };
+      return { allowed: false, reason: "no_provisioned_account" };
     }
 
     await storage.users.updateUserLastLogin(provisioned.user.id);
@@ -162,7 +162,7 @@ export async function resolveClerkUser(
 
   if (!user.isActive) {
     logger.info("User account is inactive", { userId: user.id });
-    return { allowed: false };
+    return { allowed: false, reason: "inactive_account" };
   }
 
   logger.info("Linking Clerk account to provisioned user", { userId: user.id });
@@ -184,14 +184,14 @@ export async function resolveClerkUser(
           workerId: recorded,
           error: err,
         });
-        return { allowed: false };
+        return { allowed: false, reason: "migrated_worker_link_unavailable" };
       }
       if (!worker) {
         logger.error("Recorded migration worker missing; denying login", {
           userId: user.id,
           workerId: recorded,
         });
-        return { allowed: false };
+        return { allowed: false, reason: "migrated_worker_link_unavailable" };
       }
       linkedWorkerId = recorded;
       migrationOwnedLink = true;
@@ -234,7 +234,7 @@ export async function resolveClerkUser(
 }
 
 export function createProvider(config: ClerkProviderConfig): AuthProvider {
-  const unlinkedUserCache = new Map<string, number>();
+  const unlinkedUserCache = new Map<string, { at: number; refusalUrl?: string }>();
   const UNLINKED_CACHE_TTL = 60 * 1000;
 
   return {
@@ -249,6 +249,35 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
       );
 
       app.use(async (req, _res, next) => {
+        // Only resolve/mutate the session for API requests. This middleware
+        // calls req.login()/req.logout(), which issue an async Set-Cookie via
+        // express-session. On document/static responses (the SPA shell served
+        // by the static/Vite handlers) that Set-Cookie races send()'s async fs.stat and
+        // throws ERR_HTTP_HEADERS_SENT from inside send's own stream, which
+        // Express surfaces to the user as a white "Internal Server Error" page
+        // on the login screen. The HTML shell needs no server-side session:
+        // Clerk's browser SDK handles auth and every protected read flows
+        // through /api/*, where the session is resolved on JSON responses that
+        // don't race static file sends. Skipping non-/api requests removes the race at
+        // its source rather than merely containing it downstream.
+        if (!req.path.startsWith("/api")) {
+          return next();
+        }
+
+        // (The /auth-error page is a document request, so the skip above
+        // already keeps it reachable even with a valid Clerk cookie.)
+        // Passport may have rejected this serialized account before Clerk runs.
+        // That is session restoration, not a fresh verified account refusal.
+        const restoringApplicationSession = !!(req.session as any)?.passport?.user;
+        const showRefusal = (url: string) => {
+          if (restoringApplicationSession || previousAuthenticationReference) return false;
+          if (req.method === "GET" && req.path === "/api/auth/user") {
+            _res.setHeader("Cache-Control", "private, no-store");
+            _res.status(403).json({ authErrorUrl: url });
+            return true;
+          }
+          return false;
+        };
         let previousAuthenticationReference: string | undefined;
         if (req.isAuthenticated?.() && req.user) {
           const existingUser = req.user as AuthenticatedUser;
@@ -288,7 +317,8 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
           }
 
           const cachedAt = unlinkedUserCache.get(auth.userId);
-          if (cachedAt && Date.now() - cachedAt < UNLINKED_CACHE_TTL) {
+          if (cachedAt && Date.now() - cachedAt.at < UNLINKED_CACHE_TTL) {
+            if (cachedAt.refusalUrl && showRefusal(cachedAt.refusalUrl)) return;
             return next();
           }
 
@@ -372,14 +402,18 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
                 else resolve();
               }));
             });
-          } else {
-            unlinkedUserCache.set(auth.userId, Date.now());
+          } else if (!result.allowed) {
+            const refusalUrl = restoringApplicationSession || previousAuthenticationReference
+              ? undefined
+              : recordAccountRefusal("clerk", result.reason, { externalId: auth.userId, email: primaryEmail });
+            unlinkedUserCache.set(auth.userId, { at: Date.now(), refusalUrl });
+            if (refusalUrl && showRefusal(refusalUrl)) return;
           }
         } catch (error) {
           try {
             const auth = getAuth(req);
             if (auth?.userId) {
-              unlinkedUserCache.set(auth.userId, Date.now());
+              unlinkedUserCache.set(auth.userId, { at: Date.now() });
             }
           } catch {}
           logger.error("Clerk middleware user resolution error", { error });
@@ -462,7 +496,6 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
                 verifiedAt: Date.now(),
               };
               logger.info("Inline re-verification successful", {
-                workerId: result.workerId,
                 clerkUserId: auth.userId,
               });
             } else if (result.status === "field_mismatch") {
@@ -605,7 +638,14 @@ export function createProvider(config: ClerkProviderConfig): AuthProvider {
             },
           });
         } catch (error) {
-          logger.error("Worker registration completion error", { error });
+          // Log only the error message — never the raw error/request objects,
+          // which could carry PII (SSN, DOB) from the verification payload.
+          logger.error("Worker registration completion error", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+          if (isUserEmailConflict(error)) {
+            return res.status(409).json({ message: "A user account with this email already exists. Please restart sign-in." });
+          }
           res.status(500).json({ message: "An unexpected error occurred. Please try again." });
         }
       });

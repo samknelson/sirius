@@ -1,6 +1,9 @@
 import { defineConfig } from "drizzle-kit";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { generateOptionalComponents } from "./scripts/optional-components";
+
+generateOptionalComponents();
 import { resolveDatabaseUrl, describeDatabaseTarget } from "./shared/database-url";
 
 // Same resolution rule as server/storage/db.ts: the shared resolver in
@@ -29,11 +32,16 @@ function loadSchemaPath(): string {
       // ignore — fall back to default
     }
   }
+  if (process.argv.some(arg => arg === "push")) {
+    throw new Error("Use ALLOW_DB_PUSH=1 npm run db:push; direct push bypasses retained-component protections.");
+  }
   return "./shared/schema.ts";
 }
 
 export default defineConfig({
-  out: "./migrations",
+  // Disposable Drizzle output, ignored by Git; not the application's migration stream.
+  // Active migrations are registered TypeScript modules under scripts/migrate/.
+  out: "./.local/drizzle",
   schema: loadSchemaPath(),
   dialect: "postgresql",
   dbCredentials: {

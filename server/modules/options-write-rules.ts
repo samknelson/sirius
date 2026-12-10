@@ -8,21 +8,25 @@
  */
 import { getEntityNoteContext } from "../services/entity-notes/registry";
 import { getEntityFileContext } from "../services/entity-files/registry";
-import { jobTypeBullpenEnum } from "@shared/schema";
+import { checkContributedOptionsDelete, validateContributedOptionsData, type OptionsWriteContext } from "./options-contributions";
+import { OptionsWriteError } from "../storage/options-write-error";
 import { storage } from "../storage";
 import { isSystemWorkerIdType, SSN_DOCUMENT_FILE_TYPE } from "@shared/worker-identity";
 import { getOptionsStorage, type OptionsTypeConfig } from "./options-registry";
+import { getDatabaseError, type DatabaseErrorInfo } from "@shared/utils/database-error";
 import { isValidHexColor } from "@shared/utils/color";
+import { optionsMetadata, type OptionsTypeName } from "../storage/unified-options";
 
 /**
  * Map a caught database error to a clear, user-facing message (or null if
  * unrecognized).
  */
-export function optionDbErrorMessage(error: any): { status: number; message: string } | null {
-  const code = error?.code ?? error?.cause?.code;
+export function optionDbErrorMessage(error: unknown): { status: number; message: string } | null {
+  if (error instanceof OptionsWriteError) return { status: error.status, message: error.message };
+  const dbError = getDatabaseError(error);
   // Unique violation — name the offending field when the constraint tells us.
-  if (code === "23505") {
-    const field = humanizeConstraintColumn(error);
+  if (dbError?.code === "23505") {
+    const field = humanizeConstraintColumn(dbError);
     return {
       status: 400,
       message: field
@@ -31,56 +35,25 @@ export function optionDbErrorMessage(error: any): { status: number; message: str
     };
   }
   // Not-null violation — name the missing column.
-  if (code === "23502") {
-    const column = error?.column ? String(error.column) : null;
+  if (dbError?.code === "23502") {
+    const column = dbError.column || null;
     return {
       status: 400,
       message: column ? `${column.replace(/_/g, " ")} is required` : "A required field is missing",
     };
   }
   // FK violation on insert/update — referenced record doesn't exist.
-  if (code === "23503") {
+  if (dbError?.code === "23503") {
     return { status: 400, message: "A referenced record does not exist" };
   }
   return null;
 }
 
-function humanizeConstraintColumn(error: any): string | null {
-  const constraint = error?.constraint ? String(error.constraint) : "";
+function humanizeConstraintColumn(error: DatabaseErrorInfo): string | null {
+  const constraint = error.constraint ?? "";
   if (constraint.includes("sirius_id")) return "Sirius ID";
   if (constraint.includes("name")) return "name";
   if (constraint.includes("code")) return "code";
-  return null;
-}
-
-/**
- * Validate the bullpen fields inside a dispatch-job-type `data` payload
- * (dispatch.bullpen component). Returns an error message or null.
- * Enforced whenever bullpen fields are present so a direct API call cannot
- * persist an invalid combination regardless of what the UI shows.
- *
- * Note: this normalizes the payload in place, dropping a dangling
- * `bullpenEventTypeId` when bullpen is "none" or absent.
- */
-function validateDispatchJobTypeBullpen(data: unknown): string | null {
-  if (data === null || data === undefined || typeof data !== "object") return null;
-  const d = data as Record<string, unknown>;
-  const bullpen = d.bullpen;
-  if ("bullpen" in d) {
-    if (typeof bullpen !== "string" || !(jobTypeBullpenEnum as readonly string[]).includes(bullpen)) {
-      return `bullpen must be one of: ${jobTypeBullpenEnum.join(", ")}`;
-    }
-  }
-  if (bullpen === "host" || bullpen === "shared") {
-    const eventTypeId = d.bullpenEventTypeId;
-    if (typeof eventTypeId !== "string" || eventTypeId.trim() === "") {
-      return "An event type is required when Bullpen is set to host or shared";
-    }
-  } else {
-    // Keep persisted JSON consistent: no dangling event-type reference
-    // when bullpen is "none" or absent.
-    delete d.bullpenEventTypeId;
-  }
   return null;
 }
 
@@ -143,17 +116,14 @@ function validateContextIds(
 export async function validateOptionTypeSpecificData(
   type: string,
   data: unknown,
+  context?: OptionsWriteContext,
 ): Promise<string | null> {
-  if (type === "worker-relation-type") {
-    const available = (data as { availableToWorkersInElectionWizards?: unknown } | null)
-      ?.availableToWorkersInElectionWizards;
-    if (available !== undefined && typeof available !== "boolean") {
-      return "Available to workers in election wizards must be a boolean";
-    }
+  if (type === "worker-ms" && data !== undefined && data !== null &&
+      (typeof data !== "object" || Array.isArray(data))) {
+    return "data must be a JSON object";
   }
-  if (type === "dispatch-job-type") {
-    return validateDispatchJobTypeBullpen(data);
-  }
+  const contributedError = await validateContributedOptionsData(type, data, context);
+  if (contributedError) return contributedError;
   if (type === "note-type") {
     return validateContextIds(data, (id) => Boolean(getEntityNoteContext(id)));
   }
@@ -171,69 +141,10 @@ export function validateOptionTypeSpecificFields(
   type: string,
   values: Record<string, unknown>,
 ): string | null {
-  if (type === "color" && values.color !== undefined && !isValidHexColor(values.color)) {
-    return "Color must be a six-digit hex value such as #336699";
-  }
-  return null;
-}
-
-export async function validateBaoCaseStatusWrite(
-  values: Record<string, any>,
-  currentId?: string,
-  current?: Record<string, any> | null,
-): Promise<string | null> {
-  const duration = values.durationDays;
-  if (duration !== undefined && duration !== null &&
-      (typeof duration !== "number" || !Number.isInteger(duration) || duration < 1)) {
-    return "Duration must be a positive whole number of days";
-  }
-
-  const statuses = await getOptionsStorage().list("bao-case-status");
-  const nextCaseTypeId = values.caseTypeId ?? current?.caseTypeId;
-  if (currentId && values.caseTypeId !== undefined && values.caseTypeId !== current?.caseTypeId) {
-    const inUse = await storage.baoCases.countByStatus(currentId);
-    if (inUse > 0) {
-      return "A BAO case status that is in use cannot change case type";
+  for (const field of optionsMetadata[type as OptionsTypeName]?.fields ?? []) {
+    if (field.inputType === "color" && values[field.name] !== undefined && !isValidHexColor(values[field.name])) {
+      return `${field.label} must be a six-digit hex value such as #336699`;
     }
-    const mismatchedInbound = statuses.some((status: any) =>
-      status.id !== currentId &&
-      status.lapseStatusId === currentId &&
-      status.caseTypeId !== nextCaseTypeId,
-    );
-    if (mismatchedInbound) {
-      return "A BAO case status used as a lapse destination cannot change to an incompatible case type";
-    }
-  }
-  const effectiveClosed = values.closed ?? current?.closed;
-  const effectiveDefaultResolutionId =
-    values.defaultResolutionId !== undefined
-      ? values.defaultResolutionId
-      : current?.defaultResolutionId;
-  if (currentId && effectiveClosed === true && !effectiveDefaultResolutionId) {
-    const inbound = statuses.some((status: any) =>
-      status.id !== currentId && status.lapseStatusId === currentId,
-    );
-    if (inbound) {
-      return "A status used as a lapse destination cannot be closed without a default resolution";
-    }
-  }
-
-  const lapseStatusId =
-    values.lapseStatusId !== undefined ? values.lapseStatusId : current?.lapseStatusId;
-  if (lapseStatusId === undefined || lapseStatusId === null) return null;
-  if (typeof lapseStatusId !== "string" || lapseStatusId.trim() === "") {
-    return "Lapse status must be a valid BAO case status";
-  }
-  if (currentId && lapseStatusId === currentId) {
-    return "A status cannot lapse to itself";
-  }
-
-  const target = statuses.find((status: any) => status.id === lapseStatusId);
-  if (!target || target.caseTypeId !== nextCaseTypeId) {
-    return "Lapse status must belong to the same case type";
-  }
-  if (target.closed && !target.defaultResolutionId) {
-    return "A closed lapse status must have a default resolution";
   }
   return null;
 }
@@ -359,26 +270,9 @@ export async function checkOptionDeleteGuard(
 ): Promise<{ status: number; message: string } | null> {
   const system = systemOptionRefusal(type, id);
   if (system) return system;
-  if (type === "color" && await storage.trustBenefits.isColorOptionReferenced(id)) {
-    return {
-      status: 409,
-      message: "This benefit color is in use and cannot be deleted. Choose another color or No color on each benefit that uses it.",
-    };
-  }
-
-  // A grievance status that is referenced by any timeline-template step
-  // cannot be deleted — the step stores status ids as plain arrays (no FK),
-  // so we guard the delete here to avoid orphaning those references.
-  if (type === "grievance-status") {
-    const referenced = await storage.grievanceTimelineTemplates.isStatusReferenced(id);
-    if (referenced) {
-      return {
-        status: 409,
-        message:
-          "This status is used by a grievance timeline template and cannot be deleted. Remove it from all timeline steps first.",
-      };
-    }
-  }
+  // A component's own guard (for a list it declares or extends) runs first.
+  const contributed = await checkContributedOptionsDelete(type, id);
+  if (contributed) return contributed;
 
   // A note type still used by any note cannot be deleted. The FK is ON
   // DELETE RESTRICT so the database would refuse anyway; this pre-check
@@ -417,42 +311,6 @@ export async function checkOptionDeleteGuard(
         message:
           "This ban type is used by one or more worker bans and cannot be deleted. Remove or retype those bans first.",
       };
-    }
-  }
-
-  // A note tag type with tags under it cannot be deleted — the FK would
-  // cascade the tags (and their note assignments) away silently, so we
-  // guard here and tell the admin what to remove first.
-  if (type === "bao-notes-tag-type") {
-    const tags = await getOptionsStorage().list("bao-notes-tag");
-    const inUse = tags.filter((t: any) => t.tagTypeId === id).length;
-    if (inUse > 0) {
-      return {
-        status: 409,
-        message: `This tag type has ${inUse} tag${inUse === 1 ? "" : "s"} under it and cannot be deleted. Delete or re-type those tags first.`,
-      };
-    }
-  }
-
-  // BAO case statuses/resolutions are live case state (sitespecific.bao).
-  if (type === "bao-case-status") {
-    const inUse = await storage.baoCases.countByStatus(id);
-    if (inUse > 0) {
-      return { status: 409, message: "This BAO case status is in use and cannot be deleted." };
-    }
-    const statuses = await getOptionsStorage().list("bao-case-status");
-    const inbound = statuses.filter((status: any) => status.lapseStatusId === id);
-    if (inbound.length > 0) {
-      return {
-        status: 409,
-        message: `This BAO case status is the lapse destination for ${inbound.length} other status${inbound.length === 1 ? "" : "es"} and cannot be deleted. Clear those lapse settings first.`,
-      };
-    }
-  }
-  if (type === "bao-case-resolution") {
-    const inUse = await storage.baoCases.countByResolution(id);
-    if (inUse > 0) {
-      return { status: 409, message: "This BAO case resolution is in use and cannot be deleted." };
     }
   }
 

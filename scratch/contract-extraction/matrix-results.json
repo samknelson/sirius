@@ -1,0 +1,98 @@
+[
+  {
+    "label": "contract-recorded_on",
+    "startupMs": 3684,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "0d696a86025530c563ed17ecb9930ba73f11c965de7a3539563b7e7c1179f6ab",
+    "ui": false
+  },
+  {
+    "label": "contract-recorded_off",
+    "startupMs": 3707,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "eb42935fafea8fc9364e36c62809f1de421b0c2add753e2311ff73cb9f230cc3",
+    "ui": false
+  },
+  {
+    "label": "contract-legacy_on",
+    "startupMs": 3847,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "20dcbf57ecdb9e2619751971c31e1152bab5bcc04c054796ee4204bc53f3547a",
+    "ui": false
+  },
+  {
+    "label": "contract-legacy_off",
+    "startupMs": 3581,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "40afc19548b1938601316f0bad40f30c71df78a93ced4cc3f5f36e9b66861ce8",
+    "ui": false
+  },
+  {
+    "label": "installed-disabled",
+    "startupMs": 3649,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "7f001a920437df69e8a0703b72c32eccc8adf932564a19594362795d7d24a2e4",
+    "ui": false
+  },
+  {
+    "label": "contract-fresh",
+    "startupMs": 4987,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "fresh-no-owner-tables",
+    "ui": false
+  },
+  {
+    "label": "all_on",
+    "startupMs": 3641,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "0d696a86025530c563ed17ecb9930ba73f11c965de7a3539563b7e7c1179f6ab",
+    "ui": false
+  },
+  {
+    "label": "all_off",
+    "startupMs": 4025,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "eb42935fafea8fc9364e36c62809f1de421b0c2add753e2311ff73cb9f230cc3",
+    "ui": false
+  },
+  {
+    "label": "all_legacy_on",
+    "startupMs": 3690,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "20dcbf57ecdb9e2619751971c31e1152bab5bcc04c054796ee4204bc53f3547a",
+    "ui": true
+  },
+  {
+    "label": "all_legacy_off",
+    "startupMs": 3816,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "40afc19548b1938601316f0bad40f30c71df78a93ced4cc3f5f36e9b66861ce8",
+    "ui": false
+  },
+  {
+    "label": "all-fresh",
+    "startupMs": 5403,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "fresh-no-owner-tables",
+    "ui": false
+  },
+  {
+    "label": "restored",
+    "startupMs": 4116,
+    "ready": true,
+    "drift": "passed",
+    "preserved": "20dcbf57ecdb9e2619751971c31e1152bab5bcc04c054796ee4204bc53f3547a",
+    "ui": true
+  }
+]

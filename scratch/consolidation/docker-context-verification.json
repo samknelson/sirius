@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "ignore": ".dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    },
+    {
+      "ignore": "docker/Dockerfile.bao.dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    },
+    {
+      "ignore": "docker/Dockerfile.freeman.dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    },
+    {
+      "ignore": "docker/Dockerfile.pdf.dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    },
+    {
+      "ignore": "docker/Dockerfile.t631.dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    },
+    {
+      "ignore": "docker/Dockerfile.universal.dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    },
+    {
+      "ignore": "components/sitespecific.gbhet.legal/docker/Docker.gbhet-legal.dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    },
+    {
+      "ignore": "scratch/.dockerignore",
+      "scratchExcluded": true,
+      "method": "BuildKit COPY/export with actual ignore rules, no network"
+    }
+  ]
+}

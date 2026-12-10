@@ -165,27 +165,36 @@ export interface CommSmsWithComm {
 }
 
 export interface CommSmsStorage {
-  getCommSms(id: string): Promise<CommSms | undefined>;
-  getCommSmsByComm(commId: string): Promise<CommSms | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getCommSms(id: string): Promise<CommSms | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getCommSmsByComm(commId: string): Promise<CommSms | undefined>;
   getCommSmsByTwilioSid(twilioSid: string): Promise<CommSmsWithComm | undefined>;
   createCommSms(data: InsertCommSms): Promise<CommSms>;
   updateCommSms(id: string, data: Partial<InsertCommSms>): Promise<CommSms | undefined>;
-  updateCommSmsByTwilioSid(twilioSid: string, data: Partial<InsertCommSms>): Promise<CommSms | undefined>;
-  deleteCommSms(id: string): Promise<boolean>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // updateCommSmsByTwilioSid(twilioSid: string, data: Partial<InsertCommSms>): Promise<CommSms | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // deleteCommSms(id: string): Promise<boolean>;
 }
 
-export interface CommEmailWithComm {
-  commEmail: CommEmail;
-  comm: Comm;
-}
+// apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+// export interface CommEmailWithComm {
+//   commEmail: CommEmail;
+//   comm: Comm;
+// }
 
 export interface CommEmailStorage {
-  getCommEmail(id: string): Promise<CommEmail | undefined>;
-  getCommEmailByComm(commId: string): Promise<CommEmail | undefined>;
-  getCommEmailBySendGridId(sendgridMessageId: string): Promise<CommEmailWithComm | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getCommEmail(id: string): Promise<CommEmail | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getCommEmailByComm(commId: string): Promise<CommEmail | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getCommEmailBySendGridId(sendgridMessageId: string): Promise<CommEmailWithComm | undefined>;
   createCommEmail(data: InsertCommEmail): Promise<CommEmail>;
   updateCommEmail(id: string, data: Partial<InsertCommEmail>): Promise<CommEmail | undefined>;
-  deleteCommEmail(id: string): Promise<boolean>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // deleteCommEmail(id: string): Promise<boolean>;
 }
 
 export function createCommStorage(
@@ -381,17 +390,19 @@ export function createCommStorage(
 
 export function createCommSmsStorage(): CommSmsStorage {
   return {
-    async getCommSms(id: string): Promise<CommSms | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commSms).where(eq(commSms.id, id));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getCommSms(id: string): Promise<CommSms | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commSms).where(eq(commSms.id, id));
+    //   return result || undefined;
+    // },
 
-    async getCommSmsByComm(commId: string): Promise<CommSms | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commSms).where(eq(commSms.commId, commId));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getCommSmsByComm(commId: string): Promise<CommSms | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commSms).where(eq(commSms.commId, commId));
+    //   return result || undefined;
+    // },
 
     async getCommSmsByTwilioSid(twilioSid: string): Promise<CommSmsWithComm | undefined> {
       const client = getClient();
@@ -410,21 +421,22 @@ export function createCommSmsStorage(): CommSmsStorage {
       return undefined;
     },
 
-    async updateCommSmsByTwilioSid(twilioSid: string, data: Partial<InsertCommSms>): Promise<CommSms | undefined> {
-      const client = getClient();
-      const found = await this.getCommSmsByTwilioSid(twilioSid);
-      if (!found) return undefined;
-      
-      let updateData = { ...data };
-      
-      if (data.to !== undefined) {
-        const validated = await phoneValidateOptional.validateOrThrow({ phoneNumber: data.to ?? null });
-        updateData.to = validated.phoneNumber;
-      }
-
-      const [result] = await client.update(commSms).set(updateData).where(eq(commSms.id, found.commSms.id)).returning();
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async updateCommSmsByTwilioSid(twilioSid: string, data: Partial<InsertCommSms>): Promise<CommSms | undefined> {
+    //   const client = getClient();
+    //   const found = await this.getCommSmsByTwilioSid(twilioSid);
+    //   if (!found) return undefined;
+    //
+    //   let updateData = { ...data };
+    //
+    //   if (data.to !== undefined) {
+    //     const validated = await phoneValidateOptional.validateOrThrow({ phoneNumber: data.to ?? null });
+    //     updateData.to = validated.phoneNumber;
+    //   }
+    //
+    //   const [result] = await client.update(commSms).set(updateData).where(eq(commSms.id, found.commSms.id)).returning();
+    //   return result || undefined;
+    // },
 
     async createCommSms(data: InsertCommSms): Promise<CommSms> {
       const client = getClient();
@@ -450,11 +462,12 @@ export function createCommSmsStorage(): CommSmsStorage {
       return result || undefined;
     },
 
-    async deleteCommSms(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(commSms).where(eq(commSms.id, id)).returning();
-      return result.length > 0;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async deleteCommSms(id: string): Promise<boolean> {
+    //   const client = getClient();
+    //   const result = await client.delete(commSms).where(eq(commSms.id, id)).returning();
+    //   return result.length > 0;
+    // },
   };
 }
 
@@ -469,13 +482,15 @@ export interface CommSmsOptinStorage {
    */
   getSmsOptinsByPhoneNumbers(phoneNumbers: string[]): Promise<Map<string, CommSmsOptin>>;
   getSmsOptinByPublicToken(token: string): Promise<CommSmsOptin | undefined>;
-  getSmsOptin(id: string): Promise<CommSmsOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getSmsOptin(id: string): Promise<CommSmsOptin | undefined>;
   createSmsOptin(data: InsertCommSmsOptin): Promise<CommSmsOptin>;
   updateSmsOptin(id: string, data: Partial<InsertCommSmsOptin>): Promise<CommSmsOptin | undefined>;
   updateSmsOptinByPhoneNumber(phoneNumber: string, data: Partial<InsertCommSmsOptin>): Promise<CommSmsOptin | undefined>;
   updateSmsOptinByPublicToken(token: string, data: Partial<InsertCommSmsOptin>): Promise<CommSmsOptin | undefined>;
   getOrCreatePublicToken(phoneNumber: string): Promise<string>;
-  deleteSmsOptin(id: string): Promise<boolean>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // deleteSmsOptin(id: string): Promise<boolean>;
 }
 
 export function createCommSmsOptinStorage(): CommSmsOptinStorage {
@@ -523,11 +538,12 @@ export function createCommSmsOptinStorage(): CommSmsOptinStorage {
       return result || undefined;
     },
 
-    async getSmsOptin(id: string): Promise<CommSmsOptin | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commSmsOptin).where(eq(commSmsOptin.id, id));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getSmsOptin(id: string): Promise<CommSmsOptin | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commSmsOptin).where(eq(commSmsOptin.id, id));
+    //   return result || undefined;
+    // },
 
     async createSmsOptin(data: InsertCommSmsOptin): Promise<CommSmsOptin> {
       const client = getClient();
@@ -607,44 +623,48 @@ export function createCommSmsOptinStorage(): CommSmsOptinStorage {
       return newToken;
     },
 
-    async deleteSmsOptin(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(commSmsOptin).where(eq(commSmsOptin.id, id)).returning();
-      return result.length > 0;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async deleteSmsOptin(id: string): Promise<boolean> {
+    //   const client = getClient();
+    //   const result = await client.delete(commSmsOptin).where(eq(commSmsOptin.id, id)).returning();
+    //   return result.length > 0;
+    // },
   };
 }
 
 export function createCommEmailStorage(): CommEmailStorage {
   return {
-    async getCommEmail(id: string): Promise<CommEmail | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commEmail).where(eq(commEmail.id, id));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getCommEmail(id: string): Promise<CommEmail | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commEmail).where(eq(commEmail.id, id));
+    //   return result || undefined;
+    // },
 
-    async getCommEmailByComm(commId: string): Promise<CommEmail | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commEmail).where(eq(commEmail.commId, commId));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getCommEmailByComm(commId: string): Promise<CommEmail | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commEmail).where(eq(commEmail.commId, commId));
+    //   return result || undefined;
+    // },
 
-    async getCommEmailBySendGridId(sendgridMessageId: string): Promise<CommEmailWithComm | undefined> {
-      const client = getClient();
-      const allEmailRecords = await client.select().from(commEmail);
-      
-      for (const email of allEmailRecords) {
-        const data = email.data as { sendgridMessageId?: string } | null;
-        if (data?.sendgridMessageId === sendgridMessageId) {
-          const [commRecord] = await client.select().from(comm).where(eq(comm.id, email.commId));
-          if (commRecord) {
-            return { commEmail: email, comm: commRecord };
-          }
-        }
-      }
-      
-      return undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getCommEmailBySendGridId(sendgridMessageId: string): Promise<CommEmailWithComm | undefined> {
+    //   const client = getClient();
+    //   const allEmailRecords = await client.select().from(commEmail);
+    //
+    //   for (const email of allEmailRecords) {
+    //     const data = email.data as { sendgridMessageId?: string } | null;
+    //     if (data?.sendgridMessageId === sendgridMessageId) {
+    //       const [commRecord] = await client.select().from(comm).where(eq(comm.id, email.commId));
+    //       if (commRecord) {
+    //         return { commEmail: email, comm: commRecord };
+    //       }
+    //     }
+    //   }
+    //
+    //   return undefined;
+    // },
 
     async createCommEmail(data: InsertCommEmail): Promise<CommEmail> {
       const client = getClient();
@@ -658,26 +678,34 @@ export function createCommEmailStorage(): CommEmailStorage {
       return result || undefined;
     },
 
-    async deleteCommEmail(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(commEmail).where(eq(commEmail.id, id)).returning();
-      return result.length > 0;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async deleteCommEmail(id: string): Promise<boolean> {
+    //   const client = getClient();
+    //   const result = await client.delete(commEmail).where(eq(commEmail.id, id)).returning();
+    //   return result.length > 0;
+    // },
   };
 }
 
 export interface CommEmailOptinStorage {
   getEmailOptinsByEmails(emails: string[]): Promise<Map<string, CommEmailOptin>>;
   getEmailOptinByEmail(email: string): Promise<CommEmailOptin | undefined>;
-  getEmailOptinByPublicToken(token: string): Promise<CommEmailOptin | undefined>;
-  getEmailOptin(id: string): Promise<CommEmailOptin | undefined>;
-  getAllEmailOptins(): Promise<CommEmailOptin[]>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getEmailOptinByPublicToken(token: string): Promise<CommEmailOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getEmailOptin(id: string): Promise<CommEmailOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getAllEmailOptins(): Promise<CommEmailOptin[]>;
   createEmailOptin(data: InsertCommEmailOptin): Promise<CommEmailOptin>;
-  updateEmailOptin(id: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // updateEmailOptin(id: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined>;
   updateEmailOptinByEmail(email: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined>;
-  updateEmailOptinByPublicToken(token: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined>;
-  getOrCreatePublicToken(email: string): Promise<string>;
-  deleteEmailOptin(id: string): Promise<boolean>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // updateEmailOptinByPublicToken(token: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getOrCreatePublicToken(email: string): Promise<string>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // deleteEmailOptin(id: string): Promise<boolean>;
 }
 
 function normalizeEmail(email: string): string {
@@ -703,22 +731,25 @@ export function createCommEmailOptinStorage(): CommEmailOptinStorage {
       return result || undefined;
     },
 
-    async getEmailOptinByPublicToken(token: string): Promise<CommEmailOptin | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commEmailOptin).where(eq(commEmailOptin.publicToken, token));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getEmailOptinByPublicToken(token: string): Promise<CommEmailOptin | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commEmailOptin).where(eq(commEmailOptin.publicToken, token));
+    //   return result || undefined;
+    // },
 
-    async getEmailOptin(id: string): Promise<CommEmailOptin | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commEmailOptin).where(eq(commEmailOptin.id, id));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getEmailOptin(id: string): Promise<CommEmailOptin | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commEmailOptin).where(eq(commEmailOptin.id, id));
+    //   return result || undefined;
+    // },
 
-    async getAllEmailOptins(): Promise<CommEmailOptin[]> {
-      const client = getClient();
-      return await client.select().from(commEmailOptin);
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getAllEmailOptins(): Promise<CommEmailOptin[]> {
+    //   const client = getClient();
+    //   return await client.select().from(commEmailOptin);
+    // },
 
     async createEmailOptin(data: InsertCommEmailOptin): Promise<CommEmailOptin> {
       const client = getClient();
@@ -730,15 +761,16 @@ export function createCommEmailOptinStorage(): CommEmailOptinStorage {
       return result;
     },
 
-    async updateEmailOptin(id: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined> {
-      const client = getClient();
-      let updateData = { ...data };
-      if (data.email !== undefined) {
-        updateData.email = normalizeEmail(data.email);
-      }
-      const [result] = await client.update(commEmailOptin).set(updateData).where(eq(commEmailOptin.id, id)).returning();
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async updateEmailOptin(id: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined> {
+    //   const client = getClient();
+    //   let updateData = { ...data };
+    //   if (data.email !== undefined) {
+    //     updateData.email = normalizeEmail(data.email);
+    //   }
+    //   const [result] = await client.update(commEmailOptin).set(updateData).where(eq(commEmailOptin.id, id)).returning();
+    //   return result || undefined;
+    // },
 
     async updateEmailOptinByEmail(email: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined> {
       const client = getClient();
@@ -751,45 +783,48 @@ export function createCommEmailOptinStorage(): CommEmailOptinStorage {
       return result || undefined;
     },
 
-    async updateEmailOptinByPublicToken(token: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined> {
-      const client = getClient();
-      let updateData = { ...data };
-      if (data.email !== undefined) {
-        updateData.email = normalizeEmail(data.email);
-      }
-      const [result] = await client.update(commEmailOptin).set(updateData).where(eq(commEmailOptin.publicToken, token)).returning();
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async updateEmailOptinByPublicToken(token: string, data: Partial<InsertCommEmailOptin>): Promise<CommEmailOptin | undefined> {
+    //   const client = getClient();
+    //   let updateData = { ...data };
+    //   if (data.email !== undefined) {
+    //     updateData.email = normalizeEmail(data.email);
+    //   }
+    //   const [result] = await client.update(commEmailOptin).set(updateData).where(eq(commEmailOptin.publicToken, token)).returning();
+    //   return result || undefined;
+    // },
 
-    async getOrCreatePublicToken(email: string): Promise<string> {
-      const client = getClient();
-      const normalized = normalizeEmail(email);
-      const [existing] = await client.select().from(commEmailOptin).where(eq(commEmailOptin.email, normalized));
-      
-      if (existing) {
-        if (existing.publicToken) {
-          return existing.publicToken;
-        }
-        const newToken = crypto.randomUUID();
-        await client.update(commEmailOptin).set({ publicToken: newToken }).where(eq(commEmailOptin.id, existing.id));
-        return newToken;
-      }
-      
-      const newToken = crypto.randomUUID();
-      await client.insert(commEmailOptin).values({
-        email: normalized,
-        optin: false,
-        allowlist: false,
-        publicToken: newToken,
-      });
-      return newToken;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getOrCreatePublicToken(email: string): Promise<string> {
+    //   const client = getClient();
+    //   const normalized = normalizeEmail(email);
+    //   const [existing] = await client.select().from(commEmailOptin).where(eq(commEmailOptin.email, normalized));
+    //
+    //   if (existing) {
+    //     if (existing.publicToken) {
+    //       return existing.publicToken;
+    //     }
+    //     const newToken = crypto.randomUUID();
+    //     await client.update(commEmailOptin).set({ publicToken: newToken }).where(eq(commEmailOptin.id, existing.id));
+    //     return newToken;
+    //   }
+    //
+    //   const newToken = crypto.randomUUID();
+    //   await client.insert(commEmailOptin).values({
+    //     email: normalized,
+    //     optin: false,
+    //     allowlist: false,
+    //     publicToken: newToken,
+    //   });
+    //   return newToken;
+    // },
 
-    async deleteEmailOptin(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(commEmailOptin).where(eq(commEmailOptin.id, id)).returning();
-      return result.length > 0;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async deleteEmailOptin(id: string): Promise<boolean> {
+    //   const client = getClient();
+    //   const result = await client.delete(commEmailOptin).where(eq(commEmailOptin.id, id)).returning();
+    //   return result.length > 0;
+    // },
   };
 }
 
@@ -805,7 +840,8 @@ export interface CommPostalStorage {
   createCommPostal(data: InsertCommPostal): Promise<CommPostal>;
   updateCommPostal(id: string, data: Partial<InsertCommPostal>): Promise<CommPostal | undefined>;
   mergeCommPostalData(id: string, patch: Record<string, unknown>, preserveMailingConfirmation: boolean): Promise<CommPostal | undefined>;
-  deleteCommPostal(id: string): Promise<boolean>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // deleteCommPostal(id: string): Promise<boolean>;
 }
 
 export function createCommPostalStorage(): CommPostalStorage {
@@ -866,25 +902,32 @@ export function createCommPostalStorage(): CommPostalStorage {
       return result || undefined;
     },
 
-    async deleteCommPostal(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(commPostal).where(eq(commPostal.id, id)).returning();
-      return result.length > 0;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async deleteCommPostal(id: string): Promise<boolean> {
+    //   const client = getClient();
+    //   const result = await client.delete(commPostal).where(eq(commPostal.id, id)).returning();
+    //   return result.length > 0;
+    // },
   };
 }
 
 export interface CommPostalOptinStorage {
   getPostalOptinByCanonicalAddress(canonicalAddress: string): Promise<CommPostalOptin | undefined>;
-  getPostalOptinByPublicToken(token: string): Promise<CommPostalOptin | undefined>;
-  getPostalOptin(id: string): Promise<CommPostalOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getPostalOptinByPublicToken(token: string): Promise<CommPostalOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getPostalOptin(id: string): Promise<CommPostalOptin | undefined>;
   getAllPostalOptins(): Promise<CommPostalOptin[]>;
   createPostalOptin(data: InsertCommPostalOptin): Promise<CommPostalOptin>;
-  updatePostalOptin(id: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // updatePostalOptin(id: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined>;
   updatePostalOptinByCanonicalAddress(canonicalAddress: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined>;
-  updatePostalOptinByPublicToken(token: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined>;
-  getOrCreatePublicToken(canonicalAddress: string): Promise<string>;
-  deletePostalOptin(id: string): Promise<boolean>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // updatePostalOptinByPublicToken(token: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getOrCreatePublicToken(canonicalAddress: string): Promise<string>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // deletePostalOptin(id: string): Promise<boolean>;
 }
 
 export function createCommPostalOptinStorage(): CommPostalOptinStorage {
@@ -895,17 +938,19 @@ export function createCommPostalOptinStorage(): CommPostalOptinStorage {
       return result || undefined;
     },
 
-    async getPostalOptinByPublicToken(token: string): Promise<CommPostalOptin | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commPostalOptin).where(eq(commPostalOptin.publicToken, token));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getPostalOptinByPublicToken(token: string): Promise<CommPostalOptin | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commPostalOptin).where(eq(commPostalOptin.publicToken, token));
+    //   return result || undefined;
+    // },
 
-    async getPostalOptin(id: string): Promise<CommPostalOptin | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commPostalOptin).where(eq(commPostalOptin.id, id));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getPostalOptin(id: string): Promise<CommPostalOptin | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commPostalOptin).where(eq(commPostalOptin.id, id));
+    //   return result || undefined;
+    // },
 
     async getAllPostalOptins(): Promise<CommPostalOptin[]> {
       const client = getClient();
@@ -918,11 +963,12 @@ export function createCommPostalOptinStorage(): CommPostalOptinStorage {
       return result;
     },
 
-    async updatePostalOptin(id: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined> {
-      const client = getClient();
-      const [result] = await client.update(commPostalOptin).set(data).where(eq(commPostalOptin.id, id)).returning();
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async updatePostalOptin(id: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.update(commPostalOptin).set(data).where(eq(commPostalOptin.id, id)).returning();
+    //   return result || undefined;
+    // },
 
     async updatePostalOptinByCanonicalAddress(canonicalAddress: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined> {
       const client = getClient();
@@ -930,33 +976,36 @@ export function createCommPostalOptinStorage(): CommPostalOptinStorage {
       return result || undefined;
     },
 
-    async updatePostalOptinByPublicToken(token: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined> {
-      const client = getClient();
-      const [result] = await client.update(commPostalOptin).set(data).where(eq(commPostalOptin.publicToken, token)).returning();
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async updatePostalOptinByPublicToken(token: string, data: Partial<InsertCommPostalOptin>): Promise<CommPostalOptin | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.update(commPostalOptin).set(data).where(eq(commPostalOptin.publicToken, token)).returning();
+    //   return result || undefined;
+    // },
 
-    async getOrCreatePublicToken(canonicalAddress: string): Promise<string> {
-      const client = getClient();
-      const [existing] = await client.select().from(commPostalOptin).where(eq(commPostalOptin.canonicalAddress, canonicalAddress));
-      
-      if (existing) {
-        if (existing.publicToken) {
-          return existing.publicToken;
-        }
-        const newToken = crypto.randomUUID();
-        await client.update(commPostalOptin).set({ publicToken: newToken }).where(eq(commPostalOptin.id, existing.id));
-        return newToken;
-      }
-      
-      throw new Error('Postal opt-in record not found for canonical address');
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getOrCreatePublicToken(canonicalAddress: string): Promise<string> {
+    //   const client = getClient();
+    //   const [existing] = await client.select().from(commPostalOptin).where(eq(commPostalOptin.canonicalAddress, canonicalAddress));
+    //
+    //   if (existing) {
+    //     if (existing.publicToken) {
+    //       return existing.publicToken;
+    //     }
+    //     const newToken = crypto.randomUUID();
+    //     await client.update(commPostalOptin).set({ publicToken: newToken }).where(eq(commPostalOptin.id, existing.id));
+    //     return newToken;
+    //   }
+    //
+    //   throw new Error('Postal opt-in record not found for canonical address');
+    // },
 
-    async deletePostalOptin(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(commPostalOptin).where(eq(commPostalOptin.id, id)).returning();
-      return result.length > 0;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async deletePostalOptin(id: string): Promise<boolean> {
+    //   const client = getClient();
+    //   const result = await client.delete(commPostalOptin).where(eq(commPostalOptin.id, id)).returning();
+    //   return result.length > 0;
+    // },
   };
 }
 
@@ -966,12 +1015,14 @@ export interface CommInappWithComm extends CommInapp {
 
 export interface CommInappStorage {
   getCommInapp(id: string): Promise<CommInapp | undefined>;
-  getCommInappByComm(commId: string): Promise<CommInapp | undefined>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // getCommInappByComm(commId: string): Promise<CommInapp | undefined>;
   getCommInappsByUser(userId: string, status?: string): Promise<CommInappWithComm[]>;
   getUnreadCountByUser(userId: string): Promise<number>;
   createCommInapp(data: InsertCommInapp): Promise<CommInapp>;
   updateCommInapp(id: string, data: Partial<InsertCommInapp>): Promise<CommInapp | undefined>;
-  deleteCommInapp(id: string): Promise<boolean>;
+  // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+  // deleteCommInapp(id: string): Promise<boolean>;
 }
 
 export function createCommInappStorage(): CommInappStorage {
@@ -982,11 +1033,12 @@ export function createCommInappStorage(): CommInappStorage {
       return result || undefined;
     },
 
-    async getCommInappByComm(commId: string): Promise<CommInapp | undefined> {
-      const client = getClient();
-      const [result] = await client.select().from(commInapp).where(eq(commInapp.commId, commId));
-      return result || undefined;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async getCommInappByComm(commId: string): Promise<CommInapp | undefined> {
+    //   const client = getClient();
+    //   const [result] = await client.select().from(commInapp).where(eq(commInapp.commId, commId));
+    //   return result || undefined;
+    // },
 
     async getCommInappsByUser(userId: string, status?: string): Promise<CommInappWithComm[]> {
       const client = getClient();
@@ -1032,10 +1084,11 @@ export function createCommInappStorage(): CommInappStorage {
       return result || undefined;
     },
 
-    async deleteCommInapp(id: string): Promise<boolean> {
-      const client = getClient();
-      const result = await client.delete(commInapp).where(eq(commInapp.id, id)).returning();
-      return result.length > 0;
-    },
+    // apparently-unused-20261205: Appears unused after caller review; preserved for restoration or later removal.
+    // async deleteCommInapp(id: string): Promise<boolean> {
+    //   const client = getClient();
+    //   const result = await client.delete(commInapp).where(eq(commInapp.id, id)).returning();
+    //   return result.length > 0;
+    // },
   };
 }

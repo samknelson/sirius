@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock("stripe", () => ({ default: class {
+  static createFetchHttpClient() { return {}; }
   paymentIntents = { retrieve: mocks.stripeRetrieve, cancel: mocks.stripeCancel };
 } }));
 
@@ -70,8 +71,14 @@ vi.mock("../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: mocks.access,
   getComponentChecker: () => async () => true,
 }));
-vi.mock("../../server/storage/unified-options", () => ({ createUnifiedOptionsStorage: () => ({ list: vi.fn() }) }));
-vi.mock("../../server/storage/transaction-context", () => ({ runInTransaction: (fn: () => unknown) => fn() }));
+vi.mock("../../server/storage/unified-options", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../server/storage/unified-options")>()),
+  createUnifiedOptionsStorage: () => ({ list: vi.fn() }),
+}));
+vi.mock("../../server/storage/transaction-context", () => ({
+  runInTransaction: (fn: () => unknown) => fn(),
+  runOutsideTransaction: (fn: () => unknown) => fn(),
+}));
 vi.mock("../../server/flood/service", () => ({ enforceFloodLimit: vi.fn(), FloodError: class extends Error {} }));
 vi.mock("../../server/modules/masquerade", () => ({ getEffectiveUser: vi.fn().mockResolvedValue({ dbUser: { id: "user-1" } }) }));
 

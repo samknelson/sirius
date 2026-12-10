@@ -63,8 +63,10 @@ export interface AdvisoryLockHandle {
   readonly waitedMs: number;
   /** True when the lock was NOT free on the first attempt. */
   readonly contended: boolean;
-  /** False if the dedicated connection has died and released its session lock. */
-  isHeld?(): boolean;
+  /** Fail closed if this dedicated session no longer owns the lock. */
+  assertHeld(): Promise<void>;
+  /** Cheap synchronous check: false once released or the dedicated connection has failed. */
+  isHeld(): boolean;
   /** Release the lock and return the connection to the pool. Idempotent. */
   release(): Promise<void>;
 }
@@ -132,48 +134,71 @@ export function createAdvisoryLockStorage(lockPool: pg.Pool = pool): AdvisoryLoc
       // than blocking forever.
       const client: pg.PoolClient = await lockPool.connect();
       let released = false;
+      let lost: Error | undefined;
       let announcedWait = false;
-      let held = false;
-      const onConnectionError = (error: Error) => {
-        held = false;
-        releaseClient(error);
-      };
+      const onLost = (error?: Error) => { lost = error ?? new Error("Advisory lock connection ended."); };
+      client.on("error", onLost);
+      client.on("end", onLost);
 
       const releaseClient = (err?: Error) => {
         if (released) return;
         released = true;
-        held = false;
-        client.removeListener("error", onConnectionError);
+        client.removeListener("error", onLost);
+        client.removeListener("end", onLost);
         client.release(err);
       };
-      client.on("error", onConnectionError);
 
       try {
         for (;;) {
-          const result = await client.query<{ locked: boolean; backend_pid: number }>(
-            options.shared
+          const probe = {
+            text: options.shared
               ? "SELECT pg_try_advisory_lock_shared($1::int4, hashtext($2)::int4) AS locked, pg_backend_pid() AS backend_pid"
               : "SELECT pg_try_advisory_lock($1::int4, hashtext($2)::int4) AS locked, pg_backend_pid() AS backend_pid",
-            [ADVISORY_LOCK_CLASS_ID, name],
-          );
+            values: [ADVISORY_LOCK_CLASS_ID, name],
+            // The polling deadline alone cannot bound a stalled query.
+            query_timeout: 5_000,
+          };
+          const result = await client.query<{ locked: boolean; backend_pid: number }>(probe);
           if (result.rows[0]?.locked === true) {
-            held = true;
             const waitedMs = Date.now() - startedAt;
             return {
               name,
               backendPid: result.rows[0].backend_pid,
               waitedMs,
               contended: announcedWait,
-              isHeld: () => held,
+              async assertHeld(): Promise<void> {
+                if (released || lost) throw lost ?? new Error("Advisory lock was released.");
+                try {
+                  const probe = {
+                    text: `SELECT EXISTS (
+                      SELECT 1 FROM pg_locks
+                      WHERE locktype = 'advisory' AND pid = pg_backend_pid()
+                        AND classid = $1::oid AND objid = hashtext($2)::oid
+                        AND objsubid = 2 AND granted
+                    ) AS held`,
+                    values: [ADVISORY_LOCK_CLASS_ID, name],
+                    query_timeout: 5_000,
+                  };
+                  const result = await client.query<{ held: boolean }>(probe);
+                  if (lost || !result.rows[0]?.held) throw lost ?? new Error("Advisory lock ownership was lost.");
+                } catch (error) {
+                  lost = error instanceof Error ? error : new Error(String(error));
+                  throw lost;
+                }
+              },
+              isHeld: () => !released && !lost,
               async release(): Promise<void> {
                 if (released) return;
+                if (lost) { releaseClient(lost); return; }
                 try {
-                  await client.query(
-                    options.shared
+                  const probe = {
+                    text: options.shared
                       ? "SELECT pg_advisory_unlock_shared($1::int4, hashtext($2)::int4)"
                       : "SELECT pg_advisory_unlock($1::int4, hashtext($2)::int4)",
-                    [ADVISORY_LOCK_CLASS_ID, name],
-                  );
+                    values: [ADVISORY_LOCK_CLASS_ID, name],
+                    query_timeout: 5_000,
+                  };
+                  await client.query(probe);
                   releaseClient();
                 } catch (error) {
                   // A dead connection has already dropped the lock server-side;

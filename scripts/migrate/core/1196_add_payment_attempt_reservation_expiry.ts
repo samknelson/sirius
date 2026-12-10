@@ -1,4 +1,4 @@
-import { registerMigration, type Migration } from "../../../server/services/migration-runner";
+import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
 import { db } from "../../../server/db";
 import { sql } from "drizzle-orm";
 

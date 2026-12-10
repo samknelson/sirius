@@ -6,9 +6,9 @@ import { requireAccess, checkAccessInline } from "../../services/access-policy-e
 import { requireComponent } from "../components";
 import { executeChargePlugins, TriggerType, PaymentSavedContext, LedgerNotification } from "../../plugins/ledger/charge";
 import { logger } from "../../logger";
-import { eventBus, EventType } from "../../services/event-bus";
+import { eventBus, EventType, type PaymentSavedPayload } from "../../services/event-bus";
 import { isValidYmd, ymdToDateForPicker, dateToYmd } from "@shared/utils/date";
-import { isComponentEnabled } from "../components";
+import { validatePaymentSave, preparePaymentDeletion } from "../../storage/ledger/payment-extensions";
 import { respondWithTransactions } from "./transaction-query";
 import { onAfterCommit, runInTransaction, runOutsideTransaction } from "../../storage/transaction-context";
 import { storageLogger } from "../../logger";
@@ -37,6 +37,17 @@ export function ordinaryPaymentAttachmentError(body: unknown): string | null {
 }
 
 const unifiedOptionsStorage = createUnifiedOptionsStorage();
+
+function publishReconciledPayment(payload: PaymentSavedPayload) {
+  onAfterCommit(() => runOutsideTransaction(() => {
+    void eventBus.emit(EventType.PAYMENT_SAVED, { ...payload, chargesHandled: true }).catch(error => {
+      logger.error("Failed to emit committed PAYMENT_SAVED event", {
+        service: "ledger-payments", paymentId: payload.paymentId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+  }));
+}
 
 export async function enrichWithAllocatedEntities<T extends LedgerPayment>(
   payments: T[],
@@ -237,111 +248,6 @@ export function validateProposedAllocation(
   return { valid: true, allocations };
 }
 
-export interface BaoUploadSourceDetails {
-  wizardIds: string[];
-}
-
-/**
- * Parse and validate the `details.baoUploadSource` allocation method: the
- * payment's amount must exactly equal the combined stored withholding of the
- * selected uploads, every upload must be eligible (completed, same employer,
- * unconsumed — or consumed by THIS payment when editing), and every worker EA
- * must sit on the payment's ledger account. Returns `{ valid: true }` with
- * no `source` when the details carry no upload-source marker.
- */
-export async function validateBaoUploadSource(
-  details: Record<string, unknown> | null | undefined,
-  paymentAmount: string,
-  primaryEa: { id: string; accountId: string; entityType: string; entityId: string },
-  existingPaymentId?: string,
-): Promise<{ valid: boolean; error?: string; source?: BaoUploadSourceDetails }> {
-  const raw = details?.baoUploadSource;
-  if (!raw) return { valid: true };
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    return { valid: false, error: "baoUploadSource must be an object" };
-  }
-  const wizardIds = (raw as Record<string, unknown>).wizardIds;
-  if (!Array.isArray(wizardIds) || wizardIds.length === 0 || wizardIds.some((w) => typeof w !== "string" || !w)) {
-    return { valid: false, error: "baoUploadSource.wizardIds must be a non-empty array of upload ids" };
-  }
-  if (new Set(wizardIds).size !== wizardIds.length) {
-    return { valid: false, error: "Duplicate uploads selected as allocation source" };
-  }
-  if (!(await isComponentEnabled("sitespecific.bao"))) {
-    return { valid: false, error: "Upload-source allocation requires the BAO component" };
-  }
-  if (details?.proposedAllocation) {
-    return { valid: false, error: "A payment cannot combine upload-source and participant allocations" };
-  }
-  if (primaryEa.entityType !== "employer") {
-    return { valid: false, error: "Upload-source allocation is only available on employer accounts" };
-  }
-
-  // Fail explicitly unless the SAME canonical config resolution used at
-  // execution time yields a config for this account — otherwise the payment
-  // would clear without ever crediting the workers (employer-scoped configs
-  // never execute on payment dispatches, so only a global-scope config
-  // qualifies; duplicates resolve deterministically to one).
-  const { resolveBaoUploadSourceConfig } = await import(
-    "../../plugins/ledger/charge/plugins/sitespecific-bao-er-report-to-ee-allocation"
-  );
-  const canonicalConfig = await resolveBaoUploadSourceConfig(primaryEa.accountId);
-  if (!canonicalConfig) {
-    return {
-      valid: false,
-      error:
-        'No enabled global-scope "BAO ER report to EE Allocation" charge plugin config exists for this account',
-    };
-  }
-
-  const eligible = await storage.baoWithholdingAllocations.listEligibleUploads({
-    employerId: primaryEa.entityId,
-    accountId: primaryEa.accountId,
-    includePaymentId: existingPaymentId,
-  });
-  const eligibleById = new Map(eligible.map((u) => [u.wizardId, u]));
-  let totalCents = 0;
-  for (const wizardId of wizardIds as string[]) {
-    const upload = eligibleById.get(wizardId);
-    if (!upload) {
-      return {
-        valid: false,
-        error: "A selected upload is not eligible (it may be incomplete, already consumed by another payment, for a different employer, or on a different account)",
-      };
-    }
-    totalCents += Math.round(parseFloat(upload.totalAmount) * 100);
-  }
-  const paymentCents = Math.round(parseFloat(paymentAmount) * 100);
-  if (paymentCents !== totalCents) {
-    return {
-      valid: false,
-      error: `Payment amount must exactly equal the selected uploads' total withholding of $${(totalCents / 100).toFixed(2)}`,
-    };
-  }
-  return { valid: true, source: { wizardIds: wizardIds as string[] } };
-}
-
-/**
- * Reverse the per-worker ledger entries created by the BAO upload-source
- * charge plugin and release the consumed uploads for a payment that is about
- * to be DELETED. The plugin cannot reconcile once the referenced payment row
- * is gone, and the allocation FK only clears `consumed_by_payment_id` — it
- * never touches ledger entries. No-op for payments without the marker.
- */
-export async function cleanupUploadSourcePaymentArtifacts(
-  paymentId: string,
-  details: Record<string, unknown> | null | undefined,
-): Promise<void> {
-  if (!details?.baoUploadSource) return;
-  const entries = await storage.ledger.entries.getByReference("payment", paymentId);
-  for (const entry of entries) {
-    if (entry.chargePlugin === "bao-er-report-to-ee-allocation") {
-      await storage.ledger.entries.delete(entry.id);
-    }
-  }
-  await storage.baoWithholdingAllocations.release(paymentId);
-}
-
 export type CreatePaymentResult =
   | { ok: true; payment: LedgerPayment }
   | { ok: false; status: number; message: string };
@@ -427,7 +333,7 @@ export async function createPaymentFromRequestBody(
     }
   }
 
-  const uploadSourceValidation = await validateBaoUploadSource(
+  const uploadSourceValidation = await validatePaymentSave(
     validated.details as Record<string, unknown> | null,
     validated.amount,
     primaryEa,
@@ -450,10 +356,43 @@ async function checkPaymentEaAccessInline(req: Request, res: Response, ea: { ent
   return true;
 }
 
+export interface ChargePluginFailure {
+  pluginId?: string;
+  error: string;
+}
+
+function collectExecutionFailures(
+  result: Awaited<ReturnType<typeof executeChargePlugins>>,
+  failures?: ChargePluginFailure[]
+): void {
+  if (!failures) return;
+  for (const summary of result.executed) {
+    if (!summary.success) {
+      failures.push({ pluginId: summary.pluginId, error: summary.error || summary.message || "Plugin execution failed" });
+    }
+  }
+  if (result.entryCreationError) {
+    failures.push({ error: `Ledger entry creation failed: ${result.entryCreationError}` });
+  }
+}
+
+export interface TriggerPaymentChargeOptions {
+  onlyPluginIds?: string[];
+  /** Skip the committed PAYMENT_SAVED notification (caller emits its own). */
+  suppressSavedEvent?: boolean;
+  /**
+   * Collect failures here instead of throwing. Without a collector, any
+   * plugin or ledger-write failure throws so the caller's transaction
+   * rolls back.
+   */
+  failures?: ChargePluginFailure[];
+}
+
 export async function triggerPaymentChargePlugins(
   payment: LedgerPayment,
-  options?: { onlyPluginIds?: string[]; suppressSavedEvent?: boolean },
+  options?: TriggerPaymentChargeOptions,
 ): Promise<LedgerNotification[]> {
+  const failures = options?.failures;
   try {
     const allNotifications: LedgerNotification[] = [];
     const expectedSimpleAllocationKeys = new Set<string>();
@@ -463,7 +402,17 @@ export async function triggerPaymentChargePlugins(
     if (proposedAllocation && proposedAllocation.length > 0) {
       for (const alloc of proposedAllocation) {
         const ea = await storage.ledger.ea.get(alloc.eaId);
-        if (!ea) throw new Error(`Allocation EA not found: ${alloc.eaId}`);
+        if (!ea) {
+          const message = `Allocation EA not found: ${alloc.eaId}`;
+          if (!failures) throw new Error(message);
+          logger.warn("Cannot trigger charge plugins - allocation EA not found", {
+            service: "ledger-payments",
+            paymentId: payment.id,
+            ledgerEaId: alloc.eaId,
+          });
+          failures.push({ error: message });
+          continue;
+        }
 
         const allocIdentity = `${alloc.eaId}:${alloc.statementYmd || ""}`;
         const payload = {
@@ -483,23 +432,14 @@ export async function triggerPaymentChargePlugins(
           details,
         };
 
-        if (!options?.suppressSavedEvent) onAfterCommit(() => {
-          eventBus.emit(EventType.PAYMENT_SAVED, payload).catch(err => {
-            logger.error("Failed to emit PAYMENT_SAVED event for allocation", {
-              service: "ledger-payments",
-              paymentId: payment.id,
-              ledgerEaId: alloc.eaId,
-              error: err instanceof Error ? err.message : String(err),
-            });
-          });
-        });
-
         const context: PaymentSavedContext = {
           trigger: TriggerType.PAYMENT_SAVED,
           ...payload,
         };
 
-        const result = await executeChargePlugins(context, { throwOnFailure: true, onlyPluginIds: options?.onlyPluginIds });
+        const result = await executeChargePlugins(context, { throwOnFailure: !failures, onlyPluginIds: options?.onlyPluginIds });
+        if (!options?.suppressSavedEvent) publishReconciledPayment(payload);
+        collectExecutionFailures(result, failures);
         allNotifications.push(...result.notifications);
         for (const transaction of result.totalTransactions) {
           if (transaction.chargePlugin === "payment-simple-allocation") {
@@ -528,7 +468,15 @@ export async function triggerPaymentChargePlugins(
 
     const ea = await storage.ledger.ea.get(payment.ledgerEaId);
     if (!ea) {
-      throw new Error(`Payment EA not found: ${payment.ledgerEaId}`);
+      const message = `Payment EA not found: ${payment.ledgerEaId}`;
+      if (!failures) throw new Error(message);
+      logger.warn("Cannot trigger charge plugins - EA not found", {
+        service: "ledger-payments",
+        paymentId: payment.id,
+        ledgerEaId: payment.ledgerEaId,
+      });
+      failures.push({ error: message });
+      return [];
     }
 
     const payload = {
@@ -546,22 +494,14 @@ export async function triggerPaymentChargePlugins(
       details,
     };
 
-    if (!options?.suppressSavedEvent) onAfterCommit(() => {
-      eventBus.emit(EventType.PAYMENT_SAVED, payload).catch(err => {
-        logger.error("Failed to emit PAYMENT_SAVED event", {
-          service: "ledger-payments",
-          paymentId: payment.id,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      });
-    });
-
     const context: PaymentSavedContext = {
       trigger: TriggerType.PAYMENT_SAVED,
       ...payload,
     };
 
-    const result = await executeChargePlugins(context, { throwOnFailure: true, onlyPluginIds: options?.onlyPluginIds });
+    const result = await executeChargePlugins(context, { throwOnFailure: !failures, onlyPluginIds: options?.onlyPluginIds });
+    if (!options?.suppressSavedEvent) publishReconciledPayment(payload);
+    collectExecutionFailures(result, failures);
     allNotifications.push(...result.notifications);
     for (const transaction of result.totalTransactions) {
       if (transaction.chargePlugin === "payment-simple-allocation") {
@@ -591,11 +531,24 @@ export async function triggerPaymentChargePlugins(
       paymentId: payment.id,
       error: error instanceof Error ? error.message : String(error),
     });
-    throw error;
+    if (!failures) throw error;
+    failures.push({ error: error instanceof Error ? error.message : String(error) });
+    return [];
   }
 }
 
 export function registerLedgerPaymentRoutes(app: Express) {
+  app.get("/api/ledger/payments/employer-review", requireComponent("ledger"), requireAccess("staff"), async (req, res) => {
+    try {
+      const limit = Number(req.query.limit ?? 25), offset = Number(req.query.offset ?? 0);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+        return res.status(400).json({ message: "Use a limit from 1 to 100 and a nonnegative offset." });
+      }
+      res.json(await storage.ledger.payments.getEmployerReview(limit, offset));
+    } catch {
+      res.status(500).json({ message: "Could not load employer payments awaiting review." });
+    }
+  });
   // GET /api/ledger/payment-types - Get all payment types (available to all authenticated users for dropdowns)
   app.get("/api/ledger/payment-types", requireComponent("ledger"), requireAccess('authenticated'), async (req, res) => {
     try {
@@ -607,6 +560,91 @@ export function registerLedgerPaymentRoutes(app: Express) {
   });
 
   // GET /api/ledger/payments/ea/:eaId - Get all payments for a specific EA entry
+  // POST /api/ledger/payments/resave-charge-entries - Re-run charge plugins for all payments (admin only).
+  // Used to backfill missing ledger entries for payments saved while the allocation
+  // plugin/component was off. Must be registered before /api/ledger/payments/:id routes.
+  app.post("/api/ledger/payments/resave-charge-entries", requireComponent("ledger"), requireAccess('admin'), async (req, res) => {
+    try {
+      const dryRun = req.body?.dryRun === true;
+      const payments = await storage.ledger.payments.getAll();
+
+      let withEntries = 0;
+      let withoutEntries = 0;
+      let clearedWithoutEntries = 0;
+      let processed = 0;
+      let deletedEntries = 0;
+      const errors: Array<{ paymentId: string; error: string }> = [];
+
+      for (const payment of payments) {
+        try {
+          const entries = await storage.ledger.entries.getByReference("payment", payment.id);
+          // Only entries created by a charge plugin count — unrelated ledger rows
+          // referencing the payment do not mean the plugin ran.
+          const pluginEntries = entries.filter(e => e.chargePlugin);
+          if (pluginEntries.length > 0) withEntries++;
+          else {
+            withoutEntries++;
+            if (payment.status === "cleared") clearedWithoutEntries++;
+          }
+
+          if (!dryRun) {
+            // Wipe ALL existing payment-linked ledger entries first, then rebuild
+            // from scratch. This clears duplicates left behind when plugin key
+            // logic changes (e.g. the entry-date change) — key-based replacement
+            // alone can't find and remove entries created under old keys.
+            deletedEntries += await storage.ledger.entries.deleteByReference("payment", payment.id);
+            const failures: ChargePluginFailure[] = [];
+            await triggerPaymentChargePlugins(payment, { failures });
+            if (failures.length > 0) {
+              for (const f of failures) {
+                errors.push({
+                  paymentId: payment.id,
+                  error: f.pluginId ? `${f.pluginId}: ${f.error}` : f.error,
+                });
+              }
+            } else {
+              processed++;
+            }
+          }
+        } catch (err) {
+          errors.push({
+            paymentId: payment.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+        if (errors.length >= 100) break;
+      }
+
+      logger.info("Payment charge-entry resave completed", {
+        service: "ledger-payments",
+        dryRun,
+        totalPayments: payments.length,
+        withEntries,
+        withoutEntries,
+        deletedEntries,
+        processed,
+        errorCount: errors.length,
+      });
+
+      res.json({
+        dryRun,
+        totalPayments: payments.length,
+        paymentsWithEntriesBefore: withEntries,
+        paymentsWithoutEntriesBefore: withoutEntries,
+        clearedPaymentsWithoutEntriesBefore: clearedWithoutEntries,
+        deletedEntries,
+        processed,
+        errors,
+      });
+    } catch (error) {
+      logger.error("Failed to resave payment charge entries", {
+        service: "ledger-payments",
+        error: error instanceof Error ? error.message : String(error),
+      });
+      res.status(500).json({ message: "Failed to resave payment charge entries" });
+    }
+  });
+
   app.get("/api/ledger/payments/ea/:eaId", requireComponent("ledger"), requireAccess('authenticated'), async (req, res) => {
     try {
       const { eaId } = req.params;
@@ -767,47 +805,35 @@ export function registerLedgerPaymentRoutes(app: Express) {
   app.put("/api/ledger/payments/:id", requireComponent("ledger"), requireAccess('staff'), async (req, res) => {
     try {
       const { id } = req.params;
-      
       const rawBody = req.body;
       if (ordinaryPaymentAttachmentError(rawBody)) {
         res.status(400).json({ message: "attachmentFileId is retired; use the Entity Files area for payment attachments" });
         return;
       }
-
       const processedBody = {
         ...rawBody,
-        dateReceived: rawBody.dateReceived ? new Date(rawBody.dateReceived) : undefined,
-        dateCleared: rawBody.dateCleared ? new Date(rawBody.dateCleared) : undefined,
+        dateReceived: rawBody.dateReceived ? new Date(rawBody.dateReceived) : rawBody.dateReceived,
+        dateCleared: rawBody.dateCleared ? new Date(rawBody.dateCleared) : rawBody.dateCleared,
       };
-      
       const validatedData = insertLedgerPaymentSchema.partial().parse(processedBody);
 
-      const { payment, notifications, enriched, batchIds, auditSummary } = await runInTransaction(async () => {
-        // Also enforced in storage under a row lock, so other ordinary edit
+      const result = await storage.ledger.payments.withLocked(id, async () => {
+        const existingPayment = await storage.ledger.payments.get(id);
+        if (!existingPayment) return { status: 404 as const };
+        // Also enforced in storage under the row lock, so other ordinary edit
         // paths cannot race a provider transition or bypass this check.
-        const existing = await storage.ledger.payments.get(id);
-        if ((existing?.details as Record<string, unknown> | null)?.paymentAttemptId)
+        if ((existingPayment.details as Record<string, unknown> | null)?.paymentAttemptId)
           throw new PaymentStateValidationError("Online payments are managed by the payment provider and cannot be edited");
+
         const payment = await storage.ledger.payments.update(id, validatedData);
-        if (!payment) {
-          return {
-            payment,
-            notifications: [] as LedgerNotification[],
-            enriched: undefined,
-            batchIds: [] as string[],
-            auditSummary: undefined,
-          };
-        }
+        if (!payment) return { status: 404 as const };
 
         // Validate the complete row returned by UPDATE while its row lock and
-        // this transaction are still active. A competing partial update can no
-        // longer validate against stale amount/details and commit a mismatch.
+        // this transaction are still active; any refusal rolls the edit back.
         const details = payment.details as Record<string, unknown> | null;
         const allocValidation = validateProposedAllocation(details, payment.amount);
         if (!allocValidation.valid) {
-          throw new PaymentStateValidationError(
-            allocValidation.error || "Invalid allocation",
-          );
+          throw new PaymentStateValidationError(allocValidation.error || "Invalid allocation");
         }
 
         const primaryEa = await storage.ledger.ea.get(payment.ledgerEaId);
@@ -832,9 +858,7 @@ export function registerLedgerPaymentRoutes(app: Express) {
         for (const alloc of allocValidation.allocations ?? []) {
           const allocEa = await storage.ledger.ea.get(alloc.eaId);
           if (!allocEa) {
-            throw new PaymentStateValidationError(
-              `Allocation references non-existent EA: ${alloc.eaId}`,
-            );
+            throw new PaymentStateValidationError(`Allocation references non-existent EA: ${alloc.eaId}`);
           }
           if (allocEa.accountId !== primaryEa.accountId) {
             throw new PaymentStateValidationError(
@@ -843,16 +867,14 @@ export function registerLedgerPaymentRoutes(app: Express) {
           }
         }
 
-        const uploadSourceValidation = await validateBaoUploadSource(
+        const uploadSourceValidation = await validatePaymentSave(
           details,
           payment.amount,
           primaryEa,
           payment.id,
         );
         if (!uploadSourceValidation.valid) {
-          throw new PaymentStateValidationError(
-            uploadSourceValidation.error || "Invalid upload source",
-          );
+          throw new PaymentStateValidationError(uploadSourceValidation.error || "Invalid upload source");
         }
 
         const notifications = await triggerPaymentChargePlugins(payment);
@@ -861,24 +883,20 @@ export function registerLedgerPaymentRoutes(app: Express) {
         const auditSummary = batchIds.length > 0
           ? await getPaymentAllocationAuditSummary(payment)
           : undefined;
-        return { payment, notifications, enriched, batchIds, auditSummary };
+        return { status: 200 as const, payment, notifications, enriched, batchIds, auditSummary };
       });
-      
-      if (!payment) {
+
+      if (result.status === 404) {
         res.status(404).json({ message: "Payment not found" });
         return;
       }
-      
-      if (auditSummary) {
-        const operation = payment.status === "cleared" ? "postPayment" : "updatePayment";
-        for (const batchId of batchIds) {
-          logBatchPaymentActivity(batchId, operation, auditSummary);
+      if (result.auditSummary) {
+        const operation = result.payment.status === "cleared" ? "postPayment" : "updatePayment";
+        for (const batchId of result.batchIds) {
+          logBatchPaymentActivity(batchId, operation, result.auditSummary);
         }
       }
-      res.json({
-        ...enriched!,
-        ledgerNotifications: notifications,
-      });
+      res.json({ ...result.enriched, ledgerNotifications: result.notifications });
     } catch (error) {
       console.error("Error updating payment:", error);
       if (error instanceof PaymentStateValidationError) {
@@ -914,7 +932,7 @@ export function registerLedgerPaymentRoutes(app: Express) {
       }
 
       const success = await runInTransaction(async () => {
-        await cleanupUploadSourcePaymentArtifacts(id, payment.details as Record<string, unknown> | null);
+        await preparePaymentDeletion(id, payment.details as Record<string, unknown> | null);
         const deleted = await storage.ledger.payments.delete(id);
         return deleted;
       });

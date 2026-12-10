@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "wouter";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useParams, useSearch } from "wouter";
 import { useQuery, useQueries, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import {
@@ -93,6 +93,8 @@ import type { IChangeEvent } from "@rjsf/core";
 import type { UiSchema } from "@rjsf/utils";
 import { SchemaForm, sortArrayTableSettings } from "@/components/json-schema-form";
 import { usePluginKindsCatalog } from "@/hooks/usePluginKindsCatalog";
+import { WcVendorDestinationPolicy } from "@/components/wc-vendor-destination-policy";
+import type { WcVendorDestinationPolicyView } from "@shared/webclient-destination-policy";
 
 /**
  * Generic, kind-aware plugin-config admin page (Task #353 — additive
@@ -131,6 +133,7 @@ interface ManifestEntry {
     description: string;
     needsWritableDatabase: boolean;
   }>;
+  effectiveDestinationPolicy?: WcVendorDestinationPolicyView;
 }
 
 interface PluginConfigRow {
@@ -213,6 +216,8 @@ export default function GenericPluginConfigsPage({
   const [dialogPlugin, setDialogPlugin] = useState<ManifestEntry | null>(null);
   const [dialogConfig, setDialogConfig] = useState<PluginConfigRow | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const requestedConfigId = new URLSearchParams(useSearch()).get("configId");
+  const openedConfigLink = useRef<string | null>(null);
 
   // Active filter values keyed by field name (plus the universal "pluginId").
   // Empty string means "no filter on this field".
@@ -223,7 +228,11 @@ export default function GenericPluginConfigsPage({
   // for the dynamic filterable columns.
   const [sort, setSort] = useState<{ column: string; direction: SortDirection } | null>(null);
 
-  const { data: plugins = [], isLoading: isLoadingPlugins } = useQuery<ManifestEntry[]>({
+  const {
+    data: plugins = [],
+    isLoading: isLoadingPlugins,
+    refetch: refetchPlugins,
+  } = useQuery<ManifestEntry[]>({
     queryKey: pluginManifestQueryKey(kind),
     enabled: isValidKind,
     // The manifest carries each plugin's settings JSON Schema, including any
@@ -280,7 +289,7 @@ export default function GenericPluginConfigsPage({
       ([name, value]) => value && !(name in lockedFilters),
     ) || !!enabledFilter;
 
-  const { data: configs = [], isLoading: isLoadingConfigs } = useQuery<PluginConfigRow[]>({
+  const { data: configs = [], isLoading: isLoadingConfigs, isFetching: isFetchingConfigs } = useQuery<PluginConfigRow[]>({
     // With no filters we hit the plain list endpoint so the unfiltered view
     // matches the legacy behavior exactly — including any base rows without a
     // subsidiary, which the relational search join would otherwise omit. Only
@@ -301,6 +310,22 @@ export default function GenericPluginConfigsPage({
     // page doesn't flash the full-page loading spinner on every selection.
     placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    const key = `${kind}:${requestedConfigId}`;
+    if (!requestedConfigId || openedConfigLink.current === key ||
+        isLoadingConfigs || isFetchingConfigs || !plugins.length) return;
+    openedConfigLink.current = key;
+    const config = configs.find(row => row.id === requestedConfigId);
+    const plugin = config && plugins.find(p => p.id === config.pluginId);
+    if (!config || !plugin) {
+      toast({ title: "Configuration unavailable", description: "This configuration is missing or not available here.", variant: "destructive" });
+      return;
+    }
+    setDialogPlugin(plugin);
+    setDialogConfig(config);
+    setDialogOpen(true);
+  }, [kind, requestedConfigId, configs, plugins, isLoadingConfigs, isFetchingConfigs, toast]);
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => apiRequest("DELETE", `${pluginConfigsUrl(kind)}/${id}`),
@@ -574,8 +599,13 @@ export default function GenericPluginConfigsPage({
                         >
                           {plugin.name}
                         </span>
-                        {(plugin.description || plugin.operations) && (
-                          <PluginInfoPopover plugin={plugin} configId={config.id} />
+                        {(plugin.description || plugin.operations || kind === "wc-vendors") && (
+                          <PluginInfoPopover
+                            plugin={plugin}
+                            configId={config.id}
+                            refreshManifest={refetchPlugins}
+                            showDestinationPolicy={kind === "wc-vendors"}
+                          />
                         )}
                       </div>
                     </TableCell>
@@ -664,6 +694,8 @@ export default function GenericPluginConfigsPage({
           onOpenChange={setDialogOpen}
           kind={kind}
           plugin={dialogPlugin}
+          refreshManifest={refetchPlugins}
+          showDestinationPolicy={kind === "wc-vendors"}
           config={dialogConfig}
           envelopeFields={
             envelopeFieldsByPlugin[dialogPlugin.id] ?? envelopeFields
@@ -841,12 +873,41 @@ function useEnvelopeLabelMaps(envelopeFields: PluginConfigEnvelopeField[]) {
 function PluginInfoPopover({
   plugin,
   configId,
+  refreshManifest,
+  showDestinationPolicy,
 }: {
   plugin: ManifestEntry;
   configId: string;
+  refreshManifest: () => Promise<{ data?: ManifestEntry[]; isError: boolean }>;
+  showDestinationPolicy: boolean;
 }) {
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policyError, setPolicyError] = useState(false);
+  const [refreshedPolicy, setRefreshedPolicy] = useState<WcVendorDestinationPolicyView>();
+
+  const handleOpenChange = async (open: boolean) => {
+    if (!open || !showDestinationPolicy) return;
+    setPolicyLoading(true);
+    setPolicyError(false);
+    setRefreshedPolicy(undefined);
+    try {
+      const result = await refreshManifest();
+      if (result.isError || !result.data) {
+        setPolicyError(true);
+      } else {
+        setRefreshedPolicy(
+          result.data.find((entry) => entry.id === plugin.id)?.effectiveDestinationPolicy,
+        );
+      }
+    } catch {
+      setPolicyError(true);
+    } finally {
+      setPolicyLoading(false);
+    }
+  };
+
   return (
-    <Popover>
+    <Popover onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -859,12 +920,19 @@ function PluginInfoPopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-80 text-sm"
+        className="w-96 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto text-sm"
         data-testid={`popover-plugin-info-${configId}`}
       >
         <p className="font-medium">{plugin.name}</p>
         {plugin.description && (
           <p className="mt-1 text-muted-foreground">{plugin.description}</p>
+        )}
+        {showDestinationPolicy && (
+          <WcVendorDestinationPolicy
+            policy={refreshedPolicy}
+            loading={policyLoading}
+            error={policyError}
+          />
         )}
         {plugin.operations && (
           <div className="mt-4 border-t pt-3">
@@ -954,6 +1022,8 @@ interface GenericConfigDialogProps {
   onOpenChange: (open: boolean) => void;
   kind: ArrayManifestPluginKind;
   plugin: ManifestEntry;
+  refreshManifest: () => Promise<{ data?: ManifestEntry[]; isError: boolean }>;
+  showDestinationPolicy: boolean;
   config?: PluginConfigRow | null;
   envelopeFields: PluginConfigEnvelopeField[];
   /**
@@ -981,6 +1051,8 @@ function GenericConfigDialog({
   onOpenChange,
   kind,
   plugin,
+  refreshManifest,
+  showDestinationPolicy,
   config,
   envelopeFields,
   pluginFields,
@@ -1042,6 +1114,39 @@ function GenericConfigDialog({
   // selections (e.g. staff recipients) invisible on reopen. A key-based
   // remount guarantees the form's initial formData is the saved data.
   const [formSeedKey, setFormSeedKey] = useState(0);
+  const [policyLoading, setPolicyLoading] = useState(false);
+  const [policyError, setPolicyError] = useState(false);
+  const [refreshedPolicy, setRefreshedPolicy] = useState<WcVendorDestinationPolicyView>();
+  const refreshManifestRef = useRef(refreshManifest);
+  refreshManifestRef.current = refreshManifest;
+
+  useLayoutEffect(() => {
+    if (!open || !showDestinationPolicy) return;
+    let active = true;
+    setPolicyLoading(true);
+    setPolicyError(false);
+    setRefreshedPolicy(undefined);
+    refreshManifestRef.current()
+      .then((result) => {
+        if (!active) return;
+        if (result.isError || !result.data) {
+          setPolicyError(true);
+          return;
+        }
+        setRefreshedPolicy(
+          result.data.find((entry) => entry.id === plugin.id)?.effectiveDestinationPolicy,
+        );
+      })
+      .catch(() => {
+        if (active) setPolicyError(true);
+      })
+      .finally(() => {
+        if (active) setPolicyLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, showDestinationPolicy, plugin.id]);
 
   // Seeding runs in the render phase (see useModalSeed): the settings form
   // must see the config's values on its FIRST render, or it initializes itself
@@ -1074,7 +1179,7 @@ function GenericConfigDialog({
       setEnvelope(
         Object.fromEntries(
           envelopeFields.map((f) => {
-            const v = config[f.name];
+            const v = config[f.name] ?? f.defaultValue;
             return [f.name, v === null || v === undefined ? "" : String(v)];
           }),
         ),
@@ -1097,7 +1202,7 @@ function GenericConfigDialog({
       // config created from an embedded tab belongs to the locking entity.
       setEnvelope(
         Object.fromEntries(
-          envelopeFields.map((f) => [f.name, lockedEnvelope[f.name] ?? ""]),
+          envelopeFields.map((f) => [f.name, lockedEnvelope[f.name] ?? String(f.defaultValue ?? "")]),
         ),
       );
       setPluginData(Object.fromEntries(pluginFields.map((f) => [f.name, ""])));
@@ -1158,6 +1263,8 @@ function GenericConfigDialog({
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean);
+        } else if (f.type === "boolean") {
+          envelopeBody[f.name] = raw === "true";
         } else if (raw === "") {
           envelopeBody[f.name] = null;
         } else if (f.type === "number") {
@@ -1193,6 +1300,7 @@ function GenericConfigDialog({
       // Plugin configs can drive tab visibility (e.g. dispatch-eligibility
       // gates the job Interviews tab) — drop cached tab-access results.
       queryClient.invalidateQueries({ queryKey: ["/api/access/tabs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard-plugins/items"] });
       toast({ title: "Success", description: `Configuration ${isEditMode ? "updated" : "created"}.` });
       onOpenChange(false);
     },
@@ -1234,6 +1342,13 @@ function GenericConfigDialog({
         </DialogHeader>
 
         <div className="py-2 flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
+          {showDestinationPolicy && (
+            <WcVendorDestinationPolicy
+              policy={refreshedPolicy}
+              loading={policyLoading}
+              error={policyError}
+            />
+          )}
           <div className="space-y-4">
             <div className="flex items-center justify-between p-3 border rounded-md">
               <div>
@@ -1305,7 +1420,15 @@ function GenericConfigDialog({
                             it updates when you save.
                           </p>
                         </div>
-                      ) : field.multiple && field.options?.choices ? (
+                      ) : field.type === "boolean" ? (
+                        <Switch
+                          aria-label={field.label}
+                          checked={envelope[field.name] === "true"}
+                          onCheckedChange={(value) => setEnvelope(prev => ({ ...prev, [field.name]: String(value) }))}
+                          disabled={isLocked}
+                          data-testid={`input-envelope-${field.name}`}
+                        />
+                      ) : field.multiple && field.options ? (
                         <EnvelopeCheckboxField
                           field={field}
                           value={envelope[field.name] ?? ""}
@@ -1325,12 +1448,16 @@ function GenericConfigDialog({
                       ) : (
                         <Input
                           type={field.type === "number" ? "number" : "text"}
+                          aria-label={field.label}
+                          min={field.minimum}
+                          max={field.maximum}
+                          step={field.step}
                           placeholder={field.required ? "Required" : "Optional"}
                           value={envelope[field.name] ?? ""}
                           onChange={(e) =>
                             setEnvelope((prev) => ({ ...prev, [field.name]: e.target.value }))
                           }
-                          disabled={isLocked}
+                          disabled={isLocked || (!!field.enabledWhen && envelope[field.enabledWhen] !== "true")}
                           data-testid={`input-envelope-${field.name}`}
                         />
                       )}

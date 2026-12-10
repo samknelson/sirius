@@ -1,0 +1,5 @@
+{
+  "checks": 27,
+  "result": "PASS",
+  "scope": "isolated PostgreSQL source adapter and real target storage; local bytes only"
+}

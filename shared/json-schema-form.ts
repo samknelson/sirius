@@ -28,7 +28,7 @@ export const VendorExtensions = {
   dataField: "x-data-field",
   /**
    * Marks a field persisted at a NESTED path inside the row's JSONB `data`
-   * blob (value: string[] path, e.g. ["sitespecific","bao","threshold"]).
+   * blob (value: string[] path, e.g. ["settings","eligibility","threshold"]).
    * A missing/cleared value serializes as an explicit `null` leaf so the
    * server can distinguish "clear this setting" from "not touched"; the
    * server deep-merges the nested payload with the row's current JSON.

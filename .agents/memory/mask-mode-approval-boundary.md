@@ -34,8 +34,8 @@ strict protection later.
 behavior alone. Preserve legacy-session recovery, normal authorized actions
 and the user's explicit display-only limitations in guidance.
 
-Structured worker identity on BAO cases is included, as are COBRA people
-and worker entity labels on ledger rows; case narratives remain excluded.
+Structured worker identity supplied by component case views and worker labels
+on ledger rows are included; case narratives remain excluded.
 Do not treat polymorphic organization labels as personal names.
 
 **Why:** The user explicitly expanded the earlier case exclusion to include

@@ -1,0 +1,96 @@
+
+──────── docker-build-variants — Docker recipes match universal and variant ignores preserve the full baseline
+[docker-build-variants] OK — all installed recipes match; all companion ignores include the complete baseline.
+
+──────── env-registry — every environment variable is read through the registry
+[check-env-registry] OK — no process.env usage outside server/config/env-registry.ts (2659 files scanned).
+
+──────── storage-encapsulation — all database access goes through the storage layer
+Checking storage encapsulation...
+
+✓ No new storage encapsulation violations found.
+  (30 pre-existing violator(s) remain in scripts/dev/storage-encapsulation-baseline.ts)
+
+──────── denorm-declarations — denorm plugins declare the storage they read and write
+Checking denorm plugin storage declarations...
+
+✓ No denorm declaration violations found.
+
+Checked 32 plugin(s); 9 sole-writer claim(s) verified codebase-wide.
+
+──────── html-utils — HTML escaping/sanitizing lives in the one shared library
+[check-html-utils] OK — escaping, entity decoding and sanitization all live in shared/utils/html/, and every dangerouslySetInnerHTML either sanitizes or is allowlisted with a reason (3489 files scanned).
+
+──────── constraint-names — no generated constraint name exceeds Postgres's 63-char limit
+Checking drizzle constraint name lengths...
+
+✓ All foreign key, unique constraint, index, and primary key names are <= 63 chars.
+
+──────── database-error-inspection — PostgreSQL diagnostics come from the shared database-error inspector
+[check-database-error-inspection] OK — 3395 production-source files scanned.
+
+──────── component-table-order — component manifest tables sort into a valid FK creation order
+[db] Target database: helium/heliumdb (from DATABASE_URL)
+[db] driver=pg (node-postgres/TCP), tls=disabled (plaintext)
+[db] connected target: host=helium:5432 database=heliumdb user=postgres driver=pg (node-postgres/TCP) tls=disabled (plaintext) url=explicit
+✓ Component table-order check passed: 43 schema-managing component(s), 141 manifest table(s) all resolve and sort into a valid FK creation order.
+
+──────── component-manifest-coverage — every pgTable in a component's schema module is listed in its manifest
+✓ Component manifest-coverage check passed: 140 pgTable declaration(s) across 43 schema-managing component(s) are all listed in their component's manifest.
+
+──────── core-migration-component-tables — core migrations guard every component-owned table they touch
+✓ Core-migration component-table check passed: 176 core migration(s), 8 use(s) of component-owned tables, each behind an existence check.
+
+──────── lockfile-registry — lockfile tarball URLs point at the public npm registry
+[check-lockfile-registry] OK — every resolved tarball URL points at registry.npmjs.org (1366 lockfile entries scanned).
+
+──────── main-branch-files — deployment config is tracked on carrying branches, never on main
+[check-main-branch-files] OK — on branch "m", which is neither main nor a carrying branch (freeman-dev, freeman-uat); no requirement either way.
+
+──────── carrying-branch-drift — carrying branches hold no application work that is missing from main
+[check-carrying-branch-drift] OK — on branch "m", not a carrying branch (freeman-dev, freeman-uat); nothing to compare.
+
+──────── component-imports — components import, hold foreign keys into, or name in raw SQL only themselves, core, or declared dependencies
+Component imports, foreign keys and raw SQL respect declared dependencies.
+
+──────── maintenance-guards — outbound vendor calls are refused during maintenance mode
+[check-maintenance-guards] OK — every outbound call in 15 module(s) goes through the web client framework, and no other server file reaches one of these outside systems.
+
+──────── theme-color-vars — theme colour variables are named as-is, never wrapped in hsl()
+[check-theme-color-vars] OK — no theme colour variable is wrapped in a colour function (32 whole-colour variables, 3503 files scanned).
+
+──────── date-formatting — browser code formats dates through the zone-aware wrapper
+[check-date-formatting] OK — browser code formats dates through @/lib/date-format (1101 files scanned).
+
+──────── provenance-columns — no new bespoke created/modified column outside the documented keep list
+Checking for bespoke provenance columns...
+
+✓ No bespoke provenance columns outside the allowlist (34 allowlisted column(s) across 306 schema file(s)).
+
+──────── browser-timezone — only the resolver plumbing asks what zone the browser is in
+[check-browser-timezone] OK — no browser code asks where the browser is (1098 files scanned, 5 exempt).
+
+════════ architecture lint summary
+  PASS  docker-build-variants
+  PASS  env-registry
+  PASS  storage-encapsulation
+  PASS  denorm-declarations
+  PASS  html-utils
+  PASS  constraint-names
+  PASS  database-error-inspection
+  PASS  component-table-order
+  PASS  component-manifest-coverage
+  PASS  core-migration-component-tables
+  PASS  lockfile-registry
+  PASS  main-branch-files
+  PASS  carrying-branch-drift
+  PASS  component-imports
+  PASS  maintenance-guards
+  PASS  theme-color-vars
+  PASS  date-formatting
+  PASS  provenance-columns
+  PASS  browser-timezone
+
+[lint] OK — 19 rule(s) passed.
+
+lint=0

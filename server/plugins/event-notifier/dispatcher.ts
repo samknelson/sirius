@@ -1,11 +1,11 @@
 import type { Comm } from "@shared/schema";
-import { eventBus, EventType } from "../../services/event-bus";
+import { eventBus, EventType, type EventName } from "../../services/event-bus";
 import { logger } from "../../logger";
 import { isPluginComponentEnabledSync } from "../_core";
 import { eventNotifierRegistry } from "./registry";
 import { getEnabledConfigsForKind } from "../_core/plugin-config-cache";
 import { checkFlood, recordFloodEvent } from "../../flood/service";
-import { NOTIFICATION_FLOOD_EVENTS } from "../../flood/events";
+import { NOTIFICATION_FLOOD_EVENTS } from "../../flood/constants";
 import {
   type EventNotifierEventContext,
   type NotificationMedium,
@@ -434,10 +434,10 @@ async function dispatchForConfig(
   configData: unknown,
 ): Promise<void> {
   const plugin = eventNotifierRegistry.get(pluginId);
-  if (!plugin) return;
+  if (!plugin) throw new Error(`Configured event notifier "${pluginId}" is unavailable`);
   if (!plugin.subscribedEvents.includes(ctx.event)) return;
   if (!isPluginComponentEnabledSync(plugin)) {
-    return;
+    throw new Error(`Configured event notifier "${pluginId}" requires an unavailable component`);
   }
 
   // Per-config gate (e.g. a role filter): skip this config when the plugin says
@@ -523,6 +523,7 @@ async function dispatchForConfig(
     const { resolveTemplates } = await import("./token-templates");
     const built: import("../tokens/types").TokenRootSeed[] = [];
     for (const root of plugin.tokenTemplates.roots) {
+      if (root.scope === "recipient") continue;
       const entity = await root.build(ctx);
       if (!entity) {
         if (root.optional) continue;
@@ -551,19 +552,34 @@ async function dispatchForConfig(
   }
 
   for (const recipient of recipients) {
+    let recipientContext = seeds && templates && renderCache
+      ? { seeds, templates, cache: renderCache }
+      : null;
+    if (plugin.tokenTemplates && recipientContext) {
+      const { buildRecipientTemplateContext } = await import("./token-templates");
+      recipientContext = await buildRecipientTemplateContext(
+        plugin, ctx, recipient, configData, recipientContext,
+      );
+      if (!recipientContext) {
+        logger.warn("Event-notifier could not load a recipient template record; skipping recipient", {
+          service: SERVICE, pluginId, contactId: recipient.contactId,
+        });
+        continue;
+      }
+    }
     for (const medium of active) {
       if (plugin.shouldSendToRecipient &&
         !await plugin.shouldSendToRecipient(medium, recipient, ctx, configData)) continue;
       let content: NotifierMessageContent | null = null;
-      if (plugin.tokenTemplates && seeds && templates && renderCache) {
+      if (plugin.tokenTemplates && recipientContext) {
         const { composeFromTemplates } = await import("./token-templates");
         const composed = await composeFromTemplates(
           plugin,
           medium,
           recipient,
-          seeds,
-          templates,
-          renderCache,
+          recipientContext.seeds,
+          recipientContext.templates,
+          recipientContext.cache,
         );
         content = composed.content;
         if (!content && composed.blankRequired.length > 0) {
@@ -582,6 +598,7 @@ async function dispatchForConfig(
             blankFields: composed.blankRequired,
             source: `event-notifier:${plugin.id}`,
             tagIds,
+            sendKey: plugin.getSendKey?.(ctx, recipient, medium),
           });
         }
         // A token-templated notifier never sees the composed message, so
@@ -650,7 +667,7 @@ function parseMedia(value: unknown): NotificationMedium[] {
  * memory per emit — by which plugin subscribes to this event, and by the admin's
  * media selection — rather than querying the DB on every emit.
  */
-function makeHandler(event: EventType) {
+function makeHandler(event: EventName) {
   return async (payload: unknown): Promise<void> => {
     if (areNotificationsSuppressed()) {
       logger.debug("Notifications suppressed for scope; skipping dispatch", {
@@ -662,7 +679,13 @@ function makeHandler(event: EventType) {
     const envelopes = await getEnabledConfigsForKind(KIND);
     for (const envelope of envelopes) {
       const plugin = eventNotifierRegistry.get(envelope.config.pluginId);
-      if (!plugin || !plugin.subscribedEvents.includes(event)) continue;
+      if (!plugin) {
+        logger.error("Configured event notifier is unavailable; refusing dispatch", {
+          service: SERVICE, configId: envelope.config.id, pluginId: envelope.config.pluginId, event,
+        });
+        continue;
+      }
+      if (!plugin.subscribedEvents.includes(event)) continue;
 
       const subsidiary = envelope.subsidiary as { media?: string | null } | null;
       const media = parseMedia(subsidiary?.media);
@@ -710,7 +733,7 @@ let initialized = false;
 export function initializeEventNotifierDispatcher(): void {
   if (initialized) return;
 
-  const events = new Set<EventType>();
+  const events = new Set<EventName>();
   for (const id of eventNotifierRegistry.listIds()) {
     const plugin = eventNotifierRegistry.get(id);
     plugin?.subscribedEvents.forEach((e) => events.add(e));

@@ -1,0 +1,121 @@
+{
+  "packageScripts": {
+    "components:discover": "tsx scripts/optional-components.ts",
+    "predev": "npm run components:discover",
+    "dev": "NODE_ENV=development tsx server/index.ts",
+    "prebuild": "npm run components:discover",
+    "build": "VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY_PROD:-$VITE_CLERK_PUBLISHABLE_KEY} node --max-old-space-size=1280 node_modules/vite/bin/vite.js build && esbuild server/production-entry.ts server/app-init.ts --platform=node --packages=external --bundle --format=esm --splitting --outdir=dist",
+    "start": "NODE_ENV=production node dist/production-entry.js",
+    "precheck": "npm run components:discover",
+    "check": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.server.json && node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.client.json",
+    "test": "vitest run",
+    "test:browser:postal-templates": "node tests/postal-templates/browser.mjs",
+    "test:browser:mask-mode": "node --import tsx tests/privacy/browser.mjs",
+    "test:browser:message-defaults": "node --import tsx --import ./tests/comm/fixtures/postal-runtime-register.mjs tests/message-defaults/browser.mts",
+    "test:browser:config-navigation": "node tests/config-navigation/browser.mjs",
+    "test:browser:top-navigation": "node tests/top-navigation/browser.mjs",
+    "test:browser:worker-comms-compliance": "node --import tsx tests/comm/compliance-browser.mjs",
+    "test:affected": "tsx scripts/tools/test-affected.ts",
+    "test:slow": "tsx scripts/tools/test-slow.ts",
+    "test:watch": "vitest",
+    "lint": "tsx scripts/dev/lint.ts",
+    "db:push": "tsx scripts/db-push.ts",
+    "db:push:component": "tsx scripts/db-push-component.ts",
+    "demo:snapshot": "tsx scripts/demo-snapshot.ts",
+    "demo:reset": "tsx scripts/demo-reset.ts"
+  },
+  "workflows": "modules = [\"nodejs-24\", \"web\", \"python-3.11\", \"postgresql-16\"]\n[agent]\nexpertMode = true\nintegrations = [\"javascript_object_storage:1.0.0\"]\n\n[nix]\nchannel = \"stable-25_05\"\n\n[deployment]\ndeploymentTarget = \"autoscale\"\nrun = [\"npm\", \"run\", \"start\"]\nbuild = [\"npm\", \"run\", \"build\"]\n\n[workflows]\nrunButton = \"Project\"\n\n[[workflows.workflow]]\nname = \"Project\"\nmode = \"parallel\"\nauthor = \"agent\"\n\n[[workflows.workflow.tasks]]\ntask = \"workflow.run\"\nargs = \"Start application\"\n\n[[workflows.workflow.tasks]]\ntask = \"workflow.run\"\nargs = \"lint\"\n\n[[workflows.workflow.tasks]]\ntask = \"workflow.run\"\nargs = \"typecheck\"\n\n[[workflows.workflow.tasks]]\ntask = \"workflow.run\"\nargs = \"migrations\"\n\n[[workflows.workflow]]\nname = \"Start application\"\nauthor = \"agent\"\n\n[[workflows.workflow.tasks]]\ntask = \"shell.exec\"\nargs = \"npm run dev\"\nwaitForPort = 5000\n\n[[workflows.workflow]]\nname = \"lint\"\nauthor = \"agent\"\n\n[[workflows.workflow.tasks]]\ntask = \"shell.exec\"\nargs = \"npx tsx scripts/dev/lint.ts\"\n\n[workflows.workflow.metadata]\nisValidation = true\n\n[[workflows.workflow]]\nname = \"typecheck\"\nauthor = \"agent\"\n\n[[workflows.workflow.tasks]]\ntask = \"shell.exec\"\nargs = \"npm run check\"\n\n[workflows.workflow.metadata]\nisValidation = true\n\n[[workflows.workflow]]\nname = \"migrations\"\nauthor = \"agent\"\n\n[[workflows.workflow.tasks]]\ntask = \"shell.exec\"\nargs = \"npx tsx scripts/check-migrations.ts --base=origin/main\"\n\n[workflows.workflow.metadata]\nisValidation = true\n\n",
+  "componentDeveloperCheckDeclarations": {
+    "components/edls/developer-checks.json": {
+      "provenanceColumns": {
+        "edls_sheets.changed": "KEEP \u2014 change watermark read by exports and a notifier"
+      },
+      "readOnlyFlagExemptFiles": [
+        "server/plugins/wizards/engine/types/report_edls_scheduled_too_soon.ts"
+      ]
+    },
+    "components/sitespecific.freeman.edls_migrate/developer-checks.json": {
+      "storageEncapsulationBaseline": {
+        "server/modules/sitespecific/freeman/edls-migrate/import.ts": "Owner-approved indefinitely: migration already ran; direct EDLS/dispatch SQL via getClient + drizzle operators may remain until eventual component disposal, with no cleanup deadline"
+      }
+    },
+    "components/trust.providers.edi/developer-checks.json": {
+      "readOnlyFlagExemptFiles": [
+        "server/plugins/trust/provider-edi/base.ts",
+        "server/plugins/trust/provider-edi/coverage-conflict-list.ts",
+        "server/plugins/trust/provider-edi/coverage-database-error.ts",
+        "server/plugins/trust/provider-edi/coverage-evidence.ts",
+        "server/plugins/trust/provider-edi/coverage-readiness.ts",
+        "server/plugins/trust/provider-edi/coverage-starts.ts",
+        "server/plugins/trust/provider-edi/maintained-coverage.ts",
+        "server/plugins/trust/provider-edi/plugins/sitespecific-smf-shared.ts",
+        "server/plugins/trust/provider-edi/termination-population.ts"
+      ],
+      "storageEncapsulationBaseline": {
+        "server/services/coverage-spans/source-readiness.ts": "Coverage-source readiness probe builds its sql`` check outside storage; move into the EDI storage module"
+      }
+    },
+    "components/worker.relations/developer-checks.json": {},
+    "components/sitespecific.gbhet.legal/developer-checks.json": {
+      "readOnlyFlagExemptFiles": [
+        "server/plugins/wizards/engine/types/report_gbhet_legal_compliance.ts"
+      ],
+      "dockerBuildVariants": [
+        {
+          "path": "docker/Docker.gbhet-legal",
+          "suffix": "\n# GBHET Legal source exclusions (review changes explicitly)\ncomponents/sitespecific.freeman\ncomponents/sitespecific.freeman.authorization\ncomponents/sitespecific.freeman.edls_migrate\ncomponents/sitespecific.t631\ncomponents/sitespecific.t631.client\ncomponents/sitespecific.t631.interviews\n",
+          "rules": "six approved site-specific rules"
+        }
+      ]
+    },
+    "components/sitespecific.gbhet.shifts/developer-checks.json": {
+      "provenanceColumns": {
+        "wizard_work_location_mappings.created_at": "RETIRE \u2014 Retire Work-Location Mapping Timestamps",
+        "wizard_work_location_mappings.updated_at": "RETIRE \u2014 Retire Work-Location Mapping Timestamps"
+      }
+    },
+    "components/sitespecific.bao/developer-checks.json": {
+      "provenanceColumns": {
+        "sitespecific_bao_cases.created_at": "RETIRE \u2014 Retire BAO Case Timestamps",
+        "sitespecific_bao_case_documents.created_at": "RETIRE \u2014 Retire BAO Case Timestamps",
+        "sitespecific_bao_case_comms.created_at": "RETIRE \u2014 Retire BAO Case Timestamps",
+        "sitespecific_bao_dc_cases.created_at": "RETIRE \u2014 Retire BAO DC Timestamps",
+        "sitespecific_bao_dc_case_months.created_at": "RETIRE \u2014 Retire BAO DC Timestamps",
+        "sitespecific_bao_dc_denial_letters.created_at": "RETIRE \u2014 Retire BAO DC Timestamps",
+        "sitespecific_bao_dc_documents.created_at": "RETIRE \u2014 Retire BAO DC Timestamps",
+        "sitespecific_bao_dc_events.created_at": "RETIRE \u2014 Retire BAO DC Timestamps"
+      },
+      "storageEncapsulationBaseline": {
+        "server/plugins/wizards/plugins/bao-care-incentives.ts": "Existing care-incentives wizard queries via getClient and Drizzle; move into component storage",
+        "server/services/bao-member-status-scan.ts": "Existing member-status scan queries via getClient and Drizzle; move into component storage"
+      },
+      "readOnlyFlagExemptFiles": [
+        "server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet.ts",
+        "server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser.ts"
+      ]
+    },
+    "components/sitespecific.bao.s1migration/developer-checks.json": {
+      "envRegistryExemptions": {
+        "scripts/oneoffs/s1-profile.mjs": "Transferred plain-node profiler exemption: cannot import the TypeScript registry; reads only its own operator connection/output inputs",
+        "scripts/s1-migration/dev/rehearse-files.mjs": "Transferred plain-node private rehearsal exemption: inherits only PATH for executables, never workspace database or vendor credentials"
+      },
+      "storageEncapsulationBaseline": {
+        "server/plugins/system/oneoff/plugins/s1-migration/elections.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/eligibility-exemptions.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/employer-wizards.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/entity-notes.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/index.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/payments.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/routes.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/scan-queue.ts": "Owner-approved migration-only unlogged bulk scan reset, moved out of permanent storage into the oneoff plugin",
+        "server/plugins/system/oneoff/plugins/s1-migration/sirius-id-ownership.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/users.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/worker-hours.ts": "Intentional oneoff direct database access",
+        "server/plugins/system/oneoff/plugins/s1-migration/workers.ts": "Intentional oneoff direct database access",
+        "server/relations-reconciliation.ts": "Migration-only endpoint reconciliation; transferred with the relationship loader, preserving the normal relation invariants"
+      }
+    }
+  },
+  "scope": "Checked-in main workspace only; deployment-branch CI and external task execution history unavailable"
+}

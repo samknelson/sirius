@@ -9,10 +9,10 @@ import {
   createPaymentFromRequestBody,
   triggerPaymentChargePlugins,
   enrichWithAllocatedEntities,
-  cleanupUploadSourcePaymentArtifacts,
   getPaymentAllocationAuditSummary,
   logBatchPaymentActivity,
 } from "./payments";
+import { preparePaymentDeletion } from "../../storage/ledger/payment-extensions";
 import type { LedgerNotification } from "../../plugins/ledger/charge/types";
 import type { LedgerPayment } from "@shared/schema";
 import type { LedgerPaymentBatchAssignment } from "@shared/schema/ledger/payment-batch/schema";
@@ -307,7 +307,7 @@ export function registerLedgerPaymentBatchRoutes(app: Express) {
           if (deletePayment) {
             const payment = await storage.ledger.payments.get(paymentId);
             if (payment) {
-              await cleanupUploadSourcePaymentArtifacts(
+              await preparePaymentDeletion(
                 paymentId,
                 payment.details as Record<string, unknown> | null,
               );

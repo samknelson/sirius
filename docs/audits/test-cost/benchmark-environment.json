@@ -1,0 +1,50 @@
+{
+  "sourceRevision": "e510f3027352c57d44f20a10a2b96c61c9cefc02",
+  "sample": [
+    "tests/ledger/payment-attachment-ui.test.tsx",
+    "tests/ledger/immutable-identity-help.test.ts",
+    "tests/help/workflow-help-routes.test.ts",
+    "tests/help/workflow-coverage.test.ts",
+    "tests/configuration/navigation-layout-coverage.test.ts",
+    "components/sitespecific.bao/tests/notes/note-help.test.ts",
+    "components/sitespecific.bao.s1migration/tests/s1-migration/timezone-pin-structure.test.ts",
+    "tests/ledger/balance-history-postgres.test.ts",
+    "components/sitespecific.bao/tests/ledger/balance-history-postgres.test.ts",
+    "tests/ledger/immutable-identity-postgres.test.ts",
+    "components/trust.providers.edi/tests/edi/coverage-spans-postgres.test.ts"
+  ],
+  "runs": [
+    {
+      "state": "cold-vite-cache",
+      "elapsedWallSeconds": 22.58305868100001,
+      "exitCode": 1
+    },
+    {
+      "state": "warm-vite-cache",
+      "elapsedWallSeconds": 19.370232471999998,
+      "exitCode": 1
+    }
+  ],
+  "platform": "Linux x86_64",
+  "cpuCount": 8,
+  "node": "v24.22.3",
+  "maxWorkers": 1,
+  "pool": "forks",
+  "isolate": true,
+  "timezone": "UTC",
+  "timeoutSecondsPerInvocation": 240,
+  "environment": "allowlist PATH/HOME/LANG; NODE_ENV=test, TZ=UTC, BALANCE_HISTORY_PG=1; no inherited secrets",
+  "cold": "fresh source directory and audit Vite cache; OS page cache and shared node_modules are NOT cold",
+  "warm": "same source and transform cache; fresh Vitest process/forks and private DB clusters",
+  "sandboxRetainedForDiagnosis": "/tmp/sirius-test-audit-j3w92hz9",
+  "fullSuite": "not attempted; whole-suite fixture isolation and vendor safety not certified",
+  "failureRepair": "zero; failures recorded unchanged; no production/test edits",
+  "auditScope": "Read-only source audit; tests write only new disposable private clusters. No application database or external vendor calls.",
+  "skips": "No skipped cases in cold/warm selected files; one file failed before collection. Collection-only probe intentionally skips 97 cases.",
+  "repeatedExecution": "Exactly two 11-file passes for cold/warm comparison; zero full-suite runs; zero automatic retries/repeats.",
+  "reporterCaveat": "Hook events retain parent IPC receipt intervals only; use module diagnostics and fixture microprobe for cost.",
+  "resourceLimits": {
+    "cpuMax": "800000 100000",
+    "memoryMax": "17179869184"
+  }
+}

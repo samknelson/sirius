@@ -10,6 +10,7 @@ export const reportLedgerIntegrityPlugin: WizardPlugin = {
   name: "Ledger Integrity",
   description:
     "Verify posted ledger entries against what each charge plugin expects, and flag mismatches",
+  requiredComponent: "ledger",
   requiredPolicy: "admin",
   category: "Ledger",
   isReport: true,

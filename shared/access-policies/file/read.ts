@@ -1,3 +1,4 @@
+import { associatedDocumentPolicy } from "../../document-access-policy";
 import { definePolicy, registerPolicy, type PolicyContext } from '../index';
 
 /**
@@ -69,8 +70,14 @@ const policy = definePolicy({
         : { granted: false, reason: `No view access to ${contextId} files` };
     }
 
+    // Legacy uploads may store either a user id or a contact id.
+    // Check these only AFTER the entity-files authority above.
+    const uploadedBy = (file as any).uploadedBy;
+    if (uploadedBy && uploadedBy === ctx.user.id) {
+      return { granted: true, reason: 'File uploader' };
+    }
     const userContact = await ctx.getUserContact();
-    if (userContact && (file as any).uploadedBy === userContact.id) {
+    if (userContact && uploadedBy === userContact.id) {
       return { granted: true, reason: 'File uploader' };
     }
     
@@ -89,10 +96,9 @@ const policy = definePolicy({
       const policyMap: Record<string, string> = {
         worker: 'worker.view',
         employer: 'employer.view',
-        cardcheck: 'cardcheck.view',
       };
       
-      const targetPolicy = policyMap[entityType];
+      const targetPolicy = associatedDocumentPolicy(entityType, "view", "file", policyMap[entityType]);
       if (targetPolicy) {
         const hasAccess = await ctx.checkPolicy(targetPolicy, entityId);
         if (hasAccess) {

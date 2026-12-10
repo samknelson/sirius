@@ -3,7 +3,7 @@ import { checkAccessInline } from "../../services/access-policy-evaluator";
 import type { WizardPlugin } from "./types";
 import { wizardPluginRegistry } from "./registry";
 import { storage } from "../../storage";
-import { enrollmentIdentityError, isEnrollmentWizard } from "./enrollment/identity";
+import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 
 /**
  * Maps a wizard plugin's `entityType` to the "*.mine" access policy that
@@ -46,12 +46,13 @@ export async function checkWizardRecordAccess(
       return { ok: false, status: 403, message: "Access denied" };
     }
   }
-  const identityError = enrollmentIdentityError(wizard);
+  const identityError = plugin.getRecordIdentityError?.(wizard);
   if (identityError) return { ok: false, status: 403, message: identityError };
-  if (isEnrollmentWizard(wizard.type) && !wizard.entityId) {
-    return await check("staff")
+  if (plugin.strictRecordAccess && !wizard.entityId) {
+    const legacy = plugin.legacyUnscopedAccess;
+    return legacy && await check(legacy.policy)
       ? { ok: true }
-      : { ok: false, status: 403, message: "Legacy enrollment drafts require staff access" };
+      : { ok: false, status: 403, message: legacy?.message ?? "Wizard has no authorized entity scope" };
   }
   if (await check("admin")) return { ok: true };
 
@@ -77,13 +78,18 @@ export async function enforceWizardRecordAccess(
   wizardId: string,
   req: Request,
 ): Promise<WizardAccessDecision> {
-  return checkWizardRecordAccess(wizardId, async (policy, entityId) =>
+  const decision = await checkWizardRecordAccess(wizardId, async (policy, entityId) =>
     (await checkAccessInline(req, policy, entityId)).granted,
     async (componentId) => {
       const { isComponentEnabled } = await import("../../modules/components");
       return isComponentEnabled(componentId);
     },
   );
+  if (!decision.ok) return decision;
+  const wizard = await storage.wizards.getById(wizardId, true);
+  const refusal = await getWizardMutationRefusal(wizard, "record-access", req);
+  if (refusal) return { ok: false, status: 409, message: refusal };
+  return decision;
 }
 
 /**

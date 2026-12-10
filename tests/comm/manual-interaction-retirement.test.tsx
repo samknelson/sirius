@@ -28,11 +28,8 @@ describe("manual interaction retirement", () => {
     expect(contact?.children?.some((tab) => tab.id === "relations")).toBe(false);
     expect(comm?.children?.some((tab) => tab.id === "relations")).toBe(false);
 
-    const route = appSource.match(
-      /<Route path="\/workers\/:id\/relations">([\s\S]*?)<\/Route>/,
-    )?.[1];
-    expect(route).toContain('<ProtectedRoute tabId="relations" entityType="worker">');
-    expect(route).toContain("<WorkerRelations />");
+    // The page route is contributed by worker.relations (componentTabRoute
+    // applies the same tab gate); core tests do not read component source.
 
     const help = workerRecordHelp.find((entry) => entry.id === "system:worker-relationships");
     expect(help?.paths).toContain("/workers/%/relations");

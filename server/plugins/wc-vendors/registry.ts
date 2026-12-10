@@ -1,4 +1,4 @@
-import { PluginRegistry } from "../_core";
+import { PluginRegistry } from "../_core/registry";
 import {
   registerUncachedWcVendorRequest,
   type WcVendorRequestArgs,
@@ -184,6 +184,7 @@ export const wcVendorRegistry = new PluginRegistry<
     addComponentId: p.addComponentId,
     payComponentId: p.payComponentId,
     credential: p.credential,
+    endpointPolicy: p.endpointPolicy,
     operations: getWcVendorOperationManifest(p),
   }),
 });

@@ -1,7 +1,6 @@
 import { getClient } from '../transaction-context';
 import {
   pluginConfigsCharge,
-  pluginConfigsBenefitEligibility,
   pluginConfigsDispatch,
   pluginConfigsDashboard,
   pluginConfigsQuicksearch,
@@ -9,8 +8,6 @@ import {
   pluginConfigsEventNotifier,
   type PluginConfigCharge,
   type InsertPluginConfigCharge,
-  type PluginConfigBenefitEligibility,
-  type InsertPluginConfigBenefitEligibility,
   type PluginConfigDispatch,
   type InsertPluginConfigDispatch,
   type PluginConfigDashboard,
@@ -24,10 +21,8 @@ import {
   pluginConfigsCron,
   type PluginConfigCron,
   type InsertPluginConfigCron,
-  pluginConfigsTrustProviderEdi,
-  type PluginConfigTrustProviderEdi,
-  type InsertPluginConfigTrustProviderEdi,
 } from "@shared/schema";
+import { pluginConfigsFlood, type PluginConfigFlood, type InsertPluginConfigFlood } from "@shared/schema";
 import { eq, isNull, arrayContains, arrayOverlaps, sql, type SQL } from "drizzle-orm";
 import type { AnyPgTable, PgColumn } from "drizzle-orm/pg-core";
 
@@ -57,14 +52,43 @@ export interface SubsidiaryStorage<TRow, TInsert> {
   buildConditions(params: SubsidiarySearchParams): SQL[];
 }
 
+/**
+ * Static subsidiary declarations contributed by component storage modules.
+ * Factories must not query tables: disabled/retained owners still declare their
+ * contract, while the normal kind/component gates control runtime access.
+ */
+export interface PluginConfigSubsidiaryDescriptor {
+  kind: string;
+  create: () => SubsidiaryStorage<any, any>;
+}
+
+/** Optional owners augment these types; there is still only one dispatcher. */
+export interface ComponentPluginConfigSubsidiaryRows {}
+export interface ComponentSubsidiarySearchParams {}
+
+/** An ID-only subsidiary anchors typed foreign keys without moving JSON settings. */
+export function createFloodSubsidiaryStorage(): SubsidiaryStorage<PluginConfigFlood, InsertPluginConfigFlood> {
+  return {
+    table: pluginConfigsFlood,
+    async get(id) {
+      const [row] = await getClient().select().from(pluginConfigsFlood).where(eq(pluginConfigsFlood.id, id));
+      return row;
+    },
+    async upsert(row) {
+      // A no-op update returns the extant row as well as newly inserted rows.
+      const [result] = await getClient().insert(pluginConfigsFlood).values({ id: row.id })
+        .onConflictDoUpdate({ target: pluginConfigsFlood.id, set: { id: row.id } }).returning();
+      return result;
+    },
+    buildConditions() { return []; },
+  };
+}
+
 /** Superset of every subsidiary's filterable columns (all optional). */
-export interface SubsidiarySearchParams {
+export interface SubsidiarySearchParams extends ComponentSubsidiarySearchParams {
   scope?: string;
   employerId?: string | null;
   account?: string | null;
-  policy?: string | null;
-  benefit?: string | null;
-  appliesTo?: string | null;
   jobType?: string | null;
   // Dashboard: the admin "contains this role" filter (`role`) and the
   // render-side "config's roles intersect the viewer's roles" filter
@@ -77,10 +101,6 @@ export interface SubsidiarySearchParams {
   // Cron: exact cron-expression match (rarely filtered on; present for
   // completeness so the schedule is a real, searchable column).
   schedule?: string;
-  // Trust provider EDI: which provider the file is generated for, and which
-  // SFTP client destination it is delivered to.
-  providerId?: string | null;
-  sftpClientId?: string | null;
 }
 
 /** `col = val`, or `col IS NULL` when val is explicitly null; skip undefined. */
@@ -147,84 +167,6 @@ export function createChargeSubsidiaryStorage(): SubsidiaryStorage<
   };
 }
 
-export function createBenefitEligibilitySubsidiaryStorage(): SubsidiaryStorage<
-  PluginConfigBenefitEligibility,
-  InsertPluginConfigBenefitEligibility
-> {
-  return {
-    table: pluginConfigsBenefitEligibility,
-    async get(id) {
-      const client = getClient();
-      const [row] = await client
-        .select()
-        .from(pluginConfigsBenefitEligibility)
-        .where(eq(pluginConfigsBenefitEligibility.id, id));
-      return row || undefined;
-    },
-    async upsert(row) {
-      const client = getClient();
-      const [result] = await client
-        .insert(pluginConfigsBenefitEligibility)
-        .values(row)
-        .onConflictDoUpdate({
-          target: pluginConfigsBenefitEligibility.id,
-          set: {
-            policy: row.policy ?? null,
-            benefit: row.benefit ?? null,
-            appliesTo: row.appliesTo ?? null,
-          },
-        })
-        .returning();
-      return result;
-    },
-    buildConditions(params) {
-      const out: SQL[] = [];
-      eqOrNull(out, pluginConfigsBenefitEligibility.policy, params.policy);
-      eqOrNull(out, pluginConfigsBenefitEligibility.benefit, params.benefit);
-      containsToken(out, pluginConfigsBenefitEligibility.appliesTo, params.appliesTo);
-      return out;
-    },
-  };
-}
-
-export function createTrustProviderEdiSubsidiaryStorage(): SubsidiaryStorage<
-  PluginConfigTrustProviderEdi,
-  InsertPluginConfigTrustProviderEdi
-> {
-  return {
-    table: pluginConfigsTrustProviderEdi,
-    async get(id) {
-      const client = getClient();
-      const [row] = await client
-        .select()
-        .from(pluginConfigsTrustProviderEdi)
-        .where(eq(pluginConfigsTrustProviderEdi.id, id));
-      return row || undefined;
-    },
-    async upsert(row) {
-      const client = getClient();
-      const [result] = await client
-        .insert(pluginConfigsTrustProviderEdi)
-        .values(row)
-        .onConflictDoUpdate({
-          target: pluginConfigsTrustProviderEdi.id,
-          set: {
-            providerId: row.providerId ?? null,
-            sftpClientId: row.sftpClientId ?? null,
-          },
-        })
-        .returning();
-      return result;
-    },
-    buildConditions(params) {
-      const out: SQL[] = [];
-      eqOrNull(out, pluginConfigsTrustProviderEdi.providerId, params.providerId);
-      eqOrNull(out, pluginConfigsTrustProviderEdi.sftpClientId, params.sftpClientId);
-      return out;
-    },
-  };
-}
-
 export function createDispatchSubsidiaryStorage(): SubsidiaryStorage<
   PluginConfigDispatch,
   InsertPluginConfigDispatch
@@ -274,7 +216,11 @@ export function createDashboardSubsidiaryStorage(): SubsidiaryStorage<
         .values(row)
         .onConflictDoUpdate({
           target: pluginConfigsDashboard.id,
-          set: { roles: row.roles },
+          set: {
+            roles: row.roles,
+            autoRefresh: row.autoRefresh,
+            refreshIntervalSeconds: row.refreshIntervalSeconds,
+          },
         })
         .returning();
       return result;

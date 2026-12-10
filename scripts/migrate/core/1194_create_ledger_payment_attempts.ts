@@ -1,4 +1,4 @@
-import { registerMigration, type Migration } from "../../../server/services/migration-runner";
+import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
 import { db } from "../../../server/db";
 import { sql } from "drizzle-orm";
 
@@ -7,6 +7,14 @@ const migration: Migration = {
   name: "create_ledger_payment_attempts",
   description: "Persist Stripe payment attempts and webhook receipts for worker self-payments.",
   async up() {
+    // Authored before the wc-vendors rename in one historical lineage;
+    // canonical migration 1111 may already have renamed the subsidiary.
+    const renamed = await db.execute(sql`
+      SELECT to_regclass('public.plugin_configs_wc_vendors') IS NOT NULL AS renamed
+    `);
+    const gatewayTable = (renamed.rows?.[0] as { renamed: boolean } | undefined)?.renamed
+      ? "plugin_configs_wc_vendors"
+      : "plugin_configs_payment_gateway";
     await db.execute(sql.raw(`
       CREATE TABLE IF NOT EXISTS ledger_payment_attempts (
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -23,7 +31,7 @@ const migration: Migration = {
         last_provider_event_created integer,
         failure_message text,
         metadata jsonb,
-        CONSTRAINT ledger_payment_attempts_gateway_config_fkey FOREIGN KEY (gateway_config_id) REFERENCES plugin_configs_payment_gateway(id) ON DELETE RESTRICT,
+        CONSTRAINT ledger_payment_attempts_gateway_config_fkey FOREIGN KEY (gateway_config_id) REFERENCES ${gatewayTable}(id) ON DELETE RESTRICT,
         CONSTRAINT ledger_payment_attempts_payment_method_fkey FOREIGN KEY (payment_method_id) REFERENCES ledger_paymentmethods(id) ON DELETE RESTRICT,
         CONSTRAINT ledger_payment_attempts_status_check CHECK (status IN ('requires_action','processing','succeeded','failed'))
       );

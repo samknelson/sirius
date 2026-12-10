@@ -1,3 +1,5 @@
+import { optionalComponents } from "./generated/optional-components";
+
 export interface ComponentPermission {
   key: string;
   description: string;
@@ -39,7 +41,7 @@ export interface ComponentPolicyRule {
 export interface ComponentManagedPluginConfig {
   /** PluginKind discriminator, e.g. "client-injection". */
   pluginKind: string;
-  /** Registered impl id, e.g. "weglot-sdk". */
+  /** Registered impl id, e.g. "stripe". */
   pluginId: string;
   /** Stable, unique, editable identifier. Use `auto.<componentId>.<localId>`. */
   siriusId: string;
@@ -67,31 +69,43 @@ export interface ComponentDefinition {
    */
   pluginConfigs?: ComponentManagedPluginConfig[];
   /**
-   * Component IDs this component depends on, for components that do NOT
-   * manage a schema. Schema-managing components declare dependencies in
-   * `schemaManifest.dependsOnComponents` instead. The enable flow refuses
-   * to enable this component unless every listed component is enabled.
+   * The ONE place a component declares the component IDs it depends on —
+   * whether the link is a foreign key, raw SQL, an import, or anything else
+   * that breaks when the other component is absent or off.
+   *
+   * - Build: discovery refuses a present component whose dependency's source
+   *   is missing (core may not depend on an optional component at all).
+   * - Enable: the enable flow refuses unless every listed component is enabled
+   *   with its tables present.
+   * - Boot: per-component migrations run dependencies first.
+   *
+   * The dotted-ID hierarchy (`dispatch.asi` under `dispatch`) is naming only
+   * and implies NO dependency; declare the parent here if it is a real one.
+   * See docs/architecture/component-dependencies.md.
    */
   dependsOnComponents?: string[];
+  /**
+   * Optional integrations, offered only when the referenced component is
+   * available. Informational: never an enable/disable, migration-order or
+   * source-presence prerequisite. Callers still need runtime availability
+   * checks and source-safe integration seams; this does not permit unsafe imports.
+   */
+  optionalReferences?: string[];
 }
 
 export interface ComponentConfig {
   componentId: string;
   enabled: boolean;
+  installed?: boolean;
+  configuredEnabled?: boolean;
+  /** Server-registered metadata; old consumers may ignore it. */
+  definition?: ComponentDefinition;
 }
 
 export interface ComponentSchemaManifest {
   version?: number;
   schemaPath: string;
   tables: string[];
-  /**
-   * Component IDs whose schema this component's tables reference via
-   * foreign keys. Enabling this component requires every listed component
-   * to be enabled with its tables present; the enable flow fails fast with
-   * a clear message naming the missing prerequisites instead of surfacing
-   * a raw SQL foreign-key error.
-   */
-  dependsOnComponents?: string[];
 }
 
 export type ComponentTableStatus = "active" | "dropped" | "pending" | "error";
@@ -148,9 +162,10 @@ export const componentRegistry: ComponentDefinition[] = [
   {
     id: "worker.comms_compliance",
     name: "Worker Comms Compliance",
-    description: "Report on worker populations and qualifying tagged communications",
+    description: "Track tagged communications for defined worker populations and identify distribution gaps.",
     enabledByDefault: false,
     category: "core",
+    optionalReferences: ["bargainingunits", "trust.benefits"],
   },
   {
     id: "ledger",
@@ -158,6 +173,7 @@ export const componentRegistry: ComponentDefinition[] = [
     description: "Functionality for tracking charges and payments",
     enabledByDefault: false,
     category: "core",
+    optionalReferences: ["event"],
     permissions: [
       {
         key: "employer.ledger",
@@ -194,8 +210,7 @@ export const componentRegistry: ComponentDefinition[] = [
     // Seed a default wc-vendors config naming the secret that holds the
     // Stripe API credentials. Materialized on enable (and at boot for an
     // already-enabled component); admin edits to name/ordering/data are
-    // preserved on re-enable. Mirrors how internationalization.weglot seeds
-    // its client-injection rows.
+    // preserved on re-enable.
     pluginConfigs: [
       {
         pluginKind: "wc-vendors",
@@ -243,116 +258,16 @@ export const componentRegistry: ComponentDefinition[] = [
       tables: ["ledger_payment_batches", "ledger_payment_batch_assignments"]
     }
   },
-  {
-    id: "cardcheck",
-    name: "Card Check",
-    description: "Worker cardcheck functionality",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/cardcheck/schema.ts",
-      tables: ["cardcheck_definitions", "cardchecks"]
-    }
-  },
-  {
-    id: "grievance",
-    name: "Grievance",
-    description: "Functionality for tracking and managing grievances",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 18,
-      schemaPath: "./shared/schema/grievance/schema.ts",
-      tables: ["options_grievance_status", "options_grievance_category", "options_grievance_steps", "options_grievance_complaints", "options_grievance_remedies", "options_grievance_roles", "grievances", "grievance_workers", "grievance_employers", "grievance_users", "grievance_complaints", "grievance_remedies", "grievance_steps_denorm", "grievance_timeline_templates", "grievance_timeline_template_steps", "grievance_name_denorm", "grievance_status_history"]
-    }
-  },
-  {
-    id: "grievance.settlement",
-    name: "Grievance Settlement",
-    description: "Tracking settlements recorded against grievances. Requires the Grievance component to be enabled — settlements reference grievance records.",
-    enabledByDefault: false,
-    category: "grievance",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/grievance/settlement-schema.ts",
-      tables: ["options_grievance_settlement_type", "grievance_settlements"],
-      dependsOnComponents: ["grievance"]
-    }
-  },
-  {
-    id: "grievance.contract",
-    name: "Grievance Contract",
-    description: "Linking grievances to contract sections. Requires the Grievance and Contract components to be enabled — its foreign keys reference the grievances and contract_sections tables.",
-    enabledByDefault: false,
-    category: "grievance",
-    managesSchema: true,
-    schemaManifest: {
-      version: 2,
-      schemaPath: "./shared/schema/grievance/contract-schema.ts",
-      tables: ["grievance_contract_sections", "grievance_contracts"],
-      dependsOnComponents: ["grievance", "contract"]
-    }
-  },
-  {
-    id: "contract",
-    name: "Contract",
-    description: "Management of contract text (contracts, their articles, and the sections within each article)",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/contract/schema.ts",
-      tables: ["contracts", "contract_articles", "contract_sections"]
-    }
-  },
-  {
-    id: "sitespecific.gbhet",
-    name: "GBHET Customization",
-    description: "Custom functionality for GBHET",
-    enabledByDefault: false,
-    category: "site-specific"
-  },
-  {
-    id: "sitespecific.gbhet.legal",
-    name: "GBHET Legal Benefit",
-    description: "Custom legal benefit functionality for GBHET",
-    enabledByDefault: false,
-    category: "sitespecific.gbhet"
-  },
-  {
-    id: "sitespecific.gbhet.pension",
-    name: "GBHET VDB Pension",
-    description: "Variable Defined Benefit pension module for GBHET (plan years, accrual tiers, AI/payout/early retirement factors, share values, employer plans, interest rates)",
-    enabledByDefault: false,
-    category: "sitespecific.gbhet",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/sitespecific/gbhet-pension/schema.ts",
-      tables: [
-        "gbhet_pension_benefit_schedules",
-        "gbhet_pension_accrual_tiers",
-        "gbhet_pension_annual_summary",
-        "gbhet_pension_share_values",
-        "gbhet_pension_plan_years",
-        "gbhet_pension_employer_plans",
-        "gbhet_pension_ai_factors",
-        "gbhet_pension_payout_factors",
-        "gbhet_pension_early_retirement_factors",
-        "gbhet_pension_interest_rates"
-      ]
-    }
-  },
+
+
+
+
   {
     id: "sitespecific.btu",
     name: "BTU Customization",
     description: "Custom functionality for BTU",
     enabledByDefault: false,
+    dependsOnComponents: ["bargainingunits"],
     category: "site-specific",
     managesSchema: true,
     schemaManifest: {
@@ -388,30 +303,6 @@ export const componentRegistry: ComponentDefinition[] = [
     }
   },
   {
-    id: "sitespecific.hta",
-    name: "HTA Customization",
-    description: "Custom functionality for Hospitality Training Academy",
-    enabledByDefault: false,
-    category: "site-specific"
-  },
-  {
-    id: "employer.login",
-    name: "Employer Login",
-    description: "Ability for employers to log in",
-    enabledByDefault: false,
-    category: "authentication",
-    permissions: [
-      {
-        key: "employer",
-        description: "Employer level access"
-      },
-      {
-        key: "employer.manage",
-        description: "Manage user accounts for employer contacts"
-      }
-    ]
-  },
-  {
     id: "employer.company",
     name: "Employer Companies",
     description: "Allows related employers to be grouped together in companies",
@@ -425,226 +316,12 @@ export const componentRegistry: ComponentDefinition[] = [
     }
   },
   {
-    id: "worker.login",
-    name: "Worker Login",
-    description: "Ability for workers to log in",
-    enabledByDefault: false,
-    category: "authentication",
-    permissions: [
-      {
-        key: "worker",
-        description: "Worker level access"
-      }
-    ]
-  },
-  {
-    id: "worker.steward",
-    name: "Shop Stewards",
-    description: "Ability to designate workers as shop stewards",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/steward/schema.ts",
-      tables: ["worker_steward_assignments"]
-    },
-    permissions: [
-      {
-        key: "worker.steward",
-        description: "Access to shop steward functionality for workers"
-      }
-    ]
-  },
-  {
-    id: "worker.skills",
-    name: "Worker Skills",
-    description: "Management of worker skills and qualifications",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/skills/schema.ts",
-      tables: ["options_skills", "worker_skills"]
-    }
-  },
-  {
-    id: "worker.certifications",
-    name: "Worker Certifications",
-    description: "Management of worker certifications and credentials",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/certifications/schema.ts",
-      tables: ["options_certifications", "worker_certifications"]
-    }
-  },
-  {
-    id: "worker.badges",
-    name: "Worker Badges",
-    description: "Worker badges awarded through system activity and maintained by denorm plugins",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/badges/schema.ts",
-      tables: ["options_worker_badge_types", "worker_badges_denorm"],
-    },
-  },
-  {
-    id: "worker.ratings",
-    name: "Worker Ratings",
-    description: "Management of worker performance ratings",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/ratings/schema.ts",
-      tables: ["options_worker_ratings", "worker_ratings"]
-    }
-  },
-  {
-    id: "worker.tos",
-    name: "Time Off Sick",
-    description: "Tracking of worker unplanned absences (Time Off Sick)",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/tos/schema.ts",
-      tables: ["worker_tos"]
-    }
-  },
-  {
-    id: "worker.aat",
-    name: "Worker Access Tokens",
-    description: "Per-worker access token (UUID) and access code",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/aat/schema.ts",
-      tables: ["worker_aat"]
-    }
-  },
-  {
-    id: "worker.relations",
-    name: "Worker Relations",
-    description: "Management of relationships between workers",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/worker/relations/schema.ts",
-      tables: ["options_worker_relation_type", "worker_relations"]
-    }
-  },
-  {
-    id: "trust.providers.login",
-    name: "Trust Provider Login",
-    description: "Ability for trust provider contacts to log in",
-    enabledByDefault: false,
-    category: "authentication",
-    permissions: [
-      {
-        key: "trust.provider",
-        description: "Provider level access"
-      },
-      {
-        key: "trust.provider.manage",
-        description: "Manage provider user accounts"
-      },
-      {
-        key: "trust.provider.ledger",
-        description: "Access to provider ledger functionality for provider users"
-      }
-    ]
-  },
-  {
-    id: "trust.providers",
-    name: "Trust Providers",
-    description: "Management and tracking of trust providers",
-    enabledByDefault: false,
-    category: "core"
-  },
-  {
-    id: "trust.providers.edi",
-    name: "Provider Data Interchange",
-    description: "Data interchange functionality for trust providers (EDI file plugin configs and delivery)",
-    enabledByDefault: false,
-    category: "trust.providers",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/trust/provider-edi-schema.ts",
-      tables: ["plugin_configs_trust_provider_edi"],
-      dependsOnComponents: ["system.sftp.client"]
-    }
-  },
-  {
-    id: "trust.benefits",
-    name: "Trust Benefits",
-    description: "Management of trust benefits and eligibility",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 2,
-      schemaPath: "./shared/schema/trust/benefit-eligibility-schema.ts",
-      tables: [
-        "plugin_configs_benefit_eligibility",
-        "trust_wmb_events",
-        "worker_benefit_role_history_denorm",
-      ]
-    }
-  },
-  {
-    id: "trust.benefits.scan",
-    name: "Trust Benefit Scan",
-    description: "Automated scanning for worker benefit eligibility",
-    enabledByDefault: false,
-    category: "trust.benefits"
-  },
-  {
-    id: "trust.benefits.eligibility.exemptions",
-    name: "Eligibility Exemptions",
-    description: "Exempt individual members from specified eligibility plugins",
-    enabledByDefault: false,
-    category: "trust.benefits.eligibility",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/trust/eligibility-exemptions-schema.ts",
-      tables: ["trust_benefit_eligibility_exemptions"]
-    }
-  },
-  {
-    id: "trust.elections",
-    name: "Trust Elections",
-    description: "Worker elections (stub)",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 3,
-      schemaPath: "./shared/schema/trust/elections-schema.ts",
-      tables: ["worker_trust_elections"]
-    }
-  },
-  {
     id: "event",
     name: "Events",
     description: "In-person and virtual events that contacts can register for",
     enabledByDefault: false,
-    category: "core"
+    category: "core",
+    optionalReferences: ["ledger"],
   },
   {
     id: "bargainingunits",
@@ -659,6 +336,7 @@ export const componentRegistry: ComponentDefinition[] = [
     description: "Dispatch functionality",
     enabledByDefault: false,
     category: "core",
+    optionalReferences: ["debug"],
     managesSchema: true,
     schemaManifest: {
       version: 3,
@@ -695,155 +373,18 @@ export const componentRegistry: ComponentDefinition[] = [
     ]
   },
   {
-    id: "dispatch.fore",
-    name: "Dispatch Forepersons",
-    description: "Track Forepersons designated on dispatch jobs",
-    enabledByDefault: false,
-    category: "dispatch",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/dispatch/fore-schema.ts",
-      tables: ["dispatch_job_fore"],
-      dependsOnComponents: ["dispatch"]
-    }
-  },
-  {
     id: "dispatch.facility",
     name: "Dispatch Facilities",
     description: "Link dispatch jobs to facilities",
     enabledByDefault: false,
     category: "dispatch",
     managesSchema: true,
+    dependsOnComponents: ["dispatch", "facility"],
     schemaManifest: {
       version: 1,
       schemaPath: "./shared/schema/dispatch/facility-schema.ts",
-      tables: ["dispatch_job_facility"],
-      dependsOnComponents: ["dispatch", "facility"]
+      tables: ["dispatch_job_facility"]
     }
-  },
-  {
-    id: "dispatch.department",
-    name: "Dispatch Departments",
-    description: "Worker department preferences and job departments for dispatch",
-    enabledByDefault: false,
-    category: "dispatch",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/dispatch/department-schema.ts",
-      tables: ["worker_dispatch_department", "dispatch_job_department"],
-      dependsOnComponents: ["dispatch"]
-    }
-  },
-  {
-    id: "dispatch.bullpen",
-    name: "Dispatch Bullpen",
-    description: "Bullpen functionality for dispatch job types (host/shared bullpens tied to event types)",
-    enabledByDefault: false,
-    category: "dispatch",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/dispatch/bullpen-schema.ts",
-      tables: ["dispatch_job_event"],
-      dependsOnComponents: ["dispatch"]
-    }
-  },
-  {
-    id: "dispatch.dnc",
-    name: "Dispatch Do Not Call",
-    description: "Do Not Call list management for dispatch",
-    enabledByDefault: false,
-    category: "dispatch",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/dispatch/dnc-schema.ts",
-      tables: ["worker_dispatch_dnc"]
-    },
-    permissions: [
-      { key: "worker", description: "Worker access to their own data" }
-    ],
-    policies: [
-      {
-        id: "worker.dispatch.dnc.view",
-        description: "View DNC records associated with the user's worker or employer",
-        scope: "entity",
-        entityType: "worker.dispatch.dnc",
-        rules: [
-          { permission: "staff" }
-        ]
-      },
-      {
-        id: "worker.dispatch.dnc.edit",
-        description: "Edit DNC records - workers edit type='worker', employers edit type='employer'",
-        scope: "entity",
-        entityType: "worker.dispatch.dnc",
-        rules: [
-          { permission: "staff" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "dispatch.asi",
-    name: "Auto Sign-In",
-    description: "Auto Sign-In tracking for dispatch workers",
-    enabledByDefault: false,
-    category: "dispatch",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/dispatch/asi-schema.ts",
-      tables: ["worker_dispatch_asi"]
-    },
-    permissions: [
-      {
-        key: "worker.dispatch.asi",
-        description: "Access to Auto Sign-In dispatch functionality"
-      }
-    ]
-  },
-  {
-    id: "dispatch.hfe",
-    name: "Dispatch Employer Priority",
-    description: "Employer Priority management for dispatch",
-    enabledByDefault: false,
-    category: "dispatch",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/dispatch/hfe-schema.ts",
-      tables: ["worker_dispatch_hfe"]
-    }
-  },
-  {
-    id: "dispatch.ban",
-    name: "Dispatch Ban",
-    description: "Excludes workers with active dispatch bans from dispatch eligibility",
-    enabledByDefault: false,
-    category: "dispatch"
-  },
-  {
-    id: "dispatch.eba",
-    name: "Employed but Available",
-    description: "Tracks workers who are employed but available for dispatch",
-    enabledByDefault: false,
-    category: "dispatch",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/dispatch/eba-schema.ts",
-      tables: ["worker_dispatch_eba"]
-    }
-  },
-  {
-    id: "dispatch.singleshift",
-    name: "Single Shift Dispatch",
-    description: "Manages single-shift dispatch assignments for workers",
-    enabledByDefault: false,
-    category: "dispatch",
   },
   {
     id: "dispatch.job_group",
@@ -871,245 +412,14 @@ export const componentRegistry: ComponentDefinition[] = [
       tables: ["facilities"]
     }
   },
-  {
-    id: "debug",
-    name: "Debug",
-    description: "Debug tools and developer utilities",
-    enabledByDefault: false,
-    category: "developer",
-    permissions: [
-      { key: "debug", description: "Access to debug tools and raw data viewers" }
-    ]
-  },
-  {
-    id: "edls",
-    name: "Employer Day Labor Scheduler",
-    description: "Day labor scheduling functionality for employers",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/edls/schema.ts",
-      tables: ["options_edls_tasks", "options_edls_show_status", "edls_sheets", "edls_crews", "edls_assignments", "worker_edls"],
-      dependsOnComponents: ["dispatch.job_group", "facility"]
-    },
-    permissions: [
-      { key: "edls.manager", description: "Full EDLS management access" },
-      { key: "edls.coordinator", description: "EDLS coordination and scheduling access" },
-      { key: "edls.supervisor", description: "EDLS supervisory access" },
-      { key: "edls.reader", description: "Read-only access to EDLS data" },
-      { key: "edls.worker.advisor", description: "Worker advisor access for EDLS" }
-    ],
-    // The Sheet Export v1 web service. Materialized on enable (and at boot for
-    // an already-enabled component), deactivated on disable. Configuration ids
-    // are minted per database, so the alias is the only address that is the
-    // same in every environment — it ships by default for that reason.
-    pluginConfigs: [
-      {
-        pluginKind: "web-service",
-        pluginId: "edls-sheet-export-v1",
-        siriusId: "auto.edls.sheet-export-v1",
-        name: "EDLS Sheet Export v1",
-        data: { alias: "edls-sheet-export-v1" },
-      },
-    ]
-  },
-  {
-    id: "sitespecific.freeman",
-    name: "Freeman Customization",
-    description: "Custom functionality for Freeman",
-    enabledByDefault: false,
-    category: "site-specific",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/sitespecific/freeman/schema.ts",
-      tables: ["sitespecific_freeman_crewleads"]
-    }
-  },
-  {
-    id: "sitespecific.freeman.edls_migrate",
-    name: "Freeman EDLS Migration",
-    description: "Migration of EDLS data from Freeman's legacy system",
-    enabledByDefault: false,
-    category: "site-specific",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/sitespecific/freeman/edls-migrate-schema.ts",
-      // A staging table only: it holds legacy rows as fetched and has no
-      // foreign keys into EDLS, so it is not a schema dependency.
-      tables: ["sitespecific_freeman_edls_migrate"]
-    },
-    dependsOnComponents: ["edls", "sitespecific.freeman"]
-  },
-  {
-    id: "sitespecific.freeman.authorization",
-    name: "Freeman Authorization",
-    description: "Bearer authorization service for Freeman integrations",
-    enabledByDefault: false,
-    category: "site-specific"
-  },
-  {
-    id: "sitespecific.t631.client",
-    name: "Teamsters 631 Client",
-    description: "Client connection to the Teamsters 631 site",
-    enabledByDefault: false,
-    category: "site-specific"
-  },
-  {
-    id: "sitespecific.t631.interviews",
-    name: "Teamsters 631 Interviews",
-    description: "Job interview tracking for Teamsters 631",
-    enabledByDefault: false,
-    category: "site-specific",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/sitespecific/t631/interviews-schema.ts",
-      tables: ["sitespecific_t631_job_interviews"],
-      dependsOnComponents: ["dispatch"]
-    }
-  },
-  {
-    id: "sitespecific.bao",
-    name: "BAO Customization",
-    description: "Custom functionality for Unite Here Local 11 Health Benefits Administration",
-    enabledByDefault: false,
-    category: "site-specific",
-    permissions: [
-      {
-        key: "bao.case.assign",
-        description: "Assign BAO cases to other staff users (self-assignment never requires this)",
-      },
-      {
-        key: "bao.dc.approve",
-        description: "Approve, deny, or return queued Disability Credit cases (designated approvers)",
-      },
-    ],
-    managesSchema: true,
-    schemaManifest: {
-      version: 20,
-      schemaPath: "./shared/schema/sitespecific/bao/schema.ts",
-      tables: [
-        "open_enrollment_windows",
-        "sitespecific_bao_employer_immediate_eligibility",
-        "sitespecific_bao_employer_rates",
-        "sitespecific_bao_rate_sources",
-        "sitespecific_bao_rate_source_employers",
-        "sitespecific_bao_distance_cache",
-        "options_bao_cobra_status",
-        "options_bao_cobra_qualifying_event",
-        "sitespecific_bao_cobra_rates",
-        "sitespecific_bao_cobra_cases",
-        "sitespecific_bao_dp_rates",
-        "sitespecific_bao_ee_contribution_rates",
-        "sitespecific_bao_premium_rates",
-        "sitespecific_bao_premium_files",
-        "sitespecific_bao_premium_file_rows",
-        "sitespecific_bao_withholding_allocations",
-        "options_sitespecific_bao_notes_tag_types",
-        "options_sitespecific_bao_notes_tags",
-        "sitespecific_bao_notes_tags",
-        "options_bao_case_status",
-        "options_bao_case_type",
-        "options_bao_case_resolution",
-        "options_bao_appeal_denial_reason",
-        "sitespecific_bao_cases",
-        "sitespecific_bao_appeal_details",
-        "sitespecific_bao_case_notes",
-        "sitespecific_bao_case_comms",
-        "sitespecific_bao_case_documents",
-        "sitespecific_bao_dc_cases",
-        "sitespecific_bao_dc_case_months",
-        "sitespecific_bao_dc_denial_letters",
-        "sitespecific_bao_dc_documents",
-        "sitespecific_bao_dc_events"
-      ]
-    }
-  },
-  {
-    id: "sitespecific.bao.s1migration",
-    name: "S1 Migration Dashboard",
-    description:
-      "Read-only pre-flight and results dashboard for the S1 → S2 data migration: staging mirror status, sirius_id collision pre-scan, loader run reports with reject tables, and parity results. Execution stays in the CLI runbook (scripts/s1-migration/RUNBOOK.md); this component only observes.",
-    enabledByDefault: false,
-    category: "site-specific"
-  },
-  {
-    id: "bulk",
-    name: "Bulk Messaging",
-    description: "Bulk messaging functionality",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/bulk/schema.ts",
-      tables: ["bulk_messages", "bulk_messages_email", "bulk_messages_sms", "bulk_messages_postal", "bulk_messages_inapp", "bulk_participants"]
-    },
-    permissions: [
-      { key: "staff.bulk", description: "Access to bulk messaging functionality" }
-    ]
-  },
-  {
-    id: "internationalization",
-    name: "Internationalization",
-    description: "Umbrella feature flag for translation and localization providers.",
-    enabledByDefault: false,
-    category: "core"
-  },
-  {
-    id: "internationalization.weglot",
-    name: "Weglot Translation",
-    description: "Injects the Weglot SDK and initializer so site content can be translated on the fly.",
-    enabledByDefault: false,
-    category: "internationalization",
-    pluginConfigs: [
-      {
-        pluginKind: "client-injection",
-        pluginId: "weglot-sdk",
-        siriusId: "auto.internationalization.weglot.sdk",
-        name: "Weglot SDK",
-        ordering: 10,
-      },
-      {
-        pluginKind: "client-injection",
-        pluginId: "weglot-init",
-        siriusId: "auto.internationalization.weglot.init",
-        name: "Weglot Initialization",
-        ordering: 20,
-      },
-    ],
-  },
-  {
-    id: "system.session_history",
-    name: "Session History",
-    description: "Persistent history of user login sessions",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/system/session-history-schema.ts",
-      tables: ["session_history"]
-    }
-  },
-  {
-    id: "system.sftp.client",
-    name: "SFTP Client",
-    description: "SFTP client for secure file transfers",
-    enabledByDefault: false,
-    category: "core",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/system/sftp-client-schema.ts",
-      tables: ["sftp_client_destinations"]
-    }
-  }
+  ...optionalComponents,
 ];
+
+const installedComponentIds = new Set<string>();
+for (const component of componentRegistry) {
+  if (installedComponentIds.has(component.id)) throw new Error(`Duplicate installed component id: ${component.id}`);
+  installedComponentIds.add(component.id);
+}
 
 /**
  * Get all registered components
@@ -1133,8 +443,11 @@ export function getComponentsByCategory(category: string): ComponentDefinition[]
 }
 
 /**
+ * The dotted-ID hierarchy is naming/grouping only and implies NO dependency;
+ * dependencies are declared in `dependsOnComponents` (docs/architecture/component-dependencies.md).
+ *
  * Get the parent component ID from a component ID
- * For example: "trust.providers.login" -> "trust.providers"
+ * For example: "worker.skills" -> "worker"
  *              "ledger.stripe" -> "ledger"
  *              "ledger" -> null
  */
@@ -1189,7 +502,7 @@ export function getSchemaManagingComponents(): ComponentDefinition[] {
 /**
  * Get all descendant component IDs for a component
  * For example: "dispatch" -> ["dispatch.dnc", "dispatch.hfe", "dispatch.status"]
- *              "trust" -> ["trust.providers", "trust.providers.login", ...]
+ *              "dispatch" -> ["dispatch.asi", "dispatch.dnc", ...]
  */
 export function getDescendantComponentIds(componentId: string): string[] {
   const prefix = componentId + '.';

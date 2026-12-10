@@ -1,19 +1,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  configSections,
+  getConfigSections,
   findConfigurationRouteOwner,
   findActiveItemPath,
   getAllNavItems,
   isConfigurationRoute,
   optionsCatalogNavItem,
 } from "../../client/src/config/navigation-registry";
+import { componentBrowserContributions } from "../../client/src/generated/component-contributions";
 
 const appSource = readFileSync("client/src/App.tsx", "utf8");
-const registeredRoutePatterns = Array.from(
-  appSource.matchAll(/<Route path="([^"]+)"/g),
-  match => match[1],
-);
+// Component-owned pages are mounted from each component's route contributions.
+const componentRoutePatterns = componentBrowserContributions
+  .flatMap(contribution => contribution.routes?.map(route => route.path) ?? []);
+const registeredRoutePatterns = [
+  ...Array.from(appSource.matchAll(/<Route path="([^"]+)"/g), match => match[1]),
+  ...componentRoutePatterns,
+];
 const registeredRouteEntries = Array.from(
   appSource.matchAll(/<Route path="([^"]+)"/g),
   match => {
@@ -39,7 +43,9 @@ function routePatternMatches(path: string, pattern: string): boolean {
 
 describe("configuration layout boundary", () => {
   it("has an App route for every static configuration navigation destination", () => {
-    for (const item of getAllNavItems(configSections)) {
+    const sections = getConfigSections();
+    expect(getConfigSections()).toEqual(sections);
+    for (const item of getAllNavItems(sections)) {
       expect(
         registeredRoutePatterns.some(pattern => routePatternMatches(item.path, pattern)),
         `No registered route serves ${item.path}`,
@@ -48,7 +54,7 @@ describe("configuration layout boundary", () => {
   });
 
   it("covers every static configuration navigation destination and descendant", () => {
-    for (const item of getAllNavItems(configSections)) {
+    for (const item of getAllNavItems(getConfigSections())) {
       expect(isConfigurationRoute(item.path), item.path).toBe(true);
       expect(findConfigurationRouteOwner(item.path), item.path).toBe(item.path);
       expect(isConfigurationRoute(`${item.path}/example-drill-in`), item.path).toBe(true);
@@ -155,7 +161,8 @@ describe("configuration layout boundary", () => {
   });
 
   it("applies the boundary without weakening per-route ProtectedRoute gates", () => {
-    expect(appSource).toContain("const content = isConfigurationRoute(location)");
+    expect(readFileSync("client/src/components/layouts/AuthenticatedLayout.tsx", "utf8"))
+      .toContain("const content = isConfigurationRoute(location)");
     expect(appSource).toMatch(
       /path="\/admin\/users\/roles">[\s\S]*?<ProtectedRoute permission="admin">/,
     );

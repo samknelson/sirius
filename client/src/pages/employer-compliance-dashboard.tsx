@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { format } from "@/lib/date-format";
-import { Building2, Loader2, Send, AlertCircle, Download } from "lucide-react";
+import { Building2, Loader2, AlertCircle, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "@shared/wizard-process-lifecycle";
+import { BAO_MONTHLY_HOURS_CORRECTION_TYPE } from "../../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import {
   Select,
   SelectContent,
@@ -25,15 +25,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { ComponentSlot } from "@/lib/component-contributions";
+import type { EmployerComplianceMessageProps } from "@/lib/employer-compliance-message-slot";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Popover,
   PopoverContent,
@@ -92,16 +87,10 @@ interface ComplianceRow {
 }
 
 interface DashboardResponse {
+  scope: import("@shared/employer-compliance").ComplianceScope;
   monthPeriods: Array<{ year: number; month: number }>;
   rows: ComplianceRow[];
 }
-
-const MEDIA_OPTIONS: Array<{ value: "sms" | "email" | "inapp" | "postal"; label: string }> = [
-  { value: "email", label: "Email" },
-  { value: "sms", label: "SMS" },
-  { value: "inapp", label: "In-app" },
-  { value: "postal", label: "Postal" },
-];
 
 function statusToVariant(status: string | null): string {
   switch (status) {
@@ -197,11 +186,6 @@ export default function EmployerComplianceDashboard() {
   );
 
   const [selectedEmployerIds, setSelectedEmployerIds] = useState<Set<string>>(new Set());
-  const [selectedContactTypeIds, setSelectedContactTypeIds] = useState<string[]>([]);
-
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkName, setBulkName] = useState("");
-  const [bulkMedia, setBulkMedia] = useState<Array<"sms" | "email" | "inapp" | "postal">>(["email"]);
 
   const [isExporting, setIsExporting] = useState(false);
 
@@ -224,10 +208,6 @@ export default function EmployerComplianceDashboard() {
   const { data: ledgerAccounts = [] } = useQuery<LedgerAccount[]>({
     queryKey: ["/api/ledger/accounts"],
     enabled: ledgerEnabled,
-  });
-
-  const { data: contactTypes = [] } = useQuery<ContactTypeOption[]>({
-    queryKey: ["/api/options/employer-contact-type"],
   });
 
   const { data: companies = [] } = useQuery<CompanyOption[]>({
@@ -376,67 +356,6 @@ export default function EmployerComplianceDashboard() {
       return prev.filter((x) => x !== id);
     });
   };
-
-  const toggleContactType = (id: string, checked: boolean) => {
-    setSelectedContactTypeIds((prev) => {
-      if (checked) return prev.includes(id) ? prev : [...prev, id];
-      return prev.filter((x) => x !== id);
-    });
-  };
-
-  const toggleMedium = (m: "sms" | "email" | "inapp" | "postal", checked: boolean) => {
-    setBulkMedia((prev) => {
-      if (checked) return prev.includes(m) ? prev : [...prev, m];
-      return prev.filter((x) => x !== m);
-    });
-  };
-
-  const queueBulkMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/employer-compliance/queue-bulk", {
-        name: bulkName,
-        medium: bulkMedia,
-        employerIds: Array.from(selectedEmployerIds),
-        contactTypeIds: selectedContactTypeIds,
-      });
-    },
-    onSuccess: (resp: any) => {
-      const missing = Array.isArray(resp.employersWithoutContacts)
-        ? resp.employersWithoutContacts.length
-        : 0;
-      const failed = Number(resp.participantFailures ?? 0);
-      const warn = missing > 0 || failed > 0;
-      toast({
-        title: "Bulk message draft created",
-        description:
-          `Resolved ${resp.contactCount} contact${
-            resp.contactCount === 1 ? "" : "s"
-          } across ${resp.employerCount} employer${
-            resp.employerCount === 1 ? "" : "s"
-          }.` +
-          (missing > 0
-            ? ` ${missing} employer${missing === 1 ? " has" : "s have"} no matching contacts.`
-            : "") +
-          (failed > 0
-            ? ` ${failed} participant write${failed === 1 ? "" : "s"} failed — review the draft.`
-            : ""),
-        variant: warn ? "destructive" : undefined,
-      });
-      setBulkOpen(false);
-      setBulkName("");
-      setSelectedEmployerIds(new Set());
-      if (resp.bulkMessageId) {
-        setLocation(`/bulk/${resp.bulkMessageId}`);
-      }
-    },
-    onError: (err: any) => {
-      toast({
-        title: "Failed to queue bulk message",
-        description: getApiErrorMessage(err, "Unknown error"),
-        variant: "destructive",
-      });
-    },
-  });
 
   const handleExport = async () => {
     if (!wizardType) {
@@ -785,27 +704,10 @@ export default function EmployerComplianceDashboard() {
                 Export CSV
               </Button>
             )}
-            <Button
-              onClick={() => {
-                if (selectedEmployerIds.size === 0) {
-                  toast({
-                    title: "Select at least one employer",
-                    variant: "destructive",
-                  });
-                  return;
-                }
-                if (!bulkName) {
-                  setBulkName(
-                    `Compliance follow-up ${format(new Date(), "yyyy-MM-dd")}`,
-                  );
-                }
-                setBulkOpen(true);
-              }}
-              data-testid="button-queue-bulk"
-            >
-              <Send className="h-4 w-4 mr-2" />
-              Queue Bulk Message
-            </Button>
+            <ComponentSlot name="employer-compliance.message-action" props={{
+              selectedEmployerIds, reportScope: data?.scope,
+              onCompleted: () => setSelectedEmployerIds(new Set()),
+            } satisfies EmployerComplianceMessageProps} />
           </div>
         </CardHeader>
         <CardContent>
@@ -961,88 +863,6 @@ export default function EmployerComplianceDashboard() {
         </CardContent>
       </Card>
 
-      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Queue Bulk Message Draft</DialogTitle>
-            <DialogDescription>
-              Create a draft bulk message with contacts resolved from the selected employers.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="bulk-name" className="mb-1 block">Draft name</Label>
-              <Input
-                id="bulk-name"
-                value={bulkName}
-                onChange={(e) => setBulkName(e.target.value)}
-                data-testid="input-bulk-name"
-              />
-            </div>
-            <div>
-              <Label className="mb-2 block">Channels</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {MEDIA_OPTIONS.map((opt) => (
-                  <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
-                    <Checkbox
-                      checked={bulkMedia.includes(opt.value)}
-                      onCheckedChange={(c) => toggleMedium(opt.value, Boolean(c))}
-                      data-testid={`checkbox-medium-${opt.value}`}
-                    />
-                    <span className="text-sm">{opt.label}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div>
-              <Label className="mb-2 block">Contact Types</Label>
-              {contactTypes.length === 0 ? (
-                <div className="text-sm text-muted-foreground">
-                  No contact types configured.
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
-                  {contactTypes.map((ct) => (
-                    <label key={ct.id} className="flex items-center gap-2 cursor-pointer">
-                      <Checkbox
-                        checked={selectedContactTypeIds.includes(ct.id)}
-                        onCheckedChange={(c) => toggleContactType(ct.id, Boolean(c))}
-                        data-testid={`checkbox-contact-type-${ct.id}`}
-                      />
-                      <span className="text-sm">{ct.displayName ?? ct.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground mt-1">
-                Leave all unchecked to include every contact attached to the selected employers.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">{selectedEmployerIds.size} employers</Badge>
-              {bulkMedia.length > 0 && (
-                <Badge variant="secondary">{bulkMedia.length} channels</Badge>
-              )}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setBulkOpen(false)}>Cancel</Button>
-            <Button
-              onClick={() => queueBulkMutation.mutate()}
-              disabled={
-                queueBulkMutation.isPending ||
-                bulkName.trim() === "" ||
-                bulkMedia.length === 0 ||
-                selectedEmployerIds.size === 0
-              }
-              data-testid="button-confirm-queue-bulk"
-            >
-              {queueBulkMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Create Draft
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -1,9 +1,17 @@
 import { registerDashboardPlugin } from "../registry";
 import { getAccessStorage } from "../../../services/access-policy-evaluator";
-import { isComponentEnabledSync } from "../../../services/component-cache";
+import { isComponentEnabledSync } from "../../../services/component/cache";
 import type { DashboardPlugin } from "../types";
 import { wizardEmployerMonthly, wizards } from "@shared/schema";
 import { and, or, inArray, eq, desc } from "drizzle-orm";
+import { alterHooks } from "@shared/alter";
+
+/** Components may offer the upload kinds shown beside each employer. */
+export const myShopsUploadTypes = alterHooks.declareSync<string[], void>({
+  id: "dashboard.my-shops.upload-types",
+  description: "Upload types displayed by the My Shops dashboard",
+  semantics: "Add upload type IDs; this does not grant access to the uploads.",
+});
 
 interface LatestCompletedWizardForEmployer {
   employerId: string;
@@ -17,7 +25,7 @@ export const myShopsPlugin: DashboardPlugin = {
   id: "my-shops",
   name: "My Shops",
   description:
-    "Display employers the current user is a contact for, with latest GBHET legal wizard and ledger balances",
+    "Display employers the current user is a contact for, with latest uploads and ledger balances",
   needsReadOnlyDb: true,
 
   async content(ctx) {
@@ -58,11 +66,28 @@ export const myShopsPlugin: DashboardPlugin = {
     }
 
     const activeIds = activeEmployers.map((e) => e.id);
-    const gbhetLegalTypes = ["gbhet_legal_workers_monthly", "gbhet_legal_workers_corrections"];
+
+    // Company enrichment: only when the employer.company component is enabled,
+    // and degrade gracefully (no company grouping) if the tables are absent.
+    let companyByEmployer = new Map<string, { companyId: string; companyName: string }>();
+    if (isComponentEnabledSync("employer.company")) {
+      try {
+        companyByEmployer =
+          await ctx.storage.employerCompanies.getByEmployerIdsWithCompanyName(activeIds);
+      } catch (enrichError: any) {
+        const isTableMissing =
+          enrichError?.message?.includes("relation") &&
+          enrichError?.message?.includes("does not exist");
+        if (!isTableMissing) {
+          console.error("Error enriching My Shops with company data:", enrichError);
+        }
+      }
+    }
+    const uploadTypes = alterHooks.runSync(myShopsUploadTypes, [], undefined);
 
     const latestWizards = await ctx.storage.readOnly.query(
       async (client): Promise<LatestCompletedWizardForEmployer[]> => {
-        if (activeIds.length === 0 || gbhetLegalTypes.length === 0) {
+        if (activeIds.length === 0 || uploadTypes.length === 0) {
           return [];
         }
         const rows = await client
@@ -79,7 +104,7 @@ export const myShopsPlugin: DashboardPlugin = {
             and(
               inArray(wizardEmployerMonthly.employerId, activeIds),
               or(eq(wizards.status, "complete"), eq(wizards.status, "completed")),
-              inArray(wizards.type, gbhetLegalTypes),
+              inArray(wizards.type, uploadTypes),
             ),
           )
           .orderBy(
@@ -122,9 +147,12 @@ export const myShopsPlugin: DashboardPlugin = {
     return activeEmployers.map((emp) => {
       const latestWiz = latestByEmployer.get(emp.id);
       const empEaRows = eaRows.filter((r) => r.entityId === emp.id);
+      const company = companyByEmployer.get(emp.id);
       return {
         employerId: emp.id,
         employerName: emp.name,
+        companyId: company?.companyId ?? null,
+        companyName: company?.companyName ?? null,
         latestWizard: latestWiz
           ? {
               type: latestWiz.wizardType,

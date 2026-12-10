@@ -157,7 +157,7 @@ export function expandDirectoryTemplate(
   // Token values come from our own storage (entity ids); sanitize anyway.
   const sanitize = (value: string) => value.replace(/[^\w.\-]+/g, "_");
   // Context-declared tokens expand FIRST so a context may redefine the
-  // framework token (bao-case spells its parent record as ":entity-id").
+  // framework token to refer to a context's parent record.
   let expanded = directory;
   for (const [token, value] of Object.entries(extraTokens)) {
     expanded = expanded.split(token).join(sanitize(value));

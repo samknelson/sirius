@@ -1,4 +1,4 @@
-import { getCronExecutionPolicy } from "../../../../cron/execution-policy";
+import { getCronExecutionPolicy } from "../../cron/execution-policy";
 import { registerSystemStatusPlugin } from "../registry";
 
 registerSystemStatusPlugin({

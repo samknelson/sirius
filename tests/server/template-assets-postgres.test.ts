@@ -15,17 +15,30 @@ vi.mock("../../server/storage/transaction-context", () => ({
   onAfterCommit: vi.fn(),
 }));
 vi.mock("../../server/db", () => ({ db: { transaction: (fn: any) => state.db.transaction(fn) } }));
-vi.mock("../../server/services/migration-runner", () => ({ registerMigration: vi.fn() }));
-vi.mock("../../server/config/env-registry", () => ({
-  getEnvironmentVariable: () => "https://app.example", isEnvironmentVariableSetInProcess: () => true,
-}));
+vi.mock("../../server/services/boot/migration-runner", () => ({ registerMigration: vi.fn() }));
+vi.mock("../../server/config/env-registry", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../server/config/env-registry")>();
+  return {
+    ...actual,
+    getEnvironmentVariable: (name: string) =>
+      name === "PUBLIC_URL" ? "https://app.example" : actual.getEnvironmentVariable(name as never),
+    isEnvironmentVariableSetInProcess: () => true,
+  };
+});
 vi.mock("../../server/services/files/config", () => ({
   parseFileSystemsEnv: () => new Map([["assets", { access: "public" }]]),
 }));
-vi.mock("../../server/services/entity-files/registry", () => ({
-  getEntityFileContext: (id: string) => ({ id, publishedAsset: id === "letter_template" }),
-  listEntityFileContexts: () => [],
-}));
+// Main declares each context's owner table on its registration.
+vi.mock("../../server/services/entity-files/registry", async () => {
+  const { letterTemplates } = await import("@shared/schema");
+  return {
+    getEntityFileContext: (id: string) => ({
+      id, publishedAsset: id === "letter_template",
+      ...(id === "letter_template" ? { table: letterTemplates } : {}),
+    }),
+    listEntityFileContexts: () => [],
+  };
+});
 vi.mock("../../server/services/files", () => ({
   fileSystemService: { remove: vi.fn() },
   isFileSystemConfigured: () => true,

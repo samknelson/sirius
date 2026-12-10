@@ -25,17 +25,45 @@
  * (`npm test`).
  */
 import { spawnSync } from "node:child_process";
+import { generateOptionalComponents } from "../optional-components";
 
 interface Rule {
+  /** Expensive advisory analyses are selectable, never part of routine lint. */
+  explicitOnly?: boolean;
   /** Stable id used to select the rule on the command line. */
   id: string;
   /** The rule script, run as its own process. */
   script: string;
   /** One line, shown in the summary and by --list. */
   summary: string;
+  /** Findings are informational; a scanner crash still fails this rule. */
+  advisory?: boolean;
 }
 
 const RULES: Rule[] = [
+  {
+    id: "route-consumers",
+    script: "scripts/dev/check-route-consumers.ts",
+    summary: "advisory source inventory of routes without identifiable consumers",
+    advisory: true,
+  },
+  {
+    id: "storage-consumers",
+    script: "scripts/dev/check-storage-consumers.ts",
+    summary: "opt-in advisory: inventory source consumers without changing dated storage audits",
+    advisory: true,
+    explicitOnly: true,
+  },
+  {
+    id: "working-files",
+    script: "scripts/dev/check-working-files.ts",
+    summary: "scratch is tracked, excluded from publishing/Docker, and the only approved working root",
+  },
+  {
+    id: "docker-build-variants",
+    script: "scripts/dev/check-docker-build-variants.ts",
+    summary: "Docker recipes match universal and variant ignores preserve the full baseline",
+  },
   {
     id: "env-registry",
     script: "scripts/dev/check-env-registry.ts",
@@ -60,6 +88,11 @@ const RULES: Rule[] = [
     id: "constraint-names",
     script: "scripts/dev/check-constraint-names.ts",
     summary: "no generated constraint name exceeds Postgres's 63-char limit",
+  },
+  {
+    id: "database-error-inspection",
+    script: "scripts/dev/check-database-error-inspection.ts",
+    summary: "PostgreSQL diagnostics come from the shared database-error inspector",
   },
   {
     id: "component-table-order",
@@ -90,6 +123,11 @@ const RULES: Rule[] = [
     id: "carrying-branch-drift",
     script: "scripts/dev/check-carrying-branch-drift.ts",
     summary: "carrying branches hold no application work that is missing from main",
+  },
+  {
+    id: "component-imports",
+    script: "scripts/dev/check-component-imports.ts",
+    summary: "components import, hold foreign keys into, or name in raw SQL only themselves, core, or declared dependencies",
   },
   {
     id: "maintenance-guards",
@@ -128,7 +166,7 @@ function usage(): void {
 }
 
 function selectRules(args: string[]): Rule[] {
-  if (args.length === 0) return RULES;
+  if (args.length === 0) return RULES.filter(rule => !rule.explicitOnly);
 
   const selected: Rule[] = [];
   for (const arg of args) {
@@ -152,6 +190,9 @@ function main(): void {
   }
 
   const rules = selectRules(args);
+  // The source-only advisory must not regenerate application modules. Existing
+  // architecture rules retain their prerequisite discovery when selected.
+  if (rules.some(rule => !rule.advisory)) generateOptionalComponents();
   const failed: Rule[] = [];
 
   for (const rule of rules) {
@@ -174,11 +215,11 @@ function main(): void {
   console.log("\n════════ architecture lint summary");
   for (const rule of rules) {
     const ok = !failed.includes(rule);
-    console.log(`  ${ok ? "PASS" : "FAIL"}  ${rule.id}`);
+    console.log(`  ${ok ? rule.advisory ? "ADVISORY" : "PASS" : "FAIL"}  ${rule.id}`);
   }
 
   if (failed.length === 0) {
-    console.log(`\n[lint] OK — ${rules.length} rule(s) passed.\n`);
+    console.log(`\n[lint] OK — ${rules.filter(r => !r.advisory).length} blocking rule(s) passed; ${rules.filter(r => r.advisory).length} advisory scan(s) completed without errors.\n`);
     process.exit(0);
   }
 

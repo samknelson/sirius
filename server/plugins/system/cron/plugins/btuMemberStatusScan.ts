@@ -8,6 +8,8 @@ registerCronPlugin({
     name: 'BTU Member Status Scan',
     description: 'BTU: scans all active workers and updates their member status based on card check and dues payment history',
     singleton: true,
+    requiredComponent: "sitespecific.btu",
+    requiredComponents: ["cardcheck"],
   },
   defaultSchedule: '0 7 * * *', // Daily at 7 AM
   defaultEnabled: true,

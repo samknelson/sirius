@@ -1,0 +1,20 @@
+{
+  "status": "verified",
+  "reviewedRevision": "a8353def60c21582f8c7275b9d71cb973b86d326",
+  "verifiedReportCommit": "ca8920167ac764e884574d15dd7fcbad2d4398a0",
+  "branch": "main",
+  "components": 69,
+  "alphabeticalAndComplete": true,
+  "declaredListsMatchRegistry": true,
+  "fullCommittedReadBackAndFreshExtraction": true,
+  "manifestFilesVerified": 4,
+  "manifestItselfTransferred": true,
+  "fixtureAssertionsPassed": 21,
+  "checks": [
+    "standalone strict TypeScript check for the generator",
+    "scripts TypeScript check before execution",
+    "working-files and component-imports lint passed"
+  ],
+  "sourceScope": "Source only; no application boot, DB, vendor calls, source removal or runtime enabled-state test.",
+  "receiptPolicy": "Committed separately after verifying the report; excluded from its own hash cycle."
+}

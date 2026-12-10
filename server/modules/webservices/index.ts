@@ -17,6 +17,7 @@ import { WEB_SERVICE_BASE_PATH } from './base-path';
 // publishes), so the two can never drift apart.
 import { resolveConfiguration } from './addressing';
 import { assertMaintenanceGateInstalled } from './maintenance';
+import { observeWebServiceRequest } from './observation';
 
 /**
  * The single refusal returned for every reason a caller may not reach a
@@ -136,6 +137,7 @@ export function registerWebServiceDispatcher(app: Express): void {
   assertMaintenanceGateInstalled(app);
 
   const router = Router();
+  router.use(observeWebServiceRequest);
   router.use(requireWebServiceAuth());
   router.use(createWsLoggingMiddleware());
 

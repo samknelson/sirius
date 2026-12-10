@@ -21,6 +21,7 @@ export interface WizardStepManifest {
   requiredComponent?: string;
   requiredPolicy?: string;
   retrySafe?: boolean;
+  managedProcess?: boolean;
   progress?: {
     status?: string;
     percentComplete?: number;
@@ -48,6 +49,7 @@ export interface WizardManifest {
   displayName: string;
   description: string;
   isReport: boolean;
+  isEnrollment?: boolean;
   currentStep: string;
   steps: WizardStepManifest[];
 }
@@ -57,6 +59,12 @@ export interface WizardManifest {
  * via the client component registry). The default path — a `form` step
  * rendered by SchemaForm — never touches this.
  */
+/** Props for a component-contributed header rendered above every step of one wizard type. */
+export interface WizardHeaderProps {
+  data?: any;
+  manifest: WizardManifest;
+}
+
 export interface WizardStepComponentProps {
   wizardId: string;
   wizardType: string;

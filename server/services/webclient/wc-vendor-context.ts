@@ -1,5 +1,5 @@
 import { storage } from "../../storage";
-import { getWcVendorHandler, getWcVendorPlugin } from "../../plugins/wc-vendors/registry";
+import { getWcVendorHandler, getWcVendorPlugin, wcVendorRegistry } from "../../plugins/wc-vendors/registry";
 import type {
   RegisteredWcVendorPlugin,
   WcVendorOperationInfo,
@@ -22,7 +22,10 @@ import {
   isMaintenanceModeError,
 } from "../maintenance-flag";
 import { wcCacheStorage } from "../../storage/wc-cache";
-import { notRecordableReason } from "./refusals";
+import { notRecordableReason, isWcRateLimitError, isWcEndpointPolicyError } from "./refusals";
+import { assertVendorDestinationTransport, resolveVendorDestinationPolicy } from "./endpoint-policy";
+import { createVendorHttp } from "./vendor-http";
+import { logger } from "../../logger";
 import type {
   WcTransportRequestOptions,
   WcVendorRequestOptions,
@@ -30,6 +33,7 @@ import type {
 } from "./client";
 import type { WcAnswer, WcRequestMode, WcResult } from "./types";
 import { isPluginComponentEnabledAsync } from "../../plugins/_core/gating";
+import { wcConfigurationRevision } from "./configuration-revision";
 
 /**
  * The vendor half of the web client framework.
@@ -54,7 +58,7 @@ import { isPluginComponentEnabledAsync } from "../../plugins/_core/gating";
 interface ResolvedWcVendor {
   config: PluginConfig;
   plugin: RegisteredWcVendorPlugin;
-  context: WcVendorContext;
+  context: WcVendorContext & { http: ReturnType<typeof createVendorHttp> };
 }
 
 /** The framework's core, as this half calls it. */
@@ -114,6 +118,7 @@ export class WcVendorAmbiguousDefaultError extends WcVendorResolutionError {
  * way to make the call is to ask the framework to make it.
  */
 export interface WcVendorDescription {
+  configurationRevision: string;
   configId: string;
   configName: string | null;
   pluginId: string;
@@ -156,6 +161,9 @@ async function resolveWcVendor(gatewayConfigId: string, allowDisabled = false): 
   }
 
   const data = (config.data ?? {}) as Record<string, unknown>;
+  const http = createVendorHttp(plugin.id, () => resolveVendorDestinationPolicy(
+    plugin.id, plugin.endpointPolicy, (id) => wcVendorRegistry.has(id),
+  ));
   const requirement = plugin.credential.secretName;
   const secretName =
     typeof data.secretName === "string" ? data.secretName.trim() : "";
@@ -170,7 +178,7 @@ async function resolveWcVendor(gatewayConfigId: string, allowDisabled = false): 
     return {
       config,
       plugin,
-      context: { credential: { value: "" }, config },
+      context: { credential: { value: "" }, config, http },
     };
   }
 
@@ -206,6 +214,7 @@ async function resolveWcVendor(gatewayConfigId: string, allowDisabled = false): 
     context: {
       credential: { secretName, value: credentialValue ?? "" },
       config,
+      http,
     },
   };
 }
@@ -218,7 +227,7 @@ async function resolveWcVendor(gatewayConfigId: string, allowDisabled = false): 
  * several by some ordering: a caller reaching this function is one that has
  * never chosen a connection, and quietly handing it whichever row sorts first
  * is how a site with two connections ends up syncing both into the same place.
- * The T631 worker sync makes that concrete — it deactivates every worker absent
+ * A worker sync makes that concrete — it can deactivate every worker absent
  * from the response it was given, so two connections taking turns would each
  * deactivate the other's workers. Refusing an ambiguous default is what stops
  * that, which is why more-than-one is an error here and not a preference.
@@ -353,6 +362,7 @@ export async function describeWcVendor(
   const { config, plugin } = await resolveTarget(target, operation!);
   return {
     configId: config.id,
+    configurationRevision: wcConfigurationRevision(config),
     configName: config.name ?? null,
     pluginId: plugin.id,
     pluginName: plugin.name,
@@ -392,9 +402,9 @@ function requireOperation(
  * enabled config rows, their stored assignments, and plugin declarations; it
  * never resolves credentials or contacts a provider.
  */
-export async function hasWcVendorOperation(
+export async function getWcVendorOperationAvailability(
   operation: WcVendorOperationName,
-): Promise<boolean> {
+): Promise<"available" | "unassigned" | "component-disabled" | "ambiguous"> {
   const configs = (
     await storage.pluginConfigs.getByKind("wc-vendors")
   ).filter((config) => config.enabled);
@@ -402,7 +412,15 @@ export async function hasWcVendorOperation(
     hasDeclaredAssignedOperation(config, operation),
   );
   const candidates = await keepComponentEnabledConfigs(assigned);
-  return candidates.length === 1;
+  if (candidates.length === 1) return "available";
+  if (candidates.length > 1) return "ambiguous";
+  return assigned.length ? "component-disabled" : "unassigned";
+}
+
+export async function hasWcVendorOperation(
+  operation: WcVendorOperationName,
+): Promise<boolean> {
+  return (await getWcVendorOperationAvailability(operation)) === "available";
 }
 
 /**
@@ -485,6 +503,10 @@ export async function runWcVendorRequest<N extends WcVendorOperationName>(
   }
 
   const resolved = await resolveTarget(vendor, name);
+  if (options.expectedConfigurationRevision !== undefined &&
+      options.expectedConfigurationRevision !== wcConfigurationRevision(resolved.config)) {
+    throw new WcVendorRequestError(409, "Vendor configuration changed. Reload before submitting.");
+  }
   const declaration = requireOperation(resolved.plugin, name);
 
   const handler = getWcVendorHandler(resolved.plugin.id, name);
@@ -494,7 +516,26 @@ export async function runWcVendorRequest<N extends WcVendorOperationName>(
       `Vendor '${resolved.plugin.name}' declares '${name}' but registered no handler for it`,
     );
   }
-  const run = () => handler(resolved.context, args as never);
+  const run = async () => {
+    try {
+      const allowed = resolveVendorDestinationPolicy(resolved.plugin.id,
+        resolved.plugin.endpointPolicy, (id) => wcVendorRegistry.has(id));
+      assertVendorDestinationTransport(resolved.plugin.id, Boolean(resolved.plugin.service),
+        resolved.plugin.httpTransport, allowed);
+      try {
+        return await handler(resolved.context, args as never);
+      } finally {
+        // Legacy plugins often catch everything. A security refusal must not
+        // be disguised as a completed answer and subsequently cached.
+        resolved.context.http.throwIfRefused();
+      }
+    } catch (error) {
+      if (isWcEndpointPolicyError(error)) logger.warn(error.message, {
+        service: "webclient", pluginId: resolved.plugin.id, code: error.code,
+      });
+      throw error;
+    }
+  };
 
   // No outside system: there is nothing to refuse, nothing to count and no
   // vendor to name, so the core — which is built around all three — has no
@@ -522,7 +563,7 @@ export async function runWcVendorRequest<N extends WcVendorOperationName>(
         fetchedAt: new Date(),
       };
     } catch (thrown) {
-      if (isMaintenanceModeError(thrown)) throw thrown;
+      if (isMaintenanceModeError(thrown) || isWcRateLimitError(thrown) || isWcEndpointPolicyError(thrown)) throw thrown;
       return {
         source: "network",
         outcome: "failure",
@@ -543,6 +584,7 @@ export async function runWcVendorRequest<N extends WcVendorOperationName>(
     service: resolved.plugin.service,
     requestType: name,
     configurationId: resolved.config.id,
+    vendorId: resolved.plugin.id,
     args: { configId: resolved.config.id, args },
     mode: options.mode,
     fetch: async (): Promise<WcAnswer<WcVendorOperationResult<N>>> => {
@@ -563,7 +605,7 @@ export async function runWcVendorRequest<N extends WcVendorOperationName>(
         return { answered: true, value: answer as WcVendorOperationResult<N> };
       } catch (thrown) {
         // A refusal is the framework's own answer, not the vendor's.
-        if (isMaintenanceModeError(thrown)) throw thrown;
+        if (isMaintenanceModeError(thrown) || isWcRateLimitError(thrown) || isWcEndpointPolicyError(thrown)) throw thrown;
         providerFailed = true;
         providerError = thrown;
         return { answered: false, error: errorMessage(thrown) };

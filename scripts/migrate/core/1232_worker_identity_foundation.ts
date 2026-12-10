@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "../../../server/db";
-import { registerMigration, type Migration } from "../../../server/services/migration-runner";
+import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
 import { SSN_DOCUMENT_FILE_TYPE, SYSTEM_WORKER_ID_TYPES } from "../../../shared/worker-identity";
 
 /**

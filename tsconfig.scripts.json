@@ -1,21 +1,10 @@
 {
   "extends": "./tsconfig.json",
   "include": [
-    "scripts/s1-migration/**/*",
-    "scripts/tools/s1-sirius-id-ownership.ts",
-    "scripts/oneoffs/backfill-wmb-events.ts",
-    "scripts/oneoffs/s1-relationship-endpoint-retarget-smoke.ts",
-    "scripts/oneoffs/s1-sync-comms-statuses-smoke.ts",
-    "scripts/oneoffs/s1-t16-t19-smoke.ts",
-    "scripts/oneoffs/s1-t27-users-smoke.ts",
-    "scripts/oneoffs/s1-t3-shared-email-smoke.ts",
-    "scripts/oneoffs/s1-t29-packet-tag-smoke.ts",
-    "scripts/oneoffs/s1-parity-smoke.ts",
-    "scripts/oneoffs/s1-trackc-bench.ts",
-    "scripts/oneoffs/repair-s1-import-reference-types.ts",
-    "scripts/oneoffs/ledger-linkage-filters-smoke.ts",
-    "scripts/oneoffs/smoke-s1-write-fence.ts",
-    "scripts/dev/run-s1-smoke-guarded.ts"
+    "components/*/shared/**/*",
+    "components/*/server/**/*",
+    "components/*/scripts/**/*",
+    "scripts/oneoffs/ledger-linkage-filters-smoke.ts"
   ],
   "compilerOptions": {
     "incremental": false,

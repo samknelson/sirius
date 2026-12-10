@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { storage } from "../../server/storage";
-import { baoMonthlyHours } from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
+import { baoMonthlyHours } from "../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours";
 import {
   baoMonthlyHoursPlugin,
   migratedProcessBlocker,
   prepareBaoDataUpdate,
-} from "../../server/plugins/wizards/plugins/bao-monthly-hours";
+} from "../../components/sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours";
 import {
   S1_MIGRATED_PROCESS_GATE_REFUSAL,
   WITHHOLDING_NOT_COLLECTED_REFUSAL,

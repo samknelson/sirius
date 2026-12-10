@@ -1,0 +1,19 @@
+{
+  "workspace": "main",
+  "payloadCommit": "82a249ecaea3c7b002b4ad57f3b7af63e5c84697",
+  "auditedSourceRevision": "119834f06ce83dbd89b180da72c709e6c4f9090e",
+  "manifestPayloadsVerified": 5,
+  "ordinaryFilesInFreshExtraction": 6,
+  "sourceHashesMatchedToGit": 4352,
+  "gitIgnored": false,
+  "checks": [
+    "Manifest payload lengths and SHA-256 hashes matched",
+    "Working files, committed blobs and fresh Git archive extraction were byte-identical",
+    "Manifest and retained index transferred in the same extraction",
+    "All report files were ordinary 100644 Git blobs",
+    "Every audited source hash matched its committed source revision"
+  ],
+  "result": "passed",
+  "receiptScope": "This receipt is outside the payload manifest to avoid circular hashes. The final delivery also verifies this file from Git.",
+  "uiVerificationLimit": "Anonymous screenshot showed sign-in; signed-in Components and Help dialog were not browser-verified."
+}

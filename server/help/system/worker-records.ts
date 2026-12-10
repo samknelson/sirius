@@ -14,8 +14,8 @@ export const workerRecordHelp: SystemHelpEntry[] = [
       <p>Select <strong>Download CSV</strong> to export all matching applied results in the current sort order, not just the current page, checked rows, or unapplied draft filters. Loading and downloading show progress messages. Use <strong>Retry</strong> for a metadata error, or retry Download CSV after a download error. Download complete means the file was sent to your browser, not that you have opened or saved it. Close and reopen to start with default choices.</p>
       <h3>Before you start</h3><p>Directory access uses the worker-list policy; adding workers requires staff access. Filter and export availability depend on your permissions and enabled features.</p>
       <h3>How to use this page</h3><ol><li>Use the Name/ID search for names, Sirius IDs, or configured worker IDs. If you have SSN access, you can also search a full SSN or exactly its last four digits.</li><li>Expand the filter sections you need: Contact, Membership, Employment, Work Status, Benefits, and Political. Only sections and controls supported by enabled features appear. Contact contains email, phone, and address search.</li><li>Choose filter values, then select <strong>Apply</strong>. Editing a selection does not change the displayed results until you apply it. Closing a section keeps its draft selections.</li><li>Use <strong>All</strong>, <strong>None</strong>, or <strong>Invert</strong> in multiselects. These actions include choices hidden by the dropdown search. None removes that filter; it does not request zero workers. Group All/None changes only that metadata group.</li><li>Review applied filter chips. Remove a chip to remove that applied restriction, or use <strong>Clear</strong> to reset the search and filters.</li><li>Open a matching record and confirm it is the intended person. Before <strong>Export CSV</strong>, check the applied filters: the download can contain sensitive personal information. Export and select-all use the applied population, not unsubmitted draft changes.</li><li>If no matching person exists and you have create access, open Add and complete the required identity fields.</li></ol>
-      <h3>Results and status meanings</h3><p>Selecting an employer for a new search defaults to <strong>Currently employed, including leave</strong>. This uses the configured Employed flag on the latest employment status at a selected employer, not a status name or employment elsewhere. Choose <strong>Ever worked there</strong> for historical employment or the specific-status mode to choose latest employment statuses. An explicit mode stays selected when you edit the employer list; removing every employer clears employer-dependent settings. Restored legacy employer filters retain their historical meaning.</p><p><strong>Work Status</strong> describes the worker overall and is separate from employer-relative Employment. Membership statuses are grouped by their configured industry. Benefits includes current benefit filters and, where offered, Subscriber and Dependent history controls. Their optional month ranges concern the earliest retained role coverage, not just current coverage.</p><p>Configured list worker IDs appear as labeled lines below the name, in configured order. Missing values are omitted. When list ID types are configured, they replace the Sirius-ID subtitle; the job-title subtitle remains. Without configured list types, the Sirius-ID subtitle remains.</p>
-      <h3>Limitations and common problems</h3><p>A filtered empty list is not proof that a person is absent. Clear filters and check identifiers before creating a duplicate. A refused identifier or unavailable Sirius ID allocation requires staff review, not a fabricated identifier. Keep exports only in approved locations.</p>`,
+      <h3>Results and status meanings</h3><p>Selecting an employer for a new search defaults to <strong>Currently employed, including leave</strong>. This uses the configured Employed flag on the latest employment status at a selected employer, not a status name or employment elsewhere. Choose <strong>Ever worked there</strong> for historical employment or the specific-status mode to choose latest employment statuses. An explicit mode stays selected when you edit the employer list; removing every employer clears employer-dependent settings. Restored legacy employer filters retain their historical meaning.</p><p><strong>Work Status</strong> describes the worker overall and is separate from employer-relative Employment. Membership statuses are grouped by their configured industry.<!-- worker-directory-extensions --></p><p>Configured list worker IDs appear as labeled lines below the name, in configured order. Missing values are omitted. When list ID types are configured, they replace the Sirius-ID subtitle; the job-title subtitle remains. Without configured list types, the Sirius-ID subtitle remains.</p>
+      <h3>Limitations and common problems</h3><p>SSN access permits searching, not viewing saved numbers. Worker pages never display saved SSN digits, and worker CSV exports omit the SSN column whether or not an SSN filter is applied.</p><p>A filtered empty list is not proof that a person is absent. Clear filters and check identifiers before creating a duplicate. A refused identifier or unavailable Sirius ID allocation requires staff review, not a fabricated identifier. Keep exports only in approved locations.</p>`,
   },
   {
     id: "system:worker-merge",
@@ -46,7 +46,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
       <h3>Purpose</h3><p>Maintain the worker's name, identifiers, birth date, gender, and available work or member status history.</p>
       <h3>Before you start</h3><p>Each field tab has its own access rules; being able to view a worker does not grant every edit. IDs and status maintenance are staff functions. Status tabs also depend on their enabled features.</p>
       <h3>How to use this page</h3><ol><li>Confirm the person and identifier type before editing.</li><li>Use the field's editor and correct any format or duplicate validation errors.</li><li>For dated statuses, check the effective date and existing history rather than overwriting a different period.</li><li>Save and inspect the displayed value or history.</li></ol>
-      <h3>Limitations and common problems</h3><p>Names are not unique identifiers. A member or work status is not by itself proof of benefit coverage or dispatch availability. Removing a dated history entry can change the status derived for that period; review downstream use first.</p>`,
+      <h3>Limitations and common problems</h3><p>Saved SSNs show only whether a number is set, never its digits, including for administrators. In the SSN editor, leaving the masked value unchanged keeps the saved number; replace it with a complete number to correct it, or clear the field and save to remove it. Cancel does not save a change. A corrected SSN keeps existing Alternate Tax IDs.</p><p>Names are not unique identifiers. A member or work status is not by itself proof of benefit coverage or dispatch availability. Removing a dated history entry can change the status derived for that period; review downstream use first.</p>`,
   },
   {
     id: "system:worker-ids",
@@ -61,7 +61,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:contact-information",
-    paths: ["/workers/%/email", "/workers/%/phone-numbers", "/workers/%/addresses", "/users/%/contact/email", "/users/%/contact/phone-numbers", "/users/%/contact/addresses", "/employer-contacts/%/email", "/employer-contacts/%/phone-numbers", "/employer-contacts/%/addresses", "/trust-provider-contacts/%/email", "/trust-provider-contacts/%/phone-numbers", "/trust-provider-contacts/%/addresses", "/facility/%/email", "/facility/%/phone-numbers", "/facility/%/addresses"],
+    paths: ["/workers/%/email", "/workers/%/phone-numbers", "/workers/%/addresses", "/users/%/contact/email", "/users/%/contact/phone-numbers", "/users/%/contact/addresses", "/employer-contacts/%/email", "/employer-contacts/%/phone-numbers", "/employer-contacts/%/addresses", "/facility/%/email", "/facility/%/phone-numbers", "/facility/%/addresses"],
     summary: "Maintain the displayed contact's email, phone numbers, or addresses while keeping contact accuracy separate from verification and communication consent.",
     details: `
       <h3>Purpose</h3><p>Review and update the contact information used by linked records and communication workflows.</p>
@@ -122,6 +122,17 @@ export const workerRecordHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>Zero is a recorded rating, not missing information. No types configured differs from a worker with no ratings. If saving fails, review the error and current value before changing another row.</p>`,
   },
   {
+    id: "system:bargaining-unit-account-rates",
+    paths: ["/bargaining-units/%/edit"],
+    summary: "Edit bargaining-unit details independently of Ledger, and manage named account dues rates only when Ledger is available.",
+    details: `
+      <h3>Purpose</h3><p>Maintain unit details and, when available, the separate <strong>Account Dues Rates</strong> used by account-based workflows.</p>
+      <h3>Before you start</h3><p>Editing units and rates requires administrator access. Viewing, adding, editing, or removing account rates also requires Ledger and its account schema. Bargaining Units does not require Ledger for ordinary unit management.</p>
+      <h3>How to use this page</h3><ol><li>Edit unit details and select <strong>Save Changes</strong>. This does not change account dues rates.</li><li>When Account Dues Rates is available, select an active account, enter a rate name and a non-negative rate, then select <strong>Add</strong>. A blank new rate name uses Default.</li><li>Use a row's edit control to change its name or rate and save that row. Removing a rate deletes that entry; review it before confirming.</li></ol>
+      <h3>Results and status meanings</h3><p>Rate actions save separately from <strong>Save Changes</strong>. If Ledger is disabled, absent, or missing its account schema, account-rate actions are refused. Saved rates and account identities remain unchanged, and other unit edits remain available.</p>
+      <h3>Limitations and common problems</h3><p>A load error is not an empty rate list. Reload after the problem is resolved. An administrator must explicitly review component settings and any required schema repair in Components; this page never enables Ledger or repairs it automatically. Deleting the entire bargaining unit is a separate action, not a way to remove an individual rate.</p>`,
+  },
+  {
     id: "system:union-records",
     paths: ["/workers/%/union/bargaining-unit", "/workers/%/union/steward", "/bargaining-units", "/bargaining-units/%", "/stewards", "/config/bargaining-units", "/config/steward-settings", "/employers/%/union/stewards"],
     summary: "Review bargaining-unit and steward assignments with their employer scope and dates before changing shared union records or settings.",
@@ -132,29 +143,19 @@ export const workerRecordHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>A shared definition can be used by many workers. An assignment does not by itself establish benefit coverage. If removal is refused because of linked records, investigate those links rather than deleting unrelated data.</p>`,
   },
   {
-    id: "system:cardcheck-records",
-    paths: ["/workers/%/union/cardchecks", "/cardchecks/%", "/cardcheck-definitions", "/cardcheck-definitions/%"],
-    summary: "Review cardcheck evidence and the definition it satisfies before changing a worker's record or a shared cardcheck requirement.",
-    details: `
-      <h3>Purpose</h3><p>Track cardchecks and maintain definitions used to assess completeness.</p>
-      <h3>Before you start</h3><p>Cardchecks must be enabled. Worker reading, record maintenance, and definition changes have their own access checks.</p>
-      <h3>How to use this page</h3><ol><li>Check the worker and cardcheck definition.</li><li>Review dates, signature evidence, and any linked files available on the record.</li><li>Before editing or removing evidence, check the organizing and report workflows that use it.</li></ol>
-      <h3>Limitations and common problems</h3><p>A missing cardcheck means the required recorded evidence was not found; it does not establish a person's intent. Editing a shared definition can change completeness for many workers. Do not treat a record edit as a newly obtained signature.</p>`,
-  },
-  {
     id: "system:worker-bans",
-    paths: ["/workers/%/bans", "/config/workers/ban"],
+    paths: ["/workers/%/bans"],
     summary: "Review dated worker bans and their configured behavior before adding, changing, or removing restrictions that can affect dispatch acceptance.",
     details: `
-      <h3>Purpose</h3><p>Maintain worker ban records and, separately, administrator ban-notification settings.</p>
-      <h3>Before you start</h3><p>The worker tab depends on Dispatch; writes require staff access. Notification configuration has its own component and administrator gate. Ban types determine behavior and any required arguments.</p>
+      <h3>Purpose</h3><p>Maintain worker ban records. Ban notifications are configured separately.</p>
+      <h3>Before you start</h3><p>The worker tab depends on Dispatch; writes require staff access. Ban types determine behavior and any required arguments.</p>
       <h3>How to use this page</h3><ol><li>Review existing bans and active dates.</li><li>Choose Type and complete its required fields, Start Date, optional End Date, and Message.</li><li>Before saving or <strong>Remove Ban</strong>, review how this type restricts the worker and whether configured notifications may be triggered.</li></ol>
       <h3>Results and status meanings</h3><p>A ban's type and scope matter; not every ban is an unconditional block. Acceptance checks still enforce applicable restrictions even if an older eligibility list was loaded.</p>
       <h3>Limitations and common problems</h3><p>Removing a ban does not guarantee eligibility, availability, or an assignment. Changing notification settings is not the same as creating or removing a ban.</p>`,
   },
   {
     id: "system:worker-linked-user",
-    paths: ["/workers/%/user", "/employer-contacts/%/user", "/trust-provider-contacts/%/user", "/users/%"],
+    paths: ["/workers/%/user", "/employer-contacts/%/user", "/users/%"],
     summary: "Review the linked sign-in account and access settings before creating or changing a user associated with a worker or organization contact.",
     details: `
       <h3>Purpose</h3><p>Review the user account associated with the displayed person or contact.</p>

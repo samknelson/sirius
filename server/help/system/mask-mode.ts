@@ -2,7 +2,7 @@ import type { SystemHelpEntry } from "./index";
 
 export const maskModeHelp: SystemHelpEntry = {
   id: "system:mask-mode",
-  paths: ["/mask-mode", "/config/components"],
+  paths: ["/mask-mode"],
   summary: "Mask Mode hides parts of structured personal fields on screen while you use the normal application; it does not protect underlying data.",
   details: `
     <h3>Purpose</h3>
@@ -25,8 +25,7 @@ export const maskModeHelp: SystemHelpEntry = {
     DOB keeps its normal date display and only its first digit; other date digits become asterisks.
     Structured personal addresses and identifiers keep the first character and separators.
     Empty values and no-data labels remain unchanged. Nonpersonal statuses, benefits, hours, balances, organization names and other dates are unchanged.</p>
-    <p>Structured identities include COBRA Covered Person and Subscriber names, person-bearing COBRA case titles,
-    worker names on BAO case lists and headings, and worker entity names in ledger account Participants,
+    <p>Structured identities include worker entity names in ledger account Participants,
     Transactions and transaction details. Employer and provider organization names are not masked.
     Case narratives, notes and letters and transaction memos remain unchanged, even when they name a worker.</p>
     <p>Forms keep real values separately from the masked display. Focusing a personal input does not reveal the original;

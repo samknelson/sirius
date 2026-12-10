@@ -16,6 +16,7 @@ vi.mock("../../server/storage/wc-cache", async importOriginal => {
 });
 vi.mock("../../server/plugins/_core/gating", () => ({ isPluginComponentEnabledAsync: async () => true }));
 vi.mock("stripe", () => ({ default: class {
+  static createFetchHttpClient() { return {}; }
   paymentIntents = { create: h.create, retrieve: h.retrieve, cancel: h.cancel };
 } }));
 

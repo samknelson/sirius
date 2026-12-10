@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Info, Database, AlertTriangle, Loader2, Archive, Trash2, Shield, ChevronRight, ChevronDown, Plug, KeyRound } from "lucide-react";
 import { apiRequest , getApiErrorMessage } from "@/lib/queryClient";
-import { getAllComponents, ComponentDefinition, ComponentConfig } from "@shared/components";
+import type { ComponentDefinition, ComponentConfig } from "@shared/components";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 
 interface EnvVarInfo {
@@ -40,16 +40,62 @@ interface PendingAction {
   schemaInfo?: SchemaInfo;
 }
 
+interface ComponentReadiness {
+  componentId: string;
+  missingDependencies: Array<{
+    componentId: string;
+    componentName: string;
+    reason: "disabled" | "tables-missing";
+    missingTables: string[];
+  }>;
+}
+
 export default function ComponentsConfigPage() {
   usePageTitle("Components");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  const allComponents = useMemo(() => getAllComponents(), []);
-
-  const { data: componentConfigs = [], isLoading, isFetching } = useQuery<ComponentConfig[]>({
+  const { data: componentConfigs = [], isLoading, isFetching, isError, refetch } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
+    queryFn: async () => {
+      const configs = await apiRequest("GET", "/api/components/config");
+      if (!Array.isArray(configs) || configs.some(c =>
+        !c?.definition || c.definition.id !== c.componentId || typeof c.enabled !== "boolean" ||
+        typeof c.definition.name !== "string" || typeof c.definition.description !== "string" ||
+        typeof c.definition.enabledByDefault !== "boolean") ||
+        new Set(configs.map(c => c.componentId)).size !== configs.length) {
+        throw new Error("The server returned an incomplete component catalog. Refresh after the deployment finishes.");
+      }
+      return configs;
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
+  const allComponents = useMemo(() =>
+    componentConfigs.flatMap(config => config.definition ? [config.definition] : []), [componentConfigs]);
+  const catalogIncomplete = allComponents.length !== componentConfigs.length;
+  const states = new Map(componentConfigs.map(config => [config.componentId, config.enabled]));
+
+  const readiness = useQuery<ComponentReadiness[]>({
+    queryKey: ["/api/components/readiness"],
+    queryFn: async () => {
+      const results = await apiRequest("GET", "/api/components/readiness");
+      if (!Array.isArray(results) || results.some(result =>
+        typeof result?.componentId !== "string" || !Array.isArray(result.missingDependencies) ||
+        result.missingDependencies.some((dep: ComponentReadiness["missingDependencies"][number]) =>
+          typeof dep?.componentId !== "string" || typeof dep.componentName !== "string" ||
+          !["disabled", "tables-missing"].includes(dep.reason) || !Array.isArray(dep.missingTables) ||
+          dep.missingTables.some(table => typeof table !== "string")))) {
+        throw new Error("The server returned invalid prerequisite readiness.");
+      }
+      return results;
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+  const readinessByComponent = new Map(readiness.data?.map(result => [result.componentId, result]));
 
   // Declared env vars, linked to components by declaration.category ===
   // component.id (a convention — "core"/"platform" and any category that
@@ -65,9 +111,15 @@ export default function ComponentsConfigPage() {
     return map;
   }, [envVars]);
 
-  const [localStates, setLocalStates] = useState<Record<string, boolean>>({});
+  const actionLock = useRef(false);
+  const submissionLock = useRef(false);
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const enabledDependents = pendingAction && !pendingAction.enabled
+    ? allComponents.filter(component => component.id !== pendingAction.componentId &&
+      states.get(component.id) === true &&
+      component.dependsOnComponents?.includes(pendingAction.componentId))
+    : [];
   const [confirmText, setConfirmText] = useState("");
   const [isCheckingSchema, setIsCheckingSchema] = useState(false);
   const [dataAction, setDataAction] = useState<"retain" | "delete">("retain");
@@ -81,24 +133,48 @@ export default function ComponentsConfigPage() {
     driftTables: Array<{ tableName: string; hasRows: boolean; detail: string }>;
   } | null>(null);
 
+  const refreshConfirmedState = async (componentId: string, enabled: boolean): Promise<boolean> => {
+    void queryClient.invalidateQueries({ queryKey: ["/api/components/readiness"] });
+    await queryClient.cancelQueries({ queryKey: ["/api/components/config"] });
+    // Patch only the confirmed flag; never replace unrelated switches optimistically.
+    queryClient.setQueryData<ComponentConfig[]>(["/api/components/config"], previous =>
+      previous?.map(config => config.componentId === componentId ? { ...config, enabled } : config));
+    try {
+      await queryClient.invalidateQueries({ queryKey: ["/api/components/config"] }, { throwOnError: true });
+      const latest = queryClient.getQueryData<ComponentConfig[]>(["/api/components/config"]);
+      if (latest?.find(c => c.componentId === componentId)?.enabled !== enabled) {
+        toast({ title: "Component state changed", description: "Another change was detected. The current server state is shown.", variant: "destructive" });
+        return false;
+      }
+      return true;
+    } catch {
+      toast({ title: "Change saved; refresh failed", description: "The server confirmed the change, but current status could not be refreshed. Retry the status refresh.", variant: "destructive" });
+      return false;
+    }
+  };
+
   const updateComponentMutation = useMutation({
     mutationFn: async ({ componentId, enabled, confirmDestructive, retainData }: { componentId: string; enabled: boolean; confirmDestructive?: string; retainData?: boolean }) => {
-      return apiRequest("PUT", `/api/components/config/${componentId}`, { enabled, confirmDestructive, retainData });
+      await queryClient.cancelQueries({ queryKey: ["/api/components/config"] });
+      const result = await apiRequest("PUT", `/api/components/config/${componentId}`, { enabled, confirmDestructive, retainData });
+      if (result?.componentId !== componentId || result.enabled !== enabled) {
+        throw new Error(result?.message || "The server did not confirm the requested component state.");
+      }
+      return result;
     },
-    onSuccess: (_, variables) => {
+    onSuccess: async (data, variables) => {
       setLastError(null);
-      queryClient.invalidateQueries({ queryKey: ["/api/components/config"] });
       queryClient.invalidateQueries({ queryKey: ["/api/components/presentation"] });
       queryClient.invalidateQueries({ queryKey: ["/api/mask-mode/state"] });
-      toast({
+      if (await refreshConfirmedState(variables.componentId, data.enabled)) toast({
         title: "Component Updated",
-        description: `Component ${variables.enabled ? "enabled" : "disabled"} successfully.`,
+        description: `Component ${data.enabled ? "enabled" : "disabled"} successfully.`,
       });
       setPendingAction(null);
       setConfirmText("");
       setDataAction("retain");
     },
-    onError: (error: any, variables) => {
+    onError: async (error: any, variables) => {
       const data = error?.data;
       const isDependencyError = Array.isArray(data?.missingDependencies) && data.missingDependencies.length > 0;
       const failedOps = Array.isArray(data?.schemaOperations)
@@ -118,29 +194,33 @@ export default function ComponentsConfigPage() {
         description: data?.message || getApiErrorMessage(error, "Failed to update component."),
         variant: "destructive",
       });
-      setLocalStates(prev => ({
-        ...prev,
-        [variables.componentId]: !variables.enabled,
-      }));
+      // A failed lifecycle operation may already have safely disabled the flag.
+      // Re-read it instead of assuming that the requested change was reversed.
+      await queryClient.invalidateQueries({ queryKey: ["/api/components/config"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/components/readiness"] });
       setPendingAction(null);
       setConfirmText("");
       setDataAction("retain");
     },
+    onSettled: () => { actionLock.current = false; submissionLock.current = false; },
   });
 
   const repairComponentMutation = useMutation({
     mutationFn: async ({ componentId }: { componentId: string }) => {
-      return apiRequest("POST", `/api/components/config/${componentId}/repair`, {});
+      const result = await apiRequest("POST", `/api/components/config/${componentId}/repair`, {});
+      if (result?.componentId !== componentId || result.enabled !== true) {
+        throw new Error(result?.message || "The server did not confirm that the repaired component is enabled.");
+      }
+      return result;
     },
-    onSuccess: (data: any, variables) => {
+    onSuccess: async (data: any, variables) => {
       setLastError(null);
-      queryClient.invalidateQueries({ queryKey: ["/api/components/config"] });
-      toast({
+      if (await refreshConfirmedState(variables.componentId, data.enabled)) toast({
         title: "Component Repaired",
         description: data?.message || `Component ${variables.componentId} was repaired and enabled.`,
       });
     },
-    onError: (error: any, variables) => {
+    onError: async (error: any, variables) => {
       const data = error?.data;
       const failedOps = Array.isArray(data?.schemaOperations)
         ? data.schemaOperations.filter((op: any) => !op.success)
@@ -159,25 +239,22 @@ export default function ComponentsConfigPage() {
         description: data?.message || getApiErrorMessage(error, "Failed to repair component."),
         variant: "destructive",
       });
+      await queryClient.invalidateQueries({ queryKey: ["/api/components/config"] });
+      void queryClient.invalidateQueries({ queryKey: ["/api/components/readiness"] });
     },
+    onSettled: () => { actionLock.current = false; },
   });
 
-  useEffect(() => {
-    if (!updateComponentMutation.isPending && !isFetching) {
-      const states: Record<string, boolean> = {};
-      allComponents.forEach((component: ComponentDefinition) => {
-        const config = componentConfigs.find(c => c.componentId === component.id);
-        states[component.id] = config ? config.enabled : component.enabledByDefault;
-      });
-      setLocalStates(states);
-    }
-  }, [componentConfigs, allComponents, updateComponentMutation.isPending, isFetching]);
+  const busy = isCheckingSchema || updateComponentMutation.isPending || repairComponentMutation.isPending ||
+    isFetching || isError || catalogIncomplete;
 
   const handleToggle = async (componentId: string, enabled: boolean) => {
+    if (busy || actionLock.current || pendingAction) return;
     if (componentId === "system.mask_mode" && !enabled &&
         !window.confirm("Disable Mask Mode? Screen masking will end for all logins using it. Structured personal fields will become visible. Stop recording before continuing. Sessions and stored records are unchanged.")) return;
     const component = allComponents.find(c => c.id === componentId);
     if (!component) return;
+    actionLock.current = true;
 
     if (component.managesSchema) {
       setIsCheckingSchema(true);
@@ -190,11 +267,12 @@ export default function ComponentsConfigPage() {
             variant: "destructive",
           });
           setIsCheckingSchema(false);
+          actionLock.current = false;
           return;
         }
         const schemaInfo: SchemaInfo = await response.json();
         
-        if (!enabled && schemaInfo.tablesExist.some(exists => exists)) {
+        if (!enabled) {
           setPendingAction({ componentId, enabled, component, schemaInfo });
           setIsCheckingSchema(false);
           return;
@@ -206,17 +284,24 @@ export default function ComponentsConfigPage() {
           return;
         }
       } catch (error) {
-        console.error("Failed to fetch schema info:", error);
+        toast({ title: "Schema Check Failed", description: getApiErrorMessage(error, "Unable to retrieve schema information."), variant: "destructive" });
+        setIsCheckingSchema(false);
+        actionLock.current = false;
+        return;
       }
       setIsCheckingSchema(false);
     }
 
-    setLocalStates(prev => ({ ...prev, [componentId]: enabled }));
+    if (!enabled) {
+      setPendingAction({ componentId, enabled, component });
+      return;
+    }
+
     updateComponentMutation.mutate({ componentId, enabled });
   };
 
   const handleConfirmAction = () => {
-    if (!pendingAction) return;
+    if (!pendingAction || busy || submissionLock.current || enabledDependents.length > 0) return;
 
     const isDisabling = !pendingAction.enabled;
     const hasActiveTables = pendingAction.schemaInfo?.tablesExist.some(exists => exists);
@@ -231,7 +316,7 @@ export default function ComponentsConfigPage() {
       return;
     }
 
-    setLocalStates(prev => ({ ...prev, [pendingAction.componentId]: pendingAction.enabled }));
+    submissionLock.current = true;
     updateComponentMutation.mutate({
       componentId: pendingAction.componentId,
       enabled: pendingAction.enabled,
@@ -241,6 +326,8 @@ export default function ComponentsConfigPage() {
   };
 
   const handleCancelAction = () => {
+    if (updateComponentMutation.isPending || repairComponentMutation.isPending) return;
+    actionLock.current = false;
     setPendingAction(null);
     setConfirmText("");
     setDataAction("retain");
@@ -282,6 +369,32 @@ export default function ComponentsConfigPage() {
           Disabling a component will hide its functionality from all users.
         </AlertDescription>
       </Alert>
+      {(isError || catalogIncomplete) && (
+        <Alert variant="destructive" data-testid="alert-component-status">
+          <AlertDescription>
+            Current component status is unavailable or the server catalog is incomplete.
+            Any displayed switches are last-confirmed values, not evidence that a feature was disabled.
+            <Button variant="outline" className="ml-3" onClick={() => void refetch()} disabled={isFetching}>Retry status refresh</Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {isFetching && <p role="status" className="text-muted-foreground">
+        Checking component status directly from storage…
+        {componentConfigs.length > 0 && " Displayed values are last-confirmed until this check finishes."}
+      </p>}
+      <p className="text-sm text-muted-foreground">
+        Prerequisite readiness checks declared dependencies of enabled components only, not overall feature health.
+        It does not change settings or enable prerequisites automatically.
+        <Button variant="outline" size="sm" className="ml-2" disabled={readiness.isFetching}
+          onClick={() => void readiness.refetch()}>Refresh prerequisites</Button>
+      </p>
+      {readiness.isError && (
+        <Alert variant="destructive" data-testid="alert-prerequisite-readiness">
+          <AlertDescription>
+            Prerequisite readiness is unavailable. Use Refresh prerequisites to retry; component settings are unchanged.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {lastError && (
         <Alert variant="destructive" data-testid="alert-component-error">
@@ -338,8 +451,12 @@ export default function ComponentsConfigPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={repairComponentMutation.isPending}
-                    onClick={() => repairComponentMutation.mutate({ componentId: lastError.componentId })}
+                    disabled={busy || !!pendingAction}
+                    onClick={() => {
+                      if (actionLock.current) return;
+                      actionLock.current = true;
+                      repairComponentMutation.mutate({ componentId: lastError.componentId });
+                    }}
                     data-testid="button-repair-component"
                   >
                     {repairComponentMutation.isPending ? (
@@ -358,7 +475,7 @@ export default function ComponentsConfigPage() {
         </Alert>
       )}
 
-      {sortedComponents.length === 0 ? (
+      {sortedComponents.length === 0 && !isError && !catalogIncomplete ? (
         <Alert>
           <Info className="h-4 w-4" />
           <AlertDescription>
@@ -379,6 +496,10 @@ export default function ComponentsConfigPage() {
             </TableHeader>
             <TableBody>
               {sortedComponents.flatMap((component) => {
+                const config = componentConfigs.find(config => config.componentId === component.id);
+                const absent = config?.installed === false;
+                const needsReadiness = config?.enabled && !absent && !!component.dependsOnComponents?.length;
+                const prerequisiteStatus = readinessByComponent.get(component.id);
                 const isExpanded = !!expandedRows[component.id];
                 const tables = component.schemaManifest?.tables ?? [];
                 const permissions = component.permissions ?? [];
@@ -437,14 +558,73 @@ export default function ComponentsConfigPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="font-medium">{component.name}</TableCell>
+                      <TableCell className="font-medium">
+                        {component.name}
+                        {!!component.dependsOnComponents?.length && (
+                          <div className="mt-2 text-sm font-normal" data-testid={`required-components-${component.id}`}>
+                            <span className="font-medium">Required components: </span>
+                            {component.dependsOnComponents.join(", ")}
+                          </div>
+                        )}
+                        {!!component.optionalReferences?.length && (
+                          <div className="mt-2 text-sm font-normal" data-testid={`optional-references-${component.id}`}>
+                            <span className="font-medium">Uses if available:</span>
+                            <ul className="list-disc pl-4 break-words">
+                              {component.optionalReferences.map(id => {
+                                const target = componentConfigs.find(c => c.componentId === id);
+                                return <li key={id}>
+                                  {target?.definition?.name ?? id}
+                                  {target?.definition?.name && <span className="font-mono text-xs"> ({id})</span>}
+                                  {" — "}{!target || target.installed === false ? "not installed" : target.enabled ? "enabled" : "disabled"}
+                                </li>;
+                              })}
+                            </ul>
+                            <p className="text-muted-foreground">Not required. Integration-specific checks still apply when enabled.</p>
+                          </div>
+                        )}
+                        {needsReadiness && (
+                          <div className="mt-2 text-sm font-normal break-words" data-testid={`readiness-${component.id}`}>
+                            {readiness.isError || (!readiness.isFetching && !readiness.isPending && !prerequisiteStatus) ? (
+                              <span className="text-muted-foreground">Prerequisite readiness unavailable</span>
+                            ) : readiness.isFetching || !prerequisiteStatus ? (
+                              <span className="text-muted-foreground" role="status">Checking prerequisites…</span>
+                            ) : prerequisiteStatus.missingDependencies.length === 0 ? (
+                              <span className="text-muted-foreground">Declared prerequisites ready</span>
+                            ) : (
+                              <div className="space-y-1">
+                                <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
+                                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                  Prerequisites unavailable
+                                </span>
+                                <ul className="list-disc pl-4 space-y-1">
+                                  {prerequisiteStatus.missingDependencies.map(dep => (
+                                    <li key={dep.componentId}>
+                                      {dep.componentName} <span className="font-mono text-xs">({dep.componentId})</span>
+                                      {dep.reason === "disabled"
+                                        ? " — not enabled. Enable this prerequisite separately."
+                                        : ` — enabled but missing tables: ${dep.missingTables.join(", ")}. Database setup needs attention.`}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {absent && <div className="mt-1 text-sm font-normal">
+                          <Badge variant="outline">Not installed</Badge>
+                          <p className="mt-1 text-muted-foreground">
+                            Settings and data retained. Saved switch: {config?.configuredEnabled ? "enabled" : "disabled"}.
+                            Restore this component's source and restart to use it.
+                          </p>
+                        </div>}
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{component.description}</TableCell>
                       <TableCell className="text-right">
                         <Switch
                           id={`component-${component.id}`}
-                          checked={localStates[component.id] || false}
+                          checked={states.get(component.id) ?? false}
                           onCheckedChange={(checked) => handleToggle(component.id, checked)}
-                          disabled={isCheckingSchema}
+                          disabled={absent || busy || !!pendingAction}
                           data-testid={`switch-component-${component.id}`}
                         />
                       </TableCell>
@@ -632,10 +812,10 @@ export default function ComponentsConfigPage() {
                       <li key={table} className="font-mono text-sm">{table}</li>
                     ))}
                   </ul>
-                  {(pendingAction?.component.schemaManifest?.dependsOnComponents?.length ?? 0) > 0 && (
+                  {(pendingAction?.component.dependsOnComponents?.length ?? 0) > 0 && (
                     <p className="text-sm" data-testid="text-enable-dependencies">
                       Requires these components to be enabled first:{" "}
-                      {pendingAction?.component.schemaManifest?.dependsOnComponents
+                      {pendingAction?.component.dependsOnComponents
                         ?.map((depId) => allComponents.find((c) => c.id === depId)?.name ?? depId)
                         .join(", ")}
                     </p>
@@ -643,6 +823,19 @@ export default function ComponentsConfigPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {enabledDependents.length > 0 && (
+                    <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3" data-testid="text-enabled-dependents">
+                      <p className="font-medium">Disable these dependent components first:</p>
+                      <ul className="list-disc list-inside mt-2 space-y-1">
+                        {enabledDependents.map(component => (
+                          <li key={component.id}>{component.name} ({component.id})</li>
+                        ))}
+                      </ul>
+                      <p className="text-sm mt-2">Keeping tables does not remove this requirement.</p>
+                    </div>
+                  )}
+                  {pendingAction?.schemaInfo?.tables.length ? (
+                    <>
                   <p className="text-muted-foreground">
                     This component manages the following database tables:
                   </p>
@@ -705,23 +898,28 @@ export default function ComponentsConfigPage() {
                       />
                     </div>
                   )}
+                    </>
+                  ) : (
+                    <p>Disable this component? Its features will no longer be available.</p>
+                  )}
                 </div>
               )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={handleCancelAction} data-testid="button-cancel">
+            <Button variant="outline" onClick={handleCancelAction} disabled={updateComponentMutation.isPending} data-testid="button-cancel">
               Cancel
             </Button>
             <Button
               variant={pendingAction?.enabled ? "default" : (dataAction === "delete" ? "destructive" : "default")}
               onClick={handleConfirmAction}
-              disabled={updateComponentMutation.isPending || (!pendingAction?.enabled && dataAction === "delete" && confirmText !== "DELETE")}
+              disabled={busy || enabledDependents.length > 0 || (!pendingAction?.enabled && dataAction === "delete" && confirmText !== "DELETE")}
               data-testid="button-confirm"
             >
               {updateComponentMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {pendingAction?.enabled 
                 ? "Enable Component" 
+                : !pendingAction?.schemaInfo?.tables.length ? "Disable Component"
                 : (dataAction === "delete" ? "Delete Tables & Disable" : "Disable & Keep Tables")}
             </Button>
           </DialogFooter>

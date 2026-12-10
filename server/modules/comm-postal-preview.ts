@@ -2,7 +2,7 @@ import type { Express, NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import {
   POSTAL_PDF_PREVIEW_FLOOD_EVENT,
-} from "../flood/events";
+} from "../flood/constants";
 import { checkFlood, recordFloodEvent } from "../flood/service";
 import { logger } from "../logger";
 import { getEffectiveUser } from "./masquerade";

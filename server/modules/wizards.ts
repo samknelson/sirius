@@ -3,15 +3,16 @@ import multer from "multer";
 import { storage } from "../storage";
 import { insertWizardSchema, wizardDataSchema, type WizardData } from "@shared/schema";
 import { requireAccess, buildContext, checkAccess, getAccessStorage } from "../services/access-policy-evaluator";
-import { BAO_STATUS_SERVER_OWNED, isBaoMonthlyHoursType } from "@shared/wizard-process-lifecycle";
+import { createLargeJsonBodyParser } from "../middleware/bounded-body";
+import { BAO_STATUS_SERVER_OWNED, isBaoMonthlyHoursType } from "../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 import { wizardPluginRegistry } from "../plugins/wizards";
 import { enforceWizardEntityAccess, enforceWizardRecordAccess } from "../plugins/wizards/entity-access";
 import { enforcePluginGating } from "../plugins/_core";
 import { createUnifiedOptionsStorage } from "../storage/unified-options.js";
-import { validateAgainstSchema } from "../lib/json-schema-validator";
+import { validateAgainstSchema } from "../utils/json-schema-validator";
 import { deleteWizardWithAttachments, listWizardAttachments } from "../plugins/wizards/attachments";
-import { isEnrollmentWizard } from "../plugins/wizards/enrollment/identity";
 import { carriesS1Provenance, S1_PROVENANCE_WRITE_REFUSAL } from "@shared/s1-imported-upload";
+import { getWizardMutationRefusal, wizardManifestData } from "../storage/wizard-mutation-policy";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -39,17 +40,6 @@ export function registerWizardRoutes(
 ) {
   app.get("/api/wizard-types", requireAuth, async (req, res) => {
     try {
-      const context = await buildContext(req as any);
-      const adminAccess = await checkAccess('staff', context.user);
-
-      if (!adminAccess.granted) {
-        const accessStorage = getAccessStorage();
-        if (!context.user || !accessStorage || !await accessStorage.hasPermission(context.user.id, 'employer')) {
-          res.status(403).json({ message: "Access denied" });
-          return;
-        }
-      }
-
       const filteredTypes: any[] = [];
 
       // Merge in framework (plugin-based) wizard kinds. `listVisibleTo`
@@ -79,13 +69,6 @@ export function registerWizardRoutes(
 
   app.get("/api/wizard-types/:typeName/fields", requireAuth, async (req, res) => {
     try {
-      const ctx = await buildContext(req as any);
-      const isAdmin = await checkAccess('admin', ctx.user);
-      if (!isAdmin.granted) {
-        if (!ctx.user || !await getAccessStorage()!.hasPermission(ctx.user.id, 'employer')) {
-          return res.status(403).json({ message: "Access denied" });
-        }
-      }
       const { typeName } = req.params;
       const plugin = wizardPluginRegistry.get(typeName);
       if (!plugin) {
@@ -113,15 +96,6 @@ export function registerWizardRoutes(
 
   app.get("/api/wizard-types/:typeName/launch-schema", requireAuth, async (req, res) => {
     try {
-      const laCtx = await buildContext(req as any);
-      const laAdmin = await checkAccess('staff', laCtx.user);
-      if (!laAdmin.granted && !isEnrollmentWizard(req.params.typeName)) {
-        if (!laCtx.user || !await getAccessStorage()!.hasPermission(laCtx.user.id, 'employer')) {
-          res.status(403).json({ message: "Access denied" });
-          return;
-        }
-      }
-
       const { typeName } = req.params;
       // Framework (plugin-based) wizards declare their up-front launch
       // inputs as a JSON Schema on the plugin; serve that (after plugin
@@ -173,38 +147,41 @@ export function registerWizardRoutes(
       
       const context = await buildContext(req as any);
       const adminAccess = await checkAccess('admin', context.user);
-      const exemptionsListing = type === "bao_exemptions";
-      if (exemptionsListing) {
-        const plugin = wizardPluginRegistry.get("bao_exemptions");
-        const gate = plugin && await enforcePluginGating(wizardPluginRegistry.getMetadata(plugin), req as any);
+      let visibleReportTypes: Set<string> | undefined;
+      const requestedPlugin = typeof type === "string" ? wizardPluginRegistry.get(type) : undefined;
+      const pluginPolicyListing = requestedPlugin?.listByPluginPolicy === true;
+      if (pluginPolicyListing) {
+        const gate = requestedPlugin?.requiredPolicy
+          ? await enforcePluginGating(wizardPluginRegistry.getMetadata(requestedPlugin), req as any)
+          : undefined;
         if (!gate?.ok) return res.status(403).json({ message: "Access denied" });
       }
 
-      if (!adminAccess.granted && !exemptionsListing) {
+      if (!adminAccess.granted && !pluginPolicyListing) {
         if (!entityId) {
-          res.status(403).json({ message: "Access denied" });
-          return;
-        }
-        // When filtering by an entity-typed framework wizard type, scope by
-        // that plugin's declared entity policy (e.g. worker.cobra); other
-        // listings keep the legacy employer.mine check.
-        const listPlugin =
-          typeof type === "string" ? wizardPluginRegistry.get(type) : undefined;
-        if (listPlugin?.entityType) {
-          const scoped = await enforceWizardEntityAccess(
-            listPlugin,
-            entityId as string,
-            req as any,
+          const visible = await wizardPluginRegistry.listVisibleTo(req as any);
+          visibleReportTypes = new Set(
+            visible.filter(plugin => plugin.isReport && !plugin.entityType).map(plugin => plugin.id),
           );
-          if (!scoped.ok) {
-            res.status(scoped.status).json({ message: scoped.message });
-            return;
+          if (!visibleReportTypes.size) {
+            return res.status(403).json({ message: "Access denied" });
           }
         } else {
-          const employerAccess = await checkAccess('employer.mine', context.user, entityId as string);
-          if (!employerAccess.granted) {
-            res.status(403).json({ message: "Access denied" });
-            return;
+          // When filtering by an entity-typed framework wizard type, scope by
+          // that plugin's declared entity policy; other
+          // listings keep the legacy employer.mine check.
+          const listPlugin =
+            typeof type === "string" ? wizardPluginRegistry.get(type) : undefined;
+          if (listPlugin?.entityType) {
+            const scoped = await enforceWizardEntityAccess(listPlugin, entityId as string, req as any);
+            if (!scoped.ok) {
+              return res.status(scoped.status).json({ message: scoped.message });
+            }
+          } else {
+            const employerAccess = await checkAccess('employer.mine', context.user, entityId as string);
+            if (!employerAccess.granted) {
+              return res.status(403).json({ message: "Access denied" });
+            }
           }
         }
       }
@@ -217,7 +194,11 @@ export function registerWizardRoutes(
       const wizards = await storage.wizards.list(filters);
       const visible = [];
       for (const wizard of wizards) {
-        if ((!isEnrollmentWizard(wizard.type) && wizard.type !== "bao_exemptions") ||
+        if (visibleReportTypes && (wizard.entityId || !visibleReportTypes.has(wizard.type))) continue;
+        const plugin = wizardPluginRegistry.get(wizard.type);
+        // Unsupported records have no declared non-admin authority to reuse.
+        if (!plugin && !adminAccess.granted) continue;
+        if ((!plugin?.strictRecordAccess && !plugin?.listByPluginPolicy) ||
             (await enforceWizardRecordAccess(wizard.id, req as any)).ok) {
           visible.push(wizard);
         }
@@ -279,16 +260,12 @@ export function registerWizardRoutes(
       // Framework (plugin-based) wizards carry a computed manifest so the
       // client can render steps generically and poll progress off this
       // same load route (no bespoke poll route).
+      if (await getWizardMutationRefusal(wizard, "manifest")) return res.json(wizard);
       const plugin = wizardPluginRegistry.get(wizard.type);
       if (plugin) {
-        const manifest = wizardPluginRegistry.computeManifest(plugin, wizard);
-        if (wizard.type === "trust_provider_edi") {
-          // Review evidence is fetched separately, never on heartbeat polls.
-          const { coverageSnapshot: _snapshot, ...data } = (wizard.data as any) ?? {};
-          res.setHeader("Cache-Control", "private, no-store");
-          return res.json({ ...wizard, data, manifest });
-        }
-        return res.json({ ...wizard, manifest });
+        const manifest = await wizardPluginRegistry.computeManifest(plugin, wizard);
+        if (plugin.optimisticDataWrites) res.setHeader("Cache-Control", "private, no-store");
+        return res.json({ ...wizard, data: await wizardManifestData(wizard), manifest });
       }
 
       res.json(wizard);
@@ -318,9 +295,12 @@ export function registerWizardRoutes(
       if (frameworkPlugin) {
         // Compatibility for existing staff launchers only. Workers must send
         // explicit scope; ownership is still checked below.
-        if (isEnrollmentWizard(validatedData.type) && !validatedData.entityId &&
-            (await checkAccess('staff', (await buildContext(req as any)).user)).granted) {
-          validatedData.entityId = (validatedData.data as any)?.launchArguments?.workerId;
+        if (frameworkPlugin.getLegacyCreateScope && frameworkPlugin.legacyUnscopedAccess &&
+            !validatedData.entityId && (await checkAccess(
+              frameworkPlugin.legacyUnscopedAccess.policy,
+              (await buildContext(req as any)).user,
+            )).granted) {
+          validatedData.entityId = frameworkPlugin.getLegacyCreateScope(validatedData.data);
         }
         const gate = await enforcePluginGating(
           wizardPluginRegistry.getMetadata(frameworkPlugin),
@@ -414,10 +394,9 @@ export function registerWizardRoutes(
     }
   });
 
-  app.patch("/api/wizards/:id", requireAuth, async (req, res) => {
+  app.patch("/api/wizards/:id", requireAuth, async (req, res, next) => {
     try {
       const { id } = req.params;
-      
       const existing = await storage.wizards.getById(id);
       if (!existing) {
         return res.status(404).json({ message: "Wizard not found" });
@@ -426,7 +405,15 @@ export function registerWizardRoutes(
       if (!recordAccess.ok) {
         return res.status(recordAccess.status).json({ message: recordAccess.message });
       }
-
+      res.locals.wizardBodyRecord = existing;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  }, createLargeJsonBodyParser(), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const existing = res.locals.wizardBodyRecord as NonNullable<Awaited<ReturnType<typeof storage.wizards.getById>>>;
       const validatedData = insertWizardSchema.partial().parse(req.body);
       if (validatedData.data !== undefined && (validatedData.data === null || typeof validatedData.data !== "object" || Array.isArray(validatedData.data))) {
         return res.status(400).json({ message: "Wizard data must be an object." });
@@ -434,8 +421,23 @@ export function registerWizardRoutes(
       if (carriesS1Provenance(validatedData.data)) {
         return res.status(400).json({ message: S1_PROVENANCE_WRITE_REFUSAL });
       }
-      if (isEnrollmentWizard(existing.type) || (validatedData.type && isEnrollmentWizard(validatedData.type))) {
-        return res.status(400).json({ message: "Enrollment identity and state are server-owned. Use the enrollment steps to make changes." });
+      const recordPlugin = wizardPluginRegistry.get(existing.type);
+      if (validatedData.type && validatedData.type !== existing.type &&
+          wizardPluginRegistry.get(validatedData.type)?.allowedRecordUpdates) {
+        return res.status(400).json({ message: "This upload type must be created through its own submission flow." });
+      }
+      if (recordPlugin?.allowedRecordUpdates) {
+        const forbidden = Object.keys(validatedData).filter(key => !recordPlugin.allowedRecordUpdates!.includes(key));
+        if (forbidden.length) return res.status(400).json({ message: `These upload fields are server-managed: ${forbidden.join(", ")}` });
+        if ("data" in validatedData &&
+            (!validatedData.data || typeof validatedData.data !== "object" || Array.isArray(validatedData.data))) {
+          return res.status(400).json({ message: "Upload settings must be an object." });
+        }
+      }
+      const recordUpdateRefusal = recordPlugin?.recordUpdateRefusal ??
+        (validatedData.type ? wizardPluginRegistry.get(validatedData.type)?.recordUpdateRefusal : undefined);
+      if (recordUpdateRefusal) {
+        return res.status(400).json({ message: recordUpdateRefusal });
       }
       
       // BAO upload status is server-owned (processing sets "completed");
@@ -519,7 +521,7 @@ export function registerWizardRoutes(
       }
       
       const wizard = await storage.wizards.update(id, validatedData, existing.type,
-        existing.type === "trust_provider_edi" && validatedData.data !== undefined ? existing.data : undefined);
+        wizardPluginRegistry.get(existing.type)?.optimisticDataWrites && validatedData.data !== undefined ? existing.data : undefined);
       if (!wizard) {
         return res.status(409).json({ message: validatedData.type && validatedData.type !== existing.type
           ? "Wizard type is fixed after setup or work begins. Create a new wizard with the correct type instead."

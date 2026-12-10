@@ -6,13 +6,24 @@ import {
   optionsIndustry,
   type WorkerMsh,
 } from "@shared/schema";
-import { eq, desc, inArray } from "drizzle-orm";
+import { eq, desc, inArray, and } from "drizzle-orm";
 import type { StorageLoggingConfig } from "./middleware/logging";
 import { eventBus, EventType } from "../services/event-bus";
 import { logger } from "../logger";
 import { parseYmdParts } from '@shared/utils/date';
 
 export const validate = createNoopValidator();
+
+/** Authoritative latest status per worker/industry; reusable by scoped SQL queries. */
+export function currentMemberStatusesQuery() {
+  return getClient()
+    .selectDistinctOn([workerMsh.workerId, workerMsh.industryId], {
+      workerId: workerMsh.workerId, msId: workerMsh.msId,
+    })
+    .from(workerMsh)
+    .orderBy(workerMsh.workerId, workerMsh.industryId, desc(workerMsh.date), desc(workerMsh.id))
+    .as("latest");
+}
 
 export interface WorkerMshStorage {
   getWorkerMsh(workerId: string): Promise<any[]>;
@@ -88,29 +99,13 @@ export function createWorkerMshStorage(
           latestByIndustry.set(entry.industryId, entry.msId);
         }
       }
-
       return Array.from(latestByIndustry.values());
     },
 
     async getWorkerIdsWithCurrentMs(msIds: string[]): Promise<Array<{ workerId: string; msId: string }>> {
       if (msIds.length === 0) return [];
       const client = getClient();
-      const latest = client
-        .selectDistinctOn([workerMsh.workerId, workerMsh.industryId], {
-          workerId: workerMsh.workerId,
-          msId: workerMsh.msId,
-        })
-        .from(workerMsh)
-        // Same tie-breaking as getCurrentMemberStatusIds: date decides, and
-        // the unique (worker_id, industry_id, date) constraint guarantees it
-        // can decide on its own.
-        .orderBy(
-          workerMsh.workerId,
-          workerMsh.industryId,
-          desc(workerMsh.date),
-          desc(workerMsh.id),
-        )
-        .as("latest");
+      const latest = currentMemberStatusesQuery();
       return client
         .select({ workerId: latest.workerId, msId: latest.msId })
         .from(latest)

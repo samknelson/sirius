@@ -26,7 +26,7 @@ vi.mock("../../server/storage/index.js", () => ({
 }));
 
 import { FeedWizard } from "../../server/plugins/wizards/engine/feed";
-import { prepareBaoDataUpdate } from "../../server/plugins/wizards/plugins/bao-monthly-hours";
+import { prepareBaoDataUpdate } from "../../components/sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours";
 
 function fakeEngine(mode: "create" | "update", plans: Record<number, unknown>) {
   const rows = [

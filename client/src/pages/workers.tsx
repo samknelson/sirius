@@ -6,14 +6,12 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
-import { ListBulkAction } from "@/components/bulk/list-bulk-action";
+import { ComponentSlot } from "@/lib/component-contributions";
+import type { ContactListMessageActionProps } from "@/lib/contact-list-message-slot";
 import { apiRequest, serializeQueryKey, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ComponentConfig } from "@shared/components";
-import {
-  normalizeWorkerBenefitRoleFilters,
-  type WorkerBenefitRoleFilters,
-} from "@shared/worker-benefit-role-filters";
+import { useWorkerFilterNormalizer } from "@/lib/component-contributions";
 import { fetchSecureWorkerExport } from "@/lib/secure-worker-export";
 import {
   normalizeEmployerEmploymentFilters,
@@ -28,24 +26,8 @@ interface PaginatedWorkersResponse {
   totalPages: number;
 }
 
-const BENEFIT_ROLE_FILTER_KEYS = [
-  "isSubscriber",
-  "isDependent",
-  "subscriberSinceFrom",
-  "subscriberSinceThrough",
-  "dependentSinceFrom",
-  "dependentSinceThrough",
-] as const;
-
-function withoutWorkerBenefitRoleFilters(filters: WorkerFilters): WorkerFilters {
-  const next = { ...filters };
-  for (const key of BENEFIT_ROLE_FILTER_KEYS) {
-    delete next[key];
-  }
-  return next;
-}
-
 export default function Workers() {
+  const normalizeWorkerExtensions = useWorkerFilterNormalizer();
   const [location] = useLocation();
   const { hasPermission, hasComponent, authReady } = useAuth();
   const canSearchSsn = hasPermission("workers.ssn");
@@ -53,9 +35,6 @@ export default function Workers() {
   const { data: componentConfigs = [], isSuccess: componentConfigsLoaded } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
   });
-  const trustBenefitsEnabled =
-    componentConfigs.find((config) => config.componentId === "trust.benefits")?.enabled ?? false;
-  const cardcheckEnabled = hasComponent("cardcheck");
   const bargainingUnitsEnabled = hasComponent("bargainingunits");
   const politicalEnabled = hasComponent("sitespecific.btu.political");
   const stewardEnabled = hasComponent("worker.steward");
@@ -82,8 +61,6 @@ export default function Workers() {
     employerTypeId: "all",
     bargainingUnitId: "all",
     bargainingUnitIds: [],
-    benefitId: "all",
-    benefitIds: [],
     contactStatus: "all",
     jobTitle: "",
     memberStatusId: "all",
@@ -107,15 +84,15 @@ export default function Workers() {
         return;
       }
     }
-    let normalizedRoleFilters: WorkerBenefitRoleFilters;
+    let normalizedExtensions: Record<string, unknown>;
     try {
-      normalizedRoleFilters = normalizeWorkerBenefitRoleFilters(filters, trustBenefitsEnabled);
+      normalizedExtensions = normalizeWorkerExtensions(filters);
     } catch (error) {
       toast({
-        title: "Invalid benefit role filters",
+        title: "Invalid worker filters",
         description: error instanceof Error
           ? error.message
-          : "Enter valid benefit role filter values and month ranges.",
+          : "Enter valid worker filter values.",
         variant: "destructive",
       });
       return;
@@ -125,17 +102,17 @@ export default function Workers() {
     setAppliedContact(contactInput);
     setAppliedSsn(canSearchSsn ? ssnInput.trim() : "");
     setSsnGeneration(value => value + 1);
-    // Applied state is canonicalized so requests and exports can never include
-    // the pending-only `any` or blank values.
+    // Normalize active inputs without erasing saved fields owned by an
+    // unavailable editor. Requests and exports normalize separately.
     setAppliedFilters(normalizeEmployerEmploymentFilters({
-      ...withoutWorkerBenefitRoleFilters(filters),
-      ...normalizedRoleFilters,
+      ...filters,
+      ...normalizedExtensions,
     }));
     setPage(1);
     // Applying is an explicit recipient-set boundary, even when the effective
     // filter values happen to be unchanged.
     setSelectedIds(new Set());
-  }, [nameIdInput, contactInput, ssnInput, filters, toast, trustBenefitsEnabled, canSearchSsn]);
+  }, [nameIdInput, contactInput, ssnInput, filters, toast, canSearchSsn, normalizeWorkerExtensions]);
 
   useEffect(() => {
     if (!canSearchSsn) {
@@ -165,30 +142,18 @@ export default function Workers() {
   }, []);
 
   const handleRemoveAppliedFilter = useCallback((
-    key: keyof WorkerFilters | "contactSearch" | "nameIdSearch",
+    key: string,
+    extensionReset?: Record<string, unknown>,
   ) => {
-    if (key === "nameIdSearch") {
+    if (extensionReset) {
+      setFilters(current => ({ ...current, ...extensionReset }));
+      setAppliedFilters(current => ({ ...current, ...extensionReset }));
+    } else if (key === "nameIdSearch") {
       setNameIdInput("");
       setAppliedNameId("");
     } else if (key === "contactSearch") {
       setContactInput("");
       setAppliedContact("");
-    } else if (key === "isSubscriber" || key === "isDependent") {
-      const removeRole = (current: WorkerFilters): WorkerFilters => {
-        const next = { ...current };
-        if (key === "isSubscriber") {
-          delete next.isSubscriber;
-          delete next.subscriberSinceFrom;
-          delete next.subscriberSinceThrough;
-        } else {
-          delete next.isDependent;
-          delete next.dependentSinceFrom;
-          delete next.dependentSinceThrough;
-        }
-        return next;
-      };
-      setFilters(removeRole);
-      setAppliedFilters(removeRole);
     } else {
       const reset: Partial<Record<keyof WorkerFilters, unknown>> = {
         employerIds: [],
@@ -204,8 +169,6 @@ export default function Workers() {
         bargainingUnitId: "all",
         workStatusIds: [],
         workStatusActive: "all",
-        benefitId: "all",
-        benefitIds: [],
         representativeIds: [],
         representativeId: "all",
         fieldRepIds: [],
@@ -216,7 +179,7 @@ export default function Workers() {
         reset.employmentMode = "ever";
         reset.employmentStatusIds = [];
       }
-      const value = reset[key];
+      const value = Reflect.get(reset, key);
       const patch = { [key]: value } as Partial<WorkerFilters>;
       if (key === "employerIds") {
         Object.assign(patch, { employerId: "all", employmentMode: undefined, employmentStatusIds: [] });
@@ -224,8 +187,6 @@ export default function Workers() {
         patch.memberStatusId = "all";
       } else if (key === "bargainingUnitIds") {
         patch.bargainingUnitId = "all";
-      } else if (key === "benefitIds") {
-        patch.benefitId = "all";
       } else if (key === "representativeIds") {
         patch.representativeId = "all";
       } else if (key === "employmentMode" || key === "employmentStatusIds") {
@@ -236,26 +197,6 @@ export default function Workers() {
     }
     setPage(1);
   }, []);
-
-  // A trust.benefits deployment may be turned off while this page is open.
-  // Clear both generations of local state immediately; filterParams below also
-  // gates the request during the transition before this effect runs.
-  useEffect(() => {
-    if (!componentConfigsLoaded) return;
-    if (!trustBenefitsEnabled) {
-      setFilters((current) => ({ ...withoutWorkerBenefitRoleFilters(current), benefitId: "all", benefitIds: [] }));
-      setAppliedFilters((current) => ({ ...withoutWorkerBenefitRoleFilters(current), benefitId: "all", benefitIds: [] }));
-      setPage(1);
-      setSelectedIds(new Set());
-    }
-  }, [trustBenefitsEnabled, componentConfigsLoaded]);
-
-  useEffect(() => {
-    if (!authReady) return;
-    if (cardcheckEnabled) return;
-    setFilters(current => current.memberStatusIds?.length ? { ...current, memberStatusIds: [] } : current);
-    setAppliedFilters(current => current.memberStatusIds?.length ? { ...current, memberStatusIds: [] } : current);
-  }, [authReady, cardcheckEnabled]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -285,10 +226,19 @@ export default function Workers() {
     setAppliedFilters(current => current.fieldRepIds?.length ? { ...current, fieldRepIds: [] } : current);
   }, [authReady, btuEnabled]);
 
-  const appliedBenefitRoleFilters = useMemo(
-    () => normalizeWorkerBenefitRoleFilters(appliedFilters, trustBenefitsEnabled),
-    [appliedFilters, trustBenefitsEnabled],
+  const appliedNormalization = useMemo<{ fields: Record<string, unknown>; error?: string }>(
+    () => {
+      try {
+        return { fields: normalizeWorkerExtensions(appliedFilters) };
+      } catch (error) {
+        // Refuse an invalid retained draft when its editor becomes available.
+        return { fields: {}, error: error instanceof Error ? error.message : "Invalid worker filters." };
+      }
+    },
+    [appliedFilters, normalizeWorkerExtensions],
   );
+  const appliedExtensions = appliedNormalization.fields;
+  const filterError = appliedNormalization.error;
 
   // Build the filter param object exactly the way the paginated query does, so the
   // "all matching IDs" endpoint receives identical inputs and can never drift.
@@ -308,19 +258,13 @@ export default function Workers() {
         : appliedFilters.bargainingUnitId
       : "all",
     bargainingUnitIds: bargainingUnitsEnabled ? appliedFilters.bargainingUnitIds ?? [] : [],
-    benefitId: trustBenefitsEnabled ? appliedFilters.benefitId : "all",
-    benefitIds: trustBenefitsEnabled && appliedFilters.benefitIds?.length
-      ? appliedFilters.benefitIds
-      : trustBenefitsEnabled && appliedFilters.benefitId !== "all" ? [appliedFilters.benefitId] : [],
     contactStatus: appliedFilters.contactStatus,
     hasMultipleEmployers: appliedFilters.hasMultipleEmployers,
     jobTitle: appliedFilters.jobTitle,
-    memberStatusId: cardcheckEnabled
-      ? appliedFilters.memberStatusIds?.length === 1
+    memberStatusId: appliedFilters.memberStatusIds?.length === 1
         ? appliedFilters.memberStatusIds[0]
-        : appliedFilters.memberStatusId
-      : "all",
-    memberStatusIds: cardcheckEnabled ? appliedFilters.memberStatusIds ?? [] : [],
+        : appliedFilters.memberStatusId,
+    memberStatusIds: appliedFilters.memberStatusIds ?? [],
     representativeId: politicalEnabled
       ? appliedFilters.representativeIds?.length === 1
         ? appliedFilters.representativeIds[0]
@@ -337,17 +281,15 @@ export default function Workers() {
     }).workStatusActive,
     isSteward: stewardEnabled && appliedFilters.isSteward !== "all" ? appliedFilters.isSteward : undefined,
     fieldRepIds: btuEnabled ? appliedFilters.fieldRepIds ?? [] : [],
-    ...appliedBenefitRoleFilters,
+    ...appliedExtensions,
   }), [
     appliedNameId,
     appliedContact,
     sortOrder,
     sortBy,
     appliedFilters,
-    appliedBenefitRoleFilters,
+    appliedExtensions,
     bargainingUnitsEnabled,
-    trustBenefitsEnabled,
-    cardcheckEnabled,
     politicalEnabled,
     stewardEnabled,
     btuEnabled,
@@ -355,21 +297,22 @@ export default function Workers() {
 
   // Reset selection whenever the effective filter set changes so users can never
   // accidentally bulk-message recipients that no longer match their current filters.
-  const filterSignature = useMemo(() => JSON.stringify(filterParams), [filterParams]);
+  const filterSignature = useMemo(() => JSON.stringify({ filterParams, filterError }), [filterParams, filterError]);
   useEffect(() => {
     setSelectedIds(new Set());
   }, [filterSignature]);
 
   const { data: paginatedData, isLoading } = useQuery<PaginatedWorkersResponse>({
+    enabled: !filterError,
     queryKey: ["workers-list", listSession, { page, pageSize, ...filterParams }, ssnGeneration],
     queryFn: () => appliedSsn && canSearchSsn
       ? apiRequest("POST", "/api/workers/with-details/paginated", { page, pageSize, ...filterParams, ssn: appliedSsn })
       : apiRequest("GET", serializeQueryKey(["/api/workers/with-details/paginated", { page, pageSize, ...filterParams }])),
   });
 
-  const workers = paginatedData?.data ?? [];
-  const total = paginatedData?.total ?? 0;
-  const totalPages = paginatedData?.totalPages ?? 1;
+  const workers = filterError ? [] : paginatedData?.data ?? [];
+  const total = filterError ? 0 : paginatedData?.total ?? 0;
+  const totalPages = filterError ? 1 : paginatedData?.totalPages ?? 1;
 
   const visibleSelectedCount = useMemo(
     () => workers.filter(w => selectedIds.has(w.contact_id)).length,
@@ -377,6 +320,10 @@ export default function Workers() {
   );
 
   const handleSelectAllMatching = useCallback(async () => {
+    if (filterError) {
+      toast({ title: "Invalid worker filters", description: filterError, variant: "destructive" });
+      return;
+    }
     setIsSelectingAll(true);
     try {
       // Reuse the exact same query-key serialization as the paginated list query
@@ -398,10 +345,11 @@ export default function Workers() {
     } finally {
       setIsSelectingAll(false);
     }
-  }, [filterParams, appliedSsn, canSearchSsn, toast]);
+  }, [filterParams, filterError, appliedSsn, canSearchSsn, toast]);
 
   const handleSecureExport = useCallback(async (filters: Record<string, unknown>) => {
     try {
+      if (filterError) throw new Error(filterError);
       const blobUrl = URL.createObjectURL(
         await fetchSecureWorkerExport(filters, appliedSsn),
       );
@@ -416,7 +364,7 @@ export default function Workers() {
       toast({ title: "Failed to export workers", variant: "destructive" });
       throw new Error("The CSV could not be downloaded. Please retry.");
     }
-  }, [appliedSsn, toast]);
+  }, [appliedSsn, filterError, toast]);
 
   const tabs = [
     { id: "list", label: "List", href: "/workers" },
@@ -433,19 +381,20 @@ export default function Workers() {
             <span className="text-sm text-muted-foreground" data-testid="text-worker-count">
               {total.toLocaleString()} Workers
             </span>
-            <ListBulkAction
-              selectedContactIds={Array.from(selectedIds)}
-              totalMatching={total}
-              visibleSelectedCount={visibleSelectedCount}
-              onSelectAllMatching={handleSelectAllMatching}
-              isSelectingAllMatching={isSelectingAll}
-              sourceLabel="Workers"
-              testIdPrefix="workers-bulk-action"
-            />
+            <ComponentSlot name="contact-list.message-action" props={{
+              selectedContactIds: filterError ? [] : Array.from(selectedIds),
+              totalMatching: total, visibleSelectedCount,
+              onSelectAllMatching: handleSelectAllMatching,
+              isSelectingAllMatching: isSelectingAll, sourceLabel: "Workers",
+              testIdPrefix: "workers-bulk-action",
+            } satisfies ContactListMessageActionProps} />
           </div>
         }
       />
 
+      {filterError && <div role="alert" className="m-4 rounded-md border border-destructive p-4 text-destructive">
+        {filterError} Correct the filters and click Apply, or clear the filters.
+      </div>}
       {/* Tab Navigation */}
       <div className="bg-card border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -494,7 +443,8 @@ export default function Workers() {
           onClearFilters={handleClearFilters}
           onRemoveAppliedFilter={handleRemoveAppliedFilter}
           enableContextualFilters
-           enableBenefitRoleFilters={trustBenefitsEnabled}
+           enableExtendedFilters
+           directoryExtensions
           selectable
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}

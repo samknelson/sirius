@@ -5,19 +5,20 @@ import { Button } from "@/components/ui/button";
 import { DashboardPluginProps } from "../registry";
 import { useDashboardContent } from "../useDashboardContent";
 import { getCommStatusLabel } from "@shared/commStatus";
-import { resolveBenefitPeriod, type ResolvedBenefitPeriod, type WorkerCommsCounts, type WorkerCommsDefinition } from "@shared/worker-comms-compliance";
+import type { WorkerCommsCounts, WorkerCommsDefinition, WorkerCommsReportExtensions } from "@shared/worker-comms-compliance";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { cn } from "@/lib/utils";
 import { formatYmdMonth } from "@shared/utils/date";
 
 interface DashboardComplianceContent {
-  definitions: Array<{
+  definitions: Array<WorkerCommsReportExtensions & {
     definition: WorkerCommsDefinition;
     tagName: string;
     counts: WorkerCommsCounts | null;
-    benefitPeriod?: ResolvedBenefitPeriod;
     error?: string;
   }>;
   benefitMonth: string;
+  referenceMonth?: string;
 }
 
 function monthLabel(month: string) {
@@ -46,7 +47,7 @@ export function WorkerCommsCompliance(_props: DashboardPluginProps) {
             Distribution compliance
           </CardTitle>
           <p className="mt-2 text-xs text-muted-foreground">
-            {data?.benefitMonth ? `Reference month · ${monthLabel(data.benefitMonth)}` : "Benefit reference month"}
+            {data?.benefitMonth ? `Reference month · ${monthLabel(data.referenceMonth ?? data.benefitMonth)}` : "Reference month"}
           </p>
         </div>
         <Button variant="ghost" size="icon" aria-label="Refresh compliance summary" onClick={() => refetch()} disabled={isFetching}>
@@ -71,7 +72,7 @@ export function WorkerCommsCompliance(_props: DashboardPluginProps) {
           <div className="rounded-lg border border-dashed border-border bg-muted/20 p-5 text-center">
             <ClipboardCheck className="mx-auto h-6 w-6 text-muted-foreground/70" />
             <p className="mt-2 text-sm font-medium">No definitions yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">A benefits administrator can set up the first distribution review.</p>
+            <p className="mt-1 text-xs text-muted-foreground">An administrator can set up the first distribution review.</p>
             <Link href="/workers/comms-compliance" className="mt-3 inline-flex items-center text-sm font-semibold text-primary hover:underline">
               Open compliance definitions
               <ArrowUpRight className="ml-1 h-4 w-4" />
@@ -79,15 +80,8 @@ export function WorkerCommsCompliance(_props: DashboardPluginProps) {
           </div>
         ) : (
           <div className="space-y-2">
-            {data.definitions.map(({ definition, tagName, counts, error, benefitPeriod }) => {
-              let period = benefitPeriod;
-              if (!period) {
-                try {
-                  period = resolveBenefitPeriod(definition.population, data.benefitMonth);
-                } catch {
-                  period = undefined;
-                }
-              }
+            {data.definitions.map(item => {
+              const { definition, tagName, counts, error } = item;
               return (
               <Link
                 key={definition.id}
@@ -105,14 +99,9 @@ export function WorkerCommsCompliance(_props: DashboardPluginProps) {
                       <span>Medium: {mediumLabel(definition)}</span>
                       <span aria-hidden="true">·</span>
                       <span>Sent: {sentRange(definition)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Benefit history: {period?.label ?? "Period unavailable"}</span>
+                      <ComponentSlot name="workers.comms.period" props={{ definition, record: item, referenceMonth: data.referenceMonth ?? data.benefitMonth, variant: "label" }} />
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                      {definition.population.benefitIds.length
-                        ? "Any selected benefit in any included month matches; monthly coverage overlap is used."
-                        : "No benefit restriction."} Communication sent dates are separate.
-                    </p>
+                    <ComponentSlot name="workers.comms.period" props={{ definition, record: item, variant: "help" }} />
                     {error ? (
                       <div className="mt-1 text-xs text-destructive">{error}</div>
                     ) : counts ? (

@@ -26,7 +26,7 @@
 import "../../server/storage/database";
 import { db } from "../../server/db";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { getMigrations } from "../../server/services/migration-runner";
+import { getMigrations } from "../../server/services/boot/migration-runner";
 import "../migrate/core/1013_charge_plugin_account_name_states";
 
 const dialect = new PgDialect();

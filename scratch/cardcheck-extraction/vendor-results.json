@@ -1,0 +1,32 @@
+[
+  {
+    "fixture": "cc_vendor_roundtrip",
+    "source": "absent",
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 4110,
+    "definitions": 404,
+    "retainedHashUnchanged": true,
+    "savedVendorIdentity": {
+      "id": "proof-vendor",
+      "plugin_kind": "wc-vendors",
+      "plugin_id": "sitespecific-btu-cardcheck",
+      "enabled": false
+    }
+  },
+  {
+    "fixture": "cc_vendor_roundtrip",
+    "source": "installed-source-api",
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 13701,
+    "definitions": 200,
+    "retainedHashUnchanged": true,
+    "savedVendorIdentity": {
+      "id": "proof-vendor",
+      "plugin_kind": "wc-vendors",
+      "plugin_id": "sitespecific-btu-cardcheck",
+      "enabled": false
+    }
+  }
+]

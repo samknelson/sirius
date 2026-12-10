@@ -1,0 +1,2 @@
+- [EDI membership scoping](scoping.md) — membership is benefit-driven, not providerId-driven; COBRA uses the employer's Sirius ID.
+- [Providers prerequisite](providers-prerequisite.md) — hard availability requirement, not a membership filter; saved-settings startup enforcement stays narrow.

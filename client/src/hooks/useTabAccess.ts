@@ -14,6 +14,7 @@ import {
 } from "@shared/tabRegistry";
 import { apiRequest } from "@/lib/queryClient";
 import { useTerm } from "@/contexts/TerminologyContext";
+import { useCommViewerKey } from "@/hooks/use-comm-view-access";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface TabAccessResponse {
@@ -67,9 +68,12 @@ export function useTabAccess({
   enabled = true 
 }: UseTabAccessOptions): UseTabAccessResult {
   const term = useTerm();
+  const commViewerKey = useCommViewerKey();
   
   const { data, isLoading, isError } = useQuery<TabAccessResponse>({
-    queryKey: ['/api/access/tabs', entityType, entityId],
+    queryKey: entityType === 'comm'
+      ? ['/api/access/tabs', entityType, entityId, commViewerKey]
+      : ['/api/access/tabs', entityType, entityId],
     queryFn: async () => {
       return await apiRequest('POST', '/api/access/tabs', {
         entityType,
@@ -77,7 +81,8 @@ export function useTabAccess({
       });
     },
     enabled: enabled && !!entityId,
-    staleTime: 5 * 60 * 1000,
+    staleTime: entityType === 'comm' ? 0 : 5 * 60 * 1000,
+    gcTime: entityType === 'comm' ? 0 : 5 * 60 * 1000,
     retry: false,
   });
 
@@ -104,11 +109,13 @@ export function useTabAccess({
     
     const filterAndResolve = (tabs: HierarchicalTab[]): ResolvedTab[] => {
       return tabs
-        .filter(tab => accessMap.get(tab.id) === true)
-        .map(tab => {
+        .filter(tab => accessMap.get(tab.id) === true && data.tabs.find(result => result.tabId === tab.id)?.visible !== false)
+        .flatMap(tab => {
           const filteredChildren = tab.children 
             ? filterAndResolve(tab.children)
             : undefined;
+          // Container-only sections must not offer a link to an unavailable child.
+          if (tab.navigateToFirstAccessibleChild && !filteredChildren?.length) return [];
           
           const label = tab.termKey
               ? term(tab.termKey, { plural: tab.termPlural })
@@ -117,21 +124,21 @@ export function useTabAccess({
           // Opt-in: a parent flagged navigateToFirstAccessibleChild points at
           // its first accessible child rather than its own hrefTemplate, so the
           // section never links to a sub-page the user can't access (e.g.
-          // Accounting -> Accounts is worker.ledger-gated, but a worker.mine
-          // user should land on the ECHP child). Other parents keep their own
+          // the default child requires a permission that another child does
+          // not). Other parents keep their own
           // hrefTemplate to preserve established navigation semantics.
           const href = tab.navigateToFirstAccessibleChild
             && filteredChildren && filteredChildren.length > 0
             ? filteredChildren[0].href
             : buildTabHref(tab.hrefTemplate, entityId);
 
-          return {
+          return [{
             id: tab.id,
             label,
             href,
             hasChildren: (filteredChildren?.length ?? 0) > 0,
             children: filteredChildren && filteredChildren.length > 0 ? filteredChildren : undefined,
-          };
+          }];
         });
     };
 
@@ -200,14 +207,6 @@ export function useWorkerTabAccess(workerId: string | undefined, enabled = true)
 /**
  * Hook specifically for worker certification entity tabs
  */
-export function useWorkerCertificationTabAccess(certificationId: string | undefined, enabled = true) {
-  return useTabAccess({
-    entityType: 'worker_certification',
-    entityId: certificationId,
-    enabled,
-  });
-}
-
 /**
  * Hook specifically for employer entity tabs
  */
@@ -226,17 +225,6 @@ export function useCompanyTabAccess(companyId: string | undefined, enabled = tru
   return useTabAccess({ 
     entityType: 'company', 
     entityId: companyId, 
-    enabled 
-  });
-}
-
-/**
- * Hook specifically for provider entity tabs
- */
-export function useProviderTabAccess(providerId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'provider', 
-    entityId: providerId, 
     enabled 
   });
 }
@@ -352,28 +340,6 @@ export function useLedgerPaymentTabAccess(paymentId: string | undefined, enabled
 }
 
 /**
- * Hook specifically for trust benefit entity tabs
- */
-export function useTrustBenefitTabAccess(benefitId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'trust_benefit', 
-    entityId: benefitId, 
-    enabled 
-  });
-}
-
-/**
- * Hook specifically for trust election entity tabs
- */
-export function useTrustElectionTabAccess(electionId: string | undefined, enabled = true) {
-  return useTabAccess({
-    entityType: 'trust_election',
-    entityId: electionId,
-    enabled,
-  });
-}
-
-/**
  * Hook specifically for worker hours entity tabs
  */
 export function useWorkerHoursTabAccess(hoursId: string | undefined, enabled = true) {
@@ -396,17 +362,6 @@ export function useEmployerContactTabAccess(contactId: string | undefined, enabl
 }
 
 /**
- * Hook specifically for trust provider contact entity tabs
- */
-export function useProviderContactTabAccess(contactId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'provider_contact', 
-    entityId: contactId, 
-    enabled 
-  });
-}
-
-/**
  * Hook specifically for user entity tabs
  */
 export function useUserTabAccess(userId: string | undefined, enabled = true) {
@@ -418,42 +373,12 @@ export function useUserTabAccess(userId: string | undefined, enabled = true) {
 }
 
 /**
- * Hook specifically for EDLS sheet entity tabs
- */
-export function useEdlsSheetTabAccess(sheetId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'edls_sheet', 
-    entityId: sheetId, 
-    enabled 
-  });
-}
-
-/**
  * Hook specifically for web service client entity tabs
  */
 export function useWsClientTabAccess(clientId: string | undefined, enabled = true) {
   return useTabAccess({ 
     entityType: 'ws_client', 
     entityId: clientId, 
-    enabled 
-  });
-}
-
-/**
- * Hook specifically for SFTP client destination entity tabs
- */
-export function useSftpClientDestinationTabAccess(destinationId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'sftp_client_destination', 
-    entityId: destinationId, 
-    enabled 
-  });
-}
-
-export function useBulkMessageTabAccess(bulkMessageId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'bulk_message', 
-    entityId: bulkMessageId, 
     enabled 
   });
 }
@@ -557,41 +482,6 @@ export function useCommTabAccess(commId: string | undefined, enabled = true) {
   return useTabAccess({
     entityType: 'comm',
     entityId: commId,
-    enabled,
-  });
-}
-
-export function useGrievanceTabAccess(grievanceId: string | undefined, enabled = true) {
-  return useTabAccess({
-    entityType: 'grievance',
-    entityId: grievanceId,
-    enabled,
-  });
-}
-
-export function useGrievanceTimelineTemplateTabAccess(
-  templateId: string | undefined,
-  enabled = true,
-) {
-  return useTabAccess({
-    entityType: 'grievanceTimelineTemplate',
-    entityId: templateId,
-    enabled,
-  });
-}
-
-export function useBaoCobraCaseTabAccess(caseId: string | undefined, enabled = true) {
-  return useTabAccess({
-    entityType: 'bao_cobra_case',
-    entityId: caseId,
-    enabled,
-  });
-}
-
-export function useContractTabAccess(contractId: string | undefined, enabled = true) {
-  return useTabAccess({
-    entityType: 'contract',
-    entityId: contractId,
     enabled,
   });
 }

@@ -1,0 +1,3 @@
+- tests/comm/lob-mailing-confirmation.test.ts: webhook-auth section uses LOB_WEBHOOK_SECRET; trim to main's verification (main has its own signature tests)
+- cron: owner chose run-by-default where CRON_EXECUTION unset (replace BAO strict rule)
+- relocate server/plugins/trust/provider-edi/* (BAO new) into components/trust.providers.edi/server/plugins/trust/provider-edi/ and fix relative imports

@@ -1,3 +1,4 @@
+import { componentContributions } from "@shared/generated/component-contributions";
 /**
  * Webclient-vendor plugin kind.
  *
@@ -5,7 +6,7 @@
  * calls through the web client framework. Each configuration row names the
  * SECRET that holds the vendor's API credentials (the secret NAME, never the
  * value) — the value is resolved at use-time from the environment, mirroring
- * how client-injection resolves WEGLOT_API_KEY.
+ * how client-injection impls resolve their server-only API keys.
  *
  * Beyond metadata, the plugin owns the VENDOR-ONLY behaviour: the operations it
  * declares are pure vendor API calls that receive a resolved context carrying
@@ -35,6 +36,8 @@ import type {
   WcService,
 } from "../../services/webclient/types";
 import type { JsonSchema, UiSchema } from "@shared/json-schema-form";
+import type { WcEndpointPolicy } from "../../services/webclient/endpoint-policy";
+import type { WcVendorHttp } from "../../services/webclient/vendor-http";
 
 /**
  * Resolved per-operation context handed to every provider method. Built by the
@@ -50,6 +53,8 @@ export interface WcVendorContext {
   };
   /** The vendor config row driving this operation (carries `data`). */
   config: PluginConfig;
+  /** Plugin-bound, destination-checked HTTP capability supplied by webclient. */
+  http: WcVendorHttp;
 }
 
 export interface CreateCustomerInput {
@@ -175,6 +180,7 @@ export interface NormalizedWcConnectionTest {
  * absent from this catalog.
  */
 export const WC_VENDOR_OPERATION_CATALOG = {
+  ...Object.assign({} as Record<string, string>, ...componentContributions.map(p => p.operationAliases ?? {})),
   "test-connection": "service.test-connection",
   "test-email-connection": "service.test-connection",
   ping: "service.test-connection",
@@ -207,15 +213,6 @@ export const WC_VENDOR_OPERATION_CATALOG = {
   "district-lookup": "civic.district.lookup",
   login: "sitespecific.btu.cardcheck.login",
   "fetch-cardcheck": "sitespecific.btu.cardcheck.fetch",
-  "authorize-bearer": "sitespecific.freeman.authorization.bearer",
-  "sitespecific.freeman.edls_migrate": "sitespecific.freeman.edls.migrate",
-  sirius_freeman_rawdata: "sitespecific.freeman.edls.migrate",
-  sirius_service_ping: "sitespecific.t631.service.ping",
-  sirius_edls_server_worker_list: "sitespecific.t631.worker.list",
-  sirius_dispatch_group_search: "sitespecific.t631.dispatch-group.search",
-  sirius_dispatch_facility_dropdown: "sitespecific.t631.facility.list",
-  sirius_edls_server_tos_list: "sitespecific.t631.tos.list",
-  sirius_teamsters631_switch_authenticate: "sitespecific.t631.server_switch.authenticate",
 } as const;
 
 /** Stable aliases used by migration/contract tests and admin tooling. */
@@ -482,6 +479,10 @@ export type RegisteredWcVendorPlugin = Omit<WcVendorPlugin, "operations"> & {
 export type WcVendorSecretNameRequirement = "required" | "optional" | "none";
 
 export interface WcVendorPlugin extends BasePluginMetadata {
+  endpointPolicy?: WcEndpointPolicy;
+  /** All network paths use the framework capability. Omit for SDK/browser
+   * transports: an active allowlist must refuse these until adapted. */
+  httpTransport?: "webclient";
   /**
    * Generic credential-reference contract. The framework owns the editable
    * secret-name field, resolves its value, and supplies both through context.
@@ -570,6 +571,8 @@ export interface WcVendorPlugin extends BasePluginMetadata {
 }
 
 export interface WcVendorManifestEntry {
+  effectiveDestinationPolicy?: import("@shared/webclient-destination-policy").WcVendorDestinationPolicyView;
+  endpointPolicy?: WcEndpointPolicy;
   id: string;
   name: string;
   description?: string;

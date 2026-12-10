@@ -38,7 +38,7 @@ function deferred<T = void>() {
   return { promise, resolve };
 }
 
-describe.sequential("wizard attachment deletion concurrency (database)", () => {
+describe("wizard attachment deletion concurrency (database)", () => {
   let wizardId: string;
   let originalDeleteWithFile: typeof storage.entityFiles.deleteWithFile;
 

@@ -10,6 +10,7 @@ import type { CommStatusHandler, CommStatusUpdate } from './index';
 import { createCommStorage, createCommSmsStorage, createCommEmailStorage, createCommPostalStorage } from '../../../storage/comm';
 import { storageLogger } from '../../../logger';
 import { runInTransaction } from '../../../storage/transaction-context';
+import { eventBus, EventType } from "../../event-bus";
 
 const commStorage = createCommStorage();
 const commSmsStorage = createCommSmsStorage();
@@ -84,7 +85,10 @@ export async function handleStatusCallback(
       return;
     }
 
-    const validationResult = await handler.validateRequest(req);
+    const commData = (comm.data ?? {}) as Record<string, unknown>;
+    const vendorConfigId = typeof commData.callbackVendorConfigId === "string"
+      ? commData.callbackVendorConfigId : undefined;
+    const validationResult = await handler.validateRequest(req, vendorConfigId);
     if (!validationResult.valid) {
       console.warn(`Invalid ${providerId} callback for comm ${commId}: ${validationResult.error}`);
       
@@ -103,6 +107,29 @@ export async function handleStatusCallback(
       
       res.status(403).send('Forbidden');
       return;
+    }
+
+    // A valid signature authenticates the payload, not the URL's commId.
+    // Bind it to the saved provider message before any writes. SendGrid batches
+    // may include other messages; select only an event for this communication.
+    const savedData = (comm.data ?? {}) as Record<string, unknown>;
+    if (providerId === "sendgrid") {
+      const messageId = savedData.messageId;
+      const events = Array.isArray(req.body) ? req.body : [req.body];
+      const matching = typeof messageId === "string" && messageId
+        ? events.filter((event) => typeof event?.sg_message_id === "string" &&
+            (event.sg_message_id === messageId || event.sg_message_id.startsWith(`${messageId}.`)))
+        : [];
+      if (!matching.length) {
+        res.status(403).send('Forbidden');
+        return;
+      }
+      req.body = matching;
+    } else if (providerId === "lob") {
+      if (!savedData.letterId || handler.getProviderMessageId(req) !== savedData.letterId) {
+        res.status(403).send('Forbidden');
+        return;
+      }
     }
 
     const statusUpdate = handler.parseStatusUpdate(req);
@@ -203,7 +230,6 @@ export async function handleStatusCallback(
         const postalDataPatch: Record<string, unknown> = {
           providerStatus: statusUpdate.providerStatus,
           lastWebhookAt: statusUpdate.timestamp.toISOString(),
-          lastWebhookPayload: rawPayload,
         };
 
         if (providerMessageId) postalDataPatch.letterId = providerMessageId;
@@ -227,12 +253,13 @@ export async function handleStatusCallback(
       }
     });
 
-    if (providerId === 'lob' && isLobMailingConfirmedEvent(statusUpdate.providerStatus)) {
-      const { storage } = await import('../../../storage');
-      if (await storage.baoCases.tableExists()) {
-        await storage.baoCases.reconcileAppealNoticeComm(commId);
-        await storage.baoCases.promoteAppealAfterConfirmedMailing(commId);
-      }
+    const failures = await eventBus.emitWithFailures(EventType.COMM_STATUS_CALLBACK_APPLIED, {
+      commId, medium: comm.medium, providerId,
+      providerStatus: statusUpdate.providerStatus, status: appliedStatus,
+      occurredAt: statusUpdate.timestamp,
+    });
+    if (failures.length) {
+      throw new AggregateError(failures.map(failure => new Error(failure.message)), "Communication status follow-up failed");
     }
 
     storageLogger.info(`Comm status updated: ${commId}`, {
@@ -252,7 +279,6 @@ export async function handleStatusCallback(
         providerMessageId,
         ...(statusUpdate.errorCode && { errorCode: statusUpdate.errorCode }),
         ...(statusUpdate.errorMessage && { errorMessage: statusUpdate.errorMessage }),
-        rawPayload: statusUpdate.rawPayload,
       },
     });
 

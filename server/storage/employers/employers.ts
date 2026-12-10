@@ -1,16 +1,14 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { createNoopValidator } from '../utils/validation';
 import { getClient, onAfterCommit, runInTransaction } from '../transaction-context';
-import { employers, trustWmb, type Employer, type InsertEmployer } from "@shared/schema";
+import { employers, type Employer, type InsertEmployer } from "@shared/schema";
 import { eq, sql, inArray, or, ilike, asc } from "drizzle-orm";
 import { defineLoggingConfig, type StorageLoggingConfig } from "../middleware/logging";
 import { eventBus, EventType } from "../../services/event-bus";
 import { storageLogger as logger } from "../../logger";
-import { enqueueCoverageSpanInvalidations } from "../trust/coverage-span-invalidation";
-import { tableExists } from "../utils";
-import {
-  affectedWorkerBenefitRoleHistoryWorkers,
-  enqueueWorkerBenefitRoleHistoryInvalidations,
-} from "../trust/worker-benefit-role-history-invalidation";
+import { alterHooks } from "@shared/alter";
+import { employerUpdatedHook } from "./update-effects";
+import { prepareRecordDeletion, finishRecordDeletion } from "../deletion-effects";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -125,7 +123,7 @@ export function createEmployerStorage(): EmployerStorage {
           .returning();
         return newEmployer;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("An employer with this ID already exists");
         }
         throw error;
@@ -153,17 +151,14 @@ export function createEmployerStorage(): EmployerStorage {
           .set(employer)
           .where(eq(employers.id, id))
           .returning();
-        if (updatedEmployer && Object.prototype.hasOwnProperty.call(employer, "siriusId") && await tableExists("trust_wmb")) {
-          const affected = await client.selectDistinct({ id: trustWmb.workerId }).from(trustWmb)
-            .where(eq(trustWmb.employerId, id));
-          await enqueueCoverageSpanInvalidations(affected.map(row => row.id), "employer_classification_change");
+        if (updatedEmployer) {
+          await alterHooks.run(employerUpdatedHook, 0, { employerId: id, patch: employer, client });
         }
         if (updatedEmployer && industryTouched) {
           const newIndustryId = updatedEmployer.industryId ?? null;
           if (newIndustryId !== previousIndustryId) {
-            // BAO thresholds resolve through the employer's industry, so an
-            // industry change silently shifts eligibility math for every
-            // worker at this employer. Fire-and-forget; listeners defer
+            // Industry-sensitive consumers may need to refresh affected
+            // workers. Fire-and-forget; listeners defer
             // their side effects to after commit.
             eventBus.emit(EventType.EMPLOYER_INDUSTRY_SAVED, {
               employerId: updatedEmployer.id,
@@ -180,7 +175,7 @@ export function createEmployerStorage(): EmployerStorage {
         }
         return updatedEmployer || undefined;
       } catch (error: any) {
-        if (error.code === '23505') {
+        if (getDatabaseError(error)?.code === '23505') {
           throw new Error("An employer with this ID already exists");
         }
         throw error;
@@ -206,16 +201,12 @@ export function createEmployerStorage(): EmployerStorage {
         await client.execute(sql`
           SELECT id FROM employers WHERE id = ${id} FOR UPDATE
         `);
-        // Employer FK cascade bypasses WMB storage, so preserve every affected
-        // receiver and grantor before the source rows disappear.
-        const wmbSources = await client
-          .select({ workerId: trustWmb.workerId, sourceRelationId: trustWmb.sourceRelationId })
-          .from(trustWmb)
-          .where(eq(trustWmb.employerId, id));
-        const affectedWorkers = await affectedWorkerBenefitRoleHistoryWorkers(wmbSources);
+        const deletionEffects = await prepareRecordDeletion({
+          recordType: "employer", id, workerIds: [], client,
+        });
         const result = await client.delete(employers).where(eq(employers.id, id)).returning();
         if (result.length > 0) {
-          await enqueueWorkerBenefitRoleHistoryInvalidations(affectedWorkers);
+          await finishRecordDeletion(deletionEffects);
           // Announce the deletion once it is durable, so the areas that hang off
           // an employer with no foreign key (notes, file attachments) clean up
           // now rather than waiting for their nightly sweep. Best-effort: a

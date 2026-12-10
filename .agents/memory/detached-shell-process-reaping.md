@@ -1,11 +1,13 @@
 ---
 name: Detached shell processes are reaped
-description: nohup/setsid backgrounding from agent shell sessions dies with the session; long dev runs need a temp managed workflow; smokes with delete-then-restore fixtures need crash repair.
+description: One-shot shell daemons can be reaped; use a managed background shell or service workflow for long verification services.
 ---
 
-**Rule:** Processes backgrounded from an agent shell command (`nohup`, `setsid`, `&`) do NOT survive the shell session — they are killed around the time the launching command exits or times out, even in a new session. For anything longer than the ~5-min shell cap (wet benches, multi-run smokes), configure a TEMPORARY managed console workflow (`configureWorkflow` + `autoStart`, command tees to a /tmp log), poll the log file, then `removeWorkflow`. Foreground shell is fine for runs comfortably under the cap.
+**Rule:** Do not rely on a daemon launched by a one-shot shell (`nohup`, `setsid`, `&`, or `pg_ctl start`) surviving that shell. Run long verification services in the foreground of a managed background shell, or use an actual service workflow. Stop that managed process when verification finishes. Foreground one-shot commands remain appropriate for bounded checks.
 
 **Why:** A backgrounded `smoke-money-sync --phase hours` was killed mid-block after its launcher timed out — AFTER the block deleted a staged payperiod record but BEFORE the finally-restore ran, corrupting shared dev staging.
+An isolated PostgreSQL fixture also reported successful daemon startup but was
+unreachable in the next shell; its managed foreground process remained available.
 
 **How to apply:**
 - Never background a smoke/bench that mutates shared dev state; run it foreground (if it fits) or as a temp workflow.

@@ -15,7 +15,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 let restored = false;
 
 const targetAuth = {
-  user: { id: "worker", firstName: "Worker", lastName: "Person", email: "worker@example.com" },
+  user: { id: "worker", firstName: "Worker", lastName: "Person", email: "worker@example.com", isActive: true },
   permissions: ["worker"],
   components: [],
   masquerade: {
@@ -24,11 +24,15 @@ const targetAuth = {
   },
 };
 const originalAuth = {
-  user: { id: "admin", firstName: "Admin", lastName: "Person", email: "admin@example.com" },
+  user: { id: "admin", firstName: "Admin", lastName: "Person", email: "admin@example.com", isActive: true },
   permissions: ["admin", "masquerade"],
   components: [],
   masquerade: { isMasquerading: false },
 };
+// The client validates the whole current-user envelope, including time zone.
+const timezone = { systemTimeZone: "America/New_York", userTimeZone: null, allowUserTimezones: false };
+Object.assign(targetAuth, { timezone });
+Object.assign(originalAuth, { timezone });
 const menuFor = (name: string): ResolvedMenu => ({
   plugin: "default",
   items: [{ id: name, label: name, icon: "Home", href: `/${name}` }],

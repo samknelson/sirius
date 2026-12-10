@@ -52,7 +52,7 @@ function registerDenormKind(): void {
     validateConfig: async (plugin, config) => {
       if (!plugin.configSchema) return { valid: true };
       const { validateAgainstSchema } = await import(
-        "../../../lib/json-schema-validator"
+        "../../../utils/json-schema-validator"
       );
       const result = validateAgainstSchema(
         plugin.configSchema,
@@ -126,38 +126,14 @@ export function initializeDenormPluginSystem(): void {
 import "./plugins/workerMs";
 import "./plugins/workerWs";
 import "./plugins/workerEmployment";
-import "./plugins/grievanceName";
-import "./plugins/grievanceTimeline";
-import "./plugins/tosAbsenceReminder";
-import "./plugins/dispatch/jobEvent";
-import "./plugins/grievanceDeadlineReminder";
 import "./plugins/employerMonthly";
 // Trust WMB lifecycle-event denorm plugins (shared trust_wmb_events table,
 // one event_type slice each).
-import "./plugins/trustWmbStart";
-import "./plugins/trustWmbRestart";
-import "./plugins/trustWmbTerminate";
-import "./plugins/workerBenefitRoleHistory";
-import "./plugins/workerBenefitCoverageSpans";
 // Dispatch-eligibility denorm plugins (write side of dispatch eligibility).
 import "./plugins/dispatch/accepted";
 // Auto Sign-In: sets workers back to Available when their accepted primary
 // dispatch ends (gated by the dispatch.asi component).
-import "./plugins/dispatch/asi-sign-in";
-import "./plugins/dispatch/ban";
-import "./plugins/dispatch/banFacility";
-import "./plugins/dispatch/banJobType";
-import "./plugins/dispatch/department";
-import "./plugins/dispatch/dnc";
-// Passed-interview facts for T631 (gated by sitespecific.t631.interviews).
-import "./plugins/dispatch/sitespecific-t631-interview";
-import "./plugins/dispatch/eba";
-import "./plugins/dispatch/hfe";
-import "./plugins/dispatch/hta-home-employer";
 import "./plugins/dispatch/primary-unavailable";
-import "./plugins/dispatch/singleshift";
-import "./plugins/dispatch/skill";
 import "./plugins/dispatch/status";
 import "./plugins/dispatch/ws";
 import "./plugins/workerBanActive";
-import "./plugins/workerBadgeFromNote";

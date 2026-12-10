@@ -9,12 +9,18 @@
  * to that one transaction; the connection returns to read-only afterwards.
  *
  * Sanctioned call sites (keep this list current):
+ *   - semaphore coordination and guarded cron run-history only
+ *     (system/semaphores.ts uses a bounded raw transaction, never job work).
+ *   - process registration/heartbeat/end only (system/processes.ts).
+ *     Retention deletes deliberately do not use the exception.
  *   - session persistence writes (server/storage/system/sessions.ts):
  *     login, rolling expiry, logout, and session pruning keep working so
  *     admins can reach the system-mode escape route;
  *   - the system_mode variable write in the by-name PUT route
  *     (server/modules/system/variables.ts), so an admin can exit
  *     maintenance mode.
+ *   - Job run lifecycle metadata uses semaphore coordination's bounded raw
+ *     transaction; never worker writes.
  *
  * Do NOT wrap other write paths with this helper — failing writes during
  * maintenance is the whole point.

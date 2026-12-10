@@ -4,7 +4,6 @@ import { wizards, wizardReportData, wizardEmployerMonthly, type Wizard, type Ins
 import { eq, and, desc, or, ne, sql, getTableColumns } from "drizzle-orm";
 import { type StorageLoggingConfig } from "./middleware/logging";
 import { db } from './db';
-import { runInTransaction } from './transaction-context';
 import { carriesS1Provenance, S1_PROVENANCE_WRITE_REFUSAL } from "@shared/s1-imported-upload";
 
 /**
@@ -37,38 +36,25 @@ function migratedDeletionAllowed() {
     AND (${wizards.data} ? 's1Import' OR ${wizards.data} ? 'historicalEmployerUpload'))`;
 }
 
+// NOTE: Do NOT statically import from ../plugins/wizards here. The wizard
+// plugin registry (and the plugins it loads) import back into the storage
+// layer, and that circular import makes the esbuild production bundle fail
+// at boot ("Class extends value undefined"). Resolve the registry lazily
+// inside the async logging callbacks instead.
+async function getWizardDisplayName(type: string | undefined | null): Promise<string | undefined> {
+  const { wizardPluginRegistry } = await import("../plugins/wizards/registry");
+  return type ? wizardPluginRegistry.get(type)?.name : undefined;
+}
+import { runInTransaction } from './transaction-context';
+import { wizardMutationAllowed, validateContributedWizardInput, getWizardMutationRefusal, wizardProgressData } from "./wizard-mutation-policy";
+
 /**
  * Stub validator - add validation logic here when needed
  */
 export const validate = createNoopValidator<InsertWizard, Wizard>();
 
-/**
- * The wizard plugin registry, reached lazily. Importing it at the top of this
- * file points storage back up at the plugin layer and closes a module-init
- * cycle (`plugins/_core/registry` → gating → component cache → storage →
- * here → `plugins/wizards` → `_core` barrel, whose registry is still
- * initializing). Node's ESM loader survives it; Vite's SSR transform, used by
- * the test runner, resolves the half-built barrel to `undefined`. The only
- * uses are inside async log-description callbacks, so deferring costs nothing.
- */
-async function wizardRegistry() {
-  const { wizardPluginRegistry } = await import("../plugins/wizards");
-  return wizardPluginRegistry;
-}
-
-/** Evaluated by the mutating statement, including after a concurrent admission
- * commits while deletion was waiting on the row. Never trust a pre-delete read. */
-function ediMutationAllowed() {
-  return sql`NOT (${wizards.type} = 'trust_provider_edi' AND (
-    coalesce(${wizards.data} #>> '{progress,run,status}', '') NOT IN ('', 'completed', 'failed')
-    OR coalesce(${wizards.data} #>> '{progress,coverage,status}', '') NOT IN ('', 'completed', 'failed')
-    OR (coalesce(${wizards.data} #>> '{progress,run,status}', '') = ''
-      AND coalesce(${wizards.data} #>> '{progress,run,runId}', '') <> '')
-    OR (coalesce(${wizards.data} #>> '{progress,coverage,status}', '') = ''
-      AND coalesce(${wizards.data} #>> '{progress,coverage,runId}', '') <> '')))`;
-}
 function processDeletionAllowed() {
-  return sql`${migratedDeletionAllowed()} AND ${ediMutationAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction', 'bao_exemptions') AND (
+  return sql`${migratedDeletionAllowed()} AND NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction', 'bao_exemptions') AND (
     coalesce(${wizards.data} #>> '{progress,process,status}', '') <> ''
     OR coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1'
     OR coalesce(${wizards.data}, '{}'::jsonb) ? 'processResults'))`;
@@ -89,11 +75,12 @@ export interface MonthlyWizardCreateParams {
 }
 
 export interface WizardStorage {
+  withLocked<T>(id: string, callback: (wizard: Wizard) => Promise<T>): Promise<T>;
   /** Lock the wizard and fence work by the caller's server-owned type and active run. */
   withOwnedRun<T>(id: string, expectedType: string, step: string, runId: string, work: () => Promise<T>): Promise<T>;
   list(filters?: { type?: string; status?: string; entityId?: string }): Promise<Wizard[]>;
   listAll(): Promise<Pick<Wizard, 'id' | 'type' | 'data'>[]>;
-  /** Progress polling excludes EDI review payloads at the database boundary. */
+  /** Progress polling uses owner-declared projections at the database boundary. */
   getById(id: string, progressOnly?: boolean): Promise<Wizard | undefined>;
   create(wizard: InsertWizard): Promise<Wizard>;
   /**
@@ -140,6 +127,13 @@ export interface WizardStorage {
 
 export function createWizardStorage(): WizardStorage {
   return {
+    async withLocked<T>(id: string, callback: (wizard: Wizard) => Promise<T>): Promise<T> {
+      return runInTransaction(async () => {
+        const [wizard] = await getClient().select().from(wizards).where(eq(wizards.id, id)).for("update");
+        if (!wizard) throw new Error("Upload not found");
+        return callback(wizard);
+      });
+    },
     async withOwnedRun(id, expectedType, step, runId, work) {
       return runInTransaction(async () => {
         const [row] = await getClient().select().from(wizards).where(eq(wizards.id, id)).for('update');
@@ -194,9 +188,7 @@ export function createWizardStorage(): WizardStorage {
       const [wizard] = await client.select({
         ...getTableColumns(wizards),
         data: progressOnly
-          ? sql<Wizard["data"]>`CASE WHEN ${wizards.type} = 'trust_provider_edi'
-              THEN (${wizards.data} - 'coverageSnapshot' - 'coverageDecisions') #- '{reportMeta,coverageDecisions}'
-              ELSE ${wizards.data} END`
+          ? await wizardProgressData()
           : wizards.data,
       }).from(wizards).where(eq(wizards.id, id));
       return wizard || undefined;
@@ -204,6 +196,7 @@ export function createWizardStorage(): WizardStorage {
 
     async create(insertWizard: InsertWizard): Promise<Wizard> {
       refuseProvenanceWrite(insertWizard.data);
+      await validateContributedWizardInput(insertWizard.data);
       validate.validateOrThrow(insertWizard);
       const client = getClient();
       const [wizard] = await client
@@ -216,6 +209,7 @@ export function createWizardStorage(): WizardStorage {
     async createMonthlyWizard(params: MonthlyWizardCreateParams): Promise<Wizard> {
       const { wizard: wizardData, employerId, year, month } = params;
       refuseProvenanceWrite(wizardData.data);
+      await validateContributedWizardInput(wizardData.data);
       return db.transaction(async (tx) => {
         const [wizard] = await tx
           .insert(wizards)
@@ -262,13 +256,14 @@ export function createWizardStorage(): WizardStorage {
             eq(wizardEmployerMonthly.year, year),
             eq(wizardEmployerMonthly.month, month),
             eq(wizards.type, type),
-            or(eq(wizards.status, 'completed'), eq(wizards.status, 'complete'))
+            or(eq(wizards.status, 'completed'), eq(wizards.status, 'completed_with_errors'), eq(wizards.status, 'complete'))
           )
         );
       return row?.wizard;
     },
 
     async update(id: string, updates: Partial<Omit<InsertWizard, 'id'>>, expectedType?: string, expectedData?: unknown): Promise<Wizard | undefined> {
+      await validateContributedWizardInput(updates.data);
       validate.validateOrThrow(updates);
       if (updates.type !== undefined && expectedType !== undefined &&
           updates.type !== expectedType &&
@@ -282,11 +277,9 @@ export function createWizardStorage(): WizardStorage {
         .update(wizards)
         .set(updates.data !== undefined ? { ...updates, data: dataKeepingProvenance(updates.data) } : updates)
         .where(and(
+          await wizardMutationAllowed({ operation: "update", updates }),
           expectedData !== undefined ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
-          updates.data !== undefined ? ediMutationAllowed() : undefined,
-          updates.data !== undefined ? exemptionsMutationAllowed() : undefined,
-          // A type-only PATCH must not turn admitted BAO evidence into an
-          // unprotected wizard. This is checked against the stored row.
+          // Only an empty, unscoped draft can change type. Check the stored row.
           updates.type !== undefined
             ? or(eq(wizards.type, updates.type), sql`${wizards.status} = 'draft'
                 AND ${wizards.currentStep} IS NULL
@@ -316,13 +309,13 @@ export function createWizardStorage(): WizardStorage {
 
     async mergeData(id, patch, activeStep, runId) {
       refuseProvenanceWrite(patch);
+      await validateContributedWizardInput(patch);
       const [wizard] = await getClient().update(wizards)
         .set({ data: sql`coalesce(${wizards.data}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
         .where(and(eq(wizards.id, id), ne(wizards.status, "deleting"),
-          exemptionsMutationAllowed(),
+          await wizardMutationAllowed({ operation: "merge", patch, activeStep, runId }),
           sql`NOT (${wizards.type} IN ('bao_monthly_hours', 'bao_monthly_hours_correction')
             AND coalesce(${wizards.data} #>> '{progress,process,protocol}', '') = 'bao-process-v1')`,
-          !(activeStep && runId) ? ediMutationAllowed() : undefined,
           activeStep && runId
             ? sql`${wizards.data} #>> ARRAY['progress', ${activeStep}::text, 'runId']::text[] = ${runId}
                 AND ${wizards.data} #>> ARRAY['progress', ${activeStep}::text, 'status']::text[] = 'in_progress'`
@@ -333,6 +326,7 @@ export function createWizardStorage(): WizardStorage {
 
     async writeStepProgress(id, step, runId, patch, start = false, dataPatch = {}, wizardStatus, leasePid, expectedType, startPolicy = "initial", expectedData) {
       refuseProvenanceWrite(dataPatch);
+      await validateContributedWizardInput(dataPatch);
       const current = sql`coalesce(${wizards.data}, '{}'::jsonb)`;
       // A Parameters save deliberately writes JSON null. SQL COALESCE alone
       // does not remove JSON null; null || object creates an array and loses
@@ -357,10 +351,10 @@ export function createWizardStorage(): WizardStorage {
             coalesce(${wizards.data} #>> '{progress,validate,status}', '') = 'in_progress'
             OR coalesce(${wizards.data} #>> '{progress,process,status}', '') = 'in_progress'
             OR (${step} <> 'process' AND coalesce(${wizards.data} #>> '{progress,process,status}', '') <> '')))` : undefined,
+          await wizardMutationAllowed({ operation: "progress", step, patch, start, startPolicy }),
           start && expectedData !== undefined
             ? sql`${wizards.data} IS NOT DISTINCT FROM ${JSON.stringify(expectedData)}::jsonb` : undefined,
           start && expectedType ? eq(wizards.type, expectedType) : undefined,
-          start ? ediMutationAllowed() : undefined,
           leasePid !== undefined ? sql`exists (select 1 from pg_locks where locktype = 'advisory'
             and pid = ${leasePid} and granted and classid = 1350
             and objid = hashtext(${'wizard-validation:' + id})::oid and objsubid = 2)` : undefined,
@@ -387,11 +381,14 @@ export function createWizardStorage(): WizardStorage {
 
     async delete(id: string): Promise<boolean> {
       const client = getClient();
-      const result = await client.delete(wizards).where(and(eq(wizards.id, id), processDeletionAllowed())).returning();
+      const result = await client.delete(wizards).where(and(eq(wizards.id, id),
+        await wizardMutationAllowed({ operation: "delete" }))).returning();
       return result.length > 0;
     },
 
     async saveReportData(wizardId: string, pk: string, data: any): Promise<WizardReportData> {
+      const refusal = await getWizardMutationRefusal(await this.getById(wizardId), "report-write");
+      if (refusal) throw new Error(refusal);
       const client = getClient();
       const [reportData] = await client
         .insert(wizardReportData)
@@ -464,7 +461,7 @@ export function createWizardStorage(): WizardStorage {
  * `wizard_report_data.created_at` therefore stays. It is not provenance: the
  * data-retention purge reads it to decide which output has outlived its
  * wizard's retention setting, and it is the order the rows are read back in.
- * See `docs/provenance-columns.md` (KEEP), same call as `ebs_status`.
+ * See `docs/architecture/provenance-columns.md` (KEEP), same call as `ebs_status`.
  */
 export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
   module: 'wizards',
@@ -479,8 +476,7 @@ export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
       },
       getDescription: async (args, result) => {
         const wizard = result;
-        const wizardType = (await wizardRegistry()).get(wizard?.type);
-        const displayName = wizardType?.name || wizard?.type || 'Unknown wizard';
+        const displayName = (await getWizardDisplayName(wizard?.type)) || wizard?.type || 'Unknown wizard';
         const date = wizard?.date ? new Date(wizard.date).toISOString() : 'unknown date';
         return `${displayName}, ${date}`;
       },
@@ -496,8 +492,7 @@ export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
       },
       getDescription: async (args, result, beforeState) => {
         const wizard = result ?? beforeState;
-        const wizardType = (await wizardRegistry()).get(wizard?.type);
-        const displayName = wizardType?.name || wizard?.type || 'Unknown wizard';
+        const displayName = (await getWizardDisplayName(wizard?.type)) || wizard?.type || 'Unknown wizard';
         const date = wizard?.date ? new Date(wizard.date).toISOString() : 'unknown date';
         return `${displayName}, ${date}`;
       },
@@ -516,8 +511,7 @@ export const wizardLoggingConfig: StorageLoggingConfig<WizardStorage> = {
       },
       getDescription: async (args, result, beforeState) => {
         const wizard = beforeState;
-        const wizardType = (await wizardRegistry()).get(wizard?.type);
-        const displayName = wizardType?.name || wizard?.type || 'Unknown wizard';
+        const displayName = (await getWizardDisplayName(wizard?.type)) || wizard?.type || 'Unknown wizard';
         const date = wizard?.date ? new Date(wizard.date).toISOString() : 'unknown date';
         return `${displayName}, ${date}`;
       },

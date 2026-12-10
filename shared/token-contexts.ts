@@ -136,9 +136,6 @@ export function findTokenContext(
   return readTokenContext(entries?.find((entry) => entry.id === id));
 }
 
-/** Bulk messaging: one message, many sends, one context. */
-export const BULK_MESSAGE_TOKEN_CONTEXT = "bulk-message";
-
 /** A one-off compose screen's context, one per compose scope. */
 export function composeTokenContextId(scope: ComposeScopeName): string {
   return `compose-${scope}`;

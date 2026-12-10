@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { getOptionsType, getOptionsStorage } from "./options-registry";
 import { requireAccess } from "../services/access-policy-evaluator";
@@ -16,13 +17,9 @@ import {
   optionInUseDeleteMessage,
   validateOptionTypeSpecificData,
   validateOptionTypeSpecificFields,
-  validateBaoCaseStatusWrite,
 } from "./options-write-rules";
 import { registerOptionsTransferRoutes, getDisabledOptionFieldNames } from "./options-transfer";
-import {
-  mergeOptionData,
-  validateWorkerMsDataThreshold,
-} from "@shared/worker-ms-threshold";
+import { mergeOptionData } from "@shared/utils/option-data";
 
 /**
  * Middleware for the generic `/api/options/:type*` routes that rejects
@@ -141,53 +138,14 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
     }
   });
 
-  // Special-case: cardcheck definitions are not unified-options, but the
-  // trust eligibility "cardcheck" plugin needs them as a remote-options
-  // source. Register this BEFORE the generic `/api/options/:type` so it
-  // matches first.
-  app.get(
-    "/api/options/cardcheck-definition",
-    requireAccess('authenticated'),
-    requireComponent("cardcheck"),
-    async (_req: Request, res: Response) => {
-      try {
-        const definitions = await storage.cardcheckDefinitions.getAllCardcheckDefinitions();
-        res.json(definitions.map((d) => ({ id: d.id, name: d.name })));
-      } catch (error) {
-        res.status(500).json({ message: "Failed to fetch cardcheck definitions" });
-      }
-    },
-  );
-
-  // Special-case: trust benefits exposed as a remote-options source for
-  // the trust eligibility "linked" plugin's multi-select. Read-only.
-  // Register BEFORE the generic `/api/options/:type` so it matches first.
-  app.get(
-    "/api/options/trust-benefit",
-    requireAccess('authenticated'),
-    async (_req: Request, res: Response) => {
-      try {
-        const benefits = await storage.trustBenefits.getActiveTrustBenefitOptions();
-        res.json(benefits);
-      } catch (error) {
-        res.status(500).json({ message: "Failed to fetch trust benefits" });
-      }
-    },
-  );
-
-  // Special-case: facilities exposed as a remote-options source for the
-  // trust eligibility "BAO - Start Healthnet" plugin's site picker and the
-  // worker-ban Facility behavior's picker. Read-only; available when either
-  // the `facility` or the `sitespecific.bao` component is enabled. Register
+  // Facilities exposed as a read-only remote-options source. Register
   // BEFORE the generic `/api/options/:type` so it matches first.
   app.get(
     "/api/options/facility",
     requireAccess('authenticated'),
     async (_req: Request, res: Response) => {
       try {
-        const enabled =
-          (await isComponentEnabled("facility")) ||
-          (await isComponentEnabled("sitespecific.bao"));
+        const enabled = await isComponentEnabled("facility");
         if (!enabled) {
           return res.status(403).json({ message: "This feature is not enabled" });
         }
@@ -195,27 +153,6 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
         res.json(facilities.map((f) => ({ id: f.id, name: f.name })));
       } catch (error) {
         res.status(500).json({ message: "Failed to fetch facilities" });
-      }
-    },
-  );
-
-  // Policies feed the sitespecific-bao-echp charge plugin's policy picker.
-  // Register BEFORE the generic `/api/options/:type` so it matches first.
-  app.get(
-    "/api/options/policy",
-    requireAccess('authenticated'),
-    requireComponent("sitespecific.bao"),
-    async (_req: Request, res: Response) => {
-      try {
-        const policies = await storage.policies.getAllPolicies();
-        res.json(
-          policies.map((p) => ({
-            id: p.id,
-            name: p.name?.trim() || p.siriusId,
-          })),
-        );
-      } catch (error) {
-        res.status(500).json({ message: "Failed to fetch policies" });
       }
     },
   );
@@ -398,27 +335,14 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
       if (fieldValidationError) {
         return res.status(400).json({ message: fieldValidationError });
       }
-      const validationError = await validateOptionTypeSpecificData(type, data.data);
+      const validationError = await validateOptionTypeSpecificData(type, data.data, {
+        operation: "create", values: data, effective: data,
+      });
       if (validationError) {
         return res.status(400).json({ message: validationError });
       }
-      if (type === "bao-case-status" && data.closed !== undefined && typeof data.closed !== "boolean") {
-        return res.status(400).json({ message: "closed must be a boolean" });
-      }
-      if (type === "bao-case-status") {
-        const error = await validateBaoCaseStatusWrite(data);
-        if (error) return res.status(400).json({ message: error });
-      }
-
-      // Member statuses: the BAO hours threshold lives at the canonical
-      // nested path data.sitespecific.bao.threshold. Validate it and
-      // canonicalize the payload (null leaves — the "cleared" signal from
-      // the form — are pruned rather than persisted).
+      // Preserve sibling extension settings and prune cleared null leaves.
       if (type === "worker-ms" && data.data !== undefined && data.data !== null) {
-        const thresholdError = validateWorkerMsDataThreshold(data.data);
-        if (thresholdError) {
-          return res.status(400).json({ message: thresholdError });
-        }
         data.data = mergeOptionData({}, data.data as Record<string, unknown>);
       }
 
@@ -468,27 +392,25 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
         return res.status(400).json({ message: "No valid fields to update" });
       }
 
-      if (updates.data !== undefined) {
-        const validationError = await validateOptionTypeSpecificData(type, updates.data);
-        if (validationError) {
-          return res.status(400).json({ message: validationError });
-        }
+      const current = await config.get(id);
+      if (!current) return res.status(404).json({ message: `${config.name} not found` });
+      const effective = { ...current, ...updates };
+      if (type === "worker-ms" && updates.data && typeof updates.data === "object") {
+        effective.data = mergeOptionData(current.data, updates.data);
       }
-      if (type === "bao-case-status") {
-        const current = await getOptionsStorage().get(type as OptionsTypeName, id);
-        if (!current) return res.status(404).json({ message: `${config.name} not found` });
-        const error = await validateBaoCaseStatusWrite(updates, id, current as any);
-        if (error) return res.status(400).json({ message: error });
+      const validationError = await validateOptionTypeSpecificData(type, updates.data, {
+        operation: "update", id, current, values: updates, effective,
+      });
+      if (validationError) {
+        return res.status(400).json({ message: validationError });
       }
 
       // Member statuses: a `data` update is a DEEP MERGE into the row's
-      // current JSON, never a whole-column replacement — saving the managed
-      // threshold (or any other worker-ms field) must not erase unrelated
-      // member-status JSON (e.g. loader-carried keys). An explicit `null`
+      // current JSON, never a whole-column replacement. Editing one extension
+      // setting must not erase another owner's keys. An explicit `null`
       // LEAF deletes that key; a top-level `data: null` whole-column erase is
       // rejected outright — there is no supported way to wipe the JSON in one
-      // call. The threshold slot itself is validated as a non-negative whole
-      // number of hours.
+      // call. Components validate their own contributed fields.
       if (type === "worker-ms" && updates.data !== undefined) {
         if (updates.data === null) {
           return res.status(400).json({
@@ -496,33 +418,9 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
               "data cannot be null: member-status JSON updates are merged, not replaced. Clear individual keys with explicit null leaves instead.",
           });
         }
-        const thresholdError = validateWorkerMsDataThreshold(updates.data);
-        if (thresholdError) {
-          return res.status(400).json({ message: thresholdError });
-        }
-        const current = await config.get(id);
-        if (!current) {
-          return res.status(404).json({ message: `${config.name} not found` });
-        }
         updates.data = mergeOptionData(current.data, updates.data as Record<string, unknown>);
       }
-
-      // Status classification is live case state, not presentation metadata.
-      // Refuse a flip that would leave an existing case with the wrong
-      // resolution shape (closing without one, or opening while retaining it).
-      if (type === "bao-case-status" && updates.closed !== undefined) {
-        if (typeof updates.closed !== "boolean") {
-          return res.status(400).json({ message: "closed must be a boolean" });
-        }
-      }
-      
-      // BAO status classification is synchronized with case writes using the
-      // status-row lock in baoCases. Do not split its conflict check from the
-      // update: a case create/update otherwise could race the classification.
-      const item = type === "bao-case-status" &&
-          (updates.closed !== undefined || updates.caseTypeId !== undefined)
-        ? await storage.baoCases.updateStatusClassificationAtomically(id, updates)
-        : await config.update(id, updates);
+      const item = await config.update(id, updates);
 
       // Editing a ban type's behaviors changes what every existing ban of
       // that type enforces, so re-emit WORKER_BAN_SAVED for each affected
@@ -552,16 +450,6 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
       
       res.json(item);
     } catch (error: any) {
-      if (error?.message === "STATUS_CLASSIFICATION_CONFLICT") {
-        return res.status(409).json({
-          message: "This classification change would invalidate existing BAO cases. Transition those cases first.",
-        });
-      }
-      if (error?.message === "STATUS_CASE_TYPE_IN_USE") {
-        return res.status(409).json({
-          message: "A BAO case status that is in use cannot change case type.",
-        });
-      }
       if (req.params.type === "ledger-payment-type" &&
           error?.message === "This type has cleared payments. Changing its ledger effect requires an audited historical correction.") {
         return res.status(409).json({ message: error.message });
@@ -603,9 +491,9 @@ export function registerConsolidatedOptionsRoutes(app: Express) {
       res.status(204).send();
     } catch (error: any) {
       // FK RESTRICT violation: the option is still referenced by another
-      // row (e.g. a grievance role assigned to people on a grievance).
+      // row (e.g. a department assigned to a dispatch job).
       // Surface a clear 409 instead of an opaque 500.
-      if ((error?.code ?? error?.cause?.code) === "23503") {
+      if (getDatabaseError(error)?.code === "23503") {
         return res.status(409).json({ message: optionInUseDeleteMessage(config?.name) });
       }
       res.status(500).json({ message: `Failed to delete option` });

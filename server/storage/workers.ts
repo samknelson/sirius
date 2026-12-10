@@ -1,9 +1,11 @@
-import { deleteCoverageSpansForWorkers } from "./trust/coverage-span-invalidation";
+import { alterHooks } from "../../shared/alter";
+import { workerPopulationHook, workerQueryColumnsHook, normalizeWorkerFilterExtensions } from "./workers/query-extensions";
+import { prepareRecordDeletion, finishRecordDeletion } from "./deletion-effects";
 import { getClient, onAfterCommit, runInTransaction } from './transaction-context';
 import { stripWorkerData } from "./workers/row-projection";
-import { workers, contacts, employers, workerHours, workerMshDenorm, workerWshDenorm, workerEmploymentDenorm, denorm, trustWmb, workerRelations, type Worker } from "@shared/schema";
-import type { WorkerBenefitRoleFilters } from "@shared/worker-benefit-role-filters";
-import type { WorkerDirectoryFilters } from "@shared/worker-directory-filters";
+import { workers, contacts, employers, workerHours, workerMshDenorm, workerWshDenorm, workerEmploymentDenorm, denorm, type Worker } from "@shared/schema";
+import type { WorkerBenefitRoleFilters } from "../../components/trust.benefits/shared/worker-benefit-role-filters";
+import type { WorkerDirectoryFilters, WorkerDirectoryRecordExtensions } from "@shared/worker-directory-filters";
 import type { WorkerExportGroup } from "@shared/worker-export";
 import { eq, sql, and, or, ne, isNull, inArray, type SQL } from "drizzle-orm";
 import type { ContactsStorage } from "./contacts";
@@ -11,7 +13,7 @@ import { type StorageLoggingConfig } from "./middleware/logging";
 
 import { type ValidationError, createAsyncStorageValidator } from "./utils/validation";
 import { parseSSN, validateSSN } from "@shared/utils/ssn";
-import { isComponentEnabledSync } from "../services/component-cache";
+import { isComponentEnabledSync } from "../services/component/cache";
 import { provenanceCreatedDate } from "./system/entity-metadata-order";
 import { eventBus, EventType } from "../services/event-bus";
 import { tableExists } from "./utils";
@@ -29,7 +31,6 @@ import {
 import { getCommonNameTokens, loadWorkerMatchExtras, lockWorkerMatchIdentity, refreshWorkerMatchIndex } from "./workers/match-index";
 import { SYSTEM_WORKER_ID_TYPES } from "@shared/worker-identity";
 import { insertWorkerSsnHistory } from "./workers/ssn-identity";
-import { affectedWorkerBenefitRoleHistoryWorkers, enqueueWorkerBenefitRoleHistoryInvalidations } from "./trust/worker-benefit-role-history-invalidation";
 
 
 
@@ -144,12 +145,7 @@ export interface WorkerContactExportRow {
   address_postal_code: string | null;
 }
 
-export interface WorkerCurrentBenefits {
-  workerId: string;
-  benefits: Array<{ id: string; name: string; typeName: string | null; typeIcon: string | null; color: string | null; employerName: string | null }>;
-}
-
-export interface WorkerWithDetails {
+export interface WorkerWithDetails extends WorkerDirectoryRecordExtensions {
   id: string;
   sirius_id: string | null;
   contact_id: string;
@@ -176,9 +172,6 @@ export interface WorkerWithDetails {
   work_status_name: string | null;
   address_country: string | null;
   address_is_primary: boolean | null;
-  benefit_types: string[] | null;
-  benefit_ids: string[] | null;
-  benefits: Array<{ id: string; name: string; typeName: string; typeIcon: string | null; color: string | null }> | null;
 }
 
 export interface PaginatedWorkersResult {
@@ -200,13 +193,11 @@ export interface WorkersExportParams extends WorkerBenefitRoleFilters, WorkerDir
   employerId?: string;
   employerTypeId?: string;
   bargainingUnitId?: string;
-  benefitId?: string;
   hasMultipleEmployers?: boolean;
   contactStatus?: 'all' | 'has_email' | 'missing_email' | 'has_phone' | 'missing_phone' | 'has_address' | 'missing_address' | 'complete' | 'incomplete';
   jobTitle?: string;
   memberStatusId?: string;
   representativeId?: string;
-  includeBenefits?: boolean;
 }
 
 /** Opaque to the route; values follow the selected sort keys, including NULLs. */
@@ -219,7 +210,7 @@ export interface WorkerExportBatch {
   nextCursor: WorkerExportCursor | null;
 }
 
-export interface WorkersPaginationParams extends WorkerBenefitRoleFilters, WorkerDirectoryFilters {
+export interface WorkersPaginationParams extends WorkerDirectoryFilters {
   ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
   page?: number;
   pageSize?: number;
@@ -232,7 +223,6 @@ export interface WorkersPaginationParams extends WorkerBenefitRoleFilters, Worke
   employerId?: string;
   employerTypeId?: string;
   bargainingUnitId?: string;
-  benefitId?: string;
   contactStatus?: 'all' | 'has_email' | 'missing_email' | 'has_phone' | 'missing_phone' | 'has_address' | 'missing_address' | 'complete' | 'incomplete';
   hasMultipleEmployers?: boolean;
   jobTitle?: string;
@@ -282,8 +272,8 @@ export interface WorkerStorage {
   getAllMatchingContactIds(params: Omit<WorkersPaginationParams, 'page' | 'pageSize' | 'sortField'>): Promise<string[]>;
   getWorkersEmployersSummary(): Promise<WorkerEmployerSummary[]>;
   getContactExportDataByIds(workerIdsList: string[]): Promise<WorkerContactExportRow[]>;
-  getWorkersCurrentBenefits(month?: number, year?: number): Promise<WorkerCurrentBenefits[]>;
   getWorker(id: string): Promise<Worker | undefined>;
+  getWorkerContactId(id: string): Promise<string | undefined>;
   // Generic, feature-agnostic accessors for the worker's `data` jsonb blob.
   // These know nothing about any particular feature's JSON path; the only
   // legitimate writer is a validated, feature-specific storage namespace that
@@ -370,7 +360,7 @@ export interface WorkerStorage {
     generational?: string;
     credentials?: string;
   }): Promise<Worker | undefined>;
-  updateWorkerContactEmail(workerId: string, email: string): Promise<Worker | undefined>;
+  updateWorkerContactEmail(workerId: string, email: string | null): Promise<Worker | undefined>;
   updateWorkerContactBirthDate(workerId: string, birthDate: string | null): Promise<Worker | undefined>;
   updateWorkerContactGender(workerId: string, gender: string | null, genderNota: string | null): Promise<Worker | undefined>;
   updateWorkerSSN(workerId: string, ssn: string, options?: {
@@ -382,7 +372,6 @@ export interface WorkerStorage {
   updateWorkerBargainingUnit(workerId: string, bargainingUnitId: string | null): Promise<Worker | undefined>;
   deleteWorker(id: string): Promise<boolean>;
   updateWorkerBargainingUnit(workerId: string, bargainingUnitId: string | null): Promise<Worker | undefined>;
-  // Worker benefits methods
   getMemberStatusCodesByIndustry(industryId: string, workerIdsList: string[]): Promise<Array<{ workerId: string; code: string }>>;
 }
 
@@ -390,12 +379,6 @@ export interface InternalSearchParams extends WorkerDirectoryFilters {
   exportGroups?: WorkerExportGroup[];
   includeSensitive?: boolean;
   ssnFilter?: import("../modules/workers/ssn-filter").WorkerSsnFilter;
-  isSubscriber?: WorkerBenefitRoleFilters["isSubscriber"];
-  isDependent?: WorkerBenefitRoleFilters["isDependent"];
-  subscriberSinceFrom?: WorkerBenefitRoleFilters["subscriberSinceFrom"];
-  subscriberSinceThrough?: WorkerBenefitRoleFilters["subscriberSinceThrough"];
-  dependentSinceFrom?: WorkerBenefitRoleFilters["dependentSinceFrom"];
-  dependentSinceThrough?: WorkerBenefitRoleFilters["dependentSinceThrough"];
   nameIdSearch?: string;
   contactSearch?: string;
   sortOrder?: 'asc' | 'desc';
@@ -403,15 +386,12 @@ export interface InternalSearchParams extends WorkerDirectoryFilters {
   employerId?: string;
   employerTypeId?: string;
   bargainingUnitId?: string;
-  benefitId?: string;
-  benefitIds?: string[];
   contactStatus?: string;
   hasMultipleEmployers?: boolean;
   jobTitle?: string;
   memberStatusId?: string;
   memberStatusIds?: string[];
   representativeId?: string;
-  includeBenefits?: boolean;
   page?: number;
   pageSize?: number;
   exportCursor?: WorkerExportCursor | null;
@@ -477,102 +457,26 @@ function _buildContactStatusCondition(contactStatus: string | undefined) {
   }
 }
 
-function periodValue(period: string): number {
-  const [year, month] = period.split("-").map(Number);
-  return year * 12 + month;
-}
+import { buildNameIdSearchCondition, buildContactSearchCondition } from "./worker-search-conditions";
 
 /** Shared list/report population, against workers w and contacts c. */
-export function buildWorkerPopulationCondition(params: InternalSearchParams, benefitWindow?: { fromMonth: string | null; throughMonth: string | null }) {
-  const nameIdSearch = params.nameIdSearch?.trim() ?? '';
-  const contactSearch = params.contactSearch?.trim() ?? '';
+export function buildWorkerPopulationCondition(params: InternalSearchParams, window?: { fromMonth: string | null; throughMonth: string | null }) {
   const {
     employerId,
     employerTypeId,
     bargainingUnitId,
-    benefitId,
     contactStatus,
     hasMultipleEmployers,
     jobTitle,
     memberStatusId,
     representativeId,
-    isSubscriber,
-    isDependent,
-    subscriberSinceFrom,
-    subscriberSinceThrough,
-    dependentSinceFrom,
-    dependentSinceThrough,
   } = params;
 
-  const now = new Date();
-  const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
-
-  const benefitsEnabled = isComponentEnabledSync('trust.benefits');
   const bargainingUnitsEnabled = isComponentEnabledSync('bargainingunits');
   const politicalEnabled = isComponentEnabledSync('sitespecific.btu.political');
 
-  // Two-field search (mirrors the BTU deployment's split-search change):
-  // "Name/ID" terms match name fields, the Sirius ID, and enabled worker-ID
-  // values; "Contact" terms match email, phone, and postal address fields.
-  // Both fields can be used together (AND). Every term within a field must
-  // match (AND), each term against any of that field's columns (OR).
-  const buildTermsCondition = (raw: string, buildTerm: (term: string) => ReturnType<typeof sql>) => {
-    if (!raw) return sql``;
-    const terms = raw.toLowerCase().split(/\s+/).filter(t => t.length > 0);
-    if (terms.length === 0) return sql``;
-    let combined = buildTerm(terms[0]);
-    for (let i = 1; i < terms.length; i++) {
-      combined = sql`${combined} AND ${buildTerm(terms[i])}`;
-    }
-    return sql`AND (${combined})`;
-  };
-
-  const nameIdSearchCondition = buildTermsCondition(nameIdSearch, (term) => {
-    const pattern = `%${term}%`;
-    return sql`(
-      LOWER(c.display_name) LIKE ${pattern}
-      OR LOWER(c.given) LIKE ${pattern}
-      OR LOWER(c.family) LIKE ${pattern}
-      OR CAST(w.sirius_id AS TEXT) LIKE ${pattern}
-      OR EXISTS (
-        SELECT 1 FROM worker_ids wid
-        INNER JOIN options_worker_id_type widt ON wid.type_id = widt.id
-        WHERE wid.worker_id = w.id
-          AND (widt.data->>'showOnLists')::boolean = true
-          AND LOWER(wid.value) LIKE ${pattern}
-      )
-    )`;
-  });
-
-  const contactSearchCondition = buildTermsCondition(contactSearch, (term) => {
-    const pattern = `%${term}%`;
-    const digitsOnly = term.replace(/\D/g, '');
-    const phonePattern = digitsOnly.length >= 3 ? `%${digitsOnly}%` : null;
-    return sql`(
-      LOWER(c.email) LIKE ${pattern}
-      OR EXISTS (
-        SELECT 1 FROM contact_phone cp
-        WHERE cp.contact_id = c.id
-          AND cp.is_active = true
-          AND (
-            LOWER(cp.phone_number) LIKE ${pattern}
-            ${phonePattern ? sql`OR REGEXP_REPLACE(cp.phone_number, '[^0-9]', '', 'g') LIKE ${phonePattern}` : sql``}
-          )
-      )
-      OR EXISTS (
-        SELECT 1 FROM contact_postal cpo
-        WHERE cpo.contact_id = c.id
-          AND cpo.is_active = true
-          AND (
-            LOWER(cpo.street) LIKE ${pattern}
-            OR LOWER(cpo.city) LIKE ${pattern}
-            OR LOWER(cpo.state) LIKE ${pattern}
-            OR cpo.postal_code LIKE ${pattern}
-          )
-      )
-    )`;
-  });
+  const nameIdSearchCondition = buildNameIdSearchCondition(params.nameIdSearch);
+  const contactSearchCondition = buildContactSearchCondition(params.contactSearch);
 
   const ssnCondition = params.ssnFilter
     ? params.ssnFilter.mode === "full"
@@ -618,19 +522,6 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, ben
         ${selectedUnits.includes("none") ? sql`OR w.bargaining_unit_id IS NULL` : sql``})`
     : sql``;
 
-  const selectedBenefits = params.benefitIds?.length ? params.benefitIds : benefitId && benefitId !== "all" ? [benefitId] : [];
-  const benefitCondition = (selectedBenefits.length && benefitsEnabled)
-    ? sql`AND EXISTS (
-        SELECT 1 FROM trust_wmb wmb
-        WHERE wmb.worker_id = w.id
-        AND wmb.benefit_id IN (${sql.join(selectedBenefits.map(id => sql`${id}`), sql`, `)})
-        ${benefitWindow ? sql`
-          ${benefitWindow.fromMonth ? sql`AND (wmb.year, wmb.month) >= (${Number(benefitWindow.fromMonth.slice(0, 4))}, ${Number(benefitWindow.fromMonth.slice(5, 7))})` : sql``}
-          ${benefitWindow.throughMonth ? sql`AND (wmb.year, wmb.month) <= (${Number(benefitWindow.throughMonth.slice(0, 4))}, ${Number(benefitWindow.throughMonth.slice(5, 7))})` : sql``}
-        ` : sql`AND wmb.month = ${currentMonth} AND wmb.year = ${currentYear}`}
-      )`
-    : sql``;
-
   const contactStatusCondition = _buildContactStatusCondition(contactStatus);
 
   const multipleEmployersCondition = hasMultipleEmployers
@@ -643,15 +534,6 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, ben
         WHERE wed.worker_id = w.id AND wed.home = true
         AND LOWER(wed.job_title) LIKE ${`%${jobTitle.toLowerCase()}%`}
       )`
-    : sql``;
-
-  const selectedStatuses = params.memberStatusIds?.length ? params.memberStatusIds : memberStatusId && memberStatusId !== "all" ? [memberStatusId] : [];
-  const memberStatusCondition = selectedStatuses.length && isComponentEnabledSync("cardcheck")
-    ? sql`AND (
-      ${selectedStatuses.includes('none') ? sql`NOT EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id)` : sql`false`}
-      OR EXISTS (SELECT 1 FROM worker_msh_denorm wmd WHERE wmd.worker_id = w.id
-        AND wmd.ms_id IN (${sql.join(selectedStatuses.map(id => sql`${id}`), sql`, `)}))
-    )`
     : sql``;
 
   const selectedRepresentatives = params.representativeIds?.length ? params.representativeIds : representativeId && representativeId !== "all" ? [representativeId] : [];
@@ -690,67 +572,13 @@ export function buildWorkerPopulationCondition(params: InternalSearchParams, ben
       )`
     : sql``;
 
-  // The role-history denorm is a one-row worker summary. Use an EXISTS
-  // predicate rather than a join so the list, count, IDs, and export paths all
-  // retain one row per worker. In particular, "no" means an explicit false
-  // summary value; a missing summary row must not count as false.
-  const roleFilterEnabled =
-    benefitsEnabled &&
-    ((isSubscriber === "yes" || isSubscriber === "no") ||
-      (isDependent === "yes" || isDependent === "no") ||
-      subscriberSinceFrom !== undefined ||
-      subscriberSinceThrough !== undefined ||
-      dependentSinceFrom !== undefined ||
-      dependentSinceThrough !== undefined);
-  const roleSubscriberCondition =
-    isSubscriber === "yes" || isSubscriber === "no"
-      ? sql`AND wbrh.subscriber = ${isSubscriber === "yes"}`
-      : sql``;
-  const roleDependentCondition =
-    isDependent === "yes" || isDependent === "no"
-      ? sql`AND wbrh.dependent = ${isDependent === "yes"}`
-      : sql``;
-  const subscriberPeriod = sql`wbrh.subscriber_year * 12 + wbrh.subscriber_month`;
-  const dependentPeriod = sql`wbrh.dependent_year * 12 + wbrh.dependent_month`;
-  const subscriberSinceCondition = sql`
-    ${subscriberSinceFrom !== undefined
-      ? sql`AND ${subscriberPeriod} >= ${periodValue(subscriberSinceFrom)}`
-      : sql``}
-    ${subscriberSinceThrough !== undefined
-      ? sql`AND ${subscriberPeriod} <= ${periodValue(subscriberSinceThrough)}`
-      : sql``}
-  `;
-  const dependentSinceCondition = sql`
-    ${dependentSinceFrom !== undefined
-      ? sql`AND ${dependentPeriod} >= ${periodValue(dependentSinceFrom)}`
-      : sql``}
-    ${dependentSinceThrough !== undefined
-      ? sql`AND ${dependentPeriod} <= ${periodValue(dependentSinceThrough)}`
-      : sql``}
-  `;
-  const roleCondition = roleFilterEnabled
-    ? sql`AND EXISTS (
-        SELECT 1
-        FROM worker_benefit_role_history_denorm wbrh
-        WHERE wbrh.worker_id = w.id
-        ${roleSubscriberCondition}
-        ${roleDependentCondition}
-        ${subscriberSinceCondition}
-        ${dependentSinceCondition}
-      )`
-    : sql``;
-
-  return sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${benefitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${memberStatusCondition} ${representativeCondition} ${workStatusCondition} ${stewardCondition} ${fieldRepCondition} ${roleCondition}`;
+  return alterHooks.runSync(workerPopulationHook, sql`${searchCondition} ${employerCondition} ${employerTypeCondition} ${bargainingUnitCondition} ${contactStatusCondition} ${multipleEmployersCondition} ${jobTitleCondition} ${representativeCondition} ${workStatusCondition} ${stewardCondition} ${fieldRepCondition}`, { params, window });
 }
 
 async function _searchWorkers(params: InternalSearchParams): Promise<InternalSearchResult> {
   const client = getClient();
   const sortOrder = params.sortOrder ?? 'asc';
   const sortBy = params.sortBy ?? 'lastName';
-  const now = new Date();
-  const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
-  const benefitsEnabled = isComponentEnabledSync('trust.benefits');
   const bargainingUnitsEnabled = isComponentEnabledSync('bargainingunits');
   const allConditions = buildWorkerPopulationCondition(params);
 
@@ -820,72 +648,15 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       sql`selected.${keyAlias(i)} ${orderDirection} ${exportNullsLast[i] ? sql`NULLS LAST` : sql`NULLS FIRST`}`), sql`, `)}`
     : orderByClause;
 
-  const bargainingUnitColumns = bargainingUnitsEnabled && membershipOutput
-    ? sql`bu.sirius_id as bargaining_unit_code, bu.name as bargaining_unit_name,`
-    : sql`NULL::integer as bargaining_unit_code, NULL::text as bargaining_unit_name,`;
+  const bargainingUnitColumns = bargainingUnitsEnabled
+    ? sql`bu.sirius_id as bargaining_unit_code, bu.name as bargaining_unit_name`
+    : sql`NULL::integer as bargaining_unit_code, NULL::text as bargaining_unit_name`;
 
   const bargainingUnitJoin = bargainingUnitsEnabled && membershipOutput
     ? sql`LEFT JOIN bargaining_units bu ON w.bargaining_unit_id = bu.id`
     : sql``;
 
-  const benefitColumns = benefitsEnabled && params.includeBenefits !== false
-    ? sql`
-        COALESCE(
-          (
-            SELECT json_agg(DISTINCT bt.name)
-            FROM trust_wmb wmb
-            INNER JOIN trust_benefits tb ON wmb.benefit_id = tb.id
-            INNER JOIN options_trust_benefit_type bt ON tb.benefit_type = bt.id
-            WHERE wmb.worker_id = w.id
-              AND tb.is_active = true
-              AND wmb.month = ${currentMonth}
-              AND wmb.year = ${currentYear}
-          ),
-          '[]'::json
-        ) as benefit_types,
-        COALESCE(
-          (
-            SELECT json_agg(DISTINCT wmb.benefit_id)
-            FROM trust_wmb wmb
-            INNER JOIN trust_benefits tb ON wmb.benefit_id = tb.id
-            WHERE wmb.worker_id = w.id
-              AND tb.is_active = true
-              AND wmb.month = ${currentMonth}
-              AND wmb.year = ${currentYear}
-          ),
-          '[]'::json
-        ) as benefit_ids,
-        COALESCE(
-          (
-            SELECT json_agg(obj ORDER BY seq NULLS LAST, nm)
-            FROM (
-              SELECT DISTINCT
-                jsonb_build_object(
-                  'id', tb.id,
-                  'name', tb.name,
-                  'typeName', bt.name,
-                  'typeIcon', bt.data->>'icon',
-                  'color', color_option.color
-                ) AS obj,
-                bt.sequence AS seq,
-                tb.name AS nm
-              FROM trust_wmb wmb
-              INNER JOIN trust_benefits tb ON wmb.benefit_id = tb.id
-              INNER JOIN options_trust_benefit_type bt ON tb.benefit_type = bt.id
-              LEFT JOIN options_color color_option ON tb.color_option_id = color_option.id
-              WHERE wmb.worker_id = w.id
-                AND tb.is_active = true
-                AND tb.show_on_worker_list = true
-                AND wmb.month = ${currentMonth}
-                AND wmb.year = ${currentYear}
-            ) sub
-          ),
-          '[]'::json
-        ) as benefits`
-    : sql`
-        '[]'::json as benefit_types,
-        '[]'::json as benefit_ids,
-        '[]'::json as benefits`;
+  const componentColumns = alterHooks.runSync(workerQueryColumnsHook, [], { params });
 
   const paginationClause = isPaginated
     ? sql`LIMIT ${params.pageSize} OFFSET ${(params.page! - 1) * params.pageSize!}`
@@ -923,7 +694,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
       a.is_primary as address_is_primary,
       ws.name as work_status_name,
       ${bargainingUnitColumns}
-      ${benefitColumns}
+      ${sql.join(componentColumns.map(column => sql`, ${column}`), sql``)}
       ${exportSortColumns}
     FROM workers w
     ${exportJoin}
@@ -967,7 +738,7 @@ async function _searchWorkers(params: InternalSearchParams): Promise<InternalSea
 
 // Strip the internal `data` jsonb blob from a worker row before it leaves the
 // storage layer. `data` (beneficiary PII, etc.) must never ride along on generic
-// worker responses; it is only exposed via the dedicated getData/baoBeneficiaries
+// worker responses; consumers must use dedicated authorized internal-data
 // paths. Applied to every method that returns a worker row to callers.
 
 export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerStorage {
@@ -1050,18 +821,12 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         employerId: params.employerId,
         employerTypeId: params.employerTypeId,
         bargainingUnitId: params.bargainingUnitId,
-        benefitId: params.benefitId,
         contactStatus: params.contactStatus,
         hasMultipleEmployers: params.hasMultipleEmployers,
         jobTitle: params.jobTitle,
         memberStatusId: params.memberStatusId,
         representativeId: params.representativeId,
-        isSubscriber: params.isSubscriber,
-        isDependent: params.isDependent,
-        subscriberSinceFrom: params.subscriberSinceFrom,
-        subscriberSinceThrough: params.subscriberSinceThrough,
-        dependentSinceFrom: params.dependentSinceFrom,
-        dependentSinceThrough: params.dependentSinceThrough,
+        ...normalizeWorkerFilterExtensions(params),
         page,
         pageSize,
       });
@@ -1092,19 +857,12 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         employerId: params.employerId,
         employerTypeId: params.employerTypeId,
         bargainingUnitId: params.bargainingUnitId,
-        benefitId: params.benefitId,
         contactStatus: params.contactStatus,
         hasMultipleEmployers: params.hasMultipleEmployers,
         jobTitle: params.jobTitle,
         memberStatusId: params.memberStatusId,
         representativeId: params.representativeId,
-        isSubscriber: params.isSubscriber,
-        isDependent: params.isDependent,
-        subscriberSinceFrom: params.subscriberSinceFrom,
-        subscriberSinceThrough: params.subscriberSinceThrough,
-        dependentSinceFrom: params.dependentSinceFrom,
-        dependentSinceThrough: params.dependentSinceThrough,
-        includeBenefits: params.includeBenefits,
+        ...normalizeWorkerFilterExtensions(params),
         exportCursor: cursor,
         exportLimit: limit,
         });
@@ -1134,18 +892,12 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         employerId: params.employerId,
         employerTypeId: params.employerTypeId,
         bargainingUnitId: params.bargainingUnitId,
-        benefitId: params.benefitId,
         contactStatus: params.contactStatus,
         hasMultipleEmployers: params.hasMultipleEmployers,
         jobTitle: params.jobTitle,
         memberStatusId: params.memberStatusId,
         representativeId: params.representativeId,
-        isSubscriber: params.isSubscriber,
-        isDependent: params.isDependent,
-        subscriberSinceFrom: params.subscriberSinceFrom,
-        subscriberSinceThrough: params.subscriberSinceThrough,
-        dependentSinceFrom: params.dependentSinceFrom,
-        dependentSinceThrough: params.dependentSinceThrough,
+        ...normalizeWorkerFilterExtensions(params),
       });
       const seen = new Set<string>();
       const ordered: string[] = [];
@@ -1254,50 +1006,10 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       }));
     },
 
-    async getWorkersCurrentBenefits(month?: number, year?: number): Promise<WorkerCurrentBenefits[]> {
-      const client = getClient();
-      const now = new Date();
-      const currentMonth = month ?? (now.getMonth() + 1);
-      const currentYear = year ?? now.getFullYear();
-
-      const result = await client.execute(sql`
-        SELECT 
-          w.id as worker_id,
-          COALESCE(
-            (
-              SELECT json_agg(benefit_data ORDER BY type_seq NULLS LAST, benefit_name)
-              FROM (
-                SELECT DISTINCT ON (tb.id, e.id)
-                  jsonb_build_object(
-                    'id', tb.id,
-                    'name', tb.name,
-                    'typeName', tbt.name,
-                    'typeIcon', tbt.data->>'icon',
-                    'color', color_option.color,
-                    'employerName', e.name
-                  ) as benefit_data,
-                  tbt.sequence as type_seq,
-                  tb.name as benefit_name
-                FROM trust_wmb wmb
-                INNER JOIN trust_benefits tb ON wmb.benefit_id = tb.id
-                LEFT JOIN options_trust_benefit_type tbt ON tb.benefit_type = tbt.id
-                LEFT JOIN options_color color_option ON tb.color_option_id = color_option.id
-                LEFT JOIN employers e ON wmb.employer_id = e.id
-                WHERE wmb.worker_id = w.id
-                  AND wmb.month = ${currentMonth}
-                  AND wmb.year = ${currentYear}
-                ORDER BY tb.id, e.id
-              ) benefit_rows
-            ),
-            '[]'::json
-          ) as benefits
-        FROM workers w
-      `);
-      
-      return result.rows.map((row: any) => ({
-        workerId: row.worker_id,
-        benefits: Array.isArray(row.benefits) ? row.benefits : []
-      }));
+    async getWorkerContactId(id: string): Promise<string | undefined> {
+      const [worker] = await getClient().select({ contactId: workers.contactId })
+        .from(workers).where(eq(workers.id, id));
+      return worker?.contactId;
     },
 
     async getWorker(id: string): Promise<Worker | undefined> {
@@ -1596,7 +1308,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         })
         .from(workers)
         .innerJoin(contacts, eq(workers.contactId, contacts.id))
-        .where(sql`LOWER(${contacts.email}) = LOWER(${email})`);
+        .where(sql`lower(nullif(btrim(${contacts.email}), '')) = lower(${email.trim()})`);
 
       if (!result) return undefined;
       const [wsRow] = await client
@@ -1833,7 +1545,7 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
       return stripWorkerData(currentWorker);
     },
 
-    async updateWorkerContactEmail(workerId: string, email: string): Promise<Worker | undefined> {
+    async updateWorkerContactEmail(workerId: string, email: string | null): Promise<Worker | undefined> {
       const client = getClient();
       // Get the current worker to find its contact
       const [currentWorker] = await client.select().from(workers).where(eq(workers.id, workerId));
@@ -1941,44 +1653,16 @@ export function createWorkerStorage(contactsStorage: ContactsStorage): WorkerSto
         // waited for the contact lock.
         if (lockedWorker.rows.length === 0) return false;
 
-        // A worker delete cascades relationships and its WMB rows. Snapshot
-        // every surviving counterpart plus WMB receiver/grantor before the
-        // FK actions erase the relation direction or convert source ids to
-        // NULL. Deployments without the optional relation table still delete
-        // safely and simply have no surviving relationship fan-out.
-        const affectedWorkers = new Set<string>();
-        if (await tableExists("worker_relations")) {
-          const relations = await client
-            .select({
-              id: workerRelations.id,
-              worker1: workerRelations.worker1,
-              worker2: workerRelations.worker2,
-            })
-            .from(workerRelations)
-            .where(or(eq(workerRelations.worker1, id), eq(workerRelations.worker2, id)));
-          relations.forEach((relation) => {
-            if (relation.worker1 !== id) affectedWorkers.add(relation.worker1);
-            if (relation.worker2 !== id) affectedWorkers.add(relation.worker2);
-          });
-          const relationIds = relations.map((relation) => relation.id);
-          if (relationIds.length) {
-            const wmbSources = await client
-              .select({ workerId: trustWmb.workerId, sourceRelationId: trustWmb.sourceRelationId })
-              .from(trustWmb)
-              .where(inArray(trustWmb.sourceRelationId, relationIds));
-            (await affectedWorkerBenefitRoleHistoryWorkers(wmbSources))
-              .filter((workerId) => workerId !== id)
-              .forEach((workerId) => affectedWorkers.add(workerId));
-          }
-        }
+        const deletionEffects = await prepareRecordDeletion({
+          recordType: "worker", id, workerIds: [id], client,
+        });
 
         // Delete the worker first.
         const result = await client.delete(workers).where(eq(workers.id, id)).returning();
 
         // If worker was deleted, also delete the corresponding contact using contact storage
         if (result.length > 0) {
-          await deleteCoverageSpansForWorkers([id]);
-          await enqueueWorkerBenefitRoleHistoryInvalidations([...affectedWorkers]);
+          await finishRecordDeletion(deletionEffects);
           await contactsStorage.deleteContact(worker.contactId);
           // Announce the deletion once it is durable, so the areas that hang off
           // a worker with no foreign key (notes, file attachments) clean up now

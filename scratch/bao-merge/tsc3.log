@@ -1,0 +1,15 @@
+
+> rest-express@1.0.0 precheck
+> npm run components:discover
+
+
+> rest-express@1.0.0 components:discover
+> tsx scripts/optional-components.ts
+
+Discovered 44 optional component(s)
+
+> rest-express@1.0.0 check
+> node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.server.json && node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.client.json
+
+client/src/pages/login.tsx(40,3): error TS2304: Cannot find name 'useEffect'.
+exit 2

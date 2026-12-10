@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./plugins/processes";
 import { logger } from "../../../logger";
 import {
   registerPluginKind,
@@ -36,7 +37,7 @@ function registerDataRetentionKind(): void {
     sortEntries: (a, b) => a.id.localeCompare(b.id),
     validateConfig: async (plugin, config) => {
       if (!plugin.configSchema) return { valid: true };
-      const { validateAgainstSchema } = await import("../../../lib/json-schema-validator");
+      const { validateAgainstSchema } = await import("../../../utils/json-schema-validator");
       const result = validateAgainstSchema(plugin.configSchema, config ?? {});
       return { valid: result.valid, errors: result.errors };
     },
@@ -86,10 +87,7 @@ export function initializeDataRetentionPluginSystem(): void {
 }
 
 // Plugin registrations (side-effect imports — each file self-registers).
-import "./plugins/expiredHfe";
-import "./plugins/expiredEba";
 import "./plugins/expiredFloodEvents";
 import "./plugins/oldCronLogs";
+import "./plugins/logEntries";
 import "./plugins/expiredReports";
-import "./plugins/edlsSheetSnapshots";
-import "./plugins/sessionHistory";

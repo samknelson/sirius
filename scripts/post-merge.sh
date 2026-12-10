@@ -9,17 +9,49 @@
 # in automation).
 #
 # Idempotent and non-interactive. Stdin is closed by the runner.
-set -e
+set -euo pipefail
 
-echo "[post-merge] Installing npm dependencies"
-npm install --no-audit --no-fund
+# Fail before installation if an integrated security assessment lost real files.
+# This reads committed main blobs, not asset metadata or the worker's filesystem.
+node scripts/dev/check-security-audits.mjs --committed
+
+# Retained working documents are tracked and transferred by Git.
+# Directory creation is safe to repeat and must never clear existing contents.
+mkdir -p scratch/reviews
+
+# Serialize dependency replacement across setup invocations.
+mkdir -p .cache
+exec 9>.cache/post-merge-install.lock
+flock -w 120 9
+mkdir -p scratch/.cache
+install_log=$(mktemp scratch/.cache/post-merge-install.XXXXXX)
+trap 'rm -f "$install_log"' EXIT
+
+echo "[post-merge] Checking runtime and installing locked npm dependencies"
+test "$(node --version)" = "v$(cat .node-version)" || {
+  echo "[post-merge] Wrong Node runtime; reload the Replit Nix environment" >&2
+  exit 1
+}
+if npm ci --no-audit --no-fund >"$install_log" 2>&1; then
+  cat "$install_log"
+else
+  status=$?
+  cat "$install_log" >&2
+  # A concurrent process can finish writing a generated file while npm removes
+  # the old tree. Retry cleanup once, but never hide other installation errors.
+  if grep -q 'ENOTEMPTY' "$install_log"; then
+    echo "[post-merge] Retrying locked install after directory cleanup raced"
+    npm ci --no-audit --no-fund
+  else
+    exit "$status"
+  fi
+fi
 
 # Core-migration version-counter collision guard (the 1117/1120 incident).
-# Checks every newly added scripts/migrate/core file against BOTH deployment
-# branches (origin/bao-dev and origin/bao-prd), so merges in either direction
-# cannot introduce a migration numbered at or below the target branch's max —
-# which a deployed database's shared migrations_version counter would
-# silently skip, stranding prod at the drift gate.
+# Checks every newly added scripts/migrate/core file against origin/main, so a
+# merge cannot introduce a migration numbered at or below main's max — which a
+# deployed database's shared migrations_version counter would silently skip,
+# stranding prod at the drift gate.
 echo "[post-merge] Checking core migration version collisions"
 bash scripts/dev/check-migrations-merge.sh
 

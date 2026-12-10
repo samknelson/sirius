@@ -1,7 +1,9 @@
 import { createNoopValidator } from "../utils/validation";
 import { getClient } from "../transaction-context";
 import { jobRuns, users, type JobRun, type InsertJobRun } from "@shared/schema";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { PoolClient } from "pg";
 
 export const validate = createNoopValidator<InsertJobRun, JobRun>();
 
@@ -12,15 +14,29 @@ export type JobRunWithUser = JobRun & {
 };
 
 export interface JobRunStorage {
-  list(filters?: { configurationId?: string; pluginKind?: string; pluginId?: string; status?: string }): Promise<JobRunWithUser[]>;
+  list(filters?: { configurationId?: string; pluginKind?: string; pluginId?: string; status?: string; limit?: number; offset?: number; summaryOnly?: boolean }): Promise<JobRunWithUser[]>;
   getById(id: string): Promise<JobRunWithUser | undefined>;
   getLatestByConfigurationId(configurationId: string): Promise<JobRunWithUser | undefined>;
   getLatestByPlugin(pluginKind: string, pluginId: string): Promise<JobRunWithUser | undefined>;
   getLastSuccessfulLiveRun(configurationId: string): Promise<JobRun | undefined>;
-  create(run: InsertJobRun): Promise<JobRun>;
-  update(id: string, updates: Partial<InsertJobRun>): Promise<JobRun | undefined>;
+  create(run: InsertJobRun, owner?: PoolClient): Promise<JobRun>;
+  update(id: string, updates: Partial<InsertJobRun>, owner?: PoolClient): Promise<JobRun | undefined>;
+  interruptIfRunning(id: string, error: string): Promise<void>;
+  interruptAbandonedCronRuns(pluginId: string, currentRunId: string, owner: PoolClient): Promise<number>;
   delete(id: string): Promise<boolean>;
 }
+
+// Cron's scheduler (including manual runs) omits startedAt, as required by
+// InsertJobRun: now() stores the SQL session's wall clock. Drizzle normally
+// labels naive fields UTC, which shifts that start a second time on display.
+// Other run kinds are intentionally untouched, as are ORM-written completions.
+// Keep this on display reads only: scheduling/dueness retains its existing path.
+const displayedStartInstant = sql`
+  CASE WHEN ${jobRuns.pluginKind} = 'cron'
+    THEN ${jobRuns.startedAt} AT TIME ZONE current_setting('TimeZone')
+    ELSE ${jobRuns.startedAt} AT TIME ZONE 'UTC'
+  END
+`.mapWith((value: string) => new Date(value));
 
 const withUser = {
   id: jobRuns.id,
@@ -39,7 +55,7 @@ const withUser = {
   cancelRequested: jobRuns.cancelRequested,
   confirmationHash: jobRuns.confirmationHash,
   confirmationUsedAt: jobRuns.confirmationUsedAt,
-  startedAt: jobRuns.startedAt,
+  startedAt: displayedStartInstant,
   completedAt: jobRuns.completedAt,
   triggeredBy: jobRuns.triggeredBy,
   userFirstName: users.firstName,
@@ -57,11 +73,28 @@ export function createJobRunStorage(): JobRunStorage {
       if (filters?.status) conditions.push(eq(jobRuns.status, filters.status));
 
       const query = getClient()
-        .select(withUser)
+        .select(filters?.summaryOnly ? {
+          ...withUser,
+          // Scheduler output starts with timing fields before the potentially
+          // huge summary. Extract only that header; do not cast arbitrary
+          // legacy text to JSON or infer duration from naive timestamps.
+          output: sql<string | null>`json_build_object('executionTimeSec',
+            substring(${jobRuns.output} from
+              '^[[:space:]]*[{][[:space:]]*"executionTimeMs"[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]*,[[:space:]]*"executionTimeSec"[[:space:]]*:[[:space:]]*"([0-9]+[.][0-9]+)"'
+            ))::text`,
+          input: sql<null>`null`,
+          progress: sql<null>`null`,
+          checkpoint: sql<null>`null`,
+          error: sql<string | null>`left(${jobRuns.error}, 500)`,
+        } : withUser)
         .from(jobRuns)
         .leftJoin(users, eq(jobRuns.triggeredBy, users.id))
-        .orderBy(desc(jobRuns.startedAt));
-      return conditions.length ? query.where(and(...conditions)) : query;
+        .where(and(...conditions))
+        .orderBy(desc(jobRuns.startedAt), desc(jobRuns.id))
+        .$dynamic();
+      if (filters?.limit !== undefined) query.limit(filters.limit);
+      if (filters?.offset !== undefined) query.offset(filters.offset);
+      return query;
     },
 
     async getById(id): Promise<JobRunWithUser | undefined> {
@@ -115,19 +148,51 @@ export function createJobRunStorage(): JobRunStorage {
       return run;
     },
 
-    async create(insertRun): Promise<JobRun> {
+    async create(insertRun, owner): Promise<JobRun> {
       validate.validateOrThrow(insertRun);
-      const [run] = await getClient().insert(jobRuns).values(insertRun).returning();
+      // Cron admissions use the short semaphore-guarded transaction:
+      // a delayed contender must not publish history behind recovery.
+      const [run] = await (owner ? drizzle(owner) : getClient()).insert(jobRuns).values(insertRun).returning();
       return run;
     },
 
-    async update(id, updates): Promise<JobRun | undefined> {
-      const [run] = await getClient()
+    async update(id, updates, owner): Promise<JobRun | undefined> {
+      const [run] = await (owner ? drizzle(owner) : getClient())
         .update(jobRuns)
         .set(updates)
-        .where(eq(jobRuns.id, id))
+        .where(owner ? and(eq(jobRuns.id, id), eq(jobRuns.status, "running")) : eq(jobRuns.id, id))
         .returning();
       return run;
+    },
+
+    async interruptIfRunning(id, error) {
+      // Independent, bounded coordination write, never overwrite recovery/success.
+      const { semaphoreHistoryTransaction } = await import("./semaphores");
+      await semaphoreHistoryTransaction(async client => {
+        await drizzle(client).update(jobRuns).set({
+          status: "interrupted", completedAt: new Date(), error,
+        }).where(and(eq(jobRuns.id, id), eq(jobRuns.pluginKind, "cron"), eq(jobRuns.status, "running")));
+      });
+    },
+
+    // Caller has validated and row-locked the semaphore in this transaction. History is
+    // created only AFTER acquiring that lock, so every other running execute
+    // row is from an older ownership, regardless of clocks/configuration/mode.
+    // The lease guard checks database expiry again before commit. Worker units
+    // using that same semaphore row fence recovery until they commit/roll back.
+    async interruptAbandonedCronRuns(pluginId, currentRunId, owner): Promise<number> {
+      const rows = await drizzle(owner).update(jobRuns).set({
+        status: "interrupted",
+        completedAt: new Date(),
+        error: "Previous cron execution lost ownership without a recorded result. Partial work may still be finishing; nothing was automatically replayed.",
+      }).where(and(
+        eq(jobRuns.pluginKind, "cron"),
+        eq(jobRuns.pluginId, pluginId),
+        eq(jobRuns.operation, "execute"),
+        eq(jobRuns.status, "running"),
+        sql`${jobRuns.id} <> ${currentRunId}`,
+      )).returning({ id: jobRuns.id });
+      return rows.length;
     },
 
     async delete(id): Promise<boolean> {

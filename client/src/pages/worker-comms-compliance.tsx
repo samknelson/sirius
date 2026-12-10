@@ -7,10 +7,10 @@ import {
 } from "lucide-react";
 import { getCommStatusLabel } from "@shared/commStatus";
 import type {
-  ComplianceView, ResolvedBenefitPeriod, WorkerCommsDefinition, WorkerCommsDefinitionInput,
+  ComplianceView, WorkerCommsDefinition, WorkerCommsDefinitionInput,
   WorkerCommsOptions, WorkerCommsReport,
 } from "@shared/worker-comms-compliance";
-import { resolveBenefitPeriod } from "@shared/worker-comms-compliance";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,20 +19,14 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ListBulkAction } from "@/components/bulk/list-bulk-action";
+import type { ContactListMessageActionProps } from "@/lib/contact-list-message-slot";
 import { CommsDefinitionEditor } from "@/components/workers/comms-definition-editor";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { formatYmdMonth } from "@shared/utils/date";
 
 const PAGE_SIZE = 50;
 const REPORT_KEY = "/api/worker-comms-compliance/report";
-
-function formatMonth(month: string) {
-  // A month is a calendar value, not an instant in the viewer's zone.
-  return formatYmdMonth(`${month}-01`);
-}
 
 function reportUrl(id: string, view: ComplianceView, page: number) {
   const params = new URLSearchParams({ view, page: String(page), pageSize: String(PAGE_SIZE) });
@@ -119,17 +113,6 @@ export default function WorkerCommsCompliance() {
     enabled: !!activeDefinition,
   });
   const report = reportQuery.data;
-  let resolvedBenefitPeriod: ResolvedBenefitPeriod | undefined;
-  if (report && activeDefinition) {
-    resolvedBenefitPeriod = report.benefitPeriod;
-    if (!resolvedBenefitPeriod) {
-      try {
-        resolvedBenefitPeriod = resolveBenefitPeriod(activeDefinition.population, report.benefitMonth);
-      } catch {
-        resolvedBenefitPeriod = undefined;
-      }
-    }
-  }
   const rows = report?.rows ?? [];
   const total = report?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -278,16 +261,12 @@ export default function WorkerCommsCompliance() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canBulk && activeDefinition && reportReady && (
-              <ListBulkAction
-                selectedContactIds={Array.from(selectedIds)}
-                totalMatching={total}
-                visibleSelectedCount={visibleSelectedCount}
-                onSelectAllMatching={selectAllMatching}
-                isSelectingAllMatching={isSelectingAll}
-                sourceLabel={activeDefinition.name}
-                testIdPrefix="worker-comms-compliance-bulk"
-                reportSelection={{ definitionId: activeDefinition.id, view }}
-              />
+              <ComponentSlot name="contact-list.message-action" props={{
+                selectedContactIds: Array.from(selectedIds), totalMatching: total, visibleSelectedCount,
+                onSelectAllMatching: selectAllMatching, isSelectingAllMatching: isSelectingAll,
+                sourceLabel: activeDefinition.name, testIdPrefix: "worker-comms-compliance-bulk",
+                reportSelection: { definitionId: activeDefinition.id, view },
+              } satisfies ContactListMessageActionProps} />
             )}
             {canManage && (
               <Button size="sm" onClick={() => openEditor(null)}><Plus className="mr-2 h-4 w-4" />New definition</Button>
@@ -304,10 +283,10 @@ export default function WorkerCommsCompliance() {
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Monthly distribution review</p>
               <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Make the missing list actionable.</h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                A definition describes who should receive a notice and which tagged communication records count as evidence. Each definition can use the current benefit month, all past benefit history, a rolling lookback, or a specific date range.
+                A definition describes who should receive a notice and which tagged communication records count as evidence.<ComponentSlot name="workers.comms.introduction" props={{}} />
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                {canManage ? <Button onClick={() => openEditor(null)}><Plus className="mr-2 h-4 w-4" />Create a definition</Button> : <p className="rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">Ask a benefits administrator to create the first definition.</p>}
+                {canManage ? <Button onClick={() => openEditor(null)}><Plus className="mr-2 h-4 w-4" />Create a definition</Button> : <p className="rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">Ask an administrator to create the first definition.</p>}
               </div>
             </div>
           </section>
@@ -333,7 +312,7 @@ export default function WorkerCommsCompliance() {
                     )}
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {report ? `Benefit history: ${resolvedBenefitPeriod?.label ?? "period unavailable"}. Reference month: ${formatMonth(resolvedBenefitPeriod?.referenceMonth ?? report.benefitMonth)}.` : "Benefit history is evaluated using the report’s reference month."} {activeDefinition?.population.benefitIds.length ? "Any selected benefit overlapping any included month is enough to match." : "Benefits do not restrict this population."} A draft or queue action alone is not evidence: history must show the selected tag and status. Offline does not confirm physical receipt.
+                    <ComponentSlot name="workers.comms.period" props={{ definition: activeDefinition, record: report }} />A draft or queue action alone is not evidence: history must show the selected tag and status. Offline does not confirm physical receipt.
                   </p>
                   {activeDefinition && (
                     <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -458,7 +437,7 @@ export default function WorkerCommsCompliance() {
                   )}
                 </section>
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Population eligibility uses the configured benefit-history period at month granularity; when benefits are selected, one selected benefit in any included month is enough. Evidence matches the configured tag, status, medium, and separate communication sent-date range. For postal or other offline communications, the recorded status is not proof of physical receipt.
+                  <ComponentSlot name="workers.comms.period" props={{ variant: "qualification" }} />Evidence matches the configured tag, status, medium, and separate communication sent-date range. For postal or other offline communications, the recorded status is not proof of physical receipt.
                 </p>
               </>
             )}

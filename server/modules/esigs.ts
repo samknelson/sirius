@@ -1,16 +1,12 @@
+import { associatedDocumentPolicy } from "@shared/document-access-policy";
 import type { Express } from "express";
 import type { IStorage } from "../storage/database";
 import { insertEsigSchema, insertFileSchema } from "@shared/schema";
-import { ObjectStorageNotConfiguredError, ObjectStorageConnectionError } from "../services/objectStorage";
 import { fileSystemService, FileSystemNotConfiguredError } from "../services/files";
-import multer from "multer";
+import { createBoundedUpload } from "../middleware/bounded-upload";
 import crypto from "crypto";
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 20 * 1024 * 1024, // 20MB limit for documents
-  },
+const upload = createBoundedUpload(20 * 1024 * 1024, {
   fileFilter: (req, file, cb) => {
     const allowedMimes = [
       "application/pdf",
@@ -140,12 +136,7 @@ export function registerEsigsRoutes(
       // Entity-based access check
       const { entityType, entityId } = req.body;
       if (entityType && entityId) {
-        // Map entity type to the appropriate edit policy
-        const policyMap: Record<string, string> = {
-          cardcheck: "cardcheck.edit",
-        };
-        
-        const policyId = policyMap[entityType];
+        const policyId = associatedDocumentPolicy(entityType, "edit", "signature");
         if (!policyId) {
           return res.status(400).json({ message: `Unsupported entity type: ${entityType}` });
         }
@@ -241,18 +232,6 @@ export function registerEsigsRoutes(
       
       if (error instanceof FileSystemNotConfiguredError) {
         return res.status(503).json({ message: error.message });
-      }
-      
-      if (error instanceof ObjectStorageNotConfiguredError) {
-        return res.status(503).json({ 
-          message: "Document storage is not configured. Please contact an administrator to set up Object Storage in the Replit workspace." 
-        });
-      }
-      
-      if (error instanceof ObjectStorageConnectionError) {
-        return res.status(503).json({ 
-          message: error.message 
-        });
       }
       
       res.status(500).json({ message: error.message || "Failed to upload document" });

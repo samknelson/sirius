@@ -1,0 +1,1097 @@
+{
+  "snapshot": "36910fb24210c4db2b623372730d9a5088901c3f",
+  "components": [
+    {
+      "id": "bargainingunits",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "cardcheck"
+      ]
+    },
+    {
+      "id": "bookmark",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "bulk",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "cardcheck"
+      ]
+    },
+    {
+      "id": "cardcheck",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "bargainingunits",
+        "sitespecific.btu"
+      ]
+    },
+    {
+      "id": "contract",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "contract.chat",
+      "dependsOn": [
+        "contract"
+      ],
+      "reachable": [
+        "contract"
+      ],
+      "observed": []
+    },
+    {
+      "id": "contract.chat.foray",
+      "dependsOn": [
+        "contract.chat"
+      ],
+      "reachable": [
+        "contract",
+        "contract.chat"
+      ],
+      "observed": [
+        "contract.chat"
+      ]
+    },
+    {
+      "id": "debug",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "dispatch.facility",
+        "dispatch.job_group",
+        "facility"
+      ]
+    },
+    {
+      "id": "dispatch.asi",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.ban",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.bullpen",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.department",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.dnc",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.eba",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.facility",
+      "dependsOn": [
+        "dispatch",
+        "facility"
+      ],
+      "reachable": [
+        "dispatch",
+        "facility"
+      ],
+      "observed": [
+        "dispatch",
+        "facility"
+      ]
+    },
+    {
+      "id": "dispatch.fore",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "bulk",
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.hfe",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "dispatch.job_group",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "dispatch.singleshift",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "edls",
+      "dependsOn": [
+        "dispatch.job_group",
+        "facility"
+      ],
+      "reachable": [
+        "dispatch.job_group",
+        "facility"
+      ],
+      "observed": [
+        "dispatch.job_group",
+        "facility",
+        "worker.tos"
+      ]
+    },
+    {
+      "id": "employer.company",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "employer.login",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "event",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "ledger"
+      ]
+    },
+    {
+      "id": "facility",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "grievance",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "grievance.contract",
+      "dependsOn": [
+        "grievance",
+        "contract"
+      ],
+      "reachable": [
+        "contract",
+        "grievance"
+      ],
+      "observed": [
+        "contract",
+        "grievance"
+      ]
+    },
+    {
+      "id": "grievance.settlement",
+      "dependsOn": [
+        "grievance"
+      ],
+      "reachable": [
+        "grievance"
+      ],
+      "observed": [
+        "grievance"
+      ]
+    },
+    {
+      "id": "internationalization",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "internationalization.weglot",
+      "dependsOn": [
+        "internationalization"
+      ],
+      "reachable": [
+        "internationalization"
+      ],
+      "observed": []
+    },
+    {
+      "id": "ledger",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "ledger.payment.batch",
+        "trust.providers"
+      ]
+    },
+    {
+      "id": "ledger.dummy_gateway",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "ledger.payment.batch",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "ledger.stripe",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "sitespecific.bao",
+      "dependsOn": [
+        "ledger",
+        "trust.benefits",
+        "trust.providers.edi",
+        "worker.relations",
+        "facility",
+        "trust.elections"
+      ],
+      "reachable": [
+        "facility",
+        "ledger",
+        "system.sftp.client",
+        "trust.benefits",
+        "trust.elections",
+        "trust.providers.edi",
+        "worker.relations"
+      ],
+      "observed": [
+        "facility",
+        "ledger",
+        "trust.benefits",
+        "trust.benefits.eligibility.exemptions",
+        "trust.benefits.scan",
+        "trust.elections",
+        "trust.providers",
+        "trust.providers.edi",
+        "worker.relations"
+      ]
+    },
+    {
+      "id": "sitespecific.bao.s1migration",
+      "dependsOn": [
+        "sitespecific.bao",
+        "cardcheck",
+        "trust.benefits",
+        "trust.benefits.eligibility.exemptions",
+        "trust.elections",
+        "worker.relations"
+      ],
+      "reachable": [
+        "cardcheck",
+        "facility",
+        "ledger",
+        "sitespecific.bao",
+        "system.sftp.client",
+        "trust.benefits",
+        "trust.benefits.eligibility.exemptions",
+        "trust.elections",
+        "trust.providers.edi",
+        "worker.relations"
+      ],
+      "observed": [
+        "cardcheck",
+        "ledger",
+        "sitespecific.bao",
+        "trust.benefits",
+        "trust.benefits.eligibility.exemptions",
+        "trust.benefits.scan",
+        "trust.elections",
+        "trust.providers",
+        "worker.relations"
+      ]
+    },
+    {
+      "id": "sitespecific.btu",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "bargainingunits",
+        "cardcheck"
+      ]
+    },
+    {
+      "id": "sitespecific.btu.political",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "sitespecific.freeman",
+      "dependsOn": [
+        "edls"
+      ],
+      "reachable": [
+        "dispatch.job_group",
+        "edls",
+        "facility"
+      ],
+      "observed": [
+        "dispatch.job_group",
+        "edls",
+        "facility"
+      ]
+    },
+    {
+      "id": "sitespecific.freeman.authorization",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "sitespecific.freeman.edls_migrate",
+      "dependsOn": [
+        "edls",
+        "sitespecific.freeman"
+      ],
+      "reachable": [
+        "dispatch.job_group",
+        "edls",
+        "facility",
+        "sitespecific.freeman"
+      ],
+      "observed": [
+        "dispatch.job_group",
+        "edls",
+        "facility",
+        "sitespecific.freeman"
+      ]
+    },
+    {
+      "id": "sitespecific.gbhet",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "sitespecific.gbhet.legal",
+      "dependsOn": [
+        "sitespecific.gbhet",
+        "ledger",
+        "trust.benefits"
+      ],
+      "reachable": [
+        "ledger",
+        "sitespecific.gbhet",
+        "trust.benefits"
+      ],
+      "observed": [
+        "ledger",
+        "trust.benefits"
+      ]
+    },
+    {
+      "id": "sitespecific.gbhet.pension",
+      "dependsOn": [
+        "sitespecific.gbhet",
+        "ledger"
+      ],
+      "reachable": [
+        "ledger",
+        "sitespecific.gbhet"
+      ],
+      "observed": [
+        "ledger"
+      ]
+    },
+    {
+      "id": "sitespecific.gbhet.shifts",
+      "dependsOn": [
+        "sitespecific.gbhet",
+        "ledger"
+      ],
+      "reachable": [
+        "ledger",
+        "sitespecific.gbhet"
+      ],
+      "observed": [
+        "bargainingunits",
+        "ledger"
+      ]
+    },
+    {
+      "id": "sitespecific.hta",
+      "dependsOn": [
+        "dispatch",
+        "employer.company"
+      ],
+      "reachable": [
+        "dispatch",
+        "employer.company"
+      ],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "sitespecific.t631",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "sitespecific.t631.client",
+      "dependsOn": [
+        "edls",
+        "worker.tos",
+        "worker.aat"
+      ],
+      "reachable": [
+        "dispatch.job_group",
+        "edls",
+        "facility",
+        "worker.aat",
+        "worker.tos"
+      ],
+      "observed": [
+        "dispatch.job_group",
+        "edls",
+        "facility",
+        "worker.aat",
+        "worker.tos"
+      ]
+    },
+    {
+      "id": "sitespecific.t631.interviews",
+      "dependsOn": [
+        "dispatch"
+      ],
+      "reachable": [
+        "dispatch"
+      ],
+      "observed": [
+        "bulk",
+        "dispatch",
+        "dispatch.facility"
+      ]
+    },
+    {
+      "id": "system.mask_mode",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "system.session_history",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "system.sftp.client",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "trust.benefits",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "trust.benefits.scan"
+      ]
+    },
+    {
+      "id": "trust.benefits.eligibility.exemptions",
+      "dependsOn": [
+        "trust.benefits"
+      ],
+      "reachable": [
+        "trust.benefits"
+      ],
+      "observed": []
+    },
+    {
+      "id": "trust.benefits.scan",
+      "dependsOn": [
+        "trust.benefits"
+      ],
+      "reachable": [
+        "trust.benefits"
+      ],
+      "observed": [
+        "trust.benefits",
+        "trust.elections",
+        "worker.relations"
+      ]
+    },
+    {
+      "id": "trust.elections",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "trust.benefits"
+      ]
+    },
+    {
+      "id": "trust.providers",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "ledger"
+      ]
+    },
+    {
+      "id": "trust.providers.edi",
+      "dependsOn": [
+        "system.sftp.client",
+        "worker.relations",
+        "trust.benefits"
+      ],
+      "reachable": [
+        "system.sftp.client",
+        "trust.benefits",
+        "worker.relations"
+      ],
+      "observed": [
+        "system.sftp.client",
+        "trust.benefits",
+        "trust.providers",
+        "worker.relations"
+      ]
+    },
+    {
+      "id": "trust.providers.login",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "worker.aat",
+      "dependsOn": [
+        "edls"
+      ],
+      "reachable": [
+        "dispatch.job_group",
+        "edls",
+        "facility"
+      ],
+      "observed": [
+        "edls"
+      ]
+    },
+    {
+      "id": "worker.badges",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "worker.certifications",
+      "dependsOn": [
+        "worker.skills"
+      ],
+      "reachable": [
+        "worker.skills"
+      ],
+      "observed": [
+        "worker.skills"
+      ]
+    },
+    {
+      "id": "worker.comms_compliance",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "sitespecific.btu.political"
+      ]
+    },
+    {
+      "id": "worker.login",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "worker.ratings",
+      "dependsOn": [
+        "edls"
+      ],
+      "reachable": [
+        "dispatch.job_group",
+        "edls",
+        "facility"
+      ],
+      "observed": [
+        "edls"
+      ]
+    },
+    {
+      "id": "worker.relations",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": []
+    },
+    {
+      "id": "worker.skills",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "dispatch"
+      ]
+    },
+    {
+      "id": "worker.steward",
+      "dependsOn": [],
+      "reachable": [],
+      "observed": [
+        "bargainingunits",
+        "cardcheck",
+        "event",
+        "ledger",
+        "sitespecific.btu"
+      ]
+    },
+    {
+      "id": "worker.tos",
+      "dependsOn": [
+        "edls"
+      ],
+      "reachable": [
+        "dispatch.job_group",
+        "edls",
+        "facility"
+      ],
+      "observed": [
+        "edls"
+      ]
+    }
+  ],
+  "namespaces": {
+    "ledger": "ledger",
+    "workerCommsCompliance": "worker.comms_compliance",
+    "trustBenefits": "trust.benefits",
+    "trustProviders": "trust.providers",
+    "trustProviderContacts": "trust.providers",
+    "trust": "trust.benefits",
+    "trustWmbEvents": "trust.benefits",
+    "workerBenefitRoleHistory": "trust.benefits",
+    "wmbScanQueue": "trust.benefits.scan",
+    "workerTrustElections": "trust.elections",
+    "trustBenefitEligibilityExemptions": "trust.benefits.eligibility.exemptions",
+    "cardcheckDefinitions": "cardcheck",
+    "cardchecks": "cardcheck",
+    "facilities": "facility",
+    "facilityContacts": "facility",
+    "dispatchJobs": "dispatch",
+    "dispatches": "dispatch",
+    "dispatchJobGroups": "dispatch.job_group",
+    "dispatchJobFacility": "dispatch.facility",
+    "events": "event",
+    "eventOccurrences": "event",
+    "eventParticipants": "event",
+    "bargainingUnits": "bargainingunits",
+    "contracts": "contract",
+    "companies": "employer.company",
+    "employerCompanies": "employer.company",
+    "bulkMessages": "bulk",
+    "bulkRecipients": "bulk",
+    "btuCsg": "sitespecific.btu",
+    "btuEmployerMap": "sitespecific.btu",
+    "btuTerritories": "sitespecific.btu",
+    "btuSchoolTypes": "sitespecific.btu",
+    "btuRegions": "sitespecific.btu",
+    "btuSchoolAttributes": "sitespecific.btu",
+    "btuPolitical": "sitespecific.btu.political",
+    "bookmarks": "bookmark",
+    "dispatchJobEvents": "dispatch.bullpen",
+    "workerDispatchDepartments": "dispatch.department",
+    "dispatchJobDepartments": "dispatch.department",
+    "workerDispatchDnc": "dispatch.dnc",
+    "dispatchJobFore": "dispatch.fore",
+    "edlsSheets": "edls",
+    "edlsCrews": "edls",
+    "edlsAssignments": "edls",
+    "workerEdls": "edls",
+    "edlsWorkerDirectory": "edls",
+    "grievanceNameDenorm": "grievance",
+    "grievanceStepsDenorm": "grievance",
+    "grievances": "grievance",
+    "grievanceStatusHistory": "grievance",
+    "grievanceTimelineTemplates": "grievance",
+    "grievanceContracts": "grievance.contract",
+    "grievanceSettlements": "grievance.settlement",
+    "baoLedger": "sitespecific.bao",
+    "baoImmediateEligibility": "sitespecific.bao",
+    "baoEmployerRates": "sitespecific.bao",
+    "baoRateSources": "sitespecific.bao",
+    "baoDistanceCache": "sitespecific.bao",
+    "baoBeneficiaries": "sitespecific.bao",
+    "baoCobraRates": "sitespecific.bao",
+    "baoCobraCases": "sitespecific.bao",
+    "baoNoteTags": "sitespecific.bao",
+    "baoCases": "sitespecific.bao",
+    "baoDisabilityCredit": "sitespecific.bao",
+    "baoDpRates": "sitespecific.bao",
+    "baoEeContributionRates": "sitespecific.bao",
+    "baoPremiumRates": "sitespecific.bao",
+    "baoPremiumFiles": "sitespecific.bao",
+    "baoWithholdingAllocations": "sitespecific.bao",
+    "openEnrollmentWindows": "sitespecific.bao",
+    "freemanWorkerIdentities": "sitespecific.freeman",
+    "freemanCrewleads": "sitespecific.freeman",
+    "freemanEdlsMigrateStaging": "sitespecific.freeman.edls_migrate",
+    "gbhetPension": "sitespecific.gbhet.pension",
+    "gbhetShifts": "sitespecific.gbhet.shifts",
+    "wizardWorkLocationMappings": "sitespecific.gbhet.shifts",
+    "t631Interviews": "sitespecific.t631.interviews",
+    "sessionHistory": "system.session_history",
+    "sftpClientDestinations": "system.sftp.client",
+    "workerAat": "worker.aat",
+    "workerBadgesDenorm": "worker.badges",
+    "workerCertifications": "worker.certifications",
+    "workerRatings": "worker.ratings",
+    "workerRelations": "worker.relations",
+    "workerSkills": "worker.skills",
+    "workerStewardAssignments": "worker.steward",
+    "workerTos": "worker.tos"
+  },
+  "coreOwnershipPrefixes": [
+    [
+      "server/storage/worker-comms-compliance",
+      "worker.comms_compliance"
+    ],
+    [
+      "server/services/benefits-scan",
+      "trust.benefits.scan"
+    ],
+    [
+      "server/storage/sitespecific/btu/political",
+      "sitespecific.btu.political"
+    ],
+    [
+      "shared/schema/sitespecific/btu/political",
+      "sitespecific.btu.political"
+    ],
+    [
+      "server/modules/sitespecific/btu/political",
+      "sitespecific.btu.political"
+    ],
+    [
+      "server/storage/sitespecific/btu",
+      "sitespecific.btu"
+    ],
+    [
+      "server/modules/sitespecific/btu",
+      "sitespecific.btu"
+    ],
+    [
+      "shared/schema/sitespecific/btu",
+      "sitespecific.btu"
+    ],
+    [
+      "server/storage/trust/eligibility-exemptions",
+      "trust.benefits.eligibility.exemptions"
+    ],
+    [
+      "shared/schema/trust/eligibility-exemptions",
+      "trust.benefits.eligibility.exemptions"
+    ],
+    [
+      "server/storage/wmb-scan-queue",
+      "trust.benefits.scan"
+    ],
+    [
+      "server/services/wmb-scan",
+      "trust.benefits.scan"
+    ],
+    [
+      "server/storage/trust/elections",
+      "trust.elections"
+    ],
+    [
+      "server/modules/trust/elections",
+      "trust.elections"
+    ],
+    [
+      "shared/schema/trust/elections",
+      "trust.elections"
+    ],
+    [
+      "server/storage/ledger-payment-batch",
+      "ledger.payment.batch"
+    ],
+    [
+      "shared/schema/ledger/payment-batch",
+      "ledger.payment.batch"
+    ],
+    [
+      "server/storage/dispatch/job-group",
+      "dispatch.job_group"
+    ],
+    [
+      "shared/schema/dispatch/job-group",
+      "dispatch.job_group"
+    ],
+    [
+      "server/storage/dispatch/facility",
+      "dispatch.facility"
+    ],
+    [
+      "shared/schema/dispatch/facility",
+      "dispatch.facility"
+    ],
+    [
+      "server/modules/dispatch",
+      "dispatch"
+    ],
+    [
+      "server/storage/dispatch",
+      "dispatch"
+    ],
+    [
+      "shared/schema/dispatch",
+      "dispatch"
+    ],
+    [
+      "server/plugins/dispatch",
+      "dispatch"
+    ],
+    [
+      "server/storage/trust/providers",
+      "trust.providers"
+    ],
+    [
+      "server/modules/trust/providers",
+      "trust.providers"
+    ],
+    [
+      "server/storage/trust/benefit",
+      "trust.benefits"
+    ],
+    [
+      "server/storage/trust/wmb",
+      "trust.benefits"
+    ],
+    [
+      "server/modules/trust/benefit",
+      "trust.benefits"
+    ],
+    [
+      "server/modules/trust/wmb",
+      "trust.benefits"
+    ],
+    [
+      "server/storage/worker-benefit-role-history",
+      "trust.benefits"
+    ],
+    [
+      "server/storage/ledger",
+      "ledger"
+    ],
+    [
+      "server/modules/ledger",
+      "ledger"
+    ],
+    [
+      "server/plugins/ledger",
+      "ledger"
+    ],
+    [
+      "shared/schema/ledger",
+      "ledger"
+    ],
+    [
+      "server/storage/bulk",
+      "bulk"
+    ],
+    [
+      "server/modules/bulk",
+      "bulk"
+    ],
+    [
+      "shared/schema/bulk",
+      "bulk"
+    ],
+    [
+      "server/storage/facilit",
+      "facility"
+    ],
+    [
+      "server/modules/facilit",
+      "facility"
+    ],
+    [
+      "shared/schema/facility",
+      "facility"
+    ],
+    [
+      "server/storage/cardcheck",
+      "cardcheck"
+    ],
+    [
+      "server/modules/cardcheck",
+      "cardcheck"
+    ],
+    [
+      "shared/schema/cardcheck",
+      "cardcheck"
+    ],
+    [
+      "server/storage/contract",
+      "contract"
+    ],
+    [
+      "server/modules/contract",
+      "contract"
+    ],
+    [
+      "shared/schema/contract",
+      "contract"
+    ],
+    [
+      "server/storage/events",
+      "event"
+    ],
+    [
+      "server/modules/events",
+      "event"
+    ],
+    [
+      "shared/schema/event",
+      "event"
+    ],
+    [
+      "server/storage/bargaining",
+      "bargainingunits"
+    ]
+  ],
+  "cycles": {
+    "declared": [],
+    "productionObserved": [
+      [
+        "ledger",
+        "trust.providers"
+      ],
+      [
+        "bargainingunits",
+        "cardcheck",
+        "sitespecific.btu"
+      ],
+      [
+        "trust.benefits",
+        "trust.benefits.scan",
+        "trust.elections"
+      ],
+      [
+        "dispatch",
+        "dispatch.facility"
+      ]
+    ],
+    "includingTools": [
+      [
+        "ledger",
+        "trust.providers"
+      ],
+      [
+        "bargainingunits",
+        "cardcheck",
+        "sitespecific.btu"
+      ],
+      [
+        "trust.benefits",
+        "trust.benefits.scan",
+        "trust.elections"
+      ],
+      [
+        "dispatch",
+        "dispatch.facility"
+      ],
+      [
+        "edls",
+        "worker.tos"
+      ]
+    ]
+  }
+}

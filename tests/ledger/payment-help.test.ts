@@ -9,6 +9,13 @@ import { adminAssistedWorkerPaymentHelp, adminTestPaymentHelp, onlineCheckoutHel
 import { workerPaymentMethodsHelp } from "../../server/help/system/worker-payment-methods";
 import { likePatternMatches } from "../../server/help/path-match";
 import { sanitizeHtml } from "@shared/utils/html";
+import { alterHooks } from "@shared/alter";
+
+beforeAll(() => {
+  if (!alterHooks.isClosed()) {
+    alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+  }
+});
 
 const authored = [workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp, workerPaymentMethodsHelp, adminTestPaymentHelp, adminAssistedWorkerPaymentHelp];
 const ids = new Set<string>(authored.map(entry => entry.id));
@@ -63,7 +70,7 @@ describe("online payment help route boundaries", () => {
     "/workers/fictional/ledger/pay/", "/workers/fictional/ledger/pay/extra",
     "/workers/fictional/ledger/pay-other", "/workers/fictional/ledger/payment-methods/",
     "/workers/fictional/ledger/payment-methods/extra", "/workers/fictional/ledger/payment_methods",
-    "/workers/fictional/ledger/sitespecific/bao/echp", "/workers/fictional/benefits/current",
+    "/workers/fictional/ledger/extensions/coverage", "/workers/fictional/benefits/current",
     "/employers/fictional/ledger/payment_methods", "/ea/fictional/payments", "/ledger/payment/fictional",
     "/config/ledger/settings", "/config/helps", "/dashboard", "/__mockup/",
     "/pay", "/pay/receipt", "/pay/receipt-other/example", "/Pay/" + ea,

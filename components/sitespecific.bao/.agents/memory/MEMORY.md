@@ -1,0 +1,29 @@
+- [Availability prerequisites](availability-prerequisites.md) — owner requires Facilities, Elections and Benefit Scan enabled; retained disabled data is not an exception.
+- [Benefit rescan ownership](benefit-rescan-boundary.md) — extend the shared drainer through existing hooks, rather than splitting processing groups.
+- [Disabled protection boundaries](disabled-protections.md) — BAO-only protection ends when disabled or removed; generic core authority remains.
+- [Open Enrollment ownership](open-enrollment-ownership.md) — the unbranded workflow is BAO-owned; keep its offers and guidance removable with BAO.
+- [Population-wide uploads](bulk-worker-launches.md) — bulk exemption uploads start under Workers, independently of a single worker's profile.
+- [Client independence](bao-site-independence.md) — never depend on GBHET; copy coincidentally shared client policy rather than promoting it into core.
+- [Appeal grants](appeal-outcome-cross-component-grant.md) — outcome-driven grants cross feature boundaries through the shared policy seam.
+- [Buildup forward impact](bao-buildup-forward-impact.md) — preserve the fund's forward-effect rules.
+- [Previous-three-month eligibility](bao-buildup-threemonthsprev-elig.md) — fund-specific buildup interpretation.
+- [Confirmed Domestic Partner coverage without charge](bao-dp-confirmed-no-charge.md) — fund policy for confirmed cases lacking posted charges.
+- [Domestic Partner tier transitions](bao-dp-tier-transition-rule.md) — fund-approved transition authority.
+- [Hours-upload performance](bao-hours-upload-performance.md) — preserve bounded processing and restart safety.
+- [Member-status codes](bao-member-status-codes.md) — fund-specific status meanings.
+- [Subscriber-only premiums](bao-premium-subscriber-only.md) — preserve premium population boundaries.
+- [Upload-sourced payments](bao-upload-source-payments.md) — source identity and operator correction boundaries.
+- [Historical coverage evidence](coverage-history-evidence.md) — past months cannot borrow today's employer or charge account.
+- [Charge reversal sweep](cron-charge-reversal-sweep.md) — fund-specific reversal authority.
+- [Disability-credit test isolation](dc-test-suite-isolation.md) — isolate case fixtures from application data.
+- [ECHP quote and billing](echp-quote-billing-parity.md) — quote and reconciliation must use the same aggregated rules.
+- [Case document adapters](entity-files-adapter-fork-extension.md) — preserve adapter-backed lifecycle semantics.
+- [Exemption provenance](exemption-provenance-contract.md) — appeal-created exemption sources are not caller-authored JSON.
+- [Initial COBRA obligation](cobra-initial-obligation.md) — initial payment covers coverage start through election month; later premiums stay separate.
+- [Disability-credit corrections](disability-credit-correction-authority.md) — releasing capacity is not reserving it or displacing other months.
+- [Posted Domestic Partner billing](dp-report-billing-authority.md) — surviving posted charges remain authoritative when reconstruction fails.
+- [Development UI verification](dev-ui-verification-login.md) — historical fund-specific verification context.
+- [External deployment environment](deploy-env-var-sources.md) — recorded cutover provider and variable authority; re-verify before release operations.
+- [Historical merge hazards](upstream-merge-playbook.md) — migration and fixture cautions; current branch instructions take precedence.
+- [Historical Git transport](gitpush-callback-upstream.md) — old branch transport context; use current approved deployment workflows.
+- [Disability-credit month axes](dc-coverage-axis-model.md) — staff choose coverage months; storage and annual capacity use work months.

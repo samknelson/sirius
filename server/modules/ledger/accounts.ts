@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from "../../storage";
 import { insertLedgerAccountSchema, updateLedgerAccountSchema, ledgerAccountDataSchema } from "@shared/schema";
 import { assertUnchangedLedgerIdentity, ACCOUNT_IDENTITY_FIELDS, ACCOUNT_CURRENCY_MESSAGE, ledgerIdentityConflictMessage } from "@shared/ledger/immutable-identity";
@@ -15,7 +16,7 @@ const SIRIUS_ID_UNIQUE_CONSTRAINT = "ledger_accounts_sirius_id_unique";
  * the generic 500 handler reports "Failed to save" and never names the field.
  */
 function isDuplicateSiriusId(error: unknown): boolean {
-  const e = error as { code?: string; constraint?: string } | null;
+  const e = getDatabaseError(error);
   return e?.code === "23505" && e?.constraint === SIRIUS_ID_UNIQUE_CONSTRAINT;
 }
 

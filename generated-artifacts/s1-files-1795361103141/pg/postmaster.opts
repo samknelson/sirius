@@ -1,0 +1,1 @@
+/nix/store/bgwr5i8jf8jpg75rr53rz3fqv5k8yrwp-postgresql-16.10/bin/postgres "-D" "/home/runner/workspace/generated-artifacts/s1-files-1795361103141/pg" "-h" "127.0.0.1" "-p" "55449" "-k" "/home/runner/workspace/generated-artifacts/s1-files-1795361103141"

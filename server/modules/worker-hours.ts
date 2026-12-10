@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express } from "express";
 import type { WorkerHoursStorage } from "../storage/worker-hours";
 import type { LedgerStorage } from "../storage/ledger";
@@ -72,7 +73,7 @@ export function registerWorkerHoursRoutes(
       });
     } catch (error: any) {
       console.error("Failed to create worker hours:", error);
-      if (error.message?.includes("duplicate key") || error.code === "23505") {
+      if (error.message?.includes("duplicate key") || getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Hours entry already exists for this worker, employer, and date" });
       }
       res.status(500).json({ message: "Failed to create worker hours" });
@@ -123,7 +124,7 @@ export function registerWorkerHoursRoutes(
       });
     } catch (error: any) {
       console.error("Failed to update worker hours:", error);
-      if (error.message?.includes("duplicate key") || error.code === "23505") {
+      if (error.message?.includes("duplicate key") || getDatabaseError(error)?.code === "23505") {
         return res.status(409).json({ message: "Hours entry already exists for this worker, employer, and date" });
       }
       res.status(500).json({ message: "Failed to update worker hours" });
@@ -180,7 +181,7 @@ export function registerWorkerHoursRoutes(
         referenceId: id,
       });
 
-      // BAO manual edits post correcting entries with reference type
+      // Edits can post correcting entries with reference type
       // "hour_adjustment" and the same hours-entry ID.
       const adjustmentTransactions = await ledgerStorage.entries.getTransactions({
         referenceType: "hour_adjustment",

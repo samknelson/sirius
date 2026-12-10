@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import { storage } from "../../storage";
 import { z } from "zod";
+import { alterHooks } from "@shared/alter";
+import { logHostResolutionHook } from "./log-extensions";
 
 const logsQuerySchema = z.object({
   page: z.string().regex(/^\d+$/).transform(Number).optional().default("1"),
@@ -16,6 +18,14 @@ export function registerLogRoutes(
   requirePermission: any,
   requireAccess: any
 ) {
+  app.get("/api/logs/retention-counts", requireAccess("admin"), async (_req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      res.json(await storage.logs.getModuleOperationStats());
+    } catch {
+      res.status(500).json({ message: "Failed to fetch log retention counts" });
+    }
+  });
   // GET /api/logs - Get all logs with pagination and filtering (requires admin policy)
   app.get("/api/logs", requireAccess('admin'), async (req, res) => {
     try {
@@ -92,17 +102,10 @@ export function registerLogRoutes(
       return requireAccess('employer.manage', () => employer.id)(req, res, next);
     }
 
-    const grievance = await safeGet(() => storage.grievances.get(hostEntityId));
-    if (grievance) {
-      (req as any).logHostIds = [grievance.id];
-      return requireAccess('staff')(req, res, next);
-    }
-
-    const contract = await safeGet(() => storage.contracts.getById(hostEntityId));
-    if (contract) {
-      // Roll up contract + article + section activity under the one contract.
-      (req as any).logHostIds = await storage.contracts.listLogHostIds(contract.id);
-      return requireAccess('staff')(req, res, next);
+    const resolution = await alterHooks.run(logHostResolutionHook, null, { hostEntityId });
+    if (resolution) {
+      (req as any).logHostIds = resolution.hostEntityIds;
+      return requireAccess(resolution.policy, () => resolution.entityId)(req, res, next);
     }
 
     // Unknown entity type - fall back to staff and use the id as-is.
@@ -235,33 +238,4 @@ export function registerLogRoutes(
     }
   });
 
-  // GET /api/edls/sheets/:sheetId/logs - Get all logs related to an EDLS sheet (requires edls.coordinator permission)
-  app.get("/api/edls/sheets/:sheetId/logs", requireAuth, requireAccess('edls.coordinator'), async (req, res) => {
-    try {
-      const { sheetId } = req.params;
-      const { module, operation, startDate, endDate } = req.query;
-
-      // Verify the sheet exists
-      const sheet = await storage.edlsSheets.get(sheetId);
-      if (!sheet) {
-        return res.status(404).json({ message: "Sheet not found" });
-      }
-
-      // Query by sheet ID as host entity - this captures:
-      // - Sheet operations (hostEntityId = sheetId)
-      // - Crew operations (hostEntityId = sheetId)
-      const logs = await storage.logs.getLogsByHostEntityIds({
-        hostEntityIds: [sheetId],
-        module: typeof module === 'string' ? module : undefined,
-        operation: typeof operation === 'string' ? operation : undefined,
-        startDate: typeof startDate === 'string' ? startDate : undefined,
-        endDate: typeof endDate === 'string' ? endDate : undefined,
-      });
-
-      res.json(logs);
-    } catch (error) {
-      console.error("Failed to fetch EDLS sheet logs:", error);
-      res.status(500).json({ message: "Failed to fetch sheet logs" });
-    }
-  });
 }

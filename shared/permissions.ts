@@ -146,11 +146,6 @@ export function initializePermissions(): void {
   // Register core permissions
   const corePermissions: PermissionDefinition[] = [
     {
-      key: 'bookmark',
-      description: 'Create and manage bookmarks for workers and employers',
-      module: 'core'
-    },
-    {
       key: 'masquerade',
       description: 'Ability to masquerade as other users',
       module: 'core'
@@ -173,6 +168,11 @@ export function initializePermissions(): void {
     {
       key: 'users.view',
       description: 'View user accounts and profiles',
+      module: 'core'
+    },
+    {
+      key: 'workers.view',
+      description: 'View workers and their profiles without granting edit access',
       module: 'core'
     },
     {

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 const migrationPath = resolve(
   process.cwd(),
-  "scripts/migrate/core/1194_unify_ledger_payment_attachments.ts",
+  "scripts/migrate/core/1195_unify_ledger_payment_attachments.ts",
 );
 const source = readFileSync(migrationPath, "utf8");
 

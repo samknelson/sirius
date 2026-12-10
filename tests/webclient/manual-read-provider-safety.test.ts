@@ -7,6 +7,7 @@ const stripeDetach = vi.hoisted(() => vi.fn());
 
 vi.mock("stripe", () => ({
   default: class StripeMock {
+    static createFetchHttpClient = vi.fn();
     paymentMethods = {
       retrieve: stripeRetrieve,
       attach: stripeAttach,
@@ -18,7 +19,6 @@ vi.mock("stripe", () => ({
 import { getWcVendorHandler } from "../../server/plugins/wc-vendors/registry";
 import "../../server/plugins/wc-vendors/plugins/email";
 import "../../server/plugins/wc-vendors/plugins/stripe";
-import "../../server/plugins/wc-vendors/plugins/sitespecific-freeman-authorization";
 
 function context(
   pluginId: string,
@@ -26,6 +26,7 @@ function context(
   data: Record<string, unknown> = {},
 ) {
   return {
+    http: { fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args) },
     credential: { secretName: "TEST_SECRET", value: credential },
     config: {
       id: `${pluginId}-config`,
@@ -59,40 +60,8 @@ describe("manual read provider safety", () => {
     ).resolves.toMatchObject({ status: "misconfigured" });
   });
 
-  it("classifies a missing Freeman URL as misconfigured", async () => {
-    await expect(
-      handler("sitespecific-freeman-authorization", "service.test-connection")(
-        context("sitespecific-freeman-authorization", "unused", {}),
-        undefined as never,
-      ),
-    ).resolves.toMatchObject({ status: "misconfigured" });
-  });
 
-  it("pings Freeman with GET and without sending the configured bearer token", async () => {
-    const fetchMock = vi.fn(async () => new Response("", { status: 401 }));
-    vi.stubGlobal("fetch", fetchMock);
 
-    await expect(
-      handler("sitespecific-freeman-authorization", "service.test-connection")(
-        context(
-          "sitespecific-freeman-authorization",
-          "freeman-secret-canary",
-          { authorizationUrl: "https://freeman.test/authorize" },
-        ),
-        {} as never,
-      ),
-    ).resolves.toMatchObject({ status: "connected" });
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://freeman.test/authorize",
-      expect.objectContaining({
-        method: "GET",
-        headers: undefined,
-      }),
-    );
-    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(
-      "freeman-secret-canary",
-    );
-  });
 
   it("retrieves Stripe method details without invoking mutation methods", async () => {
     stripeRetrieve.mockResolvedValue({

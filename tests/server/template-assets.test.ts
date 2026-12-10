@@ -3,6 +3,18 @@ import express from "express";
 import http from "node:http";
 import { z } from "zod";
 
+// This subject verifies publication rules, not process-wide upload admission.
+// Keep actual multipart parsing and size checks without sharing a per-user
+// request budget across the many independently rebuilt synthetic apps below.
+vi.mock("../../server/middleware/bounded-upload", async () => {
+  const { default: multer } = await import("multer");
+  return {
+    createBoundedUpload: (fileSize: number) => multer({
+      storage: multer.memoryStorage(), limits: { fileSize },
+    }),
+  };
+});
+
 const state = vi.hoisted(() => {
   const data = {
     publicUrl: "https://app.example" as string | undefined,
@@ -110,6 +122,15 @@ vi.mock("../../server/logger", () => ({
   storageLogger: { info: vi.fn() },
 }));
 vi.mock("../../server/modules/components", () => ({ isComponentEnabled: vi.fn(async () => true) }));
+// Main's getEffectiveUser resolves durable session-account authority, which
+// this harness has no login for: the masquerade target (or the signed-in user)
+// is the effective user.
+vi.mock("../../server/modules/masquerade", () => ({
+  getEffectiveUser: vi.fn(async (session: any, user: any) => ({
+    dbUser: session?.masqueradeUserId ? { id: session.masqueradeUserId, isActive: true } : user?.dbUser ?? null,
+    originalUser: null,
+  })),
+}));
 vi.mock("../../server/services/catalog-viewer", () => ({ catalogViewerForCatalog: vi.fn() }));
 
 vi.mock("../../server/utils/content-disposition", () => ({
@@ -125,10 +146,17 @@ vi.mock("../../server/services/entity-files/registry", () => ({
   listEntityFileContexts: vi.fn(() => []),
 }));
 
-vi.mock("../../server/config/env-registry", () => ({
-  getEnvironmentVariable: vi.fn(() => state.publicUrl),
-  PUBLIC_URL_LOCAL_FALLBACK: "https://localhost:5000",
-}));
+// Only PUBLIC_URL is controlled here; every other variable (e.g. the
+// database driver main now reads on the upload path) resolves normally.
+vi.mock("../../server/config/env-registry", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../server/config/env-registry")>();
+  return {
+    ...actual,
+    getEnvironmentVariable: vi.fn((name: string) =>
+      name === "PUBLIC_URL" ? state.publicUrl : actual.getEnvironmentVariable(name as never)),
+    PUBLIC_URL_LOCAL_FALLBACK: "https://localhost:5000",
+  };
+});
 
 vi.mock("../../server/services/comm/letter-images", () => ({
   MAX_LETTER_IMAGE_BYTES: 1024 * 1024,

@@ -4,15 +4,19 @@ import { getClient, onAfterCommit, runInTransaction } from './transaction-contex
 import { checkoutMinor, type CheckoutCreditTransfer } from "@shared/ledger/checkout-selection";
 import { eventBus, EventType } from "../services/event-bus";
 import { logger } from "../logger";
-import { entityMetadata, ledgerAccounts, ledgerEa, ledgerPayments, ledger, employers, workers, contacts, trustProviders, optionsLedgerPaymentType } from "@shared/schema";
+import { entityMetadata, ledgerAccounts, ledgerEa, ledgerPayments, ledger, employers, workers, contacts, optionsLedgerPaymentType } from "@shared/schema";
+import {
+  getAdditionalLedgerEntityNames, getLedgerEntityNamesJoin, ledgerEntityNameKey,
+} from "./ledger-entity-names";
 import { ledgerPaymentBatches, ledgerPaymentBatchAssignments } from "@shared/schema/ledger/payment-batch/schema";
 import type { LedgerPaymentBatch, InsertLedgerPaymentBatch, LedgerPaymentBatchAssignment } from "@shared/schema/ledger/payment-batch/schema";
 import type { LedgerAccount, InsertLedgerAccount, SelectLedgerEa, InsertLedgerEa, LedgerPayment, InsertLedgerPayment, LedgerPaymentWithCreatedDate, LedgerPaymentWithEntity, Ledger, InsertLedger } from "@shared/schema";
-import { eq, and, desc, asc, sql as sqlRaw, sum, min, max, count, inArray, notInArray, gte, lte, lt, ilike } from "drizzle-orm";
+import { eq, and, desc, asc, sql as sqlRaw, sum, min, max, count, inArray, notInArray, gte, lte, lt, ilike, isNull } from "drizzle-orm";
 import { alias as pgAlias } from "drizzle-orm/pg-core";
 import { defineLoggingConfig, withStorageLogging, type StorageLoggingConfig } from "./middleware/logging";
 import { formatAmount, getCurrency } from "@shared/currency";
 import { dateToYmd, ymdToDateForPicker, isValidYmd } from "@shared/utils/date";
+import { EMPLOYER_SUBMITTED } from "@shared/ledger-payment";
 import { updateLedgerEaSchema, updateLedgerAccountSchema, type UpdateLedgerEa, type UpdateLedgerAccount } from "@shared/schema";
 import { assertUnchangedLedgerIdentity, EA_IDENTITY_FIELDS, ACCOUNT_IDENTITY_FIELDS, EA_IDENTITY_MESSAGE, ACCOUNT_CURRENCY_MESSAGE } from "@shared/ledger/immutable-identity";
 
@@ -73,6 +77,12 @@ export interface S1DeferredPaymentRow {
 }
 
 export interface LedgerPaymentStorage {
+  verifyUploadLinkSchema(): Promise<void>;
+  withLocked<T>(id: string, callback: () => Promise<T>): Promise<T>;
+  getByUpload(uploadId: string): Promise<LedgerPayment[]>;
+  getEmployerReview(limit: number, offset: number): Promise<{ data: Array<LedgerPayment & { employerName: string | null; accountName: string; currency: string }>; total: number }>;
+  createForUpload(uploadId: string, payment: InsertLedgerPayment): Promise<LedgerPayment>;
+  updateEmployerSubmission(id: string, payment: Pick<InsertLedgerPayment, "amount" | "paymentType" | "details">): Promise<LedgerPayment>;
   getAll(): Promise<LedgerPayment[]>;
   get(id: string): Promise<(LedgerPayment & { dateCreated: Date | null }) | undefined>;
   getByIds(ids: string[]): Promise<LedgerPayment[]>;
@@ -131,34 +141,11 @@ export interface LedgerEntryFilter {
 export interface LedgerEntryStorage {
   /** Exact, per-EA running balance evidence; rejects failed or unreadable reads. */
   hasNonzeroBalanceHistory(entityType: string, entityId: string, accountIds: string[]): Promise<boolean>;
-  /** Native evidence in the CobraMonthEvidence fields (payments = native
-   * cleared allocations; other obligations exclude migrated S1 rows), plus
-   * the month's migrated S1 amounts for case attribution. */
-  getCobraLifecycleEvidence(workerId: string, accountId: string, caseId: string): Promise<Array<
-    import("@shared/schema/sitespecific/bao/cobra-lifecycle").CobraMonthEvidence & {
-      importedChargeCents: number;
-      importedPaymentCents: number;
-    }
-  >>;
   /** Zero-sum statement credit attribution, atomic and keyed to the immutable attempt. */
   applyCheckoutCreditTransfers(attemptId: string, eaId: string, transfers: CheckoutCreditTransfer[]): Promise<void>;
   getAll(): Promise<Ledger[]>;
   get(id: string): Promise<Ledger | undefined>;
   getByEaId(eaId: string): Promise<Ledger[]>;
-  /** Posted COBRA evidence on one worker/account/statement month. Money is integer cents. */
-  getCobraStatementMonthEvidence(workerId: string, accountId: string, caseId: string, ym: string): Promise<{
-    balanceCents: number;
-    caseChargeCents: number;
-    hasAllocation: boolean;
-    /** Net migrated S1 (`s1-import`) charge rows in the month (non-payment, positive payment-referenced, or charge-directed payment rows). */
-    importedChargeCents: number;
-    /** Net migrated S1 credit-payment rows in the month (negative non-charge payment rows). */
-    importedPaymentCents: number;
-  } | null>;
-  /**
-   * Net migrated S1 (`s1-import`) non-payment amounts per worker and
-   * statement month on one account. Money is integer cents.
-   */
   getS1ImportedChargesByMonth(workerIds: string[], accountId: string): Promise<Array<{
     workerId: string;
     ym: string;
@@ -183,15 +170,9 @@ export interface LedgerEntryStorage {
   getBalancesByEaIds(eaIds: string[]): Promise<Map<string, string>>;
   getBalancesByEntityAndAccount(entityType: string, entityIds: string[], accountIds: string[]): Promise<Array<{ entityId: string; accountId: string; total: string }>>;
   getMonthlyDeltasByEntityAndAccount(entityType: string, entityIds: string[], accountIds: string[], monthKeys: string[]): Promise<Array<{ entityId: string; ym: string; total: string }>>;
-  /** Monthly posted account net and non-payment charge net, kept per account for historical balance checks. */
-  getMonthlyAccountHistoryByEntityAndAccount(
-    entityType: string,
-    entityId: string,
-    accountIds: string[],
-    chargeConfigIds: string[],
-  ): Promise<Array<{ accountId: string; ym: string; balanceDelta: string; chargeTotal: string; hadNonzeroBalance: boolean }>>;
-  getBaoEeAccountIdsByWorker(workerId: string): Promise<string[]>;
   getByReference(referenceType: string, referenceId: string): Promise<Ledger[]>;
+  /** All ledger entries whose referenceId is in the given set. Used by the wizard-cancellation preview. */
+  getByReferenceIds(referenceIds: string[]): Promise<Ledger[]>;
   getByChargePluginKey(chargePlugin: string, chargePluginKey: string): Promise<Ledger | undefined>;
   getByReferenceAndConfig(referenceId: string, chargePluginConfigId: string): Promise<Ledger[]>;
   /**
@@ -487,7 +468,6 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
       // Batch entity name lookups for ALL participants
       const employerIds = allParticipants.filter(p => p.entityType === 'employer').map(p => p.entityId);
       const workerIds = allParticipants.filter(p => p.entityType === 'worker').map(p => p.entityId);
-      const providerIds = allParticipants.filter(p => p.entityType === 'trust_provider').map(p => p.entityId);
 
       // Fetch all employers
       const employersData = employerIds.length > 0
@@ -511,13 +491,7 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
         : [];
       const workerMap = new Map(workersData.map(w => [w.id, `${w.given} ${w.family}`]));
 
-      // Fetch all trust providers
-      const providersData = providerIds.length > 0
-        ? await client.select({ id: trustProviders.id, name: trustProviders.name })
-            .from(trustProviders)
-            .where(inArray(trustProviders.id, providerIds))
-        : [];
-      const providerMap = new Map(providersData.map(p => [p.id, p.name]));
+      const additionalNames = await getAdditionalLedgerEntityNames(allParticipants, "participants");
 
       // Enrich with entity names
       const enrichedParticipants = allParticipants.map(p => {
@@ -527,8 +501,8 @@ export function createLedgerAccountStorage(): LedgerAccountStorage {
           entityName = employerMap.get(p.entityId) || null;
         } else if (p.entityType === 'worker') {
           entityName = workerMap.get(p.entityId) || null;
-        } else if (p.entityType === 'trust_provider') {
-          entityName = providerMap.get(p.entityId) || null;
+        } else {
+          entityName = additionalNames.get(ledgerEntityNameKey(p)) || null;
         }
 
         return {
@@ -735,6 +709,64 @@ export function createLedgerEaStorage(): LedgerEaStorage {
 
 export function createLedgerPaymentStorage(): LedgerPaymentStorage {
   return {
+    async verifyUploadLinkSchema() {
+      const result = await getClient().execute(sqlRaw`
+        SELECT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'ledger_payments'
+            AND column_name = 'upload_wizard_id' AND data_type = 'character varying'
+        ) AND EXISTS (
+          SELECT 1 FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+          JOIN pg_namespace n ON n.oid = t.relnamespace
+          WHERE n.nspname = 'public' AND t.relname = 'ledger_payments'
+            AND c.conname = 'ledger_payment_upload_ea_unique' AND c.contype = 'u'
+            AND pg_get_constraintdef(c.oid) = 'UNIQUE (upload_wizard_id, ledger_ea_id)'
+        ) AS ready
+      `);
+      if (!result.rows[0]?.ready) throw new Error("Legal payment linkage schema is missing. Apply the development schema and Publish before starting this release.");
+    },
+    async withLocked(id, callback) {
+      return runInTransaction(async () => {
+        await getClient().select({ id: ledgerPayments.id }).from(ledgerPayments).where(eq(ledgerPayments.id, id)).for("update");
+        return callback();
+      });
+    },
+    async getByUpload(uploadId) {
+      return getClient().select().from(ledgerPayments).where(eq(ledgerPayments.uploadWizardId, uploadId));
+    },
+    async getEmployerReview(limit, offset) {
+      const client = getClient();
+      const predicate = and(eq(ledgerPayments.status, EMPLOYER_SUBMITTED), eq(ledgerEa.entityType, "employer"));
+      const [total] = await client.select({ count: count() }).from(ledgerPayments)
+        .innerJoin(ledgerEa, eq(ledgerPayments.ledgerEaId, ledgerEa.id)).where(predicate);
+      const rows = await client.select({ payment: ledgerPayments, employerName: employers.name, accountName: ledgerAccounts.name, currency: ledgerAccounts.currencyCode })
+        .from(ledgerPayments).innerJoin(ledgerEa, eq(ledgerPayments.ledgerEaId, ledgerEa.id))
+        .innerJoin(ledgerAccounts, eq(ledgerEa.accountId, ledgerAccounts.id))
+        .leftJoin(employers, eq(ledgerEa.entityId, employers.id)).where(predicate)
+        .orderBy(asc(ledgerPayments.id)).limit(limit).offset(offset);
+      return { data: rows.map(({ payment, ...rest }) => ({ ...payment, ...rest })), total: Number(total.count) };
+    },
+    async createForUpload(uploadId, payment) {
+      const client = getClient();
+      const [created] = await client.insert(ledgerPayments).values({
+        ...payment, uploadWizardId: uploadId, status: EMPLOYER_SUBMITTED,
+        allocated: false, dateReceived: null, dateCleared: null,
+      }).onConflictDoNothing({ target: [ledgerPayments.uploadWizardId, ledgerPayments.ledgerEaId] }).returning();
+      if (created) return created;
+      const [existing] = await client.select().from(ledgerPayments).where(and(
+        eq(ledgerPayments.uploadWizardId, uploadId), eq(ledgerPayments.ledgerEaId, payment.ledgerEaId),
+      ));
+      if (!existing) throw new Error("Could not recover the linked payment. Retry this submission.");
+      return existing;
+    },
+    async updateEmployerSubmission(id, payment) {
+      const [updated] = await getClient().update(ledgerPayments).set(payment).where(and(
+        eq(ledgerPayments.id, id), eq(ledgerPayments.status, EMPLOYER_SUBMITTED),
+        isNull(ledgerPayments.dateCleared),
+      )).returning();
+      if (!updated) throw new Error("Staff have started reviewing this payment; contact them to make changes.");
+      return updated;
+    },
     async getAll(): Promise<LedgerPayment[]> {
       const client = getClient();
       return (await client.select().from(ledgerPayments)
@@ -965,6 +997,9 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
       if (!current) return undefined;
       if ((current.details as Record<string, unknown> | null)?.paymentAttemptId)
         throw new Error("Online payments are managed by the payment provider and cannot be edited");
+      if (current.uploadWizardId && paymentUpdate.ledgerEaId && current.ledgerEaId !== paymentUpdate.ledgerEaId) {
+        throw new Error("An upload-linked payment must remain on its original employer account.");
+      }
       // If payment type or EA is being changed, validate the effective pair.
       if (paymentUpdate.paymentType || paymentUpdate.ledgerEaId) {
         const existingPayment = current;
@@ -1023,6 +1058,7 @@ export function createLedgerPaymentStorage(): LedgerPaymentStorage {
         .where(eq(ledgerPayments.id, id)).for("update");
       if ((current?.details as Record<string, unknown> | null)?.paymentAttemptId)
         throw new Error("Online payments are managed by the payment provider and cannot be deleted");
+      if (current?.uploadWizardId) throw new Error("Upload-linked payments must be canceled, not deleted, to preserve their submission identity.");
       const deletedEntries = await client.delete(ledger)
         .where(and(
           eq(ledger.referenceType, "payment"),
@@ -1186,71 +1222,6 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         .where(eq(ledger.eaId, eaId));
     },
 
-    async getCobraStatementMonthEvidence(workerId, accountId, caseId, ym) {
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) {
-        throw new Error("COBRA statement month must be YYYY-MM");
-      }
-      const [year, month] = ym.split("-").map(Number);
-      const nextYm = month === 12
-        ? `${year + 1}-01`
-        : `${year}-${String(month + 1).padStart(2, "0")}`;
-      const client = getClient();
-      // Bound the scan by EA and statement date; sum ALL entries for the
-      // month's balance, but only this case's net premium proves a charge.
-      // A reversed premium (base + offsets = 0) is not a live charge.
-      const result = await client.execute(sqlRaw`
-        SELECT
-          SUM(l.amount * 100)::bigint AS balance_cents,
-          SUM(CASE WHEN l.charge_plugin = 'sitespecific-bao-cobra'
-                       AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
-                       AND l.reference_id = ${caseId}
-                   THEN l.amount * 100 ELSE 0 END)::bigint AS case_charge_cents,
-          BOOL_OR(l.charge_plugin = 'sitespecific-bao-cobra'
-                  AND l.reference_type = 'cobra_case'
-                  AND l.reference_id = ${caseId}
-                  AND l.amount > 0) AS has_base_charge,
-          BOOL_OR(l.charge_plugin = 'payment-simple-allocation'
-                  AND l.reference_type = 'payment'
-                  AND l.amount < 0
-                  AND NULLIF(l.data->>'allocationId', '') IS NOT NULL) AS has_allocation,
-          SUM(CASE WHEN l.charge_plugin = 's1-import'
-                    AND (l.reference_type IS DISTINCT FROM 'payment'
-                         OR l.amount > 0
-                         OR pt.direction = 'charge')
-                   THEN l.amount * 100 ELSE 0 END)::bigint AS imported_charge_cents,
-          SUM(CASE WHEN l.charge_plugin = 's1-import'
-                    AND l.reference_type = 'payment'
-                    AND l.amount < 0
-                    AND pt.direction IS DISTINCT FROM 'charge'
-                   THEN -l.amount * 100 ELSE 0 END)::bigint AS imported_payment_cents
-        FROM ledger_ea ea
-        JOIN ledger l ON l.ea_id = ea.id
-          AND l.statement_ymd >= ${`${ym}-01`}::date
-          AND l.statement_ymd < ${`${nextYm}-01`}::date
-        LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
-        LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
-        WHERE ea.entity_type = 'worker'
-          AND ea.entity_id = ${workerId}
-          AND ea.account_id = ${accountId}
-      `);
-      const row = result.rows[0] as {
-        balance_cents: string | null;
-        case_charge_cents: string | null;
-        has_base_charge: boolean | null;
-        has_allocation: boolean | null;
-        imported_charge_cents: string | null;
-        imported_payment_cents: string | null;
-      } | undefined;
-      if (!row?.balance_cents) return null;
-      return {
-        balanceCents: Number(row.balance_cents),
-        caseChargeCents: row.has_base_charge ? Number(row.case_charge_cents) : 0,
-        hasAllocation: row.has_allocation === true,
-        importedChargeCents: Number(row.imported_charge_cents ?? 0),
-        importedPaymentCents: Number(row.imported_payment_cents ?? 0),
-      };
-    },
-
     async getS1ImportedChargesByMonth(workerIds, accountId) {
       if (workerIds.length === 0) return [];
       const result = await getClient().execute(sqlRaw`
@@ -1304,61 +1275,6 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         ym: row.ym,
         nativeCents: Number(row.native_cents),
         importedCents: Number(row.imported_cents),
-      }));
-    },
-
-    async getCobraLifecycleEvidence(workerId, accountId, caseId) {
-      const result = await getClient().execute(sqlRaw`
-        SELECT to_char(l.statement_ymd, 'YYYY-MM') AS ym,
-          SUM(CASE WHEN l.charge_plugin = 'sitespecific-bao-cobra'
-                    AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
-                    AND l.reference_id = ${caseId}
-                   THEN l.amount * 100 ELSE 0 END)::bigint AS charge_cents,
-          BOOL_OR(l.charge_plugin = 'sitespecific-bao-cobra'
-                  AND l.reference_type = 'cobra_case'
-                  AND l.reference_id = ${caseId} AND l.amount > 0) AS has_base,
-          BOOL_OR(l.amount > 0 AND l.charge_plugin IS DISTINCT FROM 's1-import' AND NOT COALESCE((
-            l.charge_plugin = 'sitespecific-bao-cobra'
-            AND l.reference_type IN ('cobra_case', 'cobra_case_adjustment')
-            AND l.reference_id IS NOT DISTINCT FROM ${caseId}
-          ), false)) AS has_other_obligation,
-          SUM(CASE WHEN l.charge_plugin = 'payment-simple-allocation'
-                    AND l.reference_type = 'payment' AND l.amount < 0
-                    AND NULLIF(l.data->>'allocationId', '') IS NOT NULL
-                    AND p.status = 'cleared' AND pt.direction = 'credit'
-                   THEN -l.amount * 100 ELSE 0 END)::bigint AS payment_cents,
-          -- Migrated S1 rows name no case; attribution happens in the caller.
-          -- Positive payment-backed rows (e.g. S1 COBRA Charge / Adjustment - Charge,
-          -- or payment reversals) and charge-directed payment rows are imported
-          -- charges; only negative non-charge payment rows are imported payments.
-          SUM(CASE WHEN l.charge_plugin = 's1-import'
-                    AND (l.reference_type IS DISTINCT FROM 'payment'
-                         OR l.amount > 0
-                         OR pt.direction = 'charge')
-                   THEN l.amount * 100 ELSE 0 END)::bigint AS imported_charge_cents,
-          SUM(CASE WHEN l.charge_plugin = 's1-import'
-                    AND l.reference_type = 'payment'
-                    AND l.amount < 0
-                    AND pt.direction IS DISTINCT FROM 'charge'
-                   THEN -l.amount * 100 ELSE 0 END)::bigint AS imported_payment_cents
-        FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
-        LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
-        LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
-        WHERE ea.entity_type = 'worker' AND ea.entity_id = ${workerId}
-          AND ea.account_id = ${accountId} AND l.statement_ymd IS NOT NULL
-        GROUP BY to_char(l.statement_ymd, 'YYYY-MM')
-        ORDER BY ym
-      `);
-      return (result.rows as unknown as Array<{
-        ym: string; charge_cents: string; has_base: boolean; payment_cents: string; has_other_obligation: boolean;
-        imported_charge_cents: string; imported_payment_cents: string;
-      }>).map((row) => ({
-        ym: row.ym,
-        caseChargeCents: row.has_base ? Number(row.charge_cents) : 0,
-        paymentCents: Number(row.payment_cents),
-        hasOtherObligation: row.has_other_obligation === true,
-        importedChargeCents: Number(row.imported_charge_cents ?? 0),
-        importedPaymentCents: Number(row.imported_payment_cents ?? 0),
       }));
     },
 
@@ -1502,62 +1418,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       }));
     },
 
-    async getBaoEeAccountIdsByWorker(workerId: string): Promise<string[]> {
-      const client = getClient();
-      const rows = await client
-        .selectDistinct({ accountId: ledgerEa.accountId })
-        .from(ledger)
-        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
-        .where(and(
-          eq(ledgerEa.entityType, "worker"),
-          eq(ledgerEa.entityId, workerId),
-          eq(ledger.chargePlugin, "sitespecific-bao-ee-contribution"),
-        ));
-      return rows.map((row) => row.accountId);
-    },
-
     hasNonzeroBalanceHistory,
-
-    async getMonthlyAccountHistoryByEntityAndAccount(entityType: string, entityId: string, accountIds: string[], chargeConfigIds: string[]): Promise<Array<{ accountId: string; ym: string; balanceDelta: string; chargeTotal: string; hadNonzeroBalance: boolean }>> {
-      if (accountIds.length === 0) return [];
-      const client = getClient();
-      const ymExpr = sqlRaw<string>`to_char(${ledger.statementYmd}, 'YYYY-MM')`;
-      // A config can be disabled, moved to another account or deleted after
-      // posting. The posted plugin identity, not today's config list, is the
-      // historical charge classifier.
-      const isBaoEeCharge = sqlRaw`${ledger.chargePlugin} = 'sitespecific-bao-ee-contribution'`;
-      const rows = await client
-        .select({
-          accountId: ledgerEa.accountId,
-          ym: ymExpr,
-          balanceDelta: sum(ledger.amount),
-          chargeTotal: sum(sqlRaw`CASE
-            WHEN ${isBaoEeCharge}
-              AND ${ledger.referenceType} IS DISTINCT FROM 'payment'
-              AND ${ledger.chargePlugin} <> 'payment-simple-allocation'
-            THEN ${ledger.amount}
-            ELSE 0::numeric
-          END`),
-        })
-        .from(ledger)
-        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
-        .where(and(
-          eq(ledgerEa.entityType, entityType),
-          eq(ledgerEa.entityId, entityId),
-          inArray(ledgerEa.accountId, accountIds),
-        ))
-        .groupBy(ledgerEa.accountId, ymExpr);
-      // A charge paid in the same statement month still created a nonzero
-      // balance at one point. Monthly netting alone loses that evidence.
-      const hadNonzeroBalance = await hasNonzeroBalanceHistory(entityType, entityId, accountIds);
-      return rows.map((row) => ({
-        accountId: row.accountId,
-        ym: row.ym,
-        balanceDelta: row.balanceDelta === null ? "0" : String(row.balanceDelta),
-        chargeTotal: row.chargeTotal === null ? "0" : String(row.chargeTotal),
-        hadNonzeroBalance,
-      }));
-    },
 
     async getByReference(referenceType: string, referenceId: string): Promise<Ledger[]> {
       const client = getClient();
@@ -1568,11 +1429,19 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         ));
     },
 
+    async getByReferenceIds(referenceIds: string[]): Promise<Ledger[]> {
+      if (referenceIds.length === 0) return [];
+      const client = getClient();
+      return await client.select().from(ledger)
+        .where(inArray(ledger.referenceId, referenceIds));
+    },
+
     async getTransactions(filter: TransactionFilter): Promise<LedgerEntryWithDetails[]> {
       const client = getClient();
       try {
       const refEmployers = pgAlias(employers, 'ref_employers');
-      const refTrustProviders = pgAlias(trustProviders, 'ref_trust_providers');
+      const extraEntity = getLedgerEntityNamesJoin("transactions", "ledger_extra_entity");
+      const extraReference = getLedgerEntityNamesJoin("transactions", "ledger_extra_reference");
       const refWorkers = pgAlias(workers, 'ref_workers');
       const refContacts = pgAlias(contacts, 'ref_contacts');
 
@@ -1582,13 +1451,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           ea: ledgerEa,
           account: ledgerAccounts,
           employer: employers,
-          trustProvider: trustProviders,
+          extraEntityName: extraEntity.name,
           workerSiriusId: workers.siriusId,
           workerContact: contacts,
           payment: ledgerPayments,
           paymentType: optionsLedgerPaymentType,
           refEmployer: refEmployers,
-          refTrustProvider: refTrustProviders,
+          extraReferenceName: extraReference.referenceName,
           refWorkerSiriusId: refWorkers.siriusId,
           refWorkerContact: refContacts,
         })
@@ -1602,13 +1471,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             eq(ledgerEa.entityId, employers.id)
           )
         )
-        .leftJoin(
-          trustProviders,
-          and(
-            eq(ledgerEa.entityType, 'trustProvider'),
-            eq(ledgerEa.entityId, trustProviders.id)
-          )
-        )
+        .leftJoin(extraEntity.table, extraEntity.on(ledgerEa.entityType, ledgerEa.entityId))
         .leftJoin(
           workers,
           and(
@@ -1641,13 +1504,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             eq(ledger.referenceId, refEmployers.id)
           )
         )
-        .leftJoin(
-          refTrustProviders,
-          and(
-            eq(ledger.referenceType, 'trustProvider'),
-            eq(ledger.referenceId, refTrustProviders.id)
-          )
-        )
+        .leftJoin(extraReference.table, extraReference.on(ledger.referenceType, ledger.referenceId))
         .leftJoin(
           refWorkers,
           and(
@@ -1686,8 +1543,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
 
           if (entityType === 'employer' && row.employer) {
             entityName = row.employer.name;
-          } else if (entityType === 'trustProvider' && row.trustProvider) {
-            entityName = row.trustProvider.name;
+          } else if (row.extraEntityName != null) {
+            entityName = row.extraEntityName;
           } else if (entityType === 'worker') {
             if (row.workerContact) {
               entityName = `${row.workerContact.given} ${row.workerContact.family}`;
@@ -1713,8 +1570,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             }
           } else if (row.entry.referenceType === 'employer' && row.refEmployer) {
             referenceName = `Employer: ${row.refEmployer.name}`;
-          } else if (row.entry.referenceType === 'trustProvider' && row.refTrustProvider) {
-            referenceName = `Trust Provider: ${row.refTrustProvider.name}`;
+          } else if (row.extraReferenceName != null) {
+            referenceName = row.extraReferenceName;
           } else if (row.entry.referenceType === 'worker') {
             if (row.refWorkerContact) {
               referenceName = `Worker: ${row.refWorkerContact.given} ${row.refWorkerContact.family}`;
@@ -1759,7 +1616,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       const client = getClient();
       try {
         const refEmployers = pgAlias(employers, 'ref_employers');
-        const refTrustProviders = pgAlias(trustProviders, 'ref_trust_providers');
+        const extraEntity = getLedgerEntityNamesJoin("transactions", "ledger_extra_entity");
+        const extraReference = getLedgerEntityNamesJoin("transactions", "ledger_extra_reference");
         const refWorkers = pgAlias(workers, 'ref_workers');
         const refContacts = pgAlias(contacts, 'ref_contacts');
 
@@ -1799,12 +1657,12 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           }
           if (viewFilters.entityName) {
             // Mirrors the displayed entityName resolution: employer name →
-            // trust provider name → worker contact name → "Worker #<sirius>"
+            // contributed party name → worker contact name → "Worker #<sirius>"
             // → "<type> <id-prefix>".
             const pattern = `%${escapeLike(viewFilters.entityName)}%`;
             conditions.push(sqlRaw`COALESCE(
               ${employers.name},
-              ${trustProviders.name},
+              ${extraEntity.name},
               NULLIF(TRIM(COALESCE(${contacts.given}, '') || ' ' || COALESCE(${contacts.family}, '')), ''),
               CASE WHEN ${workers.siriusId} IS NOT NULL THEN 'Worker #' || ${workers.siriusId}::text END,
               ${ledgerEa.entityType} || ' ' || left(${ledgerEa.entityId}, 8)
@@ -1823,7 +1681,7 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           if (needsEntityJoins) {
             countQuery = countQuery
               .leftJoin(employers, and(eq(ledgerEa.entityType, 'employer'), eq(ledgerEa.entityId, employers.id)))
-              .leftJoin(trustProviders, and(eq(ledgerEa.entityType, 'trustProvider'), eq(ledgerEa.entityId, trustProviders.id)))
+              .leftJoin(extraEntity.table, extraEntity.on(ledgerEa.entityType, ledgerEa.entityId))
               .leftJoin(workers, and(eq(ledgerEa.entityType, 'worker'), eq(ledgerEa.entityId, workers.id)))
               .leftJoin(contacts, and(eq(ledgerEa.entityType, 'worker'), eq(workers.contactId, contacts.id)));
           }
@@ -1837,13 +1695,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             ea: ledgerEa,
             account: ledgerAccounts,
             employer: employers,
-            trustProvider: trustProviders,
+            extraEntityName: extraEntity.name,
             workerSiriusId: workers.siriusId,
             workerContact: contacts,
             payment: ledgerPayments,
             paymentType: optionsLedgerPaymentType,
             refEmployer: refEmployers,
-            refTrustProvider: refTrustProviders,
+            extraReferenceName: extraReference.referenceName,
             refWorkerSiriusId: refWorkers.siriusId,
             refWorkerContact: refContacts,
           })
@@ -1851,13 +1709,13 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
           .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
           .innerJoin(ledgerAccounts, eq(ledgerEa.accountId, ledgerAccounts.id))
           .leftJoin(employers, and(eq(ledgerEa.entityType, 'employer'), eq(ledgerEa.entityId, employers.id)))
-          .leftJoin(trustProviders, and(eq(ledgerEa.entityType, 'trustProvider'), eq(ledgerEa.entityId, trustProviders.id)))
+          .leftJoin(extraEntity.table, extraEntity.on(ledgerEa.entityType, ledgerEa.entityId))
           .leftJoin(workers, and(eq(ledgerEa.entityType, 'worker'), eq(ledgerEa.entityId, workers.id)))
           .leftJoin(contacts, and(eq(ledgerEa.entityType, 'worker'), eq(workers.contactId, contacts.id)))
           .leftJoin(ledgerPayments, and(eq(ledger.referenceType, 'payment'), eq(ledger.referenceId, ledgerPayments.id)))
           .leftJoin(optionsLedgerPaymentType, eq(ledgerPayments.paymentType, optionsLedgerPaymentType.id))
           .leftJoin(refEmployers, and(eq(ledger.referenceType, 'employer'), eq(ledger.referenceId, refEmployers.id)))
-          .leftJoin(refTrustProviders, and(eq(ledger.referenceType, 'trustProvider'), eq(ledger.referenceId, refTrustProviders.id)))
+          .leftJoin(extraReference.table, extraReference.on(ledger.referenceType, ledger.referenceId))
           .leftJoin(refWorkers, and(eq(ledger.referenceType, 'worker'), eq(ledger.referenceId, refWorkers.id)))
           .leftJoin(refContacts, and(eq(ledger.referenceType, 'worker'), eq(refWorkers.contactId, refContacts.id)))
           .where(whereClause)
@@ -1872,8 +1730,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
 
           if (entityType === 'employer' && row.employer) {
             entityName = row.employer.name;
-          } else if (entityType === 'trustProvider' && row.trustProvider) {
-            entityName = row.trustProvider.name;
+          } else if (row.extraEntityName != null) {
+            entityName = row.extraEntityName;
           } else if (entityType === 'worker') {
             if (row.workerContact) {
               entityName = `${row.workerContact.given} ${row.workerContact.family}`;
@@ -1899,8 +1757,8 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             }
           } else if (row.entry.referenceType === 'employer' && row.refEmployer) {
             referenceName = `Employer: ${row.refEmployer.name}`;
-          } else if (row.entry.referenceType === 'trustProvider' && row.refTrustProvider) {
-            referenceName = `Trust Provider: ${row.refTrustProvider.name}`;
+          } else if (row.extraReferenceName != null) {
+            referenceName = row.extraReferenceName;
           } else if (row.entry.referenceType === 'worker') {
             if (row.refWorkerContact) {
               referenceName = `Worker: ${row.refWorkerContact.given} ${row.refWorkerContact.family}`;
@@ -3079,25 +2937,26 @@ export function createLedgerPaymentBatchAssignmentStorage(): LedgerPaymentBatchA
 
     async assignPayment(batchId: string, paymentId: string): Promise<AssignPaymentResult> {
       const client = getClient();
-      try {
-        const [assignment] = await client
-          .insert(ledgerPaymentBatchAssignments)
-          .values({ batchId, paymentId })
-          .returning();
+      const [assignment] = await client
+        .insert(ledgerPaymentBatchAssignments)
+        .values({ batchId, paymentId })
+        // A caught unique violation would still abort the caller's transaction.
+        .onConflictDoNothing({ target: ledgerPaymentBatchAssignments.paymentId })
+        .returning();
+      if (assignment) {
         return { kind: "created", assignment };
-      } catch (insertErr) {
-        const code = (insertErr as { code?: string } | null)?.code;
-        if (code === "23505") {
-          const [existingAssignment] = await client
-            .select()
-            .from(ledgerPaymentBatchAssignments)
-            .where(eq(ledgerPaymentBatchAssignments.paymentId, paymentId));
-          if (existingAssignment) {
-            return { kind: "conflict", assignment: existingAssignment };
-          }
-        }
-        throw insertErr;
       }
+
+      // Keep this a separate statement: at READ COMMITTED it gets a fresh
+      // snapshot and can see the concurrent winner the insert waited for.
+      const [existingAssignment] = await client
+        .select()
+        .from(ledgerPaymentBatchAssignments)
+        .where(eq(ledgerPaymentBatchAssignments.paymentId, paymentId));
+      if (existingAssignment) {
+        return { kind: "conflict", assignment: existingAssignment };
+      }
+      throw new Error("Conflicting payment batch assignment no longer exists");
     },
 
     async unassign(batchId: string, paymentId: string): Promise<boolean> {
@@ -3220,6 +3079,21 @@ export const ledgerPaymentLoggingConfig: StorageLoggingConfig<LedgerPaymentStora
   module: 'ledger.payments',
   table: 'ledger_payments',
   methods: {
+    createForUpload: {
+      enabled: true,
+      getEntityId: (_args, result) => formatPaymentForLog(result),
+      metadataEntityId: (_args, result) => result?.id,
+      getHostEntityId: (_args, result) => result?.id,
+      after: async (_args, result) => result,
+    },
+    updateEmployerSubmission: {
+      enabled: true,
+      getEntityId: (_args, result, before) => formatPaymentForLog(result || before),
+      metadataEntityId: (args, result) => result?.id ?? args[0],
+      getHostEntityId: (args, result) => result?.id ?? args[0],
+      before: async (args, storage) => storage.get(args[0]),
+      after: async (_args, result) => result,
+    },
     create: {
       enabled: true,
       getEntityId: (args, result) => formatPaymentForLog(result),

@@ -2,8 +2,7 @@ import { FeedWizard, FeedField, FeedConfig, FeedData, ValidationError, ProcessRe
 import { WizardStatus, WizardStep, createStandardStatuses, LaunchArgument } from '../base.js';
 import { storage } from '../../../../storage/index.js';
 import { createBtuWorkerImportStorage, TerminatedWorkerInfo } from '../../../../storage/sitespecific/btu/worker-import.js';
-import { parse as parseCSV } from 'csv-parse/sync';
-import * as XLSX from 'xlsx';
+import { readSpreadsheetRows } from "../../../../services/files/spreadsheet-reader";
 import { downloadWizardAttachment } from '../../attachments.js';
 
 export interface ImportedWorkerInfo {
@@ -305,20 +304,7 @@ export class BtuWorkerImportWizard extends FeedWizard {
 
     const buffer = await downloadWizardAttachment(file.id, wizardId);
 
-    let rawRows: any[] = [];
-    if (file.mimeType === 'text/csv') {
-      rawRows = parseCSV(buffer, {
-        columns: false,
-        skip_empty_lines: true,
-        relax_column_count: true
-      });
-    } else if (file.mimeType?.includes('spreadsheet') || file.mimeType?.includes('excel')) {
-      const workbook = XLSX.read(buffer, { type: 'buffer' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-    } else {
-      throw new Error('Unsupported file type');
-    }
+    let rawRows = await readSpreadsheetRows(buffer, file.mimeType, { mapping: columnMapping });
 
     rawRows = filterEmptyColumns(rawRows);
     const dataRows = hasHeaders ? rawRows.slice(1) : rawRows;
@@ -676,16 +662,10 @@ export class BtuWorkerImportWizard extends FeedWizard {
       throw new Error('Could not download the uploaded file');
     }
 
-    let rawRows: any[][] = [];
     const ext = (fileRecord.fileName || '').toLowerCase();
-    if (ext.endsWith('.csv') || ext.endsWith('.txt')) {
-      const text = fileBuffer.toString('utf-8');
-      rawRows = parseCSV(text, { relax_column_count: true });
-    } else {
-      const workbook = XLSX.read(fileBuffer, { type: 'buffer' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 }) as any[][];
-    }
+    let rawRows = await readSpreadsheetRows(fileBuffer,
+      ext.endsWith('.csv') || ext.endsWith('.txt') ? "text/csv" : fileRecord.mimeType,
+      { mapping: wizardData.columnMapping || {}, keepCsvEmptyLines: true });
 
     rawRows = filterEmptyColumns(rawRows);
     const hasHeaders = wizardData.hasHeaders ?? true;

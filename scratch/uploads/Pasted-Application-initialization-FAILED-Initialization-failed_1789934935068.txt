@@ -1,0 +1,65 @@
+Application initialization FAILED
+Initialization failed and this process will NOT recover. Waiting will not help; the deployment needs a fix and a redeploy.
+
+state	init-failed
+blocked on	none
+drift check	passed
+boot id	0040203e-1855-4707-92e4-277acd668b15
+started at	2026-09-20T20:07:09.065Z
+service roles	static, api-ws, api-user
+answered at	/api/login
+Error
+cannot execute UPDATE in a read-only transaction
+
+error: cannot execute UPDATE in a read-only transaction
+    at /app/node_modules/pg-pool/index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async seedWorkerBanTypes (file:///app/dist/worker-bans-J6WVASB6.js:96:18)
+    at async bootstrapApp (file:///app/dist/app-init.js:14037:5)
+    at async startApp (file:///app/dist/app-init.js:14181:5)
+    at async Server.<anonymous> (file:///app/dist/production-entry.js:276:7)
+Schema bring-up report
+==============================================================================
+SCHEMA BRING-UP REPORT
+==============================================================================
+
+-- Database ------------------------------------------------------------------
+  host:       fm-fls-rds-uat-use2-proxy.proxy-ctaggyay66yi.us-east-2.rds.amazonaws.com:5432
+  database:   heliumdb
+  user:       fls_database_service_user
+  driver:     pg (node-postgres/TCP)
+  tls:        encrypted, certificate NOT verified
+  url source: assembled from DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_SECRET parts
+  state:      INITIALIZED (this app's `variables` table is present)
+  tables:     127 in the public schema
+
+-- Core migrations (migrations_version) --------------------------------------
+  stored version:            1118
+  highest registered:        1118
+  highest baseline script:   1042
+  pending:                   none
+  applied this boot:         0
+
+-- Component migrations ------------------------------------------------------
+  enabled components:        13 (10 schema-managing, listed below)
+    - worker.skills: at 0 of 0 — up to date
+    - worker.ratings: at 1 of 1 — up to date
+    - worker.tos: at 0 of 0 — up to date
+    - worker.aat: at 1 of 1 — up to date
+    - dispatch: at 3 of 3 — up to date
+    - dispatch.job_group: at 0 of 0 — up to date
+    - facility: at 0 of 0 — up to date
+    - edls: at 6 of 6 — up to date
+    - sitespecific.freeman: at 1 of 1 — up to date
+    - sitespecific.freeman.edls_migrate: at 1 of 1 — up to date
+
+-- Concurrent boot (schema bring-up lock) ------------------------------------
+  outcome: SOLE — the lock was free; this task did the bring-up alone
+  waited:  5 ms for the lock
+
+-- Schema drift gate ---------------------------------------------------------
+  status: passed
+  checked: 104 core table(s) + 10 enabled component(s)
+
+==============================================================================
+Status addresses: /health, /boot-status, /api/health, /api/boot-status, /api/ws/health, /api/ws/boot-status — the /api/… spellings answer from the API service.

@@ -1,0 +1,5 @@
+{
+  "readOnlyFlagExemptFiles": [
+    "server/plugins/wizards/engine/types/report_gbhet_legal_compliance.ts"
+  ]
+}

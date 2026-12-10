@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import multer from "multer";
+import { createBoundedUpload } from "../middleware/bounded-upload";
 import { requireAccess } from "../services/access-policy-evaluator";
 import { isComponentEnabled } from "./components";
 import { listFileSystemConfigs, FileSystemNotConfiguredError } from "../services/files";
@@ -25,10 +25,7 @@ import { getEffectiveUser } from "./masquerade";
 
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
-});
+const upload = createBoundedUpload(50 * 1024 * 1024);
 
 const updateSchema = z
   .object({
@@ -140,7 +137,7 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
               componentEnabled: entry.component
                 ? await isComponentEnabled(entry.component)
                 : true,
-              // BAO fork extension: extra directory tokens this context expands
+              // Extra directory tokens this context expands
               // (may include the framework token when the context redefines it).
               tokens: context?.tokens ?? [],
               publishedAsset: context?.publishedAsset ?? false,
@@ -200,6 +197,12 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
       try {
         const context = await resolveContextAndAuthorize(req, res, "manage");
         if (!context) return;
+        if (context.id === "wizard") {
+          // Also refused inside createWizardAttachmentRecord; answer it as a conflict here.
+          const { wizardAttachmentMutationRefusal } = await import("../plugins/wizards/attachments");
+          const refusal = await wizardAttachmentMutationRefusal(req.params.entityId);
+          if (refusal) return res.status(409).json({ message: refusal });
+        }
         if (req.body?.purpose === "published-image" && !context.publishedAsset) {
           return res.status(400).json({ message: "This area does not accept published images." });
         }
@@ -265,10 +268,9 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
         if (!context) return;
         if (context.publishedAsset) return res.status(409).json({ message: "Published template images are retained and immutable." });
         if (context.id === "wizard") {
-          // S1-sourced files stay as migrated; other wizard files are unaffected.
-          const { s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+          const { wizardAttachmentMutationRefusal, s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
           const attached = await storage.entityFiles.get(context.id, req.params.entityId, req.params.attachmentId);
-          const refusal = s1WizardAttachmentRefusal(attached?.file);
+          const refusal = s1WizardAttachmentRefusal(attached?.file) ?? await wizardAttachmentMutationRefusal(req.params.entityId);
           if (refusal) return res.status(409).json({ message: refusal });
         }
         const parsed = updateSchema.safeParse(req.body);
@@ -313,10 +315,9 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
         if (!context) return;
         if (context.publishedAsset) return res.status(409).json({ message: "Published template images are retained and immutable." });
         if (context.id === "wizard") {
-          // S1-sourced files stay as migrated; other wizard files are unaffected.
-          const { s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
+          const { wizardAttachmentMutationRefusal, s1WizardAttachmentRefusal } = await import("../plugins/wizards/attachments");
           const attached = await storage.entityFiles.get(context.id, req.params.entityId, req.params.attachmentId);
-          const refusal = s1WizardAttachmentRefusal(attached?.file);
+          const refusal = s1WizardAttachmentRefusal(attached?.file) ?? await wizardAttachmentMutationRefusal(req.params.entityId);
           if (refusal) return res.status(409).json({ message: refusal });
         }
         const removed = context.adapter

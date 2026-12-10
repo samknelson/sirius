@@ -63,6 +63,27 @@ export function sanitizeHtml(
   html: string,
   policy: HtmlSanitizePolicyName | HtmlSanitizeAllowlist,
 ): string {
+  if (policy === "template-document") {
+    return sanitizeTemplateBody(html);
+  }
+  const allowlist: HtmlSanitizeAllowlist =
+    typeof policy === "string" ? HTML_SANITIZE_POLICIES[policy] : policy;
+  const config = sanitizerConfig(policy);
+  if (allowlist.presentation) {
+    const root = DOMPurify.sanitize(html, { ...config, RETURN_DOM: true }) as HTMLElement;
+    root.querySelectorAll("[style]").forEach(el => {
+      const style = cleanRichPresentation(el.getAttribute("style")!);
+      if (style) el.setAttribute("style", style);
+      else el.removeAttribute("style");
+    });
+    return root.innerHTML;
+  }
+  return DOMPurify.sanitize(html, config);
+}
+
+function sanitizerConfig(
+  policy: HtmlSanitizePolicyName | HtmlSanitizeAllowlist,
+): Record<string, unknown> {
   const allowlist: HtmlSanitizeAllowlist =
     typeof policy === "string" ? HTML_SANITIZE_POLICIES[policy] : policy;
 
@@ -74,19 +95,31 @@ export function sanitizeHtml(
   if (allowlist.attributes) config.ALLOWED_ATTR = [...allowlist.attributes];
   if (allowlist.uriPattern) config.ALLOWED_URI_REGEXP = allowlist.uriPattern;
 
-  if (policy === "template-document") {
-    return sanitizeTemplateBody(html);
-  }
-  if (allowlist.presentation) {
-    const root = DOMPurify.sanitize(html, { ...config, RETURN_DOM: true }) as HTMLElement;
-    root.querySelectorAll("[style]").forEach(el => {
-      const style = cleanRichPresentation(el.getAttribute("style")!);
-      if (style) el.setAttribute("style", style);
-      else el.removeAttribute("style");
-    });
-    return root.innerHTML;
-  }
-  return DOMPurify.sanitize(html, config);
+  return config;
+}
+
+/**
+ * Authored templates may still contain legacy span[data-token] chips.
+ * Parse them ONLY through DOMPurify's inert parser, retaining the chip
+ * vocabulary under a narrow intermediate policy. Never assign the raw
+ * string to a document-owned element, even a detached one: image handlers
+ * can run there before a later sanitizer sees the result.
+ */
+export function sanitizeTemplateHtml(
+  html: string,
+  policy: "authored-document" | "rich-document" = "rich-document",
+): string {
+  if (!/data-token/i.test(html)) return sanitizeHtml(html, policy);
+  const root = DOMPurify.sanitize(html, {
+    ...sanitizerConfig("legacy-token-document"),
+    RETURN_DOM: true,
+  }) as HTMLElement; // HTML mode returns a body element; the API types it as Node.
+  root.querySelectorAll("span[data-token]").forEach((el) => {
+    const token = el.getAttribute("data-token") || "";
+    el.replaceWith(el.ownerDocument.createTextNode(`{{${token}}}`));
+  });
+  // The intermediate span/attribute vocabulary must not reach live DOM.
+  return sanitizeHtml(root.innerHTML, policy);
 }
 
 /** Internal import boundary; tokenPrefix is a collision-free opaque sentinel. */

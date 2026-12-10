@@ -27,7 +27,7 @@
  * 2. Collector-aware storage reads/deletes: Three `LedgerEntryStorage` methods
  *    (`getByChargePluginKey`, `getByReferenceAndConfig`, `delete`) consult the
  *    collector via the request context before querying the DB. This lets the
- *    BAO hourly plugin's existing delete logic see pending entries as if they
+ *    charge plugin's existing delete logic see pending entries as if they
  *    existed in the DB — so when a duplicate-SSN row calls
  *    `deleteWorkerHours(h2)`, the plugin's `!expectedEntry && existingEntry`
  *    branch runs and cancels the pending h2 create via
@@ -235,7 +235,7 @@ export class ChargeTransactionCollector {
       });
     } catch (error) {
       if (strict) {
-        // Managed BAO runs report only their safe run/phase diagnostics.
+        // Managed runs report only their safe run/phase diagnostics.
         // Never relay a database error that could embed a ledger row.
         throw new Error("Required charge finalization failed");
       }

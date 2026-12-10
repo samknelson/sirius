@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+
+# Opt-in layer over an ALREADY BUILT universal or site-specific runtime.
+# See docs/operations/docker-pdf.md. This is deliberately not a standard recipe copy.
+ARG BASE_IMAGE=sirius:universal
+FROM ${BASE_IMAGE}
+
+USER root
+
+# Chrome for Testing is version-matched to the installed, locked puppeteer-core.
+# Google publishes Linux x64 binaries only; fail rather than silently emulating.
+RUN test "$(dpkg --print-architecture)" = amd64 \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates fonts-liberation \
+    && node node_modules/@puppeteer/browsers/lib/cjs/main-cli.js install \
+        "chrome@$(node -p 'require("puppeteer-core").PUPPETEER_REVISIONS.chrome')" \
+        --path /opt/sirius-browser --install-deps \
+    && ln -s "$(node --input-type=module -e \
+        'import {computeExecutablePath, Browser} from "@puppeteer/browsers"; import {PUPPETEER_REVISIONS} from "puppeteer-core"; console.log(computeExecutablePath({cacheDir:"/opt/sirius-browser",browser:Browser.CHROME,buildId:PUPPETEER_REVISIONS.chrome}));')" \
+        /usr/local/bin/sirius-chrome \
+    && chmod -R a+rX /opt/sirius-browser \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/local/bin/sirius-chrome
+
+# Copy only this fixture, never application sources or host dependencies.
+COPY docker/pdf-smoke.mjs /app/docker/pdf-smoke.mjs
+
+# Retain the parent's workdir, command, ports and health check, and restore its
+# unprivileged runtime user before testing or running the application.
+USER node
+RUN node docker/pdf-smoke.mjs

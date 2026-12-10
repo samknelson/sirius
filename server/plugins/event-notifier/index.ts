@@ -8,6 +8,7 @@ import {
 } from "../_core";
 import { eventNotifierRegistry } from "./registry";
 import { ALL_NOTIFICATION_MEDIA, type NotificationMedium } from "./types";
+import { configuredNotifierMedia } from "./config-media";
 
 export { eventNotifierRegistry, registerEventNotifier } from "./registry";
 export type * from "./types";
@@ -39,13 +40,7 @@ function registerEventNotifierKind(): void {
     // (ordering, id) — matching client-injection / dashboard.
     decorateEntries: async (entries) => {
       const { storage } = await import("../../storage");
-      const {
-        getSiteEnabledTemplateChannels,
-        hideUndeliverableTemplateChannels,
-      } = await import("./template-schema");
-      // Which template channels the site can deliver on right now — used
-      // below to hide medium cards a notifier will never send over.
-      const siteChannels = await getSiteEnabledTemplateChannels();
+      const { hideUnsupportedTemplateChannels } = await import("./template-schema");
       const configs =
         await storage.pluginConfigs.getByKind("event-notifier");
       const firstByPlugin = new Map<string, (typeof configs)[number]>();
@@ -65,14 +60,11 @@ function registerEventNotifierKind(): void {
         return {
           ...entry,
           enabled: row ? row.enabled : false,
-          // Serve a schema where template channel groups this notifier
-          // can't deliver to (not in its supportedMedia, or the site has
-          // the channel off) are marked hidden. The groups stay declared
-          // so RJSF preserves any stored override for a hidden medium.
-          configSchema: hideUndeliverableTemplateChannels(
+          // Authoring depends on the notifier's supported media, not provider
+          // setup. Keep unsupported groups declared so saved overrides survive.
+          configSchema: hideUnsupportedTemplateChannels(
             impl?.configSchema as Record<string, unknown> | undefined,
             impl?.supportedMedia ?? [],
-            siteChannels,
           ) as import("./types").EventNotifierManifestEntry["configSchema"],
           uiSchema: impl?.uiSchema,
         };
@@ -197,7 +189,7 @@ function registerEventNotifierKind(): void {
       }
       if (plugin.configSchema) {
         const { validateAgainstSchema } = await import(
-          "../../lib/json-schema-validator"
+          "../../utils/json-schema-validator"
         );
         const { media: _media, ...rest } = cfg;
         const result = validateAgainstSchema(plugin.configSchema, rest);
@@ -234,23 +226,13 @@ function registerEventNotifierKind(): void {
     toRows: (input) => {
       // Resolve the selected media from whichever source provided it: a
       // programmatic caller may send an array on `data.media`; the generic admin
-      // page sends a comma-joined string on the top-level `media` envelope field
-      // (RJSF strips it from `data` since it's not in the impl JSON Schema).
+      // page sends the current selection on the top-level `media` envelope.
+      // That selection wins over any old data.media retained by the form.
       const dataObj =
         input.data && typeof input.data === "object"
           ? (input.data as Record<string, unknown>)
           : {};
-      const dataMedia = dataObj.media;
-      const mediaArr = Array.isArray(dataMedia)
-        ? (dataMedia as string[])
-        : typeof input.media === "string" && input.media.length > 0
-          ? input.media
-              .split(",")
-              .map((s: string) => s.trim())
-              .filter(Boolean)
-          : Array.isArray(input.media)
-            ? (input.media as string[])
-            : [];
+      const mediaArr = configuredNotifierMedia(input);
       const media = mediaArr.length > 0 ? mediaArr.join(",") : null;
       return {
         base: {
@@ -404,23 +386,8 @@ export function initializeEventNotifierPluginSystem(): void {
 export { ALL_NOTIFICATION_MEDIA };
 
 // Plugin registrations (side-effect imports — each file self-registers).
-import "./plugins/steward-assignment-notifier";
-import "./plugins/trust-wmb-scan";
-import "./plugins/grievance-assignment-notifier";
-import "./plugins/grievance-settlement-notifier";
-import "./plugins/trust-election-enrollment-notifier";
-import "./plugins/grievance-status-notifier";
-import "./plugins/grievance-deadline-notifier";
-import "./plugins/tos-absence-notifier";
-import "./plugins/edls-sheet-status-notifier";
-import "./plugins/edls-sheet-worker-sms-notifier";
 import "./plugins/dispatch-status-notifier";
-import "./plugins/new-ip-sign-in";
-import "./plugins/dispatch-fore-notifier";
-import "./plugins/sitespecific-t631-interview";
-import "./plugins/bao-case-status-notifier";
-import "./plugins/bao-case-member-notice";
-import "./plugins/bao-dc-return-to-draft";
+import "./plugins/worker-ban-notifier";
 import "./plugins/wc-usage-alert";
 import "./plugins/ws-usage-client-alert";
 import "./plugins/ws-usage-plugin-alert";

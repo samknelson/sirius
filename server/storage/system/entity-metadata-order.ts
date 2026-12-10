@@ -7,7 +7,7 @@ import { getMetadataContextForTable } from "../entity-metadata-record-tables";
  * the answer lives in `entity_metadata` rather than in the table's own
  * `created_at` / `updated_at` column.
  *
- * `docs/provenance-columns.md` gives the rule these helpers exist to carry
+ * `docs/architecture/provenance-columns.md` gives the rule these helpers exist to carry
  * out: a read that only DISPLAYS the date uses the record-history surface, and
  * a read that SORTS or FILTERS on it reads provenance, joined on the record
  * id. This is that join, written once so every such ordering says the same

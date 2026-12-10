@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireAccess, clearAccessCache } from "../services/access-policy-evaluator";
-import { getAllComponents, getComponentById, ComponentConfig, ComponentDefinition, ComponentSchemaState } from "../../shared/components";
+import { getComponentById } from "../../shared/components";
 import {
   enableComponentSchema,
   disableComponentSchema,
@@ -8,51 +8,30 @@ import {
   reconcileComponentPluginConfigs,
   checkComponentSchemaDrift,
   getComponentSchemaInfo,
-} from "../services/component-lifecycle";
+  checkComponentDependencies,
+  formatMissingDependencies,
+  checkComponentDependents,
+  formatEnabledDependents,
+} from "../services/component/lifecycle";
 import {
   isComponentEnabledSync,
   getEnabledComponentIdsSync,
-  isCacheInitialized,
   loadComponentCache,
   updateComponentCache,
-} from "../services/component-cache";
-import { syncComponentPermissions } from "../services/component-permissions";
+} from "../services/component/cache";
+import { syncComponentPermissions } from "../services/component/permissions";
+import { getComponentConfigsFromStorage } from "../services/component/state";
 
 // Type for middleware functions
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 type PermissionMiddleware = (permissionKey: string) => (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 
 /**
- * Get the configuration state for all components
- */
-async function getComponentConfigs(): Promise<ComponentConfig[]> {
-  if (!isCacheInitialized()) {
-    await loadComponentCache();
-  }
-  
-  const allComponents = getAllComponents();
-  const configs: ComponentConfig[] = [];
-
-  for (const component of allComponents) {
-    const enabled = isComponentEnabledSync(component.id);
-    
-    configs.push({
-      componentId: component.id,
-      enabled
-    });
-  }
-
-  return configs;
-}
-
-/**
  * Get all enabled component IDs
  * Uses in-memory cache for performance
  */
 export async function getEnabledComponentIds(): Promise<string[]> {
-  if (!isCacheInitialized()) {
-    await loadComponentCache();
-  }
+  await loadComponentCache();
   return getEnabledComponentIdsSync();
 }
 
@@ -61,9 +40,7 @@ export async function getEnabledComponentIds(): Promise<string[]> {
  * Uses in-memory cache for performance
  */
 export async function isComponentEnabled(componentId: string): Promise<boolean> {
-  if (!isCacheInitialized()) {
-    await loadComponentCache();
-  }
+  await loadComponentCache();
   return isComponentEnabledSync(componentId);
 }
 
@@ -107,10 +84,31 @@ export function registerComponentRoutes(
   // GET /api/components/config - Get component configuration states (read-only for all authenticated users)
   app.get("/api/components/config", requireAuth, async (req, res) => {
     try {
-      const configs = await getComponentConfigs();
+      res.setHeader("Cache-Control", "private, no-store");
+      const configs = await getComponentConfigsFromStorage();
       res.json(configs);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch component configurations" });
+      res.status(503).json({ message: "Component status is unavailable. Unable to read current settings from storage." });
+    }
+  });
+
+  // Read-only operator visibility; never enables prerequisites or repairs tables.
+  app.get("/api/components/readiness", requireAccess('admin'), async (_req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const configs = await getComponentConfigsFromStorage();
+      const enabledStates = new Map(configs.map(config => [config.componentId, config.enabled]));
+      const readiness = [];
+      for (const config of configs) {
+        if (!config.enabled || config.installed === false || !config.definition?.dependsOnComponents?.length) continue;
+        readiness.push({
+          componentId: config.componentId,
+          missingDependencies: await checkComponentDependencies(config.definition, enabledStates),
+        });
+      }
+      res.json(readiness);
+    } catch (error) {
+      res.status(503).json({ message: "Prerequisite readiness is unavailable. No component settings were changed." });
     }
   });
 
@@ -144,6 +142,16 @@ export function registerComponentRoutes(
 
       const shouldRetainData = retainData !== false;
 
+      // Refuse before changing flags, plugin configs, or touching any tables,
+      // including when the caller asks to retain the dependency's data.
+      if (!enabled) {
+        const enabledDependents = await checkComponentDependents(componentId);
+        if (enabledDependents.length > 0) {
+          const error = formatEnabledDependents(component.name, enabledDependents);
+          return res.status(409).json({ message: error, error, enabledDependents, schemaOperations: [] });
+        }
+      }
+
       if (component.managesSchema && !enabled && !shouldRetainData) {
         const schemaInfo = await getComponentSchemaInfo(component);
         const hasActiveTables = schemaInfo.tablesExist.some(exists => exists);
@@ -156,6 +164,16 @@ export function registerComponentRoutes(
             tables: schemaInfo.tables,
             instructions: "To confirm, send confirmDestructive: 'DELETE' in the request body"
           });
+        }
+      }
+
+      // Schema-managing components get this check inside enableComponentSchema;
+      // every other component is held to the same declared dependency list here.
+      if (enabled && !component.managesSchema) {
+        const missingDependencies = await checkComponentDependencies(component);
+        if (missingDependencies.length > 0) {
+          const error = formatMissingDependencies(component.name, missingDependencies);
+          return res.status(409).json({ message: error, error, missingDependencies, schemaOperations: [] });
         }
       }
 
@@ -184,17 +202,18 @@ export function registerComponentRoutes(
             });
           }
         } else {
-          // Flip the cache to "off" BEFORE any table is dropped. Callers that
-          // consult component state to decide whether a component-owned table
-          // is safe to query (note availability, the notes orphan sweep) must
-          // never see "on" while the drop is in flight, or they hit a relation
-          // that has just disappeared. A failed drop deliberately leaves the
-          // component disabled: half-dropped tables are not a state to keep
-          // serving from, and "disabled with data retained" is already a
-          // supported resting state.
-          await updateComponentCache(componentId, false);
+          // The lifecycle rechecks dependents before publishing "off" and
+          // processing tables, including for callers outside this route.
           const lifecycleResult = await disableComponentSchema(componentId, { retainData: shouldRetainData });
           if (!lifecycleResult.success) {
+            if (lifecycleResult.enabledDependents?.length) {
+              return res.status(409).json({
+                message: lifecycleResult.error,
+                error: lifecycleResult.error,
+                enabledDependents: lifecycleResult.enabledDependents,
+                schemaOperations: lifecycleResult.schemaOperations,
+              });
+            }
             return res.status(500).json({
               message: "Failed to process component tables",
               schemaOperations: lifecycleResult.schemaOperations,
@@ -228,7 +247,9 @@ export function registerComponentRoutes(
         componentId,
         enabled: effectiveEnabled,
         managesSchema: component.managesSchema || false,
-        message: `Component ${enabled ? 'enabled' : 'disabled'} successfully`
+        message: effectiveEnabled === enabled
+          ? `Component ${effectiveEnabled ? 'enabled' : 'disabled'} successfully`
+          : "Component state changed during the update; the current state is shown",
       });
     } catch (error) {
       console.error("Failed to update component configuration:", error);
@@ -279,7 +300,9 @@ export function registerComponentRoutes(
         enabled: effectiveEnabled,
         managesSchema: true,
         repairedTables: lifecycleResult.repairedTables ?? [],
-        message: lifecycleResult.repairedTables?.length
+        message: !effectiveEnabled
+          ? "Schema repaired, but the component is currently disabled"
+          : lifecycleResult.repairedTables?.length
           ? `Repaired ${lifecycleResult.repairedTables.length} table(s) and enabled the component`
           : "Component enabled successfully (no repair was needed)",
       });
@@ -329,6 +352,7 @@ export function registerComponentRoutes(
   // GET /api/components/:componentId/enabled - Check if a specific component is enabled
   app.get("/api/components/:componentId/enabled", requireAuth, async (req, res) => {
     try {
+      res.setHeader("Cache-Control", "private, no-store");
       const { componentId } = req.params;
       const enabled = await isComponentEnabled(componentId);
       res.json({ componentId, enabled });

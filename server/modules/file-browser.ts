@@ -11,7 +11,7 @@ import {
   DirectoryNotEmptyError,
   DestinationExistsError,
 } from "../services/files";
-import multer from "multer";
+import { createBoundedUpload } from "../middleware/bounded-upload";
 import { logger } from "../logger";
 import { buildContentDisposition } from "../utils/content-disposition";
 import { getEffectiveUser } from "./masquerade";
@@ -19,10 +19,7 @@ import { isTemplateAsset } from "../services/entity-files/template-assets";
 
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 100 * 1024 * 1024 },
-});
+const upload = createBoundedUpload(100 * 1024 * 1024);
 
 /**
  * Admin raw file browser (Task #924). All routes are admin-gated and flow

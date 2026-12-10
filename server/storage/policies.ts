@@ -4,14 +4,12 @@ import {
   policies,
   type Policy,
   type InsertPolicy,
-  type PluginConfigBenefitEligibility,
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { defineLoggingConfig } from "./middleware/logging";
 import type { PluginConfigStorage } from "./system/plugin-configs";
-
-/** Plugin kind that owns the per-policy trust-eligibility configurations. */
-const TRUST_ELIGIBILITY_KIND = "trust-eligibility" as const;
+import { alterHooks } from "../../shared/alter";
+import { policyCloneEffectsHook } from "./policy-clone-effects";
 
 /**
  * Stub validator - add validation logic here when needed
@@ -27,11 +25,9 @@ export interface PolicyStorage {
   deletePolicy(id: string): Promise<boolean>;
   /**
    * Deep-copy a policy into a brand-new one. Copies the source's `data`
-   * (including its `benefitIds` benefit assignments) under a freshly
-   * generated unique Sirius ID, then recreates every trust-eligibility
-   * plugin config scoped to the source policy (base config + benefit
-   * eligibility subsidiary) re-pointed at the new policy. Runs in a single
-   * transaction and never mutates the source.
+   * under a freshly generated unique Sirius ID. Installed owners may copy
+   * their policy-scoped records through the clone-effects hook. Runs in a
+   * single transaction and never mutates the source or strips extension data.
    */
   duplicatePolicy(sourceId: string, newName: string): Promise<Policy | undefined>;
   getData(id: string): Promise<Record<string, unknown>>;
@@ -125,39 +121,9 @@ export function createPolicyStorage(pluginConfigs: PluginConfigStorage): PolicyS
           })
           .returning();
 
-        // Copy every trust-eligibility config scoped to the source policy,
-        // recreating each base config plus its benefit-eligibility subsidiary
-        // re-pointed at the new policy. Reads and writes both go through the
-        // pluginConfigs storage namespace. The unique `siriusId` is
-        // intentionally not copied — the new rows are manual (null) like a
-        // fresh create.
-        const sourceConfigs = await pluginConfigs.search(TRUST_ELIGIBILITY_KIND, {
-          policy: sourceId,
+        await alterHooks.run(policyCloneEffectsHook, null, {
+          sourceId, targetId: newPolicy.id, pluginConfigs,
         });
-
-        if (sourceConfigs.length > 0) {
-          await pluginConfigs.bulkCreateWithSubsidiary(
-            TRUST_ELIGIBILITY_KIND,
-            sourceConfigs.map(({ config, subsidiary }) => {
-              const sub = subsidiary as PluginConfigBenefitEligibility | null;
-              return {
-                base: {
-                  pluginKind: config.pluginKind,
-                  pluginId: config.pluginId,
-                  enabled: config.enabled,
-                  name: config.name,
-                  ordering: config.ordering,
-                  data: config.data,
-                },
-                subsidiary: {
-                  policy: newPolicy.id,
-                  benefit: sub?.benefit ?? null,
-                  appliesTo: sub?.appliesTo ?? null,
-                },
-              };
-            }),
-          );
-        }
 
         return newPolicy;
       });

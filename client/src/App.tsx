@@ -1,17 +1,19 @@
 import { Switch, Route, Redirect, useLocation, useParams } from "wouter";
+import { componentBrowserContributions } from "./generated/component-contributions";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import AuthCheckError from "@/components/auth/AuthCheckError";
+import { LoginRequiredRedirect, LoginReturnRedirect } from "@/components/auth/LoginRedirect";
+import { captureLoginDestination } from "@/lib/login-destination";
 import { TerminologyProvider } from "@/contexts/TerminologyContext";
 import { PageTitleProvider } from "@/contexts/PageTitleContext";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
-import Header from "@/components/layout/Header";
-import { HelpDisplay } from "@/components/HelpDisplay";
-import Footer from "@/components/layout/Footer";
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import AuthenticatedLayout from "@/components/layouts/AuthenticatedLayout";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, apiRequest } from "@/lib/queryClient";
 import {
@@ -37,23 +39,10 @@ import RegisterPage from "@/pages/register";
 // Lazy-loaded pages
 const Bootstrap = lazy(() => import("@/pages/bootstrap"));
 const RecordGoPage = lazy(() => import("@/pages/record-go"));
-function RecordGoResolverRoute() {
-  const navigationStarted = useRef(false);
-
-  useEffect(() => {
-    if (navigationStarted.current) return;
-    navigationStarted.current = true;
-    window.location.assign(window.location.href);
-  }, []);
-
-  return <PageLoader />;
-}
+const RecordGoResolverRoute = lazy(() => import("@/pages/record-go-resolver"));
 
 const SmsOptinPage = lazy(() => import("@/pages/sms-optin"));
-const EdlsSchedulePage = lazy(() => import("@/pages/edls-schedule"));
-const T631ArrivalPage = lazy(() => import("@/pages/sitespecific/t631-arrive"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
-const Bookmarks = lazy(() => import("@/pages/bookmarks"));
 const AccountPassword = lazy(() => import("@/pages/account-password"));
 const AlertsPage = lazy(() => import("@/pages/alerts").then(m => ({ default: m.default })));
 const AlertsRedirect = lazy(() => import("@/pages/alerts").then(m => ({ default: m.AlertsRedirect })));
@@ -74,61 +63,18 @@ const WorkerMemberStatus = lazy(() => import("@/pages/worker-member-status"));
 const WorkerUserPage = lazy(() => import("@/pages/worker-user"));
 const WorkerDashboardPage = lazy(() => import("@/pages/worker-dashboard"));
 const WorkerBargainingUnit = lazy(() => import("@/pages/worker-bargaining-unit"));
-const WorkerSteward = lazy(() => import("@/pages/worker-steward"));
 const WorkerDispatchStatus = lazy(() => import("@/pages/workers/dispatch-status"));
-const WorkerDispatchDoNotCall = lazy(() => import("@/pages/workers/dispatch-do-not-call"));
-const WorkerDispatchDepartments = lazy(() => import("@/pages/workers/dispatch-departments"));
-const WorkerDispatchHoldForEmployer = lazy(() => import("@/pages/workers/dispatch-hold-for-employer"));
-const WorkerDispatchT631Interviews = lazy(() => import("@/pages/workers/dispatch-t631-interviews"));
-const DispatchJobT631InterviewsPage = lazy(() => import("@/pages/dispatch/job-t631-interviews"));
-const DispatchJobT631InterviewOffersPage = lazy(() => import("@/pages/dispatch/job-t631-interview-offers"));
 const DispatchJobEmployerContactsPage = lazy(() => import("@/pages/dispatch/job-employer-contacts"));
-const WorkerDispatchEba = lazy(() => import("@/pages/workers/dispatch-eba"));
-const WorkerDispatchAsi = lazy(() => import("@/pages/workers/dispatch-asi"));
 const WorkerBans = lazy(() => import("@/pages/workers/bans"));
 const WorkerNotes = lazy(() => import("@/pages/workers/notes"));
 const WorkerFiles = lazy(() => import("@/pages/workers/files"));
 const EmployerNotes = lazy(() => import("@/pages/employers/notes"));
 const EmployerFiles = lazy(() => import("@/pages/employers/files"));
-const TrustProviderNotesPage = lazy(() => import("@/pages/trust-provider-notes"));
-const WorkerCases = lazy(() => import("@/pages/workers/cases"));
-const EmployerCases = lazy(() => import("@/pages/employers/cases"));
-const TrustProviderCases = lazy(() => import("@/pages/trust-provider-cases"));
-const TrustProviderFilesPage = lazy(() => import("@/pages/trust-provider-files"));
-const WorkerEdls = lazy(() => import("@/pages/worker-edls"));
-const WorkerEdlsAssignments = lazy(() => import("@/pages/worker-edls-assignments"));
-const WorkerSecondShift = lazy(() => import("@/pages/worker-sitespecific-freeman-2shift"));
-const WorkerBaoBeneficiaries = lazy(() => import("@/pages/worker-sitespecific-bao-beneficiaries"));
-const WorkerBaoCobra = lazy(() => import("@/pages/worker-sitespecific-bao-cobra"));
-const WorkerBaoDp = lazy(() => import("@/pages/worker-sitespecific-bao-dp"));
-const WorkerSkills = lazy(() => import("@/pages/worker-skills"));
-const WorkerBadges = lazy(() => import("@/pages/workers/badges"));
-const WorkerRelations = lazy(() => import("@/pages/workers/relations"));
-const WorkerElectionsCurrent = lazy(() => import("@/pages/workers/elections-current"));
-const WorkerElectionsList = lazy(() => import("@/pages/workers/elections-list"));
-const TrustElectionDetail = lazy(() => import("@/pages/trust/election-detail"));
-const TrustElectionEdit = lazy(() => import("@/pages/trust/election-edit"));
-const EnrollmentQueue = lazy(() => import("@/pages/trust/enrollment-queue"));
-const WorkerTos = lazy(() => import("@/pages/worker-tos"));
-const WorkerCertifications = lazy(() => import("@/pages/worker-certifications"));
-const WorkerCertificationView = lazy(() => import("@/pages/worker-certification-view"));
-const WorkerRatings = lazy(() => import("@/pages/worker-ratings"));
-const WorkerAat = lazy(() => import("@/pages/worker-aat"));
 const WorkerLedgerAccounts = lazy(() => import("@/pages/worker-ledger-accounts"));
 const WorkerLedgerPayment = lazy(() => import("@/pages/worker-ledger-payment"));
 const WorkerPaymentMethods = lazy(() => import("@/pages/worker-payment-methods"));
 const SharedCheckoutPage = lazy(() => import("@/pages/shared-checkout"));
 const SharedPaymentReceipt = lazy(() => import("@/pages/shared-payment-receipt"));
-const WorkerSitespecificBaoEchp = lazy(() => import("@/pages/worker-sitespecific-bao-echp"));
-const Stewards = lazy(() => import("@/pages/stewards"));
-const WorkerBenefitsCurrent = lazy(() => import("@/pages/worker-benefits-current"));
-const WorkerBenefitsSummary = lazy(() => import("@/pages/worker-benefits-summary"));
-const WorkerBenefitsHistory = lazy(() => import("@/pages/worker-benefits-history"));
-const WorkerBenefitsEligibility = lazy(() => import("@/pages/worker-benefits-eligibility"));
-const WorkerBenefitsExemptions = lazy(() => import("@/pages/worker-benefits-exemptions"));
-const BaoExemptions = lazy(() => import("@/pages/workers-bao-exemptions"));
-const BaoCareIncentives = lazy(() => import("@/pages/workers-bao-care-incentives"));
-const WorkerBenefitsScan = lazy(() => import("@/pages/worker-benefits-scan"));
 const WorkerCurrentEmployment = lazy(() => import("@/pages/worker-current-employment"));
 const WorkerEmploymentHistory = lazy(() => import("@/pages/worker-employment-history"));
 const WorkerHoursMonthly = lazy(() => import("@/pages/worker-hours-monthly"));
@@ -147,27 +93,8 @@ const WorkerSendPostal = lazy(() => import("@/pages/worker-send-postal"));
 const WorkerSendInApp = lazy(() => import("@/pages/worker-send-inapp"));
 const CommDetail = lazy(() => import("@/pages/comm-detail"));
 const CommEdit = lazy(() => import("@/pages/comm-edit"));
-const Grievances = lazy(() => import("@/pages/grievances"));
-const WorkerGrievances = lazy(() => import("@/pages/worker-grievances"));
-const EmployerGrievances = lazy(() => import("@/pages/employer-grievances"));
-const GrievancesAdd = lazy(() => import("@/pages/grievances-add"));
-const GrievanceView = lazy(() => import("@/pages/grievance-view"));
-const GrievanceEdit = lazy(() => import("@/pages/grievance-edit"));
-const GrievanceStatusHistory = lazy(() => import("@/pages/grievance-status-history"));
-const GrievanceLogs = lazy(() => import("@/pages/grievance-logs"));
-const GrievanceNotes = lazy(() => import("@/pages/grievance-notes"));
-const GrievanceTimeline = lazy(() => import("@/pages/grievance-timeline"));
-const GrievanceSettlements = lazy(() => import("@/pages/grievance-settlements"));
-const GrievanceFiles = lazy(() => import("@/pages/grievance-files"));
-const CatalogsConfigPage = lazy(() => import("@/pages/config/catalogs"));
-const CatalogDetailConfigPage = lazy(() => import("@/pages/config/catalog-detail"));
 const EntityFilesConfigPage = lazy(() => import("@/pages/config/entity-files"));
 const EntityNotesConfigPage = lazy(() => import("@/pages/config/entity-notes"));
-const GrievanceTimelineTemplatesPage = lazy(() => import("@/pages/config/grievance-timeline-templates"));
-const GrievanceTimelineTemplateView = lazy(() => import("@/pages/grievance-timeline-template-view"));
-const GrievanceTimelineTemplateEdit = lazy(() => import("@/pages/grievance-timeline-template-edit"));
-const GrievanceTimelineTemplateItems = lazy(() => import("@/pages/grievance-timeline-template-items"));
-const GrievanceTimelineTemplateLogs = lazy(() => import("@/pages/grievance-timeline-template-logs"));
 const WorkerDelete = lazy(() => import("@/pages/worker-delete"));
 const WorkerMerge = lazy(() => import("@/pages/worker-merge"));
 const WorkerPossibleDuplicates = lazy(() => import("@/pages/worker-possible-duplicates"));
@@ -182,8 +109,8 @@ const CompanyAdd = lazy(() => import("@/pages/company-add"));
 const Employers = lazy(() => import("@/pages/employers"));
 const EmployersAdd = lazy(() => import("@/pages/employers-add"));
 const EmployersOnboarding = lazy(() => import("@/pages/employers-onboarding"));
-const EmployersOrganizing = lazy(() => import("@/pages/employers-organizing"));
-const EmployerMissingCardchecks = lazy(() => import("@/pages/employer-missing-cardchecks"));
+const EmployersOrganizing = lazy(() => import("@/pages/sitespecific/btu/employers-organizing"));
+const EmployerMissingCardchecks = lazy(() => import("@/pages/sitespecific/btu/employer-missing-cardchecks"));
 const EmployerView = lazy(() => import("@/pages/employer-view"));
 const EmployerEdit = lazy(() => import("@/pages/employer-edit"));
 const EmployerWorkers = lazy(() => import("@/pages/employer-workers"));
@@ -207,13 +134,11 @@ const EmployerContactSendPostal = lazy(() => import("@/pages/employer-contact-se
 const EmployerContactSendInApp = lazy(() => import("@/pages/employer-contact-send-inapp"));
 const EmployerLogs = lazy(() => import("@/pages/employer-logs"));
 const EmployerPolicyHistory = lazy(() => import("@/pages/employer-policy-history"));
-const EmployerStewards = lazy(() => import("@/pages/employer-stewards"));
 const EmployerDispatchPage = lazy(() => import("@/pages/employers/dispatch"));
 const WizardView = lazy(() => import("@/pages/wizard-view"));
 const CustomerPage = lazy(() => import("@/pages/employers/customer"));
 const PaymentMethodsPage = lazy(() => import("@/pages/employers/payment-methods"));
 const EmployerSchoolAttributesPage = lazy(() => import("@/pages/employers/school-attributes"));
-const EmployerBaoImmediateEligibilityPage = lazy(() => import("@/pages/employers/sitespecific-bao-immediate-eligibility"));
 const EmployerLedgerAccountsWrapper = lazy(() => import("@/pages/employer-ledger-accounts-wrapper"));
 const EAView = lazy(() => import("@/pages/ea-view"));
 const EAInvoices = lazy(() => import("@/pages/ea-invoices"));
@@ -226,40 +151,6 @@ const PaymentLogs = lazy(() => import("@/pages/payment-logs"));
 const PaymentCreate = lazy(() => import("@/pages/payment-create"));
 const EAPaymentCreate = lazy(() => import("@/pages/ea-payment-create"));
 const EASummary = lazy(() => import("@/pages/ea-summary"));
-const TrustBenefits = lazy(() => import("@/pages/trust-benefits"));
-const TrustBenefitsAdd = lazy(() => import("@/pages/trust-benefits-add"));
-const TrustBenefitView = lazy(() => import("@/pages/trust-benefit-view"));
-const TrustBenefitEdit = lazy(() => import("@/pages/trust-benefit-edit"));
-const ContractsListPage = lazy(() => import("@/pages/contracts/list"));
-const ContractViewPage = lazy(() => import("@/pages/contracts/view"));
-const ContractEditPage = lazy(() => import("@/pages/contracts/edit"));
-const ContractArticlesOverviewPage = lazy(() => import("@/pages/contracts/articles-overview"));
-const ContractArticlesOutlinePage = lazy(() => import("@/pages/contracts/articles-outline"));
-const ContractArticlesEditPage = lazy(() => import("@/pages/contracts/articles-edit"));
-const ContractOutlinePage = lazy(() => import("@/pages/contracts/outline"));
-const ContractFullTextPage = lazy(() => import("@/pages/contracts/full-text"));
-const ContractSectionManagePage = lazy(() => import("@/pages/contracts/section-manage"));
-const ContractLogsPage = lazy(() => import("@/pages/contracts/logs"));
-const TrustProvidersPage = lazy(() => import("@/pages/trust-providers"));
-const TrustProviderEdiDashboardPage = lazy(() => import("@/pages/trust/provider-edi-dashboard"));
-const TrustProviderViewPage = lazy(() => import("@/pages/trust-provider-view"));
-const TrustProviderEditPage = lazy(() => import("@/pages/trust-provider-edit"));
-const TrustProviderContactsPage = lazy(() => import("@/pages/trust-provider-contacts"));
-const TrustProviderContactView = lazy(() => import("@/pages/trust-provider-contact-view"));
-const TrustProviderContactEdit = lazy(() => import("@/pages/trust-provider-contact-edit"));
-const TrustProviderContactName = lazy(() => import("@/pages/trust-provider-contact-name"));
-const TrustProviderContactEmail = lazy(() => import("@/pages/trust-provider-contact-email"));
-const TrustProviderContactPhoneNumbers = lazy(() => import("@/pages/trust-provider-contact-phone-numbers"));
-const TrustProviderContactAddresses = lazy(() => import("@/pages/trust-provider-contact-addresses"));
-const TrustProviderContactProviders = lazy(() => import("@/pages/trust-provider-contact-providers"));
-const TrustProviderContactUser = lazy(() => import("@/pages/trust-provider-contact-user"));
-const TrustProviderContactCommHistory = lazy(() => import("@/pages/trust-provider-contact-comm-history"));
-const TrustProviderContactSendSms = lazy(() => import("@/pages/trust-provider-contact-send-sms"));
-const TrustProviderContactSendEmail = lazy(() => import("@/pages/trust-provider-contact-send-email"));
-const TrustProviderContactSendPostal = lazy(() => import("@/pages/trust-provider-contact-send-postal"));
-const TrustProviderContactSendInApp = lazy(() => import("@/pages/trust-provider-contact-send-inapp"));
-const TrustProviderLogsPage = lazy(() => import("@/pages/trust-provider-logs"));
-const TrustProviderPremiumFilesPage = lazy(() => import("@/pages/trust-provider-premium-files"));
 const BargainingUnitsPage = lazy(() => import("@/pages/bargaining-units"));
 const BargainingUnitViewPage = lazy(() => import("@/pages/bargaining-unit-view"));
 const BargainingUnitEditPage = lazy(() => import("@/pages/bargaining-unit-edit"));
@@ -267,7 +158,6 @@ const BargainingUnitDeletePage = lazy(() => import("@/pages/bargaining-unit-dele
 const AdminUsersPage = lazy(() => import("@/pages/admin/users"));
 const UserAccountPage = lazy(() => import("@/pages/admin/user-account"));
 const UserLogs = lazy(() => import("@/pages/admin/user-logs"));
-const UserSessionHistory = lazy(() => import("@/pages/admin/user-session-history"));
 
 const UserDashboardPage = lazy(() => import("@/pages/admin/user-dashboard"));
 const UserEmail = lazy(() => import("@/pages/admin/user-email"));
@@ -281,16 +171,12 @@ const UserSendInApp = lazy(() => import("@/pages/admin/user-send-inapp"));
 const AdminPermissionsPage = lazy(() => import("@/pages/admin/permissions"));
 const LetterTemplatesPage = lazy(() => import("@/pages/admin/letter-templates"));
 const LetterTemplateDetailPage = lazy(() => import("@/pages/admin/letter-template-detail"));
-const WmbScanQueue = lazy(() => import("@/pages/admin/wmb-scan-queue"));
-const WmbScanDetail = lazy(() => import("@/pages/admin/wmb-scan-detail"));
 const CronJobs = lazy(() => import("@/pages/cron-jobs"));
-const EventBusDebug = lazy(() => import("@/pages/admin/debug/event-bus"));
 const CronJobView = lazy(() => import("@/pages/cron-job-view"));
 const CronJobRun = lazy(() => import("@/pages/cron-job-run"));
 const CronJobHistory = lazy(() => import("@/pages/cron-job-history"));
 import AdminLayout from "@/components/layouts/AdminLayout";
 import ConfigurationLayout from "@/components/layouts/ConfigurationLayout";
-import { isConfigurationRoute } from "@/config/navigation-registry";
 import UserRolesLayout from "@/components/layouts/UserRolesLayout";
 const UsersListPage = lazy(() => import("@/pages/config/users/list"));
 const RolesPage = lazy(() => import("@/pages/config/users/roles"));
@@ -298,17 +184,13 @@ const PermissionsPage = lazy(() => import("@/pages/config/users/permissions"));
 const PoliciesPage = lazy(() => import("@/pages/config/users/policies"));
 // Fork compatibility URLs below reuse upstream role views instead of restoring
 // three removed, duplicate role editors.
-const OpenEnrollmentWindowsPage = lazy(() => import("@/pages/config/trust/open-enrollment-windows"));
-const WorkerListSettingsPage = lazy(() => import("@/pages/config/worker-list-settings"));
 const SessionsPage = lazy(() => import("@/pages/sessions"));
 const FloodEventsPage = lazy(() => import("@/pages/flood-events"));
-const FloodEventsConfigPage = lazy(() => import("@/pages/flood-events-config"));
 const PostalAddressesConfigPage = lazy(() => import("@/pages/config/addresses"));
 const DynamicOptionsPage = lazy(() => import("@/pages/config/options"));
 
 const OptionsExportPage = lazy(() => import("@/pages/config/options-export"));
 const OptionsIndexPage = lazy(() => import("@/pages/config/options-index"));
-const StewardSettingsPage = lazy(() => import("@/pages/config/steward-settings"));
 const DuplicateWorkerUploadsSettingsPage = lazy(() => import("@/pages/config/duplicate-worker-uploads"));
 const EventTypesPage = lazy(() => import("@/pages/config/event-types"));
 const DispatchJobTypesPage = lazy(() => import("@/pages/config/dispatch-job-types"));
@@ -317,41 +199,9 @@ const DispatchJobTypeEditPage = lazy(() => import("@/pages/config/dispatch-job-t
 const DispatchJobTypeDeletePage = lazy(() => import("@/pages/config/dispatch-job-type-delete"));
 const DispatchJobTypeNotificationsPage = lazy(() => import("@/pages/config/dispatch-job-type-notifications"));
 const DispatchJobTypeEligibilityPluginsPage = lazy(() => import("@/pages/config/dispatch-job-type-eligibility-plugins"));
-const DispatchDncConfigPage = lazy(() => import("@/pages/config/dispatch-dnc"));
 const DispatchJobTypeRunSettingsPage = lazy(() => import("@/pages/config/dispatch-job-type-run-settings"));
-const DispatchEbaSettingsPage = lazy(() => import("@/pages/config/dispatch-eba-settings"));
 const DispatchSeniorityResetConfigPage = lazy(() => import("@/pages/config/dispatch-seniority-reset"));
 const DispatchBackfillPage = lazy(() => import("@/pages/config/dispatch-backfill"));
-const HtaHomeEmploymentStatusesPage = lazy(() => import("@/pages/config/hta-home-employment-statuses"));
-const EdlsSettingsPage = lazy(() => import("@/pages/config/edls/settings"));
-const EdlsTasksPage = lazy(() => import("@/pages/config/edls/tasks"));
-const T631FetchPage = lazy(() => import("@/pages/config/edls/t631-fetch"));
-const FreemanEdlsMigratePage = lazy(() => import("@/pages/admin/sitespecific/freeman/edls-migrate"));
-const T631MemberStatusSyncPage = lazy(() => import("@/pages/config/edls/t631-ms"));
-const BaoMemberStatusThresholdsPage = lazy(() => import("@/pages/config/trust/sitespecific/bao/thresholds"));
-const BaoEmployerRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/employer-rates"));
-const BaoRateSourcesPage = lazy(() => import("@/pages/config/sitespecific/bao/rate-sources"));
-const BaoRateSourceRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/rate-source-rates"));
-const BaoDistanceCachePage = lazy(() => import("@/pages/config/sitespecific/bao/distance-cache"));
-const BaoCobraRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/cobra-rates"));
-const BaoDpRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/dp-rates"));
-const BaoPremiumRatesPage = lazy(() => import("@/pages/config/sitespecific/bao/premium-rates"));
-const BaoPremiumFilesPage = lazy(() => import("@/pages/config/sitespecific/bao/premium-files"));
-const BaoCobraTriggersPage = lazy(() => import("@/pages/config/sitespecific/bao/cobra-triggers"));
-const BaoCobraCases = lazy(() => import("@/pages/sitespecific/bao/cobra-cases"));
-const BaoCobraCaseAdd = lazy(() => import("@/pages/sitespecific/bao/cobra-case-add"));
-const BaoCobraCaseView = lazy(() => import("@/pages/sitespecific/bao/cobra-case-view"));
-const BaoCobraCaseEdit = lazy(() => import("@/pages/sitespecific/bao/cobra-case-edit"));
-const BaoCases = lazy(() => import("@/pages/sitespecific/bao/cases"));
-const BaoDcCaseDetailPage = lazy(() => import("@/pages/sitespecific/bao/dc-case-detail"));
-const BaoDcQueuePage = lazy(() => import("@/pages/sitespecific/bao/dc-queue"));
-const BaoDcDraftQueuePage = lazy(() => import("@/pages/sitespecific/bao/dc-drafts"));
-const BaoDcRecentlyDeniedPage = lazy(() => import("@/pages/sitespecific/bao/dc-recently-denied"));
-const BaoDcFmlaEligiblePage = lazy(() => import("@/pages/sitespecific/bao/dc-fmla-eligible"));
-const BaoDpWorkersPage = lazy(() => import("@/pages/sitespecific/bao/dp-workers"));
-const WorkerBaoDc = lazy(() => import("@/pages/worker-sitespecific-bao-dc"));
-const BaoCaseNew = lazy(() => import("@/pages/sitespecific/bao/case-new"));
-const BaoCaseDetail = lazy(() => import("@/pages/sitespecific/bao/case-detail"));
 const WsServicesPage = lazy(() => import("@/pages/config/ws/services"));
 const WsStatsPage = lazy(() => import("@/pages/admin/ws-stats"));
 const WsClientsPage = lazy(() => import("@/pages/config/ws/clients"));
@@ -361,10 +211,6 @@ const WsClientIpRulesPage = lazy(() => import("@/pages/config/ws/client-ip-rules
 const WsClientTestPage = lazy(() => import("@/pages/config/ws/client-test"));
 const WsClientLogsPage = lazy(() => import("@/pages/config/ws/client-logs"));
 const WsClientSwaggerPage = lazy(() => import("@/pages/config/ws/client-swagger"));
-const WsClientFreemanBearerAuthorizationPage = lazy(
-  () => import("@/pages/config/ws/client-freeman-bearer-authorization"),
-);
-const SftpClientsPage = lazy(() => import("@/pages/config/sftp/clients"));
 const HelpsConfigPage = lazy(() => import("@/pages/config/helps"));
 const BusinessCalendarsPage = lazy(() => import("@/pages/config/business-calendars/index"));
 const BusinessCalendarDetailPage = lazy(() => import("@/pages/config/business-calendars/detail"));
@@ -372,13 +218,6 @@ const BusinessCalendarClosedDaysPage = lazy(() => import("@/pages/config/busines
 const BusinessCalendarVacationsPage = lazy(() => import("@/pages/config/business-calendars/vacations"));
 const BusinessCalendarOpenDaysPage = lazy(() => import("@/pages/config/business-calendars/open-days"));
 const BusinessCalendarTestPage = lazy(() => import("@/pages/config/business-calendars/test"));
-const SftpClientDetailsPage = lazy(() => import("@/pages/config/sftp/client-details"));
-const SftpClientConnectionPage = lazy(() => import("@/pages/config/sftp/client-connection"));
-const SftpClientTestPage = lazy(() => import("@/pages/config/sftp/client-test"));
-const SftpClientLogsPage = lazy(() => import("@/pages/config/sftp/client-logs"));
-const SftpClientEditPage = lazy(() => import("@/pages/config/sftp/client-edit"));
-const WorkerBanConfigPage = lazy(() => import("@/pages/config/workers-ban"));
-const WorkersTosConfigPage = lazy(() => import("@/pages/config/config-workers-tos"));
 const DispatchJobsPage = lazy(() => import("@/pages/dispatch/jobs"));
 const DispatchJobDetailsPage = lazy(() => import("@/pages/dispatch/job-details"));
 const DispatchJobEditPage = lazy(() => import("@/pages/dispatch/job-edit"));
@@ -387,7 +226,6 @@ const DispatchJobDispatchesCbnPage = lazy(() => import("@/pages/dispatch/job-dis
 const DispatchJobEligibleWorkersPage = lazy(() => import("@/pages/dispatch/job-eligible-workers"));
 const DispatchJobEligibleWorkersCheckPage = lazy(() => import("@/pages/dispatch/job-eligible-check"));
 const DispatchJobNewPage = lazy(() => import("@/pages/dispatch/job-new"));
-const DispatchJobForePage = lazy(() => import("@/pages/dispatch/job-fore"));
 const DispatchJobRunPage = lazy(() => import("@/pages/dispatch/job-run"));
 const DispatchJobRunSettingsPage = lazy(() => import("@/pages/dispatch/job-run-settings"));
 const DispatchJobRunBatchPage = lazy(() => import("@/pages/dispatch/job-run-batch"));
@@ -416,6 +254,8 @@ const TimeZoneConfigPage = lazy(() => import("@/pages/config/timezone"));
 const SystemStatusPage = lazy(() => import("@/pages/config/system-status"));
 const DefaultPolicyPage = lazy(() => import("@/pages/config/default-policy"));
 const LogsPage = lazy(() => import("@/pages/config/logs"));
+const LogRetentionPage = lazy(() => import("@/pages/config/log-retention"));
+const ProcessesPage = lazy(() => import("@/pages/config/processes"));
 const ComponentsConfigPage = lazy(() => import("@/pages/config/components"));
 const LedgerSettingsPage = lazy(() => import("@/pages/config/ledger/settings"));
 const LedgerPaymentTypesPage = lazy(() => import("@/pages/config/ledger-payment-types"));
@@ -455,20 +295,13 @@ const PaymentBatchDetailsPage = lazy(() => import("@/pages/ledger/payment-batch-
 const PaymentBatchEditPage = lazy(() => import("@/pages/ledger/payment-batch-edit"));
 const PaymentBatchPaymentsPage = lazy(() => import("@/pages/ledger/payment-batch-payments"));
 const PaymentBatchLogsPage = lazy(() => import("@/pages/ledger/payment-batch-logs"));
+const EmployerPaymentReviewPage = lazy(() => import("@/pages/ledger/employer-payment-review"));
 const SiteInformation = lazy(() => import("@/pages/site-information"));
 const TerminologyConfigPage = lazy(() => import("@/pages/config/terminology"));
 const PolicyView = lazy(() => import("@/pages/policy-view"));
 const PolicyEdit = lazy(() => import("@/pages/policy-edit"));
-const PolicyBenefits = lazy(() => import("@/pages/policy-benefits"));
-const PolicyEligibility = lazy(() => import("@/pages/policy-eligibility"));
 const PoliciesConfigPage = lazy(() => import("@/pages/config/policies"));
 const BargainingUnitsConfigPage = lazy(() => import("@/pages/config/bargaining-units"));
-const CardcheckDefinitionsPage = lazy(() => import("@/pages/cardcheck-definitions"));
-const CardcheckDefinitionViewPage = lazy(() => import("@/pages/cardcheck-definition-view"));
-const CardcheckDefinitionEditPage = lazy(() => import("@/pages/cardcheck-definition-edit"));
-const WorkerCardchecks = lazy(() => import("@/pages/worker-cardchecks"));
-const CardcheckViewPage = lazy(() => import("@/pages/cardcheck-view"));
-const CardcheckReportPage = lazy(() => import("@/pages/cardcheck-report"));
 const EventsListPage = lazy(() => import("@/pages/events"));
 const EventViewPage = lazy(() => import("@/pages/event-view"));
 const EventEditPage = lazy(() => import("@/pages/event-edit"));
@@ -488,42 +321,9 @@ const BtuSchoolTypesListPage = lazy(() => import("@/pages/sitespecific/btu/schoo
 const BtuRegionsListPage = lazy(() => import("@/pages/sitespecific/btu/regions-list"));
 const BtuWorkerImportPage = lazy(() => import("@/pages/sitespecific/btu/worker-import"));
 const BtuDuesAllocationPage = lazy(() => import("@/pages/sitespecific/btu/dues-allocation"));
-const BtuCardcheckImportPage = lazy(() => import("@/pages/sitespecific/btu/cardcheck-import"));
-const BtuCardcheckSigImportPage = lazy(() => import("@/pages/sitespecific/btu/cardcheck-sig-import"));
-const BtuCardcheckScrapeImportPage = lazy(() => import("@/pages/sitespecific/btu/cardcheck-scrape-import"));
 const BtuBuildingRepImportPage = lazy(() => import("@/pages/sitespecific/btu/building-rep-import"));
 const WorkerPoliticalProfile = lazy(() => import("@/pages/worker-political-profile"));
 const PoliticalProfilesReport = lazy(() => import("@/pages/political-profiles-report"));
-const EdlsSheetsPage = lazy(() => import("@/pages/edls/sheets"));
-const EdlsTosPage = lazy(() => import("@/pages/edls/tos"));
-const EdlsWorkersPage = lazy(() => import("@/pages/edls/workers"));
-const EdlsSheetDetailsPage = lazy(() => import("@/pages/edls/sheet-details"));
-const EdlsSheetAssignmentsPage = lazy(() => import("@/pages/edls/sheet-assignments"));
-const EdlsSheetNextAssignmentsPage = lazy(() => import("@/pages/edls/sheet-next-assignments"));
-const EdlsSheetManagePage = lazy(() => import("@/pages/edls/sheet-manage"));
-const EdlsSheetEditPage = lazy(() => import("@/pages/edls/sheet-edit"));
-const EdlsSheetLogsPage = lazy(() => import("@/pages/edls/sheet-logs"));
-const EdlsSheetSnapshotsPage = lazy(() => import("@/pages/edls/sheet-snapshots"));
-const FreemanCrewleadsPage = lazy(() => import("@/pages/sitespecific/freeman/crewleads-list"));
-const FreemanChangelogPage = lazy(() => import("@/pages/sitespecific/freeman/changelog"));
-const BulkMessagesPage = lazy(() => import("@/pages/bulk-messages"));
-const BulkMessageDetailsPage = lazy(() => import("@/pages/bulk-message-details"));
-const BulkMessageEditPage = lazy(() => import("@/pages/bulk-message-edit"));
-const BulkMessageMessagePage = lazy(() => import("@/pages/bulk-message-message"));
-const BulkMessageLogsPage = lazy(() => import("@/pages/bulk-message-logs"));
-const BulkMessageRecipientsListPage = lazy(() => import("@/pages/bulk-message-recipients-list"));
-const BulkMessageRecipientsAddPage = lazy(() => import("@/pages/bulk-message-recipients-add"));
-const BulkMessageDeliverPage = lazy(() => import("@/pages/bulk-message-deliver"));
-const PensionPlanYearsPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-plan-years"));
-const PensionEmployerPlansPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-employer-plans"));
-const PensionAccrualTiersPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-accrual-tiers"));
-const PensionBenefitSchedulesPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-benefit-schedules"));
-const PensionActuarialFactorsPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-actuarial-factors"));
-const PensionPayoutCalculatorPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-payout-calculator"));
-const PensionShareValuesPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-share-values"));
-const PensionAnnualSummariesPage = lazy(() => import("@/pages/sitespecific/gbhet/pension-annual-summaries"));
-const WorkerVdbPensionPage = lazy(() => import("@/pages/worker-vdb-pension"));
-const BulkMessageTestPage = lazy(() => import("@/pages/bulk-message-test"));
 
 // Loading fallback component
 function PageLoader() {
@@ -539,22 +339,6 @@ function PageLoader() {
   );
 }
 
-function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
-  const content = isConfigurationRoute(location)
-    ? <ConfigurationLayout>{children}</ConfigurationLayout>
-    : children;
-
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col">
-      <Header />
-      <HelpDisplay />
-      <main id="site-content" className="flex-1">{content}</main>
-      <Footer />
-    </div>
-  );
-}
-
 // The canonical worker payment URL includes the ledger entry ID. Keep the
 // original query-string URL working for bookmarks and old notifications while
 // allowing the payment page to continue consuming its established query input.
@@ -563,52 +347,8 @@ function WorkerLedgerPaymentEntryRedirect() {
   return <Redirect to={`/workers/${id}/ledger/pay?eaId=${encodeURIComponent(eaId)}`} />;
 }
 
-/**
- * The public EDLS worker schedule is the one route both audiences share: an
- * anonymous visitor holding the link gets bare content (no header, menu or
- * footer), while a signed-in staff member sees the same page inside the normal
- * site chrome. The choice waits for the auth check to settle so the layout
- * never flips on load. Deliberately local to this route — every other public
- * route is unwrapped unconditionally.
- */
-function EdlsScheduleRoute() {
-  const { isAuthenticated, authReady } = useAuth();
-
-  if (!authReady) {
-    return <PageLoader />;
-  }
-
-  if (isAuthenticated) {
-    return (
-      <AuthenticatedLayout>
-        <EdlsSchedulePage />
-      </AuthenticatedLayout>
-    );
-  }
-
-  return <EdlsSchedulePage />;
-}
-
-function T631ArrivalRoute() {
-  const { isAuthenticated, authReady } = useAuth();
-
-  if (!authReady) {
-    return <PageLoader />;
-  }
-
-  if (isAuthenticated) {
-    return (
-      <AuthenticatedLayout>
-        <T631ArrivalPage />
-      </AuthenticatedLayout>
-    );
-  }
-
-  return <T631ArrivalPage />;
-}
-
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, authReady, authError } = useAuth();
   const [location, setLocation] = useLocation();
 
   // Check if bootstrap is needed - only for unauthenticated users
@@ -618,13 +358,13 @@ function Router() {
   }>({
     queryKey: ["/api/bootstrap/needed"],
     retry: false,
-    enabled: !isAuthenticated && !isLoading,
+    enabled: !isAuthenticated && authReady,
   });
 
   // Redirect to bootstrap page if needed (only for unauthenticated users)
   useEffect(() => {
     // Skip redirect logic for authenticated users - they don't need bootstrap
-    if (isAuthenticated) return;
+    if (isAuthenticated || !authReady || location === "/auth-error") return;
     
     if (!isBootstrapLoading && bootstrapData) {
       if (bootstrapData.needed && location !== "/bootstrap") {
@@ -633,10 +373,13 @@ function Router() {
         setLocation("/login");
       }
     }
-  }, [bootstrapData, isBootstrapLoading, location, setLocation, isAuthenticated]);
+  }, [bootstrapData, isBootstrapLoading, location, setLocation, isAuthenticated, authReady]);
 
   // Show loading while checking auth or bootstrap status (for unauthenticated users only)
-  const showLoading = isLoading || (!isAuthenticated && isBootstrapLoading);
+  // Server error explanations must remain reachable even if session reads fail.
+  if (authError && location !== "/auth-error") return <AuthCheckError />;
+  const showLoading = location !== "/auth-error" &&
+    (isLoading || !authReady || (!isAuthenticated && isBootstrapLoading));
   if (showLoading) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
@@ -651,6 +394,7 @@ function Router() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Switch>
+      {componentBrowserContributions.flatMap(p => p.routes ?? []).map(({path, page: Page, layout}) => <Route key={path} path={path}>{layout === "bare" ? <Page /> : <AuthenticatedLayout><Page /></AuthenticatedLayout>}</Route>)}
         <Route path="/admin-pay/receipt/:sessionId">
           <ProtectedRoute permission="admin">
             <AuthenticatedLayout>
@@ -706,8 +450,6 @@ function Router() {
         <Route path="/unauthorized" component={UnauthorizedPage} />
         <Route path="/auth-error" component={AuthErrorPage} />
         <Route path="/sms/optin/:token" component={SmsOptinPage} />
-        <Route path="/edls-sched/:id" component={EdlsScheduleRoute} />
-        <Route path="/sitespecific/t631/arrive" component={T631ArrivalRoute} />
 
       {/* Protected routes */}
       <Route path="/go/:id">
@@ -772,25 +514,9 @@ function Router() {
       </Route>
 
       <Route path="/workers/comms-compliance">
-        <ProtectedRoute policy="staff" component="worker.comms_compliance">
+        <ProtectedRoute permission="staff" component="worker.comms_compliance">
           <AuthenticatedLayout>
             <WorkerCommsCompliance />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/bao-exemptions">
-        <ProtectedRoute policy="staff" componentAll={["sitespecific.bao", "trust.benefits.eligibility.exemptions"]}>
-          <AuthenticatedLayout>
-            <BaoExemptions />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/bao-care-incentives">
-        <ProtectedRoute policy="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <BaoCareIncentives />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -863,209 +589,21 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/grievances/add">
-        <ProtectedRoute permission="staff" component="grievance">
-          <AuthenticatedLayout>
-            <GrievancesAdd />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievances">
-        <ProtectedRoute permission="staff" component="grievance">
-          <AuthenticatedLayout>
-            <Grievances />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id/status-history">
-        <ProtectedRoute tabId="status-history" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceStatusHistory />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id/logs">
-        <ProtectedRoute tabId="logs" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceLogs />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id/notes">
-        <ProtectedRoute tabId="notes" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceNotes />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id/timeline">
-        <ProtectedRoute tabId="timeline" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceTimeline />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id/settlements">
-        <ProtectedRoute tabId="settlements" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceSettlements />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id/files">
-        <ProtectedRoute tabId="files" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceFiles />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance/:id">
-        <ProtectedRoute tabId="details" entityType="grievance">
-          <AuthenticatedLayout>
-            <GrievanceView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance-timeline-templates">
-        <ProtectedRoute permission="admin" component="grievance">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <GrievanceTimelineTemplatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance-timeline-template/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="grievanceTimelineTemplate">
-          <AuthenticatedLayout>
-            <GrievanceTimelineTemplateEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance-timeline-template/:id/items">
-        <ProtectedRoute tabId="items" entityType="grievanceTimelineTemplate">
-          <AuthenticatedLayout>
-            <GrievanceTimelineTemplateItems />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance-timeline-template/:id/logs">
-        <ProtectedRoute tabId="logs" entityType="grievanceTimelineTemplate">
-          <AuthenticatedLayout>
-            <GrievanceTimelineTemplateLogs />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/grievance-timeline-template/:id">
-        <ProtectedRoute tabId="details" entityType="grievanceTimelineTemplate">
-          <AuthenticatedLayout>
-            <GrievanceTimelineTemplateView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/contracts">
-        <ProtectedRoute permission="staff" component="contract">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <ContractsListPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/article/:articleId/edit">
-        <ProtectedRoute tabId="articles" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractSectionManagePage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/articles/outline">
-        <ProtectedRoute tabId="articles-outline" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractArticlesOutlinePage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/articles/edit">
-        <ProtectedRoute tabId="articles-edit" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractArticlesEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/articles">
-        <ProtectedRoute tabId="articles-overview" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractArticlesOverviewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/outline">
-        <ProtectedRoute tabId="outline" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractOutlinePage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/full-text">
-        <ProtectedRoute tabId="fulltext" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractFullTextPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/logs">
-        <ProtectedRoute tabId="logs" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractLogsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/contract/:id">
-        <ProtectedRoute tabId="details" entityType="contract">
-          <AuthenticatedLayout>
-            <ContractViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/addresses">
         <ProtectedRoute tabId="addresses" entityType="worker">
@@ -1155,24 +693,11 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/workers/:id/badges">
-        <ProtectedRoute tabId="badges" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBadges />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/workers/:id/notes">
         <ProtectedRoute tabId="notes" entityType="worker">
           <AuthenticatedLayout>
             <WorkerNotes />
           </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/workers/:id/cases">
-        <ProtectedRoute tabId="cases" entityType="worker">
-          <AuthenticatedLayout><WorkerCases /></AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
 
@@ -1184,165 +709,7 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/workers/:id/grievances">
-        <ProtectedRoute tabId="grievances" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerGrievances />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/workers/:id/edls">
-        <ProtectedRoute tabId="edls-status" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerEdls />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/edls/assignments">
-        <ProtectedRoute tabId="edls-assignments" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerEdlsAssignments />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific-freeman-2shift">
-        <ProtectedRoute tabId="sitespecific-freeman-2shift" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerSecondShift />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific/bao/cobra">
-        <ProtectedRoute tabId="sitespecific-bao-cobra" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoCobra />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific/bao/disability-credit">
-        <ProtectedRoute tabId="sitespecific-bao-dc" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoDc />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific/bao/dp">
-        <ProtectedRoute tabId="sitespecific-bao-dp" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoDp />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/sitespecific/bao/beneficiaries">
-        <ProtectedRoute tabId="sitespecific-bao-beneficiaries" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBaoBeneficiaries />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/skills">
-        <ProtectedRoute tabId="skills" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerSkills />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/relations">
-        <ProtectedRoute tabId="relations" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerRelations />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/elections/current">
-        <ProtectedRoute tabId="elections-current" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerElectionsCurrent />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/elections/list">
-        <ProtectedRoute tabId="elections-list" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerElectionsList />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/enrollment-queue">
-        <ProtectedRoute permission="staff" component="trust.elections">
-          <AuthenticatedLayout>
-            <EnrollmentQueue />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/election/:id">
-        <ProtectedRoute permission="staff" component="trust.elections">
-          <AuthenticatedLayout>
-            <TrustElectionDetail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/election/:id/edit">
-        <ProtectedRoute permission="staff" component="trust.elections">
-          <AuthenticatedLayout>
-            <TrustElectionEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/certifications">
-        <ProtectedRoute tabId="certifications" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerCertifications />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/worker-certification/:id">
-        <ProtectedRoute tabId="view" entityType="worker_certification">
-          <AuthenticatedLayout>
-            <WorkerCertificationView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/worker-certification/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="worker_certification">
-          <AuthenticatedLayout>
-            <WorkerCertificationView defaultTab="edit" />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/ratings">
-        <ProtectedRoute tabId="ratings" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerRatings />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/aat">
-        <ProtectedRoute tabId="aat" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerAat />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/union/bargaining-unit">
         <ProtectedRoute tabId="bargaining-unit" entityType="worker">
@@ -1352,122 +719,12 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/workers/:id/benefits/summary">
-        <ProtectedRoute tabId="benefits-summary" entityType="worker" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <WorkerBenefitsSummary />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/workers/:id/benefits/current">
-        <ProtectedRoute tabId="benefits-current" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsCurrent />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/history">
-        <ProtectedRoute tabId="benefits-history" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsHistory />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/eligibility">
-        <ProtectedRoute tabId="benefits-eligibility" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsEligibility />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/exemptions">
-        <ProtectedRoute tabId="benefits-exemptions" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsExemptions />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/benefits/scan">
-        <ProtectedRoute tabId="benefits-scan" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerBenefitsScan />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/union/cardchecks">
-        <ProtectedRoute tabId="cardchecks" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerCardchecks />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/union/steward">
-        <ProtectedRoute tabId="steward" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerSteward />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/workers/:id/dispatch/status">
         <ProtectedRoute tabId="dispatch-status" entityType="worker">
           <AuthenticatedLayout>
             <WorkerDispatchStatus />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/dispatch/do-not-call">
-        <ProtectedRoute tabId="dispatch-dnc" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerDispatchDoNotCall />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/dispatch/departments">
-        <ProtectedRoute tabId="dispatch-departments" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerDispatchDepartments />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/dispatch/hold-for-employer">
-        <ProtectedRoute tabId="dispatch-hfe" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerDispatchHoldForEmployer />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/dispatch/eba">
-        <ProtectedRoute tabId="dispatch-eba" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerDispatchEba />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/dispatch/sitespecific_t631_interviews">
-        <ProtectedRoute tabId="dispatch-t631-interviews" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerDispatchT631Interviews />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/dispatch/asi">
-        <ProtectedRoute tabId="dispatch-asi" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerDispatchAsi />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1504,93 +761,25 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/workers/:id/ledger/sitespecific/bao/echp">
-        <ProtectedRoute tabId="sitespecific-bao-echp" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerSitespecificBaoEchp />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/workers/:id/vdb-pension">
-        <ProtectedRoute permission="staff" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <WorkerVdbPensionPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/plan-years">
-        <ProtectedRoute permission="admin" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionPlanYearsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/employer-plans">
-        <ProtectedRoute permission="admin" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionEmployerPlansPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/accrual-tiers">
-        <ProtectedRoute permission="admin" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionAccrualTiersPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/benefit-schedules">
-        <ProtectedRoute permission="admin" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionBenefitSchedulesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/actuarial-factors">
-        <ProtectedRoute permission="admin" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionActuarialFactorsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/payout-calculator">
-        <ProtectedRoute permission="staff" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionPayoutCalculatorPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/share-values">
-        <ProtectedRoute permission="admin" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionShareValuesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/sitespecific/gbhet/pension/annual-summaries">
-        <ProtectedRoute permission="staff" component="sitespecific.gbhet.pension">
-          <AuthenticatedLayout>
-            <PensionAnnualSummariesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/cardchecks/:id">
-        <ProtectedRoute component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
+
+
+
+
+
+
+
+
+
 
       <Route path="/workers/:id/employment/current">
         <ProtectedRoute tabId="current" entityType="worker">
@@ -1620,14 +809,6 @@ function Router() {
         <ProtectedRoute tabId="daily" entityType="worker">
           <AuthenticatedLayout>
             <WorkerHoursDaily />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/workers/:id/employment/tos">
-        <ProtectedRoute tabId="tos" entityType="worker">
-          <AuthenticatedLayout>
-            <WorkerTos />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1694,14 +875,6 @@ function Router() {
         <ProtectedRoute policy="worker.list">
           <AuthenticatedLayout>
             <Workers />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bookmarks">
-        <ProtectedRoute policy="staff">
-          <AuthenticatedLayout>
-            <Bookmarks />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1786,29 +959,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/reports/edls">
-        <ProtectedRoute permission="admin" component="edls">
-          <AuthenticatedLayout>
-            <Reports activeCategory="EDLS" />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/reports/trust">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <Reports activeCategory="Trust" />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/reports/cardchecks">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckReportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/reports/political-profiles">
         <ProtectedRoute permission="staff" component="sitespecific.btu.political">
@@ -1827,7 +977,7 @@ function Router() {
       </Route>
 
       <Route path="/reports/:reportType">
-        <ProtectedRoute permission="admin">
+        <ProtectedRoute>
           <AuthenticatedLayout>
             <ReportType />
           </AuthenticatedLayout>
@@ -1835,7 +985,7 @@ function Router() {
       </Route>
 
       <Route path="/reports">
-        <ProtectedRoute permission="admin">
+        <ProtectedRoute>
           <AuthenticatedLayout>
             <Reports />
           </AuthenticatedLayout>
@@ -1898,26 +1048,11 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/employers/:id/grievances">
-        <ProtectedRoute tabId="grievances" entityType="employer">
-          <AuthenticatedLayout>
-            <EmployerGrievances />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/employers/:id/wizards">
         <ProtectedRoute tabId="wizards" entityType="employer">
           <AuthenticatedLayout>
             <EmployerWizards />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/wizards/bao-exemptions/:id">
-        <ProtectedRoute>
-          <AuthenticatedLayout>
-            <WizardView />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -1990,6 +1125,14 @@ function Router() {
         <ProtectedRoute policy="staff" component="ledger">
           <AuthenticatedLayout>
             <PaymentView />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/ledger/employer-payment-review">
+        <ProtectedRoute policy="staff" component="ledger">
+          <AuthenticatedLayout>
+            <EmployerPaymentReviewPage />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -2169,11 +1312,6 @@ function Router() {
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
-      <Route path="/employers/:id/cases">
-        <ProtectedRoute tabId="cases" entityType="employer">
-          <AuthenticatedLayout><EmployerCases /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/employers/:id/files">
         <ProtectedRoute tabId="files" entityType="employer">
@@ -2187,14 +1325,6 @@ function Router() {
         <ProtectedRoute tabId="policy-history" entityType="employer">
           <AuthenticatedLayout>
             <EmployerPolicyHistory />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/employers/:id/union/stewards">
-        <ProtectedRoute tabId="stewards" entityType="employer">
-          <AuthenticatedLayout>
-            <EmployerStewards />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -2215,16 +1345,8 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/employers/:id/sitespecific-bao-immediate-eligibility">
-        <ProtectedRoute tabId="sitespecific-bao-immediate-eligibility" entityType="employer">
-          <AuthenticatedLayout>
-            <EmployerBaoImmediateEligibilityPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/employers/organizing">
-        <ProtectedRoute permission="staff" componentAny={["sitespecific.btu", "cardcheck"]}>
+        <ProtectedRoute permission="staff" componentAll={["sitespecific.btu", "cardcheck"]}>
           <AuthenticatedLayout>
             <EmployersOrganizing />
           </AuthenticatedLayout>
@@ -2232,7 +1354,7 @@ function Router() {
       </Route>
 
       <Route path="/employers/:employerId/missing-cardchecks">
-        <ProtectedRoute permission="staff" componentAny={["sitespecific.btu", "cardcheck"]}>
+        <ProtectedRoute permission="staff" componentAll={["sitespecific.btu", "cardcheck"]}>
           <AuthenticatedLayout>
             <EmployerMissingCardchecks />
           </AuthenticatedLayout>
@@ -2450,66 +1572,11 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/sitespecific/btu/cardcheck-import">
-        <ProtectedRoute permission="admin" component="sitespecific.btu">
-          <AuthenticatedLayout>
-            <BtuCardcheckImportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/sitespecific/btu/cardcheck-sig-import">
-        <ProtectedRoute permission="admin" component="sitespecific.btu">
-          <AuthenticatedLayout>
-            <BtuCardcheckSigImportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/sitespecific/btu/cardcheck-scrape-import">
-        <ProtectedRoute permission="admin" component="sitespecific.btu">
-          <AuthenticatedLayout>
-            <BtuCardcheckScrapeImportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/sitespecific/btu/building-rep-import">
         <ProtectedRoute permission="admin" component="sitespecific.btu">
           <AuthenticatedLayout>
             <BtuBuildingRepImportPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-benefits/add">
-        <ProtectedRoute permission="staff">
-          <AuthenticatedLayout>
-            <TrustBenefitsAdd />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-benefits/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="trust_benefit">
-          <AuthenticatedLayout>
-            <TrustBenefitEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-benefits/:id">
-        <ProtectedRoute tabId="details" entityType="trust_benefit">
-          <AuthenticatedLayout>
-            <TrustBenefitView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-benefits">
-        <ProtectedRoute permission="staff">
-          <AuthenticatedLayout>
-            <TrustBenefits />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -2522,22 +1589,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/policies/:id/benefits">
-        <ProtectedRoute tabId="benefits" entityType="policy">
-          <AuthenticatedLayout>
-            <PolicyBenefits />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/policies/:id/eligibility">
-        <ProtectedRoute tabId="eligibility" entityType="policy">
-          <AuthenticatedLayout>
-            <PolicyEligibility />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/policies/:id">
         <ProtectedRoute tabId="details" entityType="policy">
           <AuthenticatedLayout>
@@ -2546,282 +1597,7 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/cardcheck-definitions">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckDefinitionsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/cardcheck-definitions/:id/edit">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckDefinitionEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cardcheck-definitions/:id">
-        <ProtectedRoute permission="staff" component="cardcheck">
-          <AuthenticatedLayout>
-            <CardcheckDefinitionViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/logs">
-        <ProtectedRoute tabId="logs" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderLogsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/premium-files">
-        <ProtectedRoute tabId="premium-files" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderPremiumFilesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/notes">
-        <ProtectedRoute tabId="notes" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderNotesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/trust/provider/:id/cases">
-        <ProtectedRoute tabId="cases" entityType="provider">
-          <AuthenticatedLayout><TrustProviderCases /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/files">
-        <ProtectedRoute tabId="files" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderFilesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/user">
-        <ProtectedRoute policy="trust.provider.manage" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactUser />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/providers">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactProviders />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/addresses">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactAddresses />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/phone-numbers">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactPhoneNumbers />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/email">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactEmail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/name">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactName />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/edit">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/history">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactCommHistory />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-sms">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendSms />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-email">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendEmail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-postal">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendPostal />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id/comm/send-inapp">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactSendInApp />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust-provider-contacts/:id">
-        <ProtectedRoute policy="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProviderContactView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/contacts">
-        <ProtectedRoute tabId="contacts" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderContactsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/list">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessagesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/edit">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/message">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageMessagePage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/recipients/list">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageRecipientsListPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/recipients/add">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageRecipientsAddPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/deliver">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageDeliverPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/test">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageTestPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id/logs">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageLogsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bulk/:id">
-        <ProtectedRoute policy="bulk.edit">
-          <AuthenticatedLayout>
-            <BulkMessageDetailsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider/:id">
-        <ProtectedRoute tabId="view" entityType="provider">
-          <AuthenticatedLayout>
-            <TrustProviderViewPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/providers">
-        <ProtectedRoute permission="staff" component="trust.providers">
-          <AuthenticatedLayout>
-            <TrustProvidersPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/trust/provider-edi">
-        <ProtectedRoute permission="admin" component="trust.providers.edi">
-          <AuthenticatedLayout>
-            <TrustProviderEdiDashboardPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       {/* Bargaining Units routes */}
       <Route path="/bargaining-units/:id/edit">
@@ -2852,15 +1628,6 @@ function Router() {
         <ProtectedRoute policy="staff" component="bargainingunits">
           <AuthenticatedLayout>
             <BargainingUnitsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      {/* Stewards route */}
-      <Route path="/stewards">
-        <ProtectedRoute permission="staff" component="worker.steward">
-          <AuthenticatedLayout>
-            <Stewards />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -2923,16 +1690,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/admin/users/roles/providers">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <UserRolesLayout activeTab="provider-users">
-              <RolesPage view="providers" />
-            </UserRolesLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/admin/users/permissions">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
@@ -2959,29 +1716,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/trust/providers/user-settings">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <RolesPage view="providers" />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/trust/open-enrollment-windows">
-        <ProtectedRoute
-          permission="admin"
-          componentAll={["sitespecific.bao", "trust.elections"]}
-        >
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <OpenEnrollmentWindowsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/config/workers/user-settings">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
@@ -2992,15 +1726,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/workers/list-settings">
-        <ProtectedRoute permission="admin" component="cardcheck">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <WorkerListSettingsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/admin/users/sessions">
         <ProtectedRoute permission="admin">
@@ -3021,7 +1746,7 @@ function Router() {
       <Route path="/admin/users/flood-events/config">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
-            <FloodEventsConfigPage />
+            <Redirect to="/admin/plugin-configs/flood" />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
@@ -3071,28 +1796,6 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <PostalAddressesConfigPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      {/* The literal index is registered before the drill-in, so it cannot be
-          matched as a catalog whose name happens to be missing. */}
-      <Route path="/config/catalogs">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <CatalogsConfigPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/catalogs/:catalogId">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <CatalogDetailConfigPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
@@ -3165,16 +1868,6 @@ function Router() {
         {(params) => <Redirect to={`/config/options/${params.type}/list`} />}
       </Route>
 
-      <Route path="/config/steward-settings">
-        <ProtectedRoute permission="admin" component="worker.steward">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <StewardSettingsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/config/duplicate-worker-uploads">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
@@ -3245,26 +1938,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/dispatch/dnc">
-        <ProtectedRoute permission="admin" component="dispatch.dnc">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <DispatchDncConfigPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/dispatch/eba">
-        <ProtectedRoute permission="admin" component="dispatch.eba">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <DispatchEbaSettingsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/config/dispatch/seniority-reset">
         <ProtectedRoute permission="admin" component="dispatch">
           <AuthenticatedLayout>
@@ -3295,244 +1968,7 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/sitespecific/hta/home-employment-statuses">
-        <ProtectedRoute policy="staff" component="sitespecific.hta">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <HtaHomeEmploymentStatusesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/config/edls/settings">
-        <ProtectedRoute permission="admin" component="edls">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <EdlsSettingsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/edls/tasks">
-        <ProtectedRoute permission="admin" component="edls">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <EdlsTasksPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/edls/t631-fetch">
-        <ProtectedRoute permission="admin" componentAll={["edls", "sitespecific.t631.client"]}>
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <T631FetchPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/edls/t631-ms">
-        <ProtectedRoute permission="admin" componentAll={["edls", "sitespecific.t631.client"]}>
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <T631MemberStatusSyncPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/admin/sitespecific/freeman/edls/migrate">
-        <ProtectedRoute permission="admin" componentAll={["edls", "sitespecific.freeman", "sitespecific.freeman.edls_migrate"]}>
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <FreemanEdlsMigratePage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/trust/sitespecific/bao/thresholds">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoMemberStatusThresholdsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/employer-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoEmployerRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/rate-sources">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoRateSourcesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/rate-sources/:id/rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoRateSourceRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/distance-cache">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoDistanceCachePage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/cobra-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoCobraRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/dp-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoDpRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/premium-rates">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoPremiumRatesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/premium-files">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoPremiumFilesPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sitespecific/bao/cobra-triggers">
-        <ProtectedRoute permission="admin" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <BaoCobraTriggersPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bao/dc/queue">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcQueuePage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/drafts">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcDraftQueuePage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/recently-denied">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcRecentlyDeniedPage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/fmla-eligible">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcFmlaEligiblePage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dc/cases/:id">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDcCaseDetailPage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/dp/workers">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoDpWorkersPage /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/bao/cases/new">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoCaseNew /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/cases/:id">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoCaseDetail /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-      <Route path="/bao/cases">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout><BaoCases /></AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases/add">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <BaoCobraCaseAdd />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="bao_cobra_case">
-          <AuthenticatedLayout>
-            <BaoCobraCaseEdit />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases/:id">
-        <ProtectedRoute tabId="details" entityType="bao_cobra_case">
-          <AuthenticatedLayout>
-            <BaoCobraCaseView />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/cobra/cases">
-        <ProtectedRoute permission="staff" component="sitespecific.bao">
-          <AuthenticatedLayout>
-            <BaoCobraCases />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       {/* Web Services - Incoming: what other people call on us. The three tabs
           are one page, so `/admin/ws` is the page's own address and lands on
@@ -3596,13 +2032,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/admin/ws/clients/:id/freeman-bearer-authorization">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <WsClientFreemanBearerAuthorizationPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/admin/ws/clients/:id/credentials">
         <ProtectedRoute permission="admin">
@@ -3625,56 +2054,6 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <WsClientsPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sftp/client/:id/connection">
-        <ProtectedRoute permission="admin" component="system.sftp.client">
-          <AuthenticatedLayout>
-            <SftpClientConnectionPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sftp/client/:id/test">
-        <ProtectedRoute permission="admin" component="system.sftp.client">
-          <AuthenticatedLayout>
-            <SftpClientTestPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sftp/client/:id/logs">
-        <ProtectedRoute permission="admin" component="system.sftp.client">
-          <AuthenticatedLayout>
-            <SftpClientLogsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sftp/client/:id/edit">
-        <ProtectedRoute permission="admin" component="system.sftp.client">
-          <AuthenticatedLayout>
-            <SftpClientEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sftp/client/:id">
-        <ProtectedRoute permission="admin" component="system.sftp.client">
-          <AuthenticatedLayout>
-            <SftpClientDetailsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/sftp/clients">
-        <ProtectedRoute permission="admin" component="system.sftp.client">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <SftpClientsPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
@@ -3745,26 +2124,6 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <BusinessCalendarTestPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/workers/ban">
-        <ProtectedRoute permission="admin" component="worker.ban">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <WorkerBanConfigPage />
-            </ConfigurationLayout>
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/config/workers/tos">
-        <ProtectedRoute permission="admin" component="worker.tos">
-          <AuthenticatedLayout>
-            <ConfigurationLayout>
-              <WorkersTosConfigPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
@@ -3850,35 +2209,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      {/* entityId passed explicitly: URL extraction can't parse /dispatch/job/:id */}
-      <Route path="/dispatch/job/:id/sitespecific_t631_interviews">
-        {(params) => (
-          <ProtectedRoute
-            tabId="sitespecific-t631-interviews"
-            entityType="dispatch_job"
-            entityId={params.id}
-          >
-            <AuthenticatedLayout>
-              <DispatchJobT631InterviewsPage />
-            </AuthenticatedLayout>
-          </ProtectedRoute>
-        )}
-      </Route>
-
-      {/* entityId passed explicitly: URL extraction can't parse /dispatch/job/:id */}
-      <Route path="/dispatch/job/:id/sitespecific_t631_interviews/offers">
-        {(params) => (
-          <ProtectedRoute
-            tabId="sitespecific-t631-interviews-offers"
-            entityType="dispatch_job"
-            entityId={params.id}
-          >
-            <AuthenticatedLayout>
-              <DispatchJobT631InterviewOffersPage />
-            </AuthenticatedLayout>
-          </ProtectedRoute>
-        )}
-      </Route>
 
       {/* entityId passed explicitly: URL extraction can't parse /dispatch/job/:id */}
       <Route path="/dispatch/job/:id/employer_contacts">
@@ -3893,14 +2223,6 @@ function Router() {
             </AuthenticatedLayout>
           </ProtectedRoute>
         )}
-      </Route>
-
-      <Route path="/dispatch/job/:id/foreperson">
-        <ProtectedRoute tabId="foreperson" entityType="dispatch_job">
-          <AuthenticatedLayout>
-            <DispatchJobForePage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
       </Route>
 
       <Route path="/dispatch/job/:id/eligible-workers/check">
@@ -4032,101 +2354,7 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/edls/sheets">
-        <ProtectedRoute policy="edls.any" component="edls">
-          <AuthenticatedLayout>
-            <EdlsSheetsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
-      <Route path="/edls/workers">
-        <ProtectedRoute policy="edls.any" component="edls">
-          <AuthenticatedLayout>
-            <EdlsWorkersPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/tos">
-        <ProtectedRoute policy="edls.any" component="worker.tos">
-          <AuthenticatedLayout>
-            <EdlsTosPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/sheet/:id">
-        <ProtectedRoute tabId="details" entityType="edls_sheet">
-          <AuthenticatedLayout>
-            <EdlsSheetDetailsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/sheet/:id/next-assignments">
-        <ProtectedRoute tabId="next-assignments" entityType="edls_sheet">
-          <AuthenticatedLayout>
-            <EdlsSheetNextAssignmentsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/sheet/:id/assignments">
-        <ProtectedRoute tabId="assignments" entityType="edls_sheet">
-          <AuthenticatedLayout>
-            <EdlsSheetAssignmentsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/sheet/:id/manage">
-        <ProtectedRoute tabId="manage" entityType="edls_sheet">
-          <AuthenticatedLayout>
-            <EdlsSheetManagePage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/sheet/:id/edit">
-        <ProtectedRoute tabId="edit" entityType="edls_sheet">
-          <AuthenticatedLayout>
-            <EdlsSheetEditPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/sheet/:id/logs">
-        <ProtectedRoute tabId="logs" entityType="edls_sheet">
-          <AuthenticatedLayout>
-            <EdlsSheetLogsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/sheet/:id/logs/snapshots">
-        <ProtectedRoute tabId="snapshots" entityType="edls_sheet">
-          <AuthenticatedLayout>
-            <EdlsSheetSnapshotsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/edls/freeman/crewleads">
-        <ProtectedRoute policy="edls.any" component="sitespecific.freeman">
-          <AuthenticatedLayout>
-            <FreemanCrewleadsPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/static/sitespecific/freeman/changelog">
-        <ProtectedRoute>
-          <AuthenticatedLayout>
-            <FreemanChangelogPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/config/site">
         <ProtectedRoute permission="admin">
@@ -4227,12 +2455,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/s1-migration">
-        <ProtectedRoute permission="admin" component="sitespecific.bao.s1migration">
-          <Redirect to="/admin/oneoff/s1-migration" />
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/config/policies">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
@@ -4263,11 +2485,31 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
+      <Route path="/config/processes">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <ProcessesPage />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
       <Route path="/config/logs">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <LogsPage />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/logs/retention">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <LogRetentionPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
@@ -4670,14 +2912,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/users/:id/session_history">
-        <ProtectedRoute tabId="session_history" entityType="user">
-          <AuthenticatedLayout>
-            <UserSessionHistory />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       {/* User Contact sub-tabs */}
       <Route path="/users/:id/contact/email">
         <ProtectedRoute tabId="email" entityType="user">
@@ -4785,21 +3019,6 @@ function Router() {
       </Route>
 
 
-      <Route path="/admin/wmb-scan-queue">
-        <ProtectedRoute permission="admin" component="trust.benefits.scan">
-          <AuthenticatedLayout>
-            <WmbScanQueue />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
-      <Route path="/admin/wmb-scan/:id">
-        <ProtectedRoute permission="admin" component="trust.benefits.scan">
-          <AuthenticatedLayout>
-            <WmbScanDetail />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
 
       <Route path="/cron-jobs/:name/view">
         <ProtectedRoute permission="admin">
@@ -4845,14 +3064,6 @@ function Router() {
         <Redirect to="/cron-jobs" />
       </Route>
 
-      <Route path="/admin/debug/event-bus">
-        <ProtectedRoute permission="admin" component="debug">
-          <AuthenticatedLayout>
-            <EventBusDebug />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       {/* Legacy admin route - redirect to configuration */}
       <Route path="/admin">
         <Redirect to="/config" />
@@ -4861,9 +3072,11 @@ function Router() {
       {/* Dashboard route */}
       <Route path="/dashboard">
         <ProtectedRoute>
-          <AuthenticatedLayout>
-            <Dashboard />
-          </AuthenticatedLayout>
+          <LoginReturnRedirect>
+            <AuthenticatedLayout>
+              <Dashboard />
+            </AuthenticatedLayout>
+          </LoginReturnRedirect>
         </ProtectedRoute>
       </Route>
 
@@ -4875,9 +3088,9 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      {/* Root route - redirect to dashboard */}
+      {/* Providers return here; restore the page before the dashboard fallback. */}
       <Route path="/">
-        <Redirect to="/dashboard" />
+        {isAuthenticated ? <LoginReturnRedirect /> : <LoginRequiredRedirect pathname="/" />}
       </Route>
 
       {/* Configuration landing page */}
@@ -4903,6 +3116,13 @@ type SessionIdleStatus = {
   deadline: string | null;
 };
 
+function leaveExpiredSession() {
+  // This automatic logout is not an intentional sign-out: retain the page,
+  // but never its query, fragment or form state, before leaving the document.
+  captureLoginDestination(window.location.pathname);
+  window.location.assign("/api/logout");
+}
+
 function SessionIdleWarning() {
   const { isAuthenticated } = useAuth();
   const [now, setNow] = useState(() => Date.now());
@@ -4921,7 +3141,7 @@ function SessionIdleWarning() {
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 401) {
-        window.location.assign("/api/logout");
+        leaveExpiredSession();
       }
     },
   });
@@ -4934,7 +3154,7 @@ function SessionIdleWarning() {
 
   useEffect(() => {
     if (statusQuery.error instanceof ApiError && statusQuery.error.status === 401) {
-      window.location.assign("/api/logout");
+      leaveExpiredSession();
     }
   }, [statusQuery.error]);
 
@@ -4983,6 +3203,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
+          {componentBrowserContributions.flatMap(p => p.lifecycle ?? []).map((Observer, index) => <Observer key={index} />)}
           <TerminologyProvider>
             <PageTitleProvider>
               <Toaster />

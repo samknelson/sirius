@@ -1,0 +1,23 @@
+/* Preserve existing cards' grid spans through the framework wrapper. The
+   widget components remain responsible for their existing content layout.
+   Without refresh controls the wrapper is layout-transparent, so cards (and
+   fragments containing several cards) participate directly in the grid. */
+.dashboard-widget--transparent { display: contents; }
+.dashboard-widget:not(.dashboard-widget--transparent) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.dashboard-widget:not(.dashboard-widget--transparent) > [data-testid="widget-refresh-controls"] {
+  margin-bottom: 0;
+}
+.dashboard-widget:has(> .col-span-full) { grid-column: 1 / -1; }
+.dashboard-widget--transparent > .col-span-full { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .dashboard-widget:has(> .md\:col-span-2) { grid-column: span 2 / span 2; }
+  .dashboard-widget--transparent > .md\:col-span-2 { grid-column: span 2 / span 2; }
+}
+@media (min-width: 1024px) {
+  .dashboard-widget:has(> .lg\:col-span-3) { grid-column: span 3 / span 3; }
+  .dashboard-widget--transparent > .lg\:col-span-3 { grid-column: span 3 / span 3; }
+}

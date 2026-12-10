@@ -13,6 +13,7 @@ const { stripeCreate, stripeRetrieve, stripeCancel, stripeSetup } = vi.hoisted((
 }));
 vi.mock("stripe", () => ({
   default: class {
+    static createFetchHttpClient() { return {}; }
     paymentIntents = { create: stripeCreate, retrieve: stripeRetrieve, cancel: stripeCancel };
     setupIntents = { create: stripeSetup };
   },

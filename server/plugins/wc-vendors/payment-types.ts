@@ -1,3 +1,4 @@
+import type { WcVendorHttp } from "../../services/webclient/vendor-http";
 /**
  * Payment-gateway plugin kind (Task #412).
  *
@@ -35,6 +36,8 @@ export interface PaymentGatewayContext {
   config: PluginConfig;
   /** Optional webhook signing secret resolved by the generic context. */
   webhookSecret?: string;
+  /** Framework HTTP capability; every provider network call goes through it. */
+  http: WcVendorHttp;
 }
 
 export interface CreateCustomerInput {
@@ -283,6 +286,8 @@ export interface PaymentTypeOption {
  * all executable operations behind its maintenance/write/usage boundary.
  */
 export interface PaymentVendorImplementation extends BasePluginMetadata {
+  /** All network paths use the web-client `http.fetch` capability (see WcVendorPlugin). */
+  httpTransport?: "webclient";
   /** Types whose checkout result can prove ownership and future-use readiness. */
   reusableCheckoutPaymentTypes?: string[];
   /**

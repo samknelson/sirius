@@ -1,0 +1,16 @@
+[
+  {
+    "fixture": "cc_fresh_absent",
+    "source": "absent",
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 4191,
+    "territories": 200,
+    "politicalOfficials": 403,
+    "organizing": 403,
+    "cardTablesAbsent": {
+      "cards": null,
+      "definitions": null
+    }
+  }
+]

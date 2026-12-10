@@ -1,5 +1,13 @@
+import { componentContributions } from "@shared/generated/component-contributions";
 import { registerMenuPlugin } from "../registry";
 import type { MenuItemDef } from "../types";
+import { alterHooks } from "@shared/alter";
+
+export const defaultMenuTreeHook = alterHooks.declareSync<MenuItemDef[], Record<string, never>>({
+  id: "menu.default-tree",
+  description: "Alter the assembled default menu tree",
+  semantics: "Components may adjust menu presentation and gates; this does not grant route authority.",
+});
 
 /**
  * The `default` menu plugin: a declarative port of the header navigation
@@ -7,10 +15,10 @@ import type { MenuItemDef } from "../types";
  * Every item carries the same permission / policy / component gating the
  * old JSX enforced inline; the resolver evaluates the gates per user.
  *
- * Exported so other menu plugins (e.g. `edls`) can reuse pieces of this
+ * Exported so other menu plugins can reuse pieces of this
  * tree by calling the builder and reshaping the result.
  */
-export function buildDefaultMenuTree(): MenuItemDef[] {
+function buildCoreDefaultMenuTree(): MenuItemDef[] {
   return [
     {
       id: "home",
@@ -79,7 +87,7 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
       icon: "Users",
       testId: "nav-workers",
       gate: {
-        anyOf: [{ policy: "worker.list" }, { policy: "bulk.edit" }, { policy: "staff" }],
+        anyOf: [{ policy: "worker.list" }, { policy: "staff" }],
       },
       children: [
         {
@@ -141,29 +149,11 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
         },
         {
           id: "worker-comms-compliance",
-          label: "Comms Compliance",
+          label: "Worker Comms Compliance",
           icon: "ClipboardCheck",
           href: "/workers/comms-compliance",
           testId: "menu-worker-comms-compliance",
           gate: { allOf: [{ policy: "staff" }, { component: "worker.comms_compliance" }] },
-        },
-        {
-          id: "bao-cobra-cases",
-          label: "COBRA",
-          icon: "Shield",
-          href: "/cobra/cases",
-          active: { type: "prefix", value: "/cobra" },
-          testId: "nav-bao-cobra-top",
-          gate: { allOf: [{ component: "sitespecific.bao" }, { policy: "staff" }] },
-        },
-        {
-          id: "cardcheck-definitions",
-          label: "Cardchecks",
-          icon: "ClipboardCheck",
-          href: "/cardcheck-definitions",
-          active: { type: "prefix", value: "/cardcheck" },
-          testId: "menu-cardcheck-definitions",
-          gate: { allOf: [{ policy: "staff" }, { component: "cardcheck" }] },
         },
         {
           id: "bargaining-units",
@@ -173,14 +163,6 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           active: { type: "prefix", value: "/bargaining-units" },
           testId: "menu-bargaining-units",
           gate: { allOf: [{ policy: "staff" }, { component: "bargainingunits" }] },
-        },
-        {
-          id: "stewards",
-          labelTerm: { key: "steward", plural: true },
-          icon: "Shield",
-          href: "/stewards",
-          testId: "menu-stewards",
-          gate: { allOf: [{ policy: "staff" }, { component: "worker.steward" }] },
         },
         {
           id: "class-size-grievances",
@@ -200,7 +182,6 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-btu-worker-import",
           gate: {
             anyOf: [
-              { allOf: [{ policy: "staff" }, { component: "sitespecific.hta" }] },
               { allOf: [{ component: "sitespecific.btu" }, { permission: "admin" }] },
             ],
           },
@@ -214,37 +195,9 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-btu-dues-allocation",
           gate: {
             anyOf: [
-              { allOf: [{ policy: "staff" }, { component: "sitespecific.hta" }] },
               { allOf: [{ component: "sitespecific.btu" }, { permission: "admin" }] },
             ],
           },
-        },
-        {
-          id: "btu-cardcheck-import",
-          label: "Card Check Import",
-          icon: "FileCheck",
-          href: "/sitespecific/btu/cardcheck-import",
-          active: { type: "prefix", value: "/sitespecific/btu/cardcheck-import" },
-          testId: "menu-btu-cardcheck-import",
-          gate: { allOf: [{ component: "sitespecific.btu" }, { permission: "admin" }] },
-        },
-        {
-          id: "btu-sig-import",
-          label: "Signature Import",
-          icon: "FileCheck",
-          href: "/sitespecific/btu/cardcheck-sig-import",
-          active: { type: "prefix", value: "/sitespecific/btu/cardcheck-sig-import" },
-          testId: "menu-btu-sig-import",
-          gate: { allOf: [{ component: "sitespecific.btu" }, { permission: "admin" }] },
-        },
-        {
-          id: "btu-scrape-import",
-          label: "Scraper Import",
-          icon: "FileCheck",
-          href: "/sitespecific/btu/cardcheck-scrape-import",
-          active: { type: "prefix", value: "/sitespecific/btu/cardcheck-scrape-import" },
-          testId: "menu-btu-scrape-import",
-          gate: { allOf: [{ component: "sitespecific.btu" }, { permission: "admin" }] },
         },
         {
           id: "btu-building-rep-import",
@@ -271,7 +224,7 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           href: "/employers/organizing",
           active: { type: "prefix", value: "/employers" },
           testId: "menu-employers-list",
-          gate: { component: "sitespecific.btu" },
+          gate: { allOf: [{ component: "sitespecific.btu" }, { component: "cardcheck" }] },
         },
         {
           id: "employers-list",
@@ -280,7 +233,7 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           href: "/employers",
           active: { type: "prefix", value: "/employers" },
           testId: "menu-employers-list",
-          gate: { not: { component: "sitespecific.btu" } },
+          gate: { not: { allOf: [{ component: "sitespecific.btu" }, { component: "cardcheck" }] } },
         },
         {
           id: "companies",
@@ -341,76 +294,16 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           testId: "menu-facilities",
           gate: { component: "facility" },
         },
-        {
-          id: "employers-organizing",
-          label: "Organizing",
-          icon: "ClipboardCheck",
-          href: "/employers/organizing",
-          testId: "menu-employers-organizing",
-          gate: {
-            allOf: [
-              { component: "cardcheck" },
-              { permission: "staff" },
-              { not: { component: "sitespecific.btu" } },
-            ],
-          },
-        },
       ],
-    },
-    {
-      id: "edls",
-      label: "EDLS",
-      icon: "FileSpreadsheet",
-      active: { type: "prefix", value: "/edls" },
-      testId: "nav-edls",
-      gate: {
-        allOf: [
-          { component: "edls" },
-          { anyOf: [{ policy: "staff" }, { policy: "edls.any" }] },
-        ],
-      },
-      children: buildEdlsMenuItems(),
     },
     {
       id: "trust",
       label: "Trust",
       icon: "Shield",
       testId: "nav-trust",
-      gate: {
-        anyOf: [
-          { allOf: [{ component: "trust.providers" }, { permission: "staff" }] },
-          { allOf: [{ permission: "admin" }, { component: "trust.benefits.scan" }] },
-          { allOf: [{ component: "trust.providers.edi" }, { permission: "admin" }] },
-        ],
-      },
-      children: [
-        {
-          id: "trust-providers",
-          label: "Providers",
-          icon: "Shield",
-          href: "/trust/providers",
-          active: { type: "prefix", value: "/trust/provider" },
-          testId: "menu-trust-providers",
-          gate: { allOf: [{ component: "trust.providers" }, { permission: "staff" }] },
-        },
-        {
-          id: "trust-provider-edi",
-          label: "Provider EDI",
-          icon: "FileOutput",
-          href: "/trust/provider-edi",
-          active: { type: "prefix", value: "/trust/provider-edi" },
-          testId: "menu-trust-provider-edi",
-          gate: { allOf: [{ component: "trust.providers.edi" }, { permission: "admin" }] },
-        },
-        {
-          id: "benefit-scan",
-          label: "Benefit Scan",
-          icon: "ScanLine",
-          href: "/admin/wmb-scan-queue",
-          testId: "menu-benefit-scan",
-          gate: { allOf: [{ permission: "admin" }, { component: "trust.benefits.scan" }] },
-        },
-      ],
+      // Host-owned navigation anchor for independent component contributions.
+      // It carries no feature behavior and empty groups are not offered.
+      children: [],
     },
     {
       id: "events",
@@ -422,15 +315,6 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
       gate: { allOf: [{ component: "event" }, { permission: "admin" }] },
     },
     {
-      id: "bulk-messages",
-      label: "Bulk Messages",
-      icon: "Megaphone",
-      href: "/bulk/list",
-      active: { type: "prefix", value: "/bulk" },
-      testId: "nav-bulk-messages",
-      gate: { policy: "bulk.edit" },
-    },
-    {
       id: "ledger-accounts",
       label: "Accounts",
       icon: "BookOpen",
@@ -438,24 +322,6 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
       active: { type: "prefix", value: "/ledger/accounts" },
       testId: "nav-ledger-accounts",
       gate: { policy: "staff" },
-    },
-    {
-      id: "grievances",
-      label: "Grievances",
-      icon: "FileText",
-      href: "/grievances",
-      active: { type: "prefix", value: "/grievance" },
-      testId: "nav-grievances-top",
-      gate: { allOf: [{ component: "grievance" }, { policy: "staff" }] },
-    },
-    {
-      id: "bao-cases",
-      label: "Cases",
-      icon: "Briefcase",
-      href: "/bao/cases",
-      active: { type: "prefix", value: "/bao/cases" },
-      testId: "nav-bao-cases",
-      gate: { allOf: [{ component: "sitespecific.bao" }, { policy: "staff" }] },
     },
     buildUsersMenuItem(),
     {
@@ -473,14 +339,6 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
           href: "/reports",
           testId: "menu-reports-all",
           gate: { permission: "admin" },
-        },
-        {
-          id: "cardcheck-report",
-          label: "Card Check Report",
-          icon: "FileCheck",
-          href: "/reports/cardchecks",
-          testId: "menu-cardcheck-report",
-          gate: { allOf: [{ component: "cardcheck" }, { permission: "staff" }] },
         },
         {
           id: "employer-compliance",
@@ -512,50 +370,7 @@ export function buildDefaultMenuTree(): MenuItemDef[] {
   ];
 }
 
-/**
- * The three EDLS links with their per-item gates. Shared between the
- * `default` plugin (as a dropdown) and the `edls` plugin (as top-level
- * items). Gates are self-contained so promotion to top level keeps the
- * exact same access behavior.
- */
-export function buildEdlsMenuItems(): MenuItemDef[] {
-  return [
-    {
-      id: "edls-sheets",
-      label: "Sheets",
-      icon: "FileSpreadsheet",
-      href: "/edls/sheets",
-      testId: "menu-edls-sheets",
-      gate: { anyOf: [{ policy: "staff" }, { policy: "edls.reader" }] },
-    },
-    {
-      id: "edls-workers",
-      label: "Workers",
-      icon: "Users",
-      href: "/edls/workers",
-      testId: "menu-edls-workers",
-      gate: { policy: "edls.any" },
-    },
-    {
-      id: "edls-tos",
-      label: "Absences",
-      icon: "Stethoscope",
-      href: "/edls/tos",
-      testId: "menu-edls-tos",
-      gate: { allOf: [{ component: "worker.tos" }, { policy: "edls.any" }] },
-    },
-    {
-      id: "edls-freeman-crewleads",
-      label: "Crew Leads",
-      icon: "UserCog",
-      href: "/edls/freeman/crewleads",
-      testId: "menu-edls-freeman-crewleads",
-      gate: { allOf: [{ component: "sitespecific.freeman" }, { policy: "edls.any" }] },
-    },
-  ];
-}
-
-/** The admin Users dropdown, reused by the `edls` plugin. */
+/** The admin Users dropdown, reusable by alternative menus. */
 export function buildUsersMenuItem(): MenuItemDef {
   return {
     id: "users",
@@ -619,7 +434,7 @@ export function buildUsersMenuItem(): MenuItemDef {
   };
 }
 
-/** The Configuration link, reused by the `edls` plugin. */
+/** The Configuration link, reusable by alternative menus. */
 export function buildConfigMenuItem(): MenuItemDef {
   return {
     id: "config",
@@ -637,7 +452,26 @@ registerMenuPlugin({
     id: "default",
     name: "Default",
     description:
-      "The standard Sirius main navigation: Workers, Employers, EDLS, Trust, Reports, Users, and Configuration.",
+      "The standard Sirius main navigation: Workers, Employers, Trust, Reports, Users, Configuration and installed contributions.",
   },
   buildTree: buildDefaultMenuTree,
 });
+
+export function buildDefaultMenuTree(): MenuItemDef[] {
+    const tree = buildCoreDefaultMenuTree();
+    const find = (nodes: MenuItemDef[], id: string): MenuItemDef | undefined => {
+      for (const n of nodes) { if (n.id === id) return n; const child = find(n.children ?? [], id); if (child) return child; }
+    };
+    for (const c of componentContributions) for (const {parent, before, node: declaration} of c.menu ?? []) {
+      // A later contribution may append children. Never mutate the installed
+      // declaration, or repeated default/promoted menu builds accumulate nodes.
+      const node = structuredClone(declaration);
+      // No parent: a top-level entry.
+      const target = parent === undefined ? undefined : find(tree, parent);
+      if (parent !== undefined && !target) continue;
+      const children = target ? (target.children ??= []) : tree;
+      const index = before ? children.findIndex(n => n.id === before) : -1;
+      children.splice(index < 0 ? children.length : index, 0, node);
+    }
+    return alterHooks.runSync(defaultMenuTreeHook, tree, {});
+}

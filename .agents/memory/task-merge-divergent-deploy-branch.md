@@ -5,9 +5,9 @@ description: Why deployment pushes diverge after task-agent commits and the proo
 
 The platform's task merge rewrites the task agent's commits into NEW SHAs on
 workspace `main`. If the task agent (or anyone) also pushed its ORIGINAL
-commits to a deployment branch (`bao-dev`, `bao-replit-main`), the remote tip
+commits to a deployment branch or its configured mirror, the remote tip
 and `main` end up with identical content under different SHAs → the
-"Push to bao-dev" workflow fails with `non-fast-forward` on both refs.
+approved deployment push workflow fails with `non-fast-forward`.
 
 **Rule:** A user-triggered deployment push may auto-reconcile divergent remote
 history only with positive evidence that its work was incorporated: an exact
@@ -24,9 +24,11 @@ Comparing the entire set of remote-changed paths to a single historical main
 snapshot proves the remote state existed on main without accepting a
 per-file patchwork or overwriting later work.
 
-**How to apply:** Fetch both the selected deployment branch and
-`bao-replit-main`, check each independently, and refuse the push if neither
+**How to apply:** Fetch the selected deployment branch and any configured
+mirror, check each independently, and refuse the push if neither
 the historical-snapshot nor patch-equivalence checks prove incorporation.
+When a mirror is configured, push the refs atomically so one cannot advance
+while the other fails. Use the deployment's approved user-triggered workflow.
 Push both refs atomically so one cannot advance while the other fails.
 The workflow remains user-triggered; never push a bao branch outside that
 workflow.

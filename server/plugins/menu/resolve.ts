@@ -6,6 +6,20 @@ import { isComponentEnabled } from "../../modules/components";
 import { storage } from "../../storage";
 import { menuPluginRegistry } from "./registry";
 import type { MenuGate, MenuItemDef } from "./types";
+import { alterHooks } from "@shared/alter";
+
+export const menuTreeHook = alterHooks.declare<MenuItemDef[], { readonly pluginId: string }>({
+  id: "menu.tree",
+  description: "Alter the selected menu tree before evaluating visibility gates",
+  semantics: "Return a replacement tree. Gates are evaluated afterwards; menu visibility never grants destination access.",
+});
+
+export class MenuPluginUnavailableError extends Error {
+  constructor(pluginId: string) {
+    super(`Unknown or unavailable menu plugin: ${pluginId}`);
+    this.name = "MenuPluginUnavailableError";
+  }
+}
 import { resolveLinkedWorkerId } from "../../auth/worker-link";
 import { menuBadgeCount } from "./badges";
 
@@ -123,6 +137,9 @@ async function resolveItems(
       continue;
     }
 
+    // A host's empty contribution anchor is not an available destination.
+    if (def.children?.length === 0 && !def.href) continue;
+
     let children: ResolvedMenuItem[] | undefined;
     if (def.children && def.children.length > 0) {
       children = await resolveItems(def.children, ctx, employers);
@@ -160,7 +177,8 @@ async function resolveItems(
 /**
  * Resolve the selected menu plugin's tree for the requesting user.
  * Reads the `site_menu_plugin` variable (falling back to `default` when
- * unset or naming an unknown plugin) and evaluates every gate.
+ * unset or naming an unavailable plugin) and evaluates every gate.
+ * Explicit previews refuse unavailable plugins instead of silently falling back.
  */
 export async function resolveMenuForRequest(
   req: Request,
@@ -172,7 +190,10 @@ export async function resolveMenuForRequest(
   }
 
   let pluginId = DEFAULT_MENU_PLUGIN_ID;
-  if (overridePluginId && menuPluginRegistry.has(overridePluginId)) {
+  if (overridePluginId !== undefined) {
+    if (!(await menuPluginRegistry.isEnabledAsync(overridePluginId))) {
+      throw new MenuPluginUnavailableError(overridePluginId);
+    }
     pluginId = overridePluginId;
   } else {
     try {
@@ -180,7 +201,7 @@ export async function resolveMenuForRequest(
       if (variable?.value) {
         const raw = typeof variable.value === "string" ? variable.value : String(variable.value);
         const candidate = raw.replace(/^"|"$/g, "");
-        if (menuPluginRegistry.has(candidate)) {
+        if (await menuPluginRegistry.isEnabledAsync(candidate)) {
           pluginId = candidate;
         }
       }
@@ -198,7 +219,7 @@ export async function resolveMenuForRequest(
   // (identity metadata preferred; no email fallback for migrated accounts).
   const workerId: string | null = await resolveLinkedWorkerId(context.user);
 
-  const tree = plugin.buildTree();
+  const tree = await alterHooks.run(menuTreeHook, plugin.buildTree(), { pluginId: plugin.metadata.id });
 
   const ctx: GateContext = {
     req,

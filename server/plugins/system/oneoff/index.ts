@@ -65,4 +65,3 @@ export function initializeOneoffPluginSystem(): void {
 }
 
 import "./plugins/test";
-import "./plugins/s1-migration";

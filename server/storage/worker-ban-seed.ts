@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { logger } from "../logger";
+import { getDatabaseError } from "@shared/utils/database-error";
 import {
   DISPATCH_BAN_TYPE_SIRIUS_ID,
   LEGACY_DISPATCH_TYPE,
@@ -121,17 +122,15 @@ function remediationFor(report: WorkerBanSeedPreflight): string | null {
 }
 
 function databaseErrorDetails(error: unknown): Record<string, unknown> {
-  const e = error as Record<string, unknown> | null;
+  const database = getDatabaseError(error);
   return {
     message: error instanceof Error ? error.message : String(error),
-    code: e?.code,
-    detail: e?.detail,
-    hint: e?.hint,
-    constraint: e?.constraint,
-    table: e?.table,
-    column: e?.column,
-    dataType: e?.dataType,
-    where: e?.where,
+    code: database?.code,
+    detail: database?.detail,
+    constraint: database?.constraint,
+    schema: database?.schema,
+    table: database?.table,
+    column: database?.column,
   };
 }
 

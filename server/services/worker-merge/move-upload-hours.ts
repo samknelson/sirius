@@ -82,7 +82,7 @@ export interface MoveUploadHoursOptions {
 export type MoveUploadHoursPreviewOptions = Pick<MoveUploadHoursOptions, "loadUploadRows">;
 
 async function defaultLoadUploadRows(wizardId: string, type: string): Promise<Record<string, any>[]> {
-  const mod = await import("../../plugins/wizards/engine/types/bao_monthly_hours");
+  const mod = await import("../../../components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours");
   const wizard = type === "bao_monthly_hours_correction" ? mod.baoMonthlyHoursCorrection : mod.baoMonthlyHours;
   return (await wizard.loadMappedRows(wizardId)).mappedRows;
 }
@@ -763,7 +763,7 @@ export async function runUploadHoursMove(
         }).catch(() => undefined);
       }
       void (async () => {
-        const { affectedMonthsForHours, enqueueWorkerMonths } = await import("../wmb-auto-rescan");
+        const { affectedMonthsForHours, enqueueWorkerMonths } = await import("../../../components/trust.benefits.scan/server/services/wmb-auto-rescan");
         const months = await affectedMonthsForHours(hoursMonth);
         for (const workerId of [from.id, to.id]) {
           await enqueueWorkerMonths(workerId, months, "upload_hours_moved", "worker_update");

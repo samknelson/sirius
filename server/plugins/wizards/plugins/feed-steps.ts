@@ -1,9 +1,10 @@
 import { FEED_UPLOAD_MIME_TYPES } from "../../../../shared/feed-upload-mime";
-import { feedUploadMapMetadata } from "../feed-upload-rows";
+import { feedUploadMapMetadata, parseFileToRows } from "../feed-upload-rows";
 import type { FeedWizard, FeedField } from "../engine/feed";
 import { getEffectiveUser } from "../../../modules/masquerade";
 import { createWizardAttachment } from "../attachments";
 import { processPersistenceProblem } from "../process-run";
+import { validationPersistenceProblem } from "../validation-run";
 import type {
   WizardStepHandler,
   WizardStepContext,
@@ -11,6 +12,9 @@ import type {
   WizardUpdateContext,
   WizardUpdateResult,
 } from "../types";
+import { reconcileInheritedColumnMapping } from "./feed-mapping";
+import { createUnifiedOptionsStorage } from "../../../storage/unified-options";
+import { missingMappingGroups, type RequiredFieldGroup } from "../../../../shared/feed-mapping-requirements";
 
 /**
  * Shared Upload → Map → Validate → Process → Results step builders for the
@@ -93,7 +97,7 @@ export function buildUploadStep(
       if (!file) throw new Error("No file uploaded");
       if (file.mimetype && !ALLOWED_MIME_TYPES.includes(file.mimetype)) {
         throw new Error(
-          "Invalid file type. Only CSV and XLSX files are supported.",
+          "Invalid file type. Only CSV, XLS and XLSX files are supported.",
         );
       }
 
@@ -102,18 +106,35 @@ export function buildUploadStep(
       const { dbUser } = await getEffectiveUser(session, user);
       if (!dbUser) throw new Error("User not found");
 
-       const stored = await createWizardAttachment({
-         wizardId: ctx.wizardId,
-         fileName: file.originalname,
-         bytes: file.buffer,
-         mimeType: file.mimetype,
-         uploadedBy: dbUser.id,
-         metadata: { wizardType: ctx.wizard.type, purpose: "feed-upload" },
-       });
+      const rows = await parseFileToRows(file.buffer, file.mimetype);
+      const existingData = (ctx.wizard.data as any) || {};
+      const isInitialUpload = !existingData.uploadedFileId;
+      const inheritedMapping =
+        isInitialUpload &&
+        existingData.columnMapping &&
+        Object.keys(existingData.columnMapping).length > 0
+          ? reconcileInheritedColumnMapping(
+              existingData.columnMapping,
+              Array.isArray(existingData.inheritedColumnHeaders)
+                ? existingData.inheritedColumnHeaders
+                : undefined,
+              rows,
+              existingData.hasHeaders ?? true,
+            )
+          : {};
+
+      const stored = await createWizardAttachment({
+        wizardId: ctx.wizardId,
+        fileName: file.originalname,
+        bytes: file.buffer,
+        mimeType: file.mimetype,
+        uploadedBy: dbUser.id,
+        metadata: { wizardType: ctx.wizard.type, purpose: "feed-upload" },
+      });
 
       // associateFile creates the file row (via storage) AND writes
       // uploadedFileId onto wizard.data while clearing downstream step data.
-       await feed.associateFile(ctx.wizardId, stored as any);
+      await feed.associateFile(ctx.wizardId, stored as any);
 
       return {
         data: {
@@ -130,6 +151,7 @@ export function buildMapStep(
   feed: FeedWizard,
   name = "Map Columns",
   description = "Map file columns to fields",
+  requiredFieldGroups: RequiredFieldGroup[] = [],
   /** Per-record field list, for feeds whose offered fields vary by upload. */
   fieldsFor?: (data: unknown) => FeedField[],
 ): WizardStepHandler {
@@ -149,8 +171,15 @@ export function buildMapStep(
       }
       const mode = data.mode || "create";
       const mapped = mappedFieldIds(mapping);
-      const required = requiredFieldIds(fieldsOf(wizard), mode);
-      const complete = required.every((id) => mapped.has(id));
+      const fields = fieldsOf(wizard);
+      const requiredFields = fields.filter((f) => {
+        if (f.required === true) return true;
+        if (f.requiredForCreate && mode === "create") return true;
+        if (f.requiredForUpdate && mode === "update") return true;
+        return false;
+      });
+      const complete = requiredFields.every((f) => mapped.has(f.id)) &&
+        requiredFieldGroups.every((group) => group.fieldIds.some((id) => mapped.has(id)));
       if (complete) return "completed";
       return wizard.currentStep === "map" ? "in_progress" : "pending";
     },
@@ -164,6 +193,7 @@ export function buildMapStep(
         columnMapping: data.columnMapping ?? {},
         mode: data.mode ?? "create",
         hasHeaders: data.hasHeaders ?? true,
+        ...(requiredFieldGroups.length ? { requiredFieldGroups } : {}),
       };
     },
     submit: (ctx: WizardStepContext) => {
@@ -197,6 +227,8 @@ export function buildMapStep(
           `Required fields are not mapped: ${missing.join(", ")}.`,
         );
       }
+      const missingGroups = missingMappingGroups(columnMapping, requiredFieldGroups);
+      if (missingGroups.length) throw new Error(missingGroups.map(group => group.message).join(" "));
       return {
         data: {
           columnMapping,
@@ -312,10 +344,17 @@ export function buildProcessStep(
           p.total > 0
             ? Math.min(99, Math.round((p.processed / p.total) * 100))
             : 0;
-        void ctx.reportProgress(pct);
+        return ctx.reportProgress(pct);
       }, ctx.processRun);
-      if (ctx.processRun) return { data: { processResults: results } };
-      // processResults + wizard status persisted by the base method.
+      // processFeedData persists processResults (or, for a fenced process
+      // run, returns them for the dispatcher to write), while the dispatcher
+      // owns top-level wizard status changes through WizardStepResult.
+      // Returning the status here prevents successfully processed feed
+      // wizards from remaining listed as drafts after they advance to Review.
+      const status =
+        results.failureCount > 0 ? "completed_with_errors" : "completed";
+      if (ctx.processRun) return { data: { processResults: results }, status };
+      return { status };
     },
     getData: (ctx: WizardStepContext) => {
       const data = (ctx.wizard.data as any) || {};
@@ -458,4 +497,111 @@ export function prepareFeedDataUpdate(
   }
 
   return { data: mergedData };
+}
+
+
+/**
+ * Employment-status-mapping `validate` step — run + status-mapping submit +
+ * data read, all through the fixed dispatcher routes. The step is `completed`
+ * (Next enabled) only once validation has run clean AND every employment
+ * status is mapped. The client step component (default `GbhetValidate`) is
+ * resolved from the wizard's own component registry.
+ */
+export function buildStatusMappingValidateStep(
+  feed: FeedWizard,
+  component = "GbhetValidate",
+): WizardStepHandler {
+  return {
+    id: "validate",
+    name: "Validate",
+    description: "Validate rows and map any unrecognized employment statuses",
+    kind: "run",
+    retrySafe: true,
+    component,
+    getState: (wizard) => {
+      const data = (wizard.data as any) || {};
+      if (data.progress?.validate?.status === "in_progress") return "in_progress";
+      if (data.progress?.validate?.status === "failed") return "failed";
+      const vr = data.validationResults;
+      if (!vr) return wizard.currentStep === "validate" ? "in_progress" : "pending";
+      const clean =
+        (vr.invalidRows ?? 0) === 0 &&
+        !(vr.unmappedStatuses && vr.unmappedStatuses.length > 0);
+      if (clean) return "completed";
+      return wizard.currentStep === "validate" ? "in_progress" : "pending";
+    },
+    run: async (ctx: WizardStepContext) => {
+      // At most ~50 writes even for a very large upload. Each write is
+      // conditional on the active run and cannot replace terminal results.
+      let lastPercent = -1;
+      const validationResults = await feed.validateFeedData(ctx.wizardId, 100, (p) => {
+        const pct =
+          p.total > 0
+            ? Math.min(99, Math.round((p.processed / p.total) * 100))
+            : 0;
+        if (pct >= lastPercent + 2) {
+          lastPercent = pct;
+          void ctx.reportProgress(pct).catch(() => {
+            // The dispatcher records persistence failures and keeps work running.
+          });
+        }
+      }, ctx.runId);
+      return { data: { validationResults } };
+    },
+    getData: async (ctx: WizardStepContext) => {
+      const data = (ctx.wizard.data as any) || {};
+      const employerId = ctx.wizard.entityId;
+      const existingMappings = employerId
+        ? await ctx.storage.wizardEmploymentStatusMappings.getByEmployer(
+            employerId,
+          )
+        : [];
+      return {
+        validationResults: data.validationResults ?? null,
+        existingMappings,
+        persistenceProblem: validationPersistenceProblem(ctx.wizardId, data.progress?.validate?.runId),
+      };
+    },
+    submit: async (ctx: WizardStepContext) => {
+      const employerId = ctx.wizard.entityId;
+      if (!employerId) {
+        throw new Error("This wizard is not linked to an employer");
+      }
+      const input = ctx.input as {
+        mappings?: Array<{ sourceStatus: string; targetStatusId: string }>;
+      };
+      const mappings = input.mappings;
+      if (!Array.isArray(mappings) || mappings.length === 0) {
+        throw new Error("A non-empty mappings array is required");
+      }
+      for (const m of mappings) {
+        if (!m || !m.sourceStatus || !m.targetStatusId) {
+          throw new Error(
+            "Each mapping must have a sourceStatus and a targetStatusId",
+          );
+        }
+      }
+      const validStatuses = await createUnifiedOptionsStorage().list("employment-status");
+      const validStatusIds = new Set(validStatuses.map((s: any) => s.id));
+      for (const m of mappings) {
+        if (!validStatusIds.has(m.targetStatusId)) {
+          throw new Error(`Invalid target status ID: ${m.targetStatusId}`);
+        }
+      }
+      // One call per mapping: each is an operator edit of its own record, and
+      // the storage layer records it — log entry and provenance — one record
+      // at a time. A batch method on the storage module could not; it would
+      // reach its own unwrapped `upsert` and be invisible.
+      for (const m of mappings) {
+        await ctx.storage.wizardEmploymentStatusMappings.upsert(
+          employerId,
+          m.sourceStatus,
+          m.targetStatusId,
+        );
+      }
+      // No data merge — the client re-runs validation to clear the unmapped
+      // statuses now that the mappings exist.
+      return {};
+    },
+  };
 }

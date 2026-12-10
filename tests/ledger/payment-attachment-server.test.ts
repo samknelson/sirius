@@ -33,9 +33,9 @@ describe("ledger payment Entity Files cutover", () => {
       expect(area).toContain("entityExists");
     }
 
-    const tables = read("server/storage/entity-files-context-tables.ts");
-    expect(tables).toContain("ledger_payment: ledgerPayments");
-    expect(tables).toContain("ledger_payment_batch: ledgerPaymentBatches");
+    // Main moved the sweep tables onto each context registration.
+    expect(contexts).toContain("table: ledgerPayments,");
+    expect(contexts).toContain("table: ledgerPaymentBatches,");
   });
 
   it("uses the generic 50MB upload policy and allows a configured 495KB JPEG", () => {

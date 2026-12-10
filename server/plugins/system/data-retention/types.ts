@@ -17,6 +17,8 @@ export interface DataRetentionResult {
   count: number;
   message: string;
   metadata?: Record<string, unknown>;
+  /** A batch stopped after some successful deletes; preserve its actual count. */
+  error?: string;
 }
 
 /**

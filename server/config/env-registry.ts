@@ -20,7 +20,7 @@
  * Categories:
  *  - "core":     application-level configuration (DATABASE_URL, AUTH_*, ...)
  *  - "platform": injected by the hosting platform (REPLIT_*, REPL_*, ...)
- *  - any component id (e.g. "sitespecific.t631.client"): variables owned by a
+ *  - any component id: variables owned by a
  *    component, registered by that component's module at load time.
  */
 
@@ -138,6 +138,13 @@ export interface EnvironmentVariableDeclaration {
 }
 
 const registry = new Map<string, EnvironmentVariableDeclaration>();
+registry.set("PROCESS_NAME", {
+  name: "PROCESS_NAME",
+  description: "Optional non-unique process label, captured at backend startup.",
+  secret: false,
+  category: "core",
+  changeTakesEffect: "restart",
+});
 const overrides = new Map<string, (value: string | undefined) => string | undefined>();
 
 /**
@@ -605,7 +612,7 @@ export function getRawProcessEnv(): NodeJS.ProcessEnv {
 // ---------------------------------------------------------------------------
 registerEnvironmentVariables([
   { name: "NODE_ENV", description: "Runtime mode: development | production.", secret: false, category: "core", changeTakesEffect: "restart", },
-  { name: "CRON_EXECUTION", description: "Deployment cron policy: enabled permits scheduled and manual cron execution; disabled preserves enabled job configurations but suppresses all execution. Production deployments must set this explicitly in the deployment environment.", secret: false, category: "core", changeTakesEffect: "restart", },
+  { name: "CRON_EXECUTION", description: "Deployment cron policy: unset or enabled permits scheduled and manual cron execution; disabled preserves enabled job configurations but suppresses all execution. Any other value suppresses execution.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "SERVICE_ROLE", description: "Comma-separated runtime traffic roles: static, api-ws, and api-user. Unset enables all roles for the single-process development behavior.", secret: false, category: "core", changeTakesEffect: "restart", },
   // The system time zone. "restart" is the honest classification even though
   // the runtime itself would pick up a mid-process change: cron jobs are
@@ -616,7 +623,6 @@ registerEnvironmentVariables([
   { name: "PORT", description: "HTTP port the server listens on (default 5000).", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "DATABASE_URL", description: "PostgreSQL connection URL. Assembled from DB_* parts at boot when absent.", secret: true, category: "core", changeTakesEffect: "restart", },
   { name: "EXTERNAL_DATABASE_URL", description: "External PostgreSQL connection URL; wins over DATABASE_URL everywhere (split-brain guard, see shared/database-url.ts).", secret: true, category: "core", changeTakesEffect: "restart", },
-  { name: "ALLOW_BAO_DC_RECONCILIATION_SEED", description: "Development-only opt-in for the BAO Disability Credit reconciliation fixture seeder.", secret: false, category: "development", changeTakesEffect: "restart", },
   { name: "DATABASE_DRIVER", description: "Force the DB driver: neon | pg (auto-detected from the URL otherwise).", secret: false, category: "core", changeTakesEffect: "restart", },
   // DATABASE_URL assembly parts (ECS/Terraform task definition injects parts,
   // not a full URL — see server/config/assemble-database-url.ts).
@@ -666,6 +672,7 @@ registerEnvironmentVariables([
   // providers when the "Filesystem registry" subsystem is reloaded from the
   // admin Restart & Reload page (Task #1258) — no restart needed.
   { name: "FILESYSTEMS", description: "JSON map of filesystem configs (see server/services/files/config.ts). *_secret settings name further env vars.", secret: false, category: "core", changeTakesEffect: "reload", },
+  { name: "WEBCLIENT_VENDOR_ALLOWED_HOSTS", description: "JSON object mapping vendor plugin IDs to objects with required allowedHosts (exact hosts or *.subdomain patterns) and optional boolean allowPrivateAddresses (default false). Replaces manifest defaults; allowedHosts: [] blocks external calls. Private opt-in trusts those hosts on internal networks, but never permits metadata, loopback or link-local addresses. Legacy array entries are rejected; update deployments manually. A deployment value locks the map against in-app overrides.", secret: false, category: "webclient", changeTakesEffect: "immediate" },
   {
     name: "PUBLIC_URL",
     description:
@@ -682,7 +689,7 @@ registerEnvironmentVariables([
   { name: "AUTH_DEFAULT_PROVIDER", description: "Which configured auth provider is the default.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "AUTH_LOCAL_ENABLED", description: "Set to false to disable the local auth provider without editing AUTH_PROVIDER.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "AUTH_LOCAL_PEPPER", description: "Pepper concatenated to passwords before hashing for local auth.", secret: true, category: "core", changeTakesEffect: "restart", },
-  { name: "LOCAL_AUTH_EMAIL", description: "Break-glass admin account. While set (with LOCAL_AUTH_PASSWORD_HASH), every boot guarantees a user with this email exists, is active, holds the admin permission and carries that password. Requires 'local' in AUTH_PROVIDER.", secret: false, category: "core", changeTakesEffect: "restart", },
+  { name: "LOCAL_AUTH_EMAIL", description: "Break-glass admin account. While set (with LOCAL_AUTH_PASSWORD_HASH), every boot guarantees a user with this email exists, is active, holds the admin permission and carries that password. Requires 'local' in AUTH_PROVIDER. Any nonblank effective value disables public first-admin bootstrap, even if the hash is missing or invalid or local auth is disabled; that guard reads the value on each request.", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "LOCAL_AUTH_PASSWORD_HASH", description: "bcrypt hash of the LOCAL_AUTH_EMAIL account's password (scripts/oneoffs/generate-password-hash.ts). Applied on every boot; a non-bcrypt value is refused and reported rather than stored.", secret: true, category: "core", changeTakesEffect: "restart", },
   { name: "ISSUER_URL", description: "OIDC issuer URL for the Replit auth provider (legacy name).", secret: false, category: "core", changeTakesEffect: "restart", },
   { name: "REPLIT_ISSUER_URL", description: "OIDC issuer URL for the Replit auth provider.", secret: false, category: "core", changeTakesEffect: "restart", },
@@ -738,7 +745,4 @@ registerEnvironmentVariables([
   { name: "ECS_CONTAINER_METADATA_URI", description: "Amazon ECS task metadata endpoint (v3), the older spelling of the above.", secret: false, category: "platform", changeTakesEffect: "immediate", },
   { name: "AWS_EXECUTION_ENV", description: "Name of the AWS runtime executing this process, e.g. AWS_ECS_FARGATE.", secret: false, category: "platform", changeTakesEffect: "immediate", },
   { name: "KUBERNETES_SERVICE_HOST", description: "Kubernetes API service address, injected into every pod by the kubelet.", secret: false, category: "platform", changeTakesEffect: "immediate", },
-  { name: "DEFAULT_OBJECT_STORAGE_BUCKET_ID", description: "Replit object storage default bucket id.", secret: false, category: "platform", changeTakesEffect: "restart", },
-  { name: "PUBLIC_OBJECT_SEARCH_PATHS", description: "Comma-separated public search paths in object storage.", secret: false, category: "platform", changeTakesEffect: "restart", },
-  { name: "PRIVATE_OBJECT_DIR", description: "Private directory prefix in object storage.", secret: false, category: "platform", changeTakesEffect: "restart", },
 ]);

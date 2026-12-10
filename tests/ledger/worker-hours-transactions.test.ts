@@ -6,7 +6,7 @@ import { registerWorkerHoursRoutes } from "../../server/modules/worker-hours";
  * Route regression coverage for GET /api/worker-hours/:id/transactions.
  *
  * The route merges several small reference lookups (current "hour" id,
- * legacy composite "hour" key, legacy "hours" type, and BAO
+ * legacy composite "hour" key, legacy "hours" type, and
  * "hour_adjustment" correcting entries) and then applies the shared
  * in-memory filter / pagination / CSV paths. Storage is stubbed so the
  * test pins the merge + dedupe + shared-path behavior, not SQL.
@@ -37,7 +37,7 @@ function tx(id: string, over: Record<string, unknown> = {}) {
 
 // One row per lookup, plus a duplicate: the base "hour" row is ALSO
 // returned by the legacy composite lookup (overlapping reference scans).
-const baseRow = tx("base-1", { memo: "BAO Hourly: base charge" });
+const baseRow = tx("base-1", { memo: "Hourly benefit: base charge" });
 const legacyCompositeRow = tx("legacy-composite-1", {
   referenceId: COMPOSITE_ID,
   date: "2026-03-10T00:00:00.000Z",
@@ -52,7 +52,7 @@ const adjustmentRow = tx("adj-1", {
   referenceType: "hour_adjustment",
   date: "2026-03-20T00:00:00.000Z",
   amount: "-25.00",
-  memo: "BAO Hourly Adjustment: $100.00 -> $75.00",
+  memo: "Hourly benefit adjustment: $100.00 -> $75.00",
 });
 
 const lookups: Record<string, Record<string, any[]>> = {

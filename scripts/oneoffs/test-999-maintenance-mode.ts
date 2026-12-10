@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 /**
  * Task #999 — maintenance-mode write lock test.
  *
@@ -32,7 +33,7 @@ function check(name: string, ok: boolean, detail?: string) {
 function isReadOnlyError(err: unknown): boolean {
   const e = err as any;
   const msg = e?.message ?? String(err);
-  return e?.code === "25006" || e?.cause?.code === "25006" || /read-only transaction/i.test(msg);
+  return getDatabaseError(err)?.code === "25006" || /read-only transaction/i.test(msg);
 }
 
 async function setSystemMode(mode: string) {

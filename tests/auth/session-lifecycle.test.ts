@@ -25,6 +25,8 @@ const fakeSessionRows = new Map<string, { sess: any; expire: Date }>();
 vi.mock("../../server/storage", () => ({
   storage: {
     variables: { getByName: async () => ({ value: { enabled: false, timeoutMinutes: 30 } }) },
+    // Every authenticated request first confirms the account is still active.
+    users: { getUser: async (id: string) => ({ id, isActive: true, sessionVersion: 0 }) },
     sessions: {
       getSessionData: async (sid: string) => {
         const row = fakeSessionRows.get(sid);
@@ -55,6 +57,7 @@ import { StorageSessionStore } from "../../server/auth/session-store";
 const nowSec = () => Math.floor(Date.now() / 1000);
 
 function makeReqRes(user: any) {
+  if (user && !user.dbUser) user.dbUser = { id: "fictional-user" };
   const sessionObj: any = {
     passport: user ? { user } : undefined,
     saveCalls: 0,

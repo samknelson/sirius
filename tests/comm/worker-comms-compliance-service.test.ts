@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { alterHooks } from "../../shared/alter";
 import type { IStorage } from "../../server/storage";
 import type { User } from "../../shared/schema";
 import { workerCommsDefinitionSchema } from "../../shared/worker-comms-compliance";
@@ -8,11 +9,12 @@ const { checkAccess, enabled } = vi.hoisted(() => ({
 vi.mock("../../server/services/access-policy-evaluator", () => ({ checkAccess }));
 vi.mock("../../server/modules/components", () => ({ isComponentEnabled: enabled }));
 import { assertWorkerCommsSelection, saveWorkerCommsDefinition, getWorkerCommsDefinition, deleteWorkerCommsDefinition } from "../../server/services/worker-comms-compliance";
+alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 
 const body = () => workerCommsDefinitionSchema.parse({ name: "Statements", commTagId: "tag", statuses: ["sent"], population: {} });
 const options = {
-  tags: [{ id: "tag", name: "Statement" }], memberStatuses: [], benefits: [], employers: [], employerTypes: [],
-  bargainingUnits: [], representatives: [], benefitsEnabled: true, bargainingUnitsEnabled: true, politicalEnabled: false,
+  tags: [{ id: "tag", name: "Statement" }], memberStatuses: [], employers: [], employerTypes: [],
+  bargainingUnits: [], representatives: [], bargainingUnitsEnabled: true, politicalEnabled: false,
 };
 function setup() {
   const fake = {
@@ -56,7 +58,7 @@ describe("compliance definitions and bulk handoff", () => {
   it("rejects removed tag or population references without saving or broadening", async () => {
     const { fake, storage } = setup();
     await expect(saveWorkerCommsDefinition(storage, { ...body(), commTagId: "missing" })).rejects.toMatchObject({ status: 409 });
-    await expect(saveWorkerCommsDefinition(storage, { ...body(), population: { benefitIds: ["missing"] } })).rejects.toMatchObject({ status: 409 });
+    await expect(saveWorkerCommsDefinition(storage, { ...body(), population: { memberStatusIds: ["missing"] } })).rejects.toMatchObject({ status: 409 });
     expect(fake.variables.create).not.toHaveBeenCalled();
     expect(fake.variables.update).not.toHaveBeenCalled();
   });

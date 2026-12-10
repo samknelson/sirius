@@ -32,7 +32,7 @@ interface TemplateTokenRewrite {
 }
 
 /** A segment with one argument's VALUE replaced, keeping argument order. */
-function withArg(
+export function withArg(
   segment: TokenSegment,
   name: string,
   value: string,
@@ -42,67 +42,6 @@ function withArg(
 
 const REWRITES: TemplateTokenRewrite[] = [
   {
-    pluginId: "grievance-status-notifier",
-    rewriteChain(segments) {
-      const [root, next, ...rest] = segments;
-      if (root.name !== "grievance_status") return null;
-
-      // The grievance is now a root of its own, not a hop off the entry.
-      if (next?.name === "grievance") {
-        return [{ name: "grievance", args: next.args }, ...rest];
-      }
-      if (next?.name === "field") {
-        const field = next.args.name;
-        // `grievance_title` was a value flattened onto the status entry; the
-        // grievance's own display title is the real home for it.
-        if (field === "grievance_title") {
-          return [
-            { name: "grievance", args: root.args },
-            withArg(next, "name", "display_title"),
-            ...rest,
-          ];
-        }
-        // `status_name` was flattened too; the entry's status FK renders the
-        // status option's name on its own.
-        if (field === "status_name") {
-          return [
-            { name: "grievance_status_history", args: root.args },
-            withArg(next, "name", "status_id"),
-            ...rest,
-          ];
-        }
-      }
-      // Everything else keeps its chain, under the root's real name.
-      return [
-        { name: "grievance_status_history", args: root.args },
-        ...(next ? [next] : []),
-        ...rest,
-      ];
-    },
-  },
-  {
-    pluginId: "grievance-settlement",
-    rewriteChain(segments) {
-      const [root, next, ...rest] = segments;
-      if (root.name !== "grievance_settlement") return null;
-
-      // The grievance is now a root of its own, not a hop off the settlement.
-      if (next?.name === "grievance") {
-        return [{ name: "grievance", args: next.args }, ...rest];
-      }
-      // `grievance_title` was a value flattened onto the settlement; the
-      // grievance's own display title is the real home for it.
-      if (next?.name === "field" && next.args.name === "grievance_title") {
-        return [
-          { name: "grievance", args: root.args },
-          withArg(next, "name", "display_title"),
-          ...rest,
-        ];
-      }
-      return null;
-    },
-  },
-  {
     pluginId: "dispatch-status-notifier",
     rewriteChain(segments) {
       const [root, ...rest] = segments;
@@ -111,39 +50,11 @@ const REWRITES: TemplateTokenRewrite[] = [
       return [{ name: "dispatch_worker_status", args: root.args }, ...rest];
     },
   },
-  {
-    pluginId: "dispatch-fore-notifier",
-    rewriteChain(segments) {
-      const [root, next, ...rest] = segments;
-      if (root.name !== "dispatch_fore") return null;
-
-      // The job is now a root of its own, not a hop off the membership.
-      if (next?.name === "dispatch_job") {
-        return [{ name: "dispatch_job", args: next.args }, ...rest];
-      }
-      if (next?.name === "field") {
-        const field = next.args.name;
-        // Both were values of the JOB flattened onto the membership row.
-        if (field === "job_title") {
-          return [
-            { name: "dispatch_job", args: root.args },
-            withArg(next, "name", "title"),
-            ...rest,
-          ];
-        }
-        // The employer FK renders the employer's name on its own.
-        if (field === "employer_name") {
-          return [
-            { name: "dispatch_job", args: root.args },
-            withArg(next, "name", "employer_id"),
-            ...rest,
-          ];
-        }
-      }
-      return null;
-    },
-  },
 ];
+export function registerNotifierTemplateRewrite(rewrite: TemplateTokenRewrite): void {
+  if (REWRITES.some(existing => existing.pluginId === rewrite.pluginId)) throw new Error(`Duplicate notifier template rewrite: ${rewrite.pluginId}`);
+  REWRITES.push(rewrite);
+}
 
 /** Serialize a parsed chain back into a token expression. */
 function serializeChain(segments: TokenSegment[]): string {

@@ -32,7 +32,7 @@ function registerCronKind(): void {
     validateConfig: async (plugin, config) => {
       if (!plugin.configSchema) return { valid: true };
       const { validateAgainstSchema } = await import(
-        "../../../lib/json-schema-validator"
+        "../../../utils/json-schema-validator"
       );
       const result = validateAgainstSchema(
         plugin.configSchema,
@@ -189,29 +189,10 @@ export function initializeCronPluginSystem(): void {
 // delete-expired-flood-events, dispatch-eba-cleanup, delete-old-cron-logs) were
 // consolidated into data-retention plugins swept by the single dataRetention cron.
 import "./plugins/dataRetention";
-import "./plugins/processWmbBatch";
-import "./plugins/scheduledBenefitScan";
-import "./plugins/workerCertificationActiveScan";
-import "./plugins/logCleanup";
 import "./plugins/btuMemberStatusScan";
 import "./plugins/ledgerChargeCron";
 import "./plugins/onlinePaymentRecovery";
-import "./plugins/baoCobraBilling";
-import "./plugins/baoDpBilling";
-import "./plugins/baoCobraStatusScan";
-import "./plugins/baoMemberStatusScan";
-import "./plugins/baoStaleEmploymentTermination";
-import "./plugins/baoCobraCaseReconcile";
-import "./plugins/baoDcReleaseQueued";
-import "./plugins/baoCaseDeadlineLapse";
 import "./plugins/dispatchJobPoll";
-import "./plugins/bulkDeliver";
-import "./plugins/t631DispatchJobGroupFetch";
-import "./plugins/t631FacilityFetch";
-import "./plugins/t631TosFetch";
-import "./plugins/t631WorkerFetch";
-import "./plugins/gbhetPensionSlaReconcile";
-import "./plugins/gbhetPensionSharesReconcile";
 import "./plugins/denormBackfill";
 import "./plugins/denormStale";
 import "./plugins/ebsPump";

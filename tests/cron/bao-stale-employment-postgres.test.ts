@@ -212,8 +212,8 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
       },
       baoEmployerRates: { getEffectiveRate: async () => ({ id: "rate", rate: "12.50" }) },
     });
-    const { baoHourlyChargePlugin } = await import("../../server/plugins/ledger/charge/plugins/sitespecific-bao-hourly");
-    const { BaoEchpChargePlugin } = await import("../../server/plugins/ledger/charge/plugins/sitespecific-bao-echp");
+    const { baoHourlyChargePlugin } = await import("../../components/sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-hourly");
+    const { BaoEchpChargePlugin } = await import("../../components/sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-echp");
     const config = { id: "fixture-config", account: "fixture-account", settings: {} } as any;
     const hourly = await baoHourlyChargePlugin.execute(context, config);
     const echp = await new BaoEchpChargePlugin().execute(context, {
@@ -234,7 +234,7 @@ describe.skipIf(process.env.BAO_STALE_EMPLOYMENT_PG !== "1")("stale employment m
       getWorkerQueueEntry: async () => null, enqueueWorker,
     };
     state.emit.mockImplementation(async (event?: any, payload?: any) => { await state.handlers.get(event)?.(payload); });
-    const { initWmbAutoRescan, shutdownWmbAutoRescan } = await import("../../server/services/wmb-auto-rescan");
+    const { initWmbAutoRescan, shutdownWmbAutoRescan } = await import("../../components/trust.benefits.scan/server/services/wmb-auto-rescan");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       initWmbAutoRescan();

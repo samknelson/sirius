@@ -31,12 +31,13 @@ export function definePaymentVendor(
       });
       webhookSecret = getEnvironmentVariable(name);
     }
-    return { apiKey: ctx.credential.value, config: ctx.config, webhookSecret };
+    return { apiKey: ctx.credential.value, config: ctx.config, webhookSecret, http: ctx.http };
   }
   const p = implementation;
   // Destructure explicitly: no executable provider methods escape registration.
   const plugin: WcVendorPlugin = {
     id: p.id, name: p.name, description: p.description,
+    httpTransport: p.httpTransport,
     requiredComponent: p.requiredComponent, requiredPolicy: p.requiredPolicy,
     addComponentId: p.addComponentId, payComponentId: p.payComponentId,
     configFields: p.configFields, validateConfig: p.validateConfig,

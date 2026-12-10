@@ -19,9 +19,9 @@ import type {
  * the last hundred emits of each event type in memory, and this replays
  * the notifier's OWN root builders over those recorded payloads, which
  * is exactly what the dispatcher did when each one fired. An author
- * previewing "Grievance status changed" therefore sees the grievances
+ * previewing "Dispatch status changed" therefore sees the workers
  * whose status actually changed, and sees them as coherent sets: the
- * grievance and the status entry offered together came out of one
+ * worker and the status entry offered together came out of one
  * emit.
  *
  * The config being edited decides which of those times count: the same
@@ -54,7 +54,7 @@ export const NOTIFIER_STUDIO_SEED_LIMIT = 5;
  * One remembered event the editor is replaying, under the id its
  * records are grouped by. Every root's record and every recipient built
  * from this event carries that id, which is how the studio keeps a
- * preview to ONE event: the grievance and the status entry it shows
+ * preview to ONE event: the worker and the status entry it shows
  * were true at the same moment, not one from Tuesday and one from now.
  */
 interface ReplayedEvent {
@@ -105,6 +105,14 @@ export async function buildNotifierStudioRecords(
           : undefined;
 
   for (const root of roots) {
+    if (root.scope === "recipient") {
+      // A send-scoped context has no standalone record id. Never replay it
+      // without its recipient or offer an unrelated record as its substitute.
+      recordsByRoot[root.name] = [];
+      emptyRecordsNotes[root.name] =
+        "This context is specific to a delivered recipient. Preview uses fictional examples; no access links are issued.";
+      continue;
+    }
     const records = sharedNote ? [] : await replayRoot(root, replayed, plugin.id);
     recordsByRoot[root.name] = records;
     if (records.length === 0) {
@@ -209,6 +217,7 @@ async function replayRoot(
     const ctx: EventNotifierEventContext = {
       event: entry.eventType,
       payload: entry.payload,
+      preview: true,
     };
     let id: string | undefined;
     try {
@@ -227,10 +236,10 @@ async function replayRoot(
     }
     if (!id) continue;
     // One record can be the subject of several of these events (the
-    // same grievance moving twice), and it is then one picker row that
+    // same worker's status moving twice), and it is then one picker row that
     // belongs to both: keep the newest and let it carry every
     // occurrence, so choosing the older event's status entry still
-    // brings its grievance along.
+    // brings its worker along.
     const seen = byId.get(id);
     if (seen) {
       seen.occurrenceIds?.push(occurrenceId);
@@ -269,6 +278,7 @@ async function replayRecipients(
     const ctx: EventNotifierEventContext = {
       event: entry.eventType,
       payload: entry.payload,
+      preview: true,
     };
     try {
       const recipients = (await plugin.getRecipients?.(ctx, configData)) ?? [];

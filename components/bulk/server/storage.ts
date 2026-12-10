@@ -1,0 +1,18 @@
+import { withStorageLogging } from "../../../server/storage/middleware/logging";
+import { createBulkMessageStorage, bulkMessageLoggingConfig } from "./storage/bulk/messages";
+import { createBulkMessagesEmailStorage, bulkMessagesEmailLoggingConfig } from "./storage/bulk/messages/email";
+import { createBulkMessagesSmsStorage, bulkMessagesSmsLoggingConfig } from "./storage/bulk/messages/sms";
+import { createBulkMessagesPostalStorage, bulkMessagesPostalLoggingConfig } from "./storage/bulk/messages/postal";
+import { createBulkMessagesInappStorage, bulkMessagesInappLoggingConfig } from "./storage/bulk/messages/inapp";
+import { createBulkParticipantStorage, bulkParticipantLoggingConfig } from "./storage/bulk/participants";
+
+export function createStorage() {
+  return {
+    bulkMessages: withStorageLogging(createBulkMessageStorage(), bulkMessageLoggingConfig),
+    bulkMessagesEmail: withStorageLogging(createBulkMessagesEmailStorage(), bulkMessagesEmailLoggingConfig),
+    bulkMessagesSms: withStorageLogging(createBulkMessagesSmsStorage(), bulkMessagesSmsLoggingConfig),
+    bulkMessagesPostal: withStorageLogging(createBulkMessagesPostalStorage(), bulkMessagesPostalLoggingConfig),
+    bulkMessagesInapp: withStorageLogging(createBulkMessagesInappStorage(), bulkMessagesInappLoggingConfig),
+    bulkParticipants: withStorageLogging(createBulkParticipantStorage(), bulkParticipantLoggingConfig),
+  };
+}

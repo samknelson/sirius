@@ -1,29 +1,6 @@
 import type { SystemHelpEntry } from "./index";
-import { ediTerminationGuidance } from "./edi-termination-guidance";
 
 export const conditionalDomainHelp: SystemHelpEntry[] = [
-  {
-    id: "system:provider-records",
-    paths: ["/trust/provider/%", "/trust/provider/%/edit", "/trust/provider/%/contacts", "/trust/provider/%/premium-files"],
-    summary: "Review provider identity, contacts, and available premium files without treating provider membership as proof of worker coverage or file delivery.",
-    details: `
-      <h3>Purpose</h3><p>Maintain a provider record and inspect related contacts and premium files.</p>
-      <h3>Before you start</h3><p>Provider features and the relevant tab access are required. Scoped provider access does not grant staff editing or EDI administration. Premium Files depends on BAO.</p>
-      <h3>How to use this page</h3><ol><li>Confirm the provider and inspect its identifiers.</li><li>Review linked contacts and their separate organization associations.</li><li>For premium files, verify the period and file scope before downloading sensitive coverage information.</li></ol>
-      <h3>Limitations and common problems</h3><p>A provider contact, benefit definition, and generated file are separate records. An available file does not establish external receipt or each worker's current eligibility. Missing files can reflect period or configuration rather than no coverage.</p>`,
-  },
-  {
-    id: "system:provider-edi",
-    paths: ["/trust/provider-edi"],
-    summary: "Review configured EDI generation and delivery runs, verifying benefit scope, period, and saved results before generating another provider file.",
-    details: `
-      <h3>Purpose</h3><p>Review enabled EDI file configurations and their most recent generation or delivery wizard. Open the wizard's Parameters to review or change termination choices without editing the carrier configuration.</p>
-      ${ediTerminationGuidance}
-      <h3>Before you start</h3><p>Administrator access, Providers EDI, and a valid file configuration are required. File membership follows the configured benefit identifier; do not assume every benefit belongs to the provider merely because this page names it.</p>
-      <h3>How to use this page</h3><ol><li>Review the configuration, period, and most recent wizard.</li><li>Open existing work and inspect its results before starting a new run.</li><li>On Deliver, choose <strong>Provider file</strong> (the default) for the carrier-native file or <strong>Carrier-layout CSV</strong> for QA. Protect these sensitive personal and coverage exports; store and share them only through approved secure channels.</li><li>Review file population and destination before selecting Deliver or Re-deliver; those actions transfer the native Provider file via SFTP regardless of the download choice.</li></ol>
-      <h3>Results and status meanings</h3><p>A wizard's Completed or Failed state describes its saved work. Generation and external delivery are distinct steps; inspect the relevant result rather than assuming a generated file was accepted by a provider. Both downloads use saved generated rows, including previously delivered runs, without regenerating, completing delivery, or contacting the provider.</p>
-      <h3>Limitations and common problems</h3><p>The Results CSV exports preview columns, not the transmitted layout. Carrier-layout CSV instead shows actual serialized carrier fields in native record order, including constants, empty fields, fillers, truncation, padding and carrier codes. QA-only heading rows and the first-column record-kind labels are not transmitted fields; file headers, column headers, separators and trailers retain their separate layouts. Native CSV providers keep their serialized values and transmitted headers or header suppression; added field headings are QA-only. Import all spreadsheet columns as text to preserve leading zeros, dates, codes and spaces. QA CSV is not a replacement for the native file sent to the carrier and must not be uploaded as one. An empty run may have only headings or header/trailer records; it cannot be sent via SFTP. No configuration or no data is not a successful empty transmission. Correct the displayed prerequisite and check prior run effects before retrying.</p>`,
-  },
   {
     id: "system:dispatch-jobs",
     paths: ["/dispatch/jobs", "/dispatch/job/new", "/dispatch/job/%", "/dispatch/%", "/dispatch/job/%/edit", "/dispatch/job/%/dispatches/list", "/dispatch/job/%/dispatches/cbn", "/dispatch/job/%/eligible-workers/list", "/dispatch/job/%/eligible-workers/check", "/dispatch/job/%/foreperson", "/dispatch/job/%/employer_contacts", "/dispatch/job_groups", "/dispatch/job_group/new", "/dispatch/job_group/%"],
@@ -100,7 +77,7 @@ export const conditionalDomainHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:edls-configuration",
-    paths: ["/config/edls/settings", "/config/edls/tasks", "/config/edls/t631-fetch", "/config/edls/t631-ms", "/admin/sitespecific/freeman/edls/migrate"],
+    paths: ["/config/edls/settings", "/config/edls/tasks", "/config/edls/t631-ms", "/admin/sitespecific/freeman/edls/migrate"],
     summary: "Maintain EDLS configuration and conditional site integrations, reviewing scope and effects before running synchronization or migration actions.",
     details: `
       <h3>Purpose</h3><p>Configure scheduling settings, tasks, and the site-specific extensions offered in this deployment.</p>
@@ -115,8 +92,9 @@ export const conditionalDomainHelp: SystemHelpEntry[] = [
     details: `
       <h3>Purpose</h3><p>Review events, manage registrations, and inspect the roster for the intended occurrence.</p>
       <h3>Before you start</h3><p>Events must be enabled. List/create/type configuration and event tabs have their own staff or administrator gates. A route named Self-Register is not proof that every signed-in user has access.</p>
+      <p>You can manage participation without Ledger. Participation charges or attendance awards require both Events and Ledger, plus an enabled charge configuration and any additional requirements of that charge plugin. When Ledger is disabled, saved charge configurations do not run.</p>
       <h3>How to use this page</h3><ol><li>Confirm the event and date, including the intended occurrence for repeating events.</li><li>Review existing participants before registering someone.</li><li>Check the roster for the recorded registration and attendance information.</li><li>Before deleting an event, read its confirmation and consider registrations and related attendance evidence.</li></ol>
-      <h3>Limitations and common problems</h3><p>Registration is not attendance. Removing an event or participant is not an automatic notification or recall. Correct the selected occurrence before repeating a registration that appears missing.</p>`,
+      <h3>Limitations and common problems</h3><p>Registration is not attendance. A successful registration confirms participation was saved, not that a charge or award was posted. Removing an event or participant is not an automatic notification or recall. Correct the selected occurrence before repeating a registration that appears missing.</p>`,
   },
   {
     id: "system:event-scan-checkin",
@@ -148,15 +126,5 @@ export const conditionalDomainHelp: SystemHelpEntry[] = [
       <h3>Before you start</h3><p>Administrator access and Grievances are required. Review the actual local procedure before defining deadlines or status mappings.</p>
       <h3>How to use this page</h3><ol><li>Open the intended template and inspect existing Items.</li><li>Review step order, date rules, and mapped start and completion statuses.</li><li>Check which grievances use this template before saving or deleting items.</li></ol>
       <h3>Limitations and common problems</h3><p>A shared template change can affect more than one grievance. Saving a template does not establish that any worker completed a step or that historical recalculation finished. Use the grievance's status history to investigate missing evidence.</p>`,
-  },
-  {
-    id: "system:contracts-articles",
-    paths: ["/contracts", "/contract/%", "/contract/%/edit", "/contract/%/article/%/edit", "/contract/%/articles", "/contract/%/articles/outline", "/contract/%/articles/edit", "/contract/%/outline", "/contract/%/full-text", "/contract/%/logs"],
-    summary: "Review contract text and article structure, and check shared content and deletion effects before changing articles or sections.",
-    details: `
-      <h3>Purpose</h3><p>Use outline views for structure and Full Text for the assembled contract content.</p>
-      <h3>Before you start</h3><p>Contracts and the relevant staff/entity access are required. Editing article structure differs from editing an article's sections.</p>
-      <h3>How to use this page</h3><ol><li>Confirm the contract and review its current outline.</li><li>Use article editing to set Number, Name, and ordering where offered.</li><li>Open the article's sections to maintain its text.</li><li>Before deleting an article or section, review the confirmation and contained content.</li><li>Inspect the outline and Full Text after saving.</li></ol>
-      <h3>Limitations and common problems</h3><p>Changing structure can alter the assembled text and references. Saving text here is not proof of legal adoption, publication outside this application, or notification to workers. Keep local approval procedures separate.</p>`,
   },
 ];

@@ -4,23 +4,27 @@
  * Entity metadata is for records a person directly maintains, not for
  * operational output that happens to have a UUID. Keep this module free of
  * database and registry imports so both the write path and the admin registry
- * can enforce the same decision without creating an import cycle.
+ * can enforce the same decision without creating an import cycle. (The
+ * generated component metadata bridge holds only table declarations.)
  */
+import { componentExcludedMetadataTables } from "../../generated/component-metadata";
 
 /** Process-owned tables that must not receive record-history metadata. */
 export const EXCLUDED_METADATA_TABLES = [
   "auth_identities",
+  // Historical process-family identity: retained tables never become records.
   "bulk_participants",
   "comm",
   "comm_tags",
   "job_runs",
+  "processes",
   "esigs",
   "event_occurrences",
   "event_participants",
-  "grievance_status_history",
   "sessions",
   "snapshots",
   "worker_aat",
+  "trust_wmb",
   "worker_msh",
   "worker_wsh",
   "winston_logs",
@@ -35,7 +39,12 @@ export const EXCLUDED_METADATA_TABLES = [
   "ledger_gateway_customers",
 ] as const;
 
-const excludedMetadataTables = new Set<string>(EXCLUDED_METADATA_TABLES);
+// A component declares its own process tables from its metadata module, so
+// the exclusion holds whether or not the component is enabled.
+const excludedMetadataTables = new Set<string>([
+  ...EXCLUDED_METADATA_TABLES,
+  ...componentExcludedMetadataTables.map(name => name.toLowerCase()),
+]);
 
 /**
  * Whether a table is allowed to own an entity-metadata row.

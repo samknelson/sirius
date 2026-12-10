@@ -1,0 +1,19 @@
+{
+  "definition": "shared/component.ts",
+  "schema": ["shared/schema/bulk/schema.ts"],
+  "migrations": [
+    "scripts/migrate/components/bulk/001_drop_email_body_text.ts",
+    "scripts/migrate/components/bulk/002_add_postal_body_html.ts",
+    "scripts/migrate/components/bulk/003_move_postal_body_to_body_html.ts"
+  ],
+  "server": [
+    "shared/access-policies/bulk/edit.ts",
+    "server/plugins/tokens/plugins/bulk-participant.ts",
+    "server/plugins/system/cron/plugins/bulkDeliver.ts"
+  ],
+  "storage": "server/storage.ts",
+  "metadata": "server/metadata.ts",
+  "startup": "server/startup.ts",
+  "contributions": "shared/contributions.ts",
+  "client": "client/src/contributions.tsx"
+}

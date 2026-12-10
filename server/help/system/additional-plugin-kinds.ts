@@ -1,5 +1,4 @@
 import type { SystemHelpEntry } from "./index";
-import { ediTerminationGuidance } from "./edi-termination-guidance";
 
 export const additionalPluginKindHelp: SystemHelpEntry[] = [
   {
@@ -10,7 +9,7 @@ export const additionalPluginKindHelp: SystemHelpEntry[] = [
       <h3>Purpose</h3><p>Configure the retention plugins run by the shared data-retention sweep.</p>
       <h3>Before you start</h3><p>Administrator access is required. Check the selected plugin's record domain and expiration rules; this is not a backup or archive service.</p>
       <h3>How to use this page</h3><ol><li>Select the intended plugin and review its existing settings.</li><li>Before enabling or changing retention, review the records that later sweeps can delete and applicable retention requirements.</li><li>Save only the authorized settings and inspect later sweep history.</li></ol>
-      <h3>Limitations and common problems</h3><p>Saving does not mean the sweep ran. Deletion of retained reports, logs, or snapshots does not reverse the underlying business action. Do not shorten retention just to hide failed-run evidence.</p>`,
+      <h3>Limitations and common problems</h3><p>Saving does not mean the sweep ran. Configure exact System Log retention on <a href="/config/logs/retention">System Logs → Retention</a>, not in the Log entries plugin settings. Unconfigured combinations are kept always. Delete Old Cron Logs manages cron execution history separately. Test mode does not delete records. Deletion of retained reports, logs, or snapshots does not reverse the underlying business action. Do not shorten retention just to hide failed-run evidence.</p>`,
   },
   {
     id: "system:denorm-plugin-configuration",
@@ -61,16 +60,5 @@ export const additionalPluginKindHelp: SystemHelpEntry[] = [
       <h3>Before you start</h3><p>Administrator access is required. Review existing consumers before changing aliases, enabling a service, or removing a configuration.</p>
       <h3>How to use this page</h3><ol><li>Choose the service and review its supported schema.</li><li>Check enabled state and any offered public alias.</li><li>Review client access separately in Incoming Web Services.</li></ol>
       <h3>Limitations and common problems</h3><p>Configuration IDs differ between databases. A declared public alias can provide a stable address, but ambiguity is refused rather than silently selecting another configuration. Enabling a service does not authorize every client or prove a remote request succeeded.</p>`,
-  },
-  {
-    id: "system:edi-plugin-configuration",
-    paths: ["/admin/plugin-configs/trust-provider-edi"],
-    summary: "Configure provider EDI benefit scope and delivery settings before generation or transfer, checking the actual selected population rather than provider-name assumptions.",
-    details: `
-      <h3>Purpose</h3><p>Maintain benefit scope, carrier identity, file settings and destination for EDI wizards. Termination choices are saved only in each wizard's Parameters.</p>
-      ${ediTerminationGuidance}
-      <h3>Before you start</h3><p>Administrator access and Providers EDI are required. Required file and destination settings depend on the selected EDI implementation.</p>
-      <h3>How to use this page</h3><ol><li>Review the selected plugin and existing configurations.</li><li>Check benefit identifiers, period behavior, file settings, and destination.</li><li>Before enabling, verify the intended people and coverage scope.</li><li>Use the EDI dashboard to inspect saved generation or delivery runs.</li></ol>
-      <h3>Limitations and common problems</h3><p>File population follows configured benefit scope, not an assumed provider-to-benefit relationship. Saving does not generate or transmit a file. A delivery run can contact another system; inspect results before retrying.</p>`,
   },
 ];

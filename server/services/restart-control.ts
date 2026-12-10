@@ -184,6 +184,13 @@ export async function shutdownAndExit(server: Server | undefined): Promise<void>
     exitCode: RESTART_EXIT_CODE,
   });
 
+  // Release the dedicated scheduler connection before pool.end(), which
+  // otherwise waits for that checked-out session forever.
+  const { stopProcessReporter } = await import("./process-reporter");
+  await stopProcessReporter();
+  const { cronScheduler } = await import("../plugins/system/cron/scheduler");
+  await cronScheduler.stop();
+
   try {
     const { shutdown: shutdownWebsockets } = await import("./websocket");
     shutdownWebsockets();

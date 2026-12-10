@@ -4,6 +4,8 @@ import type { SessionData } from "express-session";
 const calls = vi.hoisted(() => ({ args: [] as any[] }));
 vi.mock("../../server/storage", () => ({ storage: {
 variables: { getByName: async () => undefined },
+// Session reads now also confirm the account is still active and current.
+users: { getUser: async (id: string) => ({ id, isActive: true, sessionVersion: 0 }) },
 sessions: {
   getSessionData: async () => ({ cookie: {}, passport: { user: { dbUser: { id: "fictional" } } } }),
   upsertSession: async (...args: any[]) => { calls.args = args; },

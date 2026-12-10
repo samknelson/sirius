@@ -1,5 +1,12 @@
 import { definePolicy, registerPolicy, type PolicyContext } from '../index';
 import { diagnoseEmployerContactDenial } from './mine';
+import { alterHooks } from "../../alter";
+
+export const employerViewExtensionHook = alterHooks.declare<boolean, { context: PolicyContext }>({
+  id: "employer.view.extend",
+  description: "Extend employer read access after the core policy denies",
+  semantics: "Read-only grant extension. Default denies. Errors propagate and refuse access. Component availability is checked before invocation.",
+});
 
 const policy = definePolicy({
   id: 'employer.view',
@@ -43,6 +50,8 @@ const policy = definePolicy({
       }
     }
     
+    const granted = await alterHooks.run(employerViewExtensionHook, false, { context: ctx });
+    if (granted) return { granted: true, reason: "Component employer access" };
     return { granted: false, reason: await diagnoseEmployerContactDenial(ctx) };
   },
 });

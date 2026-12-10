@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { storage } from "../storage";
 import { RoleInUseError, UserInUseError } from "../storage/users";
@@ -12,6 +13,7 @@ import { userTimeZoneInputSchema } from "@shared/utils/timezone";
 import { buildTimeZoneContext, getTimeZonePolicy } from "./system/timezone";
 import { requireAccess, clearAccessCache } from "../services/access-policy-evaluator";
 import { checkClerkConflict, provisionClerkAccount } from "../services/clerk-provisioning";
+import { isUserEmailConflict } from "@shared/utils/user-email";
 import {
   credentialUserInOkta,
   OktaCredentialingError,
@@ -25,8 +27,6 @@ async function derivePersonaForUser(userId: string): Promise<OktaPersona> {
   if (isEmployerContact) return "employer";
   return "staff";
 }
-import { requireComponent } from "./components";
-import { sessionHistoryPagingSchema } from "@shared/session-history";
 
 // Type for middleware functions that we'll accept from the main routes
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
@@ -100,7 +100,7 @@ export function registerUserRoutes(
   
   // GET /api/admin/users/search - Search users by email (staff+)
   // Relaxed from admin to staff so staff can pick users to assign on
-  // grievance roles. The response is already shaped to safe fields only
+  // records by role. The response is already shaped to safe fields only
   // (id, email, names, status). An empty `q` returns the first batch of users
   // (prefill / dropdown mode); a non-empty `q` filters by email substring.
   // The optional `limit` lets callers request one extra row to detect
@@ -111,8 +111,8 @@ export function registerUserRoutes(
 
       // Optional `roleIds` filter (CSV) restricts results to users holding
       // at least one of the given system roles (OR semantics). Used by the
-      // grievance People picker to only surface users eligible for the
-      // selected grievance role.
+      // role-scoped people pickers to only surface users eligible for the
+      // selected role.
       const roleIdsRaw = req.query.roleIds;
       let roleIds: string[] | undefined;
       if (typeof roleIdsRaw === 'string' && roleIdsRaw.trim().length > 0) {
@@ -254,6 +254,9 @@ export function registerUserRoutes(
       if (error instanceof Error && error.name === "ZodError") {
         res.status(400).json({ message: "Invalid user data" });
       } else {
+        if (isUserEmailConflict(error)) {
+          return res.status(409).json({ message: "User with this email already exists" });
+        }
         console.error("Failed to create user:", error);
         res.status(500).json({ message: "Failed to create user" });
       }
@@ -321,31 +324,6 @@ export function registerUserRoutes(
       res.status(500).json({ message: "Failed to credential user in Okta" });
     }
   });
-  app.get("/api/admin/users/:id/session_history",
-    requireAccess('admin'), requireComponent('system.session_history'), async (req, res) => {
-      // Reject arrays, objects, fractions, scientific notation, and trailing junk.
-      const positiveInteger = (value: unknown): number | undefined =>
-        value === undefined ? undefined :
-          typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : NaN;
-      const paging = sessionHistoryPagingSchema.safeParse({
-        page: positiveInteger(req.query.page),
-        pageSize: positiveInteger(req.query.pageSize),
-      });
-      if (!paging.success) {
-        return res.status(400).json({ message: "Invalid pagination: page must be a positive integer and pageSize must be between 1 and 100" });
-      }
-      res.setHeader("Cache-Control", "private, no-store");
-      res.vary("Cookie");
-      try {
-        if (!await storage.users.getUser(req.params.id)) {
-          return res.status(404).json({ message: "User not found" });
-        }
-        res.json(await storage.sessionHistory.getUserPage(req.params.id, paging.data));
-      } catch {
-        // Database errors can carry raw session identifiers in query parameters.
-        res.status(500).json({ message: "Failed to fetch session history" });
-      }
-    });
 
   // PUT /api/admin/users/:id/status - Update user status (admin only)
   // MIGRATED to new access control system
@@ -353,6 +331,9 @@ export function registerUserRoutes(
     try {
       const { id } = req.params;
       const { isActive } = req.body;
+      if (typeof isActive !== "boolean") {
+        return res.status(400).json({ message: "isActive must be a boolean" });
+      }
 
       const user = await storage.users.updateUser(id, { isActive });
       if (!user) {
@@ -601,7 +582,7 @@ export function registerUserRoutes(
         res.status(400).json({ message: "Invalid assignment data" });
       } else if (error instanceof Error && error.message.includes("does not exist in the registry")) {
         res.status(400).json({ message: error.message });
-      } else if (error instanceof Error && error.message.includes("duplicate key value")) {
+      } else if (getDatabaseError(error)?.code === "23505" || (error instanceof Error && error.message.includes("duplicate key value"))) {
         res.status(409).json({ message: "This permission is already assigned to this role" });
       } else {
         res.status(500).json({ message: "Failed to assign permission" });

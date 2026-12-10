@@ -8,14 +8,14 @@
  *   - an individual toggle moves ONLY its note,
  *   - compact mode previews the body's first non-blank line (empty and
  *     single-line bodies included), and
- *   - type, imported marker, subject, author, timestamp, tags and actions
+ *   - type, subject, author, timestamp, extension slots and actions
  *     stay visible in BOTH states.
  *
  * The state model is pure (client/src/components/entity-notes/note-display.ts) and
  * the card is presentational, so both are exercised here without a DOM:
  * static markup is enough to prove what each state renders.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import NoteCard, { type NoteRow } from "@/components/entity-notes/NoteCard";
@@ -28,6 +28,10 @@ import {
   toggleNote,
   type NotesDisplayState,
 } from "@/components/entity-notes/note-display";
+
+vi.mock("@/lib/component-contributions", () => ({
+  ComponentSlot: ({ name }: { name: string }) => <span data-slot={name} />,
+}));
 
 describe("notes display state model", () => {
   const ids = ["n1", "n2", "n3"];
@@ -112,29 +116,17 @@ describe("note card rendering in both states", () => {
     typeId: "t-1",
     subject: "Call about eligibility",
     body: "Spoke with the member.\nThey will send the form.\nFollow up Friday.",
-    data: { s1Loader: "log-notes" },
     timestamp: "2026-08-27T15:30:00.000Z",
     userId: "u-1",
     typeName: "Member Inbound",
     authorName: "Maria Garcia",
-    tags: [
-      {
-        id: "tag-1",
-        name: "Enrollment",
-        tagTypeId: "tt-1",
-        tagTypeName: "Issue",
-        tagTypeSequence: 1,
-      },
-    ],
-    caseId: null,
   };
 
-  function render(overrides: Partial<NoteRow>, expanded: boolean, tagsEnabled = true) {
+  function render(overrides: Partial<NoteRow>, expanded: boolean) {
     return renderToStaticMarkup(
       <Router ssrPath="/">
         <NoteCard
           note={{ ...note, ...overrides }}
-          tagsEnabled={tagsEnabled}
           contextId={note.contextId}
           entityId={note.entityId}
           expanded={expanded}
@@ -177,25 +169,20 @@ describe("note card rendering in both states", () => {
     }
   });
 
-  it("keeps type, imported marker, subject, author, timestamp, tags and actions in BOTH states", () => {
+  it("keeps type, subject, author, timestamp, extension slots and actions in BOTH states", () => {
     for (const expanded of [true, false]) {
       const html = render({}, expanded);
       expect(html).toContain("Member Inbound"); // type badge
-      expect(html).toContain(`badge-note-imported-${note.id}`); // import provenance
       expect(html).toContain("Call about eligibility"); // subject
       expect(html).toContain("Maria Garcia"); // author
       expect(html).toContain("Aug 27, 2026"); // timestamp
-      expect(html).toContain("Issue: Enrollment"); // BAO tag with its type
+      for (const slot of ["heading-badges", "actions", "footer"]) {
+        expect(html).toContain(`data-slot="entity-notes.${slot}"`);
+      }
       expect(html).toContain(`button-edit-note-${note.id}`);
       expect(html).toContain(`button-delete-note-${note.id}`);
-      expect(html).toContain(`button-create-case-note-${note.id}`);
       expect(html).toContain(`button-toggle-note-${note.id}`);
     }
-  });
-
-  it("does not mark a hand-written note as imported", () => {
-    const html = render({ data: null }, true);
-    expect(html).not.toContain(`badge-note-imported-${note.id}`);
   });
 
   it("announces the toggle's state to assistive technology", () => {

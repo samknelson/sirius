@@ -1,0 +1,104 @@
+[
+  {
+    "fixture": "bulk_installed",
+    "source": "installed",
+    "enabled": true,
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 16387,
+    "bulkStatus": 200,
+    "tokenStatus": 200,
+    "hosts": {
+      "/api/auth/user": 200,
+      "/api/helps/lookup?path=/config/entity-files": 200,
+      "/api/cron-jobs": 200
+    },
+    "retainedHashUnchanged": true,
+    "browserChecked": true
+  },
+  {
+    "fixture": "bulk_retained_known_on",
+    "source": "absent",
+    "enabled": false,
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 5138,
+    "bulkStatus": 404,
+    "tokenStatus": 404,
+    "hosts": {
+      "/api/auth/user": 200,
+      "/api/helps/lookup?path=/config/entity-files": 200,
+      "/api/cron-jobs": 200
+    },
+    "retainedHashUnchanged": true,
+    "browserChecked": false
+  },
+  {
+    "fixture": "bulk_retained_known_off",
+    "source": "absent",
+    "enabled": false,
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 4730,
+    "bulkStatus": 404,
+    "tokenStatus": 404,
+    "hosts": {
+      "/api/auth/user": 200,
+      "/api/helps/lookup?path=/config/entity-files": 200,
+      "/api/cron-jobs": 200
+    },
+    "retainedHashUnchanged": true,
+    "browserChecked": false
+  },
+  {
+    "fixture": "bulk_retained_legacy_on",
+    "source": "absent",
+    "enabled": false,
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 9247,
+    "bulkStatus": 404,
+    "tokenStatus": 404,
+    "hosts": {
+      "/api/auth/user": 200,
+      "/api/helps/lookup?path=/config/entity-files": 200,
+      "/api/cron-jobs": 200
+    },
+    "retainedHashUnchanged": true,
+    "browserChecked": true
+  },
+  {
+    "fixture": "bulk_retained_legacy_off",
+    "source": "absent",
+    "enabled": false,
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 4342,
+    "bulkStatus": 404,
+    "tokenStatus": 404,
+    "hosts": {
+      "/api/auth/user": 200,
+      "/api/helps/lookup?path=/config/entity-files": 200,
+      "/api/cron-jobs": 200
+    },
+    "retainedHashUnchanged": true,
+    "browserChecked": false
+  },
+  {
+    "fixture": "bulk_installed",
+    "source": "installed",
+    "enabled": false,
+    "readiness": "ready",
+    "drift": "passed",
+    "elapsedMs": 4313,
+    "bulkStatus": 403,
+    "tokenStatus": 404,
+    "hosts": {
+      "/api/auth/user": 200,
+      "/api/helps/lookup?path=/config/entity-files": 200,
+      "/api/cron-jobs": 200
+    },
+    "retainedHashUnchanged": true,
+    "browserChecked": false
+  }
+]

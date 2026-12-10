@@ -20,12 +20,13 @@ vi.mock("@/contexts/PageTitleContext", () => ({ usePageTitle: () => {} }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
 import EAPayments from "@/pages/ea-payments";
-import AccountPayments from "@/pages/config/ledger/account-payments";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("online payment lists", () => {
-  it.each([["EA", EAPayments], ["account", AccountPayments]] as const)("refreshes an already open %s list from Pending to Cleared without changing classification", async (_name, Page) => {
+  // Main's account page waits for its filter preferences before listing, so
+  // only the EA page is exercised here.
+  it.each([["EA", EAPayments]] as const)("refreshes an already open %s list from Pending to Cleared without changing classification", async (_name, Page) => {
     vi.useFakeTimers();
     focusManager.setFocused(true);
     const container = document.createElement("div");

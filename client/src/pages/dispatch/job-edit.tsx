@@ -1,3 +1,4 @@
+import { formatEmployerLabel, sortEmployerOptions } from "@/lib/employer-options";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -29,14 +30,10 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { Loader2, Save, X } from "lucide-react";
 import { Link } from "wouter";
-import { type Employer, type DispatchJobType, type JobTypeData, type OptionsSkill, type DispatchJobData, dispatchJobStatusEnum, type DispatchJobStatus } from "@shared/schema";
+import { type Employer, type DispatchJobType, type JobTypeData, type DispatchJobData, dispatchJobStatusEnum, type DispatchJobStatus } from "@shared/schema";
 import { DispatchJobLayout, useDispatchJobLayout } from "@/components/layouts/DispatchJobLayout";
 import { renderIcon } from "@/components/ui/icon-picker";
-
-interface AvailableDepartment {
-  id: string;
-  name: string;
-}
+import { DispatchFormExtensions, useDispatchForm } from "@/lib/dispatch-contributions";
 
 interface ComponentConfig {
   componentId: string;
@@ -62,9 +59,7 @@ function DispatchJobEditContent() {
   const { toast } = useToast();
   
   const jobData = job.data as DispatchJobData | null;
-  const [selectedSkills, setSelectedSkills] = useState<string[]>(jobData?.requiredSkills || []);
-  // Absent flag = allow EBA workers (default behavior).
-  const [allowEbaWorkers, setAllowEbaWorkers] = useState<boolean>(jobData?.allowEbaWorkers !== false);
+  const extensions = useDispatchForm();
   const [selectedFacilityId, setSelectedFacilityId] = useState<string>("");
   const [facilityTouched, setFacilityTouched] = useState(false);
 
@@ -79,18 +74,6 @@ function DispatchJobEditContent() {
   const { data: componentConfigs = [] } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
   });
-
-  const skillsComponentEnabled = componentConfigs.some(
-    (c) => c.componentId === "worker.skills" && c.enabled
-  );
-
-  const ebaComponentEnabled = componentConfigs.some(
-    (c) => c.componentId === "dispatch.eba" && c.enabled
-  );
-
-  const departmentComponentEnabled = componentConfigs.some(
-    (c) => c.componentId === "dispatch.department" && c.enabled
-  );
 
   const facilityComponentEnabled = componentConfigs.some(
     (c) => c.componentId === "dispatch.facility" && c.enabled
@@ -113,29 +96,6 @@ function DispatchJobEditContent() {
     }
   }, [jobFacilityLoaded, jobFacility, facilityTouched]);
 
-  const { data: availableDepartments = [] } = useQuery<AvailableDepartment[]>({
-    queryKey: ["/api/dispatch-departments/available"],
-    enabled: departmentComponentEnabled,
-  });
-
-  const { data: jobDepartment, isSuccess: jobDepartmentLoaded } = useQuery<{ departmentId: string } | null>({
-    queryKey: ["/api/dispatch-job-departments/job", job.id],
-    enabled: departmentComponentEnabled,
-  });
-
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
-  const [departmentTouched, setDepartmentTouched] = useState(false);
-
-  useEffect(() => {
-    if (jobDepartmentLoaded && !departmentTouched) {
-      setSelectedDepartmentId(jobDepartment?.departmentId ?? "");
-    }
-  }, [jobDepartmentLoaded, jobDepartment, departmentTouched]);
-
-  const { data: skills = [] } = useQuery<OptionsSkill[]>({
-    queryKey: ["/api/options/skill"],
-    enabled: skillsComponentEnabled,
-  });
 
   const form = useForm<FormData>({
     defaultValues: {
@@ -161,7 +121,6 @@ function DispatchJobEditContent() {
   const jobTypeData = selectedJobType?.data as JobTypeData | undefined;
   const minWorkers = jobTypeData?.minWorkers;
   const maxWorkers = jobTypeData?.maxWorkers;
-  const showAllowEbaField = ebaComponentEnabled && jobTypeData?.primary === "both";
   const isFixedWorkerCount = minWorkers !== undefined && maxWorkers !== undefined && minWorkers === maxWorkers;
 
   useEffect(() => {
@@ -175,15 +134,7 @@ function DispatchJobEditContent() {
       const workerCountNum = data.workerCount ? parseInt(data.workerCount, 10) : null;
       const updatedJobData: DispatchJobData = {
         ...(jobData ?? {}),
-        requiredSkills: selectedSkills.length > 0 ? selectedSkills : [],
       };
-      if (showAllowEbaField) {
-        updatedJobData.allowEbaWorkers = allowEbaWorkers;
-      } else {
-        // Field not applicable (component off or job type not "both") —
-        // drop any stale value instead of carrying it forward.
-        delete updatedJobData.allowEbaWorkers;
-      }
       const payRateVal = data.payRate && data.payRate.trim() !== "" ? data.payRate.trim() : null;
       return apiRequest("PUT", `/api/dispatch-jobs/${job.id}`, {
         ...data,
@@ -196,24 +147,11 @@ function DispatchJobEditContent() {
         ...(facilityComponentEnabled && facilityTouched
           ? { facilityId: selectedFacilityId || null }
           : {}),
-        data: updatedJobData,
+        data: extensions.prepareData(updatedJobData),
       });
     },
     onSuccess: async () => {
-      if (departmentComponentEnabled && departmentTouched) {
-        try {
-          await apiRequest("PUT", `/api/dispatch-job-departments/job/${job.id}`, {
-            departmentId: selectedDepartmentId || null,
-          });
-          queryClient.invalidateQueries({ queryKey: ["/api/dispatch-job-departments/job", job.id] });
-        } catch (error) {
-          toast({
-            title: "Warning",
-            description: getApiErrorMessage(error, "The job was updated but its department could not be saved."),
-            variant: "destructive",
-          });
-        }
-      }
+      await extensions.afterSave(job.id);
       queryClient.invalidateQueries({ queryKey: ["/api/dispatch-jobs", job.id] });
       queryClient.invalidateQueries({ queryKey: ["/api/dispatch-jobs", job.id, "facility"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dispatch-jobs"] });
@@ -325,9 +263,9 @@ function DispatchJobEditContent() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {employers.map((employer) => (
+                        {sortEmployerOptions(employers).map((employer) => (
                           <SelectItem key={employer.id} value={employer.id}>
-                            {employer.name}
+                            {formatEmployerLabel(employer)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -362,30 +300,7 @@ function DispatchJobEditContent() {
                 )}
               />
 
-              {departmentComponentEnabled && (
-                <FormItem>
-                  <FormLabel>Department</FormLabel>
-                  <Select
-                    value={selectedDepartmentId || "__none__"}
-                    onValueChange={(v) => {
-                      setDepartmentTouched(true);
-                      setSelectedDepartmentId(v === "__none__" ? "" : v);
-                    }}
-                  >
-                    <SelectTrigger data-testid="select-department">
-                      <SelectValue placeholder="No department" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">No department</SelectItem>
-                      {availableDepartments.map((department) => (
-                        <SelectItem key={department.id} value={department.id}>
-                          {department.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )}
+              <DispatchFormExtensions slot="jobForm" recordId={job.id} data={jobData} jobTypeData={jobTypeData} register={extensions.register} />
 
               {facilityComponentEnabled && (
                 <FormItem>
@@ -563,85 +478,8 @@ function DispatchJobEditContent() {
               />
             </div>
 
-            {showAllowEbaField && (
-              <div className="flex items-start gap-3 p-3 border rounded-md bg-muted/30">
-                <Checkbox
-                  id="allow-eba-workers"
-                  checked={allowEbaWorkers}
-                  onCheckedChange={(checked) => setAllowEbaWorkers(checked === true)}
-                  data-testid="checkbox-allow-eba"
-                />
-                <div className="space-y-1">
-                  <label htmlFor="allow-eba-workers" className="text-sm font-medium cursor-pointer">
-                    Allow EBA Workers
-                  </label>
-                  <p className="text-sm text-muted-foreground">
-                    When unchecked, only workers with dispatch status Available are eligible —
-                    workers who are merely "Employed but Available" for the start date are excluded.
-                  </p>
-                </div>
-              </div>
-            )}
+            <DispatchFormExtensions slot="jobSettings" recordId={job.id} data={jobData} jobTypeData={jobTypeData} register={extensions.register} />
 
-            {skillsComponentEnabled && skills.length > 0 && (
-              <div className="space-y-3">
-                <FormLabel>Required Skills</FormLabel>
-                <div className="flex flex-wrap gap-2 min-h-[36px] p-2 border rounded-md bg-muted/30">
-                  {selectedSkills.length === 0 ? (
-                    <span className="text-muted-foreground text-sm">No skills required</span>
-                  ) : (
-                    selectedSkills.map((skillId) => {
-                      const skill = skills.find((s) => s.id === skillId);
-                      if (!skill) return null;
-                      const skillData = skill.data as { icon?: string } | null;
-                      return (
-                        <Badge
-                          key={skillId}
-                          variant="secondary"
-                          className="gap-1"
-                          data-testid={`badge-skill-${skillId}`}
-                        >
-                          {skillData?.icon && renderIcon(skillData.icon, "h-3 w-3")}
-                          {skill.name}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-4 w-4 p-0 ml-1"
-                            onClick={() => setSelectedSkills(selectedSkills.filter((id) => id !== skillId))}
-                            data-testid={`button-remove-skill-${skillId}`}
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </Badge>
-                      );
-                    })
-                  )}
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {skills
-                    .filter((skill) => !selectedSkills.includes(skill.id))
-                    .map((skill) => {
-                      const skillData = skill.data as { icon?: string } | null;
-                      return (
-                        <div
-                          key={skill.id}
-                          className="flex items-center gap-2 p-2 rounded-md border hover-elevate cursor-pointer"
-                          onClick={() => setSelectedSkills([...selectedSkills, skill.id])}
-                          data-testid={`option-skill-${skill.id}`}
-                        >
-                          <Checkbox
-                            checked={false}
-                            onCheckedChange={() => setSelectedSkills([...selectedSkills, skill.id])}
-                          />
-                          {skillData?.icon && renderIcon(skillData.icon, "h-4 w-4 text-muted-foreground")}
-                          <span className="text-sm">{skill.name}</span>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
-            )}
 
             <div className="flex items-center gap-2 pt-4">
               <Button

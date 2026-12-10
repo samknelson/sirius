@@ -10,7 +10,7 @@ matches after the first write, so every rerun churns `updated` instead of
 `adopted` (still converges, but the run report lies about idempotency and
 rows get rewritten forever).
 
-**Why:** hit in the S1 cardchecks loader — first run `created`, every rerun
+**Why:** an idempotent import's first run reported `created`, but every rerun
 reported `updated: N` until the comparison was made canonical.
 
 **How to apply:** compare with a key-sorted stable stringify (recursive

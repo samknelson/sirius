@@ -1,7 +1,8 @@
 import { WizardReport, ReportConfig, ReportColumn, ReportRecord } from '../report.js';
 import { storage } from '../../../../storage';
-import { workers, contacts, cardchecks, employers, bargainingUnits, workerEmploymentDenorm } from '@shared/schema';
-import { eq, and, inArray } from 'drizzle-orm';
+import { workers, contacts, employers, bargainingUnits, workerEmploymentDenorm } from '@shared/schema';
+import { eq, and, inArray, sql } from 'drizzle-orm';
+import { isComponentEnabledSync } from "../../../../services/component/cache";
 
 interface BTUWorkersInvalidCardcheckConfig extends ReportConfig {
   filters?: {
@@ -63,6 +64,9 @@ export class ReportBTUWorkersInvalidCardcheck extends WizardReport {
     batchSize: number = 100,
     onProgress?: (progress: { processed: number; total: number }) => void
   ): Promise<ReportRecord[]> {
+    if (!isComponentEnabledSync("cardcheck") || !isComponentEnabledSync("sitespecific.btu")) {
+      throw new Error("BTU and Card Check are required for this report");
+    }
     const cardcheckDefinitionId = config.filters?.cardcheckDefinitionId;
     const employerId = config.filters?.employerId;
 
@@ -81,9 +85,9 @@ export class ReportBTUWorkersInvalidCardcheck extends WizardReport {
           workerBargainingUnitId: workers.bargainingUnitId,
           homeEmployerId: workerEmploymentDenorm.employerId,
           employerName: employers.name,
-          cardcheckId: cardchecks.id,
-          cardcheckBargainingUnitId: cardchecks.bargainingUnitId,
-          cardcheckStatus: cardchecks.status
+          cardcheckId: sql<string | null>`cc.id`,
+          cardcheckBargainingUnitId: sql<string | null>`cc.bargaining_unit_id`,
+          cardcheckStatus: sql<string | null>`cc.status`
         })
         .from(workers)
         .innerJoin(contacts, eq(workers.contactId, contacts.id))
@@ -96,12 +100,10 @@ export class ReportBTUWorkersInvalidCardcheck extends WizardReport {
         )
         .leftJoin(employers, eq(workerEmploymentDenorm.employerId, employers.id))
         .leftJoin(
-          cardchecks,
-          and(
-            eq(cardchecks.workerId, workers.id),
-            eq(cardchecks.cardcheckDefinitionId, cardcheckDefinitionId),
-            eq(cardchecks.status, 'signed')
-          )
+          sql`cardchecks cc`,
+          sql`cc.worker_id = ${workers.id}
+            AND cc.cardcheck_definition_id = ${cardcheckDefinitionId}
+            AND cc.status = 'signed'`
         );
 
       let results;

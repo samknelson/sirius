@@ -52,7 +52,7 @@ export interface WizardStepContext {
   wizard: Wizard;
   /** Ownership token for an asynchronously running step. */
   runId?: string;
-  /** BAO managed processing: execution fence, safe diagnostics, runner-owned save. */
+  /** Leased processing: execution fence, safe diagnostics, runner-owned save. */
   processRun?: import("./process-run").ManagedProcessRun;
   /** Parsed + schema-validated input for submit handlers. */
   input: Record<string, unknown>;
@@ -69,6 +69,8 @@ export interface WizardStepContext {
 }
 
 export interface WizardStepResult {
+  /** A successful run may open its next registered step without rerunning it. */
+  nextStep?: string;
   /**
    * Shallow-merged into the TOP LEVEL of `wizard.data` by the dispatcher.
    * Bulk row output must NOT go here — write it to `wizard_report_data`
@@ -86,6 +88,8 @@ export interface WizardStepResult {
  * plus this declaration alone.
  */
 export interface WizardStepHandler {
+  /** Serialize this step's submit and result persistence against the wizard row. */
+  serializeSubmit?: boolean;
   id: string;
   name: string;
   description?: string;
@@ -112,6 +116,8 @@ export interface WizardStepHandler {
   getRunBlocker?: (wizard: Wizard) => string | undefined;
   /** Cheap admission-time validation/actor capture, before background execution. */
   prepareRun?: (ctx: WizardStepContext) => Promise<Record<string, unknown>>;
+  /** Top-level data reset atomically with admission, never in a preliminary write. */
+  startData?: Record<string, unknown>;
   /** Optional RJSF uiSchema companion to `schema`. */
   uiSchema?: Record<string, unknown>;
   /**
@@ -128,6 +134,13 @@ export interface WizardStepHandler {
   run?: (
     ctx: WizardStepContext,
   ) => Promise<WizardStepResult | void> | WizardStepResult | void;
+  /** Synchronous refusal BEFORE acknowledging a background run. */
+  beforeRun?: (ctx: WizardStepContext) => Promise<void>;
+  /** Optional terminal wizard status for a thrown run. */
+  failureStatus?: string;
+  /** Best-effort hook AFTER terminal status/progress/results have committed.
+   * Exceptions are logged separately and never change the run's outcome. */
+  afterRunPersisted?: (wizard: Wizard, outcome: "completed" | "failed") => Promise<void>;
   /**
    * Explicitly permits a new run after a previous run has reached a terminal
    * state. Omitted steps require manual recovery; heartbeat expiry alone
@@ -155,7 +168,7 @@ export interface WizardStepHandler {
    * Server-computed completion state, derived from the wizard row. When
    * omitted, the dispatcher derives a default from progress + currentStep.
    */
-  getState?: (wizard: Wizard) => WizardStepState;
+  getState?: (wizard: Wizard) => WizardStepState | Promise<WizardStepState>;
 }
 
 /**
@@ -219,7 +232,7 @@ export interface WizardPlugin extends BasePluginMetadata {
    * `entityType` (see `ENTITY_MINE_POLICY` in `entity-access.ts`). The
    * policy is checked with the wizard's entityId; admins always pass. Use
    * this for self-service wizards whose access rule is richer than a plain
-   * "mine" check (e.g. COBRA's "staff OR own record, open case required").
+   * "mine" check (e.g. staff OR own record in an allowed lifecycle state).
    */
   entityAccessPolicy?: string;
   category?: string;
@@ -227,6 +240,23 @@ export interface WizardPlugin extends BasePluginMetadata {
   isReport?: boolean;
   /** Monthly feed wizard: surfaced by the employer monthly uploads dashboard. */
   isMonthly?: boolean;
+  /** Guided enrollment display metadata; access is declared independently below. */
+  isEnrollment?: boolean;
+  /** Use saved-record authority at every read/dispatch/list boundary. */
+  strictRecordAccess?: boolean;
+  /** Explicit compatibility policy for old records without a saved entity scope. */
+  legacyUnscopedAccess?: { policy: string; message: string };
+  /** Pure legacy scope proposal; the host checks legacyUnscopedAccess.policy first. */
+  getLegacyCreateScope?: (data: Wizard["data"] | undefined) => string | undefined;
+  /** Refuse generic record updates in favor of the producer's own steps. */
+  recordUpdateRefusal?: string;
+  /**
+   * Pure, synchronous validation of a persisted record's plugin-owned identity.
+   * Runs after component checks, before any role bypass or
+   * read/write access. Return an error to refuse access; undefined continues
+   * through the ordinary authorization checks. Must not perform writes.
+   */
+  getRecordIdentityError?: (wizard: Wizard) => string | undefined;
   /**
    * Feed field definitions for feed-backed wizards, surfaced by
    * `/api/wizard-types/:type/fields` and consumed by the benefits step UI.
@@ -267,6 +297,19 @@ export interface WizardPlugin extends BasePluginMetadata {
   prepareUpdate?: (
     ctx: WizardUpdateContext,
   ) => Promise<WizardUpdateResult> | WizardUpdateResult;
+  /** Restrict top-level PATCH fields for plugins with server-owned lifecycle. */
+  allowedRecordUpdates?: string[];
+  mutationPolicy?: import("../../storage/wizard-mutation-policy").WizardMutationPolicy;
+  /** Leased, non-repeatable processing with a plugin-owned persisted protocol identifier. */
+  managedProcess?: { stepId: string; protocol: string };
+  /** Compare the loaded data snapshot when admitting writes and avoid public response caching. */
+  optimisticDataWrites?: boolean;
+  /** Scope the framework's own run-lifecycle writes, never arbitrary plugin writes. */
+  scopedRunProgressWrites?: boolean;
+  /** Feed execution progress into the existing bounded, ownership-aware writer. */
+  bufferedRunProgress?: boolean;
+  /** Explicit typed listings use the declared plugin policy instead of the admin-only default. */
+  listByPluginPolicy?: boolean;
   steps: WizardStepHandler[];
 }
 
@@ -288,6 +331,7 @@ export interface WizardStepManifestEntry {
   requiredPolicy?: string;
   /** True only when the handler explicitly permits a retry after a terminal attempt. */
   retrySafe?: boolean;
+  managedProcess?: boolean;
   progress?: {
     status?: string;
     percentComplete?: number;
@@ -316,6 +360,7 @@ export interface WizardManifest {
   displayName: string;
   description: string;
   isReport: boolean;
+  isEnrollment?: boolean;
   currentStep: string;
   steps: WizardStepManifestEntry[];
 }

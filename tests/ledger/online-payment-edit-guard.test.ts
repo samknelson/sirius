@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../server/storage", () => ({
   storage: { ledger: { payments: {
     get: mocks.get, update: mocks.update, delete: mocks.delete,
+    withLocked: (_id: string, fn: () => Promise<unknown>) => fn(),
   } } },
 }));
 vi.mock("../../server/services/access-policy-evaluator", () => ({

@@ -1,0 +1,87 @@
+[check-migrations] core migration versions OK — 48 new file(s), all above max existing version 1136
+[check-migrations] component migration versions OK — 27 new file(s), each above its component's max existing version
+[check-migrations] core migration versions unique (186 version(s)) — OK
+[check-migrations] process-provenance migration rehearsal — OK
+Checking drizzle constraint name lengths...
+
+✓ All foreign key, unique constraint, index, and primary key names are <= 63 chars.
+[check-migrations] schema change accompanied by migration(s):
+  + components/grievance/scripts/migrate/components/grievance/031_drop_retired_grievance_denial_reasons.ts
+  + components/trust.providers.edi/scripts/migrate/components/trust.providers.edi/003_add_sftp_client_fk.ts
+  + components/worker.relations/scripts/migrate/components/worker.relations/001_add_trust_wmb_source_relation_fk.ts
+  + scripts/migrate/components/bulk/002_add_postal_body_html.ts
+  + scripts/migrate/components/bulk/003_move_postal_body_to_body_html.ts
+  + scripts/migrate/components/sitespecific.bao/002_create_employer_rates.ts
+  + scripts/migrate/components/sitespecific.bao/003_create_rate_sources.ts
+  + scripts/migrate/components/sitespecific.bao/004_create_distance_cache.ts
+  + scripts/migrate/components/sitespecific.bao/005_create_cobra.ts
+  + scripts/migrate/components/sitespecific.bao/006_create_dp_rates.ts
+  + scripts/migrate/components/sitespecific.bao/007_create_premium_tables.ts
+  + scripts/migrate/components/sitespecific.bao/008_create_withholding_allocations.ts
+  + scripts/migrate/components/sitespecific.bao/009_create_notes_tags.ts
+  + scripts/migrate/components/sitespecific.bao/010_create_case_management.ts
+  + scripts/migrate/components/sitespecific.bao/011_create_disability_credit.ts
+  + scripts/migrate/components/sitespecific.bao/012_dc_case_workflow.ts
+  + scripts/migrate/components/sitespecific.bao/013_dc_grant_events.ts
+  + scripts/migrate/components/sitespecific.bao/014_dc_extensions_and_notes_retirement.ts
+  + scripts/migrate/components/sitespecific.bao/015_case_types_and_workflow_rules.ts
+  + scripts/migrate/components/sitespecific.bao/016_benefit_appeal_tables.ts
+  + scripts/migrate/components/sitespecific.bao/017_create_case_comms.ts
+  + scripts/migrate/components/sitespecific.bao/018_create_case_documents.ts
+  + scripts/migrate/components/sitespecific.bao/019_case_status_lapse.ts
+  + scripts/migrate/components/sitespecific.bao/1146_case_comm_notice_deadline.ts
+  + scripts/migrate/components/sitespecific.bao/1147_create_ee_contribution_rates.ts
+  + scripts/migrate/components/sitespecific.bao/1148_open_enrollment_windows.ts
+  + scripts/migrate/components/trust.benefits/003_create_worker_benefit_role_history_denorm.ts
+  + scripts/migrate/components/trust.elections/001_add_enrollment_type.ts
+  + scripts/migrate/components/trust.elections/002_create_open_enrollment_windows.ts
+  + scripts/migrate/components/trust.elections/003_policy_id_nullable.ts
+  + scripts/migrate/core/1013_charge_plugin_account_name_states.ts
+  + scripts/migrate/core/1137_add_trust_wmb_source_relation.ts
+  + scripts/migrate/core/1138_create_comm_interaction.ts
+  + scripts/migrate/core/1139_rename_member_status_scan_cron.ts
+  + scripts/migrate/core/1140_cleanup_resurrected_member_status_scan.ts
+  + scripts/migrate/core/1141_reapply_comm_interaction.ts
+  + scripts/migrate/core/1142_add_issue_reported_interaction_channel.ts
+  + scripts/migrate/core/1143_add_letter_interaction_channel.ts
+  + scripts/migrate/core/1144_add_provider_call_interaction_channel.ts
+  + scripts/migrate/core/1145_add_contact_position.ts
+  + scripts/migrate/core/1146_add_trust_benefit_color.ts
+  + scripts/migrate/core/1147_add_trust_benefit_color.ts
+  + scripts/migrate/core/1148_add_trust_benefit_show_on_worker_list.ts
+  + scripts/migrate/core/1149_wmb_scan_scope.ts
+  + scripts/migrate/core/1150_reapply_ebs.ts
+  + scripts/migrate/core/1151_delete_grievance_appeal_workflow_variable.ts
+  + scripts/migrate/core/1152_add_trust_benefit_provider.ts
+  + scripts/migrate/core/1186_ledger_ea_statement_ymd_index.ts
+  + scripts/migrate/core/1189_add_denorm_generation.ts
+  + scripts/migrate/core/1190_add_worker_benefit_role_history_wmb_indexes.ts
+  + scripts/migrate/core/1191_add_denorm_claim_lease.ts
+  + scripts/migrate/core/1192_worker_sirius_id_authority.ts
+  + scripts/migrate/core/1193_add_ledger_payment_attachment.ts
+  + scripts/migrate/core/1194_create_ledger_payment_attempts.ts
+  + scripts/migrate/core/1195_unify_ledger_payment_attachments.ts
+  + scripts/migrate/core/1196_add_payment_attempt_reservation_expiry.ts
+  + scripts/migrate/core/1197_repair_auth_identity_timestamps.ts
+  + scripts/migrate/core/1198_index_wmb_worker_queue.ts
+  + scripts/migrate/core/1199_worker_export_order_indexes.ts
+  + scripts/migrate/core/1200_generalize_online_payments.ts
+  + scripts/migrate/core/1201_restore_payment_attempt_immediate_fk.ts
+  + scripts/migrate/core/1202_create_employer_contact_payment_grants.ts
+  + scripts/migrate/core/1203_payment_type_direction.ts
+  + scripts/migrate/core/1204_adopt_template_assets.ts
+  + scripts/migrate/core/1205_index_wmb_dependent_results.ts
+  + scripts/migrate/core/1206_lock_ledger_identity.ts
+  + scripts/migrate/core/1207_normalize_trust_benefit_colors.ts
+  + scripts/migrate/core/1208_worker_sirius_id_varchar.ts
+  + scripts/migrate/core/1219_real_owner_public_images.ts
+  + scripts/migrate/core/1220_retire_call_comms.ts
+  + scripts/migrate/core/1221_employer_payment_own_permissions.ts
+  + scripts/migrate/core/1222_consolidate_online_payments.ts
+  + scripts/migrate/core/1223_contact_postal_street2.ts
+  + scripts/migrate/core/1224_edi_readiness_index.ts
+  + scripts/migrate/core/1225_denorm_spans.ts
+  + scripts/migrate/core/1226_reconcile_denorm_spans.ts
+  + scripts/migrate/core/1227_coverage_readiness_work.ts
+  + scripts/migrate/core/1228_bridge_bao_lineage.ts
+  + scripts/migrate/core/1229_postal_template_body_html.ts

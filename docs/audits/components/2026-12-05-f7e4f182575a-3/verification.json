@@ -1,0 +1,27 @@
+{
+  "workspace": "assigned task fork",
+  "payloadCommit": "458a564808d399ee3aed06f1fed21dcdeabef1f4",
+  "auditedBaseRevision": "f7e4f182575a1d567209a1c6fe82ddf00bf0cf49",
+  "payloadAndManifestFilesVerified": 16,
+  "sourceHashesMatched": 4352,
+  "freshGitArchiveExtractionVerified": true,
+  "priorAuditUnchanged": true,
+  "result": "passed",
+  "checks": [
+    "All three new snapshots matched their manifests and a fresh Git archive extraction",
+    "Every final audit source hash matched the committed source tree",
+    "The original reviewed snapshot remained unchanged",
+    "Server and browser typechecks passed",
+    "Component import and storage encapsulation architecture checks passed",
+    "All 24 existing Debug checks passed",
+    "All eight explicitly invoked one-time diagnostic checks passed",
+    "Application reached ready with schema drift passed after restart",
+    "Unauthenticated live diagnostic and Event Bus requests were denied"
+  ],
+  "limits": [
+    "Signed-in UI was not visually verified; anonymous sign-in rendered",
+    "Source-absence verification scoped to Debug's owned import graph with core host contracts external",
+    "Dispatch remains core-registered; this does not extract the entire Dispatch feature"
+  ],
+  "receiptScope": "This receipt is outside the payload manifest to avoid circular hashes."
+}

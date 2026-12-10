@@ -1,5 +1,5 @@
 import { pool } from "../../../server/storage/db";
-import { registerMigration, type Migration } from "../../../server/services/migration-runner";
+import { registerMigration, type Migration } from "../../../server/services/boot/migration-runner";
 
 const migration: Migration = {
   version: 1199,

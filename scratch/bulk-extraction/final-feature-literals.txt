@@ -1,0 +1,34 @@
+shared/token-contexts.ts:54:   * surface itself (`bulk.edit` for a bulk message, `staff` for a
+shared/legacy-component-ownership.ts:8:  bulk: ["bulk_messages", "bulk_messages_email", "bulk_messages_sms", "bulk_messages_postal", "bulk_messages_inapp", "bulk_participants"],
+tests/server/template-assets.test.ts:141:  getEntityFileContext: vi.fn((id: string) => ["letter_template", "worker_public", "bulk_message"].includes(id) ? {
+tests/server/template-assets.test.ts:270:    for (const context of ["letter_template", "bulk_message", "worker_public"]) {
+scripts/share/package-worker-comms-compliance.py:21:    "components/bulk/server/modules/bulk/messages.ts", "client/src/App.tsx",
+scripts/share/package-worker-comms-compliance.py:22:    "components/bulk/client/src/components/bulk/list-bulk-action.tsx",
+scripts/share/package-worker-comms-compliance.py:33:    "components/bulk/client/src/components/bulk/existing-message-chooser-content.tsx",
+tests/entity-metadata-policy.test.ts:28:    "bulk_participants",
+tests/entity-metadata-policy.test.ts:43:    "bulk_messages",
+tests/privacy/component-storage.mts:31:    await variables.setComponentEnabled("bulk", true);
+tests/template-assets/browser.mjs:34:    permissions: ["staff", "admin", "bulk.edit"], components: ["bulk"],
+tests/template-assets/browser.mjs:38:    id: "token-contexts", entries: ["compose-worker", "compose-employer_contact", "compose-provider_contact", "bulk-message", "fixture-notifier"].map(id => ({
+tests/template-assets/browser.mjs:93:  for (const host of ["saved", "manual", "bulk"]) {
+tests/template-assets/browser.mjs:136:  assert.deepEqual([...new Set(uploads.map(item => item.host))], ["saved", "manual", "bulk"]);
+tests/template-assets/browser-entry.tsx:25:        fileTarget={host === "saved" ? { configId: "letter_template", entityId: "template-fixture" } : host === "bulk" ? { configId: "bulk_message", entityId: "bulk-fixture" } : host === "partial" ? { configId: "letter_template", entityId: "" } : undefined}
+tests/template-assets/browser-entry.tsx:26:        channel="email" contextId={host === "saved" ? "compose-worker" : host === "bulk" ? "bulk-message" : "fixture-notifier"}
+tests/workers/directory-browser.mjs:24:const components = ["cardcheck", "bargainingunits", "trust.benefits", "sitespecific.btu.political", "worker.steward", "sitespecific.btu", "bulk"];
+client/src/pages/all-employer-contacts.tsx:14:import { BulkProvisionUsersAction } from "@/components/bulk/bulk-provision-users-action";
+client/src/pages/all-employer-contacts.tsx:84:  // accidentally bulk-message recipients that no longer match their current filters.
+client/src/pages/workers.tsx:310:  // accidentally bulk-message recipients that no longer match their current filters.
+scripts/migrate/generated-components.ts:5:import "./../../components/bulk/scripts/migrate/components/bulk/001_drop_email_body_text";
+scripts/migrate/generated-components.ts:6:import "./../../components/bulk/scripts/migrate/components/bulk/002_add_postal_body_html";
+scripts/migrate/generated-components.ts:7:import "./../../components/bulk/scripts/migrate/components/bulk/003_move_postal_body_to_body_html";
+server/plugins/tokens/plugins/worker.ts:181: * `{{bulk_participant.contact.worker}}` resolve.
+scripts/migrate/core/1219_real_owner_public_images.ts:95:        for (const key of ["letter_template", "bulk_message", "worker_public"]) {
+tests/comm/compliance-browser.mjs:56:      permissions: admin ? ["admin", "staff"] : ["staff"], components: component ? ["worker.comms_compliance", "bulk"] : ["bulk"] };
+tests/comm/compliance-browser.mjs:58:    else if (p === "/api/components/config") body = [{ componentId: "bulk", enabled: true }];
+tests/comm/compliance-browser.mjs:71:    else if (p === "/api/bulk-messages/eligible-drafts") {
+tests/comm/compliance-browser.mjs:74:    } else if (p === "/api/bulk-messages/from-recipients") {
+tests/comm/compliance-browser.mjs:125:  await page.click('[data-testid="worker-comms-compliance-bulk-message"]');
+server/storage/system/entity-metadata-policy.ts:16:  "bulk_participants",
+server/modules/worker-comms-compliance.ts:37:      storage.workerCommsCompliance.options(), checkAccess("admin", dbUser), checkAccess("bulk.edit", dbUser),
+server/modules/worker-comms-compliance.ts:39:    res.json({ ...options, canManage: manage.granted, canBulk: bulk.granted && await isComponentEnabled("bulk") });
+server/modules/worker-comms-compliance.ts:60:  app.get(`${prefix}/definitions/:id/contacts`, ...gate, requireAccess("bulk.edit"), requireComponent("bulk"), handle(async (req, res) => {

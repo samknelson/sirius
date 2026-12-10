@@ -43,7 +43,7 @@ import { sql } from "drizzle-orm";
 import { previewWorkerMerge, runWorkerMerge } from "../../server/services/worker-merge/merge";
 import { executeChargePlugins } from "../../server/plugins/ledger/charge/executor";
 import { TriggerType } from "../../server/plugins/ledger/charge/types";
-import { enrollmentIdentityError } from "../../server/plugins/wizards/enrollment/identity";
+import { enrollmentIdentityError } from "../../components/trust.benefits/server/plugins/wizards/enrollment/identity";
 
 /** Real disposable PostgreSQL; never reads DATABASE_URL. */
 describe("worker merge engine against PostgreSQL", () => {

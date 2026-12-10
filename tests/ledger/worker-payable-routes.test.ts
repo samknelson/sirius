@@ -47,11 +47,13 @@ vi.mock("../../server/services/access-policy-evaluator", () => ({
 vi.mock("../../server/modules/ledger/payment-gateway-context", () => ({
   resolveGateway: mocks.resolveGateway,
 }));
-vi.mock("../../server/storage/unified-options", () => ({
+vi.mock("../../server/storage/unified-options", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../server/storage/unified-options")>()),
   createUnifiedOptionsStorage: () => ({ list: mocks.optionList }),
 }));
 vi.mock("../../server/storage/transaction-context", () => ({
   runInTransaction: (callback: () => unknown) => callback(),
+  runOutsideTransaction: (callback: () => unknown) => callback(),
 }));
 vi.mock("../../server/modules/ledger/payments", async () => {
   const actual = await vi.importActual<typeof import("../../server/modules/ledger/payments")>(

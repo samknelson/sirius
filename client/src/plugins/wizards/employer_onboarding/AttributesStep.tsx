@@ -30,6 +30,7 @@ import {
   Hospital,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
+import { ComponentSlot } from "@/lib/component-contributions";
 
 const iconMap: Record<string, React.ComponentType<any>> = {
   Building,
@@ -43,9 +44,8 @@ const iconMap: Record<string, React.ComponentType<any>> = {
 };
 
 /**
- * Employer attributes step: type, industry, benefit funds and ledger
- * accounts. Every change persists through the dispatcher submit route,
- * sending the full attribute set (the server replaces all four keys).
+ * Host attributes persist through the dispatcher. Optional editors keep
+ * their draft above the lazy boundary and submit only explicit changes.
  */
 export function AttributesStep({
   wizardId,
@@ -57,9 +57,7 @@ export function AttributesStep({
   const [industryId, setIndustryId] = useState<string | null>(
     data?.industryId || null,
   );
-  const [selectedBenefitIds, setSelectedBenefitIds] = useState<string[]>(
-    data?.benefitIds || [],
-  );
+  const [extensionValues, setExtensionValues] = useState<Record<string, unknown>>({});
   const [selectedLedgerAccountIds, setSelectedLedgerAccountIds] = useState<
     string[]
   >(data?.ledgerAccountIds || []);
@@ -70,9 +68,6 @@ export function AttributesStep({
   const { data: industries = [] } = useQuery<any[]>({
     queryKey: ["/api/options/industry"],
   });
-  const { data: trustBenefits = [] } = useQuery<any[]>({
-    queryKey: ["/api/trust-benefits"],
-  });
   const { data: ledgerAccounts = [] } = useQuery<any[]>({
     queryKey: ["/api/ledger/accounts"],
   });
@@ -81,7 +76,6 @@ export function AttributesStep({
     mutationFn: async (updates: {
       typeId: string | null;
       industryId: string | null;
-      benefitIds: string[];
       ledgerAccountIds: string[];
     }) =>
       apiRequest("POST", `/api/wizards/${wizardId}/dispatch/${step.id}/submit`, {
@@ -98,17 +92,15 @@ export function AttributesStep({
   const saveAttributes = (overrides?: Partial<{
     typeId: string | null;
     industryId: string | null;
-    benefitIds: string[];
     ledgerAccountIds: string[];
-  }>) => {
+  }> & Record<string, unknown>) => {
+    if (overrides) setExtensionValues(current => ({ ...current, ...overrides }));
     updateMutation.mutate({
+      ...extensionValues,
+      ...overrides,
       typeId: overrides?.typeId !== undefined ? overrides.typeId : typeId,
       industryId:
         overrides?.industryId !== undefined ? overrides.industryId : industryId,
-      benefitIds:
-        overrides?.benefitIds !== undefined
-          ? overrides.benefitIds
-          : selectedBenefitIds,
       ledgerAccountIds:
         overrides?.ledgerAccountIds !== undefined
           ? overrides.ledgerAccountIds
@@ -126,8 +118,7 @@ export function AttributesStep({
           <div>
             <CardTitle>Employer Attributes</CardTitle>
             <CardDescription>
-              Configure the employer type, industry, and benefit fund
-              participation
+              Configure the employer type, industry, and participation
             </CardDescription>
           </div>
         </div>
@@ -194,36 +185,7 @@ export function AttributesStep({
           </div>
         </div>
 
-        {trustBenefits.length > 0 && (
-          <div>
-            <Label className="text-sm font-medium mb-3 block">
-              Trust Benefit Funds
-            </Label>
-            <p className="text-sm text-muted-foreground mb-3">
-              Select which benefit funds this employer participates in
-            </p>
-            <div className="space-y-3 border rounded-lg p-4">
-              {trustBenefits.map((benefit: any) => (
-                <div key={benefit.id} className="flex items-center space-x-3">
-                  <Checkbox
-                    id={`benefit-${benefit.id}`}
-                    checked={selectedBenefitIds.includes(benefit.id)}
-                    onCheckedChange={(checked) => {
-                      const newIds = checked
-                        ? [...selectedBenefitIds, benefit.id]
-                        : selectedBenefitIds.filter((id: string) => id !== benefit.id);
-                      setSelectedBenefitIds(newIds);
-                      saveAttributes({ benefitIds: newIds });
-                    }}
-                  />
-                  <Label htmlFor={`benefit-${benefit.id}`} className="cursor-pointer">
-                    {benefit.name}
-                  </Label>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <ComponentSlot name="wizard.employer-onboarding.attributes" props={{ data, extensionValues, onChange: saveAttributes }} />
 
         {ledgerAccounts.length > 0 && (
           <div>

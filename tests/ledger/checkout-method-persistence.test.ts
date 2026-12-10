@@ -28,11 +28,17 @@ vi.mock("../../server/storage/transaction-context", () => ({
   runInTransaction: (fn: () => Promise<unknown>) => state.als.getStore() ? fn()
     : state.db.transaction((tx: any) => state.als.run(tx, fn)),
   onAfterCommit: vi.fn(),
+  runOutsideTransaction: (fn: () => unknown) => state.als.exit(fn),
 }));
 vi.mock("../../server/storage", () => ({ get storage() { return state.storage; } }));
 vi.mock("../../server/storage/db", () => ({ get db() { return state.db; } }));
-vi.mock("../../server/services/migration-runner", () => ({ registerMigration: vi.fn() }));
-vi.mock("../../server/logger", () => ({ storageLogger: { error: vi.fn() } }));
+vi.mock("../../server/services/boot/migration-runner", () => ({
+  registerMigration: vi.fn(), registerMigrationExtension: vi.fn(), registerComponentMigration: vi.fn(),
+}));
+vi.mock("../../server/logger", () => {
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
+  return { logger: log, storageLogger: log };
+});
 vi.mock("../../server/storage/middleware/logging", () => ({ defineLoggingConfig: (v: unknown) => v }));
 vi.mock("../../server/services/access-policy-evaluator", () => ({
   checkAccessInline: async (req: any, _policy: string, id: string) => ({ granted: req.headers["x-worker"] === id }),
@@ -68,7 +74,8 @@ vi.mock("../../server/services/webclient", () => ({
 }));
 vi.mock("../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "fixture-user" } }) }));
 vi.mock("../../server/flood/service", () => ({ enforceFloodLimit: vi.fn(), FloodError: class extends Error {} }));
-vi.mock("../../server/storage/unified-options", () => ({
+vi.mock("../../server/storage/unified-options", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../server/storage/unified-options")>()),
   createUnifiedOptionsStorage: () => ({ list: async () => [{ id: "financial", category: "financial", currencyCode: "USD", direction: "credit" }] }),
 }));
 // The ledger poster is controlled here, but its payment and single allocation
@@ -96,6 +103,7 @@ vi.mock("stripe", async importOriginal => {
   const { default: RealStripe } = await importOriginal<typeof import("stripe")>();
   return {
   default: class {
+    static createFetchHttpClient() { return {}; }
     webhooks = new RealStripe("sk_test_fixture").webhooks;
     customers = {
       retrieve: async () => ({ id: "cus_fixture", deleted: false }),

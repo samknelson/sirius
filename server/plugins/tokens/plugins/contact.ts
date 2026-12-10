@@ -7,7 +7,7 @@ export async function loadContactEntity(
   contactId: string,
 ): Promise<TokenEntity | null> {
   const row = await memo(ctx, `contact-row:${contactId}`, async () => {
-    return (await ctx.storage.bulkTokens.getContactRow(contactId)) ?? null;
+    return (await ctx.storage.tokenEntities.getContactRow(contactId)) ?? null;
   });
   if (!row) return null;
   return { kind: "contact", row, table: contacts };
@@ -97,7 +97,7 @@ registerTokenPlugin({
     previewEntity: {
       gate: { scope: "record", policy: "contact.view" },
       async load(storage, id) {
-        const row = await storage.bulkTokens.getContactRow(id);
+        const row = await storage.tokenEntities.getContactRow(id);
         if (!row) return null;
         return {
           entity: { kind: "contact", row, table: contacts },

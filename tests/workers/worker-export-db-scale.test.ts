@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 // The component cache's storage-barrel import creates a Vitest SSR cycle;
 // this fixture measures the reader with optional components disabled.
-vi.mock("../../server/services/component-cache", () => ({
+vi.mock("../../server/services/component/cache", () => ({
   isCacheInitialized: () => true,
   isComponentEnabledSync: (component: string) => component === "trust.benefits",
 }));
@@ -125,9 +125,9 @@ describe.skipIf(!enabled)("worker export real-DB keyset scale", () => {
         for (const input of [
           { sortBy: "lastName", sortOrder: "asc" },
           { sortBy: "firstName", sortOrder: "desc", contactSearch: "@example.invalid" },
-          { sortBy: "employer", sortOrder: "desc", includeBenefits: true, nameIdSearch: "Scale" },
+          { sortBy: "employer", sortOrder: "desc", nameIdSearch: "Scale" },
         ] satisfies WorkersExportParams[]) {
-          const params = { ...parseWorkersWithDetailsFilters(input), includeBenefits: input.includeBenefits };
+          const params = { ...parseWorkersWithDetailsFilters(input), includeBenefits: (input as WorkersExportParams).includeBenefits };
           let cursor: WorkerExportCursor | null = null;
           const seen = new Set<string>();
           const orderedIds: string[] = [];

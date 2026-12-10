@@ -85,18 +85,26 @@ function sanitizeEditorHtml(html: string): string {
  * to be an uneditable "chip", which is why old values may still carry
  * chip markup: read those back as their token text.
  */
-function replaceLegacyChips(root: HTMLElement): void {
+function replaceLegacyChips(root: ParentNode): void {
   root.querySelectorAll('span[data-token]').forEach((el) => {
     const id = el.getAttribute('data-token') || '';
     el.replaceWith(document.createTextNode(`{{${id}}}`));
   });
 }
 
+/**
+ * Old values may carry chip markup. Parse through a <template> element, whose
+ * content document is inert (no image loads, no handlers run), so untrusted
+ * input never touches a live or detached-but-active element before the
+ * editor's sanitizer sees it.
+ */
 function legacyChipsToText(html: string): string {
   if (!html.includes('data-token')) return html;
-  const temp = document.createElement('div');
+  const temp = document.createElement('template');
   temp.innerHTML = html;
-  replaceLegacyChips(temp);
+  // Work on the inert content in place; moving it into a live-document
+  // element would adopt it and start image loads.
+  replaceLegacyChips(temp.content);
   return temp.innerHTML;
 }
 
@@ -629,8 +637,24 @@ export function SimpleHtmlEditor({
     if (disabled) return;
     const url = prompt('Enter URL:');
     if (url) {
-      execCommand('createLink', url);
+      // Check the URL BEFORE createLink can introduce it into the live DOM.
+      const safe = document.createElement("template");
+      safe.innerHTML = sanitizeEditorHtml(`<a href="${escapeHtml(url)}"></a>`);
+      const href = safe.content.querySelector("a")?.getAttribute("href");
+      if (href) execCommand('createLink', href);
     }
+  };
+
+  // Dropped (non-file) content must never reach the live DOM unsanitized:
+  // the browser's native contentEditable drop inserts raw transfer HTML.
+  const insertTransferredContent = (transfer: DataTransfer) => {
+    const html = transfer.getData("text/html");
+    const text = transfer.getData("text/plain");
+    const cleaned = html
+      ? cleanHtml(enableTokens ? legacyChipsToText(html) : html)
+      : escapeHtml(text).replace(/\r?\n/g, "<br>");
+    saveRichSelection();
+    execCommand("insertHTML", enableTokens ? protectAttributeTokens(cleaned) : cleaned);
   };
 
   const openSelectionMenu = (left: number, top: number, image: HTMLImageElement | null = null, clickedCell: HTMLTableCellElement | null = null) => {
@@ -699,7 +723,7 @@ export function SimpleHtmlEditor({
     const text = event.clipboardData.getData("text/plain");
     const source = html || (/<(?:!doctype|html|body|p|div|table|span|h[1-6]|img)\b/i.test(text)
       ? text : escapeHtml(text).replace(/\r?\n/g, "<br>"));
-    const cleaned = cleanHtml(source);
+    const cleaned = cleanHtml(enableTokens ? legacyChipsToText(source) : source);
     saveRichSelection();
     execCommand("insertHTML", enableTokens ? protectAttributeTokens(cleaned) : cleaned);
   };
@@ -1259,7 +1283,18 @@ export function SimpleHtmlEditor({
               return;
             }
             const image = movingImage.current;
-            if (!image || event.dataTransfer.types.includes("Files")) return;
+            if (!image) {
+              event.preventDefault();
+              if (disabled) return;
+              const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+              if (range && editorRef.current?.contains(range.startContainer)) {
+                const selection = window.getSelection();
+                selection?.removeAllRanges();
+                selection?.addRange(range);
+              }
+              insertTransferredContent(event.dataTransfer);
+              return;
+            }
             event.preventDefault();
             movingImage.current = null;
             placeImageAt(image, event.clientX, event.clientY, event.target as Element);

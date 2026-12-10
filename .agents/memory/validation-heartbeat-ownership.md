@@ -22,15 +22,3 @@ side effects. Require an isolated test employer/period or explicit
 reconciliation approval before testing another upload against the same period.
 Keep stale-heartbeat warnings separate from confirmed execution failures, and
 never describe a stale heartbeat as proof that work stopped.
-
-Retain side-effecting BAO Process wizard records and their attachments after
-admission, including completion and unconfirmed outcomes.
-
-**Why:** Deleting the parent while business writes continue destroys tracking
-and reconciliation evidence and prevents the owning run from saving results.
-
-**How to apply:** Enforce refusal at the atomic deletion transition, before file
-cleanup, and at the final parent delete. A UI-only guard or a pre-delete read
-cannot protect against a concurrent Process admission.
-The stored wizard type must also be immutable after admission, or a type-only
-edit can reclassify the record and bypass type-scoped retention.

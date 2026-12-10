@@ -5,12 +5,18 @@ import {
   LedgerTransaction,
   LedgerNotification,
 } from "./types";
-import { getEnabledChargePluginsByTrigger, getAllEnabledChargePlugins } from "./registry";
+import { getEnabledChargePluginsByTrigger, getChargePlugin, isChargePluginEnabled, getAllEnabledChargePlugins } from "./registry";
 import { areChargePluginsSuppressed, requestContext } from "../../../middleware/request-context";
 import { getOrCreateEaCached } from "./ea-cache";
 import { mergeEnabledChargeConfigs, toChargeConfig } from "./charge-config-resolution";
 import { storage } from "../../../storage";
 import { dateToYmd } from "@shared/utils/date";
+
+async function isComponentEnabled(id: string): Promise<boolean> {
+  // Keep the route/storage/registry cycle out of module initialization.
+  const { isComponentEnabled: check } = await import("../../../modules/components");
+  return check(id);
+}
 
 export interface PluginExecutionSummary {
   pluginId: string;
@@ -26,11 +32,13 @@ export interface ChargePluginExecutionResult {
   executed: PluginExecutionSummary[];
   totalTransactions: LedgerTransaction[];
   notifications: LedgerNotification[];
+  /** Set when the ledger-entry write for the produced transactions failed (soft-fail). */
+  entryCreationError?: string;
 }
 
 /**
  * Throttle for the migration-mode suppression WARN: bulk loaders trigger the
- * suppression path once per row, so an unthrottled WARN floods CloudWatch.
+ * suppression path once per row, so an unthrottled WARN floods the logs.
  * One WARN per trigger per interval, carrying the count suppressed since the
  * previous WARN.
  */
@@ -40,21 +48,32 @@ const suppressionLogState = new Map<
   { lastWarnAt: number; suppressedSinceWarn: number }
 >();
 
+export interface ExecuteChargePluginsOptions {
+  /** Restrict execution to these plugin ids (others are not run or reported). */
+  onlyPluginIds?: string[];
+  /** Throw on any plugin or ledger-write failure instead of soft-failing. */
+  throwOnFailure?: boolean;
+}
+
 /**
  * Execute all enabled charge plugins for a given trigger and context
  */
 export async function executeChargePlugins(
   context: PluginContext,
-  options?: { onlyPluginIds?: string[]; throwOnFailure?: boolean }
+  options?: ExecuteChargePluginsOptions,
 ): Promise<ChargePluginExecutionResult> {
   const trigger = context.trigger;
 
-  // Migration mode: bulk loaders (S1→S2) wrap their storage writes in
+  // Retained configs are inert while their integration is unavailable. Check
+  // before reading configs/tables, including when called outside an HTTP route.
+  if (!await isComponentEnabled("ledger") ||
+      (trigger === TriggerType.PARTICIPANT_SAVED && !await isComponentEnabled("event"))) {
+    return { executed: [], totalTransactions: [], notifications: [] };
+  }
+
+  // Migration mode: bulk loaders wrap their storage writes in
   // withChargePluginsSuppressed so historical data loads cannot generate new
-  // ledger charges (double-billing). Still a loud skip, but throttled: bulk
-  // loads fire this once per row, and one WARN per row floods CloudWatch
-  // (2026-08-09 hours load). One WARN per trigger per window carries the same
-  // signal; the suppressed count since the last WARN is included.
+  // ledger charges (double-billing). Loud but throttled skip.
   if (areChargePluginsSuppressed()) {
     const now = Date.now();
     const state = suppressionLogState.get(trigger);
@@ -68,11 +87,7 @@ export async function executeChargePlugins(
     } else {
       state.suppressedSinceWarn += 1;
     }
-    return {
-      executed: [],
-      totalTransactions: [],
-      notifications: [],
-    };
+    return { executed: [], totalTransactions: [], notifications: [] };
   }
 
   logger.info("Executing charge plugins", {
@@ -81,14 +96,23 @@ export async function executeChargePlugins(
     onlyPluginIds: options?.onlyPluginIds,
   });
 
-  // Get all enabled plugins that handle this trigger (filters by component status)
-  let applicablePlugins = await getEnabledChargePluginsByTrigger(trigger);
-  if (options?.onlyPluginIds?.length) {
-    const allowed = new Set(options.onlyPluginIds);
-    applicablePlugins = applicablePlugins.filter((p) =>
-      allowed.has(p.metadata.id)
-    );
+  const allowed = options?.onlyPluginIds?.length ? new Set(options.onlyPluginIds) : null;
+  const employerId = "employerId" in context ? context.employerId : null;
+  const configsByPlugin = await getEnabledConfigs(employerId);
+  const executed: PluginExecutionSummary[] = [];
+  for (const pluginId of configsByPlugin.keys()) {
+    if (allowed && !allowed.has(pluginId)) continue;
+    const plugin = getChargePlugin(pluginId);
+    if (plugin && !plugin.canHandle(trigger)) continue;
+    if (plugin && await isChargePluginEnabled(pluginId)) continue;
+    const error = `Configured charge plugin "${pluginId}" is unavailable`;
+    logger.error(error, { service: "charge-plugin-executor", pluginId, trigger });
+    executed.push({ pluginId, success: false, transactionCount: 0, notificationCount: 0, error });
+    if (options?.throwOnFailure) throw new Error(error);
   }
+  // Unavailable configurations remain failed results, not successful omissions.
+  let applicablePlugins = await getEnabledChargePluginsByTrigger(trigger);
+  if (allowed) applicablePlugins = applicablePlugins.filter((p) => allowed.has(p.metadata.id));
   
   if (applicablePlugins.length === 0) {
     logger.debug("No plugins registered for trigger", {
@@ -96,19 +120,12 @@ export async function executeChargePlugins(
       trigger,
     });
     return {
-      executed: [],
+      executed,
       totalTransactions: [],
       notifications: [],
     };
   }
 
-  // Get employerId from context if available (for employer-scoped plugins)
-  let employerId: string | null = null;
-  if ('employerId' in context) {
-    employerId = context.employerId;
-  }
-
-  const executed: PluginExecutionSummary[] = [];
   const totalTransactions: LedgerTransaction[] = [];
   const notifications: LedgerNotification[] = [];
 
@@ -116,7 +133,7 @@ export async function executeChargePlugins(
   for (const plugin of applicablePlugins) {
     try {
       // Get configs for this plugin (both global and employer-specific if applicable)
-      const configs = await getEnabledConfigsForPlugin(plugin.metadata.id, employerId);
+      const configs = configsByPlugin.get(plugin.metadata.id) ?? [];
       
       if (configs.length === 0) {
         logger.debug("No enabled configs for plugin", {
@@ -156,9 +173,7 @@ export async function executeChargePlugins(
           notifications.push(...result.notifications);
         }
         if (!result.success && options?.throwOnFailure) {
-          throw new Error(
-            result.error || `Charge plugin ${plugin.metadata.id} failed`,
-          );
+          throw new Error(result.error || `Charge plugin ${plugin.metadata.id} failed`);
         }
       }
     } catch (error) {
@@ -180,6 +195,7 @@ export async function executeChargePlugins(
   }
 
   // Create ledger entries for all transactions (soft-fail - don't throw on error)
+  let entryCreationError: string | undefined;
   if (totalTransactions.length > 0) {
     logger.info("About to create ledger entries for transactions", {
       service: "charge-plugin-executor",
@@ -193,13 +209,15 @@ export async function executeChargePlugins(
       })),
     });
     try {
-      await createLedgerEntries(totalTransactions, options?.throwOnFailure === true);
+      const failedWrites = await createLedgerEntries(totalTransactions, options?.throwOnFailure === true);
+      if (failedWrites) entryCreationError = `${failedWrites} ledger entries could not be created`;
       logger.info("Completed ledger entry creation for charge plugin transactions", {
         service: "charge-plugin-executor",
         count: totalTransactions.length,
       });
     } catch (error) {
       // Log error but don't throw - plugin failures should not block core functionality
+      entryCreationError = error instanceof Error ? error.message : String(error);
       logger.error("Error during ledger entry creation for charge plugin transactions", {
         service: "charge-plugin-executor",
         error: error instanceof Error ? error.message : String(error),
@@ -221,37 +239,32 @@ export async function executeChargePlugins(
     executed,
     totalTransactions,
     notifications,
+    entryCreationError,
   };
 }
 
 /**
- * Create ledger entries for transactions.
+ * Create ledger entries for transactions. Returns the number of failed writes.
  *
  * When the current request context has a `chargeTransactionSink` (set by
  * `withChargeBatchCollector`), transactions are pushed to the collector for
- * deferred bulk insertion rather than being written immediately. The sink's
- * `flush()` is called by the collector wrapper after the processing loop
- * finishes. When no sink is present, the original per-transaction write path
- * is used.
+ * deferred bulk insertion; the wrapper flushes at the end. Otherwise each
+ * transaction is written immediately as a stable-key upsert (`bulkCreate`),
+ * because plugins such as payment allocation re-emit existing keys.
  */
 export async function createLedgerEntries(
   transactions: LedgerTransaction[],
   throwOnFailure = false,
-): Promise<void> {
+): Promise<number> {
   const sink = requestContext.getStore()?.chargeTransactionSink;
   if (sink) {
-    // Batch mode: defer writes to the collector; the wrapper flushes at the end.
-    for (const t of transactions) {
-      sink.push(t);
-    }
-    return;
+    for (const t of transactions) sink.push(t);
+    return 0;
   }
 
-  // Per-transaction mode (original behavior, now using the EA cache helper).
+  let failures = 0;
   for (const transaction of transactions) {
     try {
-      // Use the shared EA cache so repeated calls for the same (type, entity,
-      // account) within a request don't issue redundant DB round-trips.
       const ea = await getOrCreateEaCached(
         transaction.entityType,
         transaction.entityId,
@@ -280,6 +293,7 @@ export async function createLedgerEntries(
       });
 
     } catch (error) {
+      failures++;
       // Log error but don't throw - we want to continue processing other transactions
       logger.error("Failed to create ledger entry", {
         service: "charge-plugin-executor",
@@ -289,23 +303,21 @@ export async function createLedgerEntries(
       if (throwOnFailure) throw error;
     }
   }
+  return failures;
 }
 
 /**
- * Whether any charge plugin is actually runnable right now: registered,
- * its required component enabled, AND at least one enabled plugin_configs
- * row exists for it (any scope). Used by migration loaders as a preflight —
- * if this returns true, a bulk load without migration mode would generate
- * charges.
+ * Whether any charge plugin is actually runnable right now: registered, its
+ * required component enabled, AND at least one enabled config exists for it
+ * (any scope). Used by migration loaders as a preflight.
  */
 export async function hasRunnableChargePlugins(): Promise<{
   runnable: boolean;
   pluginIds: string[];
 }> {
+  if (!await isComponentEnabled("ledger")) return { runnable: false, pluginIds: [] };
   const enabledPlugins = await getAllEnabledChargePlugins();
   if (enabledPlugins.length === 0) return { runnable: false, pluginIds: [] };
-
-  // search() returns composed { config, subsidiary } envelopes.
   const enabledConfigs = await storage.pluginConfigs.search("charge", { enabled: true });
   const configuredPluginIds = new Set(enabledConfigs.map(({ config }) => config.pluginId));
   const pluginIds = enabledPlugins
@@ -314,54 +326,45 @@ export async function hasRunnableChargePlugins(): Promise<{
   return { runnable: pluginIds.length > 0, pluginIds };
 }
 
-/**
- * Get enabled configs for a plugin (global or employer-specific).
- *
- * When a `chargeConfigCache` is present on the current request context (set
- * by `withChargeConfigCache`), results are memoised for the lifetime of that
- * scope: the first call for a (pluginId, employerId) pair hits the DB, every
- * subsequent call returns the cached value. Configs are invariant within a
- * single processing run (e.g. a bulk upload), so caching is safe and produces
- * identical ledger output while eliminating hundreds of redundant searches.
- */
-async function getEnabledConfigsForPlugin(
-  pluginId: string,
-  employerId: string | null
-): Promise<any[]> {
-  const cacheKey = `${pluginId}|${employerId ?? ''}`;
-  const ctx = requestContext.getStore();
-  const cache = ctx?.chargeConfigCache;
-  if (cache?.has(cacheKey)) {
-    return cache.get(cacheKey)!;
-  }
+type ChargeConfigsByPlugin = Map<string, ReturnType<typeof toChargeConfig>[]>;
 
+/**
+ * Load scoped configs once, preserving per-plugin employer/account overrides.
+ *
+ * Inside a `withChargeConfigCache` scope the result is memoised per employer
+ * for the lifetime of that scope (configs are invariant within one run).
+ */
+async function getEnabledConfigs(employerId: string | null): Promise<ChargeConfigsByPlugin> {
+  const cache = requestContext.getStore()?.chargeConfigCache;
+  const cacheKey = `*|${employerId ?? ""}`;
+  const cached = cache?.get(cacheKey) as [string, ReturnType<typeof toChargeConfig>[]][] | undefined;
+  if (cached) return new Map(cached);
+  const result = await loadEnabledConfigs(employerId);
+  cache?.set(cacheKey, [...result.entries()]);
+  return result;
+}
+
+async function loadEnabledConfigs(employerId: string | null): Promise<ChargeConfigsByPlugin> {
   // All enabled global configs (one per account).
   const globalConfigs = (
     await storage.pluginConfigs.search("charge", {
-      pluginId,
       enabled: true,
       scope: "global",
     })
   ).map(toChargeConfig);
 
-  let result: any[];
+  // Employer-specific configs override globals targeting the same account.
+  const employerConfigs = employerId ? (
+    await storage.pluginConfigs.search("charge", {
+      enabled: true,
+      scope: "employer",
+      employerId,
+    })
+  ).map(toChargeConfig) : [];
 
-  if (!employerId) {
-    result = globalConfigs;
-  } else {
-    // Employer-specific configs override globals targeting the same account.
-    const employerConfigs = (
-      await storage.pluginConfigs.search("charge", {
-        pluginId,
-        enabled: true,
-        scope: "employer",
-        employerId,
-      })
-    ).map(toChargeConfig);
-
-    result = mergeEnabledChargeConfigs(globalConfigs, employerConfigs);
-  }
-
-  cache?.set(cacheKey, result);
-  return result;
+  return new Map([...new Set([...globalConfigs, ...employerConfigs].map(config => config.pluginId))]
+    .map(pluginId => [pluginId, mergeEnabledChargeConfigs(
+      globalConfigs.filter(config => config.pluginId === pluginId),
+      employerConfigs.filter(config => config.pluginId === pluginId),
+    )]));
 }

@@ -2,11 +2,11 @@ import type {
   PluginContext, 
   PluginExecutionResult, 
   ChargePluginMetadata,
-  TriggerType,
+  ChargeTrigger,
   LedgerEntryVerification,
 } from "./types";
 import type { ChargePluginConfig, Ledger } from "@shared/schema";
-import { validateAgainstSchema } from "../../../lib/json-schema-validator";
+import { validateAgainstSchema } from "../../../utils/json-schema-validator";
 
 export abstract class ChargePlugin {
   abstract readonly metadata: ChargePluginMetadata;
@@ -21,7 +21,7 @@ export abstract class ChargePlugin {
     config: ChargePluginConfig
   ): Promise<LedgerEntryVerification>;
 
-  canHandle(trigger: TriggerType): boolean {
+  canHandle(trigger: ChargeTrigger): boolean {
     return this.metadata.triggers.includes(trigger);
   }
 

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { registerWorkerSsnListRoutes } from "../../server/modules/workers/ssn-list-routes";
 import { registerWorkerExportRoute } from "../../server/modules/workers/export";
 import type { WorkerExportCursor, WorkerWithDetails } from "../../server/storage/workers";
+import { alterHooks } from "../../shared/alter";
 
 const workers = [
   { id: "one", contact_id: "contact-one", ssn: "123-45-6789", given: "One", family: "Worker" },
@@ -28,6 +29,7 @@ function matches(filter: { mode: "full" | "last4"; digits: string }, name?: stri
 }
 
 beforeAll(async () => {
+  alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
   const app = express();
   app.use(express.json());
   const pass: express.RequestHandler = (_req, _res, next) => next();

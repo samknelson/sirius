@@ -17,6 +17,7 @@ replit.nix
 .canvas
 .agents
 .local
+.data
 generated-icon.png
 
 # Local env files — secrets are passed at runtime, never baked in
@@ -24,9 +25,11 @@ generated-icon.png
 .env.*
 
 # Large / non-build assets and generated material
-generated-artifacts
 attached_assets
-exports
+/scratch/
+/generated-artifacts/
+/exports/
+/screenshots/
 docs
 design_guidelines.md
 *.md
@@ -34,6 +37,7 @@ design_guidelines.md
 # Docker artifacts
 Dockerfile
 .dockerignore
+/docker/
 
 # Misc
 .DS_Store

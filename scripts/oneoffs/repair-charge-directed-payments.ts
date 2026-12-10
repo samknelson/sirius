@@ -10,11 +10,18 @@
  */
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { alterHooks } from "@shared/alter";
+import { getComponentById } from "@shared/components";
+import type { LedgerPayment } from "@shared/schema";
 import { pool } from "../../server/db";
 import { storage } from "../../server/storage";
+import { componentStartups } from "../../server/generated/component-startups";
+import { loadComponentCache, isComponentEnabledSync } from "../../server/services/component/cache";
 import { getClient, runInTransaction } from "../../server/storage/transaction-context";
+import { paymentSimpleAllocationAllowedHook } from "../../server/storage/ledger/payment-extensions";
 import { drainStorageSideEffects } from "../../server/storage/drain-storage-side-effects";
 import { triggerPaymentChargePlugins } from "../../server/modules/ledger/payments";
+import { TriggerType, type PaymentSavedContext } from "../../server/plugins/ledger/charge/types";
 import { storageLogger } from "../../server/logger";
 import "../../server/plugins/ledger/charge/plugins/paymentSimpleAllocation";
 
@@ -29,9 +36,44 @@ const query = sql`
   LEFT JOIN ledger l ON l.reference_type = 'payment' AND l.reference_id = p.id
     AND l.charge_plugin = 'payment-simple-allocation'
   WHERE p.status = 'cleared' AND t.direction = 'charge'
-    AND NOT COALESCE(p.details ? 'baoUploadSource', false)
   ORDER BY p.id, l.id
 `;
+
+async function ordinaryAllocationAllowed(payment: LedgerPayment): Promise<boolean> {
+  const details = (payment.details || {}) as Record<string, unknown>;
+  const proposed = details.proposedAllocation;
+  if (proposed != null && !Array.isArray(proposed)) {
+    throw new Error(`Invalid allocation details for payment ${payment.id}`);
+  }
+  const hasProposed = Array.isArray(proposed) && proposed.length > 0;
+  const allocations: unknown[] = hasProposed
+    ? proposed
+    : [{ eaId: payment.ledgerEaId, amount: payment.amount }];
+  for (const value of allocations) {
+    if (!value || typeof value !== "object") throw new Error(`Invalid allocation for payment ${payment.id}`);
+    const allocation = value as Record<string, unknown>;
+    if (typeof allocation.eaId !== "string" || typeof allocation.amount !== "string" ||
+        (allocation.statementYmd !== undefined && typeof allocation.statementYmd !== "string")) {
+      throw new Error(`Invalid allocation for payment ${payment.id}`);
+    }
+    const ea = await storage.ledger.ea.get(allocation.eaId);
+    if (!ea) throw new Error(`Allocation EA not found for payment ${payment.id}: ${allocation.eaId}`);
+    const context: PaymentSavedContext = {
+      trigger: TriggerType.PAYMENT_SAVED,
+      paymentId: payment.id, amount: allocation.amount, status: payment.status,
+      ledgerEaId: allocation.eaId, accountId: ea.accountId,
+      entityType: ea.entityType, entityId: ea.entityId,
+      dateReceived: payment.dateReceived, dateCleared: payment.dateCleared,
+      memo: payment.memo, paymentTypeId: payment.paymentType, details,
+      ...(hasProposed ? {
+        allocationId: `${allocation.eaId}:${allocation.statementYmd || ""}`,
+        allocationStatementYmd: allocation.statementYmd as string | undefined,
+      } : {}),
+    };
+    if (!alterHooks.runSync(paymentSimpleAllocationAllowedHook, true, { payment: context })) return false;
+  }
+  return true;
+}
 
 function fingerprint(rows: Candidate[]): string {
   return createHash("sha256").update(JSON.stringify(rows)).digest("hex");
@@ -44,6 +86,16 @@ async function main() {
     throw new Error("Apply requires the exact SHA-256 snapshot from the preview");
   }
   if (!applying && expected) throw new Error("--snapshot requires --apply");
+
+  // Reuse the application's declaration-only registration phase. Do not start
+  // routes, jobs, migrations or reconciliation during an operator preview.
+  for (const contribution of componentStartups) await contribution.register?.();
+  await loadComponentCache();
+  alterHooks.close({
+    isKnown: id => getComponentById(id) !== undefined,
+    isEnabled: isComponentEnabledSync,
+    isEnabledSync: isComponentEnabledSync,
+  });
 
   const audit: Array<{ id: string; entryIds: string[]; amounts: string[] }> = [];
   let appliedSnapshot = "";
@@ -69,7 +121,14 @@ async function main() {
       `);
     }
     const result = await client.execute(query);
-    const rows = result.rows as Candidate[];
+    const eligible = new Map<string, boolean>();
+    for (const row of result.rows as Candidate[]) {
+      if (eligible.has(row.id)) continue;
+      const payment = await storage.ledger.payments.get(row.id);
+      if (!payment || payment.status !== "cleared") throw new Error(`Payment changed: ${row.id}`);
+      eligible.set(row.id, await ordinaryAllocationAllowed(payment));
+    }
+    const rows = (result.rows as Candidate[]).filter(row => eligible.get(row.id));
     const snapshot = fingerprint(rows);
     const ids = [...new Set(rows.map(row => row.id))];
     console.log(JSON.stringify({
@@ -93,8 +152,8 @@ async function main() {
       const payment = await storage.ledger.payments.get(id);
       if (!payment || payment.status !== "cleared") throw new Error(`Payment changed: ${id}`);
       // The same allocation reconciler used by manual edits; stable keys
-      // upsert in place. Restrict execution to simple allocation, never the
-      // bespoke upload-source or any other payment plugin.
+      // upsert in place. Ownership vetoes were checked above; restrict execution
+      // to simple allocation, never another payment plugin.
       await triggerPaymentChargePlugins(payment, {
         onlyPluginIds: ["payment-simple-allocation"],
         suppressSavedEvent: true,

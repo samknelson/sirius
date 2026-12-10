@@ -25,11 +25,18 @@ export interface GoogleGeocodeArgs {
   region?: string;
 }
 
+export interface GoogleAddressComponent {
+  long_name?: string;
+  short_name?: string;
+  types: string[];
+  [key: string]: unknown;
+}
+
 export interface GoogleGeocodeResult {
   formatted_address?: string;
   place_id?: string;
   types?: string[];
-  address_components?: any[];
+  address_components?: GoogleAddressComponent[];
   geometry?: {
     location?: { lat?: number; lng?: number };
     location_type?: string;
@@ -94,7 +101,7 @@ async function geocode(
 
   let response: Response;
   try {
-    response = await fetch(
+    response = await ctx.http.fetch(
       `https://maps.googleapis.com/maps/api/geocode/json?${params.toString()}`,
     );
   } catch (error) {
@@ -144,7 +151,7 @@ async function drivingDistance(ctx: WcVendorContext, args: GoogleDrivingDistance
     location: { latLng: { latitude: point.latitude, longitude: point.longitude } },
   });
   try {
-    const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+    const response = await ctx.http.fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -176,6 +183,7 @@ async function drivingDistance(ctx: WcVendorContext, args: GoogleDrivingDistance
 
 registerWcVendorPlugin({
   id: GOOGLE_GEOCODING_PLUGIN_ID,
+  httpTransport: "webclient",
   name: "Google Geocoding",
   description: "Turns street addresses into normalized addresses and coordinates.",
   credential: {

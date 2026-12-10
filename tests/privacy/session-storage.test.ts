@@ -37,6 +37,12 @@ vi.mock("../../server/storage/transaction-context", () => ({
     } finally { fake.callbacks = []; unlock(); }
   },
 }));
+// Account-authority locking (users FOR UPDATE) is covered by the auth suite;
+// this fixture's fake client only models session rows.
+vi.mock("../../server/storage/session-account-authority", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../server/storage/session-account-authority")>()),
+  lockSessionAccounts: async () => {},
+}));
 import { createSessionStorage } from "../../server/storage/system/sessions";
 
 const dialect = new PgDialect();
@@ -51,7 +57,7 @@ beforeEach(() => {
       const row = fake.rows.get(String(query.params[0]));
       if (!row || (/expire >/.test(query.sql) && row.expired)) return { rows: [] };
       return { rows: [{ sess: structuredClone(row.sess),
-        prior_payload: structuredClone(row.sess),
+        old_sess: structuredClone(row.sess),
         old_user_id: row.sess.passport?.user?.dbUser?.id }] };
     },
     update() {

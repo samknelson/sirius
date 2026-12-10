@@ -17,7 +17,7 @@ const marker = { kind: "s1-employer-upload", version: 1, feedNid: 991001, parent
   year: 2024, month: 3, postComplete: true, reviewComplete: null, fileAvailable: false };
 const id = "s1-employer-upload-test-991001";
 
-describe.sequential("migrated S1 upload provenance (database)", () => {
+describe("migrated S1 upload provenance (database)", () => {
   beforeEach(async () => {
     // The loader writes provenance with its own SQL; storage refuses it.
     await db.execute(sql`INSERT INTO wizards (id, type, status, data)

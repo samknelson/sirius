@@ -11,7 +11,6 @@ import {
 } from "../../plugins/dispatch/eligibility/registry";
 import { createDispatchJobStorage, type DispatchJobWithRelations } from "./jobs";
 import { createDispatchJobFacilityStorage } from "./facility";
-import { createDispatchJobDepartmentStorage } from "./job-departments";
 import { createEmployerCompanyStorage } from "../employers/companies";
 import { createUnifiedOptionsStorage, type OptionsTypeName } from "../unified-options";
 import { createPluginConfigStorage } from "../system/plugin-configs";
@@ -52,15 +51,6 @@ export interface EligibleWorkersResult {
   }>;
 }
 
-export interface EligibleWorkersSqlResult {
-  sql: string;
-  params: unknown[];
-  appliedConditions: Array<{
-    pluginId: string;
-    condition: EligibilityCondition;
-  }>;
-}
-
 export interface PluginCheckResult {
   pluginId: string;
   pluginName: string;
@@ -92,7 +82,6 @@ export interface WorkerAcceptanceResult {
 
 export interface DispatchEligibleWorkersStorage {
   getEligibleWorkersForJob(jobId: string, limit?: number, offset?: number, filters?: EligibleWorkersFilters): Promise<EligibleWorkersResult>;
-  getEligibleWorkersForJobSql(jobId: string, limit?: number, offset?: number, filters?: EligibleWorkersFilters): Promise<EligibleWorkersSqlResult | null>;
   checkWorkerEligibility(jobId: string, workerId: string): Promise<WorkerEligibilityCheckResult | null>;
   /**
    * Point-in-time enforcement for dispatch create AND accept: evaluate the
@@ -112,6 +101,13 @@ async function loadEnabledPluginConfigs(jobTypeId: string | null): Promise<Eligi
   if (!jobTypeId) return [];
   const pluginConfigStorage = createPluginConfigStorage();
   const rows = await pluginConfigStorage.search("dispatch-eligibility", { jobType: jobTypeId });
+  for (const row of rows) {
+    if (!row.config.enabled) continue;
+    const plugin = dispatchEligPluginRegistry.getPlugin(row.config.pluginId);
+    if (!plugin || (plugin.requiredComponent && !(await isComponentEnabled(plugin.requiredComponent)))) {
+      throw new Error(`Configured dispatch eligibility plugin "${row.config.pluginId}" is unavailable`);
+    }
+  }
   return rows
     .filter((r) => r.config.enabled)
     .map((r) => ({
@@ -123,8 +119,7 @@ async function loadEnabledPluginConfigs(jobTypeId: string | null): Promise<Eligi
 
 /**
  * Build the enriched EligibilityQueryContext from the already-loaded job.
- * Prefetches job-scoped data the enabled plugins need (facility link,
- * department link) so plugins don't issue their own storage queries, and
+ * Prefetches job-scoped data the enabled plugins need and
  * exposes a memoized lazy loader for the employer-company relation.
  */
 async function buildEligibilityContext(
@@ -133,7 +128,7 @@ async function buildEligibilityContext(
 ): Promise<EligibilityQueryContext> {
   const enabledIds = new Set(enabledPluginConfigs.map((c) => c.pluginId));
 
-  const [facilityLink, departmentLink] = await Promise.all([
+  const [facilityLink] = await Promise.all([
     // Mirrors the facility-ban plugin's previous gate: only meaningful when
     // the dispatch.facility component is on (the link table is component-owned).
     enabledIds.has("dispatch_ban_facility")
@@ -141,20 +136,16 @@ async function buildEligibilityContext(
           on ? createDispatchJobFacilityStorage().getByJob(job.id) : undefined,
         )
       : Promise.resolve(undefined),
-    enabledIds.has("dispatch_department")
-      ? createDispatchJobDepartmentStorage().getByJob(job.id)
-      : Promise.resolve(undefined),
   ]);
 
   let employerCompanyPromise: ReturnType<ReturnType<typeof createEmployerCompanyStorage>["getByEmployerId"]> | null = null;
 
-  return {
+  const context: EligibilityQueryContext = {
     jobId: job.id,
     employerId: job.employerId,
     jobTypeId: job.jobTypeId,
     job,
     facilityLink: facilityLink ?? null,
-    departmentLink: departmentLink ?? null,
     getEmployerCompany() {
       if (!employerCompanyPromise) {
         employerCompanyPromise = createEmployerCompanyStorage().getByEmployerId(job.employerId);
@@ -162,6 +153,19 @@ async function buildEligibilityContext(
       return employerCompanyPromise;
     },
   };
+  for (const pluginId of enabledIds) {
+    const plugin = dispatchEligPluginRegistry.getPlugin(pluginId);
+    if (!plugin?.prepareContext) continue;
+    if (plugin.requiredComponent && !(await isComponentEnabled(plugin.requiredComponent))) continue;
+    const prepared = await plugin.prepareContext(context);
+    for (const key of Object.keys(prepared)) {
+      if (Object.prototype.hasOwnProperty.call(context, key)) {
+        throw new Error(`Eligibility context field "${key}" was contributed more than once`);
+      }
+    }
+    Object.assign(context, prepared);
+  }
+  return context;
 }
 
 type DynamicQuery = ReturnType<ReturnType<typeof db.select>["from"]>["$dynamic"] extends (...args: any) => infer R ? R : never;
@@ -171,7 +175,7 @@ interface QueryBuildResult {
   appliedConditions: Array<{ pluginId: string; condition: EligibilityCondition }>;
 }
 
-async function buildEligibleWorkersQuery(jobId: string, filters?: EligibleWorkersFilters): Promise<QueryBuildResult | null> {
+export async function buildEligibleWorkersQuery(jobId: string, filters?: EligibleWorkersFilters): Promise<QueryBuildResult | null> {
   const client = getClient();
   const jobStorage = createDispatchJobStorage();
   const pluginConfigStorage = createPluginConfigStorage();
@@ -186,11 +190,10 @@ async function buildEligibleWorkersQuery(jobId: string, filters?: EligibleWorker
   }
 
   const enabledPluginConfigs = await loadEnabledPluginConfigs(job.jobTypeId);
-  const context = await buildEligibilityContext(job, enabledPluginConfigs);
+  const excludedPluginIds = new Set(filters?.excludePluginIds ?? []);
+  const context = await buildEligibilityContext(job, enabledPluginConfigs.filter(c => !excludedPluginIds.has(c.pluginId)));
 
   const appliedConditions: Array<{ pluginId: string; condition: EligibilityCondition }> = [];
-
-  const excludedPluginIds = new Set(filters?.excludePluginIds ?? []);
 
   for (const pluginConfig of enabledPluginConfigs) {
     if (excludedPluginIds.has(pluginConfig.pluginId)) continue;
@@ -628,28 +631,6 @@ export function createDispatchEligibleWorkersStorage(): DispatchEligibleWorkersS
       };
     },
 
-    async getEligibleWorkersForJobSql(jobId: string, limit = 100, offset = 0, filters?: EligibleWorkersFilters): Promise<EligibleWorkersSqlResult | null> {
-      const result = await buildEligibleWorkersQuery(jobId, filters);
-      if (!result) {
-        return null;
-      }
-
-      const { finalQuery, appliedConditions } = result;
-
-      const paginatedQuery = finalQuery
-        .orderBy(sql`${workerDispatchStatus.seniorityDate} ASC NULLS LAST`, contacts.displayName)
-        .limit(limit)
-        .offset(offset);
-
-      const sqlResult = paginatedQuery.toSQL();
-
-      return {
-        sql: sqlResult.sql,
-        params: sqlResult.params,
-        appliedConditions,
-      };
-    },
-
     async checkWorkerAcceptance(jobId: string, workerId: string): Promise<WorkerAcceptanceResult> {
       const client = getClient();
       const jobStorage = createDispatchJobStorage();
@@ -769,7 +750,7 @@ export function createDispatchEligibleWorkersStorage(): DispatchEligibleWorkersS
           continue;
         }
 
-        // A plugin may contribute several conditions (e.g. hta-home-employer).
+        // A plugin may contribute several conditions.
         // The query path ANDs them together, so a worker passes the plugin only
         // when every condition passes; surface the first failing one.
         const checkResults: Array<{ condition: EligibilityCondition; passed: boolean; explanation: string }> = [];
@@ -788,14 +769,16 @@ export function createDispatchEligibleWorkersStorage(): DispatchEligibleWorkersS
         });
       }
 
-      const categoryOptionsTypeMap: Record<string, OptionsTypeName> = {
-        skill: "skill",
-      };
+      const categoryOptionsTypeMap = new Map<string, OptionsTypeName>(
+        pluginResults.flatMap(result => result.condition?.optionsType
+          ? [[result.condition.category, result.condition.optionsType] as const]
+          : []),
+      );
 
       const idsToResolve: string[] = [];
       for (const result of pluginResults) {
         if (!result.passed && result.condition) {
-          const optionsType = categoryOptionsTypeMap[result.condition.category];
+          const optionsType = categoryOptionsTypeMap.get(result.condition.category);
           if (optionsType) {
             const allValues = result.condition.values || (result.condition.value ? [result.condition.value] : []);
             for (const v of allValues) {
@@ -809,7 +792,7 @@ export function createDispatchEligibleWorkersStorage(): DispatchEligibleWorkersS
 
       if (idsToResolve.length > 0) {
         const idToName: Record<string, string> = {};
-        for (const optionsType of Object.values(categoryOptionsTypeMap)) {
+        for (const optionsType of categoryOptionsTypeMap.values()) {
           for (const id of idsToResolve) {
             try {
               const option = await unifiedOptionsStorage.get(optionsType, id);

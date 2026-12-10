@@ -1,0 +1,769 @@
+{
+  "sourceRevision": "e5f5e132fe5cbc4253f59193530d7cfea09120d0",
+  "note": "Discovered directory manifests plus central BTU definitions; source hashes and outgoing plugin/component edges are in structural-evidence.json. No enabled-state inferred.",
+  "components": [
+    {
+      "id": "sitespecific.bao",
+      "definition": "components/sitespecific.bao/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.bao",
+        "status": "Fully moved out of core",
+        "declared": [
+          "contract",
+          "dispatch",
+          "event",
+          "facility",
+          "ledger",
+          "trust.benefits",
+          "trust.benefits.eligibility.exemptions",
+          "trust.benefits.scan",
+          "trust.elections",
+          "trust.providers",
+          "trust.providers.edi",
+          "worker.relations"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "257 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.bao",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 257,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.bao/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "shared": [
+          "shared/access-policies/worker/cobra.ts",
+          "shared/access-policies/worker/dp.ts",
+          "shared/access-policies/worker/dc.ts"
+        ],
+        "contributions": "shared/contributions.ts",
+        "server": [
+          "server/environment.ts",
+          "server/options.ts",
+          "server/events.ts",
+          "server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser.ts",
+          "server/plugins/trust/provider-edi/plugins/sitespecific-bao-healthnet.ts",
+          "server/plugins/wizards/plugins/bao-monthly-hours.ts",
+          "server/plugins/wizards/plugins/bao-exemptions.ts",
+          "server/plugins/wizards/plugins/bao-care-incentives.ts",
+          "server/plugins/wizards/plugins/bao-cobra-enrollment.ts",
+          "server/plugins/wizards/plugins/open-enrollment-enrollment.ts",
+          "server/plugins/wizards/plugins/report-bao-dc-net-grants.ts",
+          "server/plugins/wizards/plugins/report-bao-dc-upload-review.ts",
+          "server/plugins/dashboard/plugins/bao-dc-summary.ts",
+          "server/plugins/dashboard/plugins/bao-dp-summary.ts",
+          "server/plugins/dashboard/plugins/bao-worker-coverage.ts",
+          "server/plugins/event-notifier/plugins/bao-case-status-notifier.ts",
+          "server/plugins/event-notifier/plugins/bao-case-member-notice.ts",
+          "server/plugins/event-notifier/plugins/bao-dc-return-to-draft.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-cobra.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-dp.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-ee-contribution.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-echp.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-premium.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-hourly.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-er-report-to-ee-allocation.ts",
+          "server/plugins/ledger/charge/plugins/sitespecific-bao-care-incentive.ts",
+          "server/plugins/system/cron/plugins/baoCobraBilling.ts",
+          "server/plugins/system/cron/plugins/baoDpBilling.ts",
+          "server/plugins/system/cron/plugins/baoCobraStatusScan.ts",
+          "server/plugins/system/cron/plugins/baoMemberStatusScan.ts",
+          "server/plugins/system/cron/plugins/baoCobraCaseReconcile.ts",
+          "server/plugins/system/cron/plugins/baoDcReleaseQueued.ts",
+          "server/plugins/system/cron/plugins/baoCaseDeadlineLapse.ts",
+          "server/plugins/tokens/plugins/sitespecific-bao-case.ts",
+          "server/plugins/tokens/plugins/sitespecific-bao-appeal.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-start-delta.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-start-healthnet.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-start-kaiser.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-buildup.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-cobra.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-dp.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-threshold.ts",
+          "server/plugins/trust/eligibility/plugins/sitespecific-bao-ee-contributions.ts"
+        ],
+        "schema": [
+          "shared/schema/sitespecific/bao/schema.ts",
+          "shared/schema/sitespecific/bao/cobra.ts",
+          "shared/schema/sitespecific/bao/cobra-lifecycle.ts",
+          "shared/schema/sitespecific/bao/cobra-triggers.ts"
+        ],
+        "client": "client/src/contributions.tsx",
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "coreMigrations": [
+          "scripts/migrate/core/1228_bridge_bao_lineage.ts",
+          "scripts/migrate/core/1230_note_delete_policy.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.bao/001_create_immediate_eligibility.ts",
+          "scripts/migrate/components/sitespecific.bao/002_create_employer_rates.ts",
+          "scripts/migrate/components/sitespecific.bao/003_create_rate_sources.ts",
+          "scripts/migrate/components/sitespecific.bao/004_create_distance_cache.ts",
+          "scripts/migrate/components/sitespecific.bao/005_create_cobra.ts",
+          "scripts/migrate/components/sitespecific.bao/006_create_dp_rates.ts",
+          "scripts/migrate/components/sitespecific.bao/007_create_premium_tables.ts",
+          "scripts/migrate/components/sitespecific.bao/008_create_withholding_allocations.ts",
+          "scripts/migrate/components/sitespecific.bao/009_create_notes_tags.ts",
+          "scripts/migrate/components/sitespecific.bao/010_create_case_management.ts",
+          "scripts/migrate/components/sitespecific.bao/011_create_disability_credit.ts",
+          "scripts/migrate/components/sitespecific.bao/012_dc_case_workflow.ts",
+          "scripts/migrate/components/sitespecific.bao/013_dc_grant_events.ts",
+          "scripts/migrate/components/sitespecific.bao/014_dc_extensions_and_notes_retirement.ts",
+          "scripts/migrate/components/sitespecific.bao/015_case_types_and_workflow_rules.ts",
+          "scripts/migrate/components/sitespecific.bao/016_benefit_appeal_tables.ts",
+          "scripts/migrate/components/sitespecific.bao/017_create_case_comms.ts",
+          "scripts/migrate/components/sitespecific.bao/018_create_case_documents.ts",
+          "scripts/migrate/components/sitespecific.bao/019_case_status_lapse.ts",
+          "scripts/migrate/components/sitespecific.bao/1146_case_comm_notice_deadline.ts",
+          "scripts/migrate/components/sitespecific.bao/1147_create_ee_contribution_rates.ts",
+          "scripts/migrate/components/sitespecific.bao/1148_open_enrollment_windows.ts",
+          "scripts/migrate/components/sitespecific.bao/1149_note_delete_policy.ts"
+        ]
+      }
+    },
+    {
+      "id": "sitespecific.bao.s1migration",
+      "definition": "components/sitespecific.bao.s1migration/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.bao.s1migration",
+        "status": "Fully moved out of core",
+        "declared": [
+          "cardcheck",
+          "sitespecific.bao",
+          "trust.benefits",
+          "trust.benefits.eligibility.exemptions",
+          "trust.benefits.scan",
+          "trust.elections",
+          "worker.relations"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": true,
+        "notes": [
+          "26 runtime source files in directory",
+          "Dependency review permanently excluded by owner; raw references retained in evidence"
+        ],
+        "directory": "components/sitespecific.bao.s1migration",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 26,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.bao.s1migration/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "server": [
+          "server/plugins/system/oneoff/plugins/s1-migration/index.ts"
+        ],
+        "client": "client/src/contributions.tsx",
+        "startup": "server/startup.ts"
+      }
+    },
+    {
+      "id": "sitespecific.btu",
+      "definition": "shared/components.ts",
+      "definitionSourceRange": "292-313",
+      "structuralRow": {
+        "id": "sitespecific.btu",
+        "status": "Not moved",
+        "declared": [
+          "bargainingunits",
+          "cardcheck"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [
+          "worker.steward"
+        ],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "Definition/implementation remains in core",
+          "Core references: 94 runtime, 2 tools"
+        ],
+        "directory": null,
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 0,
+        "coreReferenceCount": 96
+      }
+    },
+    {
+      "id": "sitespecific.btu.political",
+      "definition": "shared/components.ts",
+      "definitionSourceRange": "315-330",
+      "structuralRow": {
+        "id": "sitespecific.btu.political",
+        "status": "Not moved",
+        "declared": [],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "Definition/implementation remains in core",
+          "Core references: 18 runtime, 0 tools"
+        ],
+        "directory": null,
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 0,
+        "coreReferenceCount": 18
+      }
+    },
+    {
+      "id": "sitespecific.freeman",
+      "definition": "components/sitespecific.freeman/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.freeman",
+        "status": "Fully moved out of core",
+        "declared": [
+          "edls"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [
+          "dispatch.job_group",
+          "facility"
+        ],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "26 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.freeman",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 26,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.freeman/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "coreMigrations": [
+          "scripts/migrate/core/1024_drop_freeman_crewleads.ts"
+        ],
+        "shared": [
+          "shared/freemanCrewleadsTransfer.ts"
+        ],
+        "server": [
+          "server/plugins/web-service/edls-sheet-export.ts"
+        ],
+        "schema": [
+          "shared/schema/sitespecific/freeman/schema.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.freeman/001_create_crewleads.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts"
+      }
+    },
+    {
+      "id": "sitespecific.freeman.authorization",
+      "definition": "components/sitespecific.freeman.authorization/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.freeman.authorization",
+        "status": "Fully moved out of core",
+        "declared": [],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "9 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.freeman.authorization",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 9,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.freeman.authorization/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "server": [
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-authorization.ts"
+        ],
+        "startup": "server/startup.ts",
+        "maintenanceGuards": {
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-authorization.ts": {
+            "handlerContainers": [
+              "operations"
+            ],
+            "handlerProperty": "run",
+            "vendorIdentifiers": [
+              "fetch"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "sitespecific.freeman.edls_migrate",
+      "definition": "components/sitespecific.freeman.edls_migrate/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.freeman.edls_migrate",
+        "status": "Fully moved out of core",
+        "declared": [
+          "edls",
+          "sitespecific.freeman"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": true,
+        "notes": [
+          "18 runtime source files in directory",
+          "Dependency review permanently excluded by owner; raw references retained in evidence"
+        ],
+        "directory": "components/sitespecific.freeman.edls_migrate",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 18,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.freeman.edls_migrate/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "developerChecks": "developer-checks.json",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts",
+        "server": [
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-edls-migrate.ts"
+        ],
+        "schema": [
+          "shared/schema/sitespecific/freeman/edls-migrate-schema.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.freeman.edls_migrate/001_create_staging.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "maintenanceGuards": {
+          "server/plugins/wc-vendors/plugins/sitespecific-freeman-edls-migrate.ts": {
+            "handlerContainers": [
+              "operations",
+              "remoteOperations"
+            ],
+            "handlerProperty": "run",
+            "vendorIdentifiers": [
+              "fetch"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "sitespecific.gbhet",
+      "definition": "components/sitespecific.gbhet/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.gbhet",
+        "status": "Fully moved out of core",
+        "declared": [],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "2 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.gbhet",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 2,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.gbhet/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/storage/legacy-charge-upgrade.ts"
+        ]
+      }
+    },
+    {
+      "id": "sitespecific.gbhet.legal",
+      "definition": "components/sitespecific.gbhet.legal/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.gbhet.legal",
+        "status": "Fully moved out of core",
+        "declared": [
+          "dispatch",
+          "ledger",
+          "sitespecific.gbhet",
+          "trust.benefits"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "55 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.gbhet.legal",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 55,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.gbhet.legal/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/events.ts",
+          "server/dashboard.ts",
+          "server/plugins/wizards/plugins/gbhet-legal-workers.ts",
+          "server/plugins/wizards/plugins/report-gbhet-legal-compliance.ts",
+          "server/plugins/event-notifier/plugins/gbhet-legal-upload-completion.ts",
+          "server/plugins/ledger/charge/plugins/gbhetLegalBenefit.ts",
+          "server/plugins/ledger/charge/plugins/gbhetLegalHourly.ts",
+          "server/plugins/trust/eligibility/plugins/gbhetLegal.ts",
+          "server/plugins/tokens/plugins/legal-upload.ts"
+        ],
+        "coreMigrations": [
+          "scripts/migrate/core/1133_complete_processed_gbhet_legal_wizards.ts"
+        ],
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx",
+        "developerChecks": "developer-checks.json"
+      }
+    },
+    {
+      "id": "sitespecific.gbhet.pension",
+      "definition": "components/sitespecific.gbhet.pension/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.gbhet.pension",
+        "status": "Fully moved out of core",
+        "declared": [
+          "ledger",
+          "sitespecific.gbhet"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "22 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.gbhet.pension",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 22,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.gbhet.pension/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/sitespecific/gbhet-pension/schema.ts"
+        ],
+        "server": [
+          "server/plugins/system/cron/plugins/gbhetPensionSharesReconcile.ts",
+          "server/plugins/system/cron/plugins/gbhetPensionSlaReconcile.ts",
+          "server/plugins/ledger/charge/plugins/gbhetPensionSlaHourly.ts"
+        ],
+        "storage": "server/storage.ts",
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx",
+        "contributions": "shared/contributions.ts"
+      }
+    },
+    {
+      "id": "sitespecific.gbhet.shifts",
+      "definition": "components/sitespecific.gbhet.shifts/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.gbhet.shifts",
+        "status": "Fully moved out of core",
+        "declared": [
+          "bargainingunits",
+          "dispatch",
+          "ledger",
+          "sitespecific.gbhet"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "17 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.gbhet.shifts",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 17,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.gbhet.shifts/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/sitespecific/gbhet-shifts/schema.ts",
+          "shared/schema/work-location-mappings.ts"
+        ],
+        "server": [
+          "server/plugins/wizards/plugins/gbhe-local26-hourly.ts",
+          "server/plugins/ledger/charge/plugins/gbheLocal26DuesAllocation.ts",
+          "server/plugins/ledger/charge/plugins/gbheHourlyCharge.ts"
+        ],
+        "storage": "server/storage.ts",
+        "client": "client/src/contributions.tsx",
+        "coreMigrations": [
+          "scripts/migrate/core/1131_create_wizard_work_location_mappings.ts"
+        ],
+        "developerChecks": "developer-checks.json"
+      }
+    },
+    {
+      "id": "sitespecific.hta",
+      "definition": "components/sitespecific.hta/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.hta",
+        "status": "Fully moved out of core",
+        "declared": [
+          "dispatch",
+          "employer.company"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "13 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.hta",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 13,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.hta/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "startup": "server/startup.ts",
+        "client": "client/src/contributions.tsx",
+        "server": [
+          "server/plugins/wizards/plugins/sitespecific-hta-union-import.ts",
+          "server/plugins/system/denorm/plugins/dispatch/hta-home-employer.ts",
+          "server/plugins/dispatch/eligibility/plugins/hta-home-employer.ts"
+        ]
+      }
+    },
+    {
+      "id": "sitespecific.t631",
+      "definition": "components/sitespecific.t631/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.t631",
+        "status": "Fully moved out of core",
+        "declared": [],
+        "optional": [
+          "contract.chat",
+          "dispatch",
+          "employer.company",
+          "facility",
+          "grievance"
+        ],
+        "optionalObserved": [
+          "contract.chat",
+          "dispatch",
+          "employer.company",
+          "facility",
+          "grievance"
+        ],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "2 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.t631",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 2,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.t631/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/menu/plugins/t631.ts"
+        ]
+      }
+    },
+    {
+      "id": "sitespecific.t631.client",
+      "definition": "components/sitespecific.t631.client/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.t631.client",
+        "status": "Fully moved out of core",
+        "declared": [
+          "dispatch",
+          "dispatch.job_group",
+          "edls",
+          "facility",
+          "worker.aat",
+          "worker.tos"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "24 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.t631.client",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 24,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.t631.client/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "server": [
+          "server/plugins/wc-vendors/plugins/sitespecific-t631.ts",
+          "server/plugins/system/status/plugins/sitespecific-t631-client.ts",
+          "server/plugins/system/flood/plugins/t631-arrival.ts",
+          "server/plugins/system/cron/plugins/t631DispatchJobGroupFetch.ts",
+          "server/plugins/system/cron/plugins/t631FacilityFetch.ts",
+          "server/plugins/system/cron/plugins/t631TosFetch.ts",
+          "server/plugins/system/cron/plugins/t631WorkerFetch.ts"
+        ],
+        "startup": "server/startup.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx",
+        "earlyDocument": [
+          "client/early-document.js"
+        ],
+        "initializers": [
+          "client/src/initialize.ts"
+        ],
+        "documentPolicies": [
+          {
+            "path": "/sitespecific/t631/arrive",
+            "referrerPolicy": "no-referrer",
+            "cacheControl": "private, no-store"
+          }
+        ],
+        "maintenanceGuards": {
+          "server/plugins/wc-vendors/plugins/sitespecific-t631.ts": {
+            "handlerContainers": [
+              "operations",
+              "t631RemoteOperations"
+            ],
+            "handlerProperty": "run",
+            "vendorIdentifiers": [
+              "fetch"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "sitespecific.t631.interviews",
+      "definition": "components/sitespecific.t631.interviews/shared/component.ts",
+      "definitionSourceRange": null,
+      "structuralRow": {
+        "id": "sitespecific.t631.interviews",
+        "status": "Fully moved out of core",
+        "declared": [
+          "dispatch",
+          "dispatch.facility"
+        ],
+        "optional": [],
+        "optionalObserved": [],
+        "optionalStructural": [],
+        "undeclared": [],
+        "mentionOnly": [],
+        "toolsOnly": [],
+        "dependencyReviewIgnored": false,
+        "notes": [
+          "21 runtime source files in directory"
+        ],
+        "directory": "components/sitespecific.t631.interviews",
+        "coreRegistered": false,
+        "runtimeFilesInDirectory": 21,
+        "coreReferenceCount": 0
+      },
+      "manifestPath": "components/sitespecific.t631.interviews/component.json",
+      "manifest": {
+        "definition": "shared/component.ts",
+        "schema": [
+          "shared/schema/sitespecific/t631/interviews-schema.ts"
+        ],
+        "shared": [
+          "shared/access-policies/sitespecific/t631/job-interviews.ts"
+        ],
+        "server": [
+          "server/events.ts",
+          "server/plugins/tokens/plugins/sitespecific-t631-interview.ts",
+          "server/plugins/dispatch/eligibility/plugins/sitespecific-t631-interview.ts",
+          "server/plugins/event-notifier/plugins/sitespecific-t631-interview.ts",
+          "server/plugins/system/denorm/plugins/dispatch/sitespecific-t631-interview.ts"
+        ],
+        "migrations": [
+          "scripts/migrate/components/sitespecific.t631.interviews/001_create_job_interviews.ts"
+        ],
+        "startup": "server/startup.ts",
+        "storage": "server/storage.ts",
+        "metadata": "server/metadata.ts",
+        "contributions": "shared/contributions.ts",
+        "client": "client/src/contributions.tsx"
+      }
+    }
+  ]
+}

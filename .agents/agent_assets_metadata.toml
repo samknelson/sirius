@@ -2,316 +2,526 @@ uploads = []
 generated = []
 
 [[outputs]]
+id = "XKPao1RRXmF8k4DmMrgX_"
+uri = "file://generated-artifacts/mpdf-php82.tgz"
+type = "unspecified"
+title = "mPDF — PHP 8.2 syntax fixes"
+description = "Patched archive with 205 curly-brace offset replacements and one invalid break changed to return. All 133 PHP files pass PHP 8.2.29 syntax lint. Folder structure and other files preserved."
+logical_id = "13728f5a-da9e-408a-b61a-7a23be304f68"
+content_hash = "sha256:06f83174736a1683657e869d9ac5fa3c56bb74798307746618b7830daac9cd2e"
+size = 12736916
+mtime_ms = 1792932731354
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/13728f5a-da9e-408a-b61a-7a23be304f68/6e8f6624-e051-4ea6-af12-2a49c54295cf"
+storage_version_token = "1792932745901416"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "tj48jG4UgKuO0_sHQvoRQ"
+uri = "file://generated-artifacts/mpdf-php82-revised.tgz"
+type = "unspecified"
+title = "mPDF — revised PHP 8.2 archive"
+description = "Full archive with PHP 8 constructor initialization fixes and numeric CSS size conversion fixes. Rechecked the reported border parsing case under PHP 8.2."
+logical_id = "dd53119d-d33a-4dec-8ccd-c9d2874d75e1"
+content_hash = "sha256:efa276f4bd1036d5417eb3d6b6add67cb7759c389df2c899b4f138a6aa72efb7"
+size = 12737419
+mtime_ms = 1792933576846
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/dd53119d-d33a-4dec-8ccd-c9d2874d75e1/e85515aa-db9f-4c9f-af15-bee70f23ff5c"
+storage_version_token = "1792935624871143"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "dXlcEUux3Eu8zkbp4yLU9"
+uri = "file://generated-artifacts/mpdf-php82-revised-v2.tgz"
+type = "unspecified"
+title = "mPDF PHP 8.2 — revised v2 full archive"
+description = "Retains all previous fixes and fixes border-style parsing when the array is null or unset. All 133 PHP files linted from the rebuilt archive; targeted null/unset border-style checks passed."
+logical_id = "6e5af842-9f94-41c7-939e-3871aabf2adc"
+content_hash = "sha256:e20667c9203e2722f0aff2751547e2527dd250cca23963f49c5b1bfa42f6b762"
+size = 12737559
+mtime_ms = 1792935849661
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/6e5af842-9f94-41c7-939e-3871aabf2adc/7010e01d-200e-433a-be03-20d31f9d085b"
+storage_version_token = "1792935854538853"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Uw8UYgTDiP3oxWenzQN5W"
+uri = "file://generated-artifacts/mpdf-php82-revised-v3.tgz"
+type = "unspecified"
+title = "mPDF PHP 8.2 — revised v3 full archive"
+description = "Retains all previous fixes and normalizes empty HTML attributes in MergeCSS to prevent string-offset TypeErrors. All 133 PHP files pass syntax checks; focused CSS merge and border parsing checks pass."
+logical_id = "8cd3b8c0-d450-44a1-a86d-7dc26296004e"
+content_hash = "sha256:8141d94271438968f85a9ff141531c62fe26c48cbc721d2d3778945e32e4ffbb"
+size = 12737681
+mtime_ms = 1792936182541
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/8cd3b8c0-d450-44a1-a86d-7dc26296004e/ab2dcb92-6808-4b8b-8e98-c953ccddef17"
+storage_version_token = "1792936190574216"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "8PLCRClmXWniHJEFTpqBN"
+uri = "file://generated-artifacts/mpdf-php82-revised-v4.tgz"
+type = "unspecified"
+title = "mPDF PHP 8.2 — revised v4 full archive"
+description = "Retains all previous fixes and initializes the DIV layout buffer as an empty array to fix count(null) in Close(). All 133 PHP files pass syntax checks; isolated Close() and prior CSS checks pass."
+logical_id = "cf60ac4d-904e-437d-a352-6d8f739c9924"
+content_hash = "sha256:ba57b21223d95b7135624589627d99b52ffcf97f90e497c24b74c261c742b20d"
+size = 12737683
+mtime_ms = 1792936402833
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/cf60ac4d-904e-437d-a352-6d8f739c9924/b34ba14e-a1cd-40bc-b9cf-427820818f90"
+storage_version_token = "1792936410279514"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "PY8H78KB-kF62p7FSjGHo"
+uri = "file://generated-artifacts/mpdf-php82-revised-v5.tgz"
+type = "unspecified"
+title = "mPDF PHP 8.2 — revised v5 full archive"
+description = "Replaces all three removed each() calls with foreach loops and retains all previous fixes. All 133 PHP files pass syntax checks; targeted image, form-object, dictionary, Close(), and CSS checks pass."
+logical_id = "2c1df709-aa9f-4ebe-94a4-f57b3b8b623a"
+content_hash = "sha256:88da9256ac0050592aa38a3f40fa4297fdfca594b766f4174963d47cad1ba79a"
+size = 12737647
+mtime_ms = 1792936540442
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/2c1df709-aa9f-4ebe-94a4-f57b3b8b623a/017fa237-e990-4e3f-818f-ae9e49f0f339"
+storage_version_token = "1792936548698016"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "EglujXJASytXpIq7tjvDE"
+uri = "file://attached_assets/bao-dev-storage-changes.xlsx"
+type = "table"
+title = "BAO Storage Changes"
+description = "Excel inventory: 443 rows across 71 paths, with the four requested columns, filters, frozen headers, and comparison notes."
+logical_id = "2d49be5a-0457-4d99-9a74-a0fbf3e46c51"
+content_hash = "sha256:2b3792cea7a2ce5c3808acdaba0db904be80f70c08a35bf3e90bbff96e0dbbf0"
+size = 24795
+mtime_ms = 1794396860574
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/2d49be5a-0457-4d99-9a74-a0fbf3e46c51/90fcabce-e87f-4853-8725-7616e62330f5"
+storage_version_token = "1794396876200066"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
+id = "_bs74_7Mwh8cMoHki5ErD"
+uri = "file://attached_assets/bao-dev-schema-changes-non-sitespecific.xlsx"
+type = "table"
+title = "Schema Changes — Non-site-specific Tables"
+description = "25 table entries: 8 full new-table definitions and 17 existing-table changes. Includes the four requested columns and a separate sheet for two JSON-contract changes."
+logical_id = "3dbdde7e-0110-493b-957c-59a1ed593641"
+content_hash = "sha256:5cb01d815ec1b35cda5e47dd9fc30c6514407e99485f3cb6bc79ae9e527e0239"
+size = 13928
+mtime_ms = 1794398044975
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/3dbdde7e-0110-493b-957c-59a1ed593641/9cca4dae-35a6-4f28-9415-1de608e2afdf"
+storage_version_token = "1794398054562052"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+[[outputs]]
 id = "VzSJuf7rPOFZRNff6EQEn"
 uri = "file://exports/wizard-plugin-framework-spike.pdf"
 type = "pdf"
 title = "Wizard plugin framework spike — plan"
-logical_id = "22d00eaf-6265-4c27-8bfa-9f35870a99a1"
+logical_id = "bd4c7cd6-99d3-4a45-8dba-86abab81899c"
 
 [[outputs]]
-id = "yev97dvP--EioqbRBm0Ie"
-uri = "file://docs/s1-rehearsal-reject-triage.xlsx"
-type = "table"
-title = "S1 Rehearsal Reject Triage"
-description = "56 triage rows across 18 loaders — sorted largest-count-first, with dropdown validations, trend data, run history, and instructions."
-logical_id = "b2f68691-3432-4e36-826e-a61b701d9532"
+id = "ZE_-V80Z_YTxIXNtoQVJw"
+uri = "file://attached_assets/statement-period-letter-template.html"
+type = "html"
+title = "Corrected statement letter HTML"
+description = "All 11 token expressions validated against the real Bulk message vocabulary, including employer name and recipient address fields. Set the saved template’s Token contexts to Bulk message before using this report-linked version."
+logical_id = "be2110fe-f4ea-4624-ab08-20f5e91df1f9"
+content_hash = "sha256:f8ae778629d846daf420944982e43bdfc4301a392500bdb62fe5026c43c875b6"
+size = 6463
+mtime_ms = 1791906782659
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/be2110fe-f4ea-4624-ab08-20f5e91df1f9/654e23b1-f0db-42f2-8fca-d4020d9f22f7"
+storage_version_token = "1791907106943804"
+content_type = "text/html"
 
 [[outputs]]
-id = "g36etJfs66BokrwqsQLtH"
-uri = "file://attached_assets/s1-daily-rehearsal-cloudshell-19c10b22.sh"
+id = "A4C4YnvTvOIQxqiCI6rjW"
+uri = "file://generated-artifacts/worker-comms-compliance-1140796ab763.zip"
 type = "unspecified"
-title = "Corrected incremental S1 daily rehearsal launcher"
-description = "Pinned to 680a2495 with the bounded T17 anchor scan; keeps independent-failure collection and removes fleet-wide --force-reconcile."
-logical_id = "9844c303-7596-404e-91b5-87f3dc1f4749"
-
-[[outputs]]
-id = "4QY_r14le8jv-9J2wMYAz"
-uri = "file://attached_assets/s1-rebuild-and-daily-rehearsal-cloudshell-1f24ef08.sh"
-type = "unspecified"
-title = "S1 clean rebuild and daily rehearsal launcher"
-description = "CloudShell script that stops web traffic, atomically wipes and bootstraps the rehearsal target, launches the full daily sync, waits for its write fence, and safely restores read access."
-logical_id = "c9267fa5-ae81-4f64-a4ac-03ca4c37b6c7"
-
-[[outputs]]
-id = "673RFgBy5pCLQ4REhDki6"
-uri = "file://attached_assets/s1-worker-duplicate-merge-preflight.sql"
-type = "unspecified"
-title = "S1 worker duplicate merge preflight"
-description = "Read-only SQL preflight for the 21 confirmed duplicate-worker merges plus the approved source-missing worker cascade check. Run the entire file in one database session."
-logical_id = "3e49caed-d330-4427-b413-ceb8ec3db52d"
-
-[[outputs]]
-id = "IQVn0AM3OSnbv3l9-B_ae"
-uri = "file://attached_assets/s1-worker-duplicate-collision-preflight.sql"
-type = "unspecified"
-title = "Corrected S1 worker collision preflight"
-description = "Corrected read-only SQL with PostgreSQL-safe CTE names. First run ROLLBACK in the aborted console, then run this entire file in one database session."
-logical_id = "991e83bf-68ed-488f-87fb-7d4c4f9ec472"
-
-[[outputs]]
-id = "j7k7eQ1wt8oP2LzCWP9nG"
-uri = "file://attached_assets/s1-worker-wmb-authority-preflight.sql"
-type = "unspecified"
-title = "S1 WMB authority preflight"
-description = "Read-only SQL for the 12 WMB collision groups. It checks current T17 source authority and counts wb-anchor and ledger references that the final merge must preserve."
-logical_id = "b16c31a1-689b-495c-b745-78fb8b76eaa8"
-
-[[outputs]]
-id = "GszNbdLurTou2bfgTWdzB"
-uri = "file://attached_assets/s1-worker-wmb-relation-authority-preflight.sql"
-type = "unspecified"
-title = "S1 WMB relation-authority fallback"
-description = "Read-only fallback for targets without T17 desired-span scratch. It validates direct relation id_map authority and inventories WMB anchor and ledger references."
-logical_id = "47fbe3c8-02b1-4abc-b17b-eb82cf0f07ea"
-
-[[outputs]]
-id = "43PTqOwHs1H2-0Frj7Jzo"
-uri = "file://attached_assets/s1-worker-wmb-staged-source-authority-preflight.sql"
-type = "unspecified"
-title = "Final T17-equivalent WMB authority preflight"
-description = "Read-only SQL that excludes source records exactly as T17 rejects them, reports those rejects separately, and returns stale/canonical/third provenance for every valid overlap month."
-logical_id = "9ac01a85-09d0-4b23-a138-99c86469d8e4"
-
-[[outputs]]
-id = "g7IbJBsvrFdKVYZCUzfV2"
-uri = "file://attached_assets/s1-worker-duplicate-merge-transaction-rehearsal.sql"
-type = "unspecified"
-title = "Corrected S1 duplicate-worker merge rehearsal"
-description = "Rollback-only transaction rehearsal with the integer/text SID postcheck mismatch corrected."
-logical_id = "0d4b8d5d-e8eb-4b0d-9b18-5bdb215c8d55"
-
-[[outputs]]
-id = "Yqm-h4mmtqA8HDIC6rZmv"
-uri = "file://attached_assets/s1-worker-duplicate-merge-commit.sql"
-type = "unspecified"
-title = "DESTRUCTIVE — S1 duplicate-worker merge commit"
-description = "Permanently applies the transaction that passed the rollback rehearsal. The mutation and validation body is identical; only the outcome label and final ROLLBACK→COMMIT differ."
-logical_id = "17490b52-0b08-4c5b-8fd9-afa4232192a4"
-
-[[outputs]]
-id = "JtFMfMO3h_KbWbFCthaTX"
-uri = "file://attached_assets/s1-ssn-owner-transfer-inventory.sql"
-type = "unspecified"
-title = "Corrected SSN Transfer Inventory"
-description = "Uses a normal transaction for its temporary FK inventory table, then rolls back all changes. No persistent writes and no SSN disclosure."
-logical_id = "a0e909d8-f291-4e57-bae3-543a2a213b88"
-
-[[outputs]]
-id = "omFPdb6Ev4JK13UfpPufI"
-uri = "file://attached_assets/s1-ssn-owner-transfer-rollback.sql"
-type = "unspecified"
-title = "2. SSN Transfer Rollback Rehearsal"
-description = "Executes the guarded SSN transfer and proves the post-state, then always rolls back. Must return READY_TO_COMMIT."
-logical_id = "78325b92-8ae6-4d6c-a8f8-b29e70554df4"
-
-[[outputs]]
-id = "65yX6P30GHjYnShb8x4Ly"
-uri = "file://attached_assets/s1-ssn-owner-transfer-commit.sql"
-type = "unspecified"
-title = "3. SSN Transfer Commit"
-description = "Guarded destructive variant with the same mutation body as the rollback rehearsal; transfers the SSN and commits."
-logical_id = "b32f2816-9755-4a65-b380-d25c2b0d1a35"
-
-[[outputs]]
-id = "tIfgeVwSVW1TdY7jGhI0a"
-uri = "file://attached_assets/s1-ssn-owner-transfer-verify.sql"
-type = "unspecified"
-title = "4. SSN Transfer Verification"
-description = "Read-only post-commit verification. Expected final status: PASS."
-logical_id = "a27748f1-514a-4127-a20d-8a3089593b2b"
-
-[[outputs]]
-id = "af_bkA7JypKt8qSujO6et"
-uri = "file://scripts/oneoffs/s1-t16-benefit-unmapped-target.sql"
-type = "unspecified"
-title = "Corrected T16 target investigation"
-description = "Corrected read-only PostgreSQL investigation; fixes the election_nid ORDER BY error."
-logical_id = "d317543e-dbfd-4c6d-965e-19f392c6550d"
-
-[[outputs]]
-id = "sDnMm1hBc2RUYFPVFUJo2"
-uri = "file://scripts/oneoffs/s1-t16-benefit-unmapped-source.sql"
-type = "unspecified"
-title = "T16 benefit-unmapped source investigation"
-description = "Read-only MariaDB investigation for S1: benefit node presence and all live election field references to benefit nid 2457521."
-logical_id = "35f1ff62-d04b-4bee-93a6-5b4437f71f02"
-
-[[outputs]]
-id = "xbinQ9TRoMNxkm2qEBs4N"
-uri = "file://scripts/oneoffs/s1-t16-benefit-unmapped-source-context.sql"
-type = "unspecified"
-title = "T16 benefit cleanup safety preflight"
-description = "Read-only S1 query confirming every affected election retains another valid benefit before any orphan-reference cleanup."
-logical_id = "cc88e3dd-d892-4f65-bbf5-df67b697bb35"
-
-[[outputs]]
-id = "tVVva96NiXhB0YlPfpXYO"
-uri = "file://scripts/oneoffs/s1-remove-stale-election-benefit-2457521.sql"
-type = "unspecified"
-title = "Remove stale election benefit 2457521 references"
-description = "Single guarded, idempotent MariaDB cleanup script. Deletes only remaining current election references and matching current-revision rows; commits only after exact post-checks."
-logical_id = "0e8b32d1-bdfd-4ded-8f01-72fe0c430856"
-
-[[outputs]]
-id = "I3bDCMfBhDxf-HkqZ-j91"
-uri = "file://scripts/oneoffs/s1-drush-remove-stale-election-benefit-2457521.php"
-type = "unspecified"
-title = "S1 Drush cleanup for stale benefit references"
-description = "Drupal 7 Drush script; dry-run by default, explicit --apply required. Uses node_save, preserves historical revisions, and rolls back on guard or post-check failure."
-logical_id = "4d52a54c-6ed5-44e9-ac07-48e3cf862ebc"
-
-[[outputs]]
-id = "JnfqYrd9pB6KMEJ4tOlID"
-uri = "file://attached_assets/s1-no-restage-log-notes-cloudshell.sh"
-type = "unspecified"
-title = "Corrected log-notes-only ECS launcher"
-description = "Runs only load-log-notes.ts against existing staging while holding the migration advisory lock and application write fence. No restaging, full fleet, force reconcile, or Docker build."
-logical_id = "3969e25f-99a0-457f-899d-4c091799558e"
-
-[[outputs]]
-id = "_bErE5EWaHFe8umKz_YbY"
-uri = "file://reports/deployment-branch-divergence.md"
-type = "text"
-title = "Deployment branch divergence report"
-description = "Branch tips, merge bases, remote-only commits, the 16 safety-blocking files, and complete tip-to-tip file differences for bao-stg and bao-replit-main."
-logical_id = "05894aa0-ecfb-4e1b-98c1-775e14fb80b0"
-
-[[outputs]]
-id = "1RrAjz7knI2wL3Um8H3FN"
-uri = "file://reports/bao-replit-main-remote-only.patch"
-type = "unspecified"
-title = "bao-replit-main remote-only patch"
-description = "Complete binary-safe patch of bao-replit-main's remote-only changes since its merge base with current main, for manual review."
-logical_id = "6415bf77-a9a0-477b-9c58-ac073619803a"
-content_hash = "sha256:a720b871c1b49fe8ef57e93864fc959967349762ba1b4eef5a58a781ebf00df7"
-size = 71171
-mtime_ms = 1788555457339
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/6415bf77-a9a0-477b-9c58-ac073619803a/56604eb2-4cf0-4d10-a737-763848c78f43"
-storage_version_token = "1788555469522637"
+title = "Worker Comms Compliance — Source & Merge Guide"
+description = "Merge-ready source package: 22 feature/integration files, scoped Git patch, original shared-file baselines, tests, compatibility tools, and step-by-step instructions. Includes benefit-history filters; excludes application data and credentials."
+logical_id = "4d20973a-b62b-48f1-a3b6-c87a0dead40f"
+content_hash = "sha256:e1452a5c4955c5815c68f6c73d7a896b0d7f782662f37af9eb168bec3ed57735"
+size = 248999
+mtime_ms = 1792165809469
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/4d20973a-b62b-48f1-a3b6-c87a0dead40f/f10755fe-1909-46d3-a1c2-de8c24223e4e"
+storage_version_token = "1792165904597889"
 content_type = "application/octet-stream"
 
 [[outputs]]
-id = "4lXztgULRP3CbaaaXFkEV"
-uri = "file://attached_assets/lob-short-letter-proof.pdf"
+id = "k_h2K2wCh3gBPmwlLSQn8"
+uri = "file://generated-artifacts/employer-manual/legal-upload-employer-guide-draft.docx"
+type = "word_document"
+title = "Employer Training Manual — Updated Editable Word Draft"
+description = "Editable version of the updated illustrated employer manual, including the Someone else will pay workflow."
+logical_id = "566acead-808a-4c3a-9de1-16dd57f5e6b5"
+content_hash = "sha256:c98e8c049c03bd4c634f1eb02c5f44d46c29ae8d6096e39777cb8b94aa6c57a6"
+size = 1491104
+mtime_ms = 1795097840530
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/566acead-808a-4c3a-9de1-16dd57f5e6b5/19d27c70-64d0-4cd7-8ebe-72452aa494a9"
+storage_version_token = "1795097881369810"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "wSQDa34egXEGeUHlrpykI"
+uri = "file://generated-artifacts/employer-manual/legal-upload-employer-guide-draft.pdf"
 type = "pdf"
-title = "Short letter — Lob test proof"
-description = "Actual Lob proof: one-inch margins and body below the address/barcode area. Synthetic test content; not mailed."
-logical_id = "7ae5f8a9-e4bc-4f3a-992b-48a756c242d0"
-content_hash = "sha256:c488a06655bcd531340e1542ce0beeaf2d505c98bfbdad4f7f3817240c8e3d2e"
-size = 49522
-mtime_ms = 1789683692083
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/7ae5f8a9-e4bc-4f3a-992b-48a756c242d0/4c7986ca-9a98-4011-9f87-582985b9d750"
-storage_version_token = "1789683773748646"
+title = "Employer Training Manual — Updated PDF Draft"
+description = "Updated November 19: includes payment choices, selecting or entering another payer, optional contact saving, email opt-in, notification status and numbered screenshots."
+logical_id = "8cd9cc32-7be8-4fae-87cb-c25cecb315e5"
+content_hash = "sha256:b80e9d42171be53d5ddfe34e296e26e906fc3e81d6dc3f9883b5c1bdd51f3904"
+size = 1476540
+mtime_ms = 1795097847042
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:5d80d34a-7a53-44b0-978d-0abd3d7765a8/8cd9cc32-7be8-4fae-87cb-c25cecb315e5/93f3410e-a5ca-47f9-8af6-868ab79b43ff"
+storage_version_token = "1795097880707856"
 content_type = "application/pdf"
 
 [[outputs]]
-id = "pbDMaHgeE0FLupWiTPSzI"
-uri = "file://attached_assets/lob-two-page-letter-proof.pdf"
-type = "pdf"
-title = "Two-page letter — Lob test proof"
-description = "Actual Lob proof: first-page address clearance and normal margins on page two. Synthetic test content; not mailed."
-logical_id = "04ec2d50-ad99-491d-b568-5df3f4808c6e"
-content_hash = "sha256:acfabbece1af8af9e526fd93d927f7b8158cbaa5f5ae9f8352fa62f1b2a45011"
-size = 51283
-mtime_ms = 1789683692093
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/04ec2d50-ad99-491d-b568-5df3f4808c6e/7305a455-ebe1-4719-a087-435e33165a2f"
-storage_version_token = "1789683774509835"
-content_type = "application/pdf"
-
-[[outputs]]
-id = "8ptFVaQ0yAwn4A8l8vHyj"
-uri = "file://screenshots/email-template-editor.png"
-type = "image"
-title = "Email template editor — finished layout"
-description = "Actual Template Studio component in an isolated browser fixture; sample content does not change stored templates."
-logical_id = "f61e5b73-0468-45d6-b2a4-51e0c9dde9fd"
-content_hash = "sha256:c412987981ca702b7a4623d6ff7e763ca276d46ec147ebce2353aec3665764fe"
-size = 36251
-mtime_ms = 1790286237610
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/f61e5b73-0468-45d6-b2a4-51e0c9dde9fd/7197833d-636d-4717-bde0-6900893beaca"
-storage_version_token = "1790286292560760"
-content_type = "image/png"
-
-[[outputs]]
-id = "fREF-3pf2HcE3KuJVE5uu"
-uri = "file://screenshots/email-template-insert-menu.png"
-type = "image"
-title = "Insert menu — floating state"
-description = "Insert actions open over the document without changing its position."
-logical_id = "3ed87efa-d119-4e85-af1f-dce3e73c4ba3"
-content_hash = "sha256:98aa5e04163e27514b27384c8bbe21d053f9bd93541bf73aa1a11dc78e08d216"
-size = 44878
-mtime_ms = 1790286237970
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/3ed87efa-d119-4e85-af1f-dce3e73c4ba3/f8e8f8b6-6bba-42ef-8359-1f669afab6f0"
-storage_version_token = "1790286293110904"
-content_type = "image/png"
-
-[[outputs]]
-id = "I8c979GI02BFYXZSzEMnP"
-uri = "file://screenshots/email-template-color-menu.png"
-type = "image"
-title = "Text color menu — floating state"
-description = "Color presets and hex input stay anchored to the single toolbar."
-logical_id = "4783c5d2-b07e-4147-9fea-c0053195acf1"
-content_hash = "sha256:756fa67ba28167e369d3c6391e045123c5ad335b360a7d46016ac2a78634779d"
-size = 44672
-mtime_ms = 1790286238294
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/4783c5d2-b07e-4147-9fea-c0053195acf1/368635ce-907f-48af-9bf8-ac43218f1262"
-storage_version_token = "1790286293739863"
-content_type = "image/png"
-
-[[outputs]]
-id = "pBrB-qLYy6T8prWeccKXf"
-uri = "file://docs/tasks/807-mask-mode-audit.md"
+id = "c5Qem_C2ybVkv1mxWq6wr"
+uri = "file://.local/reviews/gbhet-cross-site-review.md"
 type = "text"
-title = "Mask Mode approval audit"
-description = "Identifier inventory, proposed masking policy, server-side design, limits and approval decisions. No implementation."
-logical_id = "2fa0a067-02cb-48c6-bece-f867e444b02c"
-content_hash = "sha256:e2bd0fb965981ad9b0e830c5344221760854dab28c4655c243b40e8feb7ee654"
-size = 29833
-mtime_ms = 1793671537540
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/2fa0a067-02cb-48c6-bece-f867e444b02c/578144fb-3cb9-49b8-9690-d9c8f2d1eecd"
-storage_version_token = "1793671547004466"
+title = "Full GBHET cross-site review"
+description = "Complete report with the executive summary, cross-site changes, prioritized findings, source references, comparison commits, and verification limitations."
+logical_id = "22d2c544-9a40-43ae-b689-c8c31944ce52"
+content_hash = "sha256:94bfcb0eefaa2f768cb0d0608f4e86eab8a33ad6883f5ab7d13faf982ed47e28"
+size = 27140
+mtime_ms = 1795796054884
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/22d2c544-9a40-43ae-b689-c8c31944ce52/f4dde510-1de7-401c-afd4-7cea8ba24b6f"
+storage_version_token = "1795796244165203"
 content_type = "text/markdown"
 
 [[outputs]]
-id = "Y4S5gQIt8SQ3ArE_eaUXR"
-uri = "file://docs/tasks/807-mask-mode-exposures.md"
+id = "YcbySZmVq8EzYioVGLZnI"
+uri = "file://scratch/reviews/gbhet-cross-site-review.md"
 type = "text"
-title = "Mask Mode exposure table"
-description = "Source-backed screen, API, document, export, communication and realtime exposure inventory."
-logical_id = "694e6758-ed19-4c76-ab83-8ebf0f4667b4"
-content_hash = "sha256:f3c7a51f00673f9224013da0205b761bc115b1764079f099878166a918dc92f6"
-size = 34190
-mtime_ms = 1793671534628
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/694e6758-ed19-4c76-ab83-8ebf0f4667b4/45435f8f-df88-47bf-9274-36f07607c70e"
-storage_version_token = "1793671547475766"
+title = "Full GBHET cross-site review — recreated report"
+description = "Complete report comparing main immediately before the November 27 GBHET merge with the November 28 starting HEAD. Includes three shared-code risks, architectural and storage changes, source references, and verification limitations."
+logical_id = "a987f309-9d54-4c7c-a9fa-3c84c669ab69"
+content_hash = "sha256:8017f47de381837afb9f388aeb77653ea6c59ed6f3634959c3741fc6fb49b2d2"
+size = 24244
+mtime_ms = 1795867518034
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/a987f309-9d54-4c7c-a9fa-3c84c669ab69/04fa1b96-62d4-418b-bf66-d77ed503816f"
+storage_version_token = "1795867565258453"
 content_type = "text/markdown"
 
 [[outputs]]
-id = "3Iqb7-8hKa3deGfITa4Uz"
-uri = "file://docs/tasks/807-mask-mode-coverage.md"
+id = "d9L29yKDq09uBSxK0YUM2"
+uri = "file://scratch/reviews/core-change-review-2026-12-04.md"
 type = "text"
-title = "Mask Mode coverage and verification"
-description = "Worker-tab coverage checklist, explicit runtime limits and verification scope for later implementation."
-logical_id = "5573ba92-8562-4611-b8de-942e6aab8d1d"
-content_hash = "sha256:f492f620e756ac316502cd65984866ca8382f18e2a6b3b14a82a4e6522e049c6"
-size = 18063
-mtime_ms = 1793671407624
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/5573ba92-8562-4611-b8de-942e6aab8d1d/29ca0bda-9bea-4876-9307-a117fe64d3ec"
-storage_version_token = "1793671547930492"
+title = "Core change review: BAO merge"
+description = "Before-and-after comparison of core server and shared code"
+logical_id = "20334394-8dd3-43a2-9cbc-2deba97004ef"
+content_hash = "sha256:8289fe6a0d10baf886ff33a30dbb726faac9312bbb277415757d32650e92ad51"
+size = 3745
+mtime_ms = 1796381847963
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/20334394-8dd3-43a2-9cbc-2deba97004ef/8150bb64-4b1c-4ec4-b987-fb8cc3ed39e8"
+storage_version_token = "1796381857452242"
 content_type = "text/markdown"
 
 [[outputs]]
-id = "AcdgrBED5O0UbDUhtcLZp"
-uri = "file://docs/s1-migration/migrated-charge-attribution-design.md"
+id = "SPvfWZQuOOPJBXQi0i2UF"
+uri = "file://scratch/component-audit-2288/REPORT.html"
+type = "html"
+title = "Complete component dependency audit"
+description = "Readable, self-contained report with both complete maps, evidence, findings, cycles and limitations."
+logical_id = "9aabe224-86b7-457c-a076-d9a544ff3fa8"
+content_hash = "sha256:ab5dfb982552302a4f5061bbc8f0e864b0522f450e983aee5a641536a9892309"
+size = 54254
+mtime_ms = 1796381503776
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/9aabe224-86b7-457c-a076-d9a544ff3fa8/8ed21d00-e589-49e5-a099-d03d4174aa9a"
+storage_version_token = "1796381962598187"
+content_type = "text/html"
+
+[[outputs]]
+id = "cRCxDmjHzJVtkY4IV5_Vo"
+uri = "file://scratch/component-audit-2288/edge-inventory.json"
+type = "unspecified"
+title = "Component dependency evidence inventory"
+description = "Machine-readable declarations, 18,440 evidence records, ownership, gates, maps and unresolved calls."
+logical_id = "c1a5b508-aad5-4a4d-ac07-73abf62286d0"
+content_hash = "sha256:bb35e844d42d6b5da79d547091e15a221bad546d67b105cd1d4c6f11262783c9"
+size = 13766901
+mtime_ms = 1796381503676
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/c1a5b508-aad5-4a4d-ac07-73abf62286d0/7905d623-8f4c-42f4-b115-8baba268a307"
+storage_version_token = "1796381963440338"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "qXnzoEqW5dT2sn4cldzZu"
+uri = "file://scratch/component-audit-2288/maps.json"
+type = "unspecified"
+title = "Declared and observed component maps"
+description = "Compact JSON with all 69 components, reverse dependents, transitive reachability and cycle groups."
+logical_id = "887295fe-6fec-4ccd-913f-eacc54db03b1"
+content_hash = "sha256:842bcf05ae8a27ee49c9d75f7b07b0fb1dba71b52a7254710d0651b4e963e376"
+size = 48698
+mtime_ms = 1796381503684
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/887295fe-6fec-4ccd-913f-eacc54db03b1/79d699f3-a45d-475b-ada1-5a067fb3a08f"
+storage_version_token = "1796381964040844"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "y1TOkohgCLZt1EgJSfpt_"
+uri = "file://docs/audits/test-cost/REPORT.html"
+type = "html"
+title = "Test cost and regression-value audit"
+description = "Readable findings, bounded measurements, assertion-level recommendations and selective-execution matrix."
+logical_id = "73929055-b56d-4d4a-95f6-dba9edaa33b6"
+content_hash = "sha256:b9366155ad180439aa98aee056db1261d2c75f7614d6b423a9fb2a4f78012255"
+size = 36888
+mtime_ms = 1796382138895
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/73929055-b56d-4d4a-95f6-dba9edaa33b6/116b097a-0a02-4ee2-90ac-00cd527c0b31"
+storage_version_token = "1796382168909255"
+content_type = "text/html"
+
+[[outputs]]
+id = "__dLkt4WQBKXqx8kHtnTp"
+uri = "file://docs/audits/test-cost/inventory.csv"
+type = "table"
+title = "File-level test inventory"
+description = "Spreadsheet classification of all 555 Vitest suites and separate browser checks."
+logical_id = "9c3b7ea8-8244-4965-81a0-232c57eeb8c9"
+content_hash = "sha256:01e835cd47ff45df32919dcd6b9f3af25cb448ee6724374f0bd94bc089bc96c7"
+size = 206876
+mtime_ms = 1796382138896
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/9c3b7ea8-8244-4965-81a0-232c57eeb8c9/9107fe02-807f-4431-9101-46a18cf5c1a0"
+storage_version_token = "1796382169438833"
+content_type = "text/csv"
+
+[[outputs]]
+id = "ATf6mVTVZFrUSnDFojGgk"
+uri = "file://docs/audits/test-cost/inventory.json"
+type = "unspecified"
+title = "Machine-readable test inventory"
+description = "Detailed ownership, purpose, dependency, resource, tier, disposition and timing evidence per file."
+logical_id = "4e2a5f71-7f74-44ce-9ce9-0a53da1d6f0a"
+content_hash = "sha256:0350cad0c24bcf24b1ef4540a359b4541e5556de70b46f0f974ad6d128c3ffbe"
+size = 1348125
+mtime_ms = 1796382138896
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/4e2a5f71-7f74-44ce-9ce9-0a53da1d6f0a/bc35fafd-b104-4034-ad3c-911a53cd361c"
+storage_version_token = "1796382169956875"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "4HKD9X9PQofCABz_SPVr5"
+uri = "file://scratch/reviews/component-dependency-review-2026-12-04/REPORT.html"
+type = "html"
+title = "Component dependency review: all four questions"
+description = "Reviewed findings, file-and-line evidence, priorities, and complete declared and observed adjacency tables for 69 components."
+logical_id = "31db8c88-a714-4339-bdea-eb58996f97ab"
+content_hash = "sha256:a234722fe95d88705420d71bc6a82ec28b1dba52a2cc9cabd44fd054ce820a5e"
+size = 39136
+mtime_ms = 1796384495816
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/31db8c88-a714-4339-bdea-eb58996f97ab/db518cc8-109e-427f-85b7-32cf3da969bf"
+storage_version_token = "1796384522803049"
+content_type = "text/html"
+
+[[outputs]]
+id = "yHaefcXMQ2NIdZdUMIOwy"
+uri = "file://scratch/reviews/component-dependency-review-2026-12-04/dependency-review-evidence.zip"
+type = "unspecified"
+title = "Dependency review report, maps and evidence"
+description = "Retained Markdown and HTML report, both maps, 2,485 evidence records, extraction scripts and file checksums."
+logical_id = "0d71b343-2e92-4f39-8282-80043ff179e8"
+content_hash = "sha256:939eac384a5e68600949f01cea4c97867b9cbc6282287865f0a13b541702d3db"
+size = 75912
+mtime_ms = 1796384514840
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/0d71b343-2e92-4f39-8282-80043ff179e8/84495f87-eb10-4246-858a-7be6dc731176"
+storage_version_token = "1796384523427796"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "sKZkxFq1cp7A8jMkERPwN"
+uri = "file://scratch/reviews/security-2289/assessment.html"
+type = "html"
+title = "Sirius security assessment"
+description = "Complete report: prioritized findings, evidence, dependency results, coverage inventory, limitations and remediation sequence. Verified in the isolated task workspace; ignored files are not assumed to transfer to main."
+logical_id = "c318e5cb-4248-4c9e-bfb7-f58fb24b651f"
+content_hash = "sha256:8f86025782f1ca5c65f6a71e151937837309e3184be39a54ed2a8707916e7558"
+size = 41295
+mtime_ms = 1796381669781
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/c318e5cb-4248-4c9e-bfb7-f58fb24b651f/ff95b056-0151-4c07-8b91-effe1325adbf"
+storage_version_token = "1796388196150170"
+content_type = "text/html"
+
+[[outputs]]
+id = "FNNcQ8j3QO-hapHwxsNeS"
+uri = "file://scratch/consolidation/REPORT.html"
+type = "html"
+title = "Working-file consolidation report"
+description = "Migration inventory, Git retention proof, Docker checks, preserved docs, and explicit local-only exceptions."
+logical_id = "68eb8d87-0a3e-4603-8856-059ba63017c6"
+content_hash = "sha256:cdbc9f3ed18cfdf1767f45fbf5f4a2b2c1410c420c64c469b7744b39dcd44783"
+size = 6036
+mtime_ms = 1796392417055
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/68eb8d87-0a3e-4603-8856-059ba63017c6/07529f7b-6d3c-49bb-98b9-c9242f801cd9"
+storage_version_token = "1796392477797234"
+content_type = "text/html"
+
+[[outputs]]
+id = "e5bzgggCRogEY3OvSW01L"
+uri = "file://docs/audits/security/2026-12-05-1fee327877ec/REPORT.html"
+type = "html"
+title = "Deep security review — complete report"
+description = "Full retained assessment: findings, evidence, limitations and verification. Also committed in docs/audits/security/2026-12-05-1fee327877ec/."
+logical_id = "cac64af0-e191-4b75-99b3-0f8e5659d7f9"
+content_hash = "sha256:c05956f777ae5acf41b2035f56ece0704c046b81dfb7b5af4544023aeaa06ed5"
+size = 22641
+mtime_ms = 1796471254462
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/cac64af0-e191-4b75-99b3-0f8e5659d7f9/46d17c3b-7435-427c-829b-e5240b641ac4"
+storage_version_token = "1796471320939098"
+content_type = "text/html"
+
+[[outputs]]
+id = "KCPJoU50ArlfxSfcK_xJa"
+uri = "file://docs/audits/components/2026-12-05-a8353def60c2/REPORT.html"
+type = "html"
+title = "Component relocation and dependency audit"
+description = "All 69 components in alphabetical order: relocation status, declared dependencies, observed undeclared references and notes. The full report and file/line evidence are committed in docs/audits/components."
+logical_id = "aa2aae64-4c61-43a8-88e3-6d174fa77621"
+content_hash = "sha256:e2de3d6dcf65c091bbebc69b4fb30b0cdfba36f2bfede0bc9dc72d557e58c3ea"
+size = 15876
+mtime_ms = 1796473407423
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/aa2aae64-4c61-43a8-88e3-6d174fa77621/9fd448b2-0654-48fa-a989-a3262b3812d0"
+storage_version_token = "1796473700534684"
+content_type = "text/html"
+
+[[outputs]]
+id = "Lm1HxViaPMbif78NxKdCn"
+uri = "file://docs/audits/components/2026-12-05-99eb90b0b915/REPORT.html"
+type = "html"
+title = "Combined component audit — full table"
+description = "All 69 components alphabetically, after both BTU cleanups merged: relocation status, declared and undeclared references, and notes. Actual files are committed in main and verified through fresh Git extraction."
+logical_id = "12d02515-876b-487f-8e62-9b99c43dd093"
+content_hash = "sha256:75215e1772840e212ae0d0250f95097f48fe8c9985ff22af1a70d0b64d588ded"
+size = 15185
+mtime_ms = 1796476656105
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/12d02515-876b-487f-8e62-9b99c43dd093/e4cd22cd-e56d-4ec4-ae23-2b99a71cdd92"
+storage_version_token = "1796477003715837"
+content_type = "text/html"
+
+[[outputs]]
+id = "FkCFMjkU-9MVGeCe6m6wA"
+uri = "file://docs/audits/components/2026-12-05-99eb90b0b915/REVIEW.md"
 type = "text"
-title = "Migrated charge attribution design"
-description = "Evidence-backed discovery report: real staged aggregates, ownership matrix, exact-cent scenarios, affected consumers, rollout gates and explicit source/config blockers. No billing changes authorized."
-logical_id = "d531446c-36e1-45d8-b015-56546ad92e7b"
-content_hash = "sha256:bdde1dd47404d1907e5e019be647017433f140a8b4cfe1f948621ff358fe637f"
-size = 50912
-mtime_ms = 1795108000837
-storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:8a1a98ac-267a-49fc-bedd-c98aa4f89294/d531446c-36e1-45d8-b015-56546ad92e7b/0d8e4099-f4a4-4991-b0aa-557c6a413cc8"
-storage_version_token = "1795108052901123"
+title = "Reviewed findings and cleanup comparison"
+description = "Answers to the four dependency questions, before/after counts, guarded and legacy references, remaining risks, and retention evidence."
+logical_id = "52abd8e9-9b05-4836-bb7e-03dd924bba6a"
+content_hash = "sha256:f463366ead79c4fb253431d2a0ee2a5910277b59314cbbdc29760e1840cba4b7"
+size = 11618
+mtime_ms = 1796476865397
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/52abd8e9-9b05-4836-bb7e-03dd924bba6a/db925e0b-f4d4-4aa6-a018-686ddc2e4bb0"
+storage_version_token = "1796477004181251"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "FzlVVxyBZoA5UpF5Ka9ly"
+uri = "file://docs/audits/components/2026-12-05-119834f06ce8/REPORT.html"
+type = "html"
+title = "Component audit — required, optional and undeclared"
+description = "Alphabetical table of all 69 components, with required prerequisites, uses-if-available integrations, undeclared references and notes. Actual files are committed on main."
+logical_id = "edb751eb-3c06-488a-b33e-4cba3a767885"
+content_hash = "sha256:876451a3a7cca24d8608571f78a02a9257ddb6429230d6ffddd9fb9915513176"
+size = 16722
+mtime_ms = 1796483861236
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/edb751eb-3c06-488a-b33e-4cba3a767885/359a01d1-c062-4219-a5fd-0f7e020eedee"
+storage_version_token = "1796484061815233"
+content_type = "text/html"
+
+[[outputs]]
+id = "SMkXNVN0lEZmshve122kd"
+uri = "file://docs/audits/components/2026-12-05-119834f06ce8/REVIEW.md"
+type = "text"
+title = "Optional-reference review and remaining findings"
+description = "Explains all 12 optional declarations and every remaining undeclared pair, verification limits and report-retention proof."
+logical_id = "2ea8ac5a-e7f5-41c9-b9ac-341aebfb076b"
+content_hash = "sha256:66dd22009bcf926ad4b292f981f5fa8184bd9f99c78ddbcd0193955d1d2358c9"
+size = 11148
+mtime_ms = 1796483934132
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/2ea8ac5a-e7f5-41c9-b9ac-341aebfb076b/691e46ef-9bde-42d6-97f0-530b384d21d7"
+storage_version_token = "1796484062299207"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "Euu7o2VOOmxgWJWC3Q30C"
+uri = "file://docs/audits/components/2026-12-05-f7e4f182575a-3/REPORT.html"
+type = "html"
+title = "Updated component dependency snapshot"
+description = "Retained audit snapshot after moving the SQL diagnostic to Dispatch. Detailed findings and verification are saved beside the report."
+logical_id = "a5e3b71c-b176-4cfe-9d1a-0f9914277cb5"
+content_hash = "sha256:ebeb790164dbb0728c36afe1f87f3e6c42cf82b2da204a367fb61db15f1176aa"
+size = 16978
+mtime_ms = 1796485462515
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/a5e3b71c-b176-4cfe-9d1a-0f9914277cb5/252bb185-55a8-4cbb-b100-b03f676c588c"
+storage_version_token = "1796485576835308"
+content_type = "text/html"
+
+[[outputs]]
+id = "1NFTR9rgsuTqNLqasxG6D"
+uri = "file://docs/audits/routes/2026-12-05-adea8c717aab/REPORT.md"
+type = "text"
+title = "Route consumer audit"
+description = "Retained source-only report covering 1,646 route declarations, complete candidate tables, registration evidence and external-use limitations."
+logical_id = "f525fc94-5411-4f93-b41b-7d4be71074fe"
+content_hash = "sha256:13f97cffb70ecb5223c0f1b37443ba8708dbb8dc5d55f1200fc2523968216583"
+size = 131674
+mtime_ms = 1796488975762
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/f525fc94-5411-4f93-b41b-7d4be71074fe/ed812fe4-71bd-4bfd-bc0f-ccf11a8d1d66"
+storage_version_token = "1796489100319165"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "DKSZkIAMsIAH_joreWOsj"
+uri = "file://docs/audits/components/2026-12-05-e5f5e132fe5c-site-ownership/REPORT.md"
+type = "text"
+title = "Site-specific routes and storage ownership audit"
+description = "Dated source assessment with prioritized findings, justified exclusions and links to retained JSON evidence."
+logical_id = "318d2863-f86d-4a9a-a664-8bdeb9d7417d"
+content_hash = "sha256:2cda4b5ef9b01259c7f0b4db0dc369b4626452510feadd9570b8746b08512f94"
+size = 22779
+mtime_ms = 1796489477213
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/318d2863-f86d-4a9a-a664-8bdeb9d7417d/695c033f-376e-4372-b477-f3741d7c44a8"
+storage_version_token = "1796489493529452"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "THRfB0sAsFNAMVKUrCX9C"
+uri = "file://docs/audits/storage/2026-12-05T16-41-55-113Z-6f67b75aa4/REPORT.md"
+type = "text"
+title = "Storage consumer audit"
+description = "Complete 1,679-method audit with classifications, evidence, rerun commands and coverage limitations. The JSON inventory and source manifest are retained alongside it in Git."
+logical_id = "3011360a-e099-4d07-ad53-9638e410fbbc"
+content_hash = "sha256:dfc8a76d170f5d94016e82cce6c0acd3241a453a6de72f806da68f65330bfa85"
+size = 481367
+mtime_ms = 1796490065356
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/3011360a-e099-4d07-ad53-9638e410fbbc/618efadf-b7a1-4aae-b2bb-8b61b73f7dd6"
+storage_version_token = "1796490079990984"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "f5FmHiJMET6xyMWmspcCS"
+uri = "file://scratch/reviews/dispatch-unused-reads-20261205.md"
+type = "text"
+title = "Dispatch read preservation notes"
+description = "Per-method caller review, preservation disposition, verification and no-help-update rationale."
+logical_id = "13b642be-6f12-43d7-b64a-f6ca3a390085"
+content_hash = "sha256:b1fc3a02b6bf6ae1dfe204d4b26d882d06aee7960c60ca1a57a86fa2bea443d0"
+size = 6406
+mtime_ms = 1796492695549
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/13b642be-6f12-43d7-b64a-f6ca3a390085/73f9afcd-10f9-49f2-80be-3caef1981677"
+storage_version_token = "1796492714839178"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "ylhicR4OSlIdtNHMLXuuc"
+uri = "file://scratch/verification/log-retention/README.md"
+type = "text"
+title = "System Log retention verification"
+description = "Verification results, safety checks, query measurements and browser evidence locations."
+logical_id = "4fb52562-732c-4e98-a049-0e8f7b9f0caa"
+content_hash = "sha256:4285ffaf3b5bca75831fb3142c7f7c62684c79bd64f9fd826d7e79ce7f6d30e2"
+size = 3759
+mtime_ms = 1796597241274
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:6df5f98a-763b-4214-8d4b-274c33305989/4fb52562-732c-4e98-a049-0e8f7b9f0caa/115ae3cb-9c47-45fb-9aba-fc2068ef4443"
+storage_version_token = "1796597301757260"
 content_type = "text/markdown"

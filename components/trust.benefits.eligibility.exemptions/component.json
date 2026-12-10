@@ -1,0 +1,14 @@
+{
+  "definition": "shared/component.ts",
+  "shared": ["shared/trust-exemption-source.ts", "shared/trust-exemption-grant.ts"],
+  "schema": ["shared/schema/trust/eligibility-exemptions-schema.ts"],
+  "storage": "server/storage.ts",
+  "startup": "server/startup.ts",
+  "metadata": "server/metadata.ts",
+  "contributions": "shared/contributions.ts",
+  "client": "client/src/contributions.tsx",
+  "migrations": [
+    "scripts/migrate/components/trust.benefits.eligibility.exemptions/001_create_exemptions.ts",
+    "scripts/migrate/components/trust.benefits.eligibility.exemptions/002_require_benefit_and_plugins.ts"
+  ]
+}

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 const fixture = vi.hoisted(() => ({ geocode: vi.fn() }));
 vi.mock("../../server/storage", () => ({ storage: {} }));
-vi.mock("../../server/services/google-geocode", () => ({ geocodeWithGoogle: fixture.geocode }));
+// Main reaches Google geocoding through the web-client request framework.
+vi.mock("../../server/services/webclient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../server/services/webclient")>()),
+  wcRequest: async () => ({ outcome: "success", value: (await fixture.geocode()).response }),
+}));
 import { addressValidationService } from "../../server/services/comm/validators/address";
 
 describe("Google parsing preserves units without borrowing city/state into line one", () => {

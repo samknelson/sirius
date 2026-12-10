@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from "../storage";
 import { runInTransaction } from "../storage/transaction-context";
 import { storageLogger, logger } from "../logger";
@@ -9,6 +10,8 @@ import {
   type SamlRoleMapping,
 } from "./auth-settings";
 import type { User, AuthIdentity } from "@shared/schema";
+import { isUserEmailConflict } from "@shared/utils/user-email";
+import type { RoleReconciliationFacts } from "./saml-observation";
 
 interface ProvisionInfo {
   externalId: string;
@@ -61,14 +64,19 @@ export async function maybeProvisionUser(
       return { user, identity };
     });
   } catch (error: any) {
-    if (error?.code !== "23505") throw error;
+    if (getDatabaseError(error)?.code !== "23505") throw error;
     // Lost the race. If the winner linked this exact provider identity,
     // continue with it; otherwise refuse (fresh transaction, per tx-race rule).
     const identity = await storage.authIdentities.getByProviderAndExternalId(
       provider,
       info.externalId,
     );
-    if (!identity) return null;
+    if (!identity) {
+      // An email collision is not evidence that this external identity owns
+      // the winning account. Refuse it; never recover by email.
+      if (isUserEmailConflict(error)) throw error;
+      return null;
+    }
     const user = await storage.users.getUser(identity.userId);
     if (!user || !user.isActive) return null;
     logger.info("Provisioning race resolved to existing identity", {
@@ -140,7 +148,7 @@ export async function reconcileMappedRoles(
   user: User,
   identity: AuthIdentity,
   attributes: Record<string, unknown>,
-): Promise<void> {
+): Promise<RoleReconciliationFacts> {
   const settings = await getAuthSettings(storage);
   const mappings = provider === "saml" ? settings.samlRoleMappings : [];
 
@@ -153,12 +161,15 @@ export async function reconcileMappedRoles(
     : [];
 
   // Nothing to do: no mappings configured and nothing previously managed.
-  if (mappings.length === 0 && previousManaged.length === 0) return;
-
-  const matchedRoleIds = new Set<string>();
-  for (const mapping of mappings) {
-    if (attributeMatches(attributes, mapping)) matchedRoleIds.add(mapping.roleId);
+  if (mappings.length === 0 && previousManaged.length === 0) {
+    return { outcome: "no_mappings", identityId: identity.id, mappings: [] };
   }
+
+  const matching = mappings.map((mapping) => attributeMatches(attributes, mapping));
+  const matchedRoleIds = new Set<string>();
+  mappings.forEach((mapping, index) => {
+    if (matching[index]) matchedRoleIds.add(mapping.roleId);
+  });
 
   const allRoles = await storage.users.getAllRoles();
   const knownRoleIds = new Set(allRoles.map((r) => r.id));
@@ -187,7 +198,7 @@ export async function reconcileMappedRoles(
       await storage.users.assignRoleToUser({ userId: user.id, roleId });
     } catch (error: any) {
       // Concurrent login already granted it; treat as held-and-managed.
-      if (error?.code !== "23505") throw error;
+      if (getDatabaseError(error)?.code !== "23505") throw error;
     }
     nextManaged.add(roleId);
     granted.push(roleId);
@@ -213,9 +224,9 @@ export async function reconcileMappedRoles(
     });
   }
 
+  const roleName = (id: string) => allRoles.find((r) => r.id === id)?.name ?? id;
   if (granted.length > 0 || revoked.length > 0) {
     clearAccessCache();
-    const roleName = (id: string) => allRoles.find((r) => r.id === id)?.name ?? id;
     setImmediate(() => {
       storageLogger.info("Authentication event: provider role reconciliation", {
         module: "auth",
@@ -232,4 +243,11 @@ export async function reconcileMappedRoles(
       });
     });
   }
+
+  return {
+    outcome: granted.length || revoked.length || changedManaged ? "changed" : "no_changes",
+    identityId: identity.id,
+    mappings, attributes, matching, allRoles, heldRoleIds: [...heldRoleIds],
+    previousManaged, nextManagedList, granted, revoked, changedManaged,
+  };
 }

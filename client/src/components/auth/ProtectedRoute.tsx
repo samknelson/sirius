@@ -1,12 +1,15 @@
 import { useAuth } from '@/contexts/AuthContext';
+import AuthCheckError from './AuthCheckError';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, AlertCircle, Shield } from 'lucide-react';
-import { Redirect, useLocation } from 'wouter';
+import { useLocation } from 'wouter';
+import { LoginRequiredRedirect } from './LoginRedirect';
 import AccessDenied from './AccessDenied';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { getTabAccessRequirements, hasTabPermission, TabEntityType } from '@shared/tabRegistry';
 import { apiRequest } from '@/lib/queryClient';
+import { useCommViewerKey } from '@/hooks/use-comm-view-access';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -50,8 +53,9 @@ class PolicyCheckError extends Error {
 }
 
 export default function ProtectedRoute({ children, permission, policy, component, componentAll, componentAny, entityId, tabId, entityType }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, authReady, hasPermission, hasComponent } = useAuth();
+  const { isAuthenticated, isLoading, authReady, authError, hasPermission, hasComponent } = useAuth();
   const [location] = useLocation();
+  const commViewerKey = useCommViewerKey();
 
   // Resolve access requirements from tab registry if tabId is provided
   // This is the SINGLE SOURCE OF TRUTH for tab-linked routes
@@ -90,7 +94,6 @@ export default function ProtectedRoute({ children, permission, policy, component
       'ledger': 'ledger',
       'employer-contacts': 'employer_contact',
       'ea': 'ea',
-      'sheet': 'edls_sheet',
       'comm': 'comm',
     };
     
@@ -115,7 +118,9 @@ export default function ProtectedRoute({ children, permission, policy, component
   
   // Check policy via API if policy prop is provided
   const { data: policyResult, isLoading: isPolicyLoading, isError: isPolicyError, error: policyError } = useQuery<DetailedPolicyResult, PolicyCheckError>({
-    queryKey: ['/api/access/policies', effectivePolicy, resourceId, detectedEntityType],
+    queryKey: detectedEntityType === 'comm'
+      ? ['/api/access/policies', effectivePolicy, resourceId, detectedEntityType, commViewerKey]
+      : ['/api/access/policies', effectivePolicy, resourceId, detectedEntityType],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (resourceId) {
@@ -144,7 +149,8 @@ export default function ProtectedRoute({ children, permission, policy, component
       return response.json();
     },
     enabled: isAuthenticated && !!effectivePolicy,
-    staleTime: 30000, // 30 seconds
+    staleTime: detectedEntityType === 'comm' ? 0 : 30000,
+    gcTime: detectedEntityType === 'comm' ? 0 : 5 * 60 * 1000,
     retry: 2,
   });
 
@@ -165,6 +171,7 @@ export default function ProtectedRoute({ children, permission, policy, component
     staleTime: 5 * 60 * 1000,
   });
 
+  if (authError) return <AuthCheckError />;
   // Show loading state while auth is not ready
   if (!authReady || isLoading) {
     return (
@@ -179,11 +186,7 @@ export default function ProtectedRoute({ children, permission, policy, component
 
   // If auth is ready and user is not authenticated, redirect to login
   if (!isAuthenticated) {
-    // Save the current location to redirect back after login
-    if (location !== '/login') {
-      sessionStorage.setItem('redirectAfterLogin', location);
-    }
-    return <Redirect to="/login" />;
+    return <LoginRequiredRedirect pathname={window.location.pathname} />;
   }
 
   // Fail closed if tab lookup failed

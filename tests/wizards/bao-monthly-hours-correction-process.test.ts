@@ -32,15 +32,15 @@ vi.mock("../../server/services/access-policy-evaluator", async original => ({
 import { storage } from "../../server/storage";
 import { db, databaseSourceInfo } from "../../server/storage/db";
 import * as schema from "../../shared/schema";
-import "../../server/plugins/wizards/plugins/bao-monthly-hours";
+import "../../components/sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours";
 import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
 import { registerChargePluginKind } from "../../server/plugins/ledger/charge";
-import { updateComponentCache } from "../../server/services/component-cache";
-import { __setDcFundEmployerCache } from "../../server/services/sitespecific/bao/dc-grant";
+import { updateComponentCache } from "../../server/services/component/cache";
+import { __setDcFundEmployerCache } from "../../components/sitespecific.bao/server/services/sitespecific/bao/dc-grant";
 import { registerWizardDispatcherRoutes } from "../../server/plugins/wizards/dispatcher";
 import { registerWizardRoutes } from "../../server/modules/wizards";
 import { wizardPluginRegistry } from "../../server/plugins/wizards/registry";
-import { BAO_STATUS_SERVER_OWNED, CORRECTION_RERUN_ADMIN_ONLY } from "../../shared/wizard-process-lifecycle";
+import { BAO_STATUS_SERVER_OWNED, CORRECTION_RERUN_ADMIN_ONLY } from "../../components/sitespecific.bao/shared/wizard-process-lifecycle";
 
 /**
  * An ordinary monthly upload completes through Process; corrections can then
@@ -49,7 +49,7 @@ import { BAO_STATUS_SERVER_OWNED, CORRECTION_RERUN_ADMIN_ONLY } from "../../shar
  * allocations alone, and posts only the charge difference — even when two
  * corrections for the month run at once. Status is server-owned.
  */
-describe.skipIf((databaseSourceInfo as any).source !== "isolated-test").sequential("BAO monthly hours correction Process", () => {
+describe.skipIf((databaseSourceInfo as any).source !== "isolated-test")("BAO monthly hours correction Process", () => {
   const YEAR = 2091, MONTH = 6, RATE = 4;
   let employerId: string, accountId: string, msId: string, industryId: string;
   let original: any, base: string, server: any;

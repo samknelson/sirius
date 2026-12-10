@@ -1,0 +1,544 @@
+Auto-merging .agents/agent_assets_metadata.toml
+CONFLICT (content): Merge conflict in .agents/agent_assets_metadata.toml
+Auto-merging .agents/memory/MEMORY.md
+CONFLICT (content): Merge conflict in .agents/memory/MEMORY.md
+Auto-merging .agents/memory/component-migration-push-parity.md
+Auto-merging .agents/memory/denorm-verify-script-circular-import.md
+Auto-merging .agents/memory/drift-gate-index-predicate-casts.md
+CONFLICT (content): Merge conflict in .agents/memory/drift-gate-index-predicate-casts.md
+Auto-merging .agents/memory/dual-db-driver-and-bootstrap.md
+Auto-merging .agents/memory/flood-framework-reuse.md
+CONFLICT (content): Merge conflict in .agents/memory/flood-framework-reuse.md
+Auto-merging .agents/memory/legacy-rawdata-table-reads.md
+Auto-merging .agents/memory/route-harness-auth-stub.md
+CONFLICT (modify/delete): .agents/memory/tab-split-into-subtabs.md deleted in bao and modified in HEAD.  Version HEAD of .agents/memory/tab-split-into-subtabs.md left in tree.
+Auto-merging .agents/memory/timezone-model.md
+Auto-merging .dockerignore
+Auto-merging .gitignore
+CONFLICT (content): Merge conflict in .gitignore
+Auto-merging Dockerfile
+CONFLICT (content): Merge conflict in Dockerfile
+Auto-merging client/src/App.tsx
+CONFLICT (content): Merge conflict in client/src/App.tsx
+Auto-merging client/src/components/bulk/existing-message-chooser-content.tsx
+CONFLICT (add/add): Merge conflict in client/src/components/bulk/existing-message-chooser-content.tsx
+Auto-merging client/src/components/bulk/list-bulk-action.tsx
+CONFLICT (content): Merge conflict in client/src/components/bulk/list-bulk-action.tsx
+Auto-merging client/src/components/comm/CommDetailContent.tsx
+Auto-merging client/src/components/comm/CommEmail.tsx
+CONFLICT (content): Merge conflict in client/src/components/comm/CommEmail.tsx
+Auto-merging client/src/components/employers/employers-table.tsx
+CONFLICT (content): Merge conflict in client/src/components/employers/employers-table.tsx
+Auto-merging client/src/components/entity-notes/EntityNotesPanel.tsx
+CONFLICT (content): Merge conflict in client/src/components/entity-notes/EntityNotesPanel.tsx
+Auto-merging client/src/components/layout/Header.tsx
+CONFLICT (content): Merge conflict in client/src/components/layout/Header.tsx
+Auto-merging client/src/components/layout/QuickSearch.tsx
+Auto-merging client/src/components/layouts/CronJobLayout.tsx
+Auto-merging client/src/components/layouts/WorkerLayout.tsx
+CONFLICT (content): Merge conflict in client/src/components/layouts/WorkerLayout.tsx
+Auto-merging client/src/components/ledger/ParticipantAllocationBox.tsx
+Auto-merging client/src/components/ledger/PaymentForm.tsx
+CONFLICT (content): Merge conflict in client/src/components/ledger/PaymentForm.tsx
+Auto-merging client/src/components/template-studio/NotifierTemplateStudio.tsx
+Auto-merging client/src/components/template-studio/TemplateStudio.tsx
+Auto-merging client/src/components/trust/ElectionForm.tsx
+CONFLICT (content): Merge conflict in client/src/components/trust/ElectionForm.tsx
+Auto-merging client/src/components/ui/simple-html-editor.tsx
+CONFLICT (content): Merge conflict in client/src/components/ui/simple-html-editor.tsx
+Auto-merging client/src/components/wizards/framework/feed/FeedMap.tsx
+CONFLICT (content): Merge conflict in client/src/components/wizards/framework/feed/FeedMap.tsx
+Auto-merging client/src/components/wizards/framework/feed/FeedResults.tsx
+Auto-merging client/src/components/workers/workers-table.tsx
+CONFLICT (content): Merge conflict in client/src/components/workers/workers-table.tsx
+Auto-merging client/src/config/navigation-registry.ts
+CONFLICT (content): Merge conflict in client/src/config/navigation-registry.ts
+Auto-merging client/src/contexts/AuthContext.tsx
+Auto-merging client/src/hooks/useTabAccess.ts
+CONFLICT (content): Merge conflict in client/src/hooks/useTabAccess.ts
+Auto-merging client/src/main.tsx
+CONFLICT (content): Merge conflict in client/src/main.tsx
+Auto-merging client/src/pages/admin/plugin-configs.tsx
+CONFLICT (content): Merge conflict in client/src/pages/admin/plugin-configs.tsx
+Auto-merging client/src/pages/all-employer-contacts.tsx
+CONFLICT (content): Merge conflict in client/src/pages/all-employer-contacts.tsx
+Auto-merging client/src/pages/bulk-message-message.tsx
+CONFLICT (content): Merge conflict in client/src/pages/bulk-message-message.tsx
+Auto-merging client/src/pages/bulk-message-recipients-add.tsx
+CONFLICT (content): Merge conflict in client/src/pages/bulk-message-recipients-add.tsx
+Auto-merging client/src/pages/config/components.tsx
+CONFLICT (content): Merge conflict in client/src/pages/config/components.tsx
+Auto-merging client/src/pages/config/entity-files.tsx
+CONFLICT (content): Merge conflict in client/src/pages/config/entity-files.tsx
+Auto-merging client/src/pages/config/ledger-payment-types.tsx
+CONFLICT (content): Merge conflict in client/src/pages/config/ledger-payment-types.tsx
+Auto-merging client/src/pages/config/ledger/account-payments.tsx
+CONFLICT (content): Merge conflict in client/src/pages/config/ledger/account-payments.tsx
+Auto-merging client/src/pages/config/ledger/settings.tsx
+CONFLICT (content): Merge conflict in client/src/pages/config/ledger/settings.tsx
+Auto-merging client/src/pages/cron-job-run.tsx
+Auto-merging client/src/pages/dispatch/job-eligible-workers.tsx
+Auto-merging client/src/pages/ea-payment-create.tsx
+CONFLICT (content): Merge conflict in client/src/pages/ea-payment-create.tsx
+Auto-merging client/src/pages/ea-payments.tsx
+CONFLICT (content): Merge conflict in client/src/pages/ea-payments.tsx
+Auto-merging client/src/pages/employer-contact-employers.tsx
+CONFLICT (modify/delete): client/src/pages/flood-events-config.tsx deleted in HEAD and modified in bao.  Version bao of client/src/pages/flood-events-config.tsx left in tree.
+Auto-merging client/src/pages/ledger/payment-batch-payments.tsx
+Auto-merging client/src/pages/login.tsx
+CONFLICT (content): Merge conflict in client/src/pages/login.tsx
+Auto-merging client/src/pages/payment-view.tsx
+CONFLICT (content): Merge conflict in client/src/pages/payment-view.tsx
+Auto-merging client/src/pages/register.tsx
+CONFLICT (content): Merge conflict in client/src/pages/register.tsx
+Auto-merging client/src/pages/wizard-view.tsx
+CONFLICT (content): Merge conflict in client/src/pages/wizard-view.tsx
+Auto-merging client/src/pages/worker-benefits-eligibility.tsx
+Auto-merging client/src/pages/worker-benefits-history.tsx
+Auto-merging client/src/pages/worker-comms-compliance.tsx
+CONFLICT (add/add): Merge conflict in client/src/pages/worker-comms-compliance.tsx
+Auto-merging client/src/pages/workers.tsx
+CONFLICT (content): Merge conflict in client/src/pages/workers.tsx
+Auto-merging client/src/plugins/_core/manifest.ts
+Auto-merging client/src/plugins/dashboard/worker-comms-compliance/WorkerCommsCompliance.tsx
+CONFLICT (add/add): Merge conflict in client/src/plugins/dashboard/worker-comms-compliance/WorkerCommsCompliance.tsx
+Auto-merging client/src/plugins/wizards/employer_onboarding/WorkerLoadStep.tsx
+Auto-merging components/bookmark/client/src/pages/bookmarks.tsx
+Auto-merging components/bookmark/client/src/plugins/dashboard/bookmarks/Bookmarks.tsx
+Auto-merging components/dispatch.dnc/server/storage/dispatch/worker-dnc.ts
+Auto-merging components/dispatch.fore/server/storage/dispatch/fore.ts
+Auto-merging components/dispatch.hfe/server/storage/dispatch/worker-hfe.ts
+Auto-merging components/edls/client/src/components/edls/SheetDetailsView.tsx
+CONFLICT (content): Merge conflict in components/edls/client/src/components/edls/SheetDetailsView.tsx
+Auto-merging components/edls/client/src/pages/edls/sheet-assignments.tsx
+CONFLICT (content): Merge conflict in components/edls/client/src/pages/edls/sheet-assignments.tsx
+Auto-merging components/edls/client/src/pages/edls/sheet-next-assignments.tsx
+Auto-merging components/edls/scripts/oneoffs/test-730-fresh-db-enable.ts
+CONFLICT (content): Merge conflict in components/edls/scripts/oneoffs/test-730-fresh-db-enable.ts
+Auto-merging components/edls/scripts/oneoffs/verify-edls-view-policy.ts
+Auto-merging components/edls/server/modules/edls/sheets.ts
+CONFLICT (content): Merge conflict in components/edls/server/modules/edls/sheets.ts
+Auto-merging components/edls/server/plugins/wizards/plugins/report-edls-scheduled-too-soon.ts
+Auto-merging components/edls/server/plugins/wizards/plugins/report-edls-soop.ts
+Auto-merging components/edls/server/storage/edls/assignments.ts
+Auto-merging components/grievance.settlement/client/src/pages/grievance-settlements.tsx
+Auto-merging components/grievance/client/src/components/layouts/GrievanceLayout.tsx
+Auto-merging components/grievance/client/src/pages/grievance-edit.tsx
+Auto-merging components/grievance/client/src/pages/grievance-status-history.tsx
+Auto-merging components/grievance/client/src/pages/grievance-view.tsx
+Auto-merging components/grievance/client/src/pages/grievances-add.tsx
+Auto-merging components/grievance/server/modules/grievances/grievances.ts
+CONFLICT (content): Merge conflict in components/grievance/server/modules/grievances/grievances.ts
+Auto-merging components/grievance/server/plugins/system/denorm/plugins/grievanceTimeline.ts
+Auto-merging components/grievance/server/storage/grievances/grievances.ts
+Auto-merging components/sitespecific.freeman/server/modules/webservices/edls-passport-export-mapper.ts
+Auto-merging components/sitespecific.freeman/server/storage/edls/passport-export.ts
+CONFLICT (content): Merge conflict in components/sitespecific.freeman/server/storage/edls/passport-export.ts
+Auto-merging components/sitespecific.gbhet.legal/client/src/components/wizards/framework/GbhetValidate.tsx
+Auto-merging components/sitespecific.gbhet.legal/server/plugins/trust/eligibility/plugins/gbhetLegal.ts
+Auto-merging components/sitespecific.gbhet.legal/server/plugins/wizards/engine/types/gbhet_legal_workers.ts
+CONFLICT (content): Merge conflict in components/sitespecific.gbhet.legal/server/plugins/wizards/engine/types/gbhet_legal_workers.ts
+Auto-merging components/sitespecific.gbhet.legal/server/plugins/wizards/engine/types/report_gbhet_legal_compliance.ts
+Auto-merging components/sitespecific.gbhet.legal/server/plugins/wizards/plugins/report-gbhet-legal-compliance.ts
+Auto-merging components/sitespecific.gbhet.pension/client/src/pages/sitespecific/gbhet/pension-payout-calculator.tsx
+Auto-merging components/sitespecific.hta/server/plugins/wizards/engine/types/hta_union_import.ts
+Auto-merging components/sitespecific.t631.client/scripts/legacy-oneoffs/t631-phone-sync-livetest.ts
+Auto-merging components/sitespecific.t631.interviews/client/src/pages/dispatch/job-t631-interview-offers.tsx
+Auto-merging components/sitespecific.t631.interviews/client/src/pages/dispatch/job-t631-interviews.tsx
+Auto-merging components/sitespecific.t631.interviews/server/modules/sitespecific/t631/interviews.ts
+Auto-merging components/sitespecific.t631.interviews/server/plugins/tokens/plugins/sitespecific-t631-interview.ts
+Auto-merging components/system.session_history/tests/auth/session-device-storage.test.ts
+CONFLICT (content): Merge conflict in components/system.session_history/tests/auth/session-device-storage.test.ts
+Auto-merging components/system.sftp.client/server/services/file-transfer-client.ts
+CONFLICT (content): Merge conflict in components/system.sftp.client/server/services/file-transfer-client.ts
+Auto-merging components/trust.providers.edi/server/plugins/trust/provider-edi/base.ts
+CONFLICT (content): Merge conflict in components/trust.providers.edi/server/plugins/trust/provider-edi/base.ts
+Auto-merging components/trust.providers.edi/server/plugins/trust/provider-edi/index.ts
+Auto-merging components/trust.providers.edi/server/plugins/trust/provider-edi/registry.ts
+CONFLICT (content): Merge conflict in components/trust.providers.edi/server/plugins/trust/provider-edi/registry.ts
+Auto-merging components/trust.providers.edi/server/plugins/wizards/plugins/trust-provider-edi.ts
+CONFLICT (content): Merge conflict in components/trust.providers.edi/server/plugins/wizards/plugins/trust-provider-edi.ts
+Auto-merging components/worker.badges/tests/worker-badge-from-note.test.ts
+Auto-merging components/worker.badges/tests/worker-badges.test.ts
+CONFLICT (content): Merge conflict in components/worker.badges/tests/worker-badges.test.ts
+Auto-merging components/worker.ratings/server/plugins/wizards/engine/types/worker_ratings_import.ts
+CONFLICT (content): Merge conflict in components/worker.ratings/server/plugins/wizards/engine/types/worker_ratings_import.ts
+Auto-merging components/worker.relations/server/storage/workers/relations.ts
+CONFLICT (content): Merge conflict in components/worker.relations/server/storage/workers/relations.ts
+Auto-merging components/worker.steward/scripts/import-stewards.ts
+Auto-merging components/worker.steward/server/plugins/dashboard/plugins/my-steward.ts
+CONFLICT (content): Merge conflict in components/worker.steward/server/plugins/dashboard/plugins/my-steward.ts
+Auto-merging components/worker.tos/server/storage/workers/tos.ts
+Auto-merging docs/architecture-decisions.md
+CONFLICT (content): Merge conflict in docs/architecture-decisions.md
+Auto-merging docs/provenance-columns.md
+Auto-merging drizzle.config.ts
+CONFLICT (content): Merge conflict in drizzle.config.ts
+Auto-merging package-lock.json
+CONFLICT (content): Merge conflict in package-lock.json
+Auto-merging package.json
+CONFLICT (content): Merge conflict in package.json
+Auto-merging replit.md
+CONFLICT (content): Merge conflict in replit.md
+Auto-merging scripts/check-migrations.ts
+CONFLICT (content): Merge conflict in scripts/check-migrations.ts
+Auto-merging scripts/db-push.ts
+CONFLICT (content): Merge conflict in scripts/db-push.ts
+Auto-merging scripts/dev/check-denorm-declarations.ts
+Auto-merging scripts/dev/check-env-registry.ts
+Auto-merging scripts/dev/check-html-utils.ts
+Auto-merging scripts/dev/check-maintenance-guards.ts
+CONFLICT (content): Merge conflict in scripts/dev/check-maintenance-guards.ts
+Auto-merging scripts/dev/check-provenance-columns.ts
+Auto-merging scripts/dev/check-storage-encapsulation.ts
+CONFLICT (content): Merge conflict in scripts/dev/check-storage-encapsulation.ts
+Auto-merging scripts/dev/lint.ts
+Auto-merging scripts/migrate/components/trust.providers.edi/001_drop_legacy_table.ts
+CONFLICT (rename/rename): scripts/migrate/components/trust.providers.edi/001_drop_legacy_table.ts renamed to components/trust.providers.edi/scripts/migrate/components/trust.providers.edi/001_drop_legacy_table.ts in HEAD and to scripts/migrate/components/trust.providers.edi/002_drop_legacy_table.ts in bao.
+Auto-merging scripts/migrate/components/trust.providers.edi/002_create_subsidiary_table.ts
+CONFLICT (rename/rename): scripts/migrate/components/trust.providers.edi/002_create_subsidiary_table.ts renamed to components/trust.providers.edi/scripts/migrate/components/trust.providers.edi/002_create_subsidiary_table.ts in HEAD and to scripts/migrate/components/trust.providers.edi/003_create_subsidiary_table.ts in bao.
+Auto-merging scripts/migrate/core/1013_charge_plugin_account_name_states.ts
+CONFLICT (modify/delete): scripts/migrate/core/1056_create_options_worker_ban_type.ts deleted in bao and modified in HEAD.  Version HEAD of scripts/migrate/core/1056_create_options_worker_ban_type.ts left in tree.
+CONFLICT (modify/delete): scripts/migrate/core/1057_create_options_note_type.ts deleted in bao and modified in HEAD.  Version HEAD of scripts/migrate/core/1057_create_options_note_type.ts left in tree.
+CONFLICT (modify/delete): scripts/migrate/core/1058_create_notes.ts deleted in bao and modified in HEAD.  Version HEAD of scripts/migrate/core/1058_create_notes.ts left in tree.
+CONFLICT (modify/delete): scripts/migrate/core/1059_ledger_accounts_sirius_id.ts deleted in bao and modified in HEAD.  Version HEAD of scripts/migrate/core/1059_ledger_accounts_sirius_id.ts left in tree.
+CONFLICT (modify/delete): scripts/migrate/core/1060_ws_bundles_to_grants.ts deleted in bao and modified in HEAD.  Version HEAD of scripts/migrate/core/1060_ws_bundles_to_grants.ts left in tree.
+Auto-merging scripts/migrate/core/1091_seed_edls_sheet_provenance.ts
+CONFLICT (rename/rename): scripts/migrate/core/1091_seed_edls_sheet_provenance.ts renamed to components/edls/scripts/migrate/core/1091_seed_edls_sheet_provenance.ts in HEAD and to scripts/migrate/core/1166_seed_edls_sheet_provenance.ts in bao.
+Auto-merging scripts/migrate/core/1100_seed_bookmark_provenance.ts
+CONFLICT (rename/rename): scripts/migrate/core/1100_seed_bookmark_provenance.ts renamed to components/bookmark/scripts/migrate/core/1100_seed_bookmark_provenance.ts in HEAD and to scripts/migrate/core/1175_seed_bookmark_provenance.ts in bao.
+Auto-merging scripts/migrate/core/1101_drop_bookmarks_created_at.ts
+CONFLICT (rename/rename): scripts/migrate/core/1101_drop_bookmarks_created_at.ts renamed to components/bookmark/scripts/migrate/core/1101_drop_bookmarks_created_at.ts in HEAD and to scripts/migrate/core/1176_drop_bookmarks_created_at.ts in bao.
+Auto-merging scripts/migrate/core/1107_create_snapshots.ts
+Auto-merging scripts/migrate/core/1108_delete_legacy_cleanup_cron_configs.ts
+Auto-merging scripts/migrate/core/1109_create_business_calendars.ts
+Auto-merging scripts/migrate/core/1110_add_employer_business_calendar.ts
+Auto-merging scripts/migrate/core/1111_dashboard_roles_array.ts
+Auto-merging scripts/migrate/core/1112_add_dispatch_is_primary.ts
+Auto-merging scripts/migrate/core/1113_create_help.ts
+Auto-merging scripts/migrate/core/1114_options_event_type_sirius_id_nullable.ts
+Auto-merging scripts/migrate/core/1115_files_file_system_id.ts
+Auto-merging scripts/migrate/core/1135_create_plugin_configs_quicksearch.ts
+Auto-merging scripts/migrate/core/1136_create_wc_cache.ts
+Auto-merging scripts/migrate/core/1137_backfill_wc_cache_phone_lookup.ts
+Auto-merging scripts/migrate/core/1138_backfill_wc_cache_address_verification.ts
+Auto-merging scripts/migrate/core/1139_create_wc_stats.ts
+Auto-merging scripts/migrate/core/1140_wc_stats_ymd.ts
+Auto-merging scripts/migrate/core/1141_create_ws_stats.ts
+Auto-merging scripts/migrate/core/1142_add_comm_send_key.ts
+Auto-merging scripts/migrate/core/1143_delete_web_usage_alert_scan_cron_config.ts
+Auto-merging scripts/migrate/core/1144_add_users_timezone.ts
+Auto-merging scripts/migrate/core/1145_create_entity_files.ts
+Auto-merging scripts/migrate/core/1146_rename_notes_to_entity_notes.ts
+Auto-merging scripts/migrate/core/1147_rename_entity_notes_entity_type_to_context_id.ts
+Auto-merging scripts/migrate/core/1148_rename_trust_provider_file_context.ts
+Auto-merging scripts/migrate/core/1149_create_options_file_type.ts
+Auto-merging scripts/migrate/core/1150_rename_note_type_entity_types_key.ts
+Auto-merging scripts/migrate/core/1152_create_entity_metadata.ts
+Auto-merging scripts/migrate/core/1153_rename_orphan_sweep_cron_ids.ts
+Auto-merging scripts/migrate/core/1154_seed_plugin_config_provenance.ts
+Auto-merging scripts/migrate/core/1155_drop_plugin_config_timestamps.ts
+Auto-merging scripts/migrate/core/1156_seed_wizard_mapping_provenance.ts
+Auto-merging scripts/migrate/core/1157_drop_wizard_mapping_timestamps.ts
+Auto-merging scripts/migrate/core/1158_retire_ledger_provenance_columns.ts
+Auto-merging scripts/migrate/core/1159_seed_snapshot_provenance.ts
+Auto-merging scripts/migrate/core/1160_drop_snapshot_author_columns.ts
+Auto-merging scripts/migrate/core/1161_seed_ws_client_provenance.ts
+Auto-merging scripts/migrate/core/1162_drop_ws_client_timestamps.ts
+Auto-merging scripts/migrate/core/1163_seed_contact_provenance.ts
+Auto-merging scripts/migrate/core/1164_drop_contact_timestamps.ts
+Auto-merging scripts/migrate/core/1165_retire_auth_identity_timestamps.ts
+Auto-merging scripts/migrate/core/1167_seed_dispatch_provenance.ts
+Auto-merging scripts/migrate/core/1168_drop_dispatch_created_at.ts
+Auto-merging scripts/migrate/core/1169_seed_users_roles_provenance.ts
+Auto-merging scripts/migrate/core/1170_drop_users_roles_timestamps.ts
+Auto-merging scripts/migrate/core/1171_seed_policy_history_provenance.ts
+Auto-merging scripts/migrate/core/1172_drop_policy_history_created_at.ts
+Auto-merging scripts/migrate/core/1173_seed_worker_status_history_provenance.ts
+Auto-merging scripts/migrate/core/1174_drop_worker_msh_created_at.ts
+Auto-merging scripts/migrate/core/1177_add_entity_metadata_rev.ts
+Auto-merging scripts/migrate/core/1178_remove_process_entity_metadata.ts
+Auto-merging scripts/migrate/core/1179_own_process_capture_provenance.ts
+Auto-merging scripts/migrate/core/1180_rename_entity_metadata_table_name_to_context_id.ts
+Auto-merging scripts/migrate/core/1181_restore_process_local_provenance.ts
+Auto-merging scripts/migrate/core/1182_allow_unknown_process_provenance.ts
+Auto-merging scripts/migrate/core/1183_restore_ledger_metadata.ts
+Auto-merging scripts/migrate/core/1184_unify_medium_message_fields.ts
+Auto-merging scripts/migrate/core/1185_create_letter_templates.ts
+Auto-merging scripts/migrate/core/1209_rename_payment_gateway_kind_to_wc_vendors.ts
+Auto-merging scripts/migrate/core/1210_delete_legacy_comm_service_configs.ts
+Auto-merging scripts/migrate/core/1211_retarget_twilio_lookup_usage_alerts.ts
+Auto-merging scripts/migrate/core/1212_wc_stats_configuration.ts
+Auto-merging scripts/migrate/core/1213_merge_wc_stats_on_configuration_delete.ts
+Auto-merging scripts/migrate/core/1214_rename_btu_cardcheck_vendor.ts
+Auto-merging scripts/migrate/core/1215_wc_cache_configuration.ts
+Auto-merging scripts/migrate/core/1216_add_ws_clients_data.ts
+Auto-merging scripts/migrate/core/1217_unify_job_runs.ts
+Auto-merging scripts/migrate/core/1218_oneoff_run_state.ts
+Auto-merging scripts/migrate/index.ts
+CONFLICT (content): Merge conflict in scripts/migrate/index.ts
+Auto-merging scripts/migration-contracts/process-provenance.ts
+Auto-merging scripts/oneoffs/populate-martian-workers.ts
+CONFLICT (content): Merge conflict in scripts/oneoffs/populate-martian-workers.ts
+Auto-merging scripts/oneoffs/verify-file-browser-routes.ts
+Auto-merging scripts/post-merge.sh
+Auto-merging server/app-init.ts
+CONFLICT (content): Merge conflict in server/app-init.ts
+Auto-merging server/auth/index.ts
+CONFLICT (content): Merge conflict in server/auth/index.ts
+Auto-merging server/auth/local-seed.ts
+Auto-merging server/auth/providers/clerk.ts
+CONFLICT (content): Merge conflict in server/auth/providers/clerk.ts
+Auto-merging server/auth/providers/local.ts
+Auto-merging server/auth/providers/replit.ts
+CONFLICT (content): Merge conflict in server/auth/providers/replit.ts
+Auto-merging server/auth/providers/saml.ts
+Auto-merging server/auth/session-store.ts
+Auto-merging server/config/env-registry.ts
+CONFLICT (modify/delete): server/cron/scheduler.ts deleted in HEAD and modified in bao.  Version bao of server/cron/scheduler.ts left in tree.
+CONFLICT (modify/delete): server/flood/events.ts deleted in HEAD and modified in bao.  Version bao of server/flood/events.ts left in tree.
+Auto-merging server/middleware/webservice-auth.ts
+Auto-merging server/modules/access-policies.ts
+CONFLICT (content): Merge conflict in server/modules/access-policies.ts
+Auto-merging server/modules/bulk/deliver-postal.ts
+CONFLICT (content): Merge conflict in server/modules/bulk/deliver-postal.ts
+Auto-merging server/modules/bulk/deliver.ts
+Auto-merging server/modules/bulk/messages.ts
+CONFLICT (content): Merge conflict in server/modules/bulk/messages.ts
+Auto-merging server/modules/cardchecks.ts
+Auto-merging server/modules/comm.ts
+Auto-merging server/modules/components.ts
+Auto-merging server/modules/contact-postal.ts
+CONFLICT (content): Merge conflict in server/modules/contact-postal.ts
+Auto-merging server/modules/dispatch/jobs.ts
+CONFLICT (content): Merge conflict in server/modules/dispatch/jobs.ts
+Auto-merging server/modules/employers/contacts.ts
+CONFLICT (content): Merge conflict in server/modules/employers/contacts.ts
+Auto-merging server/modules/employers/employers.ts
+CONFLICT (content): Merge conflict in server/modules/employers/employers.ts
+Auto-merging server/modules/entity-files-contexts.ts
+CONFLICT (content): Merge conflict in server/modules/entity-files-contexts.ts
+Auto-merging server/modules/entity-notes.ts
+Auto-merging server/modules/event-notifier-meta.ts
+Auto-merging server/modules/ledger/accounts.ts
+Auto-merging server/modules/ledger/ea.ts
+Auto-merging server/modules/ledger/payments.ts
+CONFLICT (content): Merge conflict in server/modules/ledger/payments.ts
+Auto-merging server/modules/letter-templates.ts
+CONFLICT (content): Merge conflict in server/modules/letter-templates.ts
+Auto-merging server/modules/masquerade.ts
+Auto-merging server/modules/options-routes.ts
+CONFLICT (content): Merge conflict in server/modules/options-routes.ts
+Auto-merging server/modules/options-write-rules.ts
+CONFLICT (content): Merge conflict in server/modules/options-write-rules.ts
+Auto-merging server/modules/phone-numbers.ts
+Auto-merging server/modules/sitespecific/bao/echp.ts
+Auto-merging server/modules/sitespecific/btu/territories.ts
+Auto-merging server/modules/system/cron.ts
+Auto-merging server/modules/system/flood.ts
+CONFLICT (content): Merge conflict in server/modules/system/flood.ts
+Auto-merging server/modules/system/oneoff.ts
+Auto-merging server/modules/system/variable-registry.ts
+CONFLICT (content): Merge conflict in server/modules/system/variable-registry.ts
+Auto-merging server/modules/template-preview.ts
+Auto-merging server/modules/trust/provider/contacts.ts
+CONFLICT (content): Merge conflict in server/modules/trust/provider/contacts.ts
+Auto-merging server/modules/users.ts
+CONFLICT (content): Merge conflict in server/modules/users.ts
+Auto-merging server/modules/wizards.ts
+CONFLICT (content): Merge conflict in server/modules/wizards.ts
+Auto-merging server/modules/worker-hours.ts
+Auto-merging server/modules/worker-msh.ts
+Auto-merging server/modules/workers/ids.ts
+Auto-merging server/plugins/_core/gating.ts
+CONFLICT (content): Merge conflict in server/plugins/_core/gating.ts
+Auto-merging server/plugins/_core/types.ts
+CONFLICT (content): Merge conflict in server/plugins/_core/types.ts
+Auto-merging server/plugins/dashboard/index.ts
+Auto-merging server/plugins/dashboard/registry.ts
+Auto-merging server/plugins/event-notifier/dispatcher.ts
+Auto-merging server/plugins/event-notifier/index.ts
+CONFLICT (content): Merge conflict in server/plugins/event-notifier/index.ts
+Auto-merging server/plugins/event-notifier/registry.ts
+Auto-merging server/plugins/event-notifier/template-schema.ts
+CONFLICT (content): Merge conflict in server/plugins/event-notifier/template-schema.ts
+Auto-merging server/plugins/event-notifier/token-templates.ts
+Auto-merging server/plugins/event-notifier/types.ts
+CONFLICT (content): Merge conflict in server/plugins/event-notifier/types.ts
+Auto-merging server/plugins/ledger/charge/executor.ts
+CONFLICT (content): Merge conflict in server/plugins/ledger/charge/executor.ts
+Auto-merging server/plugins/ledger/charge/index.ts
+Auto-merging server/plugins/ledger/charge/listener.ts
+CONFLICT (content): Merge conflict in server/plugins/ledger/charge/listener.ts
+Auto-merging server/plugins/ledger/charge/plugins/paymentSimpleAllocation.ts
+CONFLICT (content): Merge conflict in server/plugins/ledger/charge/plugins/paymentSimpleAllocation.ts
+Auto-merging server/plugins/ledger/charge/types.ts
+Auto-merging server/plugins/menu/plugins/default.ts
+CONFLICT (content): Merge conflict in server/plugins/menu/plugins/default.ts
+Auto-merging server/plugins/menu/resolve.ts
+CONFLICT (content): Merge conflict in server/plugins/menu/resolve.ts
+Auto-merging server/plugins/quicksearch/plugins/worker.ts
+Auto-merging server/plugins/system/cron/index.ts
+CONFLICT (content): Merge conflict in server/plugins/system/cron/index.ts
+Auto-merging server/plugins/system/cron/registry.ts
+Auto-merging server/plugins/system/cron/types.ts
+Auto-merging server/plugins/system/denorm/index.ts
+Auto-merging server/plugins/system/denorm/registry.ts
+CONFLICT (content): Merge conflict in server/plugins/system/denorm/registry.ts
+Auto-merging server/plugins/system/denorm/types.ts
+Auto-merging server/plugins/system/oneoff/types.ts
+Auto-merging server/plugins/system/status/index.ts
+Auto-merging server/plugins/tokens/index.ts
+CONFLICT (content): Merge conflict in server/plugins/tokens/index.ts
+Auto-merging server/plugins/tokens/plugins/dispatch.ts
+CONFLICT (content): Merge conflict in server/plugins/tokens/plugins/dispatch.ts
+Auto-merging server/plugins/trust/eligibility/base.ts
+Auto-merging server/plugins/trust/eligibility/executor.ts
+CONFLICT (content): Merge conflict in server/plugins/trust/eligibility/executor.ts
+Auto-merging server/plugins/trust/eligibility/index.ts
+CONFLICT (content): Merge conflict in server/plugins/trust/eligibility/index.ts
+Auto-merging server/plugins/trust/eligibility/plugins/election.ts
+CONFLICT (content): Merge conflict in server/plugins/trust/eligibility/plugins/election.ts
+Auto-merging server/plugins/trust/eligibility/types.ts
+Auto-merging server/plugins/wc-vendors/index.ts
+Auto-merging server/plugins/wc-vendors/plugins/google-geocoding.ts
+Auto-merging server/plugins/wc-vendors/plugins/postal.ts
+CONFLICT (content): Merge conflict in server/plugins/wc-vendors/plugins/postal.ts
+Auto-merging server/plugins/wc-vendors/plugins/stripe.ts
+CONFLICT (content): Merge conflict in server/plugins/wc-vendors/plugins/stripe.ts
+Auto-merging server/plugins/wc-vendors/registry.ts
+Auto-merging server/plugins/wc-vendors/types.ts
+Auto-merging server/plugins/wizards/dispatcher.ts
+CONFLICT (content): Merge conflict in server/plugins/wizards/dispatcher.ts
+Auto-merging server/plugins/wizards/engine/feed.ts
+CONFLICT (content): Merge conflict in server/plugins/wizards/engine/feed.ts
+Auto-merging server/plugins/wizards/index.ts
+CONFLICT (content): Merge conflict in server/plugins/wizards/index.ts
+Auto-merging server/plugins/wizards/plugins/employer-onboarding.ts
+Auto-merging server/plugins/wizards/plugins/feed-steps.ts
+CONFLICT (content): Merge conflict in server/plugins/wizards/plugins/feed-steps.ts
+CONFLICT (modify/delete): server/plugins/wizards/plugins/gbhet-legal-workers.ts deleted in HEAD and modified in bao.  Version bao of server/plugins/wizards/plugins/gbhet-legal-workers.ts left in tree.
+Auto-merging server/plugins/wizards/registry.ts
+Auto-merging server/plugins/wizards/types.ts
+Auto-merging server/routes.ts
+CONFLICT (content): Merge conflict in server/routes.ts
+Auto-merging server/services/benefits-scan.ts
+CONFLICT (content): Merge conflict in server/services/benefits-scan.ts
+Auto-merging server/services/boot/empty-db-bootstrap.ts
+Auto-merging server/services/btu-member-status-scan.ts
+CONFLICT (modify/delete): server/services/cardcheck-revocation-notifications.ts deleted in HEAD and modified in bao.  Version bao of server/services/cardcheck-revocation-notifications.ts left in tree.
+Auto-merging server/services/comm/callback-handlers/handler.ts
+CONFLICT (content): Merge conflict in server/services/comm/callback-handlers/handler.ts
+Auto-merging server/services/comm/callback-handlers/lob.ts
+CONFLICT (content): Merge conflict in server/services/comm/callback-handlers/lob.ts
+Auto-merging server/services/comm/senders/email.ts
+Auto-merging server/services/comm/senders/postal.ts
+CONFLICT (content): Merge conflict in server/services/comm/senders/postal.ts
+Auto-merging server/services/comm/validators/address.ts
+CONFLICT (modify/delete): server/services/component-cache.ts deleted in HEAD and modified in bao.  Version bao of server/services/component-cache.ts left in tree.
+Auto-merging server/services/component/lifecycle.ts
+CONFLICT (content): Merge conflict in server/services/component/lifecycle.ts
+Auto-merging server/services/component/schema-push.ts
+Auto-merging server/services/entity-files/delete-cleanup.ts
+CONFLICT (content): Merge conflict in server/services/entity-files/delete-cleanup.ts
+Auto-merging server/services/entity-files/registry.ts
+Auto-merging server/services/event-bus.ts
+CONFLICT (content): Merge conflict in server/services/event-bus.ts
+Auto-merging server/services/logs-transport.ts
+CONFLICT (content): Merge conflict in server/services/logs-transport.ts
+Auto-merging server/services/webclient/client.ts
+Auto-merging server/services/webclient/wc-vendor-context.ts
+Auto-merging server/services/websocket.ts
+CONFLICT (content): Merge conflict in server/services/websocket.ts
+CONFLICT (modify/delete): server/services/worker-ban-notifications.ts deleted in HEAD and modified in bao.  Version bao of server/services/worker-ban-notifications.ts left in tree.
+Auto-merging server/storage/advisory-lock.ts
+CONFLICT (content): Merge conflict in server/storage/advisory-lock.ts
+Auto-merging server/storage/bulk/messages.ts
+CONFLICT (content): Merge conflict in server/storage/bulk/messages.ts
+Auto-merging server/storage/bulk/participants.ts
+Auto-merging server/storage/cardchecks.ts
+CONFLICT (content): Merge conflict in server/storage/cardchecks.ts
+Auto-merging server/storage/contacts.ts
+CONFLICT (content): Merge conflict in server/storage/contacts.ts
+Auto-merging server/storage/database.ts
+CONFLICT (content): Merge conflict in server/storage/database.ts
+Auto-merging server/storage/db.ts
+Auto-merging server/storage/dispatch/dispatches.ts
+Auto-merging server/storage/dispatch/eligible-workers.ts
+Auto-merging server/storage/employers/contacts.ts
+Auto-merging server/storage/employers/employers.ts
+Auto-merging server/storage/employers/policy-history.ts
+CONFLICT (content): Merge conflict in server/storage/employers/policy-history.ts
+Auto-merging server/storage/entity-files-context-tables.ts
+CONFLICT (content): Merge conflict in server/storage/entity-files-context-tables.ts
+Auto-merging server/storage/entity-files.ts
+CONFLICT (content): Merge conflict in server/storage/entity-files.ts
+Auto-merging server/storage/entity-metadata-record-tables.ts
+CONFLICT (content): Merge conflict in server/storage/entity-metadata-record-tables.ts
+Auto-merging server/storage/entity-notes.ts
+Auto-merging server/storage/index.ts
+Auto-merging server/storage/ledger.ts
+CONFLICT (content): Merge conflict in server/storage/ledger.ts
+Auto-merging server/storage/middleware/logging.ts
+Auto-merging server/storage/system/plugin-configs.ts
+CONFLICT (content): Merge conflict in server/storage/system/plugin-configs.ts
+Auto-merging server/storage/system/sessions.ts
+CONFLICT (content): Merge conflict in server/storage/system/sessions.ts
+Auto-merging server/storage/system/variables.ts
+Auto-merging server/storage/trust/benefits.ts
+Auto-merging server/storage/trust/elections.ts
+CONFLICT (content): Merge conflict in server/storage/trust/elections.ts
+Auto-merging server/storage/trust/provider/contacts.ts
+Auto-merging server/storage/trust/providers.ts
+Auto-merging server/storage/trust/wmb.ts
+CONFLICT (content): Merge conflict in server/storage/trust/wmb.ts
+Auto-merging server/storage/unified-options.ts
+CONFLICT (content): Merge conflict in server/storage/unified-options.ts
+Auto-merging server/storage/users.ts
+Auto-merging server/storage/webservices.ts
+Auto-merging server/storage/wizards.ts
+CONFLICT (content): Merge conflict in server/storage/wizards.ts
+Auto-merging server/storage/worker-comms-compliance.ts
+CONFLICT (add/add): Merge conflict in server/storage/worker-comms-compliance.ts
+Auto-merging server/storage/worker-hours.ts
+CONFLICT (content): Merge conflict in server/storage/worker-hours.ts
+Auto-merging server/storage/worker-msh.ts
+Auto-merging server/storage/worker-wsh.ts
+Auto-merging server/storage/workers.ts
+CONFLICT (content): Merge conflict in server/storage/workers.ts
+Auto-merging server/storage/workers/ids.ts
+CONFLICT (content): Merge conflict in server/storage/workers/ids.ts
+Auto-merging server/vite.ts
+CONFLICT (content): Merge conflict in server/vite.ts
+Auto-merging shared/access-policies/file/read.ts
+Auto-merging shared/access-policies/loader.ts
+CONFLICT (content): Merge conflict in shared/access-policies/loader.ts
+Auto-merging shared/components.ts
+CONFLICT (content): Merge conflict in shared/components.ts
+Auto-merging shared/permissions.ts
+CONFLICT (content): Merge conflict in shared/permissions.ts
+Auto-merging shared/schema.ts
+CONFLICT (content): Merge conflict in shared/schema.ts
+Auto-merging shared/schema/bulk/schema.ts
+Auto-merging shared/tabRegistry.ts
+CONFLICT (content): Merge conflict in shared/tabRegistry.ts
+Auto-merging shared/utils/date.ts
+CONFLICT (content): Merge conflict in shared/utils/date.ts
+Auto-merging shared/utils/html/policies.ts
+Auto-merging shared/utils/html/sanitize.ts
+CONFLICT (content): Merge conflict in shared/utils/html/sanitize.ts
+Auto-merging shared/worker-comms-compliance.ts
+CONFLICT (add/add): Merge conflict in shared/worker-comms-compliance.ts
+Auto-merging tests/auth/session-idle-timeout.test.ts
+Auto-merging tests/comm/worker-comms-benefit-history-db.test.ts
+CONFLICT (add/add): Merge conflict in tests/comm/worker-comms-benefit-history-db.test.ts
+Auto-merging tests/comm/worker-comms-compliance.test.ts
+CONFLICT (add/add): Merge conflict in tests/comm/worker-comms-compliance.test.ts
+CONFLICT (modify/delete): tests/event-notifier/template-capability.test.ts deleted in HEAD and modified in bao.  Version bao of tests/event-notifier/template-capability.test.ts left in tree.
+Auto-merging tests/oneoff/routes.test.ts
+Auto-merging tests/oneoff/runner.test.ts
+Auto-merging tests/webclient/wc-vendor-contract.test.ts
+CONFLICT (content): Merge conflict in tests/webclient/wc-vendor-contract.test.ts
+Auto-merging vite.config.ts
+CONFLICT (content): Merge conflict in vite.config.ts
+Automatic merge failed; fix conflicts and then commit the result.

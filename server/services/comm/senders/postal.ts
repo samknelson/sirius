@@ -482,6 +482,7 @@ export async function sendPostal(request: SendPostalRequest): Promise<SendPostal
           data: {
             ...(current.data as object),
             letterId: sendResult.letterId,
+            callbackVendorConfigId: sendResult.details?.vendorConfigId,
             expectedDeliveryDate: sendResult.expectedDeliveryDate,
             trackingNumber: sendResult.trackingNumber,
           },

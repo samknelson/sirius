@@ -1,7 +1,9 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import { storage } from "../storage";
 import { logger, storageLogger } from "../logger";
 import { getEnvironmentVariable } from "../config/env-registry";
 import { clearAccessCache } from "../services/access-policy-evaluator";
+import { isUserEmailConflict } from "@shared/utils/user-email";
 
 /**
  * Guarantee an admin account from environment variables.
@@ -269,7 +271,7 @@ async function ensureAdminRole(
         // Lost a race with another booting task creating the same reserved
         // role name (Task #1350: two services boot against one database).
         // Adopt theirs — it is being built exactly the same way.
-        if (error?.code !== "23505") throw error;
+        if (getDatabaseError(error)?.code !== "23505") throw error;
         target = (await storage.users.getAllRoles()).find((r) => r.name === name) ?? null;
         if (!target) throw error;
       }
@@ -352,7 +354,7 @@ export async function ensureLocalAdminAccount(): Promise<LocalAdminReport> {
         report.guarantees.account = "created";
       } catch (error: any) {
         // Lost a race with another boot or a concurrent signup.
-        if (error?.code !== "23505") throw error;
+        if (!isUserEmailConflict(error)) throw error;
         user = await storage.users.getUserByEmail(email);
         if (!user) throw error;
         report.guarantees.account = "already-correct";

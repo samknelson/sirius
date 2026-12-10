@@ -1,3 +1,4 @@
+import { getDatabaseError } from "@shared/utils/database-error";
 import type { Express, Request, Response, NextFunction } from "express";
 import { storage } from "../../storage";
 import { insertVariableSchema } from "@shared/schema";
@@ -222,7 +223,7 @@ export function registerVariableRoutes(
     } catch (error) {
       if (error instanceof Error && error.name === "ZodError") {
         res.status(400).json({ message: "Invalid variable data" });
-      } else if (error instanceof Error && 'code' in error && (error as any).code === '23505') {
+      } else if (getDatabaseError(error)?.code === '23505') {
         res.status(409).json({ message: "Variable name already exists" });
       } else {
         res.status(500).json({ message: "Failed to create variable" });
@@ -300,7 +301,7 @@ export function registerVariableRoutes(
     } catch (error) {
       if (error instanceof Error && error.name === "ZodError") {
         res.status(400).json({ message: "Invalid variable data" });
-      } else if (error instanceof Error && 'code' in error && (error as any).code === '23505') {
+      } else if (getDatabaseError(error)?.code === '23505') {
         res.status(409).json({ message: "Variable name already exists" });
       } else {
         res.status(500).json({ message: "Failed to update variable" });

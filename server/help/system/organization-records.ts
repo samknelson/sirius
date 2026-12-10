@@ -1,16 +1,16 @@
 import type { SystemHelpEntry } from "./index";
 
-const entityRoots = ["/workers/%", "/employers/%", "/trust/provider/%"];
+const entityRoots = ["/workers/%", "/employers/%"];
 
 export const organizationRecordHelp: SystemHelpEntry[] = [
   {
     id: "system:entity-notes",
     paths: [...entityRoots.map(root => `${root}/notes`), "/grievance/%/notes"],
-    summary: "Record typed notes for the displayed entity, keeping subjects and tags useful while protecting sensitive information and preserving the intended context.",
+    summary: "Record typed notes for the displayed entity, keeping subjects clear while protecting sensitive information and preserving the intended context.",
     details: `
       <h3>Purpose</h3><p>Use Notes to record follow-up information, not to replace a case decision or a financial transaction.</p>
-      <h3>Before you start</h3><p>You need the entity's note access and its Entity Notes area enabled. Offered note types must apply to this record type; BAO tags are conditional.</p>
-      <h3>How to use this page</h3><ol><li>Check the entity and existing notes, clearing the type filter if needed.</li><li>Choose an applicable note type and enter a Subject and the relevant content.</li><li>Select available tags only when they describe this note.</li><li>Before saving or deleting, review the information and who can access this entity.</li></ol>
+      <h3>Before you start</h3><p>You need the entity's note access and its Entity Notes area enabled. Offered note types must apply to this record type. Additional note fields depend on enabled features.</p>
+      <h3>How to use this page</h3><ol><li>Check the entity and existing notes, clearing the type filter if needed.</li><li>Choose an applicable note type and enter a Subject and the relevant content.</li><li>Before saving or deleting, review the information and who can access this entity.</li></ol>
       <h3>Limitations and common problems</h3><p>A note does not send a message or complete an appeal outcome. Do not put passwords, access links, or payment credentials in notes. A hidden or removed note type may prevent reuse; ask an administrator to check its context rather than choosing an unrelated type.</p>`,
   },
   {
@@ -25,13 +25,13 @@ export const organizationRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:entity-related-work",
-    paths: [...entityRoots.map(root => `${root}/cases`), "/workers/%/grievances", "/employers/%/grievances"],
-    summary: "Find cases or grievances linked to this record and open the underlying workflow to review ownership, evidence, deadlines, and decisions.",
+    paths: ["/workers/%/grievances", "/employers/%/grievances"],
+    summary: "Find grievances linked to this record and open the underlying workflow to review ownership, evidence, deadlines, and decisions.",
     details: `
-      <h3>Purpose</h3><p>Use the related-work tab to locate the actual case or grievance rather than maintaining its outcome in an unrelated note.</p>
-      <h3>Before you start</h3><p>The entity tab, linked workflow, and required components have separate access checks. BAO cases and grievances are different workflows.</p>
-      <h3>How to use this page</h3><ol><li>Confirm the current entity.</li><li>Review the linked records and their dates or statuses.</li><li>Open the relevant case or grievance to inspect evidence and authorized actions.</li></ol>
-      <h3>Limitations and common problems</h3><p>An empty list can mean no linked work or unavailable scope, not that no dispute exists elsewhere. Creating a second case does not resume an existing one. Use the destination's appeal or grievance guidance before consequential actions.</p>`,
+      <h3>Purpose</h3><p>Use the related-work tab to locate the actual grievance rather than maintaining its outcome in an unrelated note.</p>
+      <h3>Before you start</h3><p>The entity tab, linked workflow, and required components have separate access checks.</p>
+      <h3>How to use this page</h3><ol><li>Confirm the current entity.</li><li>Review the linked records and their dates or statuses.</li><li>Open the relevant grievance to inspect evidence and authorized actions.</li></ol>
+      <h3>Limitations and common problems</h3><p>An empty list can mean no linked work or unavailable scope, not that no dispute exists elsewhere. Use the destination's grievance guidance before consequential actions.</p>`,
   },
   {
     id: "system:entity-record-history",
@@ -99,9 +99,10 @@ export const organizationRecordHelp: SystemHelpEntry[] = [
     summary: "Review organizing completeness for the selected employer population and protect worker information before downloading a missing-cardcheck or organizing report.",
     details: `
       <h3>Purpose</h3><p>Use organizing groups and missing-cardcheck views to identify records needing follow-up.</p>
-      <h3>Before you start</h3><p>Staff access and the relevant BTU or cardcheck features are required. Configured groups, required cardchecks, and employment scope determine the population.</p>
-      <h3>How to use this page</h3><ol><li>Check filters, employer, status groups, and the new-member window where offered.</li><li>Open a worker to inspect the underlying evidence.</li><li>Before exporting, verify scope and keep the download in an approved location.</li></ol>
-      <h3>Limitations and common problems</h3><p>Missing evidence is not a refusal to participate. Group settings can change counts without changing workers. These site-specific fields are not universal across organizations.</p>`,
+      <h3>Before you start</h3><p>This BTU report requires both <strong>BTU</strong> and <strong>Card Check</strong> enabled, plus staff access. Administrators can select <strong>Status Groups</strong> to change <strong>Organizing List Settings</strong>. Worker Steward is optional; without it, steward contacts are omitted. School information comes from BTU school records.</p>
+      <h3>How to use this page</h3><ol><li>Review the totals, then narrow the employer cards by search, employer type, region, or school type.</li><li>Open <strong>View Missing Card Checks</strong> on an employer to review workers needing follow-up. Open a worker to inspect the underlying evidence.</li><li>Administrators can set employment status groups, the new-member window from 1 to 365 days, and the bargaining units used for missing-dues estimates. At most one group can be primary. Without a primary status selection, counts use statuses marked employed.</li><li>Before exporting, verify scope and keep the download in an approved location. <strong>Download All PDF</strong> includes all returned employers, not just the filtered cards; <strong>Download PDF</strong> on the employer drill-down includes all returned workers, regardless of its search filter.</li></ol>
+      <h3>Results and status meanings</h3><p>Employer cards show active employers and each worker's latest employment record at that employer. Any signed cardcheck counts toward signed totals, regardless of definition. The drill-down also identifies <strong>BU Mismatch</strong> and <strong>Termination Expired</strong>: a return after at least 30 days not employed may require a new cardcheck when the latest signed card predates that termination. New members are workers whose earliest currently signed card falls within the configured window.</p>
+      <h3>Limitations and common problems</h3><p>The card totals and drill-down can differ because the drill-down checks validity as well as missing signatures. Distinct totals count each worker once and can include employment at inactive employers; new members are not restricted to the displayed active employers. Filters change the cards, not the overall totals or new-member list. Missing-dues figures are estimates using the lowest positive configured rate per bargaining unit, not posted charges; an empty dues-unit selection includes all units. Group settings change counts without changing worker records. Missing evidence is not a refusal to participate. If the report fails to load, investigate the error rather than treating it as an empty population.</p>`,
   },
   {
     id: "system:worker-political-profile",
@@ -115,13 +116,13 @@ export const organizationRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:organization-contact-links",
-    paths: ["/employer-contacts/all", "/employer-contacts/%", "/employer-contacts/%/edit", "/employer-contacts/%/name", "/employer-contacts/%/employers", "/trust-provider-contacts/%", "/trust-provider-contacts/%/edit", "/trust-provider-contacts/%/name", "/trust-provider-contacts/%/providers"],
+    paths: ["/employer-contacts/all", "/employer-contacts/%", "/employer-contacts/%/edit", "/employer-contacts/%/name", "/employer-contacts/%/employers"],
     summary: "Maintain contacts and their organization associations, distinguishing a shared contact record from membership links and a separate sign-in account.",
     details: `
-      <h3>Purpose</h3><p>Review contact identity and the employers or providers to which the contact is linked.</p>
-      <h3>Before you start</h3><p>Employer and provider contact access use their respective management policies; provider features must be enabled. Linking a user has additional access checks.</p>
-      <h3>How to use this page</h3><ol><li>Search for an existing contact before creating another.</li><li>Confirm name and contact identity.</li><li>Use <strong>Add to Employer</strong> or <strong>Add to Provider</strong> and select the correct organization, contact type, and Position where offered.</li><li>Review individual successes and failures after a multi-employer addition.</li><li>Before removing an association, review any user access derived from that organization link.</li></ol>
-      <h3>Results and status meanings</h3><p>Removing an Employer Association or Provider Association does not delete the contact itself. Editing shared contact details affects every linked use of that contact; unlinking is a different action.</p>
+      <h3>Purpose</h3><p>Review contact identity and the employers<!-- organization-contact-purpose --> to which the contact is linked.</p>
+      <h3>Before you start</h3><p>Employer contact access requires the employer management policy.<!-- organization-contact-prerequisites --> Linking a user has additional access checks.</p>
+      <h3>How to use this page</h3><ol><li>Search for an existing contact before creating another.</li><li>Confirm name and contact identity.</li><li>Use <strong>Add to Employer</strong><!-- organization-contact-action --> and select the correct organization, contact type, and Position where offered.</li><li>Review individual successes and failures after a multi-employer addition.</li><li>Before removing an association, review any user access derived from that organization link.</li></ol>
+      <h3>Results and status meanings</h3><p>Removing an Employer Association<!-- organization-contact-result --> does not delete the contact itself. Editing shared contact details affects every linked use of that contact; unlinking is a different action.</p>
       <h3>Limitations and common problems</h3><p>A contact is not automatically a sign-in user. Do not link a similarly named user without checking identity. A partial bulk-link result requires inspecting failed organizations, not assuming all were added.</p>`,
   },
 ];

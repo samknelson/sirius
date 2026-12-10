@@ -79,7 +79,7 @@ describe("worker Sirius ID authority", () => {
 
   it("installs the varchar default and owned sequence during fresh bootstrap", () => {
     const source = readFileSync(
-      new URL("../../server/services/empty-db-bootstrap.ts", import.meta.url),
+      new URL("../../server/services/boot/empty-db-bootstrap.ts", import.meta.url),
       "utf8",
     );
     expect(source).toContain(

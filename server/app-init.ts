@@ -1,35 +1,82 @@
-import express, { type Request, Response, NextFunction, type Express } from "express";
+import type { Request, Response, NextFunction, Express } from "express";
+import { componentStartups } from "./generated/component-startups";
+// Core hook declarations must precede closure even when no optional component
+// imports them. The route module invoking this hook loads later in boot.
+import "@shared/tab-visibility";
+import "./modules/employers/count-extensions";
+import "./services/steward-contacts";
+import "./modules/workers/export-extensions";
+import "./services/worker-comms-extensions";
+import "./modules/employer-compliance";
+import "./auth/sign-in-events";
+import "./auth/saml-observation";
+import "./services/request-effective-date";
+import "./help/system";
+import "./services/entity-notes/extensions";
+import "./plugins/wizards/enrollment/worker-refusal";
+import "./plugins/wizards/employer-onboarding-extensions";
+import "./storage/ledger/payment-extensions";
+import "./services/record-go";
+import "./services/participant-worker-facts";
+import "./plugins/dashboard/plugins/my-shops";
 import type { Server } from "http";
 import { serveStatic } from "./vite";
 import { initializePermissions } from "@shared/permissions";
 import { addressValidationService } from "./services/comm/validators/address";
 import { logger } from "./logger";
-import { initAccessControl, registerEntityLoader } from "./services/access-policy-evaluator";
+import { initAccessControl, registerEntityLoader, clearAccessCache } from "./services/access-policy-evaluator";
 import { storage } from "./storage";
 import { captureRequestContext } from "./middleware/request-context";
-import { initializeSessionHistoryListener } from "./services/session-history";
 import { installWebServiceMaintenanceGate } from "./modules/webservices/maintenance";
-import { cronScheduler } from "./cron";
+import { cronScheduler } from "./plugins/system/cron/scheduler";
+import { installCronShutdownHooks } from "./plugins/system/cron/shutdown";
 import { initializeCronPluginSystem } from "./plugins/system/cron";
 import { initializeDenormPluginSystem } from "./plugins/system/denorm";
 import { initializeDataRetentionPluginSystem } from "./plugins/system/data-retention";
 import { initializeSystemStatusPluginSystem } from "./plugins/system/status";
 import { bootstrapSingletonPluginConfigs } from "./plugins/_core";
 import { initDispatchSeniorityReset } from "./services/dispatch/seniority-reset";
-import { runSchemaBringUp } from "./services/bringup";
-import { syncComponentPermissions } from "./services/component-permissions";
+import { runSchemaBringUp } from "./services/boot/bringup";
+import { syncComponentPermissions } from "./services/component/permissions";
+import { onComponentCacheChange } from "./services/component/cache";
+import { refreshComponentStateForApi } from "./middleware/component-state";
 import { initializeWebSocket } from "./services/websocket";
 import { registerWebServiceDispatcher } from "./modules/webservices";
 import type { ResolvedServiceRoles } from "./services/service-roles";
 import { redactSensitiveUrlQuery } from "./utils/redact-url-query";
+import { observeSamlCallback, getMountedSamlCallbackPath } from "./auth/saml-roundtrip";
+import { createBrowserRequestProtection } from "./middleware/browser-request-protection";
+import { createGlobalBodyParser } from "./middleware/bounded-body";
+import { alterHooks } from "@shared/alter";
+import { registerAlterCatalog } from "@shared/alter/catalog";
+import { getComponentById } from "@shared/components";
+import { closeSnapshotCaptureRegistration } from "./services/snapshots/capture";
+// Declare endpoint-owned hooks before closure even when no installed component
+// imports their host. Route registration itself remains on the normal lazy path.
+import "./modules/access-policies";
+import "./modules/system/log-extensions";
+import "./modules/employers/count-extensions";
+import "./modules/workers/export-extensions";
+import "./plugins/wizards/employer-onboarding-extensions";
+import "./services/comm-compose-scope";
+import "./services/contact-link-contributions";
+import "./services/worker-comms-extensions";
+import "./storage/ledger-entity-names";
+import { closeSnapshotEntityRegistration } from "./modules/snapshots";
+import { wireCommViewAccess } from "./services/comm/view-access";
+import { setMetadataComponentGate } from "./storage/entity-metadata-component-gate";
+import { registerBtuPoliticalCommsCompliance } from "./storage/sitespecific/btu/political/comms-compliance";
 
 // Side-effect imports: trigger plugin / provider / access-policy registration.
 import "./plugins/ledger/charge";
-import { registerWmbChargePluginListener, registerCobraElectionChargeListener } from "./plugins/ledger/charge";
+// BTU remains centrally composed; its charge registers unconditionally and
+// relies on the shared registry's component gates, not startup conditions.
+import "./plugins/sitespecific/btu/charge/btuDuesAllocation";
+import "./plugins/sitespecific/btu/charge/btuStewardAttendance";
 import "./plugins/wc-vendors";
-import "./plugins/trust/eligibility";
 
-import { registerFloodEvents, loadFloodConfigFromVariables } from "./flood";
+import { initializeFloodPluginSystem } from "./plugins/system/flood";
+import { migrateLegacyFloodConfigs } from "./plugins/system/flood/migrate-legacy";
 import { initializeDispatchEligSystem } from "./plugins/dispatch/eligibility";
 import {
   reconcileDashboardPluginSystem,
@@ -39,23 +86,16 @@ import { initializeQuicksearchPluginSystem } from "./plugins/quicksearch";
 import { initializeClientInjectionPluginSystem } from "./plugins/client-injection";
 import { initializeEventNotifierPluginSystem } from "./plugins/event-notifier";
 import { initializeWizardPluginSystem } from "./plugins/wizards";
-import { initializeTrustProviderEdiSystem } from "./plugins/trust/provider-edi";
 import { initializeMenuPluginSystem } from "./plugins/menu";
 import { initializeTokenPluginSystem } from "./plugins/tokens";
-import { initWorkerBanNotifications } from "./services/worker-ban-notifications";
 import { initDispatchNotifications } from "./services/dispatch/notifications";
-import { initWmbAutoRescan } from "./services/wmb-auto-rescan";
-import { initBaoCobraAutoCase } from "./services/bao-cobra-auto-case";
-import { initBaoCobraLifecycle } from "./services/bao-cobra-lifecycle";
-import { initBaoDpAutoRescan } from "./services/bao-dp-auto-rescan";
-import { initDcGrantReconciliation } from "./services/sitespecific/bao/dc-grant";
 import "@shared/access-policies/loader";
 import { registerEntityAccessModule } from "./modules/entity-access";
 import { isComponentEnabled } from "./modules/components";
 import {
-  createS1WriteFenceMiddleware,
-  installS1WriteFenceHandlerTracking,
-} from "./middleware/s1-write-fence";
+  createAppWriteFenceMiddleware,
+  installAppWriteFenceHandlerTracking,
+} from "./middleware/app-write-fence";
 import {
   closeCatalogRegistration,
   setCatalogComponentSource,
@@ -63,31 +103,16 @@ import {
 import {
   getComponentCacheRevision,
   isComponentEnabledSync,
-} from "./services/component-cache";
-import { runOrDeferStartupOperation } from "./services/startup-deferrals";
+} from "./services/component/cache";
+import { runOrDeferStartupOperation } from "./services/boot/startup-deferrals";
+import { registerPluginCatalogs } from "./plugins/_core/catalogs";
+import { captureHttpPrivacy, isHttpBodyPrivate } from "./services/http-response-privacy";
 
 // Helper function to redact sensitive data from responses before logging.
 // Exported so the redaction list can be asserted directly — the fields it
 // covers are a security boundary, not an implementation detail.
-export function redactSensitiveData(data: any): any {
-  if (!data || typeof data !== 'object') return data;
-
-  // `accesscode` / `accessuuid` are the worker.aat access-token pair: they are
-  // bearer-like credentials (a future link is authorized by the UUID alone),
-  // so they must never reach a response preview in the admin log viewer.
-  const sensitiveFields = ['ssn', 'password', 'passwordhash', 'token', 'secret', 'clientsecret', 'refreshtoken', 'accesscode', 'accessuuid'];
-  const redacted = Array.isArray(data) ? [...data] : { ...data };
-
-  for (const key in redacted) {
-    if (sensitiveFields.includes(key.toLowerCase())) {
-      redacted[key] = '[REDACTED]';
-    } else if (typeof redacted[key] === 'object' && redacted[key] !== null) {
-      redacted[key] = redactSensitiveData(redacted[key]);
-    }
-  }
-
-  return redacted;
-}
+import { redactSensitiveData } from "./utils/response-redaction";
+export { redactSensitiveData } from "./utils/response-redaction";
 
 /**
  * Install the base Express middleware shared by every entry point:
@@ -98,7 +123,7 @@ export function redactSensitiveData(data: any): any {
 function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void {
   // Fence before body parsing so a wet sync rejects large mutating requests
   // without spending time or memory decoding payloads that cannot be handled.
-  app.use(createS1WriteFenceMiddleware());
+  app.use(createAppWriteFenceMiddleware());
   // Before the parsers, deliberately: while the site is in maintenance mode
   // every web service call is refused outright, and a malformed or oversized
   // body must not be answered "your request is bad" when the real answer is
@@ -108,16 +133,10 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
     installWebServiceMaintenanceGate(app);
   }
 
-  app.use(express.json({
-    limit: '50mb',
-    verify: (req, _res, buffer) => {
-      if ((req as Request).originalUrl.startsWith('/api/comm/statuscallback/') ||
-          /^\/api\/ledger\/payment-gateways\/[^/]+\/webhook(?:\?|$)/.test((req as Request).originalUrl)) {
-        (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.from(buffer);
-      }
-    },
-  }));
-  app.use(express.urlencoded({ extended: false, limit: '50mb' }));
+  app.use(observeSamlCallback);
+  app.use(captureHttpPrivacy);
+  app.use(createBrowserRequestProtection(getMountedSamlCallbackPath));
+  app.use(createGlobalBodyParser(getMountedSamlCallbackPath));
 
   app.use((req, res, next) => {
     const start = Date.now();
@@ -126,7 +145,7 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
 
     const originalResJson = res.json;
     res.json = function (bodyJson, ...args) {
-      capturedJsonResponse = bodyJson;
+      if (!isHttpBodyPrivate(res)) capturedJsonResponse = bodyJson;
       return originalResJson.apply(res, [bodyJson, ...args]);
     };
 
@@ -153,7 +172,7 @@ function installBaseMiddleware(app: Express, roles: ResolvedServiceRoles): void 
           /^\/api\/admin\/wc-overview\/[^/]+\/[^/]+\/run$/.test(path);
         // Oneoff preflight responses carry a single-use confirmation credential.
         // Neither that credential nor plugin-produced run data belongs in logs.
-        if (capturedJsonResponse && !isWcManualRun && !path.startsWith("/api/oneoff/")) {
+        if (capturedJsonResponse && !isHttpBodyPrivate(res) && !isWcManualRun && !path.startsWith("/api/oneoff/")) {
           // Redact sensitive data and create a preview string.
           // Important: Only store the string, never the object, to prevent PII leaks.
           try {
@@ -228,10 +247,8 @@ export async function bootstrapApp(
       const stored = await peekEnvOverride("TZ");
       if (stored) applied = applySystemTimeZone(() => stored);
     }
-    // Name the SOURCE, not just the zone: the S1→S2 cutover checklist
-    // (scripts/s1-migration/RUNBOOK.md §1 "Time zone pin", §12 step 0) accepts
-    // a deployment-supplied TZ as evidence and rejects the other two, so this
-    // one line has to be enough to tick or fail the item from a log alone.
+    // Report the source as well as the zone so operators can distinguish an
+    // explicit deployment setting from a stored override or container default.
     const provenance =
       applied.source === "environment"
         ? "from TZ in the environment"
@@ -249,13 +266,15 @@ export async function bootstrapApp(
   installBaseMiddleware(app, roles);
   // Express 4 does not await async route handlers. Track their returned
   // promises so an aborted mutation retains its fence until handler work ends.
-  installS1WriteFenceHandlerTracking(app);
+  installAppWriteFenceHandlerTracking(app);
   logger.info(`Service roles resolved: ${roles.ids.join(", ")}`, {
     source: "startup",
     serviceRoles: roles.ids,
   });
 
   // Initialize the permission system
+  for (const contribution of componentStartups) await contribution.register?.();
+  registerBtuPoliticalCommsCompliance();
   initializePermissions();
   logger.info("Permission system initialized with core permissions", { source: "startup" });
 
@@ -267,6 +286,7 @@ export async function bootstrapApp(
     isEnabled: isComponentEnabledSync,
     getRevision: getComponentCacheRevision,
   });
+  setMetadataComponentGate(isComponentEnabledSync);
   logger.info("Catalog component source wired", { source: "startup" });
 
   // Initialize access control system with unified policy evaluator
@@ -290,16 +310,20 @@ export async function bootstrapApp(
     isComponentEnabled
   );
   logger.info("Access control system initialized", { source: "startup" });
+  wireCommViewAccess();
+  closeSnapshotCaptureRegistration();
+  closeSnapshotEntityRegistration();
+  alterHooks.close({
+    isKnown: id => getComponentById(id) !== undefined,
+    isEnabled: isComponentEnabled,
+    isEnabledSync: isComponentEnabledSync,
+  });
+  registerAlterCatalog();
 
   // Register entity loaders for policies that use cacheKeyFields
   registerEntityLoader('dispatch', async (id: string, injectedStorage: any) => {
     const dispatch = await injectedStorage.dispatches?.get?.(id);
     return dispatch || null;
-  });
-
-  registerEntityLoader('edls_sheet', async (id: string, injectedStorage: any) => {
-    const sheet = await injectedStorage.edlsSheets?.get?.(id);
-    return sheet || null;
   });
 
   // Initialize dispatch seniority reset
@@ -312,21 +336,15 @@ export async function bootstrapApp(
   // component cache, apply per-component migrations, and enforce the drift
   // gate. It prints the bring-up report exactly once, on success and on
   // failure alike, and under BRINGUP_REPORT_ONLY=1 it reports and stops
-  // without writing anything. See `server/services/bringup.ts`.
+  // without writing anything. See `server/services/boot/bringup.ts`.
   await runSchemaBringUp();
+
   // Empty-DB bootstrap stamps migrations as applied. Non-Drizzle invariants
   // must also be installed on that path, before routes/crons can write.
   {
     const { installLedgerIdentityProtection } = await import("./storage/ledger/identity-protection");
     await installLedgerIdentityProtection();
   }
-
-  // Initialize address validation service (loads or creates config). Runs
-  // after bring-up: it writes a config row, which report-only mode must not
-  // do, and it has nothing to say about the schema.
-  await addressValidationService.getConfig();
-  logger.info("Address validation service initialized", { source: "startup" });
-  initializeSessionHistoryListener(storage.sessionHistory);
 
   // Arm maintenance-mode enforcement (connection-level read-only lock while
   // system_mode = "maintenance"). Armed ONLY here — standalone scripts that
@@ -351,6 +369,13 @@ export async function bootstrapApp(
   {
     const { initEnvOverrides } = await import("./services/env-overrides");
     await initEnvOverrides();
+    // Every DB-backed role reports, independently of singleton cron ownership.
+    const { startProcessReporter, stopProcessReporter } = await import("./services/process-reporter");
+    startProcessReporter(roles.ids);
+    installCronShutdownHooks(server, async () => {
+      await stopProcessReporter();
+      await cronScheduler.stop();
+    });
 
     // Safety net, normally a no-op: the stored override was already read
     // directly at the top of this function. It fires only if the peek could
@@ -401,6 +426,10 @@ export async function bootstrapApp(
 
   // Register permissions from enabled components
   syncComponentPermissions();
+  onComponentCacheChange(() => {
+    clearAccessCache();
+    syncComponentPermissions();
+  });
   logger.info("Component permissions synced", { source: "startup" });
 
   // Initialize dispatch eligibility plugin system
@@ -450,7 +479,7 @@ export async function bootstrapApp(
   await runOrDeferStartupOperation("component-plugin-config-reconciliation", async () => {
     const { getAllComponents } = await import("../shared/components");
     const { reconcileComponentPluginConfigs } = await import(
-      "./services/component-lifecycle"
+      "./services/component/lifecycle"
     );
     // Self-heal, so the writes are the framework's own: stamped with no
     // person and kept out of the audit log, unlike the same reconcile run
@@ -472,22 +501,18 @@ export async function bootstrapApp(
   // /api/plugins/:kind/manifest endpoint (Task #208). Dashboard +
   // dispatch eligibility register themselves inside their init fns above.
   const { registerChargePluginKind } = await import("./plugins/ledger/charge");
-  const { registerTrustEligibilityKind } = await import("./plugins/trust/eligibility");
   const {
     registerWcVendorPluginKind,
     backfillWcVendorSubsidiaries,
     migrateLegacyCivicWcVendorConfigs,
-    migrateLegacyBtuScrapeWcVendorConfig,
     migrateWcVendorOperationAssignments,
   } = await import("./plugins/wc-vendors");
   const { initializeWebServiceSystem } = await import("./plugins/web-service");
   registerChargePluginKind();
-  registerTrustEligibilityKind();
   registerWcVendorPluginKind();
   initializeWebServiceSystem();
   await runOrDeferStartupOperation("webclient-vendor-config-reconciliation", async () => {
     await migrateLegacyCivicWcVendorConfigs();
-    await migrateLegacyBtuScrapeWcVendorConfig();
     await migrateWcVendorOperationAssignments();
     // Every wc-vendors config needs a subsidiary row (the generic search
     // inner-joins it). Backfill pre-existing configs so they don't vanish.
@@ -499,10 +524,11 @@ export async function bootstrapApp(
   // config writes matter. The cache is generic (per-kind) and lazy; this only
   // registers its single PLUGIN_CONFIG_SAVED listener.
   {
-    const { initializePluginConfigCache } = await import(
+    const { initializePluginConfigCache, invalidateAllPluginConfigCaches } = await import(
       "./plugins/_core/plugin-config-cache"
     );
     initializePluginConfigCache();
+    onComponentCacheChange(invalidateAllPluginConfigCaches);
   }
   logger.info("Plugin-config cache initialized", { source: "startup" });
 
@@ -529,43 +555,9 @@ export async function bootstrapApp(
   }
   logger.info("Event-notifier dispatcher initialized", { source: "startup" });
 
-  // Initialize worker ban notifications
-  initWorkerBanNotifications();
-  logger.info("Worker ban notifications initialized", { source: "startup" });
-
   // Initialize dispatch notifications
   initDispatchNotifications();
   logger.info("Dispatch notifications initialized", { source: "startup" });
-
-  // Initialize automatic WMB rescans on worker data changes
-  initWmbAutoRescan();
-  logger.info("WMB auto-rescan initialized", { source: "startup" });
-
-  // Initialize automatic COBRA case creation/closing (BAO component)
-  initBaoCobraAutoCase();
-  initBaoCobraLifecycle();
-  logger.info("BAO COBRA auto-case initialized", { source: "startup" });
-
-  // Initialize DP one-month-ahead rescans on DP payments / election changes
-  initBaoDpAutoRescan();
-  logger.info("BAO DP auto-rescan initialized", { source: "startup" });
-
-  // Reconcile granted Disability Credit hours downward as employer reporting arrives
-  initDcGrantReconciliation();
-  logger.info("BAO DC grant reconciliation initialized", { source: "startup" });
-
-  // Register charge plugin event listeners.
-  // WMB charges are fully event-driven: trust.wmb storage emits WMB_SAVED and
-  // this listener runs the WMB charge plugins. Only the WMB listener is enabled
-  // here — HOURS/PAYMENT/PARTICIPANT/CRON charge plugins are still invoked
-  // directly from their own write paths, so registering the full
-  // registerChargePluginListeners() would double-charge them.
-  registerWmbChargePluginListener();
-
-  // COBRA election-saved fast path: bill (or reverse) a worker's COBRA
-  // premiums immediately when a COBRA election is saved, instead of waiting
-  // for the nightly COBRA billing cron. Idempotent alongside the cron.
-  registerCobraElectionChargeListener();
 
   // Register cron plugins (kind + adapter + self-registering plugin imports)
   initializeCronPluginSystem();
@@ -575,7 +567,7 @@ export async function bootstrapApp(
   // stale, heartbeat-less executions are marked interrupted; nothing resumes.
   const { initializeOneoffPluginSystem } = await import("./plugins/system/oneoff");
   initializeOneoffPluginSystem();
-  const { interruptStaleOneoffRuns } = await import("./services/oneoff-runner");
+  const { interruptStaleOneoffRuns } = await import("./plugins/system/oneoff/runner");
   await runOrDeferStartupOperation("oneoff-stale-run-reconciliation", async () => {
     await interruptStaleOneoffRuns();
   });
@@ -602,9 +594,6 @@ export async function bootstrapApp(
   logger.info("System status plugins registered", { source: "startup" });
 
   // Register wizards as the sixth plugin kind (self-registering plugin imports)
-  initializeTrustProviderEdiSystem();
-  logger.info("Trust provider EDI system initialized", { source: "startup" });
-
   initializeWizardPluginSystem();
   logger.info("Wizard plugins registered", { source: "startup" });
 
@@ -618,15 +607,12 @@ export async function bootstrapApp(
   logger.info("Token plugins registered", { source: "startup" });
 
   // Register flood events
-  registerFloodEvents();
-  logger.info("Flood events registered", { source: "startup" });
-
-  // Load custom flood configurations from variables
-  await loadFloodConfigFromVariables();
-  logger.info("Flood configs loaded from variables", { source: "startup" });
+  initializeFloodPluginSystem();
+  logger.info("Flood plugins registered", { source: "startup" });
 
   // Seed singleton plugin configs (e.g. cron jobs) that have no config row yet
   await runOrDeferStartupOperation("singleton-plugin-config-bootstrap", async () => {
+    await migrateLegacyFloodConfigs();
     await bootstrapSingletonPluginConfigs();
   });
   logger.info("Singleton plugin configs bootstrapped", { source: "startup" });
@@ -644,6 +630,10 @@ export async function bootstrapApp(
       }
     });
   }
+
+  // Refresh before auth/authorization and sync-only plugin gates on either API role.
+  // A stale process must not accept/refuse traffic using an old component selection.
+  app.use("/api", refreshComponentStateForApi);
 
   // Browser sessions and the application API belong to api-user. Web-service
   // credentials use their own authentication middleware and do not need this.
@@ -673,11 +663,13 @@ export async function bootstrapApp(
   // Startup is over, so the set of declared catalogs is final. Anything
   // registering after this point is a module that failed to load in the
   // startup sequence, not a late arrival to accommodate.
+  registerPluginCatalogs();
   closeCatalogRegistration();
   logger.info("Catalog registration closed", { source: "startup" });
 
   // User API owns browser socket sessions and application background work.
   // api-ws-only containers never initialize either singleton.
+  cronScheduler.setOwnership(roles.has("api-user"));
   if (roles.has("api-user")) {
     const { getSession } = await import("./auth");
     const sessionMiddleware = getSession();
@@ -686,7 +678,7 @@ export async function bootstrapApp(
 
     await runOrDeferStartupOperation("cron-scheduler-start", async () => {
       await cronScheduler.start();
-      const { getCronExecutionPolicy } = await import("./cron/execution-policy");
+      const { getCronExecutionPolicy } = await import("./plugins/system/cron/execution-policy");
       const policy = getCronExecutionPolicy();
       logger.info(policy.allowed ? "Cron scheduler started" : "Cron scheduler suppressed", {
         source: "startup",
@@ -697,17 +689,25 @@ export async function bootstrapApp(
     });
   }
 
+  // One infrastructure watcher in every backend role, independent of plugin cron.
+  const { initializeConfigurationCoherency } = await import("./services/configuration-cache-registry");
+  await initializeConfigurationCoherency(roles.has("api-user"));
+
+  for (const contribution of componentStartups) await contribution.start?.({ roles });
+
   // Register error handling middleware AFTER routes to catch route errors
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    const message = isHttpBodyPrivate(res)
+      ? "Request could not be completed"
+      : err.message || "Internal Server Error";
 
     // Log the error with Winston
     logger.error(`Error: ${message}`, {
       source: "express",
       statusCode: status,
-      error: err.stack || err.toString(),
-      url: redactSensitiveUrlQuery(_req.url),
+      ...(!isHttpBodyPrivate(res) ? { error: err.stack || err.toString() } : {}),
+      url: isHttpBodyPrivate(res) ? _req.path : redactSensitiveUrlQuery(_req.url),
       method: _req.method,
       headersSent: res.headersSent,
     });

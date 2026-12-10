@@ -1,23 +1,18 @@
 import { createContext, useContext, ReactNode, useMemo } from "react";
-import { User, CalendarOff, GitMerge } from "lucide-react";
+import { User, GitMerge } from "lucide-react";
 import { WORKER_MERGE_PERMISSION, workerMergeUrl } from "@shared/worker-merge";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Worker, Contact, WorkerTos } from "@shared/schema";
-import { sanitizeHtml } from "@shared/utils/html";
-import { useVariableValue } from "@/lib/use-variable";
-import { TOS_BANNER_VARIABLE_NAME, TOS_BANNER_DEFAULT_HTML } from "@/lib/worker-tos-banner";
+import { Worker, Contact } from "@shared/schema";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BookmarkButton } from "@/components/ui/bookmark-button";
-import { DebugRecordViewer } from "@/components/debug/DebugRecordViewer";
+import { RECORD_ACTIONS_SLOT, type RecordActionsProps } from "@/lib/record-actions";
 import { useWorkerTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { usePersonalDisplay } from "@/privacy/MaskMode";
 import { useAuth } from "@/contexts/AuthContext";
-import { Badge } from "@/components/ui/badge";
-import { useAccessCheck } from "@/hooks/use-access-check";
 import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
 import {
   RecordTitleBar,
@@ -53,85 +48,6 @@ interface WorkerLayoutProps {
   children: ReactNode;
 }
 
-
-function WorkerEdlsBadge({ workerId }: { workerId: string }) {
-  const { hasComponent } = useAuth();
-  if (!hasComponent('edls')) return null;
-  return <WorkerEdlsBadgeInner workerId={workerId} />;
-}
-
-function WorkerEdlsBadgeInner({ workerId }: { workerId: string }) {
-  const { canAccess, isLoading: accessLoading } = useAccessCheck('edls.coordinator', workerId);
-  const enabled = !accessLoading && canAccess;
-  const { data } = useQuery<{ active: boolean; exists: boolean }>({
-    queryKey: ["/api/workers", workerId, "edls"],
-    enabled,
-    retry: false,
-  });
-
-  if (!enabled || !data) return null;
-
-  return (
-    <Badge
-      variant={data.active ? "default" : "secondary"}
-      data-testid={`badge-edls-status-${workerId}`}
-    >
-      EDLS: {data.active ? "Active" : "Inactive"}
-    </Badge>
-  );
-}
-
-function WorkerTosBanner({ workerId }: { workerId: string }) {
-  const { hasComponent } = useAuth();
-  if (!hasComponent("worker.tos")) return null;
-  return <WorkerTosBannerInner workerId={workerId} />;
-}
-
-function WorkerTosBannerInner({ workerId }: { workerId: string }) {
-  // Same query key as the worker TOS page so starting/stopping an
-  // absence updates the banner immediately. Fail quiet: while loading
-  // or on error (e.g. insufficient access) render nothing.
-  const { data: records, isError } = useQuery<WorkerTos[]>({
-    queryKey: ["/api/workers", workerId, "tos"],
-    retry: false,
-  });
-
-  const { data: bannerValue } = useVariableValue(TOS_BANNER_VARIABLE_NAME);
-
-  const openAbsence = records?.find((r) => r.endDate === null);
-
-  const html = useMemo(() => {
-    const raw =
-      typeof bannerValue === "string" && bannerValue ? bannerValue : TOS_BANNER_DEFAULT_HTML;
-    return sanitizeHtml(raw, "authored-document");
-  }, [bannerValue]);
-
-  if (isError || !openAbsence) return null;
-
-  return (
-    <div
-      className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100 px-4 py-3 mb-6 flex items-start gap-3"
-      role="alert"
-      data-testid={`banner-worker-tos-${workerId}`}
-    >
-      <CalendarOff className="h-5 w-5 mt-0.5 shrink-0" />
-      <div className="flex-1 min-w-0">
-        <div
-          className="text-sm [&_a]:underline [&_a]:font-medium"
-          data-testid="text-tos-banner-message"
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
-        <Link
-          href={`/workers/${workerId}/employment/tos`}
-          className="text-sm font-medium underline mt-1 inline-block"
-          data-testid="link-tos-banner-page"
-        >
-          Go to Time Off Sick
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
   const { id } = useParams<{ id: string }>();
@@ -189,19 +105,6 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
     retry: false,
   });
 
-  // Same pattern for Dispatch > Interviews: only show the tab when the
-  // worker actually has at least one interview row. Fetch only when access
-  // already granted the tab.
-  const interviewsTabGranted = useMemo(
-    () => tabs.some((t) => t.children?.some((c) => c.id === "dispatch-t631-interviews")),
-    [tabs],
-  );
-  const { data: interviewsExist } = useQuery<{ exists: boolean }>({
-    queryKey: [`/api/sitespecific/t631/interviews/views/worker/${id}/exists`],
-    enabled: !!id && interviewsTabGranted,
-    retry: false,
-  });
-
   const isLoading = workerLoading || tabsLoading;
   const isError = !!workerError;
 
@@ -226,12 +129,8 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
     if (!dashboardUser?.hasUser) {
       children = children.filter((t) => t.id !== "dashboard");
     }
-    // Hide the Interviews tab until the lookup confirms interview rows exist.
-    if (!interviewsExist?.exists) {
-      children = children.filter((t) => t.id !== "dispatch-t631-interviews");
-    }
     return children;
-  }, [activeRoot, dashboardUser, interviewsExist]);
+  }, [activeRoot, dashboardUser]);
 
   if (workerError) {
     return (
@@ -302,8 +201,7 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
           titleTestId={`text-worker-name-${worker.id}`}
           badges={
             <>
-              <BookmarkButton entityType="worker" entityId={worker.id} entityName={contact?.displayName || `Worker ${worker.id.slice(0, 8)}`} />
-              <WorkerEdlsBadge workerId={worker.id} />
+              <ComponentSlot name="worker.header.badges" props={{ workerId: worker.id, entityName: contact?.displayName || `Worker ${worker.id.slice(0, 8)}` }} />
             </>
           }
           actions={
@@ -316,14 +214,14 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
                   </Link>
                 </Button>
               )}
-              <DebugRecordViewer record={worker} entityLabel="Worker" />
+              <ComponentSlot name={RECORD_ACTIONS_SLOT} props={{ record: worker, entityLabel: "Worker" } satisfies RecordActionsProps} />
             </>
           }
           backLink={WORKER_BACK_LINK}
           recordId={worker.id}
         />
 
-        {/* Shared navigation replaces the fork markup; retain resolved BAO tab selection. */}
+        {/* Preserve the resolved tab selection in shared navigation. */}
         <EntityTabNavigation
           tabs={mainTabs}
           activeTab={effectiveActiveTab}
@@ -334,7 +232,7 @@ export function WorkerLayout({ activeTab, children }: WorkerLayoutProps) {
 
         {/* Main Content */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <WorkerTosBanner workerId={worker.id} />
+          <ComponentSlot name="worker.banner" props={{ workerId: worker.id }} />
           {children}
         </main>
       </div>

@@ -22,16 +22,16 @@ import { getOptionsStorage, getOptionsType, type OptionsTypeConfig } from "./opt
 import { optionsMetadata, type OptionsTypeName } from "../storage/unified-options";
 import { isComponentEnabled } from "./components";
 import { requireAccess } from "../services/access-policy-evaluator";
+import { createLargeJsonBodyParser } from "../middleware/bounded-body";
 import { runInTransaction } from "../storage/transaction-context";
 import { logger } from "../logger";
-import { storage as appStorage } from "../storage";
+import { validateContributedOptionsImport } from "./options-contributions";
 import {
   buildOptionCreateData,
   buildOptionUpdateData,
   checkOptionDeleteGuard,
   systemOptionRefusal,
   optionDbErrorMessage,
-  validateBaoCaseStatusWrite,
   validateOptionTypeSpecificData,
   validateOptionTypeSpecificFields,
 } from "./options-write-rules";
@@ -643,13 +643,11 @@ export async function runOptionsImport({
       } else {
         const fieldValidationError = validateOptionTypeSpecificFields(type, built.data);
         if (fieldValidationError) item.errors.push(fieldValidationError);
-        const validationError = await validateOptionTypeSpecificData(type, built.data.data);
+        const validationError = await validateOptionTypeSpecificData(type, built.data.data, {
+          operation: "create", values: built.data, effective: built.data,
+        });
         if (validationError) {
           item.errors.push(validationError);
-        }
-        if (type === "bao-case-status") {
-          const statusError = await validateBaoCaseStatusWrite(built.data);
-          if (statusError) item.errors.push(statusError);
         }
         item.payload = built.data;
         item.changes = Object.entries(built.data).map(([field, to]) => ({ field, from: null, to }));
@@ -667,18 +665,11 @@ export async function runOptionsImport({
         const updates = built.updates;
         const fieldValidationError = validateOptionTypeSpecificFields(type, updates);
         if (fieldValidationError) item.errors.push(fieldValidationError);
-        if (updates.data !== undefined) {
-          const validationError = await validateOptionTypeSpecificData(type, updates.data);
-          if (validationError) item.errors.push(validationError);
-        }
-        if (type === "bao-case-status") {
-          const statusError = await validateBaoCaseStatusWrite(
-            updates,
-            item.existing.id,
-            item.existing,
-          );
-          if (statusError) item.errors.push(statusError);
-        }
+        const validationError = await validateOptionTypeSpecificData(type, updates.data, {
+          operation: "update", id: item.existing.id, current: item.existing,
+          values: updates, effective: { ...item.existing, ...updates },
+        });
+        if (validationError) item.errors.push(validationError);
         const changes: OptionsImportPlanItem["changes"] = [];
         for (const [field, to] of Object.entries(updates)) {
           const from = item.existing[field] ?? null;
@@ -779,48 +770,18 @@ export async function runOptionsImport({
     }
   }
 
-  // Validate the final BAO status graph after same-file self references have
-  // been resolved symbolically. Per-row validation above cannot inspect a
-  // lapse target that this import is about to create.
-  if (type === "bao-case-status") {
-    const projected = new Map<string, Record<string, any>>(
-      existingRows.map((row) => [row.id, { ...row }]),
-    );
-    const keyByPosition = new Map<number, string>();
-    for (const item of planned) {
-      const key = item.existing?.id ?? `new:${item.position}`;
-      keyByPosition.set(item.position, key);
-      const row = { ...(item.existing ?? {}), ...item.payload };
-      const pendingTarget = item.pendingSelf.lapseStatusId;
-      if (pendingTarget !== undefined) row.lapseStatusId = `new:${pendingTarget}`;
-      projected.set(key, row);
-    }
-    const plannedByPosition = new Map(planned.map((item) => [item.position, item]));
-    for (const item of planned) {
-      const key = keyByPosition.get(item.position)!;
-      const row = projected.get(key)!;
-      const targetKey = row.lapseStatusId;
-      if (!targetKey) continue;
-      if (targetKey === key) {
-        item.errors.push("A status cannot lapse to itself");
-        continue;
-      }
-      if (typeof targetKey === "string" && targetKey.startsWith("new:")) {
-        const targetPosition = Number(targetKey.slice(4));
-        const targetPlan = plannedByPosition.get(targetPosition);
-        if (!targetPlan || targetPlan.existing || targetPlan.action !== "create") {
-          item.errors.push("Lapse status references a record that will not be created");
-          continue;
-        }
-      }
-      const target = projected.get(targetKey);
-      if (!target || target.caseTypeId !== row.caseTypeId) {
-        item.errors.push("Lapse status must belong to the same case type");
-      } else if (target.closed && !target.defaultResolutionId) {
-        item.errors.push("A closed lapse status must have a default resolution");
-      }
-    }
-  }
+  // Owners see the complete projected graph, including new same-file targets.
+  const projected = new Map<string, Record<string, any>>(
+    existingRows.map(row => [row.id, { ...row }]),
+  );
+  const resolvedItems = planned.map(item => {
+    const key = item.existing?.id ?? `new:${item.position}`;
+    const row = { ...(item.existing ?? {}), ...item.payload };
+    for (const [field, position] of Object.entries(item.pendingSelf)) row[field] = `new:${position}`;
+    projected.set(key, row);
+    return { key, position: item.position, existing: Boolean(item.existing), action: item.action, errors: item.errors };
+  });
+  await validateContributedOptionsImport(type, { rows: projected, items: resolvedItems });
 
   // --- collect ------------------------------------------------------------
   const items: OptionsImportPlanItem[] = [];
@@ -880,23 +841,13 @@ export async function runOptionsImport({
           payload[field] = createdIds.get(target) ?? null;
         }
         if (Object.keys(payload).length > 0) {
-          if (type === "bao-case-status") {
-            const statusError = await validateBaoCaseStatusWrite(
-              payload,
-              item.existing.id,
-              item.existing,
-            );
-            if (statusError) throw new Error(statusError);
-          }
-          if (type === "bao-case-status" &&
-              (payload.closed !== undefined || payload.caseTypeId !== undefined)) {
-            await appStorage.baoCases.updateStatusClassificationAtomically(
-              item.existing.id,
-              payload,
-            );
-          } else {
-            await config.update(item.existing.id, payload);
-          }
+          const current = await storage.get(type, item.existing.id);
+          const validationError = await validateOptionTypeSpecificData(type, payload.data, {
+            operation: "update", id: item.existing.id, current,
+            values: payload, effective: { ...(current ?? item.existing), ...payload },
+          });
+          if (validationError) throw new Error(validationError);
+          await config.update(item.existing.id, payload);
         }
       }
 
@@ -909,11 +860,12 @@ export async function runOptionsImport({
         }
         if (Object.keys(fixes).length > 0) {
           const createdId = createdIds.get(item.position)!;
-          if (type === "bao-case-status") {
-            const current = await storage.get(type, createdId);
-            const statusError = await validateBaoCaseStatusWrite(fixes, createdId, current);
-            if (statusError) throw new Error(statusError);
-          }
+          const current = await storage.get(type, createdId);
+          const validationError = await validateOptionTypeSpecificData(type, fixes.data, {
+            operation: "update", id: createdId, current,
+            values: fixes, effective: { ...current, ...fixes },
+          });
+          if (validationError) throw new Error(validationError);
           await config.update(createdId, fixes);
         }
       }
@@ -1019,6 +971,7 @@ export function registerOptionsTransferRoutes(app: Express, componentGate: Reque
     "/api/options/:type/import/preview",
     requireAccess("admin"),
     componentGate,
+    createLargeJsonBodyParser(),
     handleImport(true),
   );
 
@@ -1026,6 +979,7 @@ export function registerOptionsTransferRoutes(app: Express, componentGate: Reque
     "/api/options/:type/import/apply",
     requireAccess("admin"),
     componentGate,
+    createLargeJsonBodyParser(),
     handleImport(false),
   );
 }

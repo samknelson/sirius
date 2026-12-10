@@ -1,4 +1,5 @@
 import { definePolicy, registerPolicy, type PolicyContext } from '../index';
+import { associatedDocumentPolicy } from "../../document-access-policy";
 
 const policy = definePolicy({
   id: 'esig.edit',
@@ -24,10 +25,11 @@ const policy = definePolicy({
     const docType = (esig as any).docType;
     const docId = (esig as any).docId;
     
-    if (docType === 'cardcheck' && docId) {
-      const hasAccess = await ctx.checkPolicy('cardcheck.edit', docId);
+    const targetPolicy = associatedDocumentPolicy(docType, "edit", "signature");
+    if (targetPolicy && docId) {
+      const hasAccess = await ctx.checkPolicy(targetPolicy, docId);
       if (hasAccess) {
-        return { granted: true, reason: 'Has edit access to associated cardcheck' };
+        return { granted: true, reason: 'Has edit access to associated document' };
       }
     }
     
