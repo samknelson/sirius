@@ -92,7 +92,7 @@ interface DpPaymentCalculationInput {
   balance: number;
   elections: WorkerTrustElection[];
   entriesByElection: ReadonlyMap<string, readonly Ledger[]>;
-  /** Net migrated S1 non-payment amounts on the DP account, per month. */
+  /** Net migrated S1 charges (including payment-node charges), per month. */
   importedMonths?: ReadonlyArray<{ ym: string; cents: number }>;
   /** The subscriber's domestic-partner relations (either side). */
   dpRelations?: ReadonlyArray<WorkerRelation>;

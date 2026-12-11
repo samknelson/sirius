@@ -270,12 +270,17 @@ export function createBaoLedgerStorage(hasNonzeroBalanceHistory: BalanceHistory)
       const result = await getClient().execute(sqlRaw`
         SELECT ea.entity_id AS worker_id, to_char(l.statement_ymd, 'YYYY-MM') AS ym,
                SUM(l.amount * 100)::bigint AS cents
-        FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
+        FROM ledger_ea ea
+        JOIN ledger l ON l.ea_id = ea.id
+        LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
+        LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
         WHERE ea.entity_type = 'worker'
           AND ea.entity_id IN (${sqlRaw.join(workerIds.map((id) => sqlRaw`${id}`), sqlRaw`, `)})
           AND ea.account_id = ${accountId}
           AND l.charge_plugin = 's1-import'
-          AND l.reference_type IS DISTINCT FROM 'payment'
+          AND (l.reference_type IS DISTINCT FROM 'payment'
+               OR l.amount > 0
+               OR pt.direction = 'charge')
           AND l.statement_ymd IS NOT NULL
         GROUP BY ea.entity_id, to_char(l.statement_ymd, 'YYYY-MM')
         ORDER BY ym
@@ -299,10 +304,15 @@ export function createBaoLedgerStorage(hasNonzeroBalanceHistory: BalanceHistory)
         ), imported AS (
           SELECT ea.entity_id AS worker_id, to_char(l.statement_ymd, 'YYYY-MM') AS ym,
                  SUM(l.amount * 100)::bigint AS cents
-          FROM ledger_ea ea JOIN ledger l ON l.ea_id = ea.id
+          FROM ledger_ea ea
+          JOIN ledger l ON l.ea_id = ea.id
+          LEFT JOIN ledger_payments p ON l.reference_type = 'payment' AND p.id = l.reference_id
+          LEFT JOIN options_ledger_payment_type pt ON pt.id = p.payment_type
           WHERE ea.entity_type = 'worker' AND ea.account_id = ${accountId}
             AND l.charge_plugin = 's1-import'
-            AND l.reference_type IS DISTINCT FROM 'payment'
+            AND (l.reference_type IS DISTINCT FROM 'payment'
+                 OR l.amount > 0
+                 OR pt.direction = 'charge')
             AND l.statement_ymd IS NOT NULL
           GROUP BY ea.entity_id, to_char(l.statement_ymd, 'YYYY-MM')
           HAVING SUM(l.amount * 100) > 0
