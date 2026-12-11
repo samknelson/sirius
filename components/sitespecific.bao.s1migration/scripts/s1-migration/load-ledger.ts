@@ -79,6 +79,8 @@ import {
 import {
   preflightCategoryAccounts,
   resolveUniqueEnabledEchpConfig,
+  resolveUniqueEnabledHourlyConfig,
+  resolveUniqueEnabledEeContributionConfig,
   targetAccountForCategory,
   isQualifyingCategoryMove,
 } from "./lib/category-accounts";
@@ -87,10 +89,25 @@ import {
   S1_ECHP_PLUGIN_TYPE_ID,
   S2_ECHP_CHARGE_PLUGIN_ID,
   S1_ECHP_ATTRIBUTION_RULE,
+  S1_HOURLY_PLUGIN_TYPE_ID,
+  S2_HOURLY_CHARGE_PLUGIN_ID,
+  S1_HOURLY_ATTRIBUTION_RULE,
+  S1_EE_CONTRIB_PLUGIN_TYPE_ID,
+  S2_EE_CONTRIB_CHARGE_PLUGIN_ID,
+  S1_EE_CONTRIB_ATTRIBUTION_RULE,
+  S1_EE_CONTRIB_BENEFIT_BY_UUID,
   s1OwnedLedgerRowSql,
   s1OwnedLedgerArSql,
+  s1BillingUnitKey,
+  parseS1EeContributionKey,
+  S1UnitConsistencyTracker,
   resolveEchpChargeAttribution,
+  resolveHourlyChargeAttribution,
+  resolveEeContributionChargeAttribution,
+  type EeContributionAttributionMetadata,
 } from "./lib/s1-charge-attribution";
+import { createPolicyResolutionCache } from "../../../../server/services/policy-resolution";
+import { resolveGrantingWorkerPolicyAsOf } from "../../../trust.elections/server/services/policy-resolution";
 import { EMPLOYER_PAYER_CORRECTED, isEmployerPayerCorrection } from "./lib/employer-payer-correction";
 import { ensureIdMap, getMappings, putMappings, deleteMapping, remapMapping, advanceFingerprints, clearFingerprints, type MappingInfo } from "./lib/idmap";
 import { RejectLog, LOADER_PAGE_SIZE, chunk, throttleStorageOpLogs } from "./lib/loader-utils";
@@ -117,7 +134,7 @@ import {
 
 const LOADER = "t18-ledger";
 const ENTITY = "ledger-ar";
-const LOGIC_VERSION = 7; // Attribute proven S1 ECHP charges (plugin.type_id=smf-echp) to native sitespecific-bao-echp config.
+const LOGIC_VERSION = 8; // Attribute proven S1 ECHP, Employer Contributions hourly, and Employee Contribution charges to native S2 plugins.
 const CHARGE_PLUGIN = S1_IMPORT_PLUGIN;
 const KEY_RE = /^ar-(\d+)$/;
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -348,8 +365,30 @@ async function main() {
   // ---- category account preflight (R2) — before ANY write, dry runs too.
   const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(LOADER, true)).map);
   detail.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
-  // Resolve the unique enabled ECHP charge config (fail-closed: 0 or >1 keeps rows on s1-import).
-  const echpConfigResolution = await resolveUniqueEnabledEchpConfig();
+  // Resolve unique enabled charge configs (fail-closed: 0 or >1 keeps rows on s1-import).
+  const [echpConfigResolution, hourlyConfigResolution, eeConfigResolution] = await Promise.all([
+    resolveUniqueEnabledEchpConfig(),
+    resolveUniqueEnabledHourlyConfig(),
+    resolveUniqueEnabledEeContributionConfig(),
+  ]);
+  const eeBenefitS1Nids = Object.values(S1_EE_CONTRIB_BENEFIT_BY_UUID);
+  const eeBenefitMappings = await getMappings("benefit", eeBenefitS1Nids);
+  const eeBenefitMap = new Map<number, string>();
+  for (const [nid, info] of eeBenefitMappings) eeBenefitMap.set(nid, info.s2Id);
+  const eePolicyCache = createPolicyResolutionCache();
+
+  // Whole-unit consistency pre-scan: S1 billing unit is (participant, account,
+  // key) regardless of plugin. Any Cleared unit whose rows do not all share a
+  // single uniform eligible signature stays `s1-import` as a whole unit.
+  const unitTracker = new S1UnitConsistencyTracker();
+  for await (const prePage of pagedRawLedger(LOADER_PAGE_SIZE)) {
+    for (const r of prePage) {
+      assertValidStagedLedgerJson(r.json);
+      unitTracker.observe(r);
+    }
+  }
+  const mixedS1Units = unitTracker.finalizeMixedUnits();
+
   // Approval evidence is audited with the same category routing the writes use.
   const approvedLinks = await authorizeFinancialSyncLinks("ar", process.argv, routing);
 
@@ -403,6 +442,20 @@ async function main() {
     attributed: 0,
     upgradedInPlace: 0,
     unattributedByReason: {} as Record<string, number>,
+  };
+  const hourlyAttributionCounts = {
+    attributed: 0,
+    upgradedInPlace: 0,
+    unattributedByReason: {} as Record<string, number>,
+    unitsAttributed: new Set<string>(),
+    unitsHeldMixed: new Set<string>(),
+  };
+  const eeAttributionCounts = {
+    attributed: 0,
+    upgradedInPlace: 0,
+    unattributedByReason: {} as Record<string, number>,
+    unitsAttributed: new Set<string>(),
+    unitsHeldMixed: new Set<string>(),
   };
 
   // ---- degraded-reference heal pre-pass. Rows loaded while their reference
@@ -558,6 +611,37 @@ async function main() {
     const keysNeedingRow = staged.map((r) => `ar-${r.ledgerId}`);
     const existingRows = await fetchExistingByKeys(keysNeedingRow);
 
+    // ---- per-page EE contribution subscriber/contact cross-check maps ----
+    // Only queried when this page actually contains `monthly_benefit` rows.
+    const eeKeyWorkerNids = new Set<number>();
+    const eeParticipantNids = new Set<number>();
+    for (const r of staged) {
+      if ((r.status ?? "").trim().toLowerCase() !== "cleared") continue;
+      if (!r.json || !r.json.includes(S1_EE_CONTRIB_PLUGIN_TYPE_ID)) continue;
+      const pm = readLedgerJsonPlugin(r.json);
+      if (pm.plugin?.typeId !== S1_EE_CONTRIB_PLUGIN_TYPE_ID) continue;
+      const parsed = parseS1EeContributionKey(r.key);
+      if (parsed) eeKeyWorkerNids.add(parsed.workerNid);
+      if (r.participant != null) eeParticipantNids.add(r.participant);
+    }
+    const eeWorkerMap =
+      eeKeyWorkerNids.size > 0 ? await getMappings("worker", [...eeKeyWorkerNids]) : new Map<number, MappingInfo>();
+    const eeContactMap =
+      eeParticipantNids.size > 0 ? await getMappings("contact", [...eeParticipantNids]) : new Map<number, MappingInfo>();
+    const eeWorkerContactMap = new Map<string, string>();
+    if (eeWorkerMap.size > 0) {
+      const s2WorkerIds = [...new Set([...eeWorkerMap.values()].map((m) => m.s2Id))];
+      for (const batch of chunk(s2WorkerIds, 500)) {
+        const wRes = (await db.execute(sql`
+          SELECT id, contact_id FROM workers
+           WHERE id IN (${sql.join(batch.map((wid) => sql`${wid}`), sql`, `)})
+        `)) as unknown as { rows: Array<{ id: string; contact_id: string | null }> };
+        for (const w of wRes.rows) {
+          if (w.contact_id) eeWorkerContactMap.set(w.id, w.contact_id);
+        }
+      }
+    }
+
     // page-local mapping inserts, bulk-flushed at page end
     const newMappings: Array<{ s1Id: number; s2Id: string; fingerprint: string | null }> = [];
 
@@ -658,21 +742,164 @@ async function main() {
     }
 
     const pluginMeta = readLedgerJsonPlugin(r.json);
-    const attribution = resolveEchpChargeAttribution({
-      s1PluginTypeId: pluginMeta.plugin?.typeId ?? null,
-      entityType: entity.entityType,
-      referenceType: ref?.referenceType ?? null,
-      referenceId: ref?.referenceId ?? null,
-      accountId,
-      echpAccountId: routing.targets.ee_hours_purchase,
-      echpConfig: echpConfigResolution.config,
-    });
-    if (attribution.attributed) {
-      echpAttributionCounts.attributed++;
-    } else if (pluginMeta.plugin?.typeId === S1_ECHP_PLUGIN_TYPE_ID) {
-      echpAttributionCounts.unattributedByReason[attribution.reason] =
-        (echpAttributionCounts.unattributedByReason[attribution.reason] ?? 0) + 1;
+    const s1PluginTypeId = pluginMeta.plugin?.typeId ?? null;
+    const s1PluginUuid = pluginMeta.plugin?.uuid ?? null;
+    const unitKey = s1BillingUnitKey(r.participant, r.account, r.key);
+    const isMixedUnit = unitKey != null && mixedS1Units.has(unitKey);
+
+    let attribution: {
+      chargePlugin: string;
+      chargePluginConfigId: string | null;
+      attributed: boolean;
+      family: "echp" | "hourly" | "ee_contribution" | null;
+      rule: string | null;
+      referenceTypeOverride?: string;
+      referenceIdOverride?: string;
+      eeMetadata?: EeContributionAttributionMetadata;
+    } = {
+      chargePlugin: S1_IMPORT_PLUGIN,
+      chargePluginConfigId: null,
+      attributed: false,
+      family: null,
+      rule: null,
+    };
+
+    if (s1PluginTypeId === S1_ECHP_PLUGIN_TYPE_ID) {
+      const d = resolveEchpChargeAttribution({
+        s1PluginTypeId,
+        entityType: entity.entityType,
+        referenceType: ref?.referenceType ?? null,
+        referenceId: ref?.referenceId ?? null,
+        accountId,
+        echpAccountId: routing.targets.ee_hours_purchase,
+        echpConfig: echpConfigResolution.config,
+      });
+      if (d.attributed) {
+        echpAttributionCounts.attributed++;
+        attribution = {
+          chargePlugin: d.chargePlugin,
+          chargePluginConfigId: d.chargePluginConfigId,
+          attributed: true,
+          family: "echp",
+          rule: S1_ECHP_ATTRIBUTION_RULE,
+        };
+      } else {
+        echpAttributionCounts.unattributedByReason[d.reason] =
+          (echpAttributionCounts.unattributedByReason[d.reason] ?? 0) + 1;
+      }
+    } else if (s1PluginTypeId === S1_HOURLY_PLUGIN_TYPE_ID) {
+      const d = resolveHourlyChargeAttribution({
+        s1PluginTypeId,
+        s1PluginUuid,
+        unitKey,
+        isMixedUnit,
+        entityType: entity.entityType,
+        referenceType: ref?.referenceType ?? null,
+        referenceId: ref?.referenceId ?? null,
+        accountId,
+        hourlyConfig: hourlyConfigResolution.config,
+      });
+      if (d.attributed) {
+        hourlyAttributionCounts.attributed++;
+        if (unitKey) hourlyAttributionCounts.unitsAttributed.add(unitKey);
+        attribution = {
+          chargePlugin: d.chargePlugin,
+          chargePluginConfigId: d.chargePluginConfigId,
+          attributed: true,
+          family: "hourly",
+          rule: S1_HOURLY_ATTRIBUTION_RULE,
+        };
+      } else {
+        hourlyAttributionCounts.unattributedByReason[d.reason] =
+          (hourlyAttributionCounts.unattributedByReason[d.reason] ?? 0) + 1;
+        if (d.reason === "mixed_s1_unit" && unitKey) {
+          hourlyAttributionCounts.unitsHeldMixed.add(unitKey);
+        }
+      }
+    } else if (s1PluginTypeId === S1_EE_CONTRIB_PLUGIN_TYPE_ID) {
+      const parsedKey = parseS1EeContributionKey(r.key);
+      const subscriberWorkerId = parsedKey ? (eeWorkerMap.get(parsedKey.workerNid)?.s2Id ?? null) : null;
+      const subscriberContactId = subscriberWorkerId ? (eeWorkerContactMap.get(subscriberWorkerId) ?? null) : null;
+      const participantContactId = eeContactMap.get(r.participant)?.s2Id ?? null;
+      const s1BenefitNid = s1PluginUuid ? S1_EE_CONTRIB_BENEFIT_BY_UUID[s1PluginUuid] : undefined;
+      const benefitId = s1BenefitNid != null ? (eeBenefitMap.get(s1BenefitNid) ?? null) : null;
+
+      // Only query granting policy when all cheaper preconditions already pass.
+      let policyId: string | null = null;
+      let policyStatus: "resolved" | "ambiguous" | "none" = "none";
+      if (
+        s1BenefitNid != null &&
+        unitKey &&
+        !isMixedUnit &&
+        parsedKey &&
+        entity.entityType === "worker" &&
+        accountId === routing.targets.ee_contribution &&
+        eeConfigResolution.config &&
+        eeConfigResolution.config.accountId === routing.targets.ee_contribution &&
+        subscriberWorkerId &&
+        subscriberWorkerId === entity.entityId &&
+        subscriberContactId &&
+        participantContactId &&
+        subscriberContactId === participantContactId &&
+        benefitId
+      ) {
+        const policyResult = await resolveGrantingWorkerPolicyAsOf(
+          storage,
+          subscriberWorkerId,
+          `${parsedKey.billingMonth}-01`,
+          eePolicyCache,
+        );
+        if (policyResult.policy) {
+          policyId = policyResult.policy.id;
+          policyStatus = "resolved";
+        } else if (policyResult.resolutionStatus === "ambiguous") {
+          policyStatus = "ambiguous";
+        }
+      }
+
+      const d = resolveEeContributionChargeAttribution({
+        s1PluginTypeId,
+        s1PluginUuid,
+        unitKey,
+        isMixedUnit,
+        parsedKey,
+        entityType: entity.entityType,
+        entityId: entity.entityId,
+        accountId,
+        eeContributionAccountId: routing.targets.ee_contribution,
+        eeContributionConfig: eeConfigResolution.config,
+        subscriberWorkerId,
+        subscriberContactId,
+        participantContactId,
+        benefitId,
+        policyId,
+        policyStatus,
+        amount,
+      });
+      if (d.attributed) {
+        eeAttributionCounts.attributed++;
+        if (unitKey) eeAttributionCounts.unitsAttributed.add(unitKey);
+        attribution = {
+          chargePlugin: d.chargePlugin,
+          chargePluginConfigId: d.chargePluginConfigId,
+          attributed: true,
+          family: "ee_contribution",
+          rule: S1_EE_CONTRIB_ATTRIBUTION_RULE,
+          referenceTypeOverride: d.referenceType,
+          referenceIdOverride: d.referenceId,
+          eeMetadata: d.metadata,
+        };
+      } else {
+        eeAttributionCounts.unattributedByReason[d.reason] =
+          (eeAttributionCounts.unattributedByReason[d.reason] ?? 0) + 1;
+        if (d.reason === "mixed_s1_unit" && unitKey) {
+          eeAttributionCounts.unitsHeldMixed.add(unitKey);
+        }
+      }
     }
+
+    const desiredReferenceType = attribution.referenceTypeOverride ?? ref?.referenceType ?? null;
+    const desiredReferenceId = attribution.referenceIdOverride ?? ref?.referenceId ?? null;
 
     const chargePluginKey = `ar-${id}`;
     const existingTarget = existingRows.get(chargePluginKey);
@@ -685,7 +912,9 @@ async function main() {
     const attributionDrift =
       !!existingTarget &&
       (existingTarget.chargePlugin !== attribution.chargePlugin ||
-        (existingTarget.chargePluginConfigId ?? null) !== attribution.chargePluginConfigId);
+        (existingTarget.chargePluginConfigId ?? null) !== attribution.chargePluginConfigId ||
+        (existingTarget.referenceType ?? null) !== desiredReferenceType ||
+        (existingTarget.referenceId ?? null) !== desiredReferenceId);
     const identityDrift = !!existingTarget && !sameFinancialCoordinate(entity, accountId, existingTarget);
     // Category move (same payer, S1 category account, EXACT mapped target for
     // the current category) is approved by the routing; anything else still
@@ -781,9 +1010,17 @@ async function main() {
       if (pf?.deferred) data.s1StatementDefer = true;
       if (entryCategory) data.s1Category = entryCategory;
       if (attribution.attributed) {
-        data.s1PluginTypeId = pluginMeta.plugin!.typeId;
-        if (pluginMeta.plugin?.uuid) data.s1PluginUuid = pluginMeta.plugin.uuid;
-        data.s1AttributionRule = S1_ECHP_ATTRIBUTION_RULE;
+        data.s1PluginTypeId = s1PluginTypeId;
+        if (s1PluginUuid) data.s1PluginUuid = s1PluginUuid;
+        data.s1AttributionRule = attribution.rule;
+        if (attribution.eeMetadata) {
+          data.subscriberWorkerId = attribution.eeMetadata.subscriberWorkerId;
+          data.policyId = attribution.eeMetadata.policyId;
+          data.benefitId = attribution.eeMetadata.benefitId;
+          data.billingMonth = attribution.eeMetadata.billingMonth;
+          data.rate = attribution.eeMetadata.rate;
+          data.policySource = attribution.eeMetadata.policySource;
+        }
       }
 
       const desired = {
@@ -791,8 +1028,8 @@ async function main() {
         chargePluginConfigId: attribution.chargePluginConfigId,
         amount,
         eaId: eaId!,
-        referenceType: ref?.referenceType ?? null,
-        referenceId: ref?.referenceId ?? null,
+        referenceType: desiredReferenceType,
+        referenceId: desiredReferenceId,
         date: new Date(tsEpoch * 1000),
         memo: r.memo,
         data,
@@ -855,6 +1092,10 @@ async function main() {
       if (!updated) throw new Error("update returned no row");
       if (existing.chargePlugin === CHARGE_PLUGIN && desired.chargePlugin === S2_ECHP_CHARGE_PLUGIN_ID) {
         echpAttributionCounts.upgradedInPlace++;
+      } else if (existing.chargePlugin === CHARGE_PLUGIN && desired.chargePlugin === S2_HOURLY_CHARGE_PLUGIN_ID) {
+        hourlyAttributionCounts.upgradedInPlace++;
+      } else if (existing.chargePlugin === CHARGE_PLUGIN && desired.chargePlugin === S2_EE_CONTRIB_CHARGE_PLUGIN_ID) {
+        eeAttributionCounts.upgradedInPlace++;
       }
       if (mapping) {
         if (mapping.s2Id !== existing.id) await remapMapping(ENTITY, id, existing.id, LOADER);
@@ -868,7 +1109,11 @@ async function main() {
       // the create path (including mapped-but-vanished recreates).
       const reason = existingRows.has(chargePluginKey) ? "entry_update_failed" : "entry_create_failed";
       rejects.add(reason, { ledgerId: id }, id);
-      if (attribution.attributed) echpAttributionCounts.attributed--;
+      if (attribution.attributed) {
+        if (attribution.family === "echp") echpAttributionCounts.attributed--;
+        else if (attribution.family === "hourly") hourlyAttributionCounts.attributed--;
+        else if (attribution.family === "ee_contribution") eeAttributionCounts.attributed--;
+      }
       // remove from expectation — the row did not land
       const back = expected.get(accountId)!;
       back.count--;
@@ -933,6 +1178,26 @@ async function main() {
     attributed: echpAttributionCounts.attributed,
     upgradedInPlace: echpAttributionCounts.upgradedInPlace,
     unattributedByReason: echpAttributionCounts.unattributedByReason,
+  };
+  detail.hourlyAttribution = {
+    configResolved: hourlyConfigResolution.config != null,
+    configAmbiguous: hourlyConfigResolution.ambiguous,
+    enabledConfigCount: hourlyConfigResolution.enabledCount,
+    attributed: hourlyAttributionCounts.attributed,
+    upgradedInPlace: hourlyAttributionCounts.upgradedInPlace,
+    unattributedByReason: hourlyAttributionCounts.unattributedByReason,
+    unitsAttributed: hourlyAttributionCounts.unitsAttributed.size,
+    unitsHeldMixed: hourlyAttributionCounts.unitsHeldMixed.size,
+  };
+  detail.eeContributionAttribution = {
+    configResolved: eeConfigResolution.config != null,
+    configAmbiguous: eeConfigResolution.ambiguous,
+    enabledConfigCount: eeConfigResolution.enabledCount,
+    attributed: eeAttributionCounts.attributed,
+    upgradedInPlace: eeAttributionCounts.upgradedInPlace,
+    unattributedByReason: eeAttributionCounts.unattributedByReason,
+    unitsAttributed: eeAttributionCounts.unitsAttributed.size,
+    unitsHeldMixed: eeAttributionCounts.unitsHeldMixed.size,
   };
   detail.skippedEqual = skippedEqual;
 

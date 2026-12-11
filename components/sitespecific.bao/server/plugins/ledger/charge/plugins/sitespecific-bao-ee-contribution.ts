@@ -32,6 +32,8 @@ type ContributionRate = {
 };
 
 type ContributionMetadata = {
+  source?: string;
+  baseSource?: string;
   subscriberWorkerId?: string;
   policyId?: string;
   benefitId?: string;
@@ -45,6 +47,15 @@ type ContributionMetadata = {
   originalAmount?: string;
   newAmount?: string;
 };
+
+function isImportedHistoricalEntry(entry: Ledger): boolean {
+  const data = entry.data as Record<string, unknown> | null | undefined;
+  return data?.source === "s1-migration";
+}
+
+function toCents(amount: string): number {
+  return Math.round(Number(amount) * 100);
+}
 
 type Subject = {
   subscriberWorkerId: string;
@@ -237,11 +248,13 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
       coverage: WmbEeContributionCoverage;
     },
   ): Promise<boolean> {
-    const net = entries.reduce((sum, entry) => sum + Number(entry.amount), 0);
-    const desired = Number(desiredAmount);
-    if (Math.abs(net - desired) < 0.005) return false;
+    const netCents = entries.reduce((sum, entry) => sum + toCents(entry.amount), 0);
+    const desiredCents = toCents(desiredAmount);
+    if (netCents === desiredCents) return false;
 
+    const netStr = (netCents / 100).toFixed(2);
     const metadata = parseMetadata(entries[0]);
+    const importedBases = entries.filter(isImportedHistoricalEntry);
     const ea =
       entries[0]?.eaId
         ? { id: entries[0].eaId }
@@ -254,7 +267,7 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
     const adjustmentNumber = entries.filter(
       (entry) => entry.referenceType === ADJUSTMENT_REFERENCE_TYPE,
     ).length + 1;
-    const delta = (desired - net).toFixed(2);
+    const delta = ((desiredCents - netCents) / 100).toFixed(2);
     await storage.ledger.entries.create({
       chargePlugin: PLUGIN_ID,
       chargePluginKey: `${baseKey}:adjustment:${adjustmentNumber}`,
@@ -264,7 +277,7 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
       statementYmd: monthYmd(subject),
       referenceType: ADJUSTMENT_REFERENCE_TYPE,
       referenceId: attributionKey(subject, policyId),
-      memo: `BAO EE Contribution adjustment: ${monthYmd(subject).slice(0, 7)} ($${net.toFixed(2)} → $${desiredAmount})`,
+      memo: `BAO EE Contribution adjustment: ${monthYmd(subject).slice(0, 7)} ($${netStr} → $${desiredAmount})`,
       data: {
         pluginId: PLUGIN_ID,
         pluginConfigId: config.id,
@@ -280,8 +293,14 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
         rateEffectiveYmd:
           pricing?.rate.effectiveYmd ?? metadata?.rateEffectiveYmd,
         policySource: pricing?.policySource ?? metadata?.policySource,
+        ...(importedBases.length > 0
+          ? {
+              baseSource: "s1-import",
+              importedBaseIds: importedBases.map((e) => e.id),
+            }
+          : {}),
         adjustmentType: reason,
-        originalAmount: net.toFixed(2),
+        originalAmount: netStr,
         newAmount: desiredAmount,
       },
     });
@@ -713,13 +732,14 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
                 ? desired.amount
                 : "0.00";
             expectedAmount = desiredForAttribution;
-            const net = attributedEntries.reduce(
-              (sum, candidate) => sum + Number(candidate.amount),
+            const netCents = attributedEntries.reduce(
+              (sum, candidate) => sum + toCents(candidate.amount),
               0,
             );
-            if (Math.abs(net - Number(desiredForAttribution)) >= 0.005) {
+            const desiredCents = toCents(desiredForAttribution);
+            if (netCents !== desiredCents) {
               discrepancies.push(
-                `Net contribution mismatch: expected $${desiredForAttribution} across base and adjustments, found $${net.toFixed(2)}`,
+                `Net contribution mismatch: expected $${desiredForAttribution} across base and adjustments, found $${(netCents / 100).toFixed(2)}`,
               );
             }
           }
@@ -732,7 +752,13 @@ class BaoEeContributionChargePlugin extends ChargePlugin {
               `Unexpected contribution reference type ${entry.referenceType ?? "null"}`,
             );
           }
-          if (
+          const isImportedOrImportedAdj =
+            isImportedHistoricalEntry(entry) || data.baseSource === "s1-import";
+          if (isImportedOrImportedAdj) {
+            if (!data.rate) {
+              discrepancies.push("Imported contribution entry lacks rate metadata");
+            }
+          } else if (
             !data.rate ||
             !data.rateId ||
             !data.rateEffectiveYmd

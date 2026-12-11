@@ -51,7 +51,7 @@ import {
   toChargeConfig,
 } from "../../../../server/plugins/ledger/charge/charge-config-resolution";
 import { toRepairLedgerInsert } from "./lib/repair-hour-links-persist";
-import { s1OwnedLedgerArSql } from "./lib/s1-charge-attribution";
+import { s1OwnedLedgerArSql, s1OwnedLedgerRowSql } from "./lib/s1-charge-attribution";
 import { baoHourlyChargePlugin } from "../../../sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
 import {
   TriggerType,
@@ -267,7 +267,9 @@ async function duplicateSection(): Promise<DupCounts> {
   };
 
   // Distinct (hours row, config) pairs where linked imported history coexists
-  // with native bao-hourly entries billed to the same EA.
+  // with native bao-hourly entries billed to the same EA. Attributed S1 hourly
+  // rows carry charge_plugin='bao-hourly' too, so exclude S1-owned rows from
+  // the native side `n` to avoid self-joins.
   const pairs = rowsOf<{ hours_id: string; config_id: string }>(await db.execute(sql`
     SELECT DISTINCT n.reference_id AS hours_id, n.charge_plugin_config_id AS config_id
       FROM ledger n
@@ -275,6 +277,7 @@ async function duplicateSection(): Promise<DupCounts> {
         ON i.reference_type = 'hour' AND i.reference_id = n.reference_id
        AND ${s1OwnedLedgerArSql("i")} AND i.ea_id = n.ea_id
      WHERE n.charge_plugin = 'bao-hourly'
+       AND NOT ${s1OwnedLedgerRowSql("n")}
        AND n.reference_type IN ('hour', 'hour_adjustment')
        AND n.charge_plugin_config_id IS NOT NULL
   `));

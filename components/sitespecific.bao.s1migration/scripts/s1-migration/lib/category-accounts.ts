@@ -265,25 +265,26 @@ async function resolvePluginAccounts(): Promise<PluginAccountResolution> {
   return { cobra, domestic_partnership: dp, ee_hours_purchase: echp, ee_contribution: eeContribution };
 }
 
-export interface UniqueEchpConfigResolution {
+export interface UniqueChargeConfigResolution {
   config: { configId: string; accountId: string } | null;
   enabledCount: number;
   ambiguous: boolean;
 }
 
-/**
- * Resolve the single enabled `sitespecific-bao-echp` charge configuration for
- * migrated ECHP charge attribution. Fails closed (`config: null`) when zero or
- * more than one enabled config exists, or when the config has no account.
- */
-export async function resolveUniqueEnabledEchpConfig(): Promise<UniqueEchpConfigResolution> {
+export type UniqueEchpConfigResolution = UniqueChargeConfigResolution;
+
+async function resolveUniqueEnabledChargeConfig(
+  pluginId: string,
+  globalOnly = false,
+): Promise<UniqueChargeConfigResolution> {
   const [{ storage }, { toChargeConfig }] = await Promise.all([
     import("../../../../../server/storage/database"),
     import("../../../../../server/plugins/ledger/charge/charge-config-resolution"),
   ]);
   const configs = (await storage.pluginConfigs.search("charge", {
-    pluginId: "sitespecific-bao-echp",
+    pluginId,
     enabled: true,
+    ...(globalOnly ? { scope: "global" } : {}),
   })).map(toChargeConfig);
   if (configs.length !== 1 || !configs[0].account) {
     return {
@@ -297,4 +298,32 @@ export async function resolveUniqueEnabledEchpConfig(): Promise<UniqueEchpConfig
     enabledCount: 1,
     ambiguous: false,
   };
+}
+
+/**
+ * Resolve the single enabled `sitespecific-bao-echp` charge configuration for
+ * migrated ECHP charge attribution. Fails closed (`config: null`) when zero or
+ * more than one enabled config exists, or when the config has no account.
+ */
+export async function resolveUniqueEnabledEchpConfig(): Promise<UniqueEchpConfigResolution> {
+  return resolveUniqueEnabledChargeConfig("sitespecific-bao-echp", false);
+}
+
+/**
+ * Resolve the single enabled `bao-hourly` charge configuration for migrated
+ * Employer Contributions hourly charge attribution. Fails closed when zero or
+ * more than one enabled config exists, or when the config has no account.
+ */
+export async function resolveUniqueEnabledHourlyConfig(): Promise<UniqueChargeConfigResolution> {
+  return resolveUniqueEnabledChargeConfig("bao-hourly", false);
+}
+
+/**
+ * Resolve the single enabled global `sitespecific-bao-ee-contribution` charge
+ * configuration for migrated Employee Contribution charge attribution. Fails
+ * closed when zero or more than one enabled global config exists, or when the
+ * config has no account.
+ */
+export async function resolveUniqueEnabledEeContributionConfig(): Promise<UniqueChargeConfigResolution> {
+  return resolveUniqueEnabledChargeConfig(EE_CONTRIBUTION_CHARGE_PLUGIN_ID, true);
 }

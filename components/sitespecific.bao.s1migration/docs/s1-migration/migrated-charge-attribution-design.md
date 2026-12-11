@@ -604,3 +604,40 @@ supports an explicitly bounded hourly implementation and which sync lifecycle to
   No bootstrap, loader, repair, recalculation or deployment was run. No app restart
   is needed for these documentation-only changes. A preview capture was attempted
   but the local server was not listening; no signed-in or rendered UI was verified.
+
+---
+
+## 11. Addendum — Verified S1 production discriminators and rollout decisions (2026-12-10 / 2026-12-11)
+
+Read-only production aggregates on `smf_prod.sirius_ledger_ar` (Cleared rows) and
+S1 producer inspection (`sirius_ledger.charge_plugin.root.inc`) established that
+every plugin-written row carries `ledger_json.plugin.{uuid,type_id,name}` (with
+corrections also carrying `ledger_json.adjustment.prev_id`) and that only **three**
+`plugin.type_id` values exist in S1 ledger data:
+
+1. **ECHP (`smf-echp` → `sitespecific-bao-echp`):** Attributed (`s1-echp-v1`).
+   Instance `a0d1bcde-946f-49d6-b1e3-bccce7371037` on S1 account 2457513
+   (`category = "ee_hours_purchase"`), key = reference = payperiod nid.
+2. **Employer Hourly (`hourly` → `bao-hourly`, Employer Contributions only):**
+   Attributed (`s1-hourly-v1`) strictly for the four allow-listed Employer
+   Contributions instances (`54a9b912-...`, `e367c62c-...`, `0f5c5277-...`,
+   `dbf243fa-...`) on the single enabled `bao-hourly` config account (S1 2457512),
+   with whole-unit `(participant, account, key)` consistency. HWP instances
+   (`029b60bf-...`, `c8451889-...`, `d1a35aeb-...`) and mixed units (including
+   the 20 `d1a35aeb` cross-plugin corrections posted on 2457512) stay `s1-import`
+   until HWP gets its own `bao-hourly` config in a follow-up task. `bao-hourly`
+   retains its `s1-import` addend for unattributed rows while counting attributed
+   rows once via its scoped group reader and never hard-deleting imported bases.
+3. **Employee Contribution (`monthly_benefit` → `sitespecific-bao-ee-contribution`):**
+   Attributed (`s1-ee-contribution-v1`) for allow-listed instances Kaiser
+   (`13c01f95-...` → S1 benefit 2457502) and HealthNet (`059a34c0-...` → S1
+   benefit 2457510), key `<worker_nid>|YYYY-MM`, cross-checking subscriber
+   contact against `ledger_participant`, resolving `policyId` via
+   `resolveGrantingWorkerPolicyAsOf`, and enforcing whole-unit same-benefit
+   consistency (holding the 4 Kaiser ↔ HealthNet cross-plugin units on
+   `s1-import` and surfacing their aggregate count for manual review).
+4. **Domestic Partner, COBRA, and Provider Premium — explicitly NOT attributed:**
+   S1 has no DP or COBRA charge plugin (their charges are manual `sirius_payment`
+   rows without relationship/case/month discriminators) and no provider premium
+   ledger account at all. DP and COBRA rows remain `s1-import`.
+

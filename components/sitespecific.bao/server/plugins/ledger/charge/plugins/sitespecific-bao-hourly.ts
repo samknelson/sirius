@@ -75,6 +75,15 @@ function monthName(year: number, month: number): string {
   });
 }
 
+function isImportedHistoricalEntry(entry: Ledger): boolean {
+  const data = entry.data as Record<string, unknown> | null | undefined;
+  return data?.source === "s1-migration";
+}
+
+function toCents(amount: string): number {
+  return Math.round(parseFloat(amount) * 100);
+}
+
 /** True when this hours row's employment status should be billed. */
 export function isStatusBilled(
   settings: BaoHourlySettings,
@@ -270,6 +279,38 @@ class BaoHourlyChargePlugin extends ChargePlugin {
     };
   }
 
+  /**
+   * Scoped group read for one BAO hourly billing unit: this plugin, this
+   * config, this employer EA, and hour/adjustment reference types only,
+   * deduplicated by entry identity. Attributed imported S1 hourly bases and
+   * native S2 entries participate together in net-total reconciliation.
+   */
+  private async getScopedGroupEntries(
+    hoursId: string,
+    configId: string,
+    eaId: string,
+  ): Promise<Ledger[]> {
+    const raw = await storage.ledger.entries.getByReferenceAndConfig(
+      hoursId,
+      configId,
+    );
+    const seen = new Set<string>();
+    const scoped: Ledger[] = [];
+    for (const e of raw) {
+      if (e.chargePlugin !== this.metadata.id) continue;
+      if (e.chargePluginConfigId !== configId) continue;
+      if (e.eaId !== eaId) continue;
+      if (e.referenceType !== "hour" && e.referenceType !== "hour_adjustment") {
+        continue;
+      }
+      const dedupeKey = e.id || `${e.chargePlugin}:${e.chargePluginKey}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      scoped.push(e);
+    }
+    return scoped;
+  }
+
   async execute(
     context: PluginContext,
     config: ChargePluginConfig,
@@ -331,76 +372,155 @@ class BaoHourlyChargePlugin extends ChargePlugin {
         chargePluginKey,
       );
 
-      // Migrated S1 history (Task 414): ledger rows imported by the S1
-      // migration carry chargePlugin "s1-import" with referenceType "hour"
-      // once linked to their monthly hours row. For the same hours row and
-      // billed employer account they ARE the historical billing base — the
-      // net-total reconcile below must count them, and a brand-new full base
-      // must never be created on top of them.
+      // Scoped entries for this plugin+config+EA (attributed imported S1
+      // hourly bases, native base, and any prior adjustments).
+      const scopedEntries = await this.getScopedGroupEntries(
+        hoursContext.hoursId,
+        config.id,
+        ea.id,
+      );
+      const scopedNetCents = scopedEntries.reduce(
+        (sum, e) => sum + toCents(e.amount),
+        0,
+      );
+      const attributedImportedBases = scopedEntries.filter(
+        isImportedHistoricalEntry,
+      );
+
+      // Unattributed migrated S1 history (Task 414): rows that remained on
+      // `s1-import` (e.g. mixed S1 units or pre-attribution rows) on the same
+      // hours row + billed employer EA. Attributed rows carry
+      // `chargePlugin === "bao-hourly"` and are therefore excluded here so
+      // they are counted exactly once via `scopedEntries`.
       const importedEntries = (
         await storage.ledger.entries.getByReference("hour", hoursContext.hoursId)
       ).filter((e) => e.chargePlugin === "s1-import" && e.eaId === ea.id);
-      const importedTotal = importedEntries.reduce(
-        (sum, e) => sum + parseFloat(e.amount),
+      const importedS1ImportCents = importedEntries.reduce(
+        (sum, e) => sum + toCents(e.amount),
         0,
       );
 
+      const allImportedBases = [...attributedImportedBases, ...importedEntries];
+      const allImportedCents =
+        attributedImportedBases.reduce((sum, e) => sum + toCents(e.amount), 0) +
+        importedS1ImportCents;
+      const hasAttributedImportedBase = attributedImportedBases.length > 0;
+      const hasAnyImportedBase = allImportedBases.length > 0;
+
       if (!expectedEntry) {
-        // No charge applies. Native entries (base + adjustments) are OUR
-        // rows and are deleted outright. Imported S1 history is a preserved
-        // historical fact and is never deleted — instead the posted total
-        // (surviving native offset adjustments + imported history) must be
-        // reconciled to zero with a single correcting adjustment (Task 414):
-        // zeroed hours, a newly non-billed status, or a removed rate on a
-        // migrated month otherwise leaves the imported charge standing.
-        let removedTotal = 0;
+        // No charge applies. Imported historical S1 bases (whether attributed
+        // to `bao-hourly` or remaining on `s1-import`) are preserved facts and
+        // must NEVER be hard-deleted.
+        if (hasAttributedImportedBase) {
+          const residualCents = scopedNetCents + importedS1ImportCents;
+          if (residualCents === 0) {
+            return {
+              success: true,
+              transactions: [],
+              message: "BAO Hourly charge already reversed to $0.00",
+            };
+          }
+
+          const residualStr = (residualCents / 100).toFixed(2);
+          const offsetAmount = (-residualCents / 100).toFixed(2);
+          const offsetKey = `${config.id}:${ea.id}:${hoursContext.hoursId}:adj:${Date.now()}`;
+          const transaction: LedgerTransaction = {
+            chargePlugin: this.metadata.id,
+            chargePluginKey: offsetKey,
+            chargePluginConfigId: config.id,
+            accountId: config.account,
+            entityType: "employer",
+            entityId: hoursContext.employerId,
+            amount: offsetAmount,
+            description: `BAO Hourly Adjustment: migrated charge no longer applies — $${residualStr} → $0.00 (${offsetAmount})`,
+            transactionDate: new Date(
+              hoursContext.year,
+              hoursContext.month - 1,
+              1,
+            ),
+            statementYmd: workMonthStatementYmd(
+              hoursContext.year,
+              hoursContext.month,
+            ),
+            referenceType: "hour_adjustment",
+            referenceId: hoursContext.hoursId,
+            metadata: {
+              pluginId: this.metadata.id,
+              pluginConfigId: config.id,
+              workerId: hoursContext.workerId,
+              employerId: hoursContext.employerId,
+              year: hoursContext.year,
+              month: hoursContext.month,
+              day: hoursContext.day,
+              hours: hoursContext.hours,
+              adjustmentType: "no_longer_qualifying",
+              baseSource: "s1-import",
+              importedBaseIds: allImportedBases.map((e) => e.id),
+              importedTotal: (allImportedCents / 100).toFixed(2),
+              previousTotal: residualStr,
+              newAmount: "0.00",
+            },
+          };
+
+          logger.info(
+            "Creating BAO Hourly offset adjustment - attributed imported history no longer qualifies",
+            {
+              service: "charge-plugin-bao-hourly",
+              hoursId: hoursContext.hoursId,
+              previousTotal: residualStr,
+              adjustmentAmount: offsetAmount,
+            },
+          );
+
+          return {
+            success: true,
+            transactions: [transaction],
+            notifications: [
+              {
+                type: "created" as const,
+                amount: offsetAmount,
+                description: `BAO Hourly adjustment: $${residualStr} → $0.00 (adjustment: $${offsetAmount})`,
+              },
+            ],
+            message: `Created offset adjustment for $${offsetAmount} (imported charge no longer applies)`,
+          };
+        }
+
+        // Pure native entries (no attributed imported base in this config's
+        // group): delete native entries outright, then offset any surviving
+        // unattributed `s1-import` history to $0.00.
+        let removedCents = 0;
         let removedCount = 0;
         if (existingEntry) {
-          const allEntries =
-            await storage.ledger.entries.getByReferenceAndConfig(
-              hoursContext.hoursId,
-              config.id,
-            );
-          for (const entry of allEntries) {
-            removedTotal += parseFloat(entry.amount);
+          for (const entry of scopedEntries) {
+            if (isImportedHistoricalEntry(entry)) continue;
+            removedCents += toCents(entry.amount);
             await storage.ledger.entries.delete(entry.id);
+            removedCount++;
           }
-          removedCount = allEntries.length;
           logger.info("Deleted BAO Hourly entries - no longer qualifying", {
             service: "charge-plugin-bao-hourly",
             hoursId: hoursContext.hoursId,
             removedEntries: removedCount,
-            removedTotal: removedTotal.toFixed(2),
+            removedTotal: (removedCents / 100).toFixed(2),
           });
         }
 
-        // Remaining posted total for this hours row + config after any
-        // deletions: surviving native rows (e.g. a prior imported-base
-        // offset adjustment, which has no base entry) + imported history.
-        const survivors = existingEntry
-          ? [] // just deleted every native row for this config
-          : await storage.ledger.entries.getByReferenceAndConfig(
-              hoursContext.hoursId,
-              config.id,
-            );
-        const residual = Number(
-          (
-            survivors.reduce((sum, e) => sum + parseFloat(e.amount), 0) +
-            importedTotal
-          ).toFixed(2),
-        );
+        const survivorsCents = existingEntry ? 0 : scopedNetCents;
+        const residualCents = survivorsCents + importedS1ImportCents;
+        const residualStr = (residualCents / 100).toFixed(2);
 
         const notifications = existingEntry
           ? [
               {
                 type: "deleted" as const,
-                amount: removedTotal.toFixed(2),
-                description: `BAO Hourly entry deleted: -$${removedTotal.toFixed(2)}`,
+                amount: (removedCents / 100).toFixed(2),
+                description: `BAO Hourly entry deleted: -$${(removedCents / 100).toFixed(2)}`,
               },
             ]
           : [];
 
-        if (importedEntries.length === 0 || Math.abs(residual) < 0.005) {
+        if (importedEntries.length === 0 || residualCents === 0) {
           return {
             success: true,
             transactions: [],
@@ -411,7 +531,7 @@ class BaoHourlyChargePlugin extends ChargePlugin {
           };
         }
 
-        const offsetAmount = (-residual).toFixed(2);
+        const offsetAmount = (-residualCents / 100).toFixed(2);
         const offsetKey = `${config.id}:${ea.id}:${hoursContext.hoursId}:adj:${Date.now()}`;
         const transaction: LedgerTransaction = {
           chargePlugin: this.metadata.id,
@@ -421,7 +541,7 @@ class BaoHourlyChargePlugin extends ChargePlugin {
           entityType: "employer",
           entityId: hoursContext.employerId,
           amount: offsetAmount,
-          description: `BAO Hourly Adjustment: migrated charge no longer applies — $${residual.toFixed(2)} → $0.00 (${offsetAmount})`,
+          description: `BAO Hourly Adjustment: migrated charge no longer applies — $${residualStr} → $0.00 (${offsetAmount})`,
           transactionDate: new Date(
             hoursContext.year,
             hoursContext.month - 1,
@@ -444,9 +564,9 @@ class BaoHourlyChargePlugin extends ChargePlugin {
             hours: hoursContext.hours,
             adjustmentType: "no_longer_qualifying",
             baseSource: "s1-import",
-            importedBaseIds: importedEntries.map((e) => e.id),
-            importedTotal: importedTotal.toFixed(2),
-            previousTotal: residual.toFixed(2),
+            importedBaseIds: allImportedBases.map((e) => e.id),
+            importedTotal: (allImportedCents / 100).toFixed(2),
+            previousTotal: residualStr,
             newAmount: "0.00",
           },
         };
@@ -456,7 +576,7 @@ class BaoHourlyChargePlugin extends ChargePlugin {
           {
             service: "charge-plugin-bao-hourly",
             hoursId: hoursContext.hoursId,
-            previousTotal: residual.toFixed(2),
+            previousTotal: residualStr,
             adjustmentAmount: offsetAmount,
           },
         );
@@ -469,7 +589,7 @@ class BaoHourlyChargePlugin extends ChargePlugin {
             {
               type: "created" as const,
               amount: offsetAmount,
-              description: `BAO Hourly adjustment: $${residual.toFixed(2)} → $0.00 (adjustment: $${offsetAmount})`,
+              description: `BAO Hourly adjustment: $${residualStr} → $0.00 (adjustment: $${offsetAmount})`,
             },
           ],
           message: `Created offset adjustment for $${offsetAmount} (imported charge no longer applies)`,
@@ -477,9 +597,14 @@ class BaoHourlyChargePlugin extends ChargePlugin {
       }
 
       // From here a charge applies (expectedEntry is non-null). Create a
-      // full base only when NEITHER a native base NOR imported S1 history
+      // full base only when NEITHER scoped plugin entries (native or
+      // attributed imported bases) NOR unattributed `s1-import` history
       // exists; otherwise reconcile against the combined net total.
-      if (expectedEntry && !existingEntry && importedEntries.length === 0) {
+      if (
+        expectedEntry &&
+        scopedEntries.length === 0 &&
+        importedEntries.length === 0
+      ) {
         const transaction: LedgerTransaction = {
           chargePlugin: this.metadata.id,
           chargePluginKey: expectedEntry.chargePluginKey,
@@ -519,20 +644,13 @@ class BaoHourlyChargePlugin extends ChargePlugin {
         };
       }
 
-      // A base exists (native, imported, or both): reconcile the net posted
-      // total (bases + adjustments + imported S1 history) to the expected
-      // amount with a single correcting delta. Idempotent: when the totals
-      // already match, do nothing.
-      const allEntries = await storage.ledger.entries.getByReferenceAndConfig(
-        hoursContext.hoursId,
-        config.id,
-      );
-      const netTotal =
-        allEntries.reduce((sum, e) => sum + parseFloat(e.amount), 0) +
-        importedTotal;
-      const expectedAmount = parseFloat(expectedEntry!.amount);
-      const delta = Number((expectedAmount - netTotal).toFixed(2));
-      if (Math.abs(delta) < 0.005) {
+      // Entries already exist (native, attributed imported, unattributed
+      // s1-import, or any combination): reconcile the signed net total to the
+      // expected amount with a single correcting delta.
+      const netTotalCents = scopedNetCents + importedS1ImportCents;
+      const expectedCents = toCents(expectedEntry!.amount);
+      const deltaCents = expectedCents - netTotalCents;
+      if (deltaCents === 0) {
         return {
           success: true,
           transactions: [],
@@ -540,8 +658,8 @@ class BaoHourlyChargePlugin extends ChargePlugin {
         };
       }
 
-      const netTotalStr = netTotal.toFixed(2);
-      const adjustmentAmount = delta.toFixed(2);
+      const netTotalStr = (netTotalCents / 100).toFixed(2);
+      const adjustmentAmount = (deltaCents / 100).toFixed(2);
       const adjustmentKey = `${expectedEntry!.chargePluginKey}:adj:${Date.now()}`;
       const signed = adjustmentAmount.startsWith("-")
         ? adjustmentAmount
@@ -554,6 +672,8 @@ class BaoHourlyChargePlugin extends ChargePlugin {
         : "";
       const description = `BAO Hourly Adjustment: ${adjWorkerLabel}$${netTotalStr} → $${expectedEntry!.amount} @ $${adjMeta.rate}/hr (${signed})`;
 
+      const originalEntry =
+        existingEntry ?? allImportedBases[0] ?? scopedEntries[0];
       const transaction: LedgerTransaction = {
         chargePlugin: this.metadata.id,
         chargePluginKey: adjustmentKey,
@@ -570,12 +690,16 @@ class BaoHourlyChargePlugin extends ChargePlugin {
         metadata: {
           ...expectedEntry!.metadata,
           adjustmentType: "amount_change",
-          originalEntryId: (existingEntry ?? importedEntries[0]).id,
-          baseSource: existingEntry ? "native" : "s1-import",
-          ...(importedEntries.length > 0
+          originalEntryId: originalEntry?.id,
+          baseSource: existingEntry
+            ? "native"
+            : hasAnyImportedBase
+              ? "s1-import"
+              : "native",
+          ...(hasAnyImportedBase
             ? {
-                importedBaseIds: importedEntries.map((e) => e.id),
-                importedTotal: importedTotal.toFixed(2),
+                importedBaseIds: allImportedBases.map((e) => e.id),
+                importedTotal: (allImportedCents / 100).toFixed(2),
               }
             : {}),
           previousTotal: netTotalStr,
@@ -673,45 +797,155 @@ class BaoHourlyChargePlugin extends ChargePlugin {
         hours?: number;
       } | null;
 
-      if (!data?.workerId || !data?.employerId || !data?.year || !data?.month) {
-        return {
-          ...baseResult,
-          isValid: false,
-          discrepancies: [
-            "Entry missing required metadata (workerId, employerId, year, month)",
-          ],
+      const imported = isImportedHistoricalEntry(entry);
+      let hoursContext: HoursSavedContext;
+      let ea: { id: string };
+
+      if (
+        !imported &&
+        data?.workerId &&
+        data?.employerId &&
+        data?.year &&
+        data?.month
+      ) {
+        hoursContext = {
+          trigger: TriggerType.HOURS_SAVED,
+          hoursId: entry.referenceId,
+          workerId: data.workerId,
+          employerId: data.employerId,
+          year: data.year,
+          month: data.month,
+          day: data.day ?? 1,
+          hours: data.hours ?? 0,
+          employmentStatusId: "",
+          home: false,
         };
+        ea = await storage.ledger.ea.getOrCreate(
+          "employer",
+          data.employerId,
+          config.account!,
+        );
+      } else {
+        const hoursRow = await storage.workerHours.getWorkerHoursById(
+          entry.referenceId,
+        );
+        if (!hoursRow) {
+          if (imported) {
+            const scoped = await this.getScopedGroupEntries(
+              entry.referenceId,
+              config.id,
+              entry.eaId,
+            );
+            const s1Import = (
+              await storage.ledger.entries.getByReference(
+                "hour",
+                entry.referenceId,
+              )
+            ).filter(
+              (e) => e.chargePlugin === "s1-import" && e.eaId === entry.eaId,
+            );
+            const totalCents =
+              scoped.reduce((sum, e) => sum + toCents(e.amount), 0) +
+              s1Import.reduce((sum, e) => sum + toCents(e.amount), 0);
+            if (totalCents === 0) {
+              return {
+                ...baseResult,
+                isValid: true,
+                expectedAmount: "0.00",
+                discrepancies: [],
+              };
+            }
+            return {
+              ...baseResult,
+              isValid: false,
+              expectedAmount: "0.00",
+              discrepancies: [
+                `Referenced hours record no longer exists (net total should be 0.00, found ${(totalCents / 100).toFixed(2)})`,
+              ],
+            };
+          }
+          return {
+            ...baseResult,
+            isValid: false,
+            discrepancies: [
+              "Entry missing required metadata (workerId, employerId, year, month)",
+            ],
+          };
+        }
+        hoursContext = {
+          trigger: TriggerType.HOURS_SAVED,
+          hoursId: entry.referenceId,
+          workerId: hoursRow.workerId,
+          employerId: hoursRow.employerId ?? "",
+          year: hoursRow.year,
+          month: hoursRow.month,
+          day: hoursRow.day ?? 1,
+          hours: Number(hoursRow.hours ?? 0),
+          employmentStatusId: hoursRow.employmentStatusId ?? "",
+          home: Boolean(hoursRow.home),
+        };
+        ea = await storage.ledger.ea.getOrCreate(
+          "employer",
+          hoursRow.employerId ?? "",
+          config.account!,
+        );
       }
 
-      const hoursContext: HoursSavedContext = {
-        trigger: TriggerType.HOURS_SAVED,
-        hoursId: entry.referenceId,
-        workerId: data.workerId,
-        employerId: data.employerId,
-        year: data.year,
-        month: data.month,
-        day: data.day ?? 1,
-        hours: data.hours ?? 0,
-        employmentStatusId: "",
-        home: false,
-      };
-
-      const ea = await storage.ledger.ea.getOrCreate(
-        "employer",
-        data.employerId,
-        config.account!,
+      const allEntriesForHours = await this.getScopedGroupEntries(
+        entry.referenceId,
+        config.id,
+        ea.id,
       );
+      // Unattributed `s1-import` history on the same hours row + billed
+      // employer EA is part of the posted total (Task 414); attributed rows
+      // carry `chargePlugin === "bao-hourly"` and are already in
+      // `allEntriesForHours` once.
+      const importedForHours = (
+        await storage.ledger.entries.getByReference("hour", entry.referenceId)
+      ).filter((e) => e.chargePlugin === "s1-import" && e.eaId === ea.id);
+      const totalCents =
+        allEntriesForHours.reduce((sum, e) => sum + toCents(e.amount), 0) +
+        importedForHours.reduce((sum, e) => sum + toCents(e.amount), 0);
+      const groupHasImported =
+        imported ||
+        allEntriesForHours.some(isImportedHistoricalEntry) ||
+        importedForHours.length > 0;
 
-      // Verification cannot re-check status gating (the entry stores no
-      // status), so it re-computes with gating bypassed via the stored data.
-      const expectedEntry = await this.computeExpectedEntry(
-        { ...hoursContext, employmentStatusId: "__verify__" },
-        config,
-        { ...settings, billedEmploymentStatusIds: [], nonBilledEmploymentStatusIds: [] },
-        ea,
-      );
+      // For imported historical bases loaded from `worker_hours`, status is
+      // available so apply normal status gating; for native bases without
+      // stored status, keep existing bypass behavior.
+      const expectedEntry = imported
+        ? await this.computeExpectedEntry(hoursContext, config, settings, ea)
+        : await this.computeExpectedEntry(
+            { ...hoursContext, employmentStatusId: "__verify__" },
+            config,
+            {
+              ...settings,
+              billedEmploymentStatusIds: [],
+              nonBilledEmploymentStatusIds: [],
+            },
+            ea,
+          );
 
       if (!expectedEntry) {
+        if (groupHasImported) {
+          if (totalCents === 0) {
+            return {
+              ...baseResult,
+              isValid: true,
+              expectedAmount: "0.00",
+              discrepancies: [],
+            };
+          }
+          return {
+            ...baseResult,
+            isValid: false,
+            expectedAmount: "0.00",
+            discrepancies: [
+              `No BAO Hourly charge expected (net total should be 0.00, found ${(totalCents / 100).toFixed(2)})`,
+            ],
+          };
+        }
         return {
           ...baseResult,
           isValid: false,
@@ -723,23 +957,10 @@ class BaoHourlyChargePlugin extends ChargePlugin {
       }
 
       const discrepancies: string[] = [];
-      const allEntriesForHours =
-        await storage.ledger.entries.getByReferenceAndConfig(
-          entry.referenceId,
-          config.id,
-        );
-      // Linked imported S1 history on the same hours row + billed account is
-      // part of the posted total (Task 414) — mirror execute()'s math.
-      const importedForHours = (
-        await storage.ledger.entries.getByReference("hour", entry.referenceId)
-      ).filter((e) => e.chargePlugin === "s1-import" && e.eaId === entry.eaId);
-      const totalAmount =
-        allEntriesForHours.reduce((sum, e) => sum + parseFloat(e.amount), 0) +
-        importedForHours.reduce((sum, e) => sum + parseFloat(e.amount), 0);
-      const expectedAmount = parseFloat(expectedEntry.amount);
-      if (Math.abs(totalAmount - expectedAmount) > 0.01) {
+      const expectedCents = toCents(expectedEntry.amount);
+      if (totalCents !== expectedCents) {
         discrepancies.push(
-          `Total amount mismatch (base + adjustments): expected ${expectedEntry.amount}, total is ${totalAmount.toFixed(2)}`,
+          `Total amount mismatch (base + adjustments): expected ${expectedEntry.amount}, total is ${(totalCents / 100).toFixed(2)}`,
         );
       }
 
