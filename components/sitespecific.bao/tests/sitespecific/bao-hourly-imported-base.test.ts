@@ -212,4 +212,113 @@ describe("imported S1 history as billing base", () => {
     );
     expect(verification.isValid).toBe(true); // 400 imported + 80 adj == 480 expected
   });
+
+  describe("attributed S1 hourly bases (chargePlugin = bao-hourly)", () => {
+    function addAttributedImported(amount: string, s1LedgerId = 9501) {
+      const e = {
+        id: `attr-${s1LedgerId}`,
+        chargePlugin: "bao-hourly",
+        chargePluginKey: `ar-${s1LedgerId}`,
+        chargePluginConfigId: CONFIG_ID,
+        eaId: EA_ID,
+        amount,
+        referenceType: "hour",
+        referenceId: HOURS_ID,
+        data: {
+          source: "s1-migration",
+          s1LedgerId,
+          s1PluginTypeId: "hourly",
+          s1PluginUuid: "54a9b912-1658-4d97-934a-d31b277f33b5",
+          s1AttributionRule: "s1-hourly-v1",
+        },
+      };
+      entries.push(e);
+      return e;
+    }
+
+    it("unchanged save posts zero new bases and counts attributed rows once", async () => {
+      addAttributedImported("250.00", 9501);
+      addAttributedImported("150.00", 9502);
+      const r = await run(100); // 100 * $4 = $400 == 250 + 150
+      expect(r.transactions).toHaveLength(0);
+      expect(netTotalForEa()).toBe(400.0);
+    });
+
+    it("combines attributed bao-hourly bases and unattributed s1-import addend without double counting", async () => {
+      addAttributedImported("250.00", 9503);
+      addImported("150.00");
+      const r1 = await run(100);
+      expect(r1.transactions).toHaveLength(0);
+
+      const r2 = await run(110); // expected $440 → +$40 delta
+      expect(r2.transactions).toHaveLength(1);
+      expect(r2.transactions[0].referenceType).toBe("hour_adjustment");
+      expect(r2.transactions[0].amount).toBe("40.00");
+      expect(netTotalForEa()).toBe(440.0);
+    });
+
+    it("zeroed hours never hard-deletes attributed imported bases; appends reversing adjustment", async () => {
+      const imp = addAttributedImported("400.00", 9504);
+      const r = await run(0);
+      expect(r.transactions).toHaveLength(1);
+      expect(r.transactions[0].referenceType).toBe("hour_adjustment");
+      expect(r.transactions[0].amount).toBe("-400.00");
+      expect(r.transactions[0].metadata?.baseSource).toBe("s1-import");
+      expect(entries.some((e) => e.id === imp.id)).toBe(true);
+      expect(netTotalForEa()).toBe(0.0);
+
+      const r2 = await run(0);
+      expect(r2.transactions).toHaveLength(0);
+    });
+
+    it("verifyEntry resolves attributed imported base via worker_hours without native metadata", async () => {
+      const imp = addAttributedImported("400.00", 9505);
+      (storage as any).workerHours = {
+        async getWorkerHoursById(id: string) {
+          if (id !== HOURS_ID) return null;
+          return {
+            id: HOURS_ID,
+            workerId: WORKER,
+            employerId: EMPLOYER,
+            year: 2026,
+            month: 4,
+            day: 1,
+            hours: 100,
+            employmentStatusId: "status-active",
+            home: false,
+          };
+        },
+      };
+      const ok = await (plugin as any).verifyEntry(
+        { ...imp, memo: "S1 hourly", date: new Date(2026, 3, 1) },
+        config,
+      );
+      expect(ok.isValid).toBe(true);
+      expect(ok.expectedAmount).toBe("400.00");
+
+      // Zeroed hours + reversing adjustment verifies at $0.00
+      await run(0);
+      (storage as any).workerHours = {
+        async getWorkerHoursById() {
+          return {
+            id: HOURS_ID,
+            workerId: WORKER,
+            employerId: EMPLOYER,
+            year: 2026,
+            month: 4,
+            day: 1,
+            hours: 0,
+            employmentStatusId: "status-active",
+            home: false,
+          };
+        },
+      };
+      const zeroOk = await (plugin as any).verifyEntry(
+        { ...imp, memo: "S1 hourly", date: new Date(2026, 3, 1) },
+        config,
+      );
+      expect(zeroOk.isValid).toBe(true);
+      expect(zeroOk.expectedAmount).toBe("0.00");
+    });
+  });
 });

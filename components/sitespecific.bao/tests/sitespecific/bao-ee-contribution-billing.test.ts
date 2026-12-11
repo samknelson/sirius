@@ -534,4 +534,89 @@ describe("BAO EE contribution charge reconciliation", () => {
     expect(maxActive).toBe(1);
     expect(entries).toHaveLength(1);
   });
+
+  describe("attributed S1 EE contribution bases", () => {
+    function seedAttributedS1Base(amount = "50.00", s1LedgerId = 7001) {
+      const eaId = `ea:${SUBSCRIBER}:${config.account}`;
+      const row = {
+        id: `s1-${s1LedgerId}`,
+        chargePlugin: "sitespecific-bao-ee-contribution",
+        chargePluginKey: `ar-${s1LedgerId}`,
+        chargePluginConfigId: config.id,
+        eaId,
+        amount,
+        date: new Date("2026-04-01T00:00:00Z"),
+        statementYmd: "2026-04-01",
+        referenceType: "bao_ee_contribution",
+        referenceId: `${SUBSCRIBER}:${BENEFIT}:2026:4:${POLICY_A}`,
+        memo: "Employee Kaiser Monthly Contributions",
+        data: {
+          source: "s1-migration",
+          s1LedgerId,
+          s1PluginTypeId: "monthly_benefit",
+          s1PluginUuid: "13c01f95-6d8c-4262-ab30-a65a2b16bdd9",
+          s1AttributionRule: "s1-ee-contribution-v1",
+          subscriberWorkerId: SUBSCRIBER,
+          policyId: POLICY_A,
+          benefitId: BENEFIT,
+          billingMonth: "2026-04",
+          rate: amount,
+          policySource: "s1-migration",
+        },
+      };
+      entries.push(row);
+      return row;
+    }
+
+    it("cron posts zero new bases when attributed S1 base already matches expected rate", async () => {
+      const base = seedAttributedS1Base("50.00", 7001);
+      const result = await runCron();
+      expect(result.success).toBe(true);
+      expect(entries).toHaveLength(1);
+      expect(entries[0].id).toBe(base.id);
+      expect(net(POLICY_A)).toBe(50);
+
+      const plugin = getChargePlugin("sitespecific-bao-ee-contribution")!;
+      const verification = await plugin.verifyEntry(entries[0] as any, config);
+      expect(verification).toMatchObject({
+        isValid: true,
+        expectedAmount: "50.00",
+        discrepancies: [],
+      });
+    });
+
+    it("appends delta on rate change and reverses without hard-deleting attributed S1 base", async () => {
+      const base = seedAttributedS1Base("50.00", 7002);
+      rates.push({
+        id: "rate-a-april",
+        policyId: POLICY_A,
+        benefitId: BENEFIT,
+        rate: "60.00",
+        effectiveYmd: "2026-04-01",
+      });
+      await runCron();
+      expect(entries).toHaveLength(2);
+      expect(entries[0].id).toBe(base.id);
+      expect(entries[1]).toMatchObject({
+        amount: "10.00",
+        referenceType: "bao_ee_contribution_adjustment",
+      });
+      expect(entries[1].data.baseSource).toBe("s1-import");
+      expect(net(POLICY_A)).toBe(60);
+
+      const plugin = getChargePlugin("sitespecific-bao-ee-contribution")!;
+      expect((await plugin.verifyEntry(entries[0] as any, config)).isValid).toBe(true);
+      expect((await plugin.verifyEntry(entries[1] as any, config)).isValid).toBe(true);
+
+      // Coverage removed → append-only reversal, imported S1 base preserved
+      coverage = [];
+      await runCron();
+      expect(entries).toHaveLength(3);
+      expect(entries[0].id).toBe(base.id);
+      expect(entries[2].amount).toBe("-60.00");
+      expect(net(POLICY_A)).toBe(0);
+      expect((await plugin.verifyEntry(entries[0] as any, config)).isValid).toBe(true);
+      expect((await plugin.verifyEntry(entries[2] as any, config)).isValid).toBe(true);
+    });
+  });
 });

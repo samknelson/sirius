@@ -86,6 +86,8 @@ vi.mock("../../scripts/s1-migration/lib/category-accounts", async importOriginal
     targets: { cobra: "cobra", domestic_partnership: "dp", ee_hours_purchase: "echp", ee_contribution: "fund" },
   }),
   resolveUniqueEnabledEchpConfig: async () => ({ config: { configId: "echp-cfg-1", accountId: "echp" }, enabledCount: 1, ambiguous: false }),
+  resolveUniqueEnabledHourlyConfig: async () => ({ config: null, enabledCount: 0, ambiguous: false }),
+  resolveUniqueEnabledEeContributionConfig: async () => ({ config: null, enabledCount: 0, ambiguous: false }),
 }));
 vi.mock("../../scripts/s1-migration/lib/sync", async importOriginal => ({
   ...await importOriginal<typeof import("../../scripts/s1-migration/lib/sync")>(),
