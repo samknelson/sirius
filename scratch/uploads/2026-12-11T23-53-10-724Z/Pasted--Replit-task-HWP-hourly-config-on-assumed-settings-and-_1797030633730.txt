@@ -1,0 +1,77 @@
+# Replit task: HWP hourly config on assumed settings, and make hour-type billing decision-ready
+
+Mitchell, 2026-12-11. This extends task #1242 (HWP config, rates and attribution, in `replit-attribution-families.md` → "Follow-up task"). Do #1242 as written, with these changes and additions. The fund has not yet decided which hour types each account bills. This task ships **assumed settings** and makes every outcome of that decision a configuration change plus a report. No code change should be needed after they decide.
+
+Code refs below are on bao-replit-main at cc8db4ddc.
+
+## 0. What we know (do not re-derive)
+
+- S1 hour-type settings per policy are in `hourly-hour-type-audit.md`. As of Dec 11 they're back to their original values (a same-day alignment was rolled back pending the fund).
+- The three HWP instances disagree. `029b60bf` (UNITE HERE) bills COBRA, `c8451889` (EVENT CENTER) bills Disability, `d1a35aeb` (RESTAURANT + Kaiser Appeal) bills neither. **None of them bill FMLA.** All three bill Active, LOA, Military, Terminated and Deceased.
+- On Health Fund Employer Contributions, Deceased is billed only by EVENT CENTER Plan, RESTAURANT Plan and RESTAURANT Kaiser Appeal. Participation Agreement (`dbf243fa`) bills only Active, FMLA and Terminated.
+- `bao-hourly` has no hour-type setting. It filters on the month's employment status (`billedEmploymentStatusIds` / `nonBilledEmploymentStatusIds`), scope global or employer. T20 sets the month's status from the latest payperiod's hour type.
+- When an hours row is saved (HOURS_SAVED), `bao-hourly` reconciles against migrated history (attributed bases plus the `s1-import` addend). If the S2 config doesn't bill that month's status, it posts a `no_longer_qualifying` offset that **reverses the S1 charge**. If it bills a status that S1 didn't, it **posts a new base**. T20 in `--migration-mode` suppresses this, but `repair-hour-links.ts` calls `baoHourlyChargePlugin.execute` directly, and staff edits after cutover trigger it too.
+
+## 1. HWP config with assumed settings
+
+In `lib/production-baseline.ts`, add a second baseline config next to `BAO_HOURLY_CONFIG`. Make it global and enabled, on the HWP account (S1 17602972 → S2 `adb21646-2ec8-4f8c-9305-007d44627410`), with its own `siriusId` (for example `s1-migration.bao-hourly-hwp`).
+
+- **Assumed (Mitchell):** HWP bills everything Health Fund bills **except FMLA**.
+  - `billedEmploymentStatusIds`: Active, LOA, Military Leave, Terminated, Deceased.
+  - `nonBilledEmploymentStatusIds`: FMLA, COBRA, Disability, No Charge, Initial Eligibility, Event Center Hours Purchasing.
+- Keep the status lists **per config** in the baseline (don't derive the HWP list from `EMPLOYMENT_STATUS_SPECS.billed`). Changing either account later must be a one-line data change, or a UI edit, and the seed must not overwrite a staff edit on re-run. Follow the existing seed's create-if-missing / report-drift behavior. If it doesn't have one, report drift instead of overwriting.
+- Leave the Employer Contributions config unchanged (Active, FMLA, LOA, Military Leave, Terminated, Deceased).
+
+## 2. Attribute HWP history regardless of hour type
+
+Attribution follows the S1 plugin stamp (uuid allow-list `029b60bf`, `c8451889`, `d1a35aeb` → HWP config), using the whole-unit rule from #1242. **Do not filter attribution by hour type or by the S2 status list.** An S1 charge is a historical fact, even when the assumed S2 settings wouldn't bill that status (COBRA on UNITE HERE, Disability on EVENT CENTER). The same goes for Employer Contributions: no attribution change.
+
+## 3. Decision-impact report (the main new piece)
+
+Add a read-only script, `report-hourly-status-impact.ts`, that runs against S2 (staging or prod) and writes JSON plus a CSV summary. **It writes nothing.**
+
+Inputs:
+
+- `--account er|hwp|all`
+- `--billed <codes>` / `--non-billed <codes>`: candidate status lists. Default to the account's current config, so it also answers "what would today's config do?"
+- `--from YYYY-MM --to YYYY-MM`
+
+For every migrated `worker_hours` month on that account (employer, worker, year, month, status, hours), compare:
+
+- **S1 billed:** the net of attributed bases plus `s1-import` rows on that hours row and the account's employer EA (the same reader bao-hourly uses).
+- **Candidate would bill:** whether the status is billed under the candidate lists.
+
+Classify each month as:
+
+- `reversal_risk`: S1 net > 0 and the candidate doesn't bill it. A re-save would post a negative offset.
+- `new_charge_risk`: S1 net = 0, the candidate bills it, and a rate exists. A re-save would post a new base. Estimate the amount with the same rate lookup as `computeExpectedEntry`.
+- `agree` / `both_zero`.
+
+Summarize by account × status × S1 policy family (S1 uuid from the attributed row's metadata, or "unattributed") × year-month, with counts, hours and dollars. Also list employers whose S1 policy has **no HWP instance** but who have HWP status months (see decision D7 in the fund doc). Ten sample hours ids per bucket at most, and no worker names.
+
+Run it and paste the summary in the PR for these candidate sets:
+
+1. ER as configured.
+2. ER exactly as S1 per policy (no Deceased except EVENT CENTER Plan / RESTAURANT Plan / RESTAURANT Kaiser Appeal; Participation Agreement = Active, FMLA, Terminated). Use employer → S1 policy from the migrated election/policy link. If that link doesn't exist in S2, say so and skip this set.
+3. HWP assumed (section 1).
+4. HWP + COBRA.
+5. HWP + Disability.
+6. HWP + FMLA.
+
+## 4. Optional switch: freeze migrated months (build it, default OFF)
+
+Add an optional `bao-hourly` config setting, `reconcileFromYmd` (date, empty by default). When it's set, an HOURS_SAVED for a work month **before** that date makes no ledger change. It logs `skipped_frozen_month` and returns success. Apply the same check in `repair-hour-links.ts`.
+
+Leave it empty in the baseline. Mitchell needs staff to be able to back-bill earlier periods, so this is a fund decision (D9). It's built now only so that turning it on is a setting, not a code change.
+
+## 5. Optional: employer-scoped configs from S1 policy (do NOT build)
+
+If the fund keeps different hour types per policy, the S2 answer is employer-scoped `bao-hourly` configs whose status lists come from each employer's S1 policy. **Don't build it.** In the PR, report (a) whether the S2 charge executor runs an employer-scoped config instead of the global one or in addition to it (double-billing risk), and (b) how many employers per S1 policy there are, so we can size it.
+
+## Acceptance
+
+- Seed creates the HWP config with the assumed lists. A re-run is a no-op, and a staff edit survives a re-run.
+- #1242 acceptance still holds (HWP rates per employer, history attributed, about 87,341 bases / ~$6.69M, ER results unchanged).
+- The impact report runs on production staging for all six candidate sets, with summaries in the PR.
+- `reconcileFromYmd` has unit tests (frozen month: no entries; unfrozen: unchanged behavior; empty: unchanged behavior) and is off in the baseline.
+- Hourly config enabled flags on prod stay as they are now. This task doesn't enable native billing anywhere it isn't already enabled.

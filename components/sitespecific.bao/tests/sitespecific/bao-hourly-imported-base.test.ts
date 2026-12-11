@@ -321,4 +321,48 @@ describe("imported S1 history as billing base", () => {
       expect(zeroOk.expectedAmount).toBe("0.00");
     });
   });
+
+  describe("reconcileFromYmd frozen-month switch", () => {
+    it("frozen month (work month before reconcileFromYmd): makes no ledger change and returns skipped_frozen_month", async () => {
+      // ctx() is work month 2026-04; cutoff 2026-05-01 freezes 2026-04.
+      const frozenConfig = {
+        ...config,
+        settings: {
+          reconcileFromYmd: "2026-05-01",
+          nonBilledEmploymentStatusIds: ["status-active"],
+        },
+      };
+      // Even with an imported base and a non-billed status that would otherwise
+      // post a reversing offset, a frozen month makes zero ledger changes.
+      addImported("400.00");
+      const r = await plugin.execute(ctx(100), frozenConfig);
+      expect(r.success).toBe(true);
+      expect(r.transactions).toHaveLength(0);
+      expect(r.message).toContain("skipped_frozen_month");
+      expect(netTotalForEa()).toBe(400.0);
+    });
+
+    it("unfrozen month (work month on or after reconcileFromYmd): unchanged billing behavior", async () => {
+      // ctx() is work month 2026-04; cutoff 2026-04-01 does NOT freeze 2026-04.
+      const unfrozenConfig = {
+        ...config,
+        settings: { reconcileFromYmd: "2026-04-01" },
+      };
+      const r = await plugin.execute(ctx(100), unfrozenConfig);
+      expect(r.success).toBe(true);
+      expect(r.transactions).toHaveLength(1);
+      expect(r.transactions[0].amount).toBe("400.00");
+    });
+
+    it("empty or unset reconcileFromYmd: unchanged billing behavior", async () => {
+      const emptyConfig = {
+        ...config,
+        settings: { reconcileFromYmd: "" },
+      };
+      const r = await plugin.execute(ctx(100), emptyConfig);
+      expect(r.success).toBe(true);
+      expect(r.transactions).toHaveLength(1);
+      expect(r.transactions[0].amount).toBe("400.00");
+    });
+  });
 });

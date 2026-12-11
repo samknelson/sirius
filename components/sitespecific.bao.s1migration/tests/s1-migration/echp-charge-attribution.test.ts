@@ -167,6 +167,7 @@ vi.mock("../../scripts/s1-migration/lib/category-accounts", async (importOrigina
   preflightCategoryAccounts: async () => ROUTING,
   resolveUniqueEnabledEchpConfig: io.echpConfig,
   resolveUniqueEnabledHourlyConfig: async () => ({ config: null, enabledCount: 0, ambiguous: false }),
+  resolveEnabledHourlyConfigs: async () => ({ er: null, hwp: null, byAccount: new Map(), ambiguousAccounts: [], enabledCount: 0 }),
   resolveUniqueEnabledEeContributionConfig: async () => ({ config: null, enabledCount: 0, ambiguous: false }),
 }));
 vi.mock("../../scripts/s1-migration/lib/sync", async (importOriginal) => ({

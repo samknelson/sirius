@@ -318,6 +318,120 @@ export async function resolveUniqueEnabledHourlyConfig(): Promise<UniqueChargeCo
   return resolveUniqueEnabledChargeConfig("bao-hourly", false);
 }
 
+export interface HourlyAccountConfigInfo {
+  configId: string;
+  accountId: string;
+  name: string | null;
+  siriusId: string | null;
+  accountName: string | null;
+  settings: unknown;
+}
+
+export interface EnabledHourlyConfigsResolution {
+  er: HourlyAccountConfigInfo | null;
+  hwp: HourlyAccountConfigInfo | null;
+  byAccount: Map<string, HourlyAccountConfigInfo>;
+  ambiguousAccounts: string[];
+  enabledCount: number;
+}
+
+/**
+ * Pure classification of enabled global `bao-hourly` configs into ER and HWP
+ * targets. Fail-closed per account: any account with >1 enabled global
+ * `bao-hourly` config is excluded and recorded in `ambiguousAccounts`.
+ */
+export function classifyEnabledHourlyConfigs(params: {
+  configs: HourlyAccountConfigInfo[];
+  s1AccountMap?: Map<number, string>;
+}): EnabledHourlyConfigsResolution {
+  const byAccountList = new Map<string, HourlyAccountConfigInfo[]>();
+  for (const cfg of params.configs) {
+    if (!cfg.accountId) continue;
+    byAccountList.set(cfg.accountId, [...(byAccountList.get(cfg.accountId) ?? []), cfg]);
+  }
+
+  const byAccount = new Map<string, HourlyAccountConfigInfo>();
+  const ambiguousAccounts: string[] = [];
+  for (const [accountId, list] of byAccountList) {
+    if (list.length === 1) {
+      byAccount.set(accountId, list[0]);
+    } else {
+      ambiguousAccounts.push(accountId);
+    }
+  }
+
+  const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+  const erAccountIdFromS1 = params.s1AccountMap?.get(2457512) ?? null;
+  const hwpAccountIdFromS1 = params.s1AccountMap?.get(17602972) ?? null;
+
+  const uniqueConfigs = [...byAccount.values()];
+  const matchHwp = (c: HourlyAccountConfigInfo): boolean => {
+    if (hwpAccountIdFromS1 && c.accountId === hwpAccountIdFromS1) return true;
+    if (c.siriusId === "s1-migration.bao-hourly-hwp") return true;
+    if (norm(c.accountName) === "hospitality workforce partnership") return true;
+    return false;
+  };
+  const matchEr = (c: HourlyAccountConfigInfo): boolean => {
+    if (erAccountIdFromS1 && c.accountId === erAccountIdFromS1) return true;
+    if (c.siriusId === "s1-migration.bao-hourly") return true;
+    const n = norm(c.accountName);
+    if (n === "employer contributions" || n === "health fund - employer contributions") return true;
+    return false;
+  };
+
+  const hwpMatches = uniqueConfigs.filter(matchHwp);
+  const hwp = hwpMatches.length === 1 ? hwpMatches[0] : null;
+
+  const erMatches = uniqueConfigs.filter((c) => c !== hwp && matchEr(c));
+  let er: HourlyAccountConfigInfo | null = erMatches.length === 1 ? erMatches[0] : null;
+  if (!er && erMatches.length === 0 && uniqueConfigs.length === 1 && !hwp) {
+    // Legacy single-config synthetic/dev target fallback.
+    er = uniqueConfigs[0];
+  }
+
+  return {
+    er,
+    hwp,
+    byAccount,
+    ambiguousAccounts,
+    enabledCount: params.configs.length,
+  };
+}
+
+/**
+ * Resolve enabled global `bao-hourly` charge configurations per account
+ * (Employer Contributions and Hospitality Workforce Partnership).
+ */
+export async function resolveEnabledHourlyConfigs(
+  s1AccountMap?: Map<number, string>,
+): Promise<EnabledHourlyConfigsResolution> {
+  const [{ storage }, { toChargeConfig }] = await Promise.all([
+    import("../../../../../server/storage/database"),
+    import("../../../../../server/plugins/ledger/charge/charge-config-resolution"),
+  ]);
+  const [envelopes, accounts] = await Promise.all([
+    storage.pluginConfigs.search("charge", {
+      pluginId: "bao-hourly",
+      enabled: true,
+      scope: "global",
+    }),
+    storage.ledger.accounts.getAll(),
+  ]);
+  const accountNameById = new Map(accounts.map((a) => [a.id, a.name]));
+  const configs: HourlyAccountConfigInfo[] = envelopes.map((env) => {
+    const flat = toChargeConfig(env);
+    return {
+      configId: flat.id,
+      accountId: flat.account ?? "",
+      name: flat.name ?? null,
+      siriusId: env.config.siriusId ?? null,
+      accountName: flat.account ? (accountNameById.get(flat.account) ?? null) : null,
+      settings: flat.settings,
+    };
+  });
+  return classifyEnabledHourlyConfigs({ configs, s1AccountMap });
+}
+
 /**
  * Resolve the single enabled global `sitespecific-bao-ee-contribution` charge
  * configuration for migrated Employee Contribution charge attribution. Fails

@@ -111,12 +111,24 @@ import {
   parseForceReconcile,
   sweepDeletions,
 } from "./lib/sync";
-import { buildEmployerRateSnapshot, employerRatesMatchDesired } from "./lib/employer-rate-sync";
+import {
+  ER_HOURLY_RATE_UUIDS,
+  HWP_HOURLY_RATE_UUIDS,
+  buildEmployerRateSnapshot,
+  employerRatesMatchDesired,
+  extractShopHourlyRatesForFamily,
+} from "./lib/employer-rate-sync";
+import { resolveEnabledHourlyConfigs } from "./lib/category-accounts";
+import {
+  S1_EMPLOYER_CONTRIB_ACCOUNT_NID,
+  S1_HWP_ACCOUNT_NID,
+} from "./lib/s1-charge-attribution";
 import { resolveDatabaseUrl, describeDatabaseTarget } from "../../../../shared/database-url";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const LOADER = "t-employer-rates";
-const ID_MAP_ENTITY = "employer-rate";
+const ID_MAP_ENTITY_ER = "employer-rate";
+const ID_MAP_ENTITY_HWP = "employer-rate-hwp";
 /** BUMP whenever transform logic changes so unchanged S1 rows reprocess. */
 const LOGIC_VERSION = 2;
 const ALLOWED_REJECTS: string[] = (() => {
@@ -140,15 +152,69 @@ const ADVANCE_BLOCKERS = [
   "rate_delete_failed",
 ] as const;
 
-/** Hourly plugin-instance uuids, in precedence order (index 0 wins ties). */
-const HOURLY_UUIDS = [
-  "54a9b912-1658-4d97-934a-d31b277f33b5",
-  "8a1da7c9-359a-4e3e-bb24-8e4809dcef43",
-  "0f5c5277-1f9c-4d40-8e92-d36c558143a1",
-  "dbf243fa-5e7b-4844-b1c7-7a2de1d16e1a",
-  "e367c62c-0933-4c8f-8b4f-0bb34ef3e1ea",
-];
-const HOURLY_RANK = new Map(HOURLY_UUIDS.map((u, i) => [u, i]));
+interface HourlyRateFamilyTarget {
+  family: "er" | "hwp";
+  accountId: string;
+  configName: string | null;
+  idMapEntity: string;
+  allowedUuids: readonly string[];
+}
+
+/**
+ * Resolve enabled global `bao-hourly` charge configs per account (Employer
+ * Contributions required; Hospitality Workforce Partnership loaded whenever
+ * configured). Aborts on ambiguous per-account configs or missing ER config.
+ */
+async function resolveHourlyTargets(): Promise<{
+  er: HourlyRateFamilyTarget;
+  hwp: HourlyRateFamilyTarget | null;
+}> {
+  const accountMappings = await getMappings("account", [
+    S1_EMPLOYER_CONTRIB_ACCOUNT_NID,
+    S1_HWP_ACCOUNT_NID,
+  ]);
+  const s1AccountMap = new Map<number, string>();
+  for (const [nid, info] of accountMappings) s1AccountMap.set(nid, info.s2Id);
+
+  const resolved = await resolveEnabledHourlyConfigs(s1AccountMap);
+  if (resolved.ambiguousAccounts.length > 0) {
+    console.error(
+      `FAIL: multiple enabled global bao-hourly charge configs target the same account(s): ${resolved.ambiguousAccounts.join(", ")}.`,
+    );
+    process.exit(1);
+  }
+  if (!resolved.er) {
+    console.error(
+      `FAIL: expected an enabled global bao-hourly charge config for Employer Contributions (enabledCount=${resolved.enabledCount}). ` +
+        `Configure the bao-hourly charge config on the target first.`,
+    );
+    process.exit(1);
+  }
+  if (resolved.hwp && resolved.hwp.accountId === resolved.er.accountId) {
+    console.error(
+      `FAIL: Employer Contributions and HWP bao-hourly configs resolved to the same account (${resolved.er.accountId}).`,
+    );
+    process.exit(1);
+  }
+  return {
+    er: {
+      family: "er",
+      accountId: resolved.er.accountId,
+      configName: resolved.er.name,
+      idMapEntity: ID_MAP_ENTITY_ER,
+      allowedUuids: ER_HOURLY_RATE_UUIDS,
+    },
+    hwp: resolved.hwp
+      ? {
+          family: "hwp",
+          accountId: resolved.hwp.accountId,
+          configName: resolved.hwp.name,
+          idMapEntity: ID_MAP_ENTITY_HWP,
+          allowedUuids: HWP_HOURLY_RATE_UUIDS,
+        }
+      : null,
+  };
+}
 
 function parseShopJson(fields: Record<string, unknown>): { json: unknown; present: boolean; parseError: boolean } {
   // Production stages field_sirius_json as an object ({value, ...}); tolerate
@@ -176,66 +242,41 @@ function parseRate(v: unknown): string | null {
   return n.toFixed(4);
 }
 
-/** The single enabled bao-hourly charge config's account — where
- * getEffectiveRate will actually look. Aborts on 0 or >1 configs. */
-async function resolveHourlyAccount(): Promise<{ accountId: string; configName: string | null }> {
-  const envelopes = await storage.pluginConfigs.search("charge", { pluginId: "bao-hourly", enabled: true });
-  if (envelopes.length !== 1) {
-    console.error(
-      `FAIL: expected exactly 1 enabled bao-hourly charge config, found ${envelopes.length}. ` +
-        `The loader targets that config's account. Charge configs are FUND CONFIG — no loader creates ` +
-        `them; configure the bao-hourly charge config (global scope, employer-contributions account) ` +
-        `on the target first, or resolve duplicates.`,
-    );
-    process.exit(1);
-  }
-  const sub = envelopes[0].subsidiary as { account?: string | null } | null;
-  if (!sub?.account) {
-    console.error("FAIL: the enabled bao-hourly config has no account (subsidiary row missing?).");
-    process.exit(1);
-  }
-  return { accountId: sub.account, configName: envelopes[0].config.name ?? null };
+interface FamilyRunResult {
+  report: Record<string, unknown>;
+  verifyFailures: number;
+  findings: Awaited<ReturnType<typeof sweepDeletions>>["findings"];
 }
 
-async function main() {
-  const startedAt = new Date();
-  await throttleStorageOpLogs();
-  await ensureStagingSchema();
-  await ensureIdMap();
-
-
-  const report: Record<string, unknown> = {};
-  const rejects = new RejectLog();
-  const summary = emptySummary();
+async function runFamilyLoad(
+  target: HourlyRateFamilyTarget,
+  shops: Awaited<ReturnType<typeof loadStaged>>,
+  rejects: RejectLog,
+  summary: ReturnType<typeof emptySummary>,
+  progress: ReturnType<typeof makeProgressLogger>,
+): Promise<FamilyRunResult> {
+  const { accountId, configName, idMapEntity, allowedUuids, family } = target;
+  const familyReport: Record<string, unknown> = {
+    family,
+    accountId,
+    chargeConfigName: configName,
+    idMapEntity,
+  };
   let fastPathSkips = 0;
   const pendingAdvance: Array<{ s1Id: number; fingerprint: string | null }> = [];
   const verifyFailedNids = new Set<number>();
-  const progress = makeProgressLogger(LOADER, 0);
-  progress.phase("pre-scan");
-
-  const { accountId, configName } = await resolveHourlyAccount();
-  report.accountId = accountId;
-  report.chargeConfigName = configName;
-  report.target = describeDatabaseTarget(resolveDatabaseUrl());
-  report.loaderLogicVersion = LOGIC_VERSION;
-
-  const shops = await loadStaged("grievance_shop");
-  report.shopsStaged = shops.length;
 
   // ── Pass 1: parse + collect winning entries per shop ─────────────────────
   type ShopRates = {
     nid: number;
-    // winner per effective date
     entries: Array<{ date: string; rate: string; uuid: string; ts: unknown }>;
   };
   const withRates: ShopRates[] = [];
-  /** Sweep source set: every shop that still CARRIES hourly rate history —
-   * plus unparseable/conflicted shops (never sweep over a parse failure). */
   const sourceNids = new Set<number>();
   let shopsWithJson = 0;
   let shopsWithoutRates = 0;
   let entriesSeen = 0;
-  let entriesNonHourly = 0;
+  let entriesOtherUuid = 0;
   let entriesDeduped = 0;
   let tiesResolvedByPrecedence = 0;
 
@@ -244,8 +285,8 @@ async function main() {
     if (!present) continue;
     shopsWithJson++;
     if (parseError) {
-      rejects.add("bad_json", { nid: s.nid }, s.nid);
-      sourceNids.add(s.nid); // unparseable ≠ removed — keep
+      rejects.add("bad_json", { nid: s.nid, family }, s.nid);
+      sourceNids.add(s.nid);
       continue;
     }
     const settings = (json as any)?.charge_plugins?.settings;
@@ -254,87 +295,44 @@ async function main() {
       continue;
     }
 
-    let shopRejected = false;
-    // date → winning entry (lowest rank). Same-rank same-date different-rate
-    // is S1 self-inconsistency → whole-shop reject.
-    const byDate = new Map<string, { rank: number; date: string; rate: string; uuid: string; ts: unknown }>();
-    let sawAny = false;
-
-    for (const [uuid, cfgRaw] of Object.entries(settings as Record<string, unknown>)) {
-      let cfg: unknown = cfgRaw;
-      if (typeof cfg === "string") {
-        try {
-          cfg = JSON.parse(cfg);
-        } catch {
-          rejects.add("bad_json", { nid: s.nid, uuid }, s.nid);
-          shopRejected = true;
-          continue;
-        }
-      }
-      const history = (cfg as any)?.rates?.history;
-      if (!Array.isArray(history) || history.length === 0) continue;
-      const rank = HOURLY_RANK.get(uuid);
-      if (rank === undefined) {
-        entriesNonHourly += history.length;
-        continue;
-      }
-      for (const h of history) {
-        entriesSeen++;
-        sawAny = true;
-        const ymd = typeof (h as any)?.date === "string" ? toYmd((h as any).date) : null;
-        if (!ymd) {
-          rejects.add("bad_date", { nid: s.nid, uuid, date: String((h as any)?.date) }, s.nid);
-          continue;
-        }
-        const rate = parseRate((h as any)?.rate);
-        if (rate == null) {
-          rejects.add("bad_rate", { nid: s.nid, uuid, date: ymd }, s.nid);
-          continue;
-        }
-        const cur = byDate.get(ymd);
-        if (!cur) {
-          byDate.set(ymd, { rank, date: ymd, rate, uuid, ts: (h as any)?.ts ?? null });
-        } else if (cur.rate === rate) {
-          entriesDeduped++;
-        } else if (cur.rank === rank) {
-          // Same instance, same date, different rates — never guess.
-          rejects.add("rate_conflict", { nid: s.nid, uuid, date: ymd }, s.nid);
-          shopRejected = true;
-        } else if (rank < cur.rank) {
-          byDate.set(ymd, { rank, date: ymd, rate, uuid, ts: (h as any)?.ts ?? null });
-          tiesResolvedByPrecedence++;
-        } else {
-          tiesResolvedByPrecedence++;
-        }
-      }
+    const extracted = extractShopHourlyRatesForFamily({
+      shopNid: s.nid,
+      settings: settings as Record<string, unknown>,
+      allowedUuids,
+      toYmd,
+      parseRate,
+    });
+    entriesSeen += extracted.entriesSeen;
+    entriesOtherUuid += extracted.entriesOtherUuid;
+    entriesDeduped += extracted.entriesDeduped;
+    tiesResolvedByPrecedence += extracted.tiesResolvedByPrecedence;
+    for (const rj of extracted.rejects) {
+      rejects.add(rj.reason, { ...rj.detail, family }, s.nid);
     }
 
-    if (sawAny || shopRejected) sourceNids.add(s.nid);
-    if (shopRejected) continue;
-    if (!sawAny) {
+    if (extracted.sawAny || extracted.shopRejected) sourceNids.add(s.nid);
+    if (extracted.shopRejected) continue;
+    if (!extracted.sawAny) {
       shopsWithoutRates++;
       continue;
     }
-    const entries = [...byDate.values()]
-      .map(({ date, rate, uuid, ts }) => ({ date, rate, uuid, ts }))
-      .sort((a, b) => (a.date < b.date ? -1 : 1));
-    if (entries.length > 0) withRates.push({ nid: s.nid, entries });
+    if (extracted.entries.length > 0) withRates.push({ nid: s.nid, entries: extracted.entries });
   }
-  report.shopsWithJson = shopsWithJson;
-  report.shopsWithRates = withRates.length;
-  report.shopsWithoutRates = shopsWithoutRates;
-  report.entriesSeen = entriesSeen;
-  report.entriesNonHourlySkipped = entriesNonHourly;
-  report.entriesDeduped = entriesDeduped;
-  report.tiesResolvedByPrecedence = tiesResolvedByPrecedence;
+
+  familyReport.shopsWithJson = shopsWithJson;
+  familyReport.shopsWithRates = withRates.length;
+  familyReport.shopsWithoutRates = shopsWithoutRates;
+  familyReport.entriesSeen = entriesSeen;
+  familyReport.entriesNonHourlySkipped = entriesOtherUuid;
+  familyReport.entriesDeduped = entriesDeduped;
+  familyReport.tiesResolvedByPrecedence = tiesResolvedByPrecedence;
 
   // ── Batched employer + anchor resolution ─────────────────────────────────
   const employerMap = await getMappings("employer", withRates.map((s) => s.nid));
-  const anchorMap = await getMappings(ID_MAP_ENTITY, withRates.map((s) => s.nid));
+  const anchorMap = await getMappings(idMapEntity, withRates.map((s) => s.nid));
 
   // ── Pass 2: classify + diff + write ──────────────────────────────────────
-  progress.phase(null);
-  progress.setTotal(withRates.length);
+  progress.phase(`${family}:write`, withRates.length);
   let created = 0;
   let updated = 0;
   let adopted = 0;
@@ -352,14 +350,13 @@ async function main() {
     progress.add(1);
     const emp = employerMap.get(shop.nid);
     if (!emp || emp.stub) {
-      rejects.add("shop_unmapped", { nid: shop.nid, stub: emp?.stub ?? false }, shop.nid);
+      rejects.add("shop_unmapped", { nid: shop.nid, family, stub: emp?.stub ?? false }, shop.nid);
       continue;
     }
 
-    // Consumed fingerprint = the winning entries only (ts excluded — it is
-    // provenance metadata, not billing content).
     const fp = contentHashOf({
       employer: emp.s2Id,
+      accountId,
       entries: shop.entries.map((e) => ({ date: e.date, rate: e.rate, uuid: e.uuid })),
     });
     const mapping = anchorMap.get(shop.nid);
@@ -370,17 +367,11 @@ async function main() {
             employerId: emp.s2Id,
             accountId,
           });
-      if (
-        DRY_RUN ||
-        employerRatesMatchDesired(existing, shop.entries)
-      ) {
+      if (DRY_RUN || employerRatesMatchDesired(existing, shop.entries)) {
         summary.unchanged++;
         fastPathSkips++;
         continue;
       }
-      // The fingerprint describes source consumption, not durable target
-      // existence. Reconcile a truncated/restored target instead of trusting
-      // stale id_map bookkeeping.
       degradedFastPaths++;
     }
 
@@ -388,9 +379,14 @@ async function main() {
 
     if (DRY_RUN) {
       created += shop.entries.length;
-      if (mapping) summary.updated++; // approximate under --dry-run
+      if (mapping) summary.updated++;
       else summary.created++;
-      okShops.push({ nid: shop.nid, employerId: emp.s2Id, entries: shop.entries, desiredDates: new Set(shop.entries.map((e) => e.date)) });
+      okShops.push({
+        nid: shop.nid,
+        employerId: emp.s2Id,
+        entries: shop.entries,
+        desiredDates: new Set(shop.entries.map((e) => e.date)),
+      });
       continue;
     }
 
@@ -414,15 +410,11 @@ async function main() {
         if ((cur.data as any)?.source === "s1-migration") {
           toWrite.push({ ...e, isUpdate: true });
         } else {
-          // An operator-entered row occupies this slot with a different rate —
-          // it belongs to S2 operations, never overwrite it from migration.
-          rejects.add("rate_exists_foreign", { nid: shop.nid, date: e.date }, shop.nid);
+          rejects.add("rate_exists_foreign", { nid: shop.nid, family, date: e.date }, shop.nid);
           entryRejected = true;
         }
       }
 
-      // Reconcile deletes: migration-owned rows whose effective DATE vanished
-      // from the S1 winners. Foreign rows are never deleted.
       const toDelete = existing.filter(
         (r) => (r.data as any)?.source === "s1-migration" && !desiredDates.has(r.effectiveYmd),
       );
@@ -446,7 +438,7 @@ async function main() {
       for (const r of toDelete) {
         const ok = await withNotificationsSuppressed(() => storage.baoEmployerRates.delete(r.id));
         if (!ok) {
-          rejects.add("rate_delete_failed", { nid: shop.nid, date: r.effectiveYmd }, shop.nid);
+          rejects.add("rate_delete_failed", { nid: shop.nid, family, date: r.effectiveYmd }, shop.nid);
         } else {
           removed++;
         }
@@ -458,7 +450,7 @@ async function main() {
         else summary.unchanged++;
       } else {
         summary.created++;
-        await putMapping(ID_MAP_ENTITY, shop.nid, emp.s2Id, {
+        await putMapping(idMapEntity, shop.nid, emp.s2Id, {
           stub: false,
           loader: LOADER,
           fingerprint: fp,
@@ -467,7 +459,6 @@ async function main() {
       }
       if (mapping) pendingAdvance.push({ s1Id: shop.nid, fingerprint: fp });
 
-      // Foreign-occupied slots stay foreign; verify checks only our own rows.
       okShops.push({
         nid: shop.nid,
         employerId: emp.s2Id,
@@ -480,27 +471,25 @@ async function main() {
         desiredDates,
       });
     } catch (err) {
-      // Sanitized: class/code only — never raw error text (HIPAA boundary).
       const code = err instanceof Error ? err.constructor.name : "unknown";
-      rejects.add("rate_write_failed", { nid: shop.nid, code }, shop.nid);
+      rejects.add("rate_write_failed", { nid: shop.nid, family, code }, shop.nid);
     }
   }
 
-  report.ratesCreated = created;
-  report.ratesUpdated = updated;
-  report.ratesAdopted = adopted;
-  report.ratesRemoved = removed;
-  report.employersLoaded = okShops.length;
-  report.expectedRateRows = withRates.reduce((total, shop) => total + shop.entries.length, 0);
-  report.entriesPerYear = perYear;
-  report.fastPathSkips = fastPathSkips;
-  report.degradedFastPaths = degradedFastPaths;
+  familyReport.ratesCreated = created;
+  familyReport.ratesUpdated = updated;
+  familyReport.ratesAdopted = adopted;
+  familyReport.ratesRemoved = removed;
+  familyReport.employersLoaded = okShops.length;
+  familyReport.expectedRateRows = withRates.reduce((total, shop) => total + shop.entries.length, 0);
+  familyReport.entriesPerYear = perYear;
+  familyReport.fastPathSkips = fastPathSkips;
+  familyReport.degradedFastPaths = degradedFastPaths;
 
-  // ── Verify: every winning entry present with a numerically equal rate,
-  //    and no stale migration-owned date remains ────────────────────────────
+  // ── Verify ───────────────────────────────────────────────────────────────
   let verifyFailures = 0;
   if (!DRY_RUN) {
-    progress.phase("verify", okShops.length);
+    progress.phase(`${family}:verify`, okShops.length);
     for (const ok of okShops) {
       progress.add(1);
       const rows = await storage.baoEmployerRates.list({ employerId: ok.employerId, accountId });
@@ -508,14 +497,14 @@ async function main() {
       for (const e of ok.entries) {
         const row = byYmd.get(e.date);
         if (!row || Number(row.rate) !== Number(e.rate)) {
-          console.error(`VERIFY: shop nid ${ok.nid} missing/mismatched rate row for ${e.date}`);
+          console.error(`VERIFY (${family}): shop nid ${ok.nid} missing/mismatched rate row for ${e.date}`);
           verifyFailures++;
           verifyFailedNids.add(ok.nid);
         }
       }
       for (const r of rows) {
         if ((r.data as any)?.source === "s1-migration" && !ok.desiredDates.has(r.effectiveYmd)) {
-          console.error(`VERIFY: shop nid ${ok.nid} stale migration-owned rate row remains for ${r.effectiveYmd}`);
+          console.error(`VERIFY (${family}): shop nid ${ok.nid} stale migration-owned rate row remains for ${r.effectiveYmd}`);
           verifyFailures++;
           verifyFailedNids.add(ok.nid);
         }
@@ -523,20 +512,16 @@ async function main() {
     }
   }
 
-  // ---- advance consumed fingerprints (pre-existing mappings) — post-verify ----
   if (!DRY_RUN) {
     await advanceFingerprints(
-      ID_MAP_ENTITY,
+      idMapEntity,
       pendingAdvance.filter((p) => !verifyFailedNids.has(p.s1Id) && !rejects.hasAnyIn(p.s1Id, ADVANCE_BLOCKERS)),
       LOGIC_VERSION,
     );
   }
 
-  // ---- deletion sweep: shops whose hourly history vanished (or node deleted) ----
-  // Migration-owned rate rows are SAFE CHILD ROWS: deleted; operator rows
-  // always survive.
   const sweep = await sweepDeletions({
-    entity: ID_MAP_ENTITY,
+    entity: idMapEntity,
     loaders: [LOADER],
     sourceIds: sourceNids,
     dryRun: DRY_RUN,
@@ -552,14 +537,52 @@ async function main() {
     }),
   });
   summary.deleted += sweep.deleted;
-  report.sweep = { candidates: sweep.candidates, deleted: sweep.deleted, alreadyHandled: sweep.alreadyHandled };
+  familyReport.sweep = { candidates: sweep.candidates, deleted: sweep.deleted, alreadyHandled: sweep.alreadyHandled };
   if (!DRY_RUN) {
     const durableRows = await storage.baoEmployerRates.list({ accountId });
-    report.durabilitySnapshot = buildEmployerRateSnapshot(durableRows);
+    familyReport.durabilitySnapshot = buildEmployerRateSnapshot(durableRows);
   }
 
+  return { report: familyReport, verifyFailures, findings: sweep.findings };
+}
+
+async function main() {
+  const startedAt = new Date();
+  await throttleStorageOpLogs();
+  await ensureStagingSchema();
+  await ensureIdMap();
+
+  const rejects = new RejectLog();
+  const summary = emptySummary();
+  const progress = makeProgressLogger(LOADER, 0);
+  progress.phase("pre-scan");
+
+  const targets = await resolveHourlyTargets();
+  const shops = await loadStaged("grievance_shop");
+
+  const erResult = await runFamilyLoad(targets.er, shops, rejects, summary, progress);
+  const hwpResult = targets.hwp
+    ? await runFamilyLoad(targets.hwp, shops, rejects, summary, progress)
+    : null;
+
+  const verifyFailures = erResult.verifyFailures + (hwpResult?.verifyFailures ?? 0);
+  const findings = [...erResult.findings, ...(hwpResult?.findings ?? [])];
+
+  // Preserve top-level ER fields for existing sync/durability consumers while
+  // reporting per-family breakdowns for both ER and HWP.
+  const report: Record<string, unknown> = {
+    ...erResult.report,
+    target: describeDatabaseTarget(resolveDatabaseUrl()),
+    loaderLogicVersion: LOGIC_VERSION,
+    shopsStaged: shops.length,
+    families: {
+      er: erResult.report,
+      hwp: hwpResult ? hwpResult.report : { skipped: "no_enabled_hwp_hourly_config" },
+    },
+    rejectSamples: rejects.samples,
+  };
+
   progress.stop();
-  report.rejectSamples = rejects.samples;
 
   const result = buildLoaderResult({
     loader: LOADER,
@@ -570,7 +593,7 @@ async function main() {
     rejects,
     allowedRejects: ALLOWED_REJECTS,
     verifyFailures,
-    findings: sweep.findings,
+    findings,
     allowedFindings: ALLOWED_FINDINGS,
     detail: report,
   });

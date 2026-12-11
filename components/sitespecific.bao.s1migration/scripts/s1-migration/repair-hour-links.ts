@@ -52,7 +52,11 @@ import {
 } from "../../../../server/plugins/ledger/charge/charge-config-resolution";
 import { toRepairLedgerInsert } from "./lib/repair-hour-links-persist";
 import { s1OwnedLedgerArSql, s1OwnedLedgerRowSql } from "./lib/s1-charge-attribution";
-import { baoHourlyChargePlugin } from "../../../sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
+import {
+  baoHourlyChargePlugin,
+  isFrozenWorkMonth,
+  type BaoHourlySettings,
+} from "../../../sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
 import {
   TriggerType,
   type HoursSavedContext,
@@ -256,6 +260,7 @@ interface DupCounts {
   adjustmentsPlanned: number;
   adjustmentsCreated: number;
   noopAlreadyReconciled: number;
+  skippedFrozenMonth: number;
   pluginFailures: number;
 }
 
@@ -263,7 +268,7 @@ async function duplicateSection(): Promise<DupCounts> {
   console.log(`== duplicates: imported + native bao-hourly on the same hours row (${WET ? "WET" : "DRY RUN"}) ==`);
   const c: DupCounts = {
     affectedPairs: 0, adjustmentsPlanned: 0, adjustmentsCreated: 0,
-    noopAlreadyReconciled: 0, pluginFailures: 0,
+    noopAlreadyReconciled: 0, skippedFrozenMonth: 0, pluginFailures: 0,
   };
 
   // Distinct (hours row, config) pairs where linked imported history coexists
@@ -337,6 +342,12 @@ async function duplicateSection(): Promise<DupCounts> {
     const config = merged.get(pair.config_id);
     if (!config) continue; // config disabled/superseded — do not move money
 
+    const settings = (config.settings ?? {}) as BaoHourlySettings;
+    if (isFrozenWorkMonth(settings, h.year, h.month)) {
+      c.skippedFrozenMonth++;
+      continue;
+    }
+
     const context: HoursSavedContext = {
       trigger: TriggerType.HOURS_SAVED,
       hoursId: h.id,
@@ -368,6 +379,7 @@ async function duplicateSection(): Promise<DupCounts> {
   console.log(
     `  affectedPairs=${c.affectedPairs} adjustmentsPlanned=${c.adjustmentsPlanned} ` +
     `adjustmentsCreated=${c.adjustmentsCreated} noopAlreadyReconciled=${c.noopAlreadyReconciled} ` +
+    `skippedFrozenMonth=${c.skippedFrozenMonth} ` +
     `pluginFailures=${c.pluginFailures}` + (WET ? "" : "  (dry run — nothing written)"),
   );
   return c;

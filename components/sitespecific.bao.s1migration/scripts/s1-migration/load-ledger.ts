@@ -79,7 +79,7 @@ import {
 import {
   preflightCategoryAccounts,
   resolveUniqueEnabledEchpConfig,
-  resolveUniqueEnabledHourlyConfig,
+  resolveEnabledHourlyConfigs,
   resolveUniqueEnabledEeContributionConfig,
   targetAccountForCategory,
   isQualifyingCategoryMove,
@@ -92,6 +92,7 @@ import {
   S1_HOURLY_PLUGIN_TYPE_ID,
   S2_HOURLY_CHARGE_PLUGIN_ID,
   S1_HOURLY_ATTRIBUTION_RULE,
+  S1_HOURLY_HWP_ATTRIBUTION_RULE,
   S1_EE_CONTRIB_PLUGIN_TYPE_ID,
   S2_EE_CONTRIB_CHARGE_PLUGIN_ID,
   S1_EE_CONTRIB_ATTRIBUTION_RULE,
@@ -134,7 +135,7 @@ import {
 
 const LOADER = "t18-ledger";
 const ENTITY = "ledger-ar";
-const LOGIC_VERSION = 8; // Attribute proven S1 ECHP, Employer Contributions hourly, and Employee Contribution charges to native S2 plugins.
+const LOGIC_VERSION = 9; // Attribute proven S1 ECHP, Employer Contributions hourly, HWP hourly, and Employee Contribution charges to native S2 plugins.
 const CHARGE_PLUGIN = S1_IMPORT_PLUGIN;
 const KEY_RE = /^ar-(\d+)$/;
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -363,12 +364,13 @@ async function main() {
   progress.phase("pre-scan");
 
   // ---- category account preflight (R2) — before ANY write, dry runs too.
-  const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(LOADER, true)).map);
+  const preflightAccounts = await ensureLedgerAccounts(LOADER, true);
+  const routing = await preflightCategoryAccounts(preflightAccounts.map);
   detail.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
   // Resolve unique enabled charge configs (fail-closed: 0 or >1 keeps rows on s1-import).
-  const [echpConfigResolution, hourlyConfigResolution, eeConfigResolution] = await Promise.all([
+  const [echpConfigResolution, hourlyConfigsResolution, eeConfigResolution] = await Promise.all([
     resolveUniqueEnabledEchpConfig(),
-    resolveUniqueEnabledHourlyConfig(),
+    resolveEnabledHourlyConfigs(preflightAccounts.map),
     resolveUniqueEnabledEeContributionConfig(),
   ]);
   const eeBenefitS1Nids = Object.values(S1_EE_CONTRIB_BENEFIT_BY_UUID);
@@ -445,6 +447,8 @@ async function main() {
   };
   const hourlyAttributionCounts = {
     attributed: 0,
+    erAttributed: 0,
+    hwpAttributed: 0,
     upgradedInPlace: 0,
     unattributedByReason: {} as Record<string, number>,
     unitsAttributed: new Set<string>(),
@@ -797,17 +801,20 @@ async function main() {
         referenceType: ref?.referenceType ?? null,
         referenceId: ref?.referenceId ?? null,
         accountId,
-        hourlyConfig: hourlyConfigResolution.config,
+        hourlyConfig: hourlyConfigsResolution.er,
+        hwpHourlyConfig: hourlyConfigsResolution.hwp,
       });
       if (d.attributed) {
         hourlyAttributionCounts.attributed++;
+        if (d.hourlyFamily === "hwp") hourlyAttributionCounts.hwpAttributed++;
+        else hourlyAttributionCounts.erAttributed++;
         if (unitKey) hourlyAttributionCounts.unitsAttributed.add(unitKey);
         attribution = {
           chargePlugin: d.chargePlugin,
           chargePluginConfigId: d.chargePluginConfigId,
           attributed: true,
           family: "hourly",
-          rule: S1_HOURLY_ATTRIBUTION_RULE,
+          rule: d.hourlyFamily === "hwp" ? S1_HOURLY_HWP_ATTRIBUTION_RULE : S1_HOURLY_ATTRIBUTION_RULE,
         };
       } else {
         hourlyAttributionCounts.unattributedByReason[d.reason] =
@@ -1180,10 +1187,14 @@ async function main() {
     unattributedByReason: echpAttributionCounts.unattributedByReason,
   };
   detail.hourlyAttribution = {
-    configResolved: hourlyConfigResolution.config != null,
-    configAmbiguous: hourlyConfigResolution.ambiguous,
-    enabledConfigCount: hourlyConfigResolution.enabledCount,
+    configResolved: hourlyConfigsResolution.er != null,
+    hwpConfigResolved: hourlyConfigsResolution.hwp != null,
+    configAmbiguous: hourlyConfigsResolution.ambiguousAccounts.length > 0,
+    ambiguousAccounts: hourlyConfigsResolution.ambiguousAccounts,
+    enabledConfigCount: hourlyConfigsResolution.enabledCount,
     attributed: hourlyAttributionCounts.attributed,
+    erAttributed: hourlyAttributionCounts.erAttributed,
+    hwpAttributed: hourlyAttributionCounts.hwpAttributed,
     upgradedInPlace: hourlyAttributionCounts.upgradedInPlace,
     unattributedByReason: hourlyAttributionCounts.unattributedByReason,
     unitsAttributed: hourlyAttributionCounts.unitsAttributed.size,

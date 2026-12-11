@@ -37,12 +37,32 @@ import { getOrCreateEaCached } from "../../../../../../../server/plugins/ledger/
  * when the amount changes and deletion when the row no longer qualifies.
  */
 
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidYmd(value: string): boolean {
+  if (!YMD_RE.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
 const baoHourlySettingsSchema = z.object({
   billedEmploymentStatusIds: z.array(z.string()).optional(),
   nonBilledEmploymentStatusIds: z.array(z.string()).optional(),
+  reconcileFromYmd: z
+    .union([
+      z.literal(""),
+      z.string().refine(isValidYmd, "Must be a valid YYYY-MM-DD date"),
+    ])
+    .nullable()
+    .optional(),
 });
 
-type BaoHourlySettings = z.infer<typeof baoHourlySettingsSchema>;
+export type BaoHourlySettings = z.infer<typeof baoHourlySettingsSchema>;
 
 interface ExpectedEntry {
   chargePluginKey: string;
@@ -101,6 +121,23 @@ export function isStatusBilled(
   return true;
 }
 
+/**
+ * True when `reconcileFromYmd` is configured and the hours row's work month
+ * (anchored at `YYYY-MM-01`) falls before that cutoff date. Empty/unset
+ * `reconcileFromYmd` leaves all months unfrozen.
+ */
+export function isFrozenWorkMonth(
+  settings: BaoHourlySettings,
+  year: number,
+  month: number,
+): boolean {
+  const raw = settings.reconcileFromYmd;
+  if (typeof raw !== "string") return false;
+  const cutoff = raw.trim();
+  if (!cutoff) return false;
+  return workMonthStatementYmd(year, month) < cutoff;
+}
+
 class BaoHourlyChargePlugin extends ChargePlugin {
   readonly metadata: ChargePluginMetadata = {
     id: "bao-hourly",
@@ -131,10 +168,28 @@ class BaoHourlyChargePlugin extends ChargePlugin {
           uniqueItems: true,
           "x-options-resource": "employment-status",
         },
+        reconcileFromYmd: {
+          type: "string",
+          format: "date",
+          title: "Reconcile From Date",
+          description:
+            "Optional. When set (YYYY-MM-DD), work months before this date are frozen and make no ledger changes on save. Leave empty to allow back-billing all months.",
+        },
       },
     },
     requiredComponent: "sitespecific.bao",
   };
+
+  override validateSettings(settings: unknown): { valid: boolean; errors?: string[] } {
+    if (settings && typeof settings === "object" && !Array.isArray(settings)) {
+      const s = settings as Record<string, unknown>;
+      if (s.reconcileFromYmd === "" || s.reconcileFromYmd === null) {
+        const { reconcileFromYmd: _empty, ...rest } = s;
+        return super.validateSettings(rest);
+      }
+    }
+    return super.validateSettings(settings);
+  }
 
   /**
    * Compute the ledger entry that SHOULD exist for this hours row, or null
@@ -348,6 +403,25 @@ class BaoHourlyChargePlugin extends ChargePlugin {
           success: true,
           transactions: [],
           message: "No ledger account configured for this charge plugin",
+        };
+      }
+
+      if (isFrozenWorkMonth(settings, hoursContext.year, hoursContext.month)) {
+        const workMonth = `${hoursContext.year}-${pad2(hoursContext.month)}`;
+        logger.info("skipped_frozen_month", {
+          service: "charge-plugin-bao-hourly",
+          reason: "skipped_frozen_month",
+          hoursId: hoursContext.hoursId,
+          employerId: hoursContext.employerId,
+          accountId: config.account,
+          configId: config.id,
+          workMonth,
+          reconcileFromYmd: settings.reconcileFromYmd,
+        });
+        return {
+          success: true,
+          transactions: [],
+          message: `skipped_frozen_month: work month ${workMonth} is before reconcileFromYmd ${settings.reconcileFromYmd}`,
         };
       }
 

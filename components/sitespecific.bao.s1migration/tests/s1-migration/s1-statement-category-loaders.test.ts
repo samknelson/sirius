@@ -110,6 +110,7 @@ vi.mock("../../scripts/s1-migration/lib/category-accounts", async importOriginal
   preflightCategoryAccounts: async () => ROUTING,
   resolveUniqueEnabledEchpConfig: async () => ({ config: { configId: "echp-cfg-1", accountId: "echp" }, enabledCount: 1, ambiguous: false }),
   resolveUniqueEnabledHourlyConfig: async () => ({ config: null, enabledCount: 0, ambiguous: false }),
+  resolveEnabledHourlyConfigs: async () => ({ er: null, hwp: null, byAccount: new Map(), ambiguousAccounts: [], enabledCount: 0 }),
   resolveUniqueEnabledEeContributionConfig: async () => ({ config: null, enabledCount: 0, ambiguous: false }),
 }));
 vi.mock("../../scripts/s1-migration/lib/sync", async importOriginal => ({

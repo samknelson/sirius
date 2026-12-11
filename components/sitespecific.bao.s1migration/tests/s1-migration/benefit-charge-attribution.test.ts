@@ -221,6 +221,21 @@ vi.mock("../../scripts/s1-migration/lib/category-accounts", async (importOrigina
     ambiguous: false,
   }),
   resolveUniqueEnabledHourlyConfig: io.hourlyConfig,
+  resolveEnabledHourlyConfigs: async () => {
+    const erRes = await io.hourlyConfig();
+    const er = erRes.config
+      ? { ...erRes.config, name: "BAO Hourly", siriusId: "s1-migration.bao-hourly", accountName: "Employer Contributions", settings: {} }
+      : null;
+    const byAccount = new Map();
+    if (er) byAccount.set(er.accountId, er);
+    return {
+      er,
+      hwp: null,
+      byAccount,
+      ambiguousAccounts: erRes.ambiguous ? ["acct-er"] : [],
+      enabledCount: erRes.enabledCount,
+    };
+  },
   resolveUniqueEnabledEeContributionConfig: io.eeConfig,
 }));
 vi.mock("../../scripts/s1-migration/lib/sync", async (importOriginal) => ({
@@ -541,9 +556,13 @@ describe("pure S1 hourly and EE contribution discriminators & whole-unit rules",
       chargePluginConfigId: HOURLY_CFG,
       attributed: true,
       reason: "attributed_hourly",
+      hourlyFamily: "er",
     });
     expect(
       resolveHourlyChargeAttribution({ ...base, s1PluginUuid: HWP_UUID }),
+    ).toMatchObject({ chargePlugin: S1_IMPORT_PLUGIN, attributed: false, reason: "no_unique_hourly_config" });
+    expect(
+      resolveHourlyChargeAttribution({ ...base, s1PluginUuid: "unknown-uuid-not-allowlisted" }),
     ).toMatchObject({ chargePlugin: S1_IMPORT_PLUGIN, attributed: false, reason: "uuid_not_allowlisted" });
     expect(
       resolveHourlyChargeAttribution({ ...base, isMixedUnit: true }),
@@ -826,11 +845,15 @@ describe("load-ledger Employer Hourly & Employee Contribution attribution", () =
     // Aggregate reporting (no IDs/PII)
     expect(result.detail.hourlyAttribution).toEqual({
       configResolved: true,
+      hwpConfigResolved: false,
       configAmbiguous: false,
+      ambiguousAccounts: [],
       enabledConfigCount: 1,
       attributed: 1,
+      erAttributed: 1,
+      hwpAttributed: 0,
       upgradedInPlace: 0,
-      unattributedByReason: { uuid_not_allowlisted: 2, mixed_s1_unit: 1 },
+      unattributedByReason: { mixed_s1_unit: 2, no_unique_hourly_config: 1 },
       unitsAttributed: 1,
       unitsHeldMixed: 1,
     });

@@ -23,23 +23,39 @@ export const S1_ECHP_PLUGIN_TYPE_ID = "smf-echp";
 export const S2_ECHP_CHARGE_PLUGIN_ID = "sitespecific-bao-echp";
 export const S1_ECHP_ATTRIBUTION_RULE = "s1-echp-v1";
 
-// ---- Employer Hourly — Employer Contributions only (verified 2026-12-10) ----
+// ---- Employer Hourly — Employer Contributions & HWP (verified 2026-12-10/11) ----
 export const S1_HOURLY_PLUGIN_TYPE_ID = "hourly";
 export const S2_HOURLY_CHARGE_PLUGIN_ID = "bao-hourly";
 export const S1_HOURLY_ATTRIBUTION_RULE = "s1-hourly-v1";
+export const S1_HOURLY_HWP_ATTRIBUTION_RULE = "s1-hourly-hwp-v1";
+
+export const S1_EMPLOYER_CONTRIB_ACCOUNT_NID = 2457512;
+export const S1_HWP_ACCOUNT_NID = 17602972;
 
 /**
  * S1 hourly plugin instance UUIDs whose policy setting bills Health Fund -
  * Employer Contributions (S1 account nid 2457512).
- *
- * HWP instances (`029b60bf-...`, `c8451889-...`, `d1a35aeb-...`) are
- * intentionally excluded here until HWP gets its own S2 `bao-hourly` config.
  */
 export const S1_HOURLY_EMPLOYER_CONTRIB_UUIDS: ReadonlySet<string> = new Set([
   "54a9b912-1658-4d97-934a-d31b277f33b5", // UNITE HERE Plan + appeals
   "e367c62c-0933-4c8f-8b4f-0bb34ef3e1ea", // EVENT CENTER Plan + appeals
   "0f5c5277-1f9c-4d40-8e92-d36c558143a1", // RESTAURANT / THERE THERE + appeals
   "dbf243fa-5e7b-4844-b1c7-7a2de1d16e1a", // Participation Agreement + appeal
+]);
+
+/**
+ * S1 hourly plugin instance UUIDs whose policy setting bills Hospitality
+ * Workforce Partnership (S1 account nid 17602972).
+ *
+ * Attribution follows the S1 plugin stamp regardless of hour type or S2
+ * employment-status allowlist. Cross-plugin units (e.g. `d1a35aeb` corrections
+ * posted on account 2457512) are held on `s1-import` by both whole-unit
+ * consistency and account matching.
+ */
+export const S1_HOURLY_HWP_UUIDS: ReadonlySet<string> = new Set([
+  "029b60bf-4725-49f5-98f4-8468caab43f3", // UNITE HERE HWP
+  "c8451889-f309-47e9-a678-e7767f2bef8d", // EVENT CENTER HWP
+  "d1a35aeb-027a-4678-838b-b012538af557", // RESTAURANT + Kaiser Appeal HWP
 ]);
 
 // ---- Employee Contribution (verified S1 production 2026-12-10) ----
@@ -292,7 +308,21 @@ export class S1UnitConsistencyTracker {
       if (row.reference == null || String(row.reference) !== row.key?.trim()) {
         return "HOURLY_REF_MISMATCH";
       }
-      return `hourly:ok:${row.reference}`;
+      return `hourly:er:${row.reference}`;
+    }
+
+    if (
+      typeId === S1_HOURLY_PLUGIN_TYPE_ID &&
+      uuid != null &&
+      S1_HOURLY_HWP_UUIDS.has(uuid)
+    ) {
+      // Every HWP hourly row in the unit must reference the same payperiod nid.
+      // Distinct prefix (`hourly:hwp:`) ensures cross-plugin units (e.g. ER
+      // `0f5c5277` + HWP `d1a35aeb` on 2457512) are marked MIXED.
+      if (row.reference == null || String(row.reference) !== row.key?.trim()) {
+        return "HOURLY_REF_MISMATCH";
+      }
+      return `hourly:hwp:${row.reference}`;
     }
 
     if (
@@ -345,21 +375,26 @@ export interface HourlyAttributionDecision {
   chargePluginConfigId: string | null;
   attributed: boolean;
   reason: HourlyAttributionReason;
+  hourlyFamily?: "er" | "hwp";
 }
 
 /**
- * Pure, fail-closed Employer Hourly attribution rule.
+ * Pure, fail-closed Employer Hourly attribution rule (Employer Contributions
+ * and Hospitality Workforce Partnership).
  *
  * Qualifies an S1 AR row for native `bao-hourly` ownership ONLY when:
  *   1. `ledger_json.plugin.type_id === "hourly"`
- *   2. `ledger_json.plugin.uuid` is in `S1_HOURLY_EMPLOYER_CONTRIB_UUIDS`
+ *   2. `ledger_json.plugin.uuid` is in `S1_HOURLY_EMPLOYER_CONTRIB_UUIDS` (ER)
+ *      or `S1_HOURLY_HWP_UUIDS` (HWP)
  *   3. the row has a non-empty S1 billing unit key and the whole S1 unit
  *      `(participant, account, key)` is uniform (`!isMixedUnit`)
  *   4. the resolved participant entity is an `"employer"`
  *   5. the resolved reference is `"hour"` with a non-empty S2 hours ID
- *   6. exactly one enabled `bao-hourly` configuration exists and its account
- *      matches the row's routed S2 `accountId`
+ *   6. an unambiguous enabled `bao-hourly` configuration exists for that
+ *      family (`hourlyConfig` for ER, `hwpHourlyConfig` for HWP) and its
+ *      account matches the row's routed S2 `accountId`
  *
+ * Attribution does NOT filter by hour type or S2 employment status allowlist.
  * Otherwise the row remains under `s1-import` with `chargePluginConfigId: null`.
  */
 export function resolveHourlyChargeAttribution(params: {
@@ -372,6 +407,7 @@ export function resolveHourlyChargeAttribution(params: {
   referenceId: string | null;
   accountId: string;
   hourlyConfig: ChargeAttributionConfig | null;
+  hwpHourlyConfig?: ChargeAttributionConfig | null;
 }): HourlyAttributionDecision {
   if (params.s1PluginTypeId !== S1_HOURLY_PLUGIN_TYPE_ID) {
     return {
@@ -381,10 +417,14 @@ export function resolveHourlyChargeAttribution(params: {
       reason: "not_hourly",
     };
   }
-  if (
-    !params.s1PluginUuid ||
-    !S1_HOURLY_EMPLOYER_CONTRIB_UUIDS.has(params.s1PluginUuid)
-  ) {
+  const isEr =
+    params.s1PluginUuid != null &&
+    S1_HOURLY_EMPLOYER_CONTRIB_UUIDS.has(params.s1PluginUuid);
+  const isHwp =
+    !isEr &&
+    params.s1PluginUuid != null &&
+    S1_HOURLY_HWP_UUIDS.has(params.s1PluginUuid);
+  if (!isEr && !isHwp) {
     return {
       chargePlugin: S1_IMPORT_PLUGIN,
       chargePluginConfigId: null,
@@ -392,12 +432,15 @@ export function resolveHourlyChargeAttribution(params: {
       reason: "uuid_not_allowlisted",
     };
   }
+  const hourlyFamily: "er" | "hwp" = isEr ? "er" : "hwp";
+  const targetConfig = isEr ? params.hourlyConfig : (params.hwpHourlyConfig ?? null);
   if (!params.unitKey) {
     return {
       chargePlugin: S1_IMPORT_PLUGIN,
       chargePluginConfigId: null,
       attributed: false,
       reason: "missing_unit_key",
+      hourlyFamily,
     };
   }
   if (params.isMixedUnit) {
@@ -406,6 +449,7 @@ export function resolveHourlyChargeAttribution(params: {
       chargePluginConfigId: null,
       attributed: false,
       reason: "mixed_s1_unit",
+      hourlyFamily,
     };
   }
   if (params.entityType !== "employer") {
@@ -414,6 +458,7 @@ export function resolveHourlyChargeAttribution(params: {
       chargePluginConfigId: null,
       attributed: false,
       reason: "not_employer_entity",
+      hourlyFamily,
     };
   }
   if (params.referenceType !== "hour" || !params.referenceId) {
@@ -422,29 +467,33 @@ export function resolveHourlyChargeAttribution(params: {
       chargePluginConfigId: null,
       attributed: false,
       reason: "not_hour_reference",
+      hourlyFamily,
     };
   }
-  if (!params.hourlyConfig) {
+  if (!targetConfig) {
     return {
       chargePlugin: S1_IMPORT_PLUGIN,
       chargePluginConfigId: null,
       attributed: false,
       reason: "no_unique_hourly_config",
+      hourlyFamily,
     };
   }
-  if (params.accountId !== params.hourlyConfig.accountId) {
+  if (params.accountId !== targetConfig.accountId) {
     return {
       chargePlugin: S1_IMPORT_PLUGIN,
       chargePluginConfigId: null,
       attributed: false,
       reason: "account_mismatch",
+      hourlyFamily,
     };
   }
   return {
     chargePlugin: S2_HOURLY_CHARGE_PLUGIN_ID,
-    chargePluginConfigId: params.hourlyConfig.configId,
+    chargePluginConfigId: targetConfig.configId,
     attributed: true,
     reason: "attributed_hourly",
+    hourlyFamily,
   };
 }
 
