@@ -29,7 +29,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:worker-identity",
-    paths: ["/workers/%/name", "/workers/%/birth-date", "/workers/%/gender", "/workers/%/work-status", "/workers/%/member-status"],
+    paths: ["/workers/%/name", "/workers/%/ids", "/workers/%/birth-date", "/workers/%/gender", "/workers/%/work-status", "/workers/%/member-status"],
     summary: "Review and correct worker identity or dated status information, checking identifiers and history before saving changes used by other workflows.",
     details: `
       <h3>Purpose</h3><p>Maintain the worker's name, identifiers, birth date, gender, and available work or member status history.</p>

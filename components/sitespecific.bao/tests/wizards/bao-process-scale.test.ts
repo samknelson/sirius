@@ -32,7 +32,6 @@ import { db, databaseSourceInfo } from "../../../../server/storage/db";
 import * as schema from "../../../../shared/schema";
 import { baoMonthlyHours } from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
 import "../../server/plugins/wizards/plugins/bao-monthly-hours";
-import "../../server/plugins/wizards/plugins/gbhet-legal-workers";
 import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
 import { registerChargePluginKind } from "../../../../server/plugins/ledger/charge";
 import { withChargeBatchCollector } from "../../../../server/plugins/ledger/charge/charge-batch";

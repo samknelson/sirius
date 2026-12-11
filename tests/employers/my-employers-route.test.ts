@@ -45,7 +45,7 @@ vi.mock("../../server/storage/unified-options", () => ({
   createUnifiedOptionsStorage: vi.fn(() => ({ list: vi.fn(async () => []) })),
 }));
 
-import { registerEmployerRoutes } from "../../server/modules/employers/employers";
+import { registerEmployerLookupRoutes } from "../../server/modules/employers/employers";
 
 describe("GET /api/my-employers", () => {
   let server: http.Server;
@@ -55,11 +55,9 @@ describe("GET /api/my-employers", () => {
     const app = express();
     app.use(express.json());
     const passThrough = (_req: any, _res: any, next: any) => next();
-    registerEmployerRoutes(
+    registerEmployerLookupRoutes(
       app,
       passThrough,
-      () => passThrough,
-      () => passThrough,
     );
 
     server = http.createServer(app);
@@ -93,7 +91,7 @@ describe("GET /api/my-employers", () => {
       state.permissions = new Set([perm]);
       const res = await fetch(`${baseUrl}/api/my-employers`);
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual([{ id: "emp-1", name: "Acme Venue" }]);
+      expect(await res.json()).toEqual([{ id: "emp-1", name: "Acme Venue", companyName: null }]);
       expect(state.listByContactId).toHaveBeenCalledWith("contact-1");
     },
   );

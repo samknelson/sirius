@@ -23,7 +23,7 @@ vi.mock("../../../../server/plugins/ledger/charge/registry", () => ({ registerCh
 vi.mock("../../server/plugins/trust/eligibility/plugins/sitespecific-bao-buildup", () => ({ fetchBuildupStatus: vi.fn() }));
 vi.mock("../../../../server/services/policy-resolution", () => ({ resolveEmployerPolicyAsOf: vi.fn() }));
 vi.mock("../../server/services/sitespecific/bao/dc-grant", () => ({ isDcFundEmployer: async () => false }));
-vi.mock("../../../../server/services/component-cache", () => ({
+vi.mock("../../../../server/services/component/cache", () => ({
   isComponentEnabledSync: () => true, isCacheInitialized: () => true,
 }));
 vi.mock("../../../../server/plugins/trust/eligibility/registry", () => ({ eligibilityPluginRegistry: { get: () => undefined } }));

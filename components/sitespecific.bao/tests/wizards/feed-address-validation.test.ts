@@ -13,7 +13,7 @@ const blanks = [
   ["null", null], ["missing", undefined], ["empty string", ""],
 ] as const;
 function validRow(): Record<string, unknown> {
-  return { ssn: "123-45-6789", firstName: "Test", lastName: "Worker", dateOfBirth: "1990-01-02",
+  return { ssn: "512-34-5678", firstName: "Test", lastName: "Worker", dateOfBirth: "1990-01-02",
     phoneNumber: "6175550100", employmentStatus: "Active", numberOfHours: 160,
     ...Object.fromEntries(addresses.map(([id, , value]) => [id, value])) };
 }

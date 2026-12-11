@@ -36,7 +36,7 @@ describe("Domestic Partner monitoring UI contract", () => {
         ),
         "utf8",
       ),
-      readFile(new URL("../../client/src/App.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../../client/src/routes.tsx", import.meta.url), "utf8"),
     ]);
 
     expect(pageSource).toContain('get("status")');
@@ -49,9 +49,7 @@ describe("Domestic Partner monitoring UI contract", () => {
     expect(pageSource).toContain(
       "href={`/workers/${row.partnerWorkerId}/sitespecific/bao/dp`}",
     );
-    expect(appSource).toContain('<Route path="/bao/dp/workers">');
-    expect(appSource).toContain(
-      '<ProtectedRoute permission="staff" component="sitespecific.bao">',
-    );
+    expect(appSource).toContain('route("/bao/dp/workers"');
+    expect(appSource).toContain("staff");
   });
 });

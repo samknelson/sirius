@@ -31,7 +31,7 @@ import {
   syncWithholdingAllocations,
   type ConsumptionStats,
 } from "../../scripts/s1-migration/lib/withholding-allocations";
-import "../../../../server/plugins/ledger/charge/plugins/sitespecific-bao-er-report-to-ee-allocation";
+import "../../../sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-er-report-to-ee-allocation";
 import { getChargePlugin } from "../../../../server/plugins/ledger/charge/registry";
 import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
 

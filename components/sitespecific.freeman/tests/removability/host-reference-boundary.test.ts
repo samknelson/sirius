@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { expect, it } from "vitest";
 
 it("keeps maintained host files independent of the Freeman components", () => {
-  const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { encoding: "utf8" }).split("\0");
+  const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).split("\0");
   const violations = new Set<string>();
   for (const file of files) {
     // This protects core. Component integrations are checked by dependency lint.

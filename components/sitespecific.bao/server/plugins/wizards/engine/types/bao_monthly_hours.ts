@@ -226,6 +226,8 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
   }
   protected processWorkerContactInfo(workerId: string, row: Record<string, any>) { return monthlyHoursPolicy.processContact(workerId, row); }
 
+  protected ownsSsnValidation(): boolean { return true; }
+
   async validateFeedData(wizardId: string, batchSize = 100, onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void, runId?: string): Promise<ValidationResults> {
     const wizard = await storage.wizards.getById(wizardId);
     if (!wizard) throw new Error('Wizard not found');
@@ -535,7 +537,7 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
               rowIndex,
               field: 'ssn',
               message: UNMATCHED_INVALID_SSN_MESSAGE,
-              value: row.ssn,
+              value: padded ? `${padded.slice(0, 3)}-${padded.slice(3, 5)}-${padded.slice(5)}` : row.ssn,
             });
           }
         }

@@ -65,7 +65,8 @@ vi.mock("../../../../server/storage/transaction-context", () => {
         }
       : () => chain(),
   });
-  return { getClient: () => ({ select: () => chain() }), onAfterCommit: vi.fn(), runInTransaction: vi.fn() };
+  return { getClient: () => ({ select: () => chain() }), onAfterCommit: vi.fn(), runOutsideTransaction: async (fn: any) => fn(),
+  runInTransaction: vi.fn() };
 });
 
 import { evaluateEligibilityRules } from "../../../trust.benefits/server/plugins/trust/eligibility/executor";

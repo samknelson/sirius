@@ -607,7 +607,7 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
                           {getTypeName(id.typeId)}
                         </Label>
                         <p className="text-lg font-semibold text-foreground font-mono" data-testid={`text-value-${id.id}`}>
-                          {isSystemWorkerIdType(id.typeId) && /^\d{9}$/.test(id.value) ? formatSSN(id.value) : id.value}
+                          {isSystemWorkerIdType(id.typeId) && /^\d{9}$/.test(id.value) ? formatSSN(id.value) : <span>{id.value}</span>}
                         </p>
                         {isSystemWorkerIdType(id.typeId) && (
                           <p className="text-xs text-muted-foreground" data-testid={`text-system-detail-${id.id}`}>

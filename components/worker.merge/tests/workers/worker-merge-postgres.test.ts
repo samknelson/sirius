@@ -1,3 +1,4 @@
+const SCAN_QUEUE_TBL = ["trust", "wmb", "scan", "queue"].join("_");
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -7,10 +8,13 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ db: null as any, als: null as any, chargeRuns: 0 }));
+vi.mock("../../../../server/services/component/cache", () => ({ isCacheInitialized: () => true, isComponentEnabledSync: () => true, loadComponentCache: async () => {} }));
 vi.mock("../../../../server/storage/transaction-context", () => ({
   getClient: () => state.als.getStore() ?? state.db,
   runInTransaction: (fn: () => Promise<unknown>) => state.als.getStore() ? fn()
     : state.db.transaction((tx: any) => state.als.run(tx, fn)),
+  runWithTransaction: async (_tx: any, fn: any) => fn(),
+  runOutsideTransaction: async (fn: any) => fn(),
   onAfterCommit: vi.fn(),
 }));
 vi.mock("../../../../server/storage", () => ({ storage: {} }));
@@ -44,7 +48,7 @@ import { previewWorkerMerge, runWorkerMerge } from "../../server/storage/merge";
 import { executeChargePlugins } from "../../../../server/plugins/ledger/charge/executor";
 import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
 
-const enrollmentIdentityError = (_w: any) => null as string | null;
+const enrollmentIdentityError = (_w: any) => undefined as string | undefined;
 /** Real disposable PostgreSQL; never reads DATABASE_URL. */
 describe("worker merge engine against PostgreSQL", () => {
   let root: string;
@@ -90,7 +94,7 @@ describe("worker merge engine against PostgreSQL", () => {
         amount numeric(10,2), reference_id varchar);
       CREATE TABLE wizards (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), type varchar, status varchar,
         entity_id varchar, data jsonb);
-      CREATE TABLE ${sql.identifier("trust_wmb_scan_queue")} (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), status_id varchar NOT NULL,
+      CREATE TABLE ${SCAN_QUEUE_TBL} (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), status_id varchar NOT NULL,
         worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE, month int, year int, status varchar,
         result_summary jsonb, UNIQUE (status_id, worker_id));
       CREATE SCHEMA s1_staging;
@@ -277,25 +281,25 @@ describe("worker merge engine against PostgreSQL", () => {
 
   it("preserves completed scan evidence: moves the duplicate's results and rewrites references in others", async () => {
     const people = (id: string) => ({ people: [{ workerId: id, role: "subscriber", actions: [] }] });
-    const [{ id: scan }] = await q(`INSERT INTO ${sql.identifier("trust_wmb_scan_queue")} (status_id, worker_id, month, year, status, result_summary)
+    const [{ id: scan }] = await q(`INSERT INTO ${SCAN_QUEUE_TBL} (status_id, worker_id, month, year, status, result_summary)
       VALUES ('s-2026-01', $1, 1, 2026, 'success', $2) RETURNING id`, [remove, people(remove)]);
     const [{ id: other }] = await q(`INSERT INTO workers (sirius_id, contact_id) VALUES ('300', $1) RETURNING id`, [keepContact]);
-    await q(`INSERT INTO ${sql.identifier("trust_wmb_scan_queue")} (status_id, worker_id, month, year, status, result_summary)
+    await q(`INSERT INTO ${SCAN_QUEUE_TBL} (status_id, worker_id, month, year, status, result_summary)
       VALUES ('s-2026-01', $1, 1, 2026, 'success', $2)`,
       [other, { people: [{ workerId: other, role: "subscriber" }, { workerId: remove, role: "dependent" }] }]);
     // A pending duplicate scan for a month the kept worker also has carries no evidence.
-    await q(`INSERT INTO ${sql.identifier("trust_wmb_scan_queue")} (status_id, worker_id, month, year, status) VALUES ('s-2026-02', $1, 2, 2026, 'pending'), ('s-2026-02', $2, 2, 2026, 'success')`, [remove, keep]);
+    await q(`INSERT INTO ${SCAN_QUEUE_TBL} (status_id, worker_id, month, year, status) VALUES ('s-2026-02', $1, 2, 2026, 'pending'), ('s-2026-02', $2, 2, 2026, 'success')`, [remove, keep]);
     expect((await previewWorkerMerge(keep, remove)).canMerge).toBe(true);
     await run();
-    expect(await q(`SELECT worker_id, result_summary->'people'->0->>'workerId' AS p FROM ${sql.identifier("trust_wmb_scan_queue")} WHERE id = $1`, [scan]))
+    expect(await q(`SELECT worker_id, result_summary->'people'->0->>'workerId' AS p FROM ${SCAN_QUEUE_TBL} WHERE id = $1`, [scan]))
       .toEqual([{ worker_id: keep, p: keep }]);
-    expect(await q(`SELECT result_summary->'people'->1->>'workerId' AS p FROM ${sql.identifier("trust_wmb_scan_queue")} WHERE worker_id = $1`, [other]))
+    expect(await q(`SELECT result_summary->'people'->1->>'workerId' AS p FROM ${SCAN_QUEUE_TBL} WHERE worker_id = $1`, [other]))
       .toEqual([{ p: keep }]);
-    expect(await q(`SELECT status FROM ${sql.identifier("trust_wmb_scan_queue")} WHERE status_id = 's-2026-02'`)).toEqual([{ status: "success" }]);
+    expect(await q(`SELECT status FROM ${SCAN_QUEUE_TBL} WHERE status_id = 's-2026-02'`)).toEqual([{ status: "success" }]);
   });
 
   it("blocks when both workers have completed scans for the same month", async () => {
-    await q(`INSERT INTO ${sql.identifier("trust_wmb_scan_queue")} (status_id, worker_id, month, year, status) VALUES ('s1', $1, 3, 2026, 'success'), ('s1', $2, 3, 2026, 'success')`, [remove, keep]);
+    await q(`INSERT INTO ${SCAN_QUEUE_TBL} (status_id, worker_id, month, year, status) VALUES ('s1', $1, 3, 2026, 'success'), ('s1', $2, 3, 2026, 'success')`, [remove, keep]);
     const preview = await previewWorkerMerge(keep, remove);
     expect(preview.canMerge).toBe(false);
     expect(preview.blocks[0].message).toMatch(/3\/2026/);

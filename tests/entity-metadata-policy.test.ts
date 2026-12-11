@@ -30,6 +30,7 @@ describe("entity metadata eligibility", () => {
     "event_occurrences",
     "sessions",
     "snapshots",
+    "trust_wmb",
     "worker_aat",
     "worker_dispatch_status",
     "worker_msh",
@@ -47,7 +48,6 @@ describe("entity metadata eligibility", () => {
     "employer_policy_history",
     "plugin_configs",
     "policies",
-    "trust_wmb",
     "users",
     "workers",
   ])("keeps directly maintained table %s eligible", (tableName) => {

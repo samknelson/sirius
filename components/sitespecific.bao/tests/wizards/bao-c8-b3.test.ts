@@ -47,6 +47,7 @@ vi.mock("../../../../server/storage/unified-options", async (original) => {
   };
 });
 vi.mock("../../../../server/storage/transaction-context", () => ({
+  runOutsideTransaction: async (fn: any) => fn(),
   runInTransaction: async (fn: () => Promise<unknown>) => fn(),
 }));
 

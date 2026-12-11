@@ -302,6 +302,11 @@ export abstract class FeedWizard extends BaseWizard {
    * @param mode The feed mode ('create' or 'update')
    * @returns Array of validation errors for this row
    */
+  /** Subclasses that enforce their own SSN/tax-ID validation policy override this to true. */
+  protected ownsSsnValidation(): boolean {
+    return false;
+  }
+
   async validateRow(row: Record<string, any>, rowIndex: number, mode: 'create' | 'update'): Promise<ValidationError[]> {
     const errors: ValidationError[] = [];
     const fields = this.getFields?.() || [];
@@ -355,8 +360,8 @@ export abstract class FeedWizard extends BaseWizard {
         }
       }
 
-      // SSN validation using centralized utility
-      if (field.format === 'ssn') {
+      // SSN validation using centralized utility (subclasses with their own SSN policy opt out)
+      if (field.format === 'ssn' && !this.ownsSsnValidation()) {
         try {
           const resolved = await resolveTaxIdentity(storage, value);
           if (mode === "create" && !resolved.worker) {
@@ -434,7 +439,7 @@ export abstract class FeedWizard extends BaseWizard {
     const tRows = Date.now();
 
     const totalRows = mappedRows.length;
-    const identityErrors = this.getFields?.().some(field => field.id === "ssn")
+    const identityErrors = !this.ownsSsnValidation() && this.getFields?.().some(field => field.id === "ssn")
       ? await findTaxIdentityConflicts(storage, mappedRows) : new Map<number, string>();
     let validRows = 0;
     let invalidRows = 0;
@@ -747,7 +752,8 @@ export abstract class FeedWizard extends BaseWizard {
 
     // Process in batches
     const totalRows = mappedRows.length;
-    const identityErrors = await findTaxIdentityConflicts(storage, mappedRows);
+    const hasRowResolver = typeof (this as any).resolveRowWorker === 'function';
+    const identityErrors = hasRowResolver ? new Map<number, string>() : await findTaxIdentityConflicts(storage, mappedRows);
     let createdCount = 0;
     let updatedCount = 0;
     let failureCount = 0;
@@ -776,9 +782,6 @@ export abstract class FeedWizard extends BaseWizard {
           const lastName = row.lastName?.toString().trim();
           const rawBirthDate = row.dateOfBirth?.toString().trim();
 
-          // Resolve the ORIGINAL cell, before any lossy SSN preprocessing.
-          const resolvedIdentity = await resolveTaxIdentity(storage, rawSSN);
-
           // Parse birth date to YYYY-MM-DD format if provided
           const birthDate = rawBirthDate ? this.parseDate(rawBirthDate) : null;
 
@@ -786,7 +789,7 @@ export abstract class FeedWizard extends BaseWizard {
           // Workers), applied in BOTH modes: post the row to a chosen worker
           // without touching that worker's name, date of birth or SSN, leave
           // it out (held or removed), or refuse it while undecided.
-          const decided = typeof (this as any).resolveRowWorker === 'function'
+          const decided = hasRowResolver
             ? await (this as any).resolveRowWorker(rowIndex, row, wizard) as
                 { skip: string } | { workerId: string; message?: string } | { block: string } | { warning: string }
                 | { create: true; withoutSsn: boolean; message?: string } | undefined
@@ -803,6 +806,12 @@ export abstract class FeedWizard extends BaseWizard {
             continue;
           }
           const chosenWorkerId = decided && 'workerId' in decided ? decided.workerId : null;
+
+          // Resolve the ORIGINAL cell, before any lossy SSN preprocessing,
+          // unless an explicit worker was already chosen by resolveRowWorker.
+          const resolvedIdentity = chosenWorkerId
+            ? { identity: classifyTaxIdentity(rawSSN ?? ""), worker: { id: chosenWorkerId } as any, key: rawSSN ?? "" } as any
+            : await resolveTaxIdentity(storage, rawSSN);
           const decisionNote = decided && ('workerId' in decided || 'create' in decided) ? decided.message ?? null
             : decided && 'warning' in decided ? decided.warning : null;
           // A decision's identity side effects, once the row's worker is known

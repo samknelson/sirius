@@ -32,7 +32,7 @@ vi.mock("../../../../server/services/access-policy-evaluator", async original =>
 import { storage } from "../../../../server/storage";
 import { db, databaseSourceInfo } from "../../../../server/storage/db";
 import * as schema from "../../../../shared/schema";
-import "../../components/sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours";
+import "../../server/plugins/wizards/plugins/bao-monthly-hours";
 import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
 import { registerChargePluginKind } from "../../../../server/plugins/ledger/charge";
 import { updateComponentCache } from "../../../../server/services/component/cache";

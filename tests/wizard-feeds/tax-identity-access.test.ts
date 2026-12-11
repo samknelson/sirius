@@ -7,7 +7,8 @@ vi.mock("../../server/storage/unified-options", () => ({ createUnifiedOptionsSto
   get: async () => ({ id: "system:alternate-tax-id", name: "Alternate Tax ID" }),
 }) }));
 vi.mock("../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "user" } }) }));
-vi.mock("../../server/services/access-policy-evaluator", () => ({ requireAccess: () => (_req: any, _res: any, next: any) => next() }));
+vi.mock("../../server/services/access-policy-evaluator", () => ({ checkAccessInline: async (_req: any, policy: string) => ({ granted: policy === "staff" || state.sensitive }),
+  requireAccess: () => (_req: any, _res: any, next: any) => next() }));
 import { registerWorkerIdsRoutes } from "../../server/modules/workers/ids";
 import { ALTERNATE_TAX_ID } from "../../shared/utils/worker-tax-identity";
 const canary = "SENSITIVE-TAX-001";

@@ -207,7 +207,7 @@ describe("ended families are judged on every record a family member holds", () =
     const rel = { relationId: "rel-1", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
     const digest = candidateEvidenceDigest([parentOwn, parentCobra]);
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }],
+      [{ id: "benefit", siriusId: "M" }],
       ready("trust-wmb-restart"),
       [parentOwn, parentCobra, { ...dep, ...rel }],
       [segmentStartRow(parentOwn, { restart: 3 }), segmentStartRow(dep, { restart: 3 })],
@@ -240,7 +240,7 @@ describe("ended families are judged on every record a family member holds", () =
   it("records invalidated choices when underlying coverage changed or conflict disappeared", async () => {
     const member = coverage("member-11", "member", 11);
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }],
+      [{ id: "benefit", siriusId: "M" }],
       ready("trust-wmb-restart"),
       [member],
       [segmentStartRow(member, { restart: 3 })],
@@ -271,7 +271,7 @@ describe("ended families are judged on every record a family member holds", () =
     const dep = coverage("child-10", "child", 10, { sourceRelationId: "relation" });
     const rel = { relationId: "relation", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }],
+      [{ id: "benefit", siriusId: "M" }],
       ready("trust-wmb-restart", "trust-wmb-terminate"),
       [],
       [], [endingSpan("parent")],
@@ -304,7 +304,7 @@ describe("ended families are judged on every record a family member holds", () =
     const depUnderOther = coverage("child-other-10", "child", 10, { sourceRelationId: "other-relation" });
     const rel = { relationId: "relation", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }],
+      [{ id: "benefit", siriusId: "M" }],
       ready("trust-wmb-restart", "trust-wmb-terminate"),
       [],
       [], [endingSpan("parent")],
@@ -413,7 +413,7 @@ describe("stale coverage maintenance warnings and fail-closed boundaries", () =>
   const member = coverage("member-11", "member", 11);
   it("proceeds with retained spans and returns stale maintenance counts across spans and termination events", async () => {
     const fixture = ediReadFixture([
-      [{ id: "benefit", siriusId: "K" }],
+      [{ id: "benefit", siriusId: "M" }],
       [{ population: 5, missing: 0, stale: 2, failed: 0, revision: "span-rev" }],
       [{ population: 5, missing: 0, stale: 1, failed: 0, revision: "term-rev" }],
       [member],
@@ -441,7 +441,7 @@ describe("stale coverage maintenance warnings and fail-closed boundaries", () =>
 
   it("fails closed when an included member has no computed coverage span yet under stale maintenance", async () => {
     const fixture = evidenceFixture([
-      [{ id: "benefit", siriusId: "K" }],
+      [{ id: "benefit", siriusId: "M" }],
       [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-uncomputed" }],
       [member],
       [], // maintainedStarts returns no span for member-11
@@ -455,7 +455,7 @@ describe("stale coverage maintenance warnings and fail-closed boundaries", () =>
 
   it("fails closed when stale maintenance finishes mid-check and changes the revision", async () => {
     const fixture = ediReadFixture([
-      [{ id: "benefit", siriusId: "K" }],
+      [{ id: "benefit", siriusId: "M" }],
       [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-rev" }],
       [member],
       [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-rev" }],

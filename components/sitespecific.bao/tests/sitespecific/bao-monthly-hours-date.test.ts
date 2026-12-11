@@ -8,6 +8,7 @@ vi.mock("../../server/plugins/wizards/engine/types/bao-verify-workers", async (o
 });
 
 import { FeedWizard } from "../../../../server/plugins/wizards/engine/feed";
+import { storage } from "../../../../server/storage/index";
 import { parseFileToRows } from "../../../../server/plugins/wizards/feed-upload-rows";
 import {
   BaoMonthlyHoursWizard,
@@ -189,6 +190,8 @@ describe("placeholder and future DOB validation (F3, F4)", () => {
       protected async prepareValidationRows(): Promise<void> {}
     }
 
+    vi.spyOn(storage.wizards, "getById").mockResolvedValue({ id: "wiz-f3", entityId: "emp-f3", data: {} } as any);
+    vi.spyOn(storage.wizards, "mergeData").mockResolvedValue({ id: "wiz-f3" } as any);
     for (const rawDob of [xlsxRows[1][0], csvRows[1][0]]) {
       // stop_and_resolve: blocking error on dateOfBirth, no dobWarnings
       uploadModeRef.mode = "stop_and_resolve";

@@ -41,7 +41,7 @@ import { storage } from "../../../../server/storage";
 import { db, databaseSourceInfo } from "../../../../server/storage/db";
 import { runInTransaction } from "../../../../server/storage/transaction-context";
 import * as schema from "../../../../shared/schema";
-import "../../../../server/plugins/wizards/plugins/bao-monthly-hours";
+import "../../../sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours";
 import { updateComponentCache } from "../../../../server/services/component/cache";
 import { registerWizardDispatcherRoutes } from "../../../../server/plugins/wizards/dispatcher";
 import { registerWizardRoutes } from "../../../../server/modules/wizards";

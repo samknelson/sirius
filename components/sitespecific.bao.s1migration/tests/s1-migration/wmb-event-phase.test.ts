@@ -141,7 +141,7 @@ describe("post-import historical WMB phase", () => {
 
   it("preserves production activation, packages the reconciler, and runs before result/fence cleanup without cron activation", () => {
     expect(PROFILES.production.historicalWmbEvents).toBe(true);
-    const sync = readFileSync("scripts/s1-migration/sync.ts", "utf8");
+    const sync = readFileSync("components/sitespecific.bao.s1migration/scripts/s1-migration/sync.ts", "utf8");
     const invoke = sync.indexOf("const wmbEvents = await runWmbEventPhase");
     expect(invoke).toBeGreaterThan(sync.indexOf("report.fleetTotals = totals"));
     expect(invoke).toBeLessThan(sync.indexOf("aggregateRunId = await recordRun"));

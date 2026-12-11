@@ -10,20 +10,20 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 
-vi.mock("../../../../server/services/component-cache", () => ({
+vi.mock("../../../../server/services/component/cache", () => ({
   isCacheInitialized: () => true,
   isComponentEnabledSync: () => true,
 }));
 const { failRefresh } = vi.hoisted(() => ({ failRefresh: { on: false } }));
 // Lets a test make the index refresh fail, to prove the source write rolls
 // back with it (worker storage imports the refresh through this module).
-vi.mock("../../server/storage/workers/match-index", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../../server/storage/workers/match-index")>();
+vi.mock("../../../../server/storage/worker-match-hooks", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../../../server/storage/worker-match-hooks")>();
   return {
     ...real,
-    refreshWorkerMatchIndex: async (ids: readonly string[]) => {
+    refreshWorkerMatchIndexIfRegistered: async (ids: readonly string[]) => {
       if (failRefresh.on) throw new Error("injected refresh failure");
-      return real.refreshWorkerMatchIndex(ids);
+      return real.refreshWorkerMatchIndexIfRegistered([...ids]);
     },
   };
 });

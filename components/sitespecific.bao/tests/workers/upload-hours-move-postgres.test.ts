@@ -27,7 +27,7 @@ vi.mock("../../../../server/plugins/ledger/charge/registry", () => ({
   getAllEnabledChargePlugins: () => [],
 }));
 const rescan = vi.hoisted(() => ({ enqueued: [] as Array<{ workerId: string; months: unknown[] }> }));
-vi.mock("../../../../server/services/wmb-auto-rescan", () => ({
+vi.mock("../../../trust.benefits.scan/server/services/wmb-auto-rescan", () => ({
   affectedMonthsForHours: async (m: unknown) => [m],
   enqueueWorkerMonths: async (workerId: string, months: unknown[]) => { rescan.enqueued.push({ workerId, months }); },
 }));

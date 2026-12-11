@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Regression: duplicate EIN rows used to be skipped indefinitely. Keep this
 // DB-free check of destructive reconciliation and source-conflict refusal.
 const state = vi.hoisted(() => ({
-  ids: [] as Array<{ id: string; workerId: string; typeId: string; value: string; data: unknown }>,
+  ids: [] as Array<{ id: string; workerId: string; typeId: string; value: string }>,
   failInsert: false,
   deleted: [] as string[],
   reconcile: vi.fn(),
@@ -73,12 +73,12 @@ import { createWorkerIdStorage } from "../../../../server/storage/workers/ids";
 import { createFreemanWorkerIdentityStorage } from "../../server/storage/worker-identities";
 import { syncWorkerEins } from "../../server/modules/t631/sync-workers";
 
-const row = (id: string, value: string, typeId = "freeman_ein", workerId = "w") => ({ id, value, typeId, workerId, data: null });
+const row = (id: string, value: string, typeId = "freeman_ein", workerId = "w") => ({ id, value, typeId, workerId });
 const ids = createWorkerIdStorage();
 const target = Object.assign(ids, createFreemanWorkerIdentityStorage(() => ids));
-target.getWorkerIdsByWorkerId = async id => state.ids.filter(row => row.workerId === id);
-target.getWorkerIdByTypeAndValue = async (type, value) => state.ids.find(row => row.typeId === type && row.value === value);
-target.getByTypeAndValues = async (type, values) => state.ids.filter(row => row.typeId === type && values.includes(row.value));
+target.getWorkerIdsByWorkerId = async id => state.ids.filter(row => row.workerId === id) as any;
+target.getWorkerIdByTypeAndValue = async (type, value) => state.ids.find(row => row.typeId === type && row.value === value) as any;
+target.getByTypeAndValues = async (type, values) => state.ids.filter(row => row.typeId === type && values.includes(row.value)) as any;
 const repair = (dry = false) => target.reconcileWorkerId("w", "freeman_ein", "correct", dry, { typeId: "t631", value: "123" });
 beforeEach(() => {
   state.ids = [row("source", "123", "t631")];

@@ -34,7 +34,7 @@ describe("production component migration registry", () => {
     expect(registeredVersions.slice(0, 18)).toEqual(
       Array.from({ length: 18 }, (_, index) => index + 1),
     );
-    expect(registeredVersions.slice(-5)).toEqual([1145, 1146, 1147, 1148, 1149]);
+    expect(registeredVersions.slice(-6)).toEqual([1145, 1146, 1147, 1148, 1149, 1150]);
   });
 
   it("registers the case, communication, contribution, and enrollment migrations", () => {
@@ -52,6 +52,7 @@ describe("production component migration registry", () => {
       { version: 1147, name: "create_ee_contribution_rates" },
       { version: 1148, name: "open_enrollment_windows" },
       { version: 1149, name: "note_delete_policy" },
+      { version: 1150, name: "bao_monthly_withholding_flag" },
     ]);
   });
 });

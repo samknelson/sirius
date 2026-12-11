@@ -7,7 +7,7 @@ import { CONTACT_WORKER_ASSERTIONS, VerificationEvidence } from "../../scripts/s
 // Run the actual worker pass with in-memory IO, without importing the CLI
 // (whose entry point connects to the database). Keep the numeric parser and
 // the final Sirius-ID verification in the fixture, not copies of their logic.
-const source = readFileSync("scripts/s1-migration/load-contacts-workers.ts", "utf8");
+const source = readFileSync("components/sitespecific.bao.s1migration/scripts/s1-migration/load-contacts-workers.ts", "utf8");
 function between(start: string, end: string) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from);

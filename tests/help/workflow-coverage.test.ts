@@ -32,6 +32,9 @@ const byFamily = new Map(rows.map(row => [row.family, row]));
 // Only the extracted entries/path additions travel with the owner. Keep the
 // other ban, union, BTU and user-settings cases in these mixed audit families.
 const componentOwnedHelpIds = new Set([
+  "system:s1-deferred-payments",
+  "system:duplicate-worker-uploads-settings",
+  "system:worker-merge",
   "system:cardcheck-records", "system:btu-cardcheck-import",
   "system:btu-signature-import", "system:btu-cardcheck-scraper",
 ]);

@@ -311,3 +311,50 @@ All paths are relative to the component directory and must resolve to existing f
   - Reported `BLOCKED` on the current dev DB because `sitespecific.bao` is enabled while newly declared prerequisites (`contract`, `dispatch`, `event`, `worker.merge`, `worker.duplicates`, `worker.identity`) are currently disabled in saved flags (and `contract` / `dispatch` tables `contracts`, `contract_articles`, `contract_sections`, `dispatch_job_employer_contacts` are absent).
   - **Cutover operator note:** Before booting an upgraded `bao-stg` or `bao-prd` environment on this branch, run `npm run components:prerequisites` against the target DB and enable/provision any missing prerequisites in dependency order (`contract`, `dispatch`, `event`, `worker.merge`, `worker.duplicates`, `worker.identity` before `sitespecific.bao`), or confirm whether `sitespecific.bao`'s declared prerequisites match what should be enabled on BAO environments.
 - **Branch safety:** All work remains on `bao-merge-main`; nothing was pushed to `main`, `bao-stg`, or `bao-prd`.
+
+---
+
+## Phase 6: Final Verification & `bao-prd` Cutover Preparation
+
+- **Date:** 2026-12-11
+- **Deployment target change (owner instruction):** BAO never syncs to `bao-stg`; cutover verification will be performed directly against `bao-prd` (pushed manually by the owner via the **Push to bao-prd** workflow).
+
+### Automated Gate Verification
+
+- **`npm run check`** (`components:discover` + `tsconfig.server.json` + `tsconfig.client.json`): **PASS** (0 errors, 57 optional components).
+- **`npx tsx scripts/dev/lint.ts`**: **PASS** (20/20 blocking architecture rules passed; 1 advisory `route-consumers` clean).
+- **`npx tsx scripts/check-migrations.ts --base=origin/main`**: **PASS** (194 unique core versions, 5 new core migrations `1234`–`1238` above `origin/main` `1233`, process-provenance rehearsal OK, all constraint names <= 63 chars).
+- **Running application (`Start application`):** booted cleanly; `GET /health` returned `status: "ready"`, `driftCheck: "passed"`, `blockedOn: "none"`.
+
+### Full Vitest Triage & Fixes
+
+- **Baseline `npm test` run:** 495 passed | 96 failed | 25 skipped (616 files); 5,827 passed | 354 failed | 178 skipped.
+- **Direct `origin/main` comparison (detached worktree at `origin/main` running the 67 unchanged failing files):**
+  - **59 of 67 unchanged failing files also fail identically on plain `origin/main`** (pre-existing upstream or environment-dependent failures such as `tests/admin-permissions.test.ts`, `tests/html/template-html.test.ts`, `tests/cron/scheduler-ownership.test.ts`, `tests/ledger/payment-direction.test.ts`, `tests/flood/plugins.test.ts`, `tests/configuration/navigation-layout-coverage.test.ts`, `tests/external-services.test.ts`, etc.).
+  - **Only 8 unchanged files were merge regressions** (plus modified/new BAO, worker, and EDI test files).
+- **Real merge regressions fixed in production code & tests:**
+  - `server/plugins/wizards/engine/feed.ts` & `components/sitespecific.bao/server/plugins/wizards/engine/types/bao_monthly_hours.ts`: added `ownsSsnValidation()` hook (overridden to `true` in `BaoMonthlyHoursWizard`) and moved `resolveRowWorker(...)` ahead of `resolveTaxIdentity` / `findTaxIdentityConflicts` in `FeedWizard.processFeedData` so BAO's C8 invalid-SSN policy and Verify Workers skip/block/choose decisions are never preempted by `origin/main`'s strict SSN resolver; formatted 9-digit padded SSNs in BAO's C8 error value. Fixed `bao-verify-workers-enforcement.test.ts`, `bao-c8-b3.test.ts` (10/10), and `feed-address-validation.test.ts` (90/90).
+  - `server/modules/workers/export.ts` & `server/help/system/worker-records.ts`: restored `workers.export.plan` alter-hook integration and guarded optional mock storage methods; kept `/workers/%/ids` on `system:worker-identity`. Fixed `worker-ssn-privacy.test.ts` and `worker-export.test.ts` (38/38).
+  - `client/src/components/worker/IDsManagement.tsx`: exposed direct `{id.value}` JSX expression so the Mask Mode transform detects it (`tests/privacy/displays.test.ts` passing).
+  - `tests/entity-metadata-policy.test.ts`, `tests/employers/my-employers-route.test.ts`, `tests/wizard-feeds/tax-identity-access.test.ts`, `tests/help/workflow-coverage.test.ts`, `components/worker.merge/tests/workers/worker-merge-postgres.test.ts` (15/15), `components/worker.steward/tests/employers/employer-access-policies.test.ts` (14/14), `components/worker.duplicates/tests/worker-match/match-index-db.test.ts`, `components/sitespecific.freeman/tests/sitespecific/t631-ein-reconciliation.test.ts`, `components/sitespecific.freeman/tests/removability/host-reference-boundary.test.ts`, `components/sitespecific.bao/tests/sitespecific/{bao-migration-registry,bao-dp-dashboard-contract,bao-monthly-hours-date}.test.ts`, `components/sitespecific.bao/tests/workers/upload-hours-move-postgres.test.ts`, `components/sitespecific.bao/tests/cron/bao-stale-employment-postgres.test.ts`, `components/sitespecific.bao/tests/wizards/{bao-monthly-hours-correction-process,bao-process-scale}.test.ts`, and `components/sitespecific.bao.s1migration/tests/s1-migration/{worker-sirius-id-boundary,wmb-event-phase,employer-wizards-v2,withholding-allocations,s1-category-downstream}.test.ts`: updated relocated paths, mocks, and contracts — all verified passing.
+  - `tests/ledger/immutable-identity-postgres.test.ts`: passed cleanly when run outside full-suite contention.
+- **Known remaining non-blocking / environment-dependent test items (not merge blockers):**
+  - `components/sitespecific.bao/tests/edi/provider-edi-conformance.test.ts` and `components/trust.providers.edi/tests/edi/provider-edi-conformance.test.ts`: expected inventory split (`sitespecific-bao-*` vs `sitespecific-smf-*`) when all optional components are discovered together (documented in `upstream-merge-playbook.md`).
+  - `components/trust.providers.edi/tests/edi/{workflow-help,coverage-evidence,deliver-export}.test.ts`: reflect the intentional EDI temporary-exclusion-rule difference between BAO and `origin/main` (`coverage-evidence.test.ts` improved to 25/27 passing after fixing the `"M"` benefit fixture).
+  - `components/sitespecific.bao.s1migration/tests/s1-migration/{worker-merge-replay,appeal-exemptions-reconcile,s1-statement-category-loaders,cobra-cases-plan}.test.ts`: require an `s1_staging` schema or maintenance mode on the target database (absent on the dev DB).
+
+### `bao-prd` Cutover & Verification Checklist
+
+1. **Before pushing to `bao-prd` (owner-controlled):**
+   - Take a fresh database snapshot/backup of `bao-prd` before deploying.
+   - Run `npm run components:prerequisites` (read-only) against the `bao-prd` database to check saved component flags and tables for `sitespecific.bao`'s declared prerequisites (`contract`, `dispatch`, `event`, `worker.merge`, `worker.duplicates`, `worker.identity`). Enable/provision any missing prerequisites before booting, or adjust `sitespecific.bao/component.json` if any prerequisite should remain optional.
+   - Confirm `bao-merge-main` is ready to merge into `bao-replit-main` / `bao-prd` (never push manually; use the **Push to bao-prd** workflow per `replit.md`).
+2. **At `bao-prd` boot:**
+   - Confirm core migrations run cleanly: `1233` (if not yet applied), `1234_bridge_bao_main_1228_1233` (backfills `origin/main` `1228`–`1232` markers without touching BAO tables), `1235`–`1238` (idempotent over existing BAO worker-match/identity tables), and `sitespecific.bao` component migration `1150_bao_monthly_withholding_flag`.
+   - Confirm `GET /health` returns `status: "ready"` and `driftCheck: "passed"`.
+3. **Post-boot smoke checks on `bao-prd`:**
+   - Sign in as staff and verify Workers list, Worker Export dialog, Worker IDs/SSN Mask Mode, Possible Duplicates, Identity Review, and Worker Merge.
+   - Open an existing Employer monthly hours upload (and an S1-migrated upload) to confirm Verify Workers, C8 invalid-SSN handling, Migrated/Correction badges, and delete refusals behave normally.
+   - Open BAO Domestic Partner dashboard (`/bao/dp/workers`), S1 Deferred Payments, and Employer Compliance dashboard.
+   - Verify no unexpected errors in application server logs or admin log viewer.
+4. **Branch safety:** All commits remain on `bao-merge-main`; nothing has been pushed to `main`, `bao-stg`, or `bao-prd`.

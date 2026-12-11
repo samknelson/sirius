@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { alterHooks } from "@shared/alter";
+import { register as registerSteward } from "../../server/startup";
+registerSteward();
+let stewardEnabled = false;
+alterHooks.close({ isKnown: () => true, isEnabled: async () => stewardEnabled, isEnabledSync: () => stewardEnabled });
 import type { PolicyContext } from "../../../../shared/access-policies";
 import employerMine from "../../../../shared/access-policies/employer/mine";
 import employerView from "../../../../shared/access-policies/employer/view";
@@ -17,6 +22,7 @@ interface ContextOptions {
 }
 
 function makeContext(opts: ContextOptions = {}): PolicyContext {
+  stewardEnabled = Boolean(opts.enabledComponents?.includes("worker.steward"));
   const permissions = opts.permissions ?? [];
   const enabledComponents = opts.enabledComponents ?? [];
   const entityId = opts.entityId ?? "emp-1";

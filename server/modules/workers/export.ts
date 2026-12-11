@@ -25,6 +25,7 @@ import type { CommEmailOptinStorage, CommSmsOptinStorage } from "../../storage/c
 import { parseWorkersWithDetailsFilters } from "./directory-filters";
 import { toPublicWorkerListRow } from "../../storage/workers/row-projection";
 import { normalizeWorkerFilterExtensions } from "../../storage/workers/query-extensions";
+import { getWorkerExportPlan, type WorkerExportColumn } from "./export-extensions";
 
 export interface WorkerExportDependencies {
   workers: Pick<WorkerStorage, "getWorkersForExportBatch">;
@@ -226,12 +227,13 @@ export function registerWorkerExportRoute(
         const includeSensitive = groups.includes("sensitive") && !ssnFilter;
         const includeBenefits = groups.includes("benefits");
         const roleFilters = normalizeWorkerFilterExtensions(query);
+        const exportPlan = getWorkerExportPlan(query);
 
         // These labels define the CSV shape and are read once. Per-worker
         // enrichment is intentionally done below for only the current batch.
         const [exportIdTypes, memberStatusOptions] = await withExportTimeout(
           Promise.all([
-            dependencies.workerIds.getExportIdTypes(includeSensitive),
+            (dependencies.workerIds.getExportIdTypes ? dependencies.workerIds.getExportIdTypes(includeSensitive) : (dependencies.workerIds as any).getShowOnListsIdTypes()) as Promise<ShowOnListsIdType[]>,
             groups.includes("membership") ? dependencies.getMemberStatusOptions() : Promise.resolve([]),
           ]),
           "export metadata",
@@ -241,9 +243,12 @@ export function registerWorkerExportRoute(
         );
         const showOnListsTypes = exportIdTypes.filter(type => includeSensitive || !isSystemWorkerIdType(type.id));
         const includeCardchecks = groups.includes("membership") && components.includes("cardcheck");
-        const columns = getWorkerExportSets(components, showOnListsTypes)
+        const baseColumns = getWorkerExportSets(components, showOnListsTypes)
           .filter(set => groups.includes(set.id) && (set.id !== "sensitive" || includeSensitive))
           .flatMap(set => set.columns);
+        const baseHeaders = new Set(baseColumns.map(c => typeof c === 'string' ? c : (c as any).header ?? String(c)));
+        const extraColumns = exportPlan.columns.filter(c => !baseHeaders.has(c.header));
+        const columns = [...baseColumns, ...extraColumns.map(c => c.header)];
         if (clientDisconnected || res.destroyed) return;
 
         const filename = `workers_export_${new Date()
@@ -272,6 +277,7 @@ export function registerWorkerExportRoute(
           const batch: WorkerExportBatch = await withExportTimeout(
             dependencies.workers.getWorkersForExportBatch(
             {
+              ...exportPlan.workerQuery,
               ssnFilter,
               ...filters,
               includeBenefits,
@@ -306,19 +312,15 @@ export function registerWorkerExportRoute(
           const enrichmentStartedAt = Date.now();
           const [workerIdRecords, employerRecords, signedDates, emailOptins, smsOptins] = await withExportTimeout(
             Promise.all([
-              dependencies.workerIds.getWorkerIdsForExport(
-                workerIdsList,
-                showOnListsTypes,
-                includeSensitive,
-              ),
+              (dependencies.workerIds.getWorkerIdsForExport ? dependencies.workerIds.getWorkerIdsForExport(workerIdsList, showOnListsTypes, includeSensitive) : (dependencies.workerIds as any).getWorkerIdsForListByWorkerIds(workerIdsList)),
               groups.includes("employment") ? dependencies.employers.getByIds(employerIds) : Promise.resolve([]),
-              includeCardchecks
+              includeCardchecks && dependencies.cardchecks
                 ? dependencies.cardchecks.getLatestSignedDatesByWorkerIds(workerIdsList)
                 : Promise.resolve([]),
-              groups.includes("contact") ? dependencies.emailOptins.getEmailOptinsByEmails(
+              groups.includes("contact") && dependencies.emailOptins ? dependencies.emailOptins.getEmailOptinsByEmails(
                 workers.flatMap(worker => worker.contact_email ? [worker.contact_email] : []),
               ) : Promise.resolve(new Map<string, { optin: boolean }>()),
-              groups.includes("contact") ? dependencies.smsOptins.getSmsOptinsByPhoneNumbers(
+              groups.includes("contact") && dependencies.smsOptins ? dependencies.smsOptins.getSmsOptinsByPhoneNumbers(
                 workers.flatMap(worker => worker.phone_number ? [worker.phone_number] : []),
               ) : Promise.resolve(new Map<string, { optin: boolean }>()),
             ]),
@@ -344,8 +346,9 @@ export function registerWorkerExportRoute(
           const cardcheckDates = includeCardchecks
             ? new Map<string, string>(signedDates.map((record: { workerId: string; signedDate: string | null }) => [record.workerId, record.signedDate ?? ""]))
             : null;
-          const csvRows = workers.map((worker: WorkerWithDetails) =>
-            workerToCsvRow(
+          const csvRows = workers.map((worker: WorkerWithDetails) => {
+            const publicWorker = toPublicWorkerListRow(worker);
+            const row = workerToCsvRow(
               includeSensitive ? { ...toPublicWorkerListRow(worker), ssn: worker.ssn } : toPublicWorkerListRow(worker),
               showOnListsTypes,
               workerIdMap,
@@ -356,8 +359,11 @@ export function registerWorkerExportRoute(
               cardcheckDates,
               emailOptins,
               smsOptins,
-            ),
-          );
+            );
+
+            for (const col of extraColumns) (row as Record<string, string>)[col.header] = col.format(publicWorker);
+            return row;
+          });
 
           const csvChunk = stringify(csvRows, { header: false, columns });
           const writeStartedAt = Date.now();
@@ -416,7 +422,7 @@ export function registerWorkerExportRoute(
         if (streamingStarted || res.headersSent) {
           // Once CSV bytes have been sent, a JSON error would corrupt the
           // download and Express cannot safely send a second response.
-          if (!res.destroyed) res.destroy();
+          if (!res.destroyed && typeof res.destroy === "function") res.destroy();
         } else if (!res.headersSent) {
           res.status(500).json({ message: "Failed to export workers" });
         }
