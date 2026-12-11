@@ -1,0 +1,110 @@
+# syntax=docker/dockerfile:1
+
+# ============================================================================
+# Sirius — BAO one-off S1→S2 migration image (NOT the web app)
+# ----------------------------------------------------------------------------
+# Multi-stage build:
+#   1. migration-deps — installs production dependencies (including @aws-sdk/*
+#                       clients used by file migration and scheduled-run alerts)
+#                       plus an isolated tsx runner, without the large web build
+#                       toolchain (Vite, Vitest, Tailwind, etc.). Regenerates
+#                       component discovery for the filtered source tree.
+#   2. migration      — one-off S1 migration image; never serves traffic.
+#
+# This recipe is intentionally independent from docker/Dockerfile.universal so
+# constrained operational builders (e.g. CloudShell) do not materialize the
+# multi-gigabyte web devDependency tree. Its companion ignore file
+# (docker/Dockerfile.bao-migration.dockerignore) retains the complete Universal
+# baseline plus HTA exclusions, matching docker/Dockerfile.bao.dockerignore.
+#
+# BUILD (from repository root):
+#   docker build -f docker/Dockerfile.bao-migration -t sirius-migration:latest .
+#   # `--target migration` is also supported for compatibility with existing scripts:
+#   docker build -f docker/Dockerfile.bao-migration --target migration -t sirius-migration:latest .
+#
+# RUN (each runbook step is a command override; see
+# components/sitespecific.bao.s1migration/scripts/s1-migration/RUNBOOK.md §1):
+#   docker run --rm \
+#     -e EXTERNAL_DATABASE_URL="postgres://..." \
+#     -e S1_DATABASE_URL="mysql://...:3306/..." \
+#     sirius-migration:latest \
+#     npx tsx components/sitespecific.bao.s1migration/scripts/s1-migration/bootstrap-target.ts
+#
+# Production ECS tasks use private subnets in the production VPC with no public
+# IP. Prove DNS and read-only DB reachability first with:
+#   npx tsx components/sitespecific.bao.s1migration/scripts/s1-migration/preflight-private-connectivity.ts
+# ============================================================================
+
+
+# ----------------------------------------------------------------------------
+# Stage 1: migration-deps
+# ----------------------------------------------------------------------------
+FROM node:24.22.3-bookworm-slim AS migration-deps
+
+# Toolchain required to compile native modules (bcrypt, bufferutil).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Node 24.22.3 supplies npm 11.19.1. Assert the bundled versions.
+RUN test "$(node --version)" = "v24.22.3" && test "$(npm --version)" = "11.19.1"
+
+WORKDIR /app
+
+# Install production dependencies plus an isolated tsx runner pinned to the
+# version recorded in package-lock.json.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev \
+    && TSX_VERSION="$(node -p "require('./package-lock.json').packages['node_modules/tsx'].version")" \
+    && npm install --prefix /opt/migration-tools --no-package-lock --omit=dev "tsx@${TSX_VERSION}" \
+    && mkdir -p node_modules/.bin \
+    && ln -s /opt/migration-tools/node_modules/.bin/tsx node_modules/.bin/tsx \
+    && test -x node_modules/.bin/tsx \
+    && npm cache clean --force
+
+# Copy the filtered source tree (see docker/Dockerfile.bao-migration.dockerignore).
+COPY . .
+
+# Regenerate component discovery bridges from the filtered source tree so
+# excluded components (such as HTA) are not imported by shared/generated or
+# server/generated at runtime. Temporarily install typescript from the lockfile
+# and remove it in the same layer so devDependencies never remain in the image.
+RUN TS_VERSION="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")" \
+    && npm install --prefix /tmp/discover-tools --no-package-lock --omit=dev "typescript@${TS_VERSION}" \
+    && ln -s /tmp/discover-tools/node_modules/typescript node_modules/typescript \
+    && npx tsx scripts/optional-components.ts \
+    && rm -rf node_modules/typescript /tmp/discover-tools \
+    && npm cache clean --force
+
+
+# ----------------------------------------------------------------------------
+# Stage 2: migration — one-off S1→S2 migration image (NOT the web app)
+# ----------------------------------------------------------------------------
+FROM migration-deps AS migration
+
+ENV NODE_ENV=production
+# The pinned S2 system zone (components/sitespecific.bao.s1migration/scripts/s1-migration/lib/timezone-contract.ts,
+# RUNBOOK §1 "Time zone pin"). Every migration process refuses to write unless
+# it runs in this zone; baking it in means an ECS command override cannot
+# forget it. The WEB app's task definition must carry the same TZ — set on the
+# web service in Flight Control, never baked into the shared `runtime` stage
+# (other sites run that image in their own zone). RUNBOOK §12 step 0.
+ENV TZ=America/Los_Angeles
+WORKDIR /app
+
+RUN test -f components/sitespecific.bao.s1migration/scripts/oneoffs/backfill-wmb-events.ts \
+    && test -f components/sitespecific.bao.s1migration/scripts/s1-migration/load-files.ts \
+    && test -f components/sitespecific.bao.s1migration/scripts/s1-migration/lib/file-archive.ts \
+    && node -e "require.resolve('@aws-sdk/client-s3')" \
+    && test -f components/sitespecific.bao.s1migration/scripts/s1-migration/lib/wmb-event-phase.ts \
+    && test -f components/sitespecific.bao.s1migration/server/plugins/system/oneoff/plugins/s1-migration/workers.ts \
+    && test -f components/sitespecific.bao.s1migration/server/plugins/system/oneoff/plugins/s1-migration/wmb-events.ts \
+    && test -f components/sitespecific.bao.s1migration/scripts/tools/s1-sirius-id-ownership.ts \
+    && test ! -d components/sitespecific.hta
+
+USER node
+
+# No default command: every invocation is an explicit runbook step passed as
+# the container command (ECS containerOverrides.command). Running the image
+# bare prints usage instead of doing anything to a database.
+CMD ["node", "-e", "console.error('sirius-migration: pass a runbook command, e.g.\\n  npx tsx components/sitespecific.bao.s1migration/scripts/s1-migration/bootstrap-target.ts\\nSee components/sitespecific.bao.s1migration/scripts/s1-migration/RUNBOOK.md'); process.exit(2)"]

@@ -18,6 +18,16 @@ recipe-specific ignore also excludes `/scratch/`.
 
 For browser-backed BTU card-check PDFs, see the separate
 [opt-in derived PDF image](docker-pdf.md). Standard recipes below stay browser-free.
+For BAO's one-off S1→S2 migration image (which installs production dependencies
+plus an isolated `tsx` runner without the web build toolchain), use
+`docker/Dockerfile.bao-migration` with its companion
+`docker/Dockerfile.bao-migration.dockerignore` (which matches
+`docker/Dockerfile.bao.dockerignore`: the complete Universal baseline plus HTA
+exclusions):
+
+```sh
+docker build -f docker/Dockerfile.bao-migration -t sirius-migration:latest .
+```
 
 Run these commands **from the repository root**. The final `.` is the build
 context; do not use `docker/` as the context. All `COPY` source paths and ignore
@@ -162,11 +172,11 @@ the other application companions (never replace the independent PDF allowlist):
 
 ```sh
 cp docker/Dockerfile.universal.dockerignore .dockerignore
-for variant in freeman bao t631; do
+for variant in freeman bao bao-migration t631; do
   cp docker/Dockerfile.universal.dockerignore "docker/Dockerfile.$variant.dockerignore"
 done
 cp docker/Dockerfile.universal.dockerignore docker/Docker.gbhet-legal.dockerignore
-for ignore in docker/Dockerfile.{freeman,bao,t631}.dockerignore docker/Docker.gbhet-legal.dockerignore; do
+for ignore in docker/Dockerfile.{freeman,bao,bao-migration,t631}.dockerignore docker/Docker.gbhet-legal.dockerignore; do
   cat >> "$ignore" <<'EOF'
 
 # HTA is retained by Universal only

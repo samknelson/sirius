@@ -71,7 +71,7 @@ cd sirius
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 aws ecr create-repository --repository-name sirius-migration --region us-west-2   # once
 aws ecr get-login-password --region us-west-2 | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.us-west-2.amazonaws.com
-docker build --target migration -t $ACCOUNT_ID.dkr.ecr.us-west-2.amazonaws.com/sirius-migration:latest .
+docker build -f docker/Dockerfile.bao-migration --target migration -t $ACCOUNT_ID.dkr.ecr.us-west-2.amazonaws.com/sirius-migration:latest .
 docker push $ACCOUNT_ID.dkr.ecr.us-west-2.amazonaws.com/sirius-migration:latest
 ```
 

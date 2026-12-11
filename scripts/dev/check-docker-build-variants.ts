@@ -61,6 +61,7 @@ const sourceFiles = execFileSync("git", ["ls-files", "--cached", "--others", "--
 const allowed = new Set([
   ...variants.flatMap(v => [v.path, `${v.path}.dockerignore`]),
   "Dockerfile", ".dockerignore",
+  "docker/Dockerfile.bao-migration", "docker/Dockerfile.bao-migration.dockerignore",
   "docker/Dockerfile.pdf", "docker/Dockerfile.pdf.dockerignore",
   "scratch/.dockerignore",
 ]);
@@ -128,6 +129,21 @@ for (const variant of variants) {
       ` Copy ${baselinePath} to ${path}` +
       (variant.suffix ? ` and append the documented suffix for ${variant.path}.` : ".") +
       " See docs/operations/docker-build-variants.md; Docker does not merge ignore files.",
+    );
+  }
+}
+
+// The BAO one-off S1 migration image is intentionally independent from the web
+// runtime recipe (prod deps + isolated tsx, no web build toolchain), while its
+// companion ignore matches BAO's complete baseline plus HTA exclusions.
+ordinaryFile("docker/Dockerfile.bao-migration");
+const baoMigrationIgnore = ordinaryFile("docker/Dockerfile.bao-migration.dockerignore");
+if (baoMigrationIgnore && baseline) {
+  const expected = Buffer.concat([baseline, Buffer.from(htaSuffix)]);
+  if (!baoMigrationIgnore.equals(expected)) {
+    errors.push(
+      `docker/Dockerfile.bao-migration.dockerignore must contain the complete, unchanged ${baselinePath} baseline followed by exactly the HTA exclusions.` +
+      ` Copy ${baselinePath} to docker/Dockerfile.bao-migration.dockerignore and append the HTA exclusions.`,
     );
   }
 }

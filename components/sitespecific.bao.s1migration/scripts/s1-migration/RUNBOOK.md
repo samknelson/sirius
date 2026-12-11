@@ -636,10 +636,10 @@ aggregates-only by design and safe to share; never paste raw S1 rows anywhere.
 ### Running in the prod boundary (migration image)
 
 The deployed web image is lean (no `tsx`, no `scripts/`), so the migration runs
-from the dedicated **`migration` build target** of the same `Dockerfile`:
+from its dedicated recipe (`docker/Dockerfile.bao-migration`, target `migration`):
 
 ```bash
-docker build --target migration -t sirius-migration:<git-sha> .
+docker build -f docker/Dockerfile.bao-migration --target migration -t sirius-migration:<git-sha> .
 ```
 
 ⚠ **The image pins the source at build time.** A loader fix landed on

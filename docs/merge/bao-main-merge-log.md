@@ -279,6 +279,35 @@ All paths are relative to the component directory and must resolve to existing f
 - **Scratch-copy removal test A (removed `components/sitespecific.bao` and `components/sitespecific.bao.s1migration`):** `npm run components:discover` (55 components), `npm run check` (0 errors), `npm run build` (clean), and empty-database startup (`ALLOW_EMPTY_DB_BOOTSTRAP=1`) reached `status: "ready"` with `driftCheck: "passed"` (109 core tables + 1 enabled component).
 - **Scratch-copy removal test B (also removed `components/worker.merge`, `components/worker.duplicates`, and `components/worker.identity`):** `npm run components:discover` (52 components), `npm run check` (0 errors), `npm run build` (clean), and empty-database startup (`ALLOW_EMPTY_DB_BOOTSTRAP=1`) reached `status: "ready"` with `driftCheck: "passed"` (109 core tables + 1 enabled component).
 
-## Phase 5 Notes
+## Phase 5: BAO Migration Container Recipe & Cutover Checks
 
-*(To be populated during Phase 5.)*
+- **Date:** 2026-12-10
+- **Goal:** Restore BAO's one-off S1→S2 migration container recipe on top of `origin/main`'s centralized Docker build-variant architecture (Node 24.22.3 / npm 11.19.1), keep `docker-build-variants` and `working-files` lint satisfied, build and smoke-test the migration image, and record final cutover readiness checks.
+
+### Migration Container Recipe Restored
+
+- **Added `docker/Dockerfile.bao-migration`** (stages `migration-deps` → `migration`, targeting `node:24.22.3-bookworm-slim` / `npm 11.19.1`):
+  - Remains independent from `docker/Dockerfile.universal`'s full web builder stage to stay within the constrained-builder storage budget (installs production dependencies with `npm ci --omit=dev` plus an isolated `tsx` runner pinned to `package-lock.json` under `/opt/migration-tools`).
+  - Regenerates component discovery bridges (`npx tsx scripts/optional-components.ts`) from the filtered source tree using a temporary lockfile-pinned `typescript` install removed in the same `RUN` layer so excluded components (HTA) are not imported at runtime and no devDependencies remain in the image.
+  - Pins `ENV TZ=America/Los_Angeles` and `USER node`, verifies relocated `components/sitespecific.bao.s1migration/` entrypoints (`scripts/s1-migration/load-files.ts`, `lib/file-archive.ts`, `lib/wmb-event-phase.ts`, `scripts/oneoffs/backfill-wmb-events.ts`, `server/plugins/system/oneoff/plugins/s1-migration/{workers,wmb-events}.ts`, `scripts/tools/s1-sirius-id-ownership.ts`), verifies `@aws-sdk/client-s3` resolution and HTA exclusion, and prints updated runbook usage on bare invocation (exit code 2).
+- **Added `docker/Dockerfile.bao-migration.dockerignore`:** byte-identical to `docker/Dockerfile.bao.dockerignore` (complete Universal baseline plus HTA exclusions).
+- **Updated lint and operator docs:**
+  - `scripts/dev/check-docker-build-variants.ts`: registered `docker/Dockerfile.bao-migration` and `docker/Dockerfile.bao-migration.dockerignore`, enforcing ordinary files and exact Universal-baseline + HTA-exclusion ignore bytes.
+  - `docs/operations/docker-build-variants.md`: documented the BAO migration build command and companion ignore maintenance.
+  - `components/sitespecific.bao.s1migration/scripts/s1-migration/RUNBOOK.md` and `components/sitespecific.bao.s1migration/docs/s1-migration/FC-ENVIRONMENT-SETUP.md`: updated `docker build` commands to pass `-f docker/Dockerfile.bao-migration --target migration`.
+
+### Verification Results
+
+- **Docker build & runtime smoke test (Docker Engine 27.5.1):**
+  - `docker build -f docker/Dockerfile.bao-migration --target migration -t sirius-migration:verify .` succeeded (image size 1.5 GB; temporary tag removed after verification).
+  - Bare `docker run --rm sirius-migration:verify` printed the updated `components/sitespecific.bao.s1migration/scripts/s1-migration/bootstrap-target.ts` usage and exited with code `2`.
+  - In-container verification confirmed `USER=node`, `TZ=America/Los_Angeles`, `node=v24.22.3`, `npm=11.19.1`, absence of `components/sitespecific.hta`, `.git`, `.env`, `scratch/`, `docs/`, `node_modules/typescript`, and `node_modules/vite`, presence of `components/sitespecific.bao.s1migration/scripts/s1-migration`, and clean `npx tsx` execution importing `@shared/schema`, `shared/generated/optional-components.ts` (56 components: `sitespecific.bao` and `sitespecific.bao.s1migration` present, `sitespecific.hta` absent), and `lib/timezone-pin.ts` (`America/Los_Angeles`).
+- **Automated checks:**
+  - `npx tsx scripts/dev/lint.ts` — 20/20 blocking rules PASS (including `docker-build-variants` and `working-files` across 8 Docker ignore files; 1 advisory `route-consumers` clean).
+  - `npm run check` — `components:discover` (57 optional components) + `tsconfig.server.json` + `tsconfig.client.json` passed with 0 errors.
+  - `npx tsx scripts/check-migrations.ts --base=origin/main` — OK (5 new core migrations above max existing version 1233; 194 unique core versions; process-provenance rehearsal OK; all constraint names <= 63 chars).
+  - `npx vitest run components/sitespecific.bao.s1migration/tests/s1-migration/timezone-pin-structure.test.ts components/sitespecific.bao.s1migration/tests/s1-migration/timezone-contract.test.ts` — 2/2 files, 23/23 tests passed.
+- **Pre-upgrade component prerequisite check (`npm run components:prerequisites`, read-only against dev DB):**
+  - Reported `BLOCKED` on the current dev DB because `sitespecific.bao` is enabled while newly declared prerequisites (`contract`, `dispatch`, `event`, `worker.merge`, `worker.duplicates`, `worker.identity`) are currently disabled in saved flags (and `contract` / `dispatch` tables `contracts`, `contract_articles`, `contract_sections`, `dispatch_job_employer_contacts` are absent).
+  - **Cutover operator note:** Before booting an upgraded `bao-stg` or `bao-prd` environment on this branch, run `npm run components:prerequisites` against the target DB and enable/provision any missing prerequisites in dependency order (`contract`, `dispatch`, `event`, `worker.merge`, `worker.duplicates`, `worker.identity` before `sitespecific.bao`), or confirm whether `sitespecific.bao`'s declared prerequisites match what should be enabled on BAO environments.
+- **Branch safety:** All work remains on `bao-merge-main`; nothing was pushed to `main`, `bao-stg`, or `bao-prd`.
