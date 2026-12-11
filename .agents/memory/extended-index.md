@@ -1,0 +1,88 @@
+---
+name: Extended memory index
+description: Additional durable topic pointers retained beyond the main memory index visibility limit.
+---
+
+- [Local WS test in split roles](local-ws-test-split-roles.md) — api-user must reach its own dispatcher for admin tests, but ordinary /api/ws traffic remains api-ws-owned.
+- [Oneoff confirmation and cancellation races](oneoff-confirmation-races.md) — invalidate approvals after intervening work; completion must compete atomically with cancellation.
+- [Session-history boundaries](session-history-anonymous-scope.md) — user-associated capture only, no storage audit/metadata, opt-in retention; first observed values establish baselines.
+- [Browser verification transport](browser-verification-transport.md) — use pipe transport when endpoint discovery stalls; isolate test identities from shared authentication.
+- [Long verification services](detached-shell-process-reaping.md) — use managed background processes; daemon startup success does not prove survival after a one-shot shell.
+- [Queued task completion](task-queue-completion.md) — direct chat work can leave a queued entry; verify controls, avoid duplicate work, and check dependencies before cleanup.
+- [Browser identifier scope](browser-identifier-scope.md) — copyable profile label, never a credential; reuse existing variable-path initialization.
+- [Primary repository intent](primary-repository-intent.md) — origin targets samknelson/sirius; keep Freeman separate.
+- [Okta app-launch URLs](saml-app-launch-urls.md) — a /home URL alone does not diagnose broken SAML; the working UAT uses this pattern too.
+- [Node runtime target](node-runtime-target.md) — user chose Node 24 LTS; keep development, CI, and production aligned.
+- [Vendor destination policy](webclient-destination-policy-direction.md) — manifest defaults and deployment overrides; enforce within the existing webclient.
+- [Shared Vite upgrade ownership](vite-shared-upgrade-ownership.md) — verify websocket path filtering and HMR through the proxy.
+- [Native ESM vendor verification](native-esm-vendor-verification.md) — verify production-format adapters with fake HTTP and the installed SDK.
+- [Background sync fencing](background-sync-fencing.md) — session ownership alone cannot stop writes on other connections; fence mutation and recovery.
+- [Database test isolation](database-test-isolation.md) — scratch tables belong in dedicated schemas; abandoned public fixtures block the startup drift gate.
+- [Mandatory cron non-overlap](cron-nonoverlap-policy.md) — all cron jobs require execution locking; scheduled and manual runs share the boundary.
+- [Live access-check lifecycle](live-access-check-lifecycle.md) — avoid child refetch/remount loops; pass the authorized audience into the renderer.
+- [Dashboard refresh ownership](dashboard-refresh-ownership.md) — per-instance opt-in; preserve content only for transient errors and latch access refusals.
+- [CSV newline quoting](csv-newline-quoting.md) — CRLF exports need explicit quoting for lone CR/LF inside fields.
+- [Bounded SQL enrichment](bounded-sql-enrichment.md) — fence selected rows and compare actual plans, including empty schedules.
+- [Extraction seams](extraction-seams-prefer-hooks.md) — move to existing mechanisms and hooks; avoid bespoke registries.
+- [Removable package safety](component-package-extraction-boundary.md) — absent source must not weaken retained auth or guess identities.
+- [One component per directory](one-component-per-directory.md) — folder equals component ID; core components relocate stepwise.
+- [Early credential cleanup](early-document-referrer-policy.md) — sensitive documents need HTTP policy, including static-only services.
+- [Successful-login boundary](system-child-extraction-boundaries.md) — history enriches sign-in without owning authentication or suppressing delivery on failure.
+- [Vitest import-time mock lifecycle](vitest-import-time-mock-lifecycle.md) — Vitest 5 clears mock calls before tests; observe registration after cleanup.
+- [Incomplete dependency snapshots](incomplete-dependency-snapshots.md) — repair locked package contents before changing app types.
+- [Plugin metadata projection](plugin-metadata-projection.md) — compound component requirements must survive availability and manifest projection.
+- [Isolated source verification](isolated-source-verification.md) — isolated lint needs a valid Git snapshot and correct type identities.
+- [Component dependency declaration](component-dependency-declaration.md) — one top-level dependsOnComponents; lint foreign keys and raw SQL coupling.
+- [Worker Comms Compliance purpose](worker-comms-compliance-purpose.md) — tagged-comm distribution tracking with existing bulk-message handoff.
+- [Email consent placement](email-consent-placement.md) — manage saved-address opt-in on contact/worker Email tabs and Email Comms.
+- [Compliance letter parity](compliance-letter-parity.md) — letter tokens must match report rules without new due-date logic.
+- [Charge plugin stale-entry replacement](charge-plugin-stale-entry-replacement.md) — replace corrected entries in place; periodic key is config+worker+period.
+- [Data-writing migrations must be shape-aware](data-migrations-shape-aware.md) — publish creates final shape; old backfills must probe columns.
+- [Publish diff drops dev-absent tables](publish-diff-drops-dev-absent-tables.md) — prod-only component tables must exist empty in dev.
+- [Publish-diff CASCADE ordering](publish-diff-cascade-ordering.md) — drop constraints before tables; number migrations above the deployed baseline.
+- [Policy fallback loader silent deny](policy-fallback-loader-silent-deny.md) — verify fallback storage methods for non-staff policy paths.
+- [Enabling a component in dev](component-enable-table-first.md) — create tables before enabling a schema-managing component.
+- [Template Studio topics](template-studio-topics.md) — editor ownership, context/root declarations, previews, and library reuse.
+- [Build memory headroom](build-memory-headroom.md) — measure process-tree RSS; raise build limits deliberately.
+- [Colliding core migration histories](colliding-core-migration-histories.md) — renumber one lineage and rehearse prerequisites after branch collisions.
+- [Alternate tax identity policy](alternate-tax-id-policy.md) — shared placeholders require correction; unmatched does not prove new.
+- [Payment reconciliation ownership](payment-reconciliation-ownership.md) — one billing owner per save; avoid duplicate inline/event reconciliation.
+- Import cycles — [storage scripts](storage-import-init-cycle.md), [storage↔plugins](storage-plugins-circular-import.md): prefer pure leaf imports.
+- [Database error inspection](drizzle-045-error-wrapping.md) — use shared diagnostics; business handling stays with callers.
+- [Optional container browser](optional-container-browser.md) — keep production recipes browser-free unless explicitly opted in.
+- [Worker Sirius ID model](worker-sirius-id-model.md) — nullable unique app ID; DB numbering only when site opts in with S2 authority.
+- [Additional framework guidance](additional-framework-guidance.md) — supplementary notes on shared registries, UI, storage, infrastructure, and integrations.
+- [Long merge copies location](long-merge-workspace-location.md) — retain multi-session merge copies under workspace scratch.
+- [Legacy account backfills](legacy-account-backfill.md) — use universal scalar-account adoption, not plugin allowlists.
+- [Recovery source isolation](recovery-source-isolation.md) — preserve full tree and verify released source before recovery.
+- [Drizzle SQL predicate grouping](drizzle-sql-predicate-grouping.md) — group raw OR fragments inside and().
+- [Post-merge migration base](post-merge-migration-base.md) — on main, collision checks compare to origin/main.
+- [Spreadsheet distribution](spreadsheet-reader-distribution.md) — keep legacy npm xlsx integrity exceptions.
+- [Bargaining-unit optional rates](bargaining-unit-optional-rates.md) — Ledger gates rate management, not ordinary unit management.
+- [Configured external auth fails closed](configured-external-auth-fail-closed.md) — disabled or unavailable configured auth must refuse, never fall back.
+- [Credentials in SPA entry URLs](spa-entry-url-credentials.md) — remove before bootstrap; never retain in page state or caches.
+- Network — [BlockList IPv4 mapping](node-blocklist-ipv4-mapping.md); [local WS in split roles](local-ws-test-split-roles.md).
+- [Which logger reaches the log viewer](log-surface-console-vs-viewer.md) — app logger is console-only; storageLogger writes admin-viewer rows.
+- [Server-fed nav sections](nav-section-fed-by-server-registry.md) — path helpers must track registry-fed navigation; distinguish failures from empty loads.
+- [Branch-scoped CI/deploy dirs](branch-scoped-ci-files.md) — .github/deploy are branch-owned, never main.
+- [Generated API doc addressing](generated-api-doc-addressing.md) — invert request resolution exactly; ids take precedence over aliases.
+- [Quicksearch role-as-access](quicksearch-role-as-access.md) — role lists decide access; keep search clauses framework-gated.
+- Postgres — [verification targets](postgres-verification-target.md); [sessions](postgres-sessions.md).
+- Browser checks — [fixture lifecycle](browser-fixture-lifecycle.md); [transport](browser-verification-transport.md).
+- Carrier rules — [termination scope](carrier-termination-authority.md); [Carelon subscriber requirement](carelon-subscriber-coverage.md).
+- [Shared email footer activation](shared-email-footer-boundary.md) — confirm destinations before activation; use fictional verification content.
+- [Fund authoring boundary](fund-authoring-boundary.md) — presets are authoring conveniences, not exclusive colors or seeded options.
+- [JSON null progress](jsonb-progress-null.md) — SQL COALESCE preserves JSON null; object merges can lose run ownership.
+- [Coverage span direction](coverage-span-direction.md) — maintained spans supersede event-only reconstruction; Carelon staging is separate.
+- [S2 environment data flow](s2-environment-data-flow.md) — migration tasks write S2 PROD; bao-stg is reset from prod, never synced.
+- [EDI family file order](edi-family-file-order.md) — subscriber-first blocks; never send dependents without a subscriber row.
+- [Coverage heap safeguard](coverage-heap-safeguard.md) — compare post-collection heap to 75% of the real V8 ceiling.
+- [S1 category routing](s1-category-routing.md) — separate S2 accounts per S1 category; preserve imported COBRA/DP history.
+- Editor/layout — [ContentEditable selection](contenteditable-object-selection.md), [linked images](linked-image-contenteditable-move.md), [width probes](nav-measurement-scrollwidth.md), [flex auto margins](flex-toolbar-width-measurement.md), [dialog menus](editor-menus-inside-dialogs.md).
+- [Duplicate-worker matching](worker-match-index.md) — refresh in source transaction; preserve system SSN IDs and merge rules.
+- Worker merges — [catalog](worker-merge-catalog.md), [S1 follow](s1-merge-follow.md), [upload-row hours move](upload-hours-move.md).
+- [BAO stale employment](bao-stale-employment-authority.md) — twelve full intervening months; use authoritative history.
+- [Upload verify-step privacy](upload-verify-privacy.md) — wizard data is employer-readable and client-patchable; decisions stay server-owned.
+- [S1 withholding scope & matching](s1-withholding-scope-and-matching.md) — `smf:ehrs` allocation is Event Center only; don't infer months from roster order.
+- [Coverage review approval](coverage-review-presentation-boundary.md) — approved conflict collapse, limited case links, retained evidence.
+- [Employer payer corrections](employer-payer-corrections.md) — S1 payment moves follow automatically; worker/contact changes need reviewed repair.

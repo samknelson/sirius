@@ -23,6 +23,7 @@ export const contributions: ComponentBrowserContributions = {
     dashboard: { "edi-summary:EdiSummary": lazy(() => import("./plugins/dashboard/edi-summary/EdiSummary").then(m => ({ default: m.EdiSummary }))) },
     wizardSteps: {
       "trust_provider_edi:ConfigPicker": lazy(() => import("./plugins/wizards/trust_provider_edi/ConfigPicker").then(m => ({ default: m.ConfigPicker }))),
+      "trust_provider_edi:CoverageSources": lazy(() => import("./plugins/wizards/trust_provider_edi/CoverageSources").then(m => ({ default: m.CoverageSources }))),
       "trust_provider_edi:DeliverStep": lazy(() => import("./plugins/wizards/trust_provider_edi/DeliverStep").then(m => ({ default: m.DeliverStep }))),
       "trust_provider_edi:ResultsTable": lazy(() => import("./plugins/wizards/trust_provider_edi/ResultsTable").then(m => ({ default: m.ResultsTable }))),
       "trust_provider_edi:RunView": lazy(() => import("./plugins/wizards/trust_provider_edi/RunView").then(m => ({ default: m.RunView }))),

@@ -50,6 +50,8 @@ export const contributions: ComponentBrowserContributions = {
       "life_event_enrollment:LifeEventDependentsStep": lazy(() => import("./plugins/wizards/life_event_enrollment/LifeEventDependentsStep").then(m => ({ default: m.LifeEventDependentsStep }))),
       "life_event_enrollment:SignatureStep": lazy(() => import("./components/wizards/framework/enrollment/SignatureStep").then(m => ({ default: m.SignatureStep }))),
       "life_event_enrollment:LifeEventReviewPostStep": lazy(() => import("./plugins/wizards/life_event_enrollment/LifeEventReviewPostStep").then(m => ({ default: m.LifeEventReviewPostStep }))),
+      "report_elections_only_one_violations:RunView": lazy(() => import("../../../../client/src/components/wizards/framework/RunProgressView").then(m => ({ default: m.RunProgressView }))),
+      "report_elections_only_one_violations:ResultsTable": lazy(() => import("../../../../client/src/components/wizards/framework/ResultsTable").then(m => ({ default: m.ResultsTable }))),
     },
     dashboard: { "benefit-summary:BenefitSummary": lazy(() => import("./plugins/dashboard/benefit-summary/BenefitSummary").then(m => ({ default: m.BenefitSummary }))) },
   },

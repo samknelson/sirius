@@ -39,4 +39,10 @@ export const contributions: ComponentBrowserContributions = {
       },
     },
   ],
+  pluginViews: {
+    wizardSteps: {
+      "report_workers_duplicate_calibration:RunView": lazy(() => import("../../../../client/src/components/wizards/framework/RunProgressView").then(m => ({ default: m.RunProgressView }))),
+      "report_workers_duplicate_calibration:ResultsTable": lazy(() => import("../../../../client/src/components/wizards/framework/ResultsTable").then(m => ({ default: m.ResultsTable }))),
+    },
+  },
 };
