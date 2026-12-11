@@ -86,6 +86,7 @@ import { inventoryFinancialLinks, publicFinancialInventory } from "./lib/financi
 import { authorizeFinancialSyncLinks, isApprovedFinancialRebind } from "./lib/financial-sync-approval";
 import { readPaymentStatementFields } from "./lib/s1-payment-fields";
 import { preflightCategoryAccounts, targetAccountForCategory, isQualifyingCategoryMove } from "./lib/category-accounts";
+import { s1OwnedLedgerRowSql } from "./lib/s1-charge-attribution";
 import { EMPLOYER_PAYER_CORRECTED, isEmployerPayerCorrection } from "./lib/employer-payer-correction";
 import { getClient, runInTransaction } from "../../../../server/storage/transaction-context";
 import {
@@ -497,7 +498,7 @@ async function main() {
             const created = rowsOf<{ id: string }>(await getClient().execute(sql`
               SELECT id FROM ledger
                WHERE reference_type = 'payment' AND reference_id = ${targetId!}
-                 AND ea_id = ${oldEaId} AND charge_plugin IS DISTINCT FROM 's1-import'
+                 AND ea_id = ${oldEaId} AND NOT (${s1OwnedLedgerRowSql()})
             `));
             for (const entry of created) {
               if (!await storage.ledger.entries.update(entry.id, { eaId: eaId! })) {
@@ -624,7 +625,7 @@ async function main() {
         const refRows = (await db.execute(sql`
           SELECT charge_plugin_key FROM ledger
            WHERE reference_type = 'payment' AND reference_id = ${c.s2Id}
-             AND charge_plugin = 's1-import'
+             AND ${s1OwnedLedgerRowSql()}
         `)) as unknown as { rows: Array<{ charge_plugin_key: string | null }> };
         for (const r of refRows.rows) {
           const key = r.charge_plugin_key ?? "";

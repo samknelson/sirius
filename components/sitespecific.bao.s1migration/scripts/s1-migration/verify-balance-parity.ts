@@ -73,6 +73,7 @@ import {
   STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD, readPaymentStatementFields,
 } from "./lib/s1-payment-fields";
 import { preflightCategoryAccounts } from "./lib/category-accounts";
+import { s1OwnedLedgerRowSql, s1OwnedLedgerArSql } from "./lib/s1-charge-attribution";
 import { CategoryParity, routeCategoryAr, routeCategoryPayment } from "./lib/category-parity";
 import { ensureIdMap, getMappings } from "./lib/idmap";
 import { RejectLog, LOADER_PAGE_SIZE, pagedStaged, stagedCountOf, chunk, strOf, targetNidOf } from "./lib/loader-utils";
@@ -172,7 +173,7 @@ async function main() {
       const res = (await db.execute(sql`
         SELECT l.charge_plugin_key AS k, l.amount::text AS amount, ea.account_id AS account_id
           FROM ledger l JOIN ledger_ea ea ON ea.id = l.ea_id
-         WHERE l.charge_plugin = ${CHARGE_PLUGIN}
+         WHERE ${s1OwnedLedgerRowSql("l")}
            AND l.charge_plugin_key IN (${sql.join(keys.map((k) => sql`${k}`), sql`, `)})
       `)) as unknown as { rows: Array<{ k: string; amount: string; account_id: string }> };
       for (const row of res.rows) existing.set(row.k, { cents: toCents(row.amount), accountId: row.account_id });
@@ -249,7 +250,7 @@ async function main() {
       const res = (await db.execute(sql`
         SELECT l.id AS row_id, l.charge_plugin_key AS k, l.amount::text AS amount, ea.account_id AS account_id
           FROM ledger l JOIN ledger_ea ea ON ea.id = l.ea_id
-         WHERE l.charge_plugin = ${CHARGE_PLUGIN} AND l.id > ${lastId}
+         WHERE ${s1OwnedLedgerRowSql("l")} AND l.id > ${lastId}
          ORDER BY l.id LIMIT ${LOADER_PAGE_SIZE}
       `)) as unknown as { rows: Array<{ row_id: string; k: string | null; amount: string; account_id: string }> };
       const rows = res.rows;
@@ -510,7 +511,7 @@ async function main() {
       SELECT
         (SELECT coalesce(sum(l.amount), 0)::text FROM ledger l JOIN ledger_ea ea ON ea.id = l.ea_id
            JOIN s1_staging.raw_ledger_ar r ON l.charge_plugin_key = 'ar-' || r.ledger_id::text
-          WHERE l.charge_plugin = ${CHARGE_PLUGIN} AND r.ledger_account = ${routing.s1AccountNid}
+          WHERE ${s1OwnedLedgerArSql("l")} AND r.ledger_account = ${routing.s1AccountNid}
             AND lower(trim(coalesce(r.ledger_status, ''))) = 'cleared'
             AND ea.account_id NOT IN (${sql.join([...targetAccountIds].map((id) => sql`${id}`), sql`, `)})) AS ar_outside
     `)) as unknown as { rows: Array<{ ar_outside: string }> }

@@ -180,6 +180,15 @@ function monthName(year: number, month: number): string {
   return new Date(year, month - 1, 1).toLocaleString("default", { month: "long" });
 }
 
+function isImportedHistoricalEntry(entry: Ledger): boolean {
+  const data = entry.data as Record<string, unknown> | null | undefined;
+  return data?.source === "s1-migration";
+}
+
+function toCents(amount: string): number {
+  return Math.round(parseFloat(amount) * 100);
+}
+
 class BaoEchpChargePlugin extends ChargePlugin {
   readonly metadata: ChargePluginMetadata = {
     id: "sitespecific-bao-echp",
@@ -239,6 +248,38 @@ class BaoEchpChargePlugin extends ChargePlugin {
     const statuses = await optionsStorage.list("employment-status");
     const echp = statuses.find((s: any) => s.code === ECHP_CODE);
     return echp?.id ?? null;
+  }
+
+  /**
+   * Scoped group read for one ECHP billing unit: this plugin, this config,
+   * this worker EA, and hour/adjustment reference types only, deduplicated by
+   * entry identity. Attributed imported S1 ECHP bases and native S2 entries
+   * participate together in net-total reconciliation and verification.
+   */
+  private async getScopedGroupEntries(
+    hoursId: string,
+    configId: string,
+    eaId: string,
+  ): Promise<Ledger[]> {
+    const raw = await storage.ledger.entries.getByReferenceAndConfig(
+      hoursId,
+      configId,
+    );
+    const seen = new Set<string>();
+    const scoped: Ledger[] = [];
+    for (const e of raw) {
+      if (e.chargePlugin !== this.metadata.id) continue;
+      if (e.chargePluginConfigId !== configId) continue;
+      if (e.eaId !== eaId) continue;
+      if (e.referenceType !== "hour" && e.referenceType !== "hour_adjustment") {
+        continue;
+      }
+      const dedupeKey = e.id || `${e.chargePlugin}:${e.chargePluginKey}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      scoped.push(e);
+    }
+    return scoped;
   }
 
   /**
@@ -391,19 +432,23 @@ class BaoEchpChargePlugin extends ChargePlugin {
         config,
         ea,
       );
-      // All entries this config has posted against the hours row (base charge
-      // plus any prior adjustments). The running balance is their sum — the
-      // base entry's amount is never mutated, so reconciling against the net
-      // total (not just the base entry) keeps repeated edits idempotent.
-      const allEntries = await storage.ledger.entries.getByReferenceAndConfig(
+      // All entries this plugin+config has posted against the hours row on
+      // this worker's EA (attributed imported S1 bases, native base, and any
+      // prior adjustments). Reconciling against the signed net total keeps
+      // repeated edits idempotent and prevents double-billing imported bases.
+      const allEntries = await this.getScopedGroupEntries(
         hoursContext.hoursId,
         config.id,
+        ea.id,
       );
-      const netTotal = allEntries.reduce(
-        (sum, e) => sum + parseFloat(e.amount),
+      const netTotalCents = allEntries.reduce(
+        (sum, e) => sum + toCents(e.amount),
         0,
       );
+      const netTotal = netTotalCents / 100;
       const hasEntries = allEntries.length > 0;
+      const importedBases = allEntries.filter(isImportedHistoricalEntry);
+      const hasImportedBase = importedBases.length > 0;
 
       // No charge applies.
       if (!expectedEntry) {
@@ -416,9 +461,85 @@ class BaoEchpChargePlugin extends ChargePlugin {
           };
         }
 
-        // The purchase no longer qualifies (hours cleared, status changed,
-        // policy disabled): remove every entry posted for the hours row so the
-        // net balance returns to zero.
+        // Imported historical S1 bases are preserved facts and must NEVER be
+        // hard-deleted. Instead, append a single reversing adjustment to bring
+        // the net group balance to $0.00 (idempotent once already at $0.00).
+        if (hasImportedBase) {
+          if (netTotalCents === 0) {
+            return {
+              success: true,
+              transactions: [],
+              message: "ECHP charge already reversed to $0.00",
+            };
+          }
+
+          const netTotalStr = netTotal.toFixed(2);
+          const adjustmentAmount = (-netTotalCents / 100).toFixed(2);
+          const adjustmentKey = `${chargePluginKey}:adj:${Date.now()}`;
+          const signed = adjustmentAmount.startsWith("-")
+            ? adjustmentAmount
+            : `+${adjustmentAmount}`;
+          const label = `${monthName(hoursContext.year, hoursContext.month)} ${hoursContext.year}`;
+          const description = `ECHP Hours Purchase Reversal: ${label} ($${netTotalStr} → $0.00, ${signed})`;
+
+          const transaction: LedgerTransaction = {
+            chargePlugin: this.metadata.id,
+            chargePluginKey: adjustmentKey,
+            chargePluginConfigId: config.id,
+            accountId: config.account,
+            entityType: "worker",
+            entityId: hoursContext.workerId,
+            amount: adjustmentAmount,
+            description,
+            transactionDate: new Date(
+              hoursContext.year,
+              hoursContext.month - 1,
+              1,
+            ),
+            referenceType: "hour_adjustment",
+            referenceId: hoursContext.hoursId,
+            metadata: {
+              pluginId: this.metadata.id,
+              pluginConfigId: config.id,
+              workerId: hoursContext.workerId,
+              employerId: hoursContext.employerId,
+              year: hoursContext.year,
+              month: hoursContext.month,
+              adjustmentType: "no_longer_qualifying",
+              baseSource: "s1-import",
+              importedBaseIds: importedBases.map((e) => e.id),
+              originalAmount: netTotalStr,
+              newAmount: "0.00",
+            },
+          };
+
+          logger.info(
+            "Creating ECHP reversing adjustment - imported history no longer qualifies",
+            {
+              service: "charge-plugin-bao-echp",
+              hoursId: hoursContext.hoursId,
+              workerId: hoursContext.workerId,
+              originalAmount: netTotalStr,
+              adjustmentAmount,
+            },
+          );
+
+          return {
+            success: true,
+            transactions: [transaction],
+            notifications: [
+              {
+                type: "created" as const,
+                amount: adjustmentAmount,
+                description: `ECHP charge reversed: $${netTotalStr} → $0.00 (adjustment: $${adjustmentAmount})`,
+              },
+            ],
+            message: `Created ECHP reversing adjustment for $${adjustmentAmount}`,
+          };
+        }
+
+        // Pure native entries: remove every entry posted for the hours row so
+        // the net balance returns to zero.
         for (const entry of allEntries) {
           await storage.ledger.entries.delete(entry.id);
         }
@@ -490,9 +611,9 @@ class BaoEchpChargePlugin extends ChargePlugin {
       // Entries already exist. Reconcile the net posted total to the expected
       // amount with a single correcting delta. Idempotent: if the running
       // total already equals the expected amount, do nothing.
-      const expectedAmount = parseFloat(expectedEntry.amount);
-      const delta = Number((expectedAmount - netTotal).toFixed(2));
-      if (Math.abs(delta) < 0.005) {
+      const expectedCents = toCents(expectedEntry.amount);
+      const deltaCents = expectedCents - netTotalCents;
+      if (deltaCents === 0) {
         return {
           success: true,
           transactions: [],
@@ -501,7 +622,7 @@ class BaoEchpChargePlugin extends ChargePlugin {
       }
 
       const netTotalStr = netTotal.toFixed(2);
-      const adjustmentAmount = delta.toFixed(2);
+      const adjustmentAmount = (deltaCents / 100).toFixed(2);
       const adjustmentKey = `${expectedEntry.chargePluginKey}:adj:${Date.now()}`;
       const signed = adjustmentAmount.startsWith("-")
         ? adjustmentAmount
@@ -526,6 +647,12 @@ class BaoEchpChargePlugin extends ChargePlugin {
           adjustmentType: "amount_change",
           originalAmount: netTotalStr,
           newAmount: expectedEntry.amount,
+          ...(hasImportedBase
+            ? {
+                baseSource: "s1-import",
+                importedBaseIds: importedBases.map((e) => e.id),
+              }
+            : {}),
         },
       };
 
@@ -650,16 +777,6 @@ class BaoEchpChargePlugin extends ChargePlugin {
         employmentStatusId?: string;
       } | null;
 
-      if (!data?.workerId || !data?.year || !data?.month) {
-        return {
-          ...baseResult,
-          isValid: false,
-          discrepancies: [
-            "Entry missing required metadata (workerId, year, month)",
-          ],
-        };
-      }
-
       if (!config.account) {
         return {
           ...baseResult,
@@ -670,26 +787,103 @@ class BaoEchpChargePlugin extends ChargePlugin {
         };
       }
 
-      const echpStatusId = await this.resolveEchpStatusId();
+      const imported = isImportedHistoricalEntry(entry);
+      let hoursContext: HoursSavedContext;
+      let ea: { id: string };
 
-      const hoursContext: HoursSavedContext = {
-        trigger: TriggerType.HOURS_SAVED,
-        hoursId: entry.referenceId,
-        workerId: data.workerId,
-        employerId: "",
-        year: data.year,
-        month: data.month,
-        day: 1,
-        hours: data.hoursPurchased ?? 0,
-        employmentStatusId: echpStatusId ?? "",
-        home: false,
-      };
+      if (!imported && data?.workerId && data?.year && data?.month) {
+        const echpStatusId = await this.resolveEchpStatusId();
+        hoursContext = {
+          trigger: TriggerType.HOURS_SAVED,
+          hoursId: entry.referenceId,
+          workerId: data.workerId,
+          employerId: "",
+          year: data.year,
+          month: data.month,
+          day: 1,
+          hours: data.hoursPurchased ?? 0,
+          employmentStatusId: echpStatusId ?? "",
+          home: false,
+        };
+        ea = await storage.ledger.ea.getOrCreate(
+          "worker",
+          data.workerId,
+          config.account,
+        );
+      } else {
+        const hoursRow = await storage.workerHours.getWorkerHoursById(
+          entry.referenceId,
+        );
+        if (!hoursRow) {
+          if (imported) {
+            const scopedEntries = await this.getScopedGroupEntries(
+              entry.referenceId,
+              config.id,
+              entry.eaId,
+            );
+            const totalCents = scopedEntries.reduce(
+              (sum, e) => sum + toCents(e.amount),
+              0,
+            );
+            if (totalCents === 0) {
+              return {
+                ...baseResult,
+                isValid: true,
+                expectedAmount: "0.00",
+                expectedDescription: null,
+                discrepancies: [],
+              };
+            }
+            return {
+              ...baseResult,
+              isValid: false,
+              expectedAmount: "0.00",
+              expectedDescription: null,
+              discrepancies: [
+                `Referenced hours record no longer exists (net total should be 0.00, found ${(totalCents / 100).toFixed(2)})`,
+              ],
+            };
+          }
+          return {
+            ...baseResult,
+            isValid: false,
+            discrepancies: [
+              "Entry missing required metadata (workerId, year, month)",
+            ],
+          };
+        }
 
-      const ea = await storage.ledger.ea.getOrCreate(
-        "worker",
-        data.workerId,
-        config.account,
+        hoursContext = {
+          trigger: TriggerType.HOURS_SAVED,
+          hoursId: entry.referenceId,
+          workerId: hoursRow.workerId,
+          employerId: hoursRow.employerId ?? "",
+          year: hoursRow.year,
+          month: hoursRow.month,
+          day: hoursRow.day ?? 1,
+          hours: Number(hoursRow.hours ?? 0),
+          employmentStatusId: hoursRow.employmentStatusId ?? "",
+          home: Boolean(hoursRow.home),
+        };
+        ea = await storage.ledger.ea.getOrCreate(
+          "worker",
+          hoursRow.workerId,
+          config.account,
+        );
+      }
+
+      const allEntriesForHours = await this.getScopedGroupEntries(
+        entry.referenceId,
+        config.id,
+        ea.id,
       );
+      const totalCents = allEntriesForHours.reduce(
+        (sum, e) => sum + toCents(e.amount),
+        0,
+      );
+      const totalAmount = totalCents / 100;
+      const groupHasImported =
+        imported || allEntriesForHours.some(isImportedHistoricalEntry);
 
       const expectedEntry = await this.computeExpectedEntry(
         hoursContext,
@@ -698,6 +892,26 @@ class BaoEchpChargePlugin extends ChargePlugin {
       );
 
       if (!expectedEntry) {
+        if (groupHasImported) {
+          if (totalCents === 0) {
+            return {
+              ...baseResult,
+              isValid: true,
+              expectedAmount: "0.00",
+              expectedDescription: null,
+              discrepancies: [],
+            };
+          }
+          return {
+            ...baseResult,
+            isValid: false,
+            expectedAmount: "0.00",
+            expectedDescription: null,
+            discrepancies: [
+              `No ECHP charge expected (net total should be 0.00, found ${totalAmount.toFixed(2)})`,
+            ],
+          };
+        }
         return {
           ...baseResult,
           isValid: false,
@@ -710,32 +924,25 @@ class BaoEchpChargePlugin extends ChargePlugin {
       }
 
       const discrepancies: string[] = [];
-
-      // Account for any adjustment entries posted against the same hours row.
-      const allEntriesForHours =
-        await storage.ledger.entries.getByReferenceAndConfig(
-          entry.referenceId,
-          config.id,
-        );
+      const expectedCents = toCents(expectedEntry.amount);
       const adjustmentEntries = allEntriesForHours.filter(
         (e) => e.referenceType === "hour_adjustment",
       );
 
-      if (adjustmentEntries.length > 0) {
-        const totalAmount = allEntriesForHours.reduce(
-          (sum, e) => sum + parseFloat(e.amount),
-          0,
-        );
-        const expectedAmount = parseFloat(expectedEntry.amount);
-        if (Math.abs(totalAmount - expectedAmount) > 0.01) {
+      if (totalCents !== expectedCents) {
+        if (adjustmentEntries.length > 0) {
           discrepancies.push(
             `Total amount mismatch (base + ${adjustmentEntries.length} adjustment(s)): expected ${expectedEntry.amount}, total is ${totalAmount.toFixed(2)}`,
           );
+        } else if (allEntriesForHours.length > 1) {
+          discrepancies.push(
+            `Total amount mismatch (${allEntriesForHours.length} entries): expected ${expectedEntry.amount}, total is ${totalAmount.toFixed(2)}`,
+          );
+        } else {
+          discrepancies.push(
+            `Amount mismatch: expected ${expectedEntry.amount}, found ${entry.amount}`,
+          );
         }
-      } else if (entry.amount !== expectedEntry.amount) {
-        discrepancies.push(
-          `Amount mismatch: expected ${expectedEntry.amount}, found ${entry.amount}`,
-        );
       }
 
       return {

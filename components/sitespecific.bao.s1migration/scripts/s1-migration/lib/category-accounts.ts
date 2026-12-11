@@ -264,3 +264,37 @@ async function resolvePluginAccounts(): Promise<PluginAccountResolution> {
   const eeContribution = { accountId: eeAccounts.length === 1 ? eeAccounts[0] : null, ambiguous: eeAccounts.length > 1 };
   return { cobra, domestic_partnership: dp, ee_hours_purchase: echp, ee_contribution: eeContribution };
 }
+
+export interface UniqueEchpConfigResolution {
+  config: { configId: string; accountId: string } | null;
+  enabledCount: number;
+  ambiguous: boolean;
+}
+
+/**
+ * Resolve the single enabled `sitespecific-bao-echp` charge configuration for
+ * migrated ECHP charge attribution. Fails closed (`config: null`) when zero or
+ * more than one enabled config exists, or when the config has no account.
+ */
+export async function resolveUniqueEnabledEchpConfig(): Promise<UniqueEchpConfigResolution> {
+  const [{ storage }, { toChargeConfig }] = await Promise.all([
+    import("../../../../../server/storage/database"),
+    import("../../../../../server/plugins/ledger/charge/charge-config-resolution"),
+  ]);
+  const configs = (await storage.pluginConfigs.search("charge", {
+    pluginId: "sitespecific-bao-echp",
+    enabled: true,
+  })).map(toChargeConfig);
+  if (configs.length !== 1 || !configs[0].account) {
+    return {
+      config: null,
+      enabledCount: configs.length,
+      ambiguous: configs.length > 1,
+    };
+  }
+  return {
+    config: { configId: configs[0].id, accountId: configs[0].account },
+    enabledCount: 1,
+    ambiguous: false,
+  };
+}

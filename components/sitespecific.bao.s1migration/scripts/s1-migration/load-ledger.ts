@@ -73,10 +73,24 @@ import { ensureStagingSchema, recordRun, pagedRawLedger, stagedRawLedgerCount, e
 import {
   STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
   assertValidStagedLedgerJson,
-  readPaymentStatementFields, readLedgerJsonCategory, resolveEntryCategory, accountCategoryForEntry,
+  readPaymentStatementFields, readLedgerJsonCategory, readLedgerJsonPlugin, resolveEntryCategory, accountCategoryForEntry,
   paymentStatementFingerprint, statementYmdOfMonth, parseStatementMonth, type S1PaymentStatementFields,
 } from "./lib/s1-payment-fields";
-import { preflightCategoryAccounts, targetAccountForCategory, isQualifyingCategoryMove } from "./lib/category-accounts";
+import {
+  preflightCategoryAccounts,
+  resolveUniqueEnabledEchpConfig,
+  targetAccountForCategory,
+  isQualifyingCategoryMove,
+} from "./lib/category-accounts";
+import {
+  S1_IMPORT_PLUGIN,
+  S1_ECHP_PLUGIN_TYPE_ID,
+  S2_ECHP_CHARGE_PLUGIN_ID,
+  S1_ECHP_ATTRIBUTION_RULE,
+  s1OwnedLedgerRowSql,
+  s1OwnedLedgerArSql,
+  resolveEchpChargeAttribution,
+} from "./lib/s1-charge-attribution";
 import { EMPLOYER_PAYER_CORRECTED, isEmployerPayerCorrection } from "./lib/employer-payer-correction";
 import { ensureIdMap, getMappings, putMappings, deleteMapping, remapMapping, advanceFingerprints, clearFingerprints, type MappingInfo } from "./lib/idmap";
 import { RejectLog, LOADER_PAGE_SIZE, chunk, throttleStorageOpLogs } from "./lib/loader-utils";
@@ -103,8 +117,8 @@ import {
 
 const LOADER = "t18-ledger";
 const ENTITY = "ledger-ar";
-const LOGIC_VERSION = 6; // Remove 2026-11 DP payment routing cutoff: all domestic_partnership payment allocations route to DP account.
-const CHARGE_PLUGIN = "s1-import";
+const LOGIC_VERSION = 7; // Attribute proven S1 ECHP charges (plugin.type_id=smf-echp) to native sitespecific-bao-echp config.
+const CHARGE_PLUGIN = S1_IMPORT_PLUGIN;
 const KEY_RE = /^ar-(\d+)$/;
 const DRY_RUN = process.argv.includes("--dry-run");
 const FORCE_RECONCILE = parseForceReconcile();
@@ -161,10 +175,12 @@ const REFERENCE_ENTITIES: Array<{ entity: string; referenceType: string }> = [
   { entity: "contact", referenceType: "contact" },
 ];
 
-/** Existing S2 s1-import row content needed for adopt-compare and updates. */
+/** Existing S2 S1-owned row content needed for adopt-compare and updates. */
 interface ExistingRow {
   id: string;
   key: string;
+  chargePlugin: string;
+  chargePluginConfigId: string | null;
   amountCents: number;
   memo: string | null;
   eaId: string;
@@ -183,24 +199,31 @@ async function fetchExistingByKeys(keys: string[]): Promise<Map<string, Existing
   for (const batch of chunk(keys, 500)) {
     if (batch.length === 0) continue;
     const res = (await db.execute(sql`
-       SELECT l.id, charge_plugin_key AS key, amount::text AS amount, memo, ea_id,
-             statement_ymd, extract(epoch FROM date)::bigint AS date_epoch,
+       SELECT l.id, charge_plugin_key AS key, l.charge_plugin, l.charge_plugin_config_id,
+              amount::text AS amount, memo, ea_id,
+              statement_ymd, extract(epoch FROM date)::bigint AS date_epoch,
               reference_type, reference_id, l.data, ea.entity_type, ea.entity_id, ea.account_id
          FROM ledger l LEFT JOIN ledger_ea ea ON ea.id = l.ea_id
-       WHERE charge_plugin = ${CHARGE_PLUGIN}
-         AND charge_plugin_key IN (${sql.join(batch.map((k) => sql`${k}`), sql`, `)})
+       WHERE ${s1OwnedLedgerRowSql("l")}
+         AND l.charge_plugin_key IN (${sql.join(batch.map((k) => sql`${k}`), sql`, `)})
     `)) as unknown as {
       rows: Array<{
-        id: string; key: string; amount: string; memo: string | null; ea_id: string;
+        id: string; key: string; charge_plugin: string; charge_plugin_config_id: string | null;
+        amount: string; memo: string | null; ea_id: string;
         statement_ymd: string | null; date_epoch: string | number | null;
         reference_type: string | null; reference_id: string | null; data: unknown;
-         entity_type: string; entity_id: string; account_id: string;
+        entity_type: string; entity_id: string; account_id: string;
       }>;
     };
     for (const r of res.rows) {
+      if (out.has(r.key)) {
+        throw new Error("Duplicate S1 ledger provenance row for key; review before sync");
+      }
       out.set(r.key, {
         id: r.id,
         key: r.key,
+        chargePlugin: r.charge_plugin,
+        chargePluginConfigId: r.charge_plugin_config_id ?? null,
         amountCents: toCents(r.amount),
         memo: r.memo ?? null,
         eaId: r.ea_id,
@@ -249,7 +272,7 @@ async function verifyStatementMonthsAndCategories(
         FROM ledger l
         JOIN s1_staging.records r
           ON r.bundle = 'sirius_payment' AND r.nid = (l.data->>'s1ReferenceNid')::bigint
-       WHERE l.charge_plugin = ${CHARGE_PLUGIN} AND l.charge_plugin_key ~ '^ar-[0-9]+$'
+       WHERE ${s1OwnedLedgerArSql("l")}
          AND l.data->>'s1ReferenceNid' ~ '^[0-9]+$'
          AND r.fields ? ${STATEMENT_MONTH_FIELD}
          AND l.id > ${lastId}
@@ -267,7 +290,7 @@ async function verifyStatementMonthsAndCategories(
   const dateRes = (await db.execute(sql`
     SELECT count(*)::int AS n
       FROM ledger l JOIN s1_staging.raw_ledger_ar r ON l.charge_plugin_key = 'ar-' || r.ledger_id::text
-     WHERE l.charge_plugin = ${CHARGE_PLUGIN}
+     WHERE ${s1OwnedLedgerArSql("l")}
        AND r.ledger_ts IS NOT NULL AND extract(epoch FROM l.date)::bigint <> r.ledger_ts::bigint
   `)) as unknown as { rows: Array<{ n: number }> };
   const dateMismatches = Number(dateRes.rows[0]?.n ?? 0);
@@ -276,7 +299,7 @@ async function verifyStatementMonthsAndCategories(
       FROM ledger l
       JOIN ledger_ea ea ON ea.id = l.ea_id
       JOIN s1_staging.raw_ledger_ar r ON l.charge_plugin_key = 'ar-' || r.ledger_id::text
-     WHERE l.charge_plugin = ${CHARGE_PLUGIN} AND r.ledger_account = ${routing.s1AccountNid}
+     WHERE ${s1OwnedLedgerArSql("l")} AND r.ledger_account = ${routing.s1AccountNid}
      GROUP BY ea.account_id
   `)) as unknown as { rows: Array<{ account_id: string; n: number; total: string }> };
   const targetIds = new Set(Object.values(routing.targets));
@@ -325,6 +348,8 @@ async function main() {
   // ---- category account preflight (R2) — before ANY write, dry runs too.
   const routing = await preflightCategoryAccounts((await ensureLedgerAccounts(LOADER, true)).map);
   detail.categoryRouting = { s1AccountNid: routing.s1AccountNid, targets: routing.targets };
+  // Resolve the unique enabled ECHP charge config (fail-closed: 0 or >1 keeps rows on s1-import).
+  const echpConfigResolution = await resolveUniqueEnabledEchpConfig();
   // Approval evidence is audited with the same category routing the writes use.
   const approvedLinks = await authorizeFinancialSyncLinks("ar", process.argv, routing);
 
@@ -374,6 +399,11 @@ async function main() {
     charges: { count: 0, cents: 0 },
     payments: { count: 0, cents: 0 },
   };
+  const echpAttributionCounts = {
+    attributed: 0,
+    upgradedInPlace: 0,
+    unattributedByReason: {} as Record<string, number>,
+  };
 
   // ---- degraded-reference heal pre-pass. Rows loaded while their reference
   // target was unmapped carry referenceType='s1-unknown' (nid preserved in
@@ -396,8 +426,8 @@ async function main() {
       const res = (await db.execute(sql`
         SELECT charge_plugin_key AS k, (data->>'s1ReferenceNid')::bigint AS ref_nid
           FROM ledger
-         WHERE charge_plugin = ${CHARGE_PLUGIN} AND reference_type = 's1-unknown'
-           AND charge_plugin_key ~ '^ar-[0-9]+$' AND data->>'s1ReferenceNid' IS NOT NULL
+         WHERE ${s1OwnedLedgerArSql()} AND reference_type = 's1-unknown'
+           AND data->>'s1ReferenceNid' IS NOT NULL
            AND charge_plugin_key > ${lastKey}
          ORDER BY charge_plugin_key LIMIT 5000
       `)) as unknown as { rows: Array<{ k: string; ref_nid: string | number }> };
@@ -438,8 +468,8 @@ async function main() {
       const res = (await db.execute(sql`
         SELECT charge_plugin_key AS k, (data->>'s1ReferenceNid')::bigint AS ref_nid, reference_id AS ref_id
           FROM ledger
-         WHERE charge_plugin = ${CHARGE_PLUGIN} AND reference_type = 'hour'
-           AND charge_plugin_key ~ '^ar-[0-9]+$' AND data->>'s1ReferenceNid' IS NOT NULL
+         WHERE ${s1OwnedLedgerArSql()} AND reference_type = 'hour'
+           AND data->>'s1ReferenceNid' IS NOT NULL
            AND charge_plugin_key > ${lastHourKey}
          ORDER BY charge_plugin_key LIMIT 5000
       `)) as unknown as { rows: Array<{ k: string; ref_nid: string | number; ref_id: string }> };
@@ -627,6 +657,23 @@ async function main() {
       bucket = route.bucket;
     }
 
+    const pluginMeta = readLedgerJsonPlugin(r.json);
+    const attribution = resolveEchpChargeAttribution({
+      s1PluginTypeId: pluginMeta.plugin?.typeId ?? null,
+      entityType: entity.entityType,
+      referenceType: ref?.referenceType ?? null,
+      referenceId: ref?.referenceId ?? null,
+      accountId,
+      echpAccountId: routing.targets.ee_hours_purchase,
+      echpConfig: echpConfigResolution.config,
+    });
+    if (attribution.attributed) {
+      echpAttributionCounts.attributed++;
+    } else if (pluginMeta.plugin?.typeId === S1_ECHP_PLUGIN_TYPE_ID) {
+      echpAttributionCounts.unattributedByReason[attribution.reason] =
+        (echpAttributionCounts.unattributedByReason[attribution.reason] ?? 0) + 1;
+    }
+
     const chargePluginKey = `ar-${id}`;
     const existingTarget = existingRows.get(chargePluginKey);
     if (existingTarget) {
@@ -635,6 +682,10 @@ async function main() {
         throw new Error("Ledger provenance conflict; review before sync");
       }
     }
+    const attributionDrift =
+      !!existingTarget &&
+      (existingTarget.chargePlugin !== attribution.chargePlugin ||
+        (existingTarget.chargePluginConfigId ?? null) !== attribution.chargePluginConfigId);
     const identityDrift = !!existingTarget && !sameFinancialCoordinate(entity, accountId, existingTarget);
     // Category move (same payer, S1 category account, EXACT mapped target for
     // the current category) is approved by the routing; anything else still
@@ -658,7 +709,7 @@ async function main() {
       rejects.add("historical_identity_repair_required", { ledgerId: id }, id);
       continue;
     }
-    const disposition = identityDrift || !existingTarget && dispositions.get(id) === "unchanged"
+    const disposition = identityDrift || attributionDrift || !existingTarget && dispositions.get(id) === "unchanged"
       ? "changed" : dispositions.get(id)!;
     const mapping = mappings.get(id);
 
@@ -729,8 +780,15 @@ async function main() {
       data.s1StatementMonthSource = pf?.month ? "payment" : "ts";
       if (pf?.deferred) data.s1StatementDefer = true;
       if (entryCategory) data.s1Category = entryCategory;
+      if (attribution.attributed) {
+        data.s1PluginTypeId = pluginMeta.plugin!.typeId;
+        if (pluginMeta.plugin?.uuid) data.s1PluginUuid = pluginMeta.plugin.uuid;
+        data.s1AttributionRule = S1_ECHP_ATTRIBUTION_RULE;
+      }
 
       const desired = {
+        chargePlugin: attribution.chargePlugin,
+        chargePluginConfigId: attribution.chargePluginConfigId,
         amount,
         eaId: eaId!,
         referenceType: ref?.referenceType ?? null,
@@ -746,9 +804,7 @@ async function main() {
         const row = await withNotificationsSuppressed(() =>
           withChargePluginsSuppressed(() =>
             storage.ledger.entries.create({
-              chargePlugin: CHARGE_PLUGIN,
               chargePluginKey,
-              chargePluginConfigId: null,
               ...desired,
             }),
           ),
@@ -766,6 +822,8 @@ async function main() {
 
       // Row exists. Adopt-compare (unmapped) or S1-wins update (changed).
       const contentEqual =
+        existing.chargePlugin === desired.chargePlugin &&
+        (existing.chargePluginConfigId ?? null) === desired.chargePluginConfigId &&
         existing.amountCents === cents &&
         (existing.memo ?? null) === (r.memo ?? null) &&
         existing.eaId === desired.eaId &&
@@ -795,6 +853,9 @@ async function main() {
         withChargePluginsSuppressed(() => storage.ledger.entries.update(existing.id, desired)),
       );
       if (!updated) throw new Error("update returned no row");
+      if (existing.chargePlugin === CHARGE_PLUGIN && desired.chargePlugin === S2_ECHP_CHARGE_PLUGIN_ID) {
+        echpAttributionCounts.upgradedInPlace++;
+      }
       if (mapping) {
         if (mapping.s2Id !== existing.id) await remapMapping(ENTITY, id, existing.id, LOADER);
         pendingAdvance.push({ s1Id: id, fingerprint: fp });
@@ -807,6 +868,7 @@ async function main() {
       // the create path (including mapped-but-vanished recreates).
       const reason = existingRows.has(chargePluginKey) ? "entry_update_failed" : "entry_create_failed";
       rejects.add(reason, { ledgerId: id }, id);
+      if (attribution.attributed) echpAttributionCounts.attributed--;
       // remove from expectation — the row did not land
       const back = expected.get(accountId)!;
       back.count--;
@@ -864,9 +926,17 @@ async function main() {
   detail.statementMonthMoves = statementMonthMoves;
   detail.categoryAccountMoves = categoryAccountMoves;
   detail.employerPayerMoves = { count: employerPayerMoves.count, total: centsToStr(employerPayerMoves.cents) };
+  detail.echpAttribution = {
+    configResolved: echpConfigResolution.config != null,
+    configAmbiguous: echpConfigResolution.ambiguous,
+    enabledConfigCount: echpConfigResolution.enabledCount,
+    attributed: echpAttributionCounts.attributed,
+    upgradedInPlace: echpAttributionCounts.upgradedInPlace,
+    unattributedByReason: echpAttributionCounts.unattributedByReason,
+  };
   detail.skippedEqual = skippedEqual;
 
-  // ---- deletion sweep: reverse scan of S2 s1-import 'ar-*' rows against the
+  // ---- deletion sweep: reverse scan of S2 S1-owned 'ar-*' rows against the
   // staged Cleared set. Runs BEFORE verify so per-account aggregates reflect
   // the post-sweep state. NOT sweepDeletions(): pre-sync rows have no id_map
   // entry, and status-flips-off-Cleared must sweep even though the staged row
@@ -877,14 +947,14 @@ async function main() {
     let lastId = "";
     for (;;) {
       const res = (await db.execute(sql`
-        SELECT id, charge_plugin_key AS key FROM ledger
-         WHERE charge_plugin = ${CHARGE_PLUGIN} AND id > ${lastId}
+        SELECT id, charge_plugin, charge_plugin_key AS key FROM ledger
+         WHERE ${s1OwnedLedgerRowSql()} AND id > ${lastId}
          ORDER BY id LIMIT 5000
-      `)) as unknown as { rows: Array<{ id: string; key: string | null }> };
+      `)) as unknown as { rows: Array<{ id: string; charge_plugin: string; key: string | null }> };
       if (res.rows.length === 0) break;
       lastId = res.rows[res.rows.length - 1].id;
 
-      const parsed: Array<{ key: string; ledgerId: number }> = [];
+      const parsed: Array<{ chargePlugin: string; key: string; ledgerId: number }> = [];
       for (const row of res.rows) {
         const m = row.key == null ? null : KEY_RE.exec(row.key);
         if (!m) {
@@ -892,7 +962,7 @@ async function main() {
           else sweep.unparsableKeys++;
           continue;
         }
-        parsed.push({ key: row.key!, ledgerId: Number(m[1]) });
+        parsed.push({ chargePlugin: row.charge_plugin, key: row.key!, ledgerId: Number(m[1]) });
       }
 
       for (const batch of chunk(parsed, 500)) {
@@ -909,7 +979,7 @@ async function main() {
           if (DRY_RUN) continue;
           const gone = await withNotificationsSuppressed(() =>
             withChargePluginsSuppressed(() =>
-              storage.ledger.entries.deleteByChargePluginKey(CHARGE_PLUGIN, b.key),
+              storage.ledger.entries.deleteByChargePluginKey(b.chargePlugin, b.key),
             ),
           );
           if (gone) sweep.deleted++;
@@ -933,7 +1003,7 @@ async function main() {
         SELECT ea.account_id AS account_id, count(*)::int AS n,
                coalesce(sum(l.amount), 0)::text AS total
           FROM ledger l JOIN ledger_ea ea ON ea.id = l.ea_id
-         WHERE l.charge_plugin = ${CHARGE_PLUGIN}
+         WHERE ${s1OwnedLedgerRowSql("l")}
          GROUP BY ea.account_id
       `)) as unknown as { rows: Array<{ account_id: string; n: number; total: string }> }
     ).rows;

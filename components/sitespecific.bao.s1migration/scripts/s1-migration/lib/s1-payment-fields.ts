@@ -154,6 +154,41 @@ export function readLedgerJsonCategory(json: string | null | undefined): { categ
   return { category: s.length > 0 ? s : null, unparsed: false };
 }
 
+/** Non-PII S1 charge plugin metadata extracted from `raw_ledger_ar.ledger_json`. */
+export interface S1LedgerJsonPluginMetadata {
+  typeId: string | null;
+  uuid: string | null;
+}
+
+/**
+ * `ledger_json.plugin`, parsed defensively for strictly non-PII discriminator
+ * fields (`type_id`, `uuid`). Staging defects (`"[object Object]"` or
+ * non-string) fail closed via `assertValidStagedLedgerJson`. Other JSON that
+ * does not parse returns `{ plugin: null, unparsed: true }`.
+ */
+export function readLedgerJsonPlugin(
+  json: string | null | undefined,
+): { plugin: S1LedgerJsonPluginMetadata | null; unparsed: boolean } {
+  assertValidStagedLedgerJson(json);
+  if (json == null || json.trim() === "") return { plugin: null, unparsed: false };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return { plugin: null, unparsed: true };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { plugin: null, unparsed: false };
+  const rawPlugin = (parsed as Record<string, unknown>).plugin;
+  if (!rawPlugin || typeof rawPlugin !== "object" || Array.isArray(rawPlugin)) {
+    return { plugin: null, unparsed: false };
+  }
+  const obj = rawPlugin as Record<string, unknown>;
+  const typeId = typeof obj.type_id === "string" && obj.type_id.trim() !== "" ? obj.type_id.trim() : null;
+  const uuid = typeof obj.uuid === "string" && obj.uuid.trim() !== "" ? obj.uuid.trim() : null;
+  if (typeId == null && uuid == null) return { plugin: null, unparsed: false };
+  return { plugin: { typeId, uuid }, unparsed: false };
+}
+
 /**
  * S1 read rule for any A/R entry: 1. its own `ledger_json.category` stamp;
  * 2. else the referenced sirius_payment's category; 3. else uncategorized.

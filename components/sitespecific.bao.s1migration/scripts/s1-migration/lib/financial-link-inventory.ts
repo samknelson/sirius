@@ -12,6 +12,7 @@ import {
   accountCategoryForEntry, readLedgerJsonCategory, readPaymentStatementFields,
   STATEMENT_MONTH_FIELD, STATEMENT_DEFER_FIELD, PAYMENT_CATEGORY_FIELD,
 } from "./s1-payment-fields";
+import { s1OwnedLedgerRowSql } from "./s1-charge-attribution";
 
 export interface FinancialRebind {
   stream: "ar" | "payment";
@@ -137,7 +138,7 @@ export async function inventoryFinancialLinks(
               (l.data->>'source' = 's1-migration' AND l.data->>'s1LedgerId' = substring(l.charge_plugin_key from 4)) AS owned
             FROM ledger l LEFT JOIN ledger_ea ea ON ea.id = l.ea_id
             LEFT JOIN s1_staging.id_map m ON m.entity = 'ledger-ar' AND m.s1_id::text = substring(l.charge_plugin_key from 4)
-            WHERE l.charge_plugin = 's1-import' AND l.charge_plugin_key IN (${inList(nids.map((n) => `ar-${n}`))})
+            WHERE ${s1OwnedLedgerRowSql("l")} AND l.charge_plugin_key IN (${inList(nids.map((n) => `ar-${n}`))})
             ORDER BY l.id
           `))
         : rowsOf<Target>(await getClient().execute(sql`

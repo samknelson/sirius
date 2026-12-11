@@ -51,6 +51,7 @@ import {
   toChargeConfig,
 } from "../../../../server/plugins/ledger/charge/charge-config-resolution";
 import { toRepairLedgerInsert } from "./lib/repair-hour-links-persist";
+import { s1OwnedLedgerArSql } from "./lib/s1-charge-attribution";
 import { baoHourlyChargePlugin } from "../../../sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
 import {
   TriggerType,
@@ -93,8 +94,7 @@ async function profile(): Promise<void> {
            l.reference_type, count(*)::int AS n
       FROM ledger l
       LEFT JOIN s1_staging.records r ON r.nid = (l.data->>'s1ReferenceNid')::bigint
-     WHERE l.charge_plugin = ${CHARGE_PLUGIN}
-       AND l.charge_plugin_key ~ '^ar-[0-9]+$'
+     WHERE ${s1OwnedLedgerArSql("l")}
        AND l.data->>'s1ReferenceNid' IS NOT NULL
      GROUP BY 1, 2 ORDER BY 1, 2
   `));
@@ -103,7 +103,7 @@ async function profile(): Promise<void> {
   }
   const noRef = rowsOf(await db.execute(sql`
     SELECT count(*)::int AS n FROM ledger
-     WHERE charge_plugin = ${CHARGE_PLUGIN} AND charge_plugin_key ~ '^ar-[0-9]+$'
+     WHERE ${s1OwnedLedgerArSql()}
        AND data->>'s1ReferenceNid' IS NULL
   `))[0];
   console.log(`  (no stored reference nid: ${noRef.n})`);
@@ -143,8 +143,7 @@ async function linkSection(): Promise<LinkCounts> {
         FROM ledger l
         JOIN s1_staging.records r
           ON r.nid = (l.data->>'s1ReferenceNid')::bigint AND r.bundle = 'sirius_payperiod'
-       WHERE l.charge_plugin = ${CHARGE_PLUGIN}
-         AND l.charge_plugin_key ~ '^ar-[0-9]+$'
+       WHERE ${s1OwnedLedgerArSql("l")}
          AND l.data->>'s1ReferenceNid' IS NOT NULL
          AND l.charge_plugin_key > ${lastKey}
        ORDER BY l.charge_plugin_key LIMIT ${PAGE}
@@ -224,7 +223,7 @@ async function linkSection(): Promise<LinkCounts> {
         try {
           await db.execute(sql`
             UPDATE ledger SET reference_type = 'hour', reference_id = ${hit.s2Id}
-             WHERE id = ${row.id} AND charge_plugin = ${CHARGE_PLUGIN}
+             WHERE id = ${row.id} AND ${s1OwnedLedgerArSql()}
           `);
         } catch {
           c.updateFailed++;
@@ -274,7 +273,7 @@ async function duplicateSection(): Promise<DupCounts> {
       FROM ledger n
       JOIN ledger i
         ON i.reference_type = 'hour' AND i.reference_id = n.reference_id
-       AND i.charge_plugin = ${CHARGE_PLUGIN} AND i.ea_id = n.ea_id
+       AND ${s1OwnedLedgerArSql("i")} AND i.ea_id = n.ea_id
      WHERE n.charge_plugin = 'bao-hourly'
        AND n.reference_type IN ('hour', 'hour_adjustment')
        AND n.charge_plugin_config_id IS NOT NULL

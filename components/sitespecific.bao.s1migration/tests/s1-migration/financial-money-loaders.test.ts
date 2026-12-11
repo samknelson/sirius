@@ -85,6 +85,7 @@ vi.mock("../../scripts/s1-migration/lib/category-accounts", async importOriginal
     s1AccountNid: 999, eeAccountId: "fund",
     targets: { cobra: "cobra", domestic_partnership: "dp", ee_hours_purchase: "echp", ee_contribution: "fund" },
   }),
+  resolveUniqueEnabledEchpConfig: async () => ({ config: { configId: "echp-cfg-1", accountId: "echp" }, enabledCount: 1, ambiguous: false }),
 }));
 vi.mock("../../scripts/s1-migration/lib/sync", async importOriginal => ({
   ...await importOriginal<typeof import("../../scripts/s1-migration/lib/sync")>(),
@@ -108,7 +109,7 @@ const coordinate = (eaId: string) => {
   return { entityType, entityId, accountId: "fund" };
 };
 const makeMapping = (id: string) => ({ s2Id: id, consumedFingerprint: "same-source",
-  logicVersion: stream === "payment" ? 5 : 6, stub: false });
+  logicVersion: stream === "payment" ? 5 : 7, stub: false });
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
@@ -180,7 +181,9 @@ beforeEach(() => {
         ledgerEaId: row.ledgerEaId, source: "s1-migration", sourceNid: String(row.details.s1Nid) }));
     } else if (text.includes("SELECT l.id, charge_plugin_key AS key")) {
       rows = entries.map(row => ({
-        id: row.id, key: row.chargePluginKey, amount: row.amount, memo: row.memo, ea_id: row.eaId,
+        id: row.id, key: row.chargePluginKey,
+        charge_plugin: row.chargePlugin, charge_plugin_config_id: row.chargePluginConfigId ?? null,
+        amount: row.amount, memo: row.memo, ea_id: row.eaId,
         statement_ymd: row.statementYmd, date_epoch: row.date.getTime() / 1000,
         reference_type: row.referenceType, reference_id: row.referenceId, data: row.data,
         entity_type: coordinate(row.eaId).entityType, entity_id: coordinate(row.eaId).entityId, account_id: "fund",
@@ -189,8 +192,10 @@ beforeEach(() => {
       const money = text.includes("ledger_payments") ? payments : entries;
       rows = money.length ? [{ account_id: "fund", n: money.length,
         total: money.reduce((sum, row) => sum + Number(row.amount), 0).toFixed(2) }] : [];
-    } else if (text.includes("SELECT id, charge_plugin_key AS key FROM ledger")) {
-      rows = entries.filter(row => row.id > String(params[1])).map(row => ({ id: row.id, key: row.chargePluginKey }));
+    } else if (text.includes("SELECT id, charge_plugin, charge_plugin_key AS key FROM ledger")) {
+      rows = entries
+        .filter(row => row.id > String(params[1]))
+        .map(row => ({ id: row.id, charge_plugin: row.chargePlugin, key: row.chargePluginKey }));
     } else if (text.includes("SELECT ledger_id FROM s1_staging.raw_ledger_ar")) {
       rows = [{ ledger_id: 1 }, { ledger_id: 2 }];
     } else if (text.includes("reference_type = 's1-unknown'") || text.includes("reference_type = 'hour'")) {
