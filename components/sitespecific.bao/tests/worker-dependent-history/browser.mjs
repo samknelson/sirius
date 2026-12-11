@@ -42,7 +42,7 @@ function api(url, method) {
     timezone: { systemTimeZone: "UTC", userTimeZone: null, allowUserTimezones: false },
   };
   if (["site_terminology", "site_name", "site_title", "site_footer"].some((key) => p === `/api/variables/by-name/${key}`)) return { value: null };
-  if (p === "/api/access/tabs" && method === "POST") return { tabs: [{ tabId: "benefits", granted: true }, { tabId: "benefits-summary", granted: true }] };
+  if (p === "/api/access/tabs" && method === "GET") return { tabs: [{ tabId: "benefits", granted: true }, { tabId: "benefits-summary", granted: true }] };
   if (p === "/api/workers/fixture-worker") return { id: "fixture-worker", contactId: "fixture-contact" };
   if (p === "/api/contacts/fixture-contact") return { id: "fixture-contact", displayName: "Fixture Subscriber" };
   if (p === "/api/dashboard-plugins/bao-worker-coverage/content/staff-worker") return {

@@ -75,10 +75,11 @@ export function useTabAccess({
       ? ['/api/access/tabs', entityType, entityId, commViewerKey]
       : ['/api/access/tabs', entityType, entityId],
     queryFn: async () => {
-      return await apiRequest('POST', '/api/access/tabs', {
+      const params = new URLSearchParams({
         entityType,
-        entityId,
+        entityId: entityId!,
       });
+      return await apiRequest('GET', `/api/access/tabs?${params.toString()}`);
     },
     enabled: enabled && !!entityId,
     staleTime: entityType === 'comm' ? 0 : 5 * 60 * 1000,

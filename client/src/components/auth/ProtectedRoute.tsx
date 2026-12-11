@@ -165,8 +165,12 @@ export default function ProtectedRoute({ children, permission, policy, component
     tabs: Array<{ tabId: string; granted: boolean; reason?: string }>;
   }>({
     queryKey: ['/api/access/tabs', entityType, resourceId],
-    queryFn: async () =>
-      apiRequest('POST', '/api/access/tabs', { entityType, entityId: resourceId }),
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (entityType) params.set('entityType', entityType);
+      if (resourceId) params.set('entityId', resourceId);
+      return apiRequest('GET', `/api/access/tabs?${params.toString()}`);
+    },
     enabled: isAuthenticated && needsAreaCheck,
     staleTime: 5 * 60 * 1000,
   });

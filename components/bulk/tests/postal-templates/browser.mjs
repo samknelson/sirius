@@ -82,7 +82,7 @@ function api(url, method, body) {
   if (method === "GET" && ["/api/variables/by-name/system_mode", "/api/variables/by-name/site_terminology"].includes(p)) return { value: null };
   if (method === "GET" && p === "/api/postal/templates") return { templates: [] };
   if (method === "GET" && p === "/api/options/comm-tag") return [];
-  if (method === "POST" && p === "/api/access/tabs") return { tabs: [{ tabId: "message", granted: true }] };
+  if (method === "GET" && p === "/api/access/tabs") return { tabs: [{ tabId: "message", granted: true }] };
   if (method === "GET" && p === "/api/bulk-messages/bulk-fixture") return { id: "bulk-fixture", name: "Postal browser fixture", medium: ["postal"], status: "draft" };
   if (p === "/api/bulk-messages/bulk-fixture/message") {
     if (method === "GET") {

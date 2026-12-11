@@ -1,4 +1,4 @@
-import type { Express } from 'express';
+import type { Express, Request, RequestHandler, Response } from 'express';
 import { requireAuth, requireAccess, buildContext, checkAccess, getComponentChecker, getAccessStorage } from '../services/access-policy-evaluator';
 import { accessPolicyRegistry } from '@shared/accessPolicies';
 import { 
@@ -235,29 +235,48 @@ export function registerAccessPolicyRoutes(app: Express) {
     }
   });
 
-  // POST /api/access/tabs - Batch check tab access for an entity
-  app.post("/api/access/tabs", requireAuth, async (req, res) => {
+  const setPrivateNoStoreHeaders: RequestHandler = (_req, res, next) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.vary('Cookie');
+    next();
+  };
+
+  async function handleTabAccess(
+    req: Request,
+    res: Response,
+    rawEntityType: unknown,
+    rawEntityId: unknown,
+  ): Promise<void> {
     try {
-      const { entityType, entityId } = req.body as { entityType: TabEntityType; entityId: string };
-      
-      if (!entityType || !entityId) {
-        return res.status(400).json({ 
+      if (
+        typeof rawEntityType !== 'string' ||
+        typeof rawEntityId !== 'string' ||
+        !rawEntityType.trim() ||
+        !rawEntityId.trim()
+      ) {
+        res.status(400).json({ 
           message: 'entityType and entityId are required' 
         });
+        return;
       }
+
+      const entityType = rawEntityType as TabEntityType;
+      const entityId = rawEntityId;
 
       // Get all tabs for this entity type
       const tabs = getTabsForEntity(entityType);
       
       if (tabs.length === 0) {
-        return res.json({ tabs: [] });
+        res.json({ tabs: [] });
+        return;
       }
 
       // Get context for this user
       const context = await buildContext(req);
       
       if (!context.user) {
-        return res.status(401).json({ message: 'Authentication required' });
+        res.status(401).json({ message: 'Authentication required' });
+        return;
       }
 
       // Get component checker
@@ -265,7 +284,8 @@ export function registerAccessPolicyRoutes(app: Express) {
       const accessStorage = getAccessStorage();
       
       if (!componentChecker || !accessStorage) {
-        return res.status(500).json({ message: 'Access control not initialized' });
+        res.status(500).json({ message: 'Access control not initialized' });
+        return;
       }
 
       // Resolve entity ID for employer_contact - policies need employer ID, not contact ID
@@ -273,7 +293,8 @@ export function registerAccessPolicyRoutes(app: Express) {
       if (entityType === 'employer_contact') {
         const employerContact = await storage.employerContacts.get(entityId);
         if (!employerContact) {
-          return res.status(404).json({ message: 'Employer contact not found' });
+          res.status(404).json({ message: 'Employer contact not found' });
+          return;
         }
         resolvedEntityId = employerContact.employerId;
       }
@@ -318,9 +339,10 @@ export function registerAccessPolicyRoutes(app: Express) {
       
       if (!baseAccessResult.granted) {
         // User has no access to this entity - return 403 to avoid oracle attacks
-        return res.status(403).json({ 
+        res.status(403).json({ 
           message: 'Access denied to this entity' 
         });
+        return;
       }
 
       // Batch evaluate access for all tabs
@@ -391,5 +413,15 @@ export function registerAccessPolicyRoutes(app: Express) {
       console.error('Error checking tab access:', error);
       res.status(500).json({ message: 'Failed to check tab access' });
     }
+  }
+
+  // GET /api/access/tabs - Batch check tab access for an entity (read-only, safe under write fence)
+  app.get("/api/access/tabs", setPrivateNoStoreHeaders, requireAuth, async (req, res) => {
+    await handleTabAccess(req, res, req.query.entityType, req.query.entityId);
+  });
+
+  // POST /api/access/tabs - Backwards-compatible batch check tab access for an entity
+  app.post("/api/access/tabs", requireAuth, async (req, res) => {
+    await handleTabAccess(req, res, req.body?.entityType, req.body?.entityId);
   });
 }
