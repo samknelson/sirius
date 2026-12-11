@@ -65,6 +65,10 @@ export function useCoverageReview(wizardId: string, autoStart = true) {
     retry: false,
   });
   const reloadStatus = () => queryClient.invalidateQueries({ queryKey: [wizardUrl] });
+  const reloadStatusAndReview = () => {
+    void queryClient.invalidateQueries({ queryKey: [wizardUrl] });
+    void queryClient.invalidateQueries({ queryKey: [dataUrl] });
+  };
   const start = useMutation({
     mutationFn: (input: Record<string, unknown>) =>
       request<{ started: boolean; runId: string }>(`/api/wizards/${wizardId}/dispatch/coverage/run`, input),
@@ -112,7 +116,15 @@ export function useCoverageReview(wizardId: string, autoStart = true) {
         action: "choose", revision: review.data?.revision, ...payload,
       }),
     onSuccess: onChoiceAdmitted,
-    onSettled: reloadStatus,
+    onSettled: reloadStatusAndReview,
+  });
+  const chooseBatch = useMutation({
+    mutationFn: (choices: { key: string; candidateDigest: string; chosenRecordId: string; note?: string }[]) =>
+      request<{ started: boolean; runId: string }>(`/api/wizards/${wizardId}/dispatch/coverage/run`, {
+        action: "choose", revision: review.data?.revision, choices,
+      }),
+    onSuccess: onChoiceAdmitted,
+    onSettled: reloadStatusAndReview,
   });
   const clearChoice = useMutation({
     mutationFn: (key: string) =>
@@ -120,11 +132,11 @@ export function useCoverageReview(wizardId: string, autoStart = true) {
         action: "clear", revision: review.data?.revision, key,
       }),
     onSuccess: onChoiceAdmitted,
-    onSettled: reloadStatus,
+    onSettled: reloadStatusAndReview,
   });
   const ready = !statusUnavailable && !running &&
     (review.data?.applicable === false || (review.data?.ready === true && progress?.status === "completed"));
-  return { review, acknowledge, choose, clearChoice, refresh, running, generating, statusUnavailable,
+  return { review, acknowledge, choose, chooseBatch, clearChoice, refresh, running, generating, statusUnavailable,
     statusLoading: wizard.isPending, progress, start, ready,
     /** The current list leaves records out and no administrator has accepted it. */
     needsAcknowledgement: ready && !!review.data?.applicable && (review.data.exclusionCount ?? 0) > 0 &&

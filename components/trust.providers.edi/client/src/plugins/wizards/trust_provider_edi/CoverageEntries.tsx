@@ -35,6 +35,12 @@ export interface ChoiceSubmission {
   note?: string;
 }
 
+export interface PendingChoiceSelection {
+  candidateDigest: string;
+  chosenRecordId: string;
+  note: string;
+}
+
 /** A feed run's entry, or a conflict listed outside any run (no kind, no reason). */
 type Listed = EdiCoverageConflict & Partial<Pick<EdiCoverageEntry, "kind" | "reason" | "candidateDigest">>;
 
@@ -44,22 +50,29 @@ type Listed = EdiCoverageConflict & Partial<Pick<EdiCoverageEntry, "kind" | "rea
  * person of a dependent source. Every other identity stays plain text.
  */
 function Entry({
-  entry, personHref, entityLinks = false, canChoose = false, choiceDisabled = false, onChoose,
+  entry, personHref, entityLinks = false, canChoose = false, choiceDisabled = false,
+  selection, onSelectRecord, onChangeNote, onClearSelection,
 }: {
   entry: Listed; personHref?: (workerId: string) => string; entityLinks?: boolean;
-  canChoose?: boolean; choiceDisabled?: boolean; onChoose?: (payload: ChoiceSubmission) => void;
+  canChoose?: boolean; choiceDisabled?: boolean;
+  selection?: PendingChoiceSelection;
+  onSelectRecord?: (key: string, candidateDigest: string, recordId: string) => void;
+  onChangeNote?: (key: string, candidateDigest: string, note: string) => void;
+  onClearSelection?: (key: string) => void;
 }) {
-  const [selectedRecordId, setSelectedRecordId] = useState("");
-  const [note, setNote] = useState("");
   const reason = entry.reason && EDI_COVERAGE_REASONS[entry.reason];
   const person = entityLinks && entry.workerId ? workerHref(entry.workerId) : undefined;
   // The Conflicting Coverage report keeps its own name link unchanged.
   const reportPerson = !entityLinks ? personHref?.(entry.workerId) : undefined;
   const entryKey = `${entry.workerId}|${entry.benefitId}|${entry.month}`;
-  const choosable = Boolean(canChoose && onChoose && entry.candidateDigest && isChoosableCoverageReason(entry.reason));
+  const choosable = Boolean(canChoose && onSelectRecord && entry.candidateDigest && isChoosableCoverageReason(entry.reason));
+  const selectedRecordId = selection?.chosenRecordId ?? "";
+  const note = selection?.note ?? "";
+  const hasUnsavedSelection = choosable && Boolean(selectedRecordId);
   const isDependentCascade = canChoose &&
     (entry.reason === "subscriber-excluded" || entry.reason === "termination-subscriber-excluded");
-  return <li className="rounded-md border p-4" data-testid={`coverage-entry-${entry.workerId}-${entry.benefitId}-${entry.month}`}>
+  return <li className={`rounded-md border p-4 ${hasUnsavedSelection ? "border-primary/50 bg-primary/[0.02]" : ""}`}
+    data-testid={`coverage-entry-${entry.workerId}-${entry.benefitId}-${entry.month}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <p className="min-w-0 break-words font-medium">
         {person
@@ -68,12 +81,19 @@ function Entry({
             ? <Link href={reportPerson} className="rounded-sm text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{entry.personLabel}</Link>
             : entry.personLabel || "Person not recorded"} · {entry.benefitLabel} · {entry.month}
       </p>
-      {reason && <Badge variant={entry.kind === "exclusion" ? "destructive" : "outline"}>{reason.label}</Badge>}
+      <div className="flex flex-wrap gap-2">
+        {hasUnsavedSelection && <Badge variant="secondary"
+          data-testid={`badge-pending-choice-${entry.workerId}-${entry.benefitId}-${entry.month}`}>
+          Unsaved selection
+        </Badge>}
+        {reason && <Badge variant={entry.kind === "exclusion" ? "destructive" : "outline"}>{reason.label}</Badge>}
+      </div>
     </div>
     {reason && <p className="mt-1 text-sm text-muted-foreground">{reason.meaning}</p>}
     {isDependentCascade && <p className="mt-1 text-sm text-muted-foreground">
-      To restore this dependent for this run, choose the subscriber&apos;s own coverage record on their conflict.
-      If the subscriber is resolved to a dependent record instead of their own coverage, this dependent remains excluded.
+      To restore this dependent for this run, select the subscriber&apos;s own coverage record on their conflict
+      and apply your selected sources for this run. If the subscriber is resolved to a dependent record instead of
+      their own coverage, this dependent remains excluded.
     </p>}
     <p className="mt-1 break-all text-xs text-muted-foreground">Person ID {entry.workerId} · Benefit ID {entry.benefitId}</p>
     <div className="mt-3 overflow-x-auto">
@@ -96,7 +116,7 @@ function Entry({
                 value={record.id}
                 checked={selectedRecordId === record.id}
                 disabled={choiceDisabled}
-                onChange={() => setSelectedRecordId(record.id)}
+                onChange={() => onSelectRecord?.(entryKey, entry.candidateDigest!, record.id)}
                 aria-label={`Choose coverage record ${record.id}`}
                 data-testid={`radio-choose-${record.id}`}
               />
@@ -128,30 +148,28 @@ function Entry({
           maxLength={500}
           disabled={choiceDisabled}
           placeholder="Why this source is used for this run (does not change underlying records)"
-          onChange={event => setNote(event.target.value)}
+          onChange={event => onChangeNote?.(entryKey, entry.candidateDigest!, event.target.value)}
           data-testid={`input-choice-note-${entry.workerId}-${entry.benefitId}-${entry.month}`}
         />
       </div>
-      <Button
+      {(selectedRecordId || note) && onClearSelection && <Button
+        type="button"
+        variant="ghost"
         size="sm"
-        disabled={choiceDisabled || !selectedRecordId}
-        onClick={() => onChoose?.({
-          key: entryKey,
-          candidateDigest: entry.candidateDigest!,
-          chosenRecordId: selectedRecordId,
-          note: note.trim() || undefined,
-        })}
-        data-testid={`button-choose-${entry.workerId}-${entry.benefitId}-${entry.month}`}
+        disabled={choiceDisabled}
+        onClick={() => onClearSelection(entryKey)}
+        data-testid={`button-clear-selection-${entry.workerId}-${entry.benefitId}-${entry.month}`}
       >
-        Use selected source for this run
-      </Button>
+        Clear
+      </Button>}
     </div>}
   </li>;
 }
 
 /** Paged and filterable, so a long list stays reviewable. */
 export function CoverageEntryList({
-  title, entries, total, empty, personHref, entityLinks = false, canChoose = false, choiceDisabled = false, onChoose,
+  title, entries, total, empty, personHref, entityLinks = false, canChoose = false, choiceDisabled = false,
+  pendingSelections, onSelectRecord, onChangeNote, onClearSelection, onDiscardSelections, onApplyChoices,
 }: {
   title: string; entries: Listed[]; total: number; empty: string;
   /** When given, each person's name links there. */
@@ -160,7 +178,12 @@ export function CoverageEntryList({
   entityLinks?: boolean;
   canChoose?: boolean;
   choiceDisabled?: boolean;
-  onChoose?: (payload: ChoiceSubmission) => void;
+  pendingSelections?: Record<string, PendingChoiceSelection>;
+  onSelectRecord?: (key: string, candidateDigest: string, recordId: string) => void;
+  onChangeNote?: (key: string, candidateDigest: string, note: string) => void;
+  onClearSelection?: (key: string) => void;
+  onDiscardSelections?: () => void;
+  onApplyChoices?: (choices: ChoiceSubmission[]) => void;
 }) {
   const [reason, setReason] = useState<EdiCoverageEntryReason | "">("");
   const [search, setSearch] = useState("");
@@ -173,6 +196,44 @@ export function CoverageEntryList({
       [entry.personLabel, entry.workerId, entry.benefitLabel, entry.month, ...entry.records.map(r => r.id)]
         .some(value => value.toLowerCase().includes(needle))));
   }, [entries, reason, search]);
+  const hasChoosableEntries = useMemo(() =>
+    Boolean(canChoose && onApplyChoices && entries.some(entry => entry.candidateDigest && isChoosableCoverageReason(entry.reason))),
+  [canChoose, onApplyChoices, entries]);
+  const selectedSubmissions = useMemo(() => {
+    if (!pendingSelections) return [];
+    const seen = new Set<string>();
+    const ordered: ChoiceSubmission[] = [];
+    for (const entry of entries) {
+      const key = `${entry.workerId}|${entry.benefitId}|${entry.month}`;
+      const sel = pendingSelections[key];
+      if (sel?.chosenRecordId && !seen.has(key)) {
+        seen.add(key);
+        ordered.push({
+          key,
+          candidateDigest: sel.candidateDigest,
+          chosenRecordId: sel.chosenRecordId,
+          note: sel.note.trim() || undefined,
+        });
+      }
+    }
+    for (const [key, sel] of Object.entries(pendingSelections)) {
+      if (sel?.chosenRecordId && !seen.has(key)) {
+        seen.add(key);
+        ordered.push({
+          key,
+          candidateDigest: sel.candidateDigest,
+          chosenRecordId: sel.chosenRecordId,
+          note: sel.note.trim() || undefined,
+        });
+      }
+    }
+    return ordered;
+  }, [entries, pendingSelections]);
+  const selectedCount = selectedSubmissions.length;
+  const pendingCount = pendingSelections ? Object.keys(pendingSelections).length : 0;
+  const applyLabel = selectedCount === 0
+    ? "Use selected sources for this run"
+    : `Use ${selectedCount} selected ${selectedCount === 1 ? "source" : "sources"} for this run`;
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const current = Math.min(page, pages - 1);
   const id = title.toLowerCase().replace(/\W+/g, "-");
@@ -182,6 +243,37 @@ export function CoverageEntryList({
     {total > entries.length && <p role="status" className="rounded-md bg-muted/50 p-3 text-sm">
       Showing the first {entries.length} of {total}. The download contains every entry.
     </p>}
+    {canChoose && onApplyChoices && (hasChoosableEntries || pendingCount > 0) && <div
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/30 p-3"
+      data-testid="coverage-batch-choice-bar"
+    >
+      <p className="text-sm text-muted-foreground" role="status" data-testid="text-pending-choices-summary">
+        {selectedCount > 0
+          ? `${selectedCount} unsaved ${selectedCount === 1 ? "selection" : "selections"} ready to apply with one coverage re-check.`
+          : "Select a source on one or more choosable conflicts below, then apply all selections together in one coverage re-check."}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={choiceDisabled || pendingCount === 0}
+          onClick={() => onDiscardSelections?.()}
+          data-testid="button-discard-coverage-choices"
+        >
+          Discard selections
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={choiceDisabled || selectedCount === 0}
+          onClick={() => onApplyChoices(selectedSubmissions)}
+          data-testid="button-apply-coverage-choices"
+        >
+          {applyLabel}
+        </Button>
+      </div>
+    </div>}
     {entries.length > PAGE && <div className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
         <Label htmlFor={`${id}-search`}>Find a person, month or record ID</Label>
@@ -199,16 +291,21 @@ export function CoverageEntryList({
     </div>}
     {!!entries.length && !filtered.length && <p className="text-sm text-muted-foreground">No entries match this filter.</p>}
     <ul className="space-y-3">
-      {filtered.slice(current * PAGE, current * PAGE + PAGE).map(entry =>
-        <Entry
-          key={`${entry.reason ?? ""}|${entry.workerId}|${entry.benefitId}|${entry.month}`}
+      {filtered.slice(current * PAGE, current * PAGE + PAGE).map(entry => {
+        const entryKey = `${entry.workerId}|${entry.benefitId}|${entry.month}`;
+        return <Entry
+          key={`${entry.reason ?? ""}|${entryKey}`}
           entry={entry}
           personHref={personHref}
           entityLinks={entityLinks}
           canChoose={canChoose}
           choiceDisabled={choiceDisabled}
-          onChoose={onChoose}
-        />)}
+          selection={pendingSelections?.[entryKey]}
+          onSelectRecord={onSelectRecord}
+          onChangeNote={onChangeNote}
+          onClearSelection={onClearSelection}
+        />;
+      })}
     </ul>
     {pages > 1 && <div className="flex items-center gap-3 text-sm">
       <Button variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</Button>

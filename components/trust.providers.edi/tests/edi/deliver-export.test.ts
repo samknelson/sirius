@@ -74,6 +74,7 @@ vi.mock("../../../../server/storage/wizard-validation-lock", () => ({
 vi.mock("../../../../server/plugins/wizards/process-run", () => ({ startProcessRun: vi.fn(), PROCESS_PROTOCOL: "fixture" }));
 vi.mock("../../../system.sftp.client/server/services/file-transfer-client", () => ({ testUpload: (...args: unknown[]) => state.upload(...args as []) }));
 vi.mock("../../../../server/modules/masquerade", () => ({ getEffectiveUser: async () => ({ dbUser: { id: "fixture-user" } }) }));
+vi.mock("../../../../server/services/component/cache", () => ({ isComponentEnabledSync: () => true }));
 
 const { trustProviderEdiWizardPlugin } = await import("../../server/plugins/wizards/plugins/trust-provider-edi");
 const { registerWizardDispatcherRoutes } = await import("../../../../server/plugins/wizards/dispatcher");
@@ -82,8 +83,11 @@ let base: string;
 beforeAll(async () => {
   const app = express();
   app.use(express.json());
+  let reqSeq = 0;
   registerWizardDispatcherRoutes(app, (req, res, next) => {
     if (req.headers.authorization !== "fixture") return void res.status(401).end();
+    const id = `fixture-user-${++reqSeq}`;
+    (req as any).user = { claims: { sub: id }, dbUser: { id } };
     next();
   });
   server = app.listen(0, "127.0.0.1");
@@ -382,7 +386,7 @@ describe("authorized, read-only Deliver exports", () => {
     }]);
 
     // Generate persists chosenSources on reportMeta.coverage and exports them in CSV (never in provider rows).
-    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(["own"]);
     const processSpy = vi.spyOn(plugin, "processBatch").mockResolvedValue([{ pk: "own", firstName: "Fixture" }]);
     try {
@@ -418,6 +422,231 @@ describe("authorized, read-only Deliver exports", () => {
     expect(state.wizard.data.coverageChoices).toEqual([]);
     expect(state.wizard.data.coverageSnapshot.exclusionCount).toBe(2);
     expect(coverageState()).toBe("pending");
+  });
+  it("applies a batch of coverage source choices with a single evidence read and restores dependents", async () => {
+    const key1 = "fictional-person|benefit|2026-10";
+    const key2 = "second-person|benefit-2|2026-11";
+    const secondEntry: EdiCoverageEntry = {
+      kind: "exclusion", reason: "conflicting-coverage", workerId: "second-person", personLabel: "Second Member",
+      benefitId: "benefit-2", benefitLabel: "Dental Benefit", month: "2026-11",
+      candidateDigest: "cand-digest-2",
+      records: ["rec-a", "rec-b"].map(id => ({ id, employerId: id, employerLabel: "Second Employer",
+        employerSiriusId: id === "rec-a" ? "200" : "fixture-continuation", sourceRelationId: null,
+        subscriberWorkerId: "second-person", subscriberLabel: "Second Member", isCobra: id === "rec-b" })),
+    };
+    const depEntry: EdiCoverageEntry = {
+      kind: "exclusion", reason: "subscriber-excluded", workerId: "fictional-dep", personLabel: "Fictional Dependent",
+      benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+      records: [{ id: "dep-1", employerId: "own", employerLabel: "Fixture Employer", employerSiriusId: "100",
+        sourceRelationId: "rel-1", subscriberWorkerId: "fictional-person", subscriberLabel: "Fictional Member", isCobra: false }],
+    };
+    vi.mocked(readCoverageEvidence).mockImplementation(async (ediCtx: any) => {
+      const submitted = new Map<string, any>((ediCtx.coverageChoices ?? []).map((c: any) => [c.key, c]));
+      const chosenSources: any[] = [];
+      const remaining: EdiCoverageEntry[] = [];
+      const p1 = submitted.get(key1);
+      if (p1) {
+        chosenSources.push({
+          key: key1, workerId: "fictional-person", personLabel: "Fictional Member",
+          benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+          reason: "conflicting-coverage", candidateDigest: "cand-digest-1",
+          chosenRecordId: p1.chosenRecordId, chosenBy: p1.chosenBy, chosenAt: p1.chosenAt, note: p1.note,
+          candidates: entry.records,
+        });
+      } else {
+        remaining.push(entry, depEntry);
+      }
+      const p2 = submitted.get(key2);
+      if (p2) {
+        chosenSources.push({
+          key: key2, workerId: "second-person", personLabel: "Second Member",
+          benefitId: "benefit-2", benefitLabel: "Dental Benefit", month: "2026-11",
+          reason: "conflicting-coverage", candidateDigest: "cand-digest-2",
+          chosenRecordId: p2.chosenRecordId, chosenBy: p2.chosenBy, chosenAt: p2.chosenAt, note: p2.note,
+          candidates: secondEntry.records,
+        });
+      } else {
+        remaining.push(secondEntry);
+      }
+      return evidence({
+        exclusions: remaining,
+        chosenSources,
+        exclusionDigest: remaining.length ? `remaining-${remaining.length}` : "all-resolved",
+      }) as any;
+    });
+    state.wizard.currentStep = "coverage";
+    expect((await postCoverage({})).status).toBe(202);
+    await finished();
+    expect(state.wizard.data.coverageSnapshot.exclusionCount).toBe(3);
+
+    vi.mocked(readCoverageEvidence).mockClear();
+    const res = await postCoverage({
+      action: "choose",
+      revision: revision(),
+      choices: [
+        { key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "own", note: "Keep non-COBRA" },
+        { key: key2, candidateDigest: "cand-digest-2", chosenRecordId: "rec-a" },
+      ],
+    });
+    expect(res.status).toBe(202);
+    await finished();
+
+    expect(readCoverageEvidence).toHaveBeenCalledTimes(1);
+    expect(state.wizard.data.coverageSnapshot.exclusionCount).toBe(0);
+    expect(coverageState()).toBe("completed");
+    expect(state.wizard.data.coverageChoices).toMatchObject([
+      { key: key1, chosenRecordId: "own", chosenBy: "fixture-user", note: "Keep non-COBRA" },
+      { key: key2, chosenRecordId: "rec-a", chosenBy: "fixture-user", note: null },
+    ]);
+    for (const saved of state.wizard.data.coverageChoices) {
+      expect(Number.isFinite(Date.parse(saved.chosenAt))).toBe(true);
+    }
+
+    // Single-choice updates (Change choice) continue to work on already-saved choices.
+    vi.mocked(readCoverageEvidence).mockClear();
+    expect((await postCoverage({
+      action: "choose", revision: revision(), key: key1,
+      candidateDigest: "cand-digest-1", chosenRecordId: "cobra", note: "Updated single choice",
+    })).status).toBe(202);
+    await finished();
+    expect(readCoverageEvidence).toHaveBeenCalledTimes(1);
+    expect(state.wizard.data.coverageChoices).toMatchObject([
+      { key: key1, chosenRecordId: "cobra", chosenBy: "fixture-user", note: "Updated single choice" },
+      { key: key2, chosenRecordId: "rec-a", chosenBy: "fixture-user", note: null },
+    ]);
+  });
+  it("refuses an invalid, empty, or duplicated batch without partial saves and names the affected conflict", async () => {
+    const key1 = "fictional-person|benefit|2026-10";
+    const key2 = "second-person|benefit-2|2026-11";
+    const depKey = "fictional-dep|benefit|2026-10";
+    const secondEntry: EdiCoverageEntry = {
+      kind: "exclusion", reason: "conflicting-coverage", workerId: "second-person", personLabel: "Second Member",
+      benefitId: "benefit-2", benefitLabel: "Dental Benefit", month: "2026-11",
+      candidateDigest: "cand-digest-2",
+      records: ["rec-a", "rec-b"].map(id => ({ id, employerId: id, employerLabel: "Second Employer",
+        employerSiriusId: id === "rec-a" ? "200" : "fixture-continuation", sourceRelationId: null,
+        subscriberWorkerId: "second-person", subscriberLabel: "Second Member", isCobra: id === "rec-b" })),
+    };
+    const depEntry: EdiCoverageEntry = {
+      kind: "exclusion", reason: "subscriber-excluded", workerId: "fictional-dep", personLabel: "Fictional Dependent",
+      benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+      records: [{ id: "dep-1", employerId: "own", employerLabel: "Fixture Employer", employerSiriusId: "100",
+        sourceRelationId: "rel-1", subscriberWorkerId: "fictional-person", subscriberLabel: "Fictional Member", isCobra: false }],
+    };
+    vi.mocked(readCoverageEvidence).mockImplementation(async () => evidence({
+      exclusions: [entry, depEntry, secondEntry],
+      exclusionDigest: "three-excluded",
+    }) as any);
+    state.wizard.currentStep = "coverage";
+    expect((await postCoverage({})).status).toBe(202);
+    await finished();
+    const initialSnapshot = structuredClone(state.wizard.data.coverageSnapshot);
+    vi.mocked(readCoverageEvidence).mockClear();
+
+    // Empty batch
+    const emptyRes = await postCoverage({ action: "choose", revision: revision(), choices: [] });
+    expect(emptyRes.status).toBe(400);
+
+    // Duplicate conflict keys
+    const dupRes = await postCoverage({
+      action: "choose", revision: revision(),
+      choices: [
+        { key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "own" },
+        { key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "cobra" },
+      ],
+    });
+    expect(dupRes.status).toBe(400);
+    const dupText = await dupRes.text();
+    expect(dupText).toContain("Fictional Member");
+    expect(dupText).toContain("Fixture Benefit");
+    expect(dupText).toContain("2026-10");
+
+    // Changed candidate digest on second item
+    const staleRes = await postCoverage({
+      action: "choose", revision: revision(),
+      choices: [
+        { key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "own" },
+        { key: key2, candidateDigest: "stale-digest", chosenRecordId: "rec-a" },
+      ],
+    });
+    expect(staleRes.status).toBe(400);
+    const staleText = await staleRes.text();
+    expect(staleText).toContain("Second Member");
+    expect(staleText).toContain("Dental Benefit");
+    expect(staleText).toContain("2026-11");
+
+    // Non-candidate record on second item
+    const badRecordRes = await postCoverage({
+      action: "choose", revision: revision(),
+      choices: [
+        { key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "own" },
+        { key: key2, candidateDigest: "cand-digest-2", chosenRecordId: "not-a-candidate" },
+      ],
+    });
+    expect(badRecordRes.status).toBe(400);
+    const badRecordText = await badRecordRes.text();
+    expect(badRecordText).toContain("Second Member");
+    expect(badRecordText).toContain("Dental Benefit");
+    expect(badRecordText).toContain("2026-11");
+
+    // Non-choosable dependent cascade item
+    const nonChoosableRes = await postCoverage({
+      action: "choose", revision: revision(),
+      choices: [
+        { key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "own" },
+        { key: depKey, candidateDigest: "cand-digest-1", chosenRecordId: "dep-1" },
+      ],
+    });
+    expect(nonChoosableRes.status).toBe(400);
+    const nonChoosableText = await nonChoosableRes.text();
+    expect(nonChoosableText).toContain("Fictional Dependent");
+    expect(nonChoosableText).toContain("Fixture Benefit");
+    expect(nonChoosableText).toContain("2026-10");
+
+    // Strict conflict rule in force
+    process.env.EDI_EXCLUDE_CONFLICTING_COVERAGE = "false";
+    try {
+      const strictRes = await postCoverage({
+        action: "choose", revision: revision(),
+        choices: [{ key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "own" }],
+      });
+      expect(strictRes.status).toBe(400);
+      expect(await strictRes.text()).toContain("strict conflict rule");
+    } finally {
+      delete process.env.EDI_EXCLUDE_CONFLICTING_COVERAGE;
+    }
+
+    expect(readCoverageEvidence).not.toHaveBeenCalled();
+    expect(state.wizard.data.coverageChoices).toEqual([]);
+    expect(state.wizard.data.coverageSnapshot).toEqual(initialSnapshot);
+
+    // Post-recheck refusal: if one choice does not apply after readCoverageEvidence, nothing is saved.
+    vi.mocked(readCoverageEvidence).mockResolvedValueOnce(evidence({
+      exclusions: [secondEntry],
+      chosenSources: [{
+        key: key1, workerId: "fictional-person", personLabel: "Fictional Member",
+        benefitId: "benefit", benefitLabel: "Fixture Benefit", month: "2026-10",
+        reason: "conflicting-coverage", candidateDigest: "cand-digest-1",
+        chosenRecordId: "own", chosenBy: "fixture-user", chosenAt: "2026-10-15T00:00:00.000Z", note: null,
+        candidates: entry.records,
+      }],
+      exclusionDigest: "partial-only",
+    }) as any);
+    const partialRes = await postCoverage({
+      action: "choose", revision: revision(),
+      choices: [
+        { key: key1, candidateDigest: "cand-digest-1", chosenRecordId: "own" },
+        { key: key2, candidateDigest: "cand-digest-2", chosenRecordId: "rec-a" },
+      ],
+    });
+    expect(partialRes.status).toBe(202);
+    await finished();
+    expect(state.wizard.data.progress.coverage.status).toBe("failed");
+    expect(state.wizard.data.progress.coverage.error).toContain("Second Member");
+    expect(state.wizard.data.progress.coverage.error).toContain("Dental Benefit");
+    expect(state.wizard.data.progress.coverage.error).toContain("2026-11");
+    expect(state.wizard.data.coverageChoices).toEqual([]);
+    expect(state.wizard.data.coverageSnapshot).toEqual(initialSnapshot);
   });
   it("keeps the previous check when a check is refused, and shows older source decisions read-only", async () => {
     const previous = structuredClone(state.wizard.data.coverageSnapshot);
@@ -733,7 +962,7 @@ describe("authorized, read-only Deliver exports", () => {
     expect(state.wizard.data.coverageSnapshot).toMatchObject({ staleMaintenance });
     expect(await (await get("/coverage/data")).json()).toMatchObject({ ready: true, staleMaintenance });
 
-    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-bao-kaiser")!;
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue(["member"]);
     const process = vi.spyOn(plugin, "processBatch").mockResolvedValue([{ pk: "member", firstName: "Fixture" }]);
     try {

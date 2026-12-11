@@ -420,41 +420,84 @@ const coverageStep: WizardStepHandler = {
       if (!snapshot?.exclusionDigest) throw new Error("Check Coverage sources first.");
       if (ctx.input.revision !== revision || snapshot.revision !== revision)
         throw new Error("Settings or the exclusion rule changed. Check coverage again before changing coverage source choices.");
+      const exclusions: EdiCoverageEntry[] = snapshot.exclusions ?? [];
+      const chosenList: EdiCoverageSourceChoice[] = snapshot.chosenSources ?? [];
+      const describeSubject = (
+        conflictKey: string,
+        entry?: EdiCoverageEntry,
+        existingChoice?: EdiCoverageSourceChoice,
+      ) => {
+        if (entry) return `${entry.personLabel || entry.workerId} · ${entry.benefitLabel || entry.benefitId} · ${entry.month}`;
+        if (existingChoice) return `${existingChoice.personLabel || existingChoice.workerId} · ${existingChoice.benefitLabel || existingChoice.benefitId} · ${existingChoice.month}`;
+        const parts = conflictKey.split("|");
+        if (parts.length === 3 && parts.every(Boolean)) {
+          return `Person ${parts[0]} · Benefit ${parts[1]} · ${parts[2]}`;
+        }
+        return conflictKey || "unknown conflict";
+      };
+      if (action === "choose") {
+        const isBatch = Object.prototype.hasOwnProperty.call(ctx.input, "choices");
+        let rawItems: unknown[];
+        if (isBatch) {
+          if (!Array.isArray(ctx.input.choices) || ctx.input.choices.length === 0)
+            throw new Error("Select at least one coverage source choice.");
+          rawItems = ctx.input.choices;
+        } else {
+          rawItems = [ctx.input];
+        }
+        const seenKeys = new Set<string>();
+        const validatedChoices: Array<{
+          key: string;
+          candidateDigest: string;
+          chosenRecordId: string;
+          note: string | null;
+          subject: string;
+        }> = [];
+        const shownExclusions = snapshot.shown?.exclusions ?? exclusions.length;
+        const shownChoices = snapshot.shown?.chosenSources ?? chosenList.length;
+        const totalChoices = snapshot.chosenCount ?? chosenList.length;
+        for (const rawItem of rawItems) {
+          if (!rawItem || typeof rawItem !== "object")
+            throw new Error("Each coverage source choice must be an object.");
+          const item = rawItem as Record<string, unknown>;
+          const key = typeof item.key === "string" ? item.key.trim() : "";
+          if (!key) throw new Error("A conflict key is required.");
+          const entry = exclusions.find(e => `${e.workerId}|${e.benefitId}|${e.month}` === key);
+          const existingChoice = chosenList.find(c => c.key === key);
+          const subject = describeSubject(key, entry, existingChoice);
+          if (seenKeys.has(key))
+            throw new Error(`Duplicate coverage source choice for ${subject}.`);
+          seenKeys.add(key);
+          const candidateDigest = typeof item.candidateDigest === "string" ? item.candidateDigest.trim() : "";
+          const chosenRecordId = typeof item.chosenRecordId === "string" ? item.chosenRecordId.trim() : "";
+          if (!candidateDigest || !chosenRecordId)
+            throw new Error(`${subject}: candidateDigest and chosenRecordId are required.`);
+          if (item.note !== undefined && item.note !== null && typeof item.note !== "string")
+            throw new Error(`${subject}: Note must be plain text.`);
+          const trimmedNote = typeof item.note === "string" ? item.note.trim() : "";
+          if (trimmedNote.length > 500)
+            throw new Error(`${subject}: Note must be 500 characters or fewer.`);
+          if (entry) {
+            if (!isChoosableCoverageReason(entry.reason))
+              throw new Error(`${subject}: A coverage source cannot be chosen for this entry. Resolve the subscriber's conflict instead.`);
+            if (entry.candidateDigest !== candidateDigest)
+              throw new Error(`${subject}: The conflicting coverage records changed. Reload Coverage sources and review again.`);
+            if (!entry.records.some(r => r.id === chosenRecordId))
+              throw new Error(`${subject}: The chosen coverage record is not one of the conflicting candidates.`);
+          } else if (existingChoice) {
+            if (existingChoice.candidateDigest !== candidateDigest)
+              throw new Error(`${subject}: The conflicting coverage records changed. Reload Coverage sources and review again.`);
+            if (!existingChoice.candidates.some(r => r.id === chosenRecordId))
+              throw new Error(`${subject}: The chosen coverage record is not one of the conflicting candidates.`);
+          } else if (shownExclusions >= snapshot.exclusionCount && shownChoices >= totalChoices) {
+            throw new Error(`${subject}: That conflict is no longer on the current coverage list. Check Coverage sources again.`);
+          }
+          validatedChoices.push({ key, candidateDigest, chosenRecordId, note: trimmedNote || null, subject });
+        }
+        return { ...ctx.input, action, actor: dbUser.id, choices: validatedChoices };
+      }
       const key = typeof ctx.input.key === "string" ? ctx.input.key.trim() : "";
       if (!key) throw new Error("A conflict key is required.");
-      if (action === "choose") {
-        const candidateDigest = typeof ctx.input.candidateDigest === "string" ? ctx.input.candidateDigest.trim() : "";
-        const chosenRecordId = typeof ctx.input.chosenRecordId === "string" ? ctx.input.chosenRecordId.trim() : "";
-        if (!candidateDigest || !chosenRecordId) throw new Error("candidateDigest and chosenRecordId are required.");
-        if (ctx.input.note !== undefined && ctx.input.note !== null && typeof ctx.input.note !== "string")
-          throw new Error("Note must be plain text.");
-        const trimmedNote = typeof ctx.input.note === "string" ? ctx.input.note.trim() : "";
-        if (trimmedNote.length > 500) throw new Error("Note must be 500 characters or fewer.");
-        const exclusions: EdiCoverageEntry[] = snapshot.exclusions ?? [];
-        const chosenList: EdiCoverageSourceChoice[] = snapshot.chosenSources ?? [];
-        const entry = exclusions.find(e => `${e.workerId}|${e.benefitId}|${e.month}` === key);
-        const existingChoice = chosenList.find(c => c.key === key);
-        if (entry) {
-          if (!isChoosableCoverageReason(entry.reason))
-            throw new Error("A coverage source cannot be chosen for this entry. Resolve the subscriber's conflict instead.");
-          if (entry.candidateDigest !== candidateDigest)
-            throw new Error("The conflicting coverage records changed. Reload Coverage sources and review again.");
-          if (!entry.records.some(r => r.id === chosenRecordId))
-            throw new Error("The chosen coverage record is not one of the conflicting candidates.");
-        } else if (existingChoice) {
-          if (existingChoice.candidateDigest !== candidateDigest)
-            throw new Error("The conflicting coverage records changed. Reload Coverage sources and review again.");
-          if (!existingChoice.candidates.some(r => r.id === chosenRecordId))
-            throw new Error("The chosen coverage record is not one of the conflicting candidates.");
-        } else {
-          const shownExclusions = snapshot.shown?.exclusions ?? exclusions.length;
-          const shownChoices = snapshot.shown?.chosenSources ?? chosenList.length;
-          const totalChoices = snapshot.chosenCount ?? chosenList.length;
-          if (shownExclusions >= snapshot.exclusionCount && shownChoices >= totalChoices)
-            throw new Error("That conflict is no longer on the current coverage list. Check Coverage sources again.");
-        }
-        return { ...ctx.input, action, actor: dbUser.id, key, candidateDigest, chosenRecordId, note: trimmedNote || null };
-      }
       if (!savedCoverageChoicesFromData(data).some(c => c.key === key))
         throw new Error("That saved coverage source choice was not found on this run.");
       return { ...ctx.input, action, actor: dbUser.id, key };
@@ -484,25 +527,58 @@ const coverageStep: WizardStepHandler = {
     if (ctx.input.action === "choose") {
       if (conflictRuleInForce() !== "exclude-conflicting")
         throw new Error("Choosing a coverage source is not allowed while the strict conflict rule is in force.");
-      const key = String(ctx.input.key ?? "");
-      const candidateDigest = String(ctx.input.candidateDigest ?? "");
-      const chosenRecordId = String(ctx.input.chosenRecordId ?? "");
-      const note = typeof ctx.input.note === "string" && ctx.input.note.trim() ? ctx.input.note.trim() : null;
-      const nextChoice: CoverageSourceChoiceInput = {
-        key, candidateDigest, chosenRecordId,
-        chosenBy: String(ctx.input.actor ?? ""),
-        chosenAt: new Date().toISOString(),
-        note,
-      };
+      const rawChoices = Array.isArray(ctx.input.choices)
+        ? ctx.input.choices
+        : [{
+            key: ctx.input.key,
+            candidateDigest: ctx.input.candidateDigest,
+            chosenRecordId: ctx.input.chosenRecordId,
+            note: ctx.input.note,
+          }];
+      if (rawChoices.length === 0)
+        throw new Error("Select at least one coverage source choice.");
+      const actor = String(ctx.input.actor ?? "");
+      const chosenAt = new Date().toISOString();
+      const submittedKeys = new Set<string>();
+      const submitted: Array<CoverageSourceChoiceInput & { subject?: string }> = [];
+      for (const rawItem of rawChoices as any[]) {
+        const key = String(rawItem?.key ?? "").trim();
+        const candidateDigest = String(rawItem?.candidateDigest ?? "").trim();
+        const chosenRecordId = String(rawItem?.chosenRecordId ?? "").trim();
+        const note = typeof rawItem?.note === "string" && rawItem.note.trim() ? rawItem.note.trim() : null;
+        const subject = typeof rawItem?.subject === "string" && rawItem.subject.trim() ? rawItem.subject.trim() : undefined;
+        if (!key || !candidateDigest || !chosenRecordId)
+          throw new Error("key, candidateDigest and chosenRecordId are required.");
+        if (submittedKeys.has(key))
+          throw new Error(`Duplicate coverage source choice for ${subject ?? key}.`);
+        submittedKeys.add(key);
+        submitted.push({ key, candidateDigest, chosenRecordId, chosenBy: actor, chosenAt, note, subject });
+      }
       const nextChoices: CoverageSourceChoiceInput[] = [
-        ...existingChoices.filter(c => c.key !== key),
-        nextChoice,
+        ...existingChoices.filter(c => !submittedKeys.has(c.key)),
+        ...submitted.map(({ subject: _subject, ...choice }) => choice),
       ];
       const evidence = await readCoverageEvidence(
         buildEdiContext(ctx, selected, false, nextChoices), plugin, ctx.reportProgress,
       );
-      if (!evidence.chosenSources.some(c => c.key === key && c.chosenRecordId === chosenRecordId && c.candidateDigest === candidateDigest)) {
-        throw new Error("The chosen coverage source could not be applied because underlying coverage changed or the conflict is not choosable. Check Coverage sources again.");
+      const missing = submitted.find(choice =>
+        !evidence.chosenSources.some(
+          c => c.key === choice.key && c.chosenRecordId === choice.chosenRecordId && c.candidateDigest === choice.candidateDigest,
+        ),
+      );
+      if (missing) {
+        const matchedEntry = evidence.exclusions.find(e => `${e.workerId}|${e.benefitId}|${e.month}` === missing.key);
+        const matchedChoice = evidence.chosenSources.find(c => c.key === missing.key);
+        const fallbackParts = missing.key.split("|");
+        const subject = missing.subject
+          ?? (matchedEntry
+            ? `${matchedEntry.personLabel || matchedEntry.workerId} · ${matchedEntry.benefitLabel || matchedEntry.benefitId} · ${matchedEntry.month}`
+            : matchedChoice
+              ? `${matchedChoice.personLabel || matchedChoice.workerId} · ${matchedChoice.benefitLabel || matchedChoice.benefitId} · ${matchedChoice.month}`
+              : fallbackParts.length === 3 && fallbackParts.every(Boolean)
+                ? `Person ${fallbackParts[0]} · Benefit ${fallbackParts[1]} · ${fallbackParts[2]}`
+                : missing.key);
+        throw new Error(`${subject}: The chosen coverage source could not be applied because underlying coverage changed or the conflict is not choosable. Check Coverage sources again.`);
       }
       const acknowledgement = acknowledgementFor(data, evidence.exclusionDigest, evidence.rule);
       return { data: {

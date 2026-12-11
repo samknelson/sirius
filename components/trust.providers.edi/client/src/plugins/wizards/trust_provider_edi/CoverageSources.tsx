@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -11,11 +11,14 @@ import { getApiErrorMessage } from "@/lib/queryClient";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
 import { WizardProgress } from "@/components/wizards/framework/WizardProgress";
 import {
-  EDI_COVERAGE_REASONS, type EdiCoverageCandidate, type EdiCoverageDecision, type EdiCoverageEntryReason,
-  type EdiCoverageReview,
+  EDI_COVERAGE_REASONS, isChoosableCoverageReason, type EdiCoverageCandidate, type EdiCoverageDecision,
+  type EdiCoverageEntryReason, type EdiCoverageReview,
 } from "../../../../../shared/edi-coverage-choices";
 import { useCoverageReview } from "./use-coverage-review";
-import { ChosenSourcesList, CoverageEntryList, ExclusionDownload, RULE_TEXT, StaleMaintenanceNotice, formatWhen } from "./CoverageEntries";
+import {
+  ChosenSourcesList, CoverageEntryList, ExclusionDownload, RULE_TEXT, StaleMaintenanceNotice, formatWhen,
+  type ChoiceSubmission, type PendingChoiceSelection,
+} from "./CoverageEntries";
 import { CoverageEntityLink, coverageRecordHref, workerHref } from "./CoverageEntityLink";
 
 /** Same narrow policy as case entries: person names and coverage record IDs only. */
@@ -103,8 +106,8 @@ function Acknowledgement({ review, locked, pending, onAcknowledge }: {
     </p>
     <p className="text-sm text-muted-foreground">
       Review every entry under Excluded from this file. To keep a person in the file, correct their coverage records
-      and check again, or choose a competing source for this run only under Excluded from this file. This check,
-      run-only choices, and this file never change underlying coverage records.
+      and check again, or select competing sources for this run only under Excluded from this file and apply them
+      together. This check, run-only choices, and this file never change underlying coverage records.
     </p>
     <div className="flex items-start gap-3">
       <Checkbox id={id} checked={checked} disabled={locked || pending}
@@ -122,12 +125,96 @@ function Acknowledgement({ review, locked, pending, onAcknowledge }: {
 
 export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
   const {
-    review, acknowledge, choose, clearChoice, refresh, running, generating,
+    review, acknowledge, choose, chooseBatch, clearChoice, refresh, running, generating,
     statusUnavailable, statusLoading, progress, start, ready,
   } = useCoverageReview(wizardId);
-  const choicePending = choose.isPending || clearChoice.isPending;
+  const [pendingSelections, setPendingSelections] = useState<Record<string, PendingChoiceSelection>>({});
+  const batchRunIdRef = useRef<string | null>(null);
+  const choicePending = choose.isPending || chooseBatch.isPending || clearChoice.isPending;
   const locked = running || start.isPending || choicePending || !ready || data?.progress?.run?.status === "in_progress" || statusUnavailable || review.isFetching || review.isError;
   const current = ready && review.data?.applicable ? review.data : null;
+
+  useEffect(() => {
+    setPendingSelections({});
+    batchRunIdRef.current = null;
+  }, [wizardId]);
+
+  useEffect(() => {
+    if (!batchRunIdRef.current || progress?.runId !== batchRunIdRef.current) return;
+    if (progress.status === "completed") {
+      batchRunIdRef.current = null;
+      setPendingSelections({});
+    } else if (progress.status === "failed") {
+      batchRunIdRef.current = null;
+    }
+  }, [progress?.runId, progress?.status]);
+
+  useEffect(() => {
+    if (!current) return;
+    if (batchRunIdRef.current && progress?.runId === batchRunIdRef.current && progress?.status === "completed") return;
+    if (current.rule !== "exclude-conflicting") {
+      setPendingSelections(prev => (Object.keys(prev).length ? {} : prev));
+      return;
+    }
+    const byKey = new Map(current.exclusions.map(entry => [`${entry.workerId}|${entry.benefitId}|${entry.month}`, entry]));
+    setPendingSelections(prev => {
+      let changed = false;
+      const next: Record<string, PendingChoiceSelection> = {};
+      for (const [key, sel] of Object.entries(prev)) {
+        const entry = byKey.get(key);
+        const valid = Boolean(
+          entry &&
+          entry.candidateDigest &&
+          isChoosableCoverageReason(entry.reason) &&
+          entry.candidateDigest === sel.candidateDigest &&
+          (sel.chosenRecordId || sel.note) &&
+          (!sel.chosenRecordId || entry.records.some(record => record.id === sel.chosenRecordId)),
+        );
+        if (valid) {
+          next[key] = sel;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [current, progress?.runId, progress?.status]);
+
+  const handleSelectRecord = (key: string, candidateDigest: string, recordId: string) => {
+    setPendingSelections(prev => ({
+      ...prev,
+      [key]: { candidateDigest, chosenRecordId: recordId, note: prev[key]?.note ?? "" },
+    }));
+  };
+  const handleChangeNote = (key: string, candidateDigest: string, note: string) => {
+    setPendingSelections(prev => {
+      const existing = prev[key];
+      if (!existing?.chosenRecordId && !note) {
+        if (!existing) return prev;
+        const { [key]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return {
+        ...prev,
+        [key]: { candidateDigest, chosenRecordId: existing?.chosenRecordId ?? "", note },
+      };
+    });
+  };
+  const handleClearSelection = (key: string) => {
+    setPendingSelections(prev => {
+      if (!(key in prev)) return prev;
+      const { [key]: _removed, ...rest } = prev;
+      return rest;
+    });
+  };
+  const handleDiscardSelections = () => setPendingSelections({});
+  const handleApplyChoices = (choices: ChoiceSubmission[]) => {
+    chooseBatch.mutate(choices, {
+      onSuccess: admitted => {
+        batchRunIdRef.current = admitted.runId;
+      },
+    });
+  };
   const reasons = Object.entries(current?.byReason ?? {}) as [EdiCoverageEntryReason, number][];
   const historicalEntries = current?.warnings.filter(entry => entry.reason === "in-run-conflict") ?? [];
   const warnings = current?.warnings.filter(entry => entry.reason !== "in-run-conflict") ?? [];
@@ -188,6 +275,7 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
         </AlertDescription></Alert>}
         {acknowledge.isError && <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(acknowledge.error, "Could not save the acknowledgement.")} Review the refreshed list before trying again.</AlertDescription></Alert>}
         {choose.isError && <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(choose.error, "Could not save the coverage source choice.")} Review the refreshed list before trying again.</AlertDescription></Alert>}
+        {chooseBatch.isError && <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(chooseBatch.error, "Could not save the coverage source choices.")} Review the refreshed list before trying again.</AlertDescription></Alert>}
         {clearChoice.isError && <Alert variant="destructive"><AlertDescription>{getApiErrorMessage(clearChoice.error, "Could not clear the coverage source choice.")} Review the refreshed list before trying again.</AlertDescription></Alert>}
         {review.data && ready && !review.data.applicable &&
           <p className="rounded-md bg-muted/50 p-4 text-sm">Not applicable. This hours-only configuration does not read coverage sources.</p>}
@@ -253,7 +341,12 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
           entityLinks
           canChoose={canChoose}
           choiceDisabled={locked}
-          onChoose={payload => choose.mutate(payload)}
+          pendingSelections={pendingSelections}
+          onSelectRecord={handleSelectRecord}
+          onChangeNote={handleChangeNote}
+          onClearSelection={handleClearSelection}
+          onDiscardSelections={handleDiscardSelections}
+          onApplyChoices={handleApplyChoices}
         />
         {!!warningCount && <CoverageEntryList title="Warnings (not excluded)" entries={warnings} total={warningCount}
           empty="No warnings." entityLinks />}

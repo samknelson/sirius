@@ -145,8 +145,10 @@ export const ediTerminationGuidance = `
   <strong>Excluded from this file</strong> before you continue. To keep a person in the
   file permanently, correct their underlying coverage records, then select
   <strong>Check coverage again</strong>. When a run-only fallback is needed under the
-  temporary exclusion rule, select a candidate record on the conflict entry, enter an
-  optional note, and select <strong>Use selected source for this run</strong>.</p>
+  temporary exclusion rule, select a candidate record on each conflict entry you want to
+  resolve, enter an optional note on any entry, and select
+  <strong>Use selected sources for this run</strong> to apply all selections together in
+  one coverage re-check.</p>
   <ol>
     <li>Open <strong>Coverage sources</strong>. A coverage check starts in the background
     or reconnects to a check that is already running.</li>
@@ -155,14 +157,18 @@ export const ediTerminationGuidance = `
     <li>Review <strong>Excluded from this file</strong> and <strong>Warnings (not excluded)</strong>.
     Each entry names the person, benefit, coverage month, coverage record IDs, employer,
     subscriber or relationship source, COBRA classification and the reason.</li>
-    <li>If you need a run-only fallback for a choosable conflict (report-month,
-    termination, ended-family, or supplemental conflict), select one competing coverage
-    record, optionally add a note, and select <strong>Use selected source for this run</strong>.
-    The coverage check re-runs immediately: only the chosen record is included in this file,
-    competing records are left out, and if you chose a subscriber's own coverage record,
-    dependents who were cascaded out only because of that subscriber conflict are restored
-    automatically. If a subscriber is resolved to a dependent record instead of their own
-    coverage, their dependents remain excluded.</li>
+    <li>If you need a run-only fallback for one or more choosable conflicts (report-month,
+    termination, ended-family, or supplemental conflicts), select one competing coverage
+    record and optionally add a note on each conflict you want to resolve. Selections stay
+    pending as you search, filter, or move between pages, and you can clear them with
+    <strong>Discard selections</strong>. When ready, select
+    <strong>Use selected sources for this run</strong> (showing how many sources you
+    selected) to apply every pending choice together with one coverage re-check: only the
+    chosen records are included in this file, competing records are left out, and if you
+    chose a subscriber's own coverage record, dependents who were cascaded out only
+    because of that subscriber conflict are restored automatically. If a subscriber is
+    resolved to a dependent record instead of their own coverage, their dependents remain
+    excluded.</li>
     <li>Review saved picks under <strong>Administrator-chosen coverage sources — this run only</strong>,
     which shows who chose each record, when, and any note. Use <strong>Change choice</strong>
     to pick another candidate or update the note, or <strong>Clear choice</strong> to
