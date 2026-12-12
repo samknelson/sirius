@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * B1–B10: S1 attachment reconciliation. See docs/s1-migration/plan-v2.md.
  * Deliberately never initializes app environment overrides or contacts S1.
@@ -394,6 +395,7 @@ function reportFailure(error?: unknown) {
     : "s1-files failed: sanitized operational failure; no raw error details emitted");
   process.exitCode = 1;
 }
+if (isImportOnlyCheck()) process.exit(0);
 main().then(code => { process.exitCode = code; }).catch(reportFailure).finally(async () => {
   try {
     const { drainStorageSideEffects } = await import("../../../../server/storage/drain-storage-side-effects");

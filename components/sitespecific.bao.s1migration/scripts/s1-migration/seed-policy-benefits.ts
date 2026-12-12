@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * Add every staged S1 benefit to the migrated EC/UH policy assignments.
  *
@@ -167,6 +168,7 @@ async function main() {
   }
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main()
   .then(async () => {
     await drainStorageSideEffects();

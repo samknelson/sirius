@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import { s1Workers } from '../../server/plugins/system/oneoff/plugins/s1-migration/workers';
 /**
  * T3+T1 loader — sirius_contact → contacts (+ contact_phone, contact_postal),
@@ -1716,6 +1717,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

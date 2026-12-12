@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * T4 loader — staged taxonomy terms → S2 options_* tables. Load-order step 1.
  *
@@ -677,6 +678,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

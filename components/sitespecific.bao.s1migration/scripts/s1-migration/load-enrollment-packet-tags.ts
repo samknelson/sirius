@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * T29 loader — sirius_contact "Comms: Received Enrollment Packet" tag →
  * one offline `comm` record per tagged contact node.
@@ -747,6 +748,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

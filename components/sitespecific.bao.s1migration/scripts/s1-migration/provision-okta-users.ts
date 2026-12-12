@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * T27 bulk Okta pre-provisioning CLI. DRY-RUN BY DEFAULT — a real run
  * requires `--execute` AND OKTA_API_TOKEN. Bulk rehearsal runs stay dry-run;

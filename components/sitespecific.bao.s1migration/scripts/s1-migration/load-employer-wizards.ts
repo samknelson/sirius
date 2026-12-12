@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * CLI-only S1 employer uploads → runnable S2 monthly-hours wizards (logic
  * version 2: originals as `bao_monthly_hours`, corrections as
@@ -119,6 +120,7 @@ async function main() {
   if (!dryRun) await recordRun(startedAt, { loader: LOADER, forceReconcile }, result as unknown as Record<string, unknown>);
   process.exitCode = loaderExitCode(result);
 }
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((error: unknown) => {
   if (error instanceof MigrationTimeZoneError) console.error(error.message);
   else console.error(formatLoaderAbortMessage("Employer upload history", phase, error));

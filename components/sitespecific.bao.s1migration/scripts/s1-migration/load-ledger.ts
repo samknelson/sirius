@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * T18 loader — S1 raw AR ledger (sirius_ledger_ar table, staged as
  * s1_staging.raw_ledger_ar) → ledger entries. Load-order step: after T19
@@ -1357,6 +1358,7 @@ async function main() {
   process.exit(code);
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   // HIPAA: never echo raw driver/storage errors (they can embed row values).
   // S1_MIGRATION_DEBUG=1 restores full errors for local debugging.

@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * One-command S1→S2 daily sync with FULL-FLEET gates — RUNBOOK §11.
  *

@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Task 344 — cleanup of orphaned contact-type options left behind by the old
  * title import.

@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import { s1Workers } from '../../server/plugins/system/oneoff/plugins/s1-migration/workers';
 import { s1Relations } from '../../server/relations-reconciliation';
 /**
@@ -624,6 +625,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

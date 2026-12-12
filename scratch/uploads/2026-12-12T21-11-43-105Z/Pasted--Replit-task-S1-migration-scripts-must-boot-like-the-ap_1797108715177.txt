@@ -1,0 +1,63 @@
+# Replit task: S1 migration scripts must boot like the app, and withholding must pick one bao-hourly config
+
+Mitchell, 2026-12-12. Production daily sync (manual run started 2026-12-12 00:59 UTC, bao-prd 399e68a7, image built Dec 11/12) FAILED on four steps. All four are code/config regressions from the main-merge (942dc7df) and the HWP config (#1242), not S1 data. Code refs are on bao-prd 399e68a7.
+
+## Evidence (CloudWatch + s1_staging.runs id 1644)
+
+1. `relationships` (load-relationships.ts) died at import in 5.5 s:
+   `ReferenceError: Cannot access 'workerRelationsLoggingConfig' before initialization`
+2. `elections` (load-elections.ts) died at import in 5.6 s:
+   `ReferenceError: Cannot access 'electionBenefitFactsHook' before initialization`
+   `at createWorkerTrustElectionsStorage (components/trust.elections/server/storage/trust/elections.ts:554:23)`
+   `at createStorage (components/trust.elections/server/storage.ts:11:7)`
+3. `benefit-history` (load-benefit-history.ts): every create and every delete failed, `wmb_create_failed=175`, `wmb_delete_failed=16`, 0 succeeded, all with `code: "Error"` (a plain Error, not a Postgres error). Other loaders logged, many times:
+   `Failed to trigger scan invalidation for worker <uuid> Error: Alter registration has not closed`
+   That message is `shared/alter/index.ts:153/179`. `alterHooks.close(...)` is only called in `server/app-init.ts:316` (and two dev smoke scripts). No script under `components/sitespecific.bao.s1migration/scripts/` closes it, and none load the component startups that register the alter callbacks. So every storage path that runs an alter hook (wmb create/delete, scan invalidation, election benefit facts, relationship owners, coverage source classification) throws in a loader process.
+4. `withholding-allocations`: `account_unresolved=65` (every Event Center parent). `resolveBaoWithholdingAccount` (components/sitespecific.bao/server/plugins/wizards/engine/types/bao-withholding-account.ts) now finds TWO enabled global `bao-hourly` configs with accounts and returns `several`:
+   - 400059be-ceeb-4616-b553-ef5ebc8492e6, global, Health Fund - Employer Contributions
+   - e6ed8ef2-0ce4-4537-ad7c-6948625a138f, global, Hospitality Workforce Partnership (new, #1242)
+   **This also breaks the live BAO monthly-hours wizard** (`bao_monthly_hours.ts:1314` uses the same resolver), so any staff upload with withholding amounts will now fail with WITHHOLDING_ACCOUNT_SEVERAL.
+5. Month parity 2026-12 failed; expected fallout of 1-3.
+
+## Fix A: one shared bootstrap for every S1 migration script
+
+Add `components/sitespecific.bao.s1migration/scripts/s1-migration/lib/script-bootstrap.ts` and make it the FIRST import of every loader / one-off entry point that touches storage (all `load-*.ts`, `sync.ts` children, `stage.ts` if it uses storage, `repair-*.ts`, `verify-*.ts`, `report-*.ts`, `seed-*.ts`).
+
+It must, in order:
+1. Import `server/storage/database` (the aggregate storage) before any component-internal storage module, so module init order matches the app and the TDZ cycles in #1 and #2 cannot occur. Also fix the cycles themselves if they're cheap (relations-reconciliation.ts imports `worker.relations/server/storage/workers/relations` directly; `trust.elections/server/storage/trust/elections.ts` reads `electionBenefitFactsHook` during `createStorage`).
+2. Load the same component startup registrations the app uses (`server/generated/component-startups` or whatever part of `bootstrapApp` registers alter callbacks), without starting HTTP, cron, websockets or queues.
+3. Call `alterHooks.close({ isKnown, isEnabled, isEnabledSync })` with the REAL component enablement (`getComponentById`, `isComponentEnabled`, `isComponentEnabledSync`), exactly as app-init.ts:316 does, then `registerAlterCatalog()`. Do not use the smoke scripts' `isKnown: () => true` shortcut: the loaders must see the same enabled callbacks production sees.
+4. Close snapshot registrations the same way app-init does, if storage writes depend on it.
+
+Keep `TZ` handling as today (the run report shows LA is set correctly).
+
+## Fix B: tests so this can't ship again
+
+- A CI test that, for every script the daily sync fleet runs (from `sync-config.ts`), spawns `npx tsx <script> --help` (or an equivalent import-only flag) and asserts exit 0 with no ReferenceError. This would have caught #1 and #2.
+- A test that calls `storage.trust.wmb.createWorkerBenefit` and `deleteWorkerBenefit` from inside a process that only imported `lib/script-bootstrap.ts`, and asserts they succeed. This would have caught #3.
+- Make `classifyWmbWriteError` (load-benefit-history.ts:160) include the error message (truncated to ~120 chars) in the reject sample when the error isn't a Postgres error, so the next "code: Error" is diagnosable from s1_staging.runs.
+
+## Fix C: withholding account must be one explicit config
+
+Do NOT pick "the Employer Contributions one" by name or by guessing. Add an explicit setting:
+
+- New boolean on the bao-hourly charge config, `withholdingAccount` (UI label "Holds contribution withholding"), default false.
+- `resolveBaoWithholdingAccount` filters to enabled bao-hourly configs with an account AND `withholdingAccount = true`, keeping today's employer-scoped-wins-over-global rule and the none/several failures.
+- Production baseline (`lib/production-baseline.ts`): set `withholdingAccount: true` on `BAO_HOURLY_CONFIG` (400059be, Employer Contributions), false on the HWP config. Follow the seed's existing create-if-missing / report-drift behavior; for this one new field, set it on the existing ER row if it's unset (null), and report drift otherwise.
+- Update both error messages to mention the new setting.
+- Test: two enabled global configs, one flagged, resolves to the flagged one; zero flagged → `none`; two flagged → `several`.
+
+Withholding stays on Health Fund - Employer Contributions, the same account it resolved to before the HWP config existed (verified Dec 10: 43 months linked).
+
+## Fix D: repair what the broken runs skipped
+
+`Failed to trigger scan invalidation` was logged (not rejected) by loaders that otherwise passed, so some workers' benefit scans were not invalidated during this run, and possibly during any earlier run on a post-merge image. After A lands, either:
+- make the daily sync's next run re-invalidate every worker the loaders touched (preferred if the loaders already know the set), or
+- add a one-off `reinvalidate-scans.ts --since <ISO>` that invalidates workers whose S2 rows changed since the given time,
+and say which in the PR.
+
+## Done means
+
+- One production sync (manual proof per daily-sync-cookbook.md step 7) exits 0, or fails only on reasons we've already triaged as S1 data.
+- relationships and elections write result files; benefit-history shows created/deleted > 0 and no wmb_*_failed; withholding-allocations has no account_unresolved.
+- Paste the run's `failures` array in the PR.

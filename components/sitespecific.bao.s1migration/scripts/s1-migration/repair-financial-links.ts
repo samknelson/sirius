@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Separate operator-only inventory/rebind. Never part of the fleet.
  * Dry: --checkpoint <common-source-staging-checkpoint>

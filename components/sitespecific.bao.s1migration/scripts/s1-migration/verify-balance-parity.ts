@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * N6 balance-parity harness — one of the two cutover gates (fund ruling
  * 2026-08-05: cutover is judged by validation, not loading).

@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * T6 loader — worker member-status eligibility groups → worker_msh.
  * Load-order step: after T4 (options) and T3/T1 (contacts/workers).
@@ -467,6 +468,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

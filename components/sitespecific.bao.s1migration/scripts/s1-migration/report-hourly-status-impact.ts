@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Read-only decision-impact report for BAO hourly billing status settings
  * (Employer Contributions and Hospitality Workforce Partnership).

@@ -1,3 +1,4 @@
+import "../lib/script-bootstrap";
 /**
  * DEV-ONLY rehearsal helper — enable + provision the `cardcheck` component on
  * a rehearsal target.

@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * ONE-COMMAND target bootstrap — no manual preconfiguration.
  *

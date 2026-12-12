@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Seed the semantic BAO production ledger baseline:
  * - one active USD Employee Contributions account

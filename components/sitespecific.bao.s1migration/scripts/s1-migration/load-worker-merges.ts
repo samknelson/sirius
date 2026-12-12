@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * CLI: S2 follows S1 worker merges (duplicate-worker spec, Part C). Runs
  * right after contacts-workers and before every loader that moves worker
@@ -49,6 +50,7 @@ async function main() {
   if (!dryRun) await recordRun(startedAt, { loader: LOADER, live }, result as unknown as Record<string, unknown>);
   process.exitCode = loaderExitCode(result);
 }
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((error: unknown) => {
   if (error instanceof MigrationTimeZoneError) console.error(error.message);
   else console.error(formatLoaderAbortMessage("Worker merge replay", phase, error));

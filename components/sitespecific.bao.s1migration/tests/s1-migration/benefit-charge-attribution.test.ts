@@ -79,6 +79,7 @@ let s2Workers: Array<{ id: string; contact_id: string }>;
 const originalArgv = process.argv;
 const dialect = new PgDialect();
 
+vi.mock("../../scripts/s1-migration/lib/script-bootstrap", () => ({ isImportOnlyCheck: () => false }));
 vi.mock("../../../../server/storage/db", () => ({
   db: { execute: io.execute },
   pool: { end: async () => {} },

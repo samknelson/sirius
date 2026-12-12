@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Seed options_employment_status for a fresh (schema-only) S2 database.
  *

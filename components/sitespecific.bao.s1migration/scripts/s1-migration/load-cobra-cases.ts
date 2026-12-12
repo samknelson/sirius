@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * CLI: S1 COBRA elections → migrated BAO COBRA cases (Dec 2026 ruling).
  * Runs AFTER elections. S1 has no case records; COBRA payment status,
@@ -49,6 +50,7 @@ async function main() {
   if (!dryRun) await recordRun(startedAt, { loader: LOADER, forceReconcile }, result as unknown as Record<string, unknown>);
   process.exitCode = loaderExitCode(result);
 }
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((error: unknown) => {
   if (error instanceof MigrationTimeZoneError) console.error(error.message);
   else console.error(formatLoaderAbortMessage("COBRA cases", phase, error));

@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * Policies loader — maps S1 policy references onto S2's CONFIGURED `policies`
  * rows. Milestone 3 (load order: employers → policies → relationships).
@@ -481,6 +482,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

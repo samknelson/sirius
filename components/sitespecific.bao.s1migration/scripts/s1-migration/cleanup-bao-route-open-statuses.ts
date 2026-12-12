@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Transactionally replace obsolete bao-route-open-* statuses with the
  * canonical Benefit Appeal Submitted status, clear inbound lapse references,

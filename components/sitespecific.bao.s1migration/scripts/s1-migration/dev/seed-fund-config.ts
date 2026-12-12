@@ -1,3 +1,4 @@
+import "../lib/script-bootstrap";
 /**
  * DEV-ONLY rehearsal helper — seed the FUND CONFIG the loader fleet
  * hard-requires but a freshly bootstrapped rehearsal target lacks:

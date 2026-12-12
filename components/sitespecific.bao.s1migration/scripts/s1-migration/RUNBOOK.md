@@ -2192,3 +2192,39 @@ sign-in → pre-linked worker, end to end. Everything else stays synthetic.
 # Canary only (rehearsal / pre-cutover check) — the ONLY real run before cutover
 OKTA_API_TOKEN=... npx tsx scripts/s1-migration/provision-okta-users.ts \
   --execute --only "$S1_CANARY_EMAIL"
+
+---
+
+## Repairing skipped WMB scan invalidations (`reinvalidate-scans.ts`)
+
+Because S1 loaders do not track a shared cross-loader set of touched worker IDs
+in their aggregate run envelopes, any historical sync run that skipped scan
+invalidations (for example, runs before `lib/script-bootstrap.ts` closed alter
+registration) is repaired with the one-off script `reinvalidate-scans.ts`:
+
+```bash
+# Preview how many workers were touched since the affected sync window
+TZ=America/Los_Angeles npx tsx \
+  components/sitespecific.bao.s1migration/scripts/s1-migration/reinvalidate-scans.ts \
+  --since 2026-12-10T00:00:00Z --dry-run
+
+# Reset current and future WMB scan queue rows for those workers
+TZ=America/Los_Angeles npx tsx \
+  components/sitespecific.bao.s1migration/scripts/s1-migration/reinvalidate-scans.ts \
+  --since 2026-12-10T00:00:00Z
+```
+
+- `--since` accepts any ISO-8601 timestamp and queries `entity_metadata` (worker
+  `created_date`, `modified_date`, and `subrecord_modified_date` plus
+  `worker_hours`, `worker_msh`, and `worker_wsh` metadata) and
+  `s1_staging.id_map` (`last_synced_at` / `created_at` for `worker` and
+  `shell-worker`) to find every worker touched at or after that instant.
+- Calls `invalidateWorkerScansBulk` to mark current/future `trust_wmb_scan_queue`
+  rows `pending` and mark affected completed `trust_wmb_scan_status` months
+  `stale`, while preserving former coverage recipients for coverage-span
+  invalidation.
+- Output is aggregate counts only (`workersFound`, `scanQueueRowsReset`); no
+  worker IDs or PII are printed. Going forward, every storage-touching S1 script
+  imports `lib/script-bootstrap.ts` first so `workerEvidenceChangedHook` runs
+  normally during every sync.
+

@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import { s1Payments } from '../../server/plugins/system/oneoff/plugins/s1-migration/payments';
 /**
  * T19 loader — S1 payment nodes → ledger_payments. Load-order step: after
@@ -717,6 +718,7 @@ async function main() {
   process.exit(code);
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   // HIPAA: never echo raw driver/storage errors (they can embed row values).
   // S1_MIGRATION_DEBUG=1 restores full errors for local debugging.

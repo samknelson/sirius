@@ -21,6 +21,7 @@ const originalArgv = process.argv;
 const dialect = new PgDialect();
 const hash = "a".repeat(64);
 
+vi.mock("../../scripts/s1-migration/lib/script-bootstrap", () => ({ isImportOnlyCheck: () => false }));
 vi.mock("../../../../server/storage/db", () => ({
   db: { execute: io.execute }, pool: { end: async () => {} },
 }));

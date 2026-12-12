@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Materialize every singleton cron configuration registered by the current
  * code, then force every cron configuration (singleton or operator-created)

@@ -1,7 +1,6 @@
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { RelationshipEvidence, RelationshipEvidenceQuery } from "../../shared/relationship-evidence";
 import { getClient } from "../../../../server/storage/transaction-context";
-import { storage } from "../../../../server/storage/database";
 import { workerRelations, optionsWorkerRelationType } from "../../shared/schema/worker/relations/schema";
 import { tableExists } from "../../../../server/storage/utils";
 export async function relationshipOwnersQuery(relationIds: SQL): Promise<SQL | null> {
@@ -21,6 +20,7 @@ export async function readRelationships(query: RelationshipEvidenceQuery): Promi
   }
   let pairId: string | undefined;
   if (query.kind === "pair") {
+    const { storage } = await import("../../../../server/storage/database");
     const row = await storage.workerRelations.findActiveBetween(query.subscriberWorkerId, query.dependentWorkerId, query.asOfDate);
     if (!row) return [];
     pairId = row.id;

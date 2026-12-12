@@ -1,5 +1,4 @@
 import { optionalComponentStorage } from "../../../server/services/component/optional-storage";
-import { storage } from "../../../server/storage/database";
 export interface TrustRelationship {
   id: string;
   worker1: string;
@@ -24,6 +23,7 @@ export async function readAvailableTrustRelationships(query: TrustRelationshipQu
   const accepts = (value: unknown): value is {
     readEvidence(query: TrustRelationshipQuery): Promise<readonly TrustRelationship[] | null>;
   } => value !== null && typeof value === "object" && typeof Reflect.get(value, "readEvidence") === "function";
+  const { storage } = await import("../../../server/storage/database");
   const relations = optionalComponentStorage(storage, "worker.relations", "workerRelations", accepts);
   return relations ? relations.readEvidence(query) : null;
 }

@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import { s1WorkerHours } from '../../server/plugins/system/oneoff/plugins/s1-migration/worker-hours';
 import { invalidateWorkerScansBulk } from '../../server/plugins/system/oneoff/plugins/s1-migration/scan-queue';
 /**
@@ -997,6 +998,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

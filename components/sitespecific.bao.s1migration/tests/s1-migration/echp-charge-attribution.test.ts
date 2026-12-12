@@ -55,6 +55,7 @@ const dialect = new PgDialect();
 const TS = 1767225600; // 2026-01-01T00:00:00Z
 const ECHP_CFG = "echp-cfg-1";
 
+vi.mock("../../scripts/s1-migration/lib/script-bootstrap", () => ({ isImportOnlyCheck: () => false }));
 vi.mock("../../../../server/storage/db", () => ({
   db: { execute: io.execute },
   pool: { end: async () => {} },

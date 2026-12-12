@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Provision the approved, minimal BAO production component set.
  *

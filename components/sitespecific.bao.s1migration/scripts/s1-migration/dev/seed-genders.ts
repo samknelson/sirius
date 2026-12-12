@@ -1,3 +1,4 @@
+import "../lib/script-bootstrap";
 /**
  * DEV-ONLY rehearsal helper — seed options_gender on a fresh rehearsal target.
  *

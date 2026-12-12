@@ -29,6 +29,7 @@ const DEFER = "field_sirius_statement_defer";
 const CATEGORY = "field_sirius_payment_category";
 const TS = 1767225600; // 2026-01-01T00:00:00Z
 
+vi.mock("../../scripts/s1-migration/lib/script-bootstrap", () => ({ isImportOnlyCheck: () => false }));
 vi.mock("../../../../server/storage/db", () => ({ db: { execute: io.execute }, pool: { end: async () => {} } }));
 vi.mock("../../../../server/storage/transaction-context", () => ({
   getClient: () => ({ execute: io.execute }), runInTransaction: async (fn: () => unknown) => fn(),

@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * ONE-TIME repair — link already-imported S1 hours-charge ledger rows to
  * their S2 monthly worker_hours rows, and reconcile post-migration duplicate

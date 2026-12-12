@@ -1,3 +1,4 @@
+import "../lib/script-bootstrap";
 /**
  * DEV-ONLY rehearsal helper — seed FAKE staged cardcheck rows so the dev
  * rehearsal exercises every load-cardchecks.ts path. Synthetic dev staging

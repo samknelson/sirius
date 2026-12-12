@@ -1,24 +1,10 @@
 import type { Request, Response, NextFunction, Express } from "express";
 import { componentStartups } from "./generated/component-startups";
-// Core hook declarations must precede closure even when no optional component
-// imports them. The route module invoking this hook loads later in boot.
-import "@shared/tab-visibility";
-import "./modules/employers/count-extensions";
-import "./services/steward-contacts";
-import "./modules/workers/export-extensions";
-import "./services/worker-comms-extensions";
-import "./modules/employer-compliance";
-import "./auth/sign-in-events";
-import "./auth/saml-observation";
-import "./services/request-effective-date";
-import "./help/system";
-import "./services/entity-notes/extensions";
-import "./plugins/wizards/enrollment/worker-refusal";
-import "./plugins/wizards/employer-onboarding-extensions";
-import "./storage/ledger/payment-extensions";
-import "./services/record-go";
-import "./services/participant-worker-facts";
-import "./plugins/dashboard/plugins/my-shops";
+import {
+  registerComponentStartups,
+  wireComponentGates,
+  closeComponentRegistrations,
+} from "./services/boot/component-registration";
 import type { Server } from "http";
 import { serveStatic } from "./vite";
 import { initializePermissions } from "@shared/permissions";
@@ -47,25 +33,7 @@ import { redactSensitiveUrlQuery } from "./utils/redact-url-query";
 import { observeSamlCallback, getMountedSamlCallbackPath } from "./auth/saml-roundtrip";
 import { createBrowserRequestProtection } from "./middleware/browser-request-protection";
 import { createGlobalBodyParser } from "./middleware/bounded-body";
-import { alterHooks } from "@shared/alter";
-import { registerAlterCatalog } from "@shared/alter/catalog";
-import { getComponentById } from "@shared/components";
-import { closeSnapshotCaptureRegistration } from "./services/snapshots/capture";
-// Declare endpoint-owned hooks before closure even when no installed component
-// imports their host. Route registration itself remains on the normal lazy path.
-import "./modules/access-policies";
-import "./modules/system/log-extensions";
-import "./modules/employers/count-extensions";
-import "./modules/workers/export-extensions";
-import "./plugins/wizards/employer-onboarding-extensions";
-import "./services/comm-compose-scope";
-import "./services/contact-link-contributions";
-import "./services/worker-comms-extensions";
-import "./storage/ledger-entity-names";
-import { closeSnapshotEntityRegistration } from "./modules/snapshots";
 import { wireCommViewAccess } from "./services/comm/view-access";
-import { setMetadataComponentGate } from "./storage/entity-metadata-component-gate";
-import { registerBtuPoliticalCommsCompliance } from "./storage/sitespecific/btu/political/comms-compliance";
 
 // Side-effect imports: trigger plugin / provider / access-policy registration.
 import "./plugins/ledger/charge";
@@ -96,14 +64,8 @@ import {
   createAppWriteFenceMiddleware,
   installAppWriteFenceHandlerTracking,
 } from "./middleware/app-write-fence";
-import {
-  closeCatalogRegistration,
-  setCatalogComponentSource,
-} from "@shared/catalog";
-import {
-  getComponentCacheRevision,
-  isComponentEnabledSync,
-} from "./services/component/cache";
+import { closeCatalogRegistration } from "@shared/catalog";
+import { isComponentEnabledSync } from "./services/component/cache";
 import { runOrDeferStartupOperation } from "./services/boot/startup-deferrals";
 import { registerPluginCatalogs } from "./plugins/_core/catalogs";
 import { captureHttpPrivacy, isHttpBodyPrivate } from "./services/http-response-privacy";
@@ -273,8 +235,7 @@ export async function bootstrapApp(
   });
 
   // Initialize the permission system
-  for (const contribution of componentStartups) await contribution.register?.();
-  registerBtuPoliticalCommsCompliance();
+  await registerComponentStartups();
   initializePermissions();
   logger.info("Permission system initialized with core permissions", { source: "startup" });
 
@@ -282,11 +243,7 @@ export async function bootstrapApp(
   // are declared in shared/, which cannot reach the component cache, so the
   // check is injected here. Until it is, every catalog read refuses rather
   // than guessing enabled or disabled.
-  setCatalogComponentSource({
-    isEnabled: isComponentEnabledSync,
-    getRevision: getComponentCacheRevision,
-  });
-  setMetadataComponentGate(isComponentEnabledSync);
+  wireComponentGates();
   logger.info("Catalog component source wired", { source: "startup" });
 
   // Initialize access control system with unified policy evaluator
@@ -311,14 +268,7 @@ export async function bootstrapApp(
   );
   logger.info("Access control system initialized", { source: "startup" });
   wireCommViewAccess();
-  closeSnapshotCaptureRegistration();
-  closeSnapshotEntityRegistration();
-  alterHooks.close({
-    isKnown: id => getComponentById(id) !== undefined,
-    isEnabled: isComponentEnabled,
-    isEnabledSync: isComponentEnabledSync,
-  });
-  registerAlterCatalog();
+  closeComponentRegistrations();
 
   // Register entity loaders for policies that use cacheKeyFields
   registerEntityLoader('dispatch', async (id: string, injectedStorage: any) => {

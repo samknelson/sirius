@@ -1,3 +1,4 @@
+import "../lib/script-bootstrap";
 /**
  * DEV-ONLY rehearsal helper — seed FAKE beneficiary designations into staged
  * `sirius_worker` rows so the dev rehearsal exercises every

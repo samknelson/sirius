@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { s1Elections } from '../../server/plugins/system/oneoff/plugins/s1-migration/elections';
@@ -1034,6 +1035,7 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  if (isImportOnlyCheck()) process.exit(0);
   main().catch((err) => {
     // HIPAA: never echo raw driver/storage errors (they can embed row values).
     // S1_MIGRATION_DEBUG=1 restores full errors for local debugging.

@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * Seed trust_providers and trust_benefits FROM THE STAGED S1 NODES —
  * the "carry over as-is" ruling (06 §4.15, 2026-08-05: no consolidation at
@@ -217,6 +218,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((e) => {
   const dbg = getEnvironmentVariable("S1_MIGRATION_DEBUG") === "1";
   console.error(dbg ? e : `FATAL ${(e as Error).name}: ${String((e as Error).message ?? e).split("\n")[0]}`);

@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   electionsFailure: false, stageFailure: false, wmb: vi.fn(),
   diagnosticsFailure: false,
 }));
+vi.mock("../../scripts/s1-migration/lib/script-bootstrap", () => ({ isImportOnlyCheck: () => false }));
 vi.mock("child_process", () => ({ spawnSync: fake.spawn }));
 vi.mock("../../../../server/storage/db", () => ({
   pool: { connect: async () => ({ query: fake.query, release: fake.release }), query: fake.query, end: fake.end },

@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Seed the seven S2 `policies` rows required for the T-policies loader to
  * resolve all 15 S1 sirius_json_definition plan titles (N27 / P4 ruling

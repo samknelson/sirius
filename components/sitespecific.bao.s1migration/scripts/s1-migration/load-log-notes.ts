@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import { s1EntityNotes } from '../../server/plugins/system/oneoff/plugins/s1-migration/entity-notes';
 /**
  * S1 sirius_log → S2 worker notes importer.
@@ -845,6 +846,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((error) => {
   console.error(error instanceof Error ? error.message : "s1-log-notes failed");
   process.exit(1);

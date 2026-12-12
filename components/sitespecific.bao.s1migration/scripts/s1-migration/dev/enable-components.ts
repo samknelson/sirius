@@ -1,3 +1,4 @@
+import "../lib/script-bootstrap";
 /**
  * DEV-ONLY rehearsal helper — provision optional components on a freshly
  * empty-DB-bootstrapped rehearsal target.

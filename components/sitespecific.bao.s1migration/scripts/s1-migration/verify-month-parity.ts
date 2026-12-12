@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * Month-parity harness — the benefit-history cutover gate (fund ruling
  * 2026-08-05: T17 imports history directly; correctness is judged by a

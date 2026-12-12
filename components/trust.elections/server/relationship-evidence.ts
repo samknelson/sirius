@@ -1,5 +1,4 @@
 import { optionalComponentStorage } from "../../../server/services/component/optional-storage";
-import { storage } from "../../../server/storage/database";
 
 /** Only the optional relationship evidence consumed by Elections. */
 interface ElectionRelationship {
@@ -25,6 +24,7 @@ export async function readTrustRelationships(query: ElectionRelationshipQuery): 
   const accepts = (value: unknown): value is {
     readEvidence(query: ElectionRelationshipQuery): Promise<readonly ElectionRelationship[] | null>;
   } => value !== null && typeof value === "object" && typeof Reflect.get(value, "readEvidence") === "function";
+  const { storage } = await import("../../../server/storage/database");
   const relations = optionalComponentStorage(storage, "worker.relations", "workerRelations", accepts);
   const rows = relations ? await relations.readEvidence(query) : null;
   if (rows === null) throw new TrustRelationshipsUnavailableError();

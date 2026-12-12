@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * T17 loader — S1 trust worker benefit records → trust_wmb, ALL history,
  * NO cutoff (N17 ruling). Load-order step: after T16 (elections).
@@ -155,8 +156,9 @@ const ALLOWED_REJECTS: string[] = (() => {
 })();
 
 /** Database/storage failures are reportable only as non-sensitive classes.
- * Never include raw messages: driver errors can embed row values. Neon/pg may
- * expose SQLSTATE on the outer error or on a nested cause. */
+ * Never include raw Postgres messages: driver errors can embed row values.
+ * Non-Postgres errors (e.g. framework/boot/alter-hook errors) include a
+ * truncated message so operational failures are diagnosable from the report. */
 function classifyWmbWriteError(error: unknown): string {
   const database = getDatabaseError(error);
   if (database) {
@@ -176,7 +178,11 @@ function classifyWmbWriteError(error: unknown): string {
     if (code === "23514") return "check_constraint";
     return `postgres_${code}`;
   }
-  return error instanceof Error ? error.constructor.name : "unknown";
+  if (error instanceof Error) {
+    const msg = error.message.replace(/\s+/g, " ").trim().slice(0, 120);
+    return msg ? `${error.constructor.name}: ${msg}` : error.constructor.name;
+  }
+  return "unknown";
 }
 /** Open-end horizon: explicit flag, else the current month in fund-local
  * (LA) time — each daily dual-run sync advances open spans to "now". The
@@ -1416,6 +1422,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   // HIPAA: never echo raw driver/storage errors (they can embed row values).
   // S1_MIGRATION_DEBUG=1 restores full errors for local debugging.

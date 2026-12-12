@@ -1,3 +1,4 @@
+import "./lib/script-bootstrap";
 /**
  * S1 -> s1_staging extractor CLI.
  *

@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 /**
  * T7+T24 loader — grievance_shop → employers, grievance_shop_contact →
  * contacts + employer_contacts (+ contact_phone, contact_postal). Milestone 3.
@@ -940,6 +941,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);

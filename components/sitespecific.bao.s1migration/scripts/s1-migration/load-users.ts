@@ -1,3 +1,4 @@
+import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import { s1Users } from '../../server/plugins/system/oneoff/plugins/s1-migration/users';
 /**
  * T27 loader — S1 `users`/`users_roles`/`role`/`authmap` → S2 `users`,
@@ -756,6 +757,7 @@ async function main() {
   process.exit(loaderExitCode(result));
 }
 
+if (isImportOnlyCheck()) process.exit(0);
 main().catch((err) => {
   console.error(err);
   process.exit(1);
