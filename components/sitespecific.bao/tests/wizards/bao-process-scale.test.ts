@@ -65,7 +65,7 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test")("BAO act
     await db.insert(schema.optionsWorkerWs).values([{ name: "Active" }, { name: "FMLA" }]);
     await db.insert(schema.sitespecificBaoEmployerRates).values({ employerId, accountId, effectiveYmd: "2020-01-01", rate: "4.00" });
     const [config] = await db.insert(schema.pluginConfigs).values({
-      pluginKind: "charge", pluginId: "bao-hourly", name: "Synthetic Charge", enabled: true, data: {},
+      pluginKind: "charge", pluginId: "bao-hourly", name: "Synthetic Charge", enabled: true, data: { withholdingAccount: true },
     }).returning();
     await db.insert(schema.pluginConfigsCharge).values({ id: config.id, scope: "employer", employerId, account: accountId });
   });

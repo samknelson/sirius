@@ -14,10 +14,6 @@ vi.mock("../../../../server/logger", () => ({
   storageLogger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
-// The wizard's own account resolution, pinned to the fixture fund account.
-vi.mock("../../../../server/plugins/wizards/engine/types/bao-withholding-account", () => ({
-  resolveBaoWithholdingAccount: vi.fn(async () => ({ ok: true, accountId: fixture.accountId })),
-}));
 import { db, databaseSourceInfo } from "../../../../server/storage/db";
 import { storage } from "../../../../server/storage";
 import * as schema from "../../../../shared/schema";
@@ -96,6 +92,22 @@ describe.skipIf((databaseSourceInfo as any).source !== "isolated-test")("S1 with
     const [fund] = await db.insert(schema.ledgerAccounts).values({ name: "Synthetic Fund" }).returning();
     const [s1] = await db.insert(schema.ledgerAccounts).values({ name: "Synthetic S1 Account" }).returning();
     fixture.accountId = fund.id; s1Account = s1.id;
+    // Two enabled global bao-hourly configs: only the Employer Contributions config
+    // carries `withholdingAccount: true`, matching the production baseline with HWP.
+    const erCfg = await storage.pluginConfigs.create({
+      pluginKind: "charge", pluginId: "bao-hourly", enabled: true, name: "Synthetic BAO Hourly",
+      ordering: 0, data: { withholdingAccount: true },
+    });
+    await storage.pluginConfigs.upsertSubsidiary("charge", {
+      id: erCfg.id, scope: "global", employerId: null, account: fund.id,
+    });
+    const hwpCfg = await storage.pluginConfigs.create({
+      pluginKind: "charge", pluginId: "bao-hourly", enabled: true, name: "Synthetic BAO Hourly - HWP",
+      ordering: 1, data: { withholdingAccount: false },
+    });
+    await storage.pluginConfigs.upsertSubsidiary("charge", {
+      id: hwpCfg.id, scope: "global", employerId: null, account: s1.id,
+    });
     const [type] = await db.insert(schema.optionsLedgerPaymentType).values({ name: "Check" }).returning();
     paymentType = type.id;
     employerEa = (await storage.ledger.ea.getOrCreate("employer", employerId, s1Account)).id;

@@ -4,6 +4,7 @@ import {
   BAO_HOURLY_HWP_CONFIG,
   CONTRIBUTION_ACCOUNT_SPECS,
   detectBaoHourlyBaselineDrift,
+  shouldBackfillWithholdingAccount,
 } from "../../scripts/s1-migration/lib/production-baseline";
 import {
   S1_HOURLY_EMPLOYER_CONTRIB_UUIDS,
@@ -63,19 +64,48 @@ describe("HWP production baseline & drift reporting", () => {
       "ECHP",
     ]);
     expect(BAO_HOURLY_HWP_CONFIG.siriusId).toBe("s1-migration.bao-hourly-hwp");
+    expect(BAO_HOURLY_CONFIG.withholdingAccount).toBe(true);
+    expect(BAO_HOURLY_HWP_CONFIG.withholdingAccount).toBe(false);
   });
 
   it("reports zero drift on exact match and reports drift without throwing when staff edited settings", () => {
-    const exact = detectBaoHourlyBaselineDrift({
+    const exactEr = detectBaoHourlyBaselineDrift({
       enabled: true,
       data: {
         billedEmploymentStatusIds: ["a", "b"],
         nonBilledEmploymentStatusIds: ["c"],
+        withholdingAccount: true,
       },
       expectedBilledIds: ["b", "a"],
       expectedNonBilledIds: ["c"],
+      expectedWithholdingAccount: true,
     });
-    expect(exact).toEqual([]);
+    expect(exactEr).toEqual([]);
+
+    const exactHwpExplicitFalse = detectBaoHourlyBaselineDrift({
+      enabled: true,
+      data: {
+        billedEmploymentStatusIds: ["a"],
+        nonBilledEmploymentStatusIds: ["c"],
+        withholdingAccount: false,
+      },
+      expectedBilledIds: ["a"],
+      expectedNonBilledIds: ["c"],
+      expectedWithholdingAccount: false,
+    });
+    expect(exactHwpExplicitFalse).toEqual([]);
+
+    const exactHwpUnset = detectBaoHourlyBaselineDrift({
+      enabled: true,
+      data: {
+        billedEmploymentStatusIds: ["a"],
+        nonBilledEmploymentStatusIds: ["c"],
+      },
+      expectedBilledIds: ["a"],
+      expectedNonBilledIds: ["c"],
+      expectedWithholdingAccount: false,
+    });
+    expect(exactHwpUnset).toEqual([]);
 
     const staffEdited = detectBaoHourlyBaselineDrift({
       enabled: false,
@@ -83,16 +113,44 @@ describe("HWP production baseline & drift reporting", () => {
         billedEmploymentStatusIds: ["a", "b", "c"],
         nonBilledEmploymentStatusIds: [],
         reconcileFromYmd: "2026-07-01",
+        withholdingAccount: false,
       },
       expectedBilledIds: ["a", "b"],
       expectedNonBilledIds: ["c"],
+      expectedWithholdingAccount: true,
     });
     expect(staffEdited).toEqual([
       "enabled=false (baseline expects enabled=true)",
       "billedEmploymentStatusIds differs from baseline",
       "nonBilledEmploymentStatusIds differs from baseline",
+      "withholdingAccount=false (baseline expects true)",
       'extra setting "reconcileFromYmd" is set',
     ]);
+
+    const hwpFlagged = detectBaoHourlyBaselineDrift({
+      enabled: true,
+      data: {
+        billedEmploymentStatusIds: ["a"],
+        nonBilledEmploymentStatusIds: ["c"],
+        withholdingAccount: true,
+      },
+      expectedBilledIds: ["a"],
+      expectedNonBilledIds: ["c"],
+      expectedWithholdingAccount: false,
+    });
+    expect(hwpFlagged).toEqual([
+      "withholdingAccount=true (baseline expects false)",
+    ]);
+  });
+
+  it("backfills withholdingAccount only when unset on a config whose baseline expects true", () => {
+    expect(shouldBackfillWithholdingAccount(BAO_HOURLY_CONFIG, {})).toBe(true);
+    expect(shouldBackfillWithholdingAccount(BAO_HOURLY_CONFIG, { withholdingAccount: null })).toBe(true);
+    expect(shouldBackfillWithholdingAccount(BAO_HOURLY_CONFIG, { withholdingAccount: false })).toBe(false);
+    expect(shouldBackfillWithholdingAccount(BAO_HOURLY_CONFIG, { withholdingAccount: true })).toBe(false);
+    expect(shouldBackfillWithholdingAccount(BAO_HOURLY_HWP_CONFIG, {})).toBe(false);
+    expect(shouldBackfillWithholdingAccount(BAO_HOURLY_HWP_CONFIG, { withholdingAccount: null })).toBe(false);
+    expect(shouldBackfillWithholdingAccount(BAO_HOURLY_HWP_CONFIG, { withholdingAccount: true })).toBe(false);
   });
 });
 

@@ -60,6 +60,7 @@ const baoHourlySettingsSchema = z.object({
     ])
     .nullable()
     .optional(),
+  withholdingAccount: z.boolean().optional(),
 });
 
 export type BaoHourlySettings = z.infer<typeof baoHourlySettingsSchema>;
@@ -174,6 +175,13 @@ class BaoHourlyChargePlugin extends ChargePlugin {
           title: "Reconcile From Date",
           description:
             "Optional. When set (YYYY-MM-DD), work months before this date are frozen and make no ledger changes on save. Leave empty to allow back-billing all months.",
+        },
+        withholdingAccount: {
+          type: "boolean",
+          title: "Holds contribution withholding",
+          description:
+            "When enabled, monthly-hours uploads and S1 withholding allocations use this config's ledger account for contribution withholding.",
+          default: false,
         },
       },
     },

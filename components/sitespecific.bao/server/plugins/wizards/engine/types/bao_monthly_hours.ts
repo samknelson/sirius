@@ -1302,10 +1302,11 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
   private withholdingAccountMemo = new WeakMap<object, Promise<string>>();
 
   /**
-   * Fund account: taken from the enabled BAO hourly charge-plugin config.
-   * Prefer a config scoped to THIS employer; fall back to a global config.
-   * Ambiguity (multiple candidates at the winning scope) is an explicit
-   * error rather than a silent first-match pick.
+   * Fund account: taken from the enabled BAO hourly charge-plugin config with
+   * "Holds contribution withholding" (`withholdingAccount`) enabled.
+   * Prefer a qualifying config scoped to THIS employer; fall back to a global
+   * config. Ambiguity (multiple qualifying candidates at the winning scope) is
+   * an explicit error rather than a silent first-match pick.
    */
   private resolveWithholdingAccountId(wizard: object, employerId: string): Promise<string> {
     const memo = this.withholdingAccountMemo.get(wizard);

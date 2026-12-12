@@ -58,6 +58,7 @@ export interface BaoHourlyBaselineConfigSpec {
   readonly accountNameAliases: readonly string[];
   readonly billedStatusCodes: readonly string[];
   readonly nonBilledStatusCodes: readonly string[];
+  readonly withholdingAccount: boolean;
 }
 
 export const BAO_HOURLY_CONFIG: BaoHourlyBaselineConfigSpec = {
@@ -72,6 +73,7 @@ export const BAO_HOURLY_CONFIG: BaoHourlyBaselineConfigSpec = {
   accountNameAliases: ["Health Fund - Employer Contributions"],
   billedStatusCodes: ["ACTIVE", "FMLA", "LOA", "MILITARY", "TERM", "DECEASED"],
   nonBilledStatusCodes: ["INITELIG", "NOCHARGE", "ECHP", "COBRA"],
+  withholdingAccount: true,
 } as const;
 
 /**
@@ -92,6 +94,7 @@ export const BAO_HOURLY_HWP_CONFIG: BaoHourlyBaselineConfigSpec = {
   accountNameAliases: [],
   billedStatusCodes: ["ACTIVE", "LOA", "MILITARY", "TERM", "DECEASED"],
   nonBilledStatusCodes: ["FMLA", "COBRA", "DISABILITY", "NOCHARGE", "INITELIG", "ECHP"],
+  withholdingAccount: false,
 } as const;
 
 export const BAO_HOURLY_BASELINE_CONFIGS: readonly BaoHourlyBaselineConfigSpec[] = [
@@ -126,6 +129,21 @@ function sameStringSet(actual: unknown, expected: readonly string[]): boolean {
 }
 
 /**
+ * True when an existing baseline config row expects `withholdingAccount: true`
+ * and the flag is currently unset (`undefined` or `null`), so the seed should
+ * backfill it without overwriting any explicit staff setting.
+ */
+export function shouldBackfillWithholdingAccount(
+  spec: Pick<BaoHourlyBaselineConfigSpec, "withholdingAccount">,
+  data: unknown,
+): boolean {
+  if (!spec.withholdingAccount) return false;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  const settings = data as Record<string, unknown>;
+  return settings.withholdingAccount == null;
+}
+
+/**
  * Pure drift check for an existing `bao-hourly` baseline config.
  *
  * Returns an array of human-readable drift descriptions (empty when the config
@@ -137,6 +155,7 @@ export function detectBaoHourlyBaselineDrift(params: {
   data: unknown;
   expectedBilledIds: readonly string[];
   expectedNonBilledIds: readonly string[];
+  expectedWithholdingAccount: boolean;
 }): string[] {
   if (!params.data || typeof params.data !== "object" || Array.isArray(params.data)) {
     throw new Error("existing BAO Hourly config has non-object settings");
@@ -153,7 +172,20 @@ export function detectBaoHourlyBaselineDrift(params: {
   if (!sameStringSet(settings.nonBilledEmploymentStatusIds, params.expectedNonBilledIds)) {
     drift.push("nonBilledEmploymentStatusIds differs from baseline");
   }
-  const allowedKeys = new Set(["billedEmploymentStatusIds", "nonBilledEmploymentStatusIds"]);
+  const actualWithholding = settings.withholdingAccount;
+  const withholdingMatches = params.expectedWithholdingAccount
+    ? actualWithholding === true
+    : actualWithholding === false || actualWithholding === undefined || actualWithholding === null;
+  if (!withholdingMatches) {
+    drift.push(
+      `withholdingAccount=${JSON.stringify(actualWithholding ?? null)} (baseline expects ${params.expectedWithholdingAccount})`,
+    );
+  }
+  const allowedKeys = new Set([
+    "billedEmploymentStatusIds",
+    "nonBilledEmploymentStatusIds",
+    "withholdingAccount",
+  ]);
   for (const key of Object.keys(settings).sort()) {
     if (!allowedKeys.has(key)) {
       const val = settings[key];

@@ -24,6 +24,7 @@ import {
   CONTRIBUTION_ACCOUNT_SPECS,
   EMPLOYMENT_STATUS_SPECS,
   detectBaoHourlyBaselineDrift,
+  shouldBackfillWithholdingAccount,
   type BaoHourlyBaselineConfigSpec,
 } from "./lib/production-baseline";
 import { acquireMigrationSeedLock } from "./lib/migration-lock";
@@ -156,6 +157,7 @@ async function main() {
       billedNames: string[];
       nonBilledNames: string[];
       existing: (typeof existingWithSub)[number] | null;
+      backfillWithholdingAccount: boolean;
       drift: string[];
     };
 
@@ -183,6 +185,7 @@ async function main() {
       }
 
       const existing = matches[0] ?? null;
+      let backfillWithholdingAccount = false;
       let drift: string[] = [];
       if (existing) {
         if (!targetAccount) {
@@ -197,11 +200,16 @@ async function main() {
             `existing BAO Hourly config "${spec.name}" is not global or does not target "${spec.accountName}"`,
           );
         }
+        backfillWithholdingAccount = shouldBackfillWithholdingAccount(spec, existing.cfg.data);
+        const effectiveData = backfillWithholdingAccount
+          ? { ...(existing.cfg.data as Record<string, unknown>), withholdingAccount: true }
+          : existing.cfg.data;
         drift = detectBaoHourlyBaselineDrift({
           enabled: existing.cfg.enabled,
-          data: existing.cfg.data,
+          data: effectiveData,
           expectedBilledIds: resolved.billedIds,
           expectedNonBilledIds: resolved.nonBilledIds,
+          expectedWithholdingAccount: spec.withholdingAccount,
         });
       }
 
@@ -209,6 +217,7 @@ async function main() {
         spec,
         ...resolved,
         existing,
+        backfillWithholdingAccount,
         drift,
       });
     }
@@ -223,6 +232,7 @@ async function main() {
         drift: string[];
         billedEmploymentStatuses: string[];
         nonBilledEmploymentStatuses: string[];
+        withholdingAccountBackfilled?: boolean;
       }
     > = {};
 
@@ -255,6 +265,7 @@ async function main() {
               data: {
                 billedEmploymentStatusIds: plan.billedIds,
                 nonBilledEmploymentStatusIds: plan.nonBilledIds,
+                withholdingAccount: plan.spec.withholdingAccount,
               },
             });
             await storage.pluginConfigs.upsertSubsidiary("charge", {
@@ -272,6 +283,14 @@ async function main() {
               nonBilledEmploymentStatuses: plan.nonBilledNames,
             };
           } else {
+            if (plan.backfillWithholdingAccount) {
+              await storage.pluginConfigs.update(plan.existing.cfg.id, {
+                data: {
+                  ...(plan.existing.cfg.data as Record<string, unknown>),
+                  withholdingAccount: true,
+                },
+              });
+            }
             const account = resolvedAccounts.get(plan.spec.accountName)!;
             configStatuses[plan.spec.key] = {
               status: plan.drift.length > 0 ? "adopted_with_drift" : "adopted",
@@ -280,6 +299,7 @@ async function main() {
               drift: plan.drift,
               billedEmploymentStatuses: plan.billedNames,
               nonBilledEmploymentStatuses: plan.nonBilledNames,
+              ...(plan.backfillWithholdingAccount ? { withholdingAccountBackfilled: true } : {}),
             };
           }
         }

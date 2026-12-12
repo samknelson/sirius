@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { storage } from "../../../../server/storage";
 import { baoMonthlyHours } from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
 import {
+  resolveBaoWithholdingAccount,
+  WITHHOLDING_ACCOUNT_NONE,
+  WITHHOLDING_ACCOUNT_SEVERAL,
+} from "../../server/plugins/wizards/engine/types/bao-withholding-account";
+import {
   baoMonthlyHoursPlugin,
   migratedProcessBlocker,
   prepareBaoDataUpdate,
@@ -10,6 +15,10 @@ import {
   S1_MIGRATED_PROCESS_GATE_REFUSAL,
   WITHHOLDING_NOT_COLLECTED_REFUSAL,
 } from "../../shared/s1-imported-upload";
+import "../../server/plugins/ledger/charge/plugins/sitespecific-bao-hourly";
+import { registerChargePluginKind } from "../../../../server/plugins/ledger/charge";
+import { getChargePlugin } from "../../../../server/plugins/ledger/charge/registry";
+import { getPluginConfigAdapter } from "../../../../server/plugins/_core";
 
 /**
  * Migrated monthly uploads (and native ones created before withholding was
@@ -105,5 +114,126 @@ describe("withholding by record", () => {
       { ...uploads.legacy, entityId: "employer-a" });
     expect(upsert.mock.calls.map(([row]) => [row.wizardId, row.year, row.month, row.amount]))
       .toEqual([["migrated", 2024, 3, "12.50"], ["old", 2024, 3, "12.50"], ["legacy", 2023, 11, "3.00"]]);
+  });
+});
+
+describe("resolveBaoWithholdingAccount", () => {
+  const mkConfig = (opts: {
+    id: string;
+    account: string | null;
+    employerId?: string | null;
+    withholdingAccount?: unknown;
+  }) => ({
+    config: {
+      id: opts.id,
+      pluginKind: "charge",
+      pluginId: "bao-hourly",
+      enabled: true,
+      data: opts.withholdingAccount === undefined ? {} : { withholdingAccount: opts.withholdingAccount },
+    },
+    subsidiary: {
+      id: opts.id,
+      scope: opts.employerId ? "employer" : "global",
+      employerId: opts.employerId ?? null,
+      account: opts.account,
+    },
+  });
+
+  it("resolves to the flagged config when two enabled global configs exist and only one is flagged", async () => {
+    vi.spyOn(storage.pluginConfigs, "search").mockResolvedValueOnce([
+      mkConfig({ id: "cfg-er", account: "acct-er", withholdingAccount: true }),
+      mkConfig({ id: "cfg-hwp", account: "acct-hwp", withholdingAccount: false }),
+    ] as any);
+    await expect(resolveBaoWithholdingAccount("emp-1")).resolves.toEqual({
+      ok: true,
+      accountId: "acct-er",
+    });
+  });
+
+  it("returns none when zero configs are flagged", async () => {
+    vi.spyOn(storage.pluginConfigs, "search").mockResolvedValueOnce([
+      mkConfig({ id: "cfg-er", account: "acct-er", withholdingAccount: false }),
+      mkConfig({ id: "cfg-hwp", account: "acct-hwp" }),
+    ] as any);
+    await expect(resolveBaoWithholdingAccount("emp-1")).resolves.toEqual({
+      ok: false,
+      reason: "none",
+    });
+  });
+
+  it("returns several when two global configs are flagged", async () => {
+    vi.spyOn(storage.pluginConfigs, "search").mockResolvedValueOnce([
+      mkConfig({ id: "cfg-er", account: "acct-er", withholdingAccount: true }),
+      mkConfig({ id: "cfg-hwp", account: "acct-hwp", withholdingAccount: true }),
+    ] as any);
+    await expect(resolveBaoWithholdingAccount("emp-1")).resolves.toEqual({
+      ok: false,
+      reason: "several",
+    });
+  });
+
+  it("prefers an employer-scoped flagged config over a global flagged config", async () => {
+    vi.spyOn(storage.pluginConfigs, "search").mockResolvedValueOnce([
+      mkConfig({ id: "cfg-global", account: "acct-global", withholdingAccount: true }),
+      mkConfig({ id: "cfg-emp", account: "acct-emp", employerId: "emp-1", withholdingAccount: true }),
+    ] as any);
+    await expect(resolveBaoWithholdingAccount("emp-1")).resolves.toEqual({
+      ok: true,
+      accountId: "acct-emp",
+    });
+  });
+
+  it("does not let an unflagged employer-scoped config shadow a flagged global config", async () => {
+    vi.spyOn(storage.pluginConfigs, "search").mockResolvedValueOnce([
+      mkConfig({ id: "cfg-global", account: "acct-global", withholdingAccount: true }),
+      mkConfig({ id: "cfg-emp", account: "acct-emp", employerId: "emp-1", withholdingAccount: false }),
+    ] as any);
+    await expect(resolveBaoWithholdingAccount("emp-1")).resolves.toEqual({
+      ok: true,
+      accountId: "acct-global",
+    });
+  });
+
+  it("names the Holds contribution withholding setting in both error messages", () => {
+    expect(WITHHOLDING_ACCOUNT_NONE).toContain("Holds contribution withholding");
+    expect(WITHHOLDING_ACCOUNT_SEVERAL).toContain("Holds contribution withholding");
+  });
+});
+
+describe("BAO Hourly withholdingAccount config setting", () => {
+  it("declares withholdingAccount in configSchema with default false and preserves it through toRows and validateConfig", async () => {
+    registerChargePluginKind();
+    const plugin = getChargePlugin("bao-hourly");
+    expect(plugin).toBeDefined();
+    const prop = (plugin!.metadata.configSchema as any)?.properties?.withholdingAccount;
+    expect(prop).toMatchObject({
+      type: "boolean",
+      title: "Holds contribution withholding",
+      default: false,
+    });
+
+    const adapter = getPluginConfigAdapter("charge");
+    expect(adapter).toBeDefined();
+    const parsed = adapter!.configSchema.parse({
+      pluginId: "bao-hourly",
+      enabled: true,
+      name: "BAO Hourly",
+      ordering: 0,
+      scope: "global",
+      employerId: null,
+      account: "acct-er",
+      data: {
+        billedEmploymentStatusIds: ["status-1"],
+        nonBilledEmploymentStatusIds: ["status-2"],
+        withholdingAccount: true,
+      },
+    });
+    const { base } = adapter!.toRows(parsed);
+    expect((base.data as Record<string, unknown>).withholdingAccount).toBe(true);
+    await expect(plugin!.validateConfig(base.data)).resolves.toEqual({ valid: true });
+    await expect(plugin!.validateConfig({ withholdingAccount: false })).resolves.toEqual({ valid: true });
+    await expect(plugin!.validateConfig({})).resolves.toEqual({ valid: true });
+    const invalid = await plugin!.validateConfig({ withholdingAccount: "yes" });
+    expect(invalid.valid).toBe(false);
   });
 });

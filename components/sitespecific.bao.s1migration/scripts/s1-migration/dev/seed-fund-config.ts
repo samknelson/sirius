@@ -58,8 +58,8 @@ async function main() {
   }
 
   const cfg = await rows<{ id: string }>(
-    sql`INSERT INTO plugin_configs (plugin_kind, plugin_id, enabled, name, sirius_id)
-        VALUES ('charge', 'bao-hourly', true, 'BAO Hourly (rehearsal fund config)', ${CFG_SIRIUS_ID})
+    sql`INSERT INTO plugin_configs (plugin_kind, plugin_id, enabled, name, sirius_id, data)
+        VALUES ('charge', 'bao-hourly', true, 'BAO Hourly (rehearsal fund config)', ${CFG_SIRIUS_ID}, '{"withholdingAccount":true}'::jsonb)
         RETURNING id`,
   );
   await db.execute(
