@@ -2,13 +2,16 @@
  * Read-only decision-impact report for BAO hourly billing status settings
  * (Employer Contributions and Hospitality Workforce Partnership).
  *
- * Writes NOTHING to the database (all queries run inside a read-only
- * transaction). Outputs JSON and CSV summaries to `--out-dir` and prints a
- * concise summary to stdout. Never emits worker names or personal identifiers;
- * caps sample hours IDs at 10 per bucket.
+ * Streams one employer at a time (hitting `ledger_ea_id_statement_ymd_idx` per
+ * employer EA and paging `worker_hours` in 5,000-row keyset batches) so memory
+ * stays bounded even on full production datasets.
+ *
+ * Writes NOTHING to the database. Outputs JSON and CSV summaries to `--out-dir`
+ * and prints a concise summary to stdout. Never emits worker names or personal
+ * identifiers; caps sample hours IDs at 10 per bucket.
  *
  * Usage:
- *   npx tsx scripts/s1-migration/report-hourly-status-impact.ts \
+ *   npx tsx components/sitespecific.bao.s1migration/scripts/s1-migration/report-hourly-status-impact.ts \
  *     [--account er|hwp|all] \
  *     [--billed ACTIVE,LOA,MILITARY,TERM,DECEASED] \
  *     [--non-billed FMLA,COBRA,DISABILITY,NOCHARGE,INITELIG,ECHP] \
@@ -47,6 +50,7 @@ import {
 import { toCents } from "./lib/parity";
 import { resolveDatabaseUrl, describeDatabaseTarget } from "../../../../shared/database-url";
 
+const HOURS_BATCH_SIZE = 5000;
 const rowsOf = <T = Record<string, any>>(r: unknown): T[] => (r as { rows: T[] }).rows;
 
 function readArg(flag: string): string | undefined {
@@ -77,22 +81,7 @@ function ymdString(year: number, month: number, day: number): string {
   return `${year}-${pad2(month)}-${pad2(day || 1)}`;
 }
 
-interface HoursMonthRow {
-  hoursId: string;
-  employerId: string;
-  year: number;
-  month: number;
-  day: number;
-  hours: number;
-  statusId: string;
-  statusCode: string;
-  statusName: string;
-  employerPolicySiriusId: string | null;
-}
-
-interface S1HourNetRow {
-  hoursId: string;
-  accountId: string;
+interface S1HourNetEntry {
   netCents: number;
   s1PolicyFamily: string;
 }
@@ -103,6 +92,27 @@ interface EmployerPolicyInfo {
   employerName: string;
   policySiriusId: string | null;
   policyName: string | null;
+}
+
+interface EmployerWithoutHwpRow {
+  employerId: string;
+  employerSiriusId: string | null;
+  employerName: string;
+  policySiriusId: string | null;
+  policyName: string | null;
+  hasHwpRate: boolean;
+  hwpStatusMonths: number;
+  totalHours: number;
+}
+
+interface CandidateRunState {
+  label: string;
+  preset?: ImpactPresetName;
+  skippedReason?: string;
+  accounts: HourlyAccountKey[];
+  policyByAccount: Partial<Record<HourlyAccountKey, CandidateStatusPolicy>>;
+  agg: HourlyImpactAggregator;
+  employersWithoutHwpInstance: Map<string, EmployerWithoutHwpRow>;
 }
 
 function policyFromConfigSettings(
@@ -126,16 +136,15 @@ function policyFromConfigSettings(
   return { kind: "flat", billedCodes, nonBilledCodes };
 }
 
-async function loadReadOnlyContext(params: {
-  fromYm: { year: number; month: number } | null;
-  toYm: { year: number; month: number } | null;
-}) {
+async function loadSmallMetadata() {
   const statusRows = rowsOf<{ id: string; code: string; name: string }>(
     await db.execute(sql`SELECT id, code, name FROM options_employment_status`),
   );
+  const statusById = new Map(
+    statusRows.map((r) => [r.id, { code: normalizeStatusCode(r.code), name: r.name }]),
+  );
   const statusCodeById = new Map(statusRows.map((r) => [r.id, normalizeStatusCode(r.code)]));
 
-  // Check if s1_staging.id_map exists to identify S1 account nids 2457512 / 17602972.
   const idMapExistsRes = rowsOf<{ exists: boolean }>(
     await db.execute(sql`SELECT to_regclass('s1_staging.id_map') IS NOT NULL AS exists`),
   );
@@ -153,7 +162,6 @@ async function loadReadOnlyContext(params: {
 
   const hourlyConfigs = await resolveEnabledHourlyConfigs(s1AccountMap);
 
-  // Employer → policy mapping (from employers.denorm_policy_id → policies).
   const employerPolicyRows = rowsOf<{
     employer_id: string;
     employer_sirius_id: string | null;
@@ -169,6 +177,7 @@ async function loadReadOnlyContext(params: {
              p.name AS policy_name
         FROM employers e
         LEFT JOIN policies p ON p.id = e.denorm_policy_id
+       ORDER BY e.id
     `),
   );
   const employerPolicyById = new Map<string, EmployerPolicyInfo>();
@@ -190,7 +199,6 @@ async function loadReadOnlyContext(params: {
     else employersByPolicyCounts.set(polCode, { policySiriusId: polCode, policyName: polName, employerCount: 1 });
   }
 
-  // Load DC fund employer id if configured (never billed by bao-hourly).
   let dcFundEmployerId: string | null = null;
   try {
     const dcRes = rowsOf<{ value: unknown }>(
@@ -202,12 +210,13 @@ async function loadReadOnlyContext(params: {
     dcFundEmployerId = null;
   }
 
-  // Load effective rates for ER and HWP accounts (sorted descending by effective_ymd).
   const targetAccountIds = [hourlyConfigs.er?.accountId, hourlyConfigs.hwp?.accountId].filter(
     (id): id is string => Boolean(id),
   );
   const ratesByEmployerAccount = new Map<string, EffectiveRateRecord[]>();
   const employersWithHwpRate = new Set<string>();
+  const easByEmployer = new Map<string, Array<{ eaId: string; accountId: string }>>();
+
   if (targetAccountIds.length > 0) {
     const rateRows = rowsOf<{ employer_id: string; account_id: string; effective_ymd: string; rate: string }>(
       await db.execute(sql`
@@ -228,111 +237,24 @@ async function loadReadOnlyContext(params: {
         employersWithHwpRate.add(r.employer_id);
       }
     }
-  }
 
-  // Load migrated worker_hours rows (no worker_id or worker name selected).
-  const fromFilter = params.fromYm
-    ? sql`AND (wh.year * 100 + wh.month) >= ${params.fromYm.year * 100 + params.fromYm.month}`
-    : sql``;
-  const toFilter = params.toYm
-    ? sql`AND (wh.year * 100 + wh.month) <= ${params.toYm.year * 100 + params.toYm.month}`
-    : sql``;
-
-  const hoursRowsRaw = rowsOf<{
-    id: string;
-    employer_id: string;
-    year: number;
-    month: number;
-    day: number | null;
-    hours: string | number | null;
-    employment_status_id: string;
-    status_code: string | null;
-    status_name: string | null;
-  }>(
-    await db.execute(sql`
-      SELECT wh.id,
-             wh.employer_id,
-             wh.year,
-             wh.month,
-             wh.day,
-             wh.hours,
-             wh.employment_status_id,
-             es.code AS status_code,
-             es.name AS status_name
-        FROM worker_hours wh
-        LEFT JOIN options_employment_status es ON es.id = wh.employment_status_id
-       WHERE 1=1
-         ${fromFilter}
-         ${toFilter}
-    `),
-  );
-
-  const hoursRows: HoursMonthRow[] = hoursRowsRaw.map((r) => ({
-    hoursId: r.id,
-    employerId: r.employer_id,
-    year: Number(r.year),
-    month: Number(r.month),
-    day: Number(r.day ?? 1),
-    hours: Number(r.hours ?? 0),
-    statusId: r.employment_status_id,
-    statusCode: normalizeStatusCode(r.status_code),
-    statusName: r.status_name ?? r.status_code ?? "Unknown",
-    employerPolicySiriusId: employerPolicyById.get(r.employer_id)?.policySiriusId ?? null,
-  }));
-
-  // Load S1 billed net per (hours_id, account_id): attributed bao-hourly bases
-  // + unattributed s1-import rows on the employer's EA, matching bao-hourly's
-  // own reader.
-  const s1NetByHoursAccount = new Map<string, S1HourNetRow>();
-  if (targetAccountIds.length > 0) {
-    const ledgerRows = rowsOf<{
-      hours_id: string;
-      account_id: string;
-      net_amount: string;
-      s1_plugin_uuid: string | null;
-    }>(
+    const eaRows = rowsOf<{ id: string; entity_id: string; account_id: string }>(
       await db.execute(sql`
-        SELECT l.reference_id AS hours_id,
-               ea.account_id,
-               coalesce(sum(l.amount), 0)::text AS net_amount,
-               max(
-                 coalesce(
-                   l.data->>'s1PluginUuid',
-                   CASE
-                     WHEN l.data ? 's1Json' AND left(trim(l.data->>'s1Json'), 1) = '{'
-                     THEN (l.data->>'s1Json')::jsonb->'plugin'->>'uuid'
-                     ELSE NULL
-                   END
-                 )
-               ) AS s1_plugin_uuid
-          FROM ledger l
-          JOIN ledger_ea ea ON ea.id = l.ea_id
-         WHERE l.reference_type = 'hour'
-           AND l.reference_id IS NOT NULL
-           AND ea.entity_type = 'employer'
-           AND ea.account_id IN (${sql.join(targetAccountIds.map((id) => sql`${id}`), sql`, `)})
-           AND (
-             l.charge_plugin = ${S1_IMPORT_PLUGIN}
-             OR (
-               l.charge_plugin = ${S2_HOURLY_CHARGE_PLUGIN_ID}
-               AND l.data->>'source' = 's1-migration'
-             )
-           )
-         GROUP BY l.reference_id, ea.account_id
+        SELECT id, entity_id, account_id
+          FROM ledger_ea
+         WHERE entity_type = 'employer'
+           AND account_id IN (${sql.join(targetAccountIds.map((id) => sql`${id}`), sql`, `)})
       `),
     );
-    for (const r of ledgerRows) {
-      const key = `${r.hours_id}|${r.account_id}`;
-      s1NetByHoursAccount.set(key, {
-        hoursId: r.hours_id,
-        accountId: r.account_id,
-        netCents: toCents(r.net_amount) ?? 0,
-        s1PolicyFamily: r.s1_plugin_uuid ?? "unattributed",
-      });
+    for (const r of eaRows) {
+      const list = easByEmployer.get(r.entity_id) ?? [];
+      list.push({ eaId: r.id, accountId: r.account_id });
+      easByEmployer.set(r.entity_id, list);
     }
   }
 
   return {
+    statusById,
     statusCodeById,
     hourlyConfigs,
     employerPolicyById,
@@ -343,160 +265,256 @@ async function loadReadOnlyContext(params: {
     dcFundEmployerId,
     ratesByEmployerAccount,
     employersWithHwpRate,
-    hoursRows,
-    s1NetByHoursAccount,
+    easByEmployer,
   };
 }
 
-function evaluateCandidateSet(params: {
-  label: string;
-  accounts: HourlyAccountKey[];
-  policyByAccount: Partial<Record<HourlyAccountKey, CandidateStatusPolicy>>;
-  ctx: Awaited<ReturnType<typeof loadReadOnlyContext>>;
+async function loadEmployerS1HourNets(
+  eas: ReadonlyArray<{ eaId: string; accountId: string }>,
+): Promise<Map<string, S1HourNetEntry>> {
+  const out = new Map<string, S1HourNetEntry>();
+  if (eas.length === 0) return out;
+  const accountByEa = new Map(eas.map((e) => [e.eaId, e.accountId]));
+  const eaIds = eas.map((e) => e.eaId);
+
+  const ledgerRows = rowsOf<{
+    hours_id: string;
+    ea_id: string;
+    net_amount: string;
+    s1_plugin_uuid: string | null;
+  }>(
+    await db.execute(sql`
+      SELECT l.reference_id AS hours_id,
+             l.ea_id,
+             coalesce(sum(l.amount), 0)::text AS net_amount,
+             max(
+               coalesce(
+                 l.data->>'s1PluginUuid',
+                 CASE
+                   WHEN l.data ? 's1Json' AND left(trim(l.data->>'s1Json'), 1) = '{'
+                   THEN (l.data->>'s1Json')::jsonb->'plugin'->>'uuid'
+                   ELSE NULL
+                 END
+               )
+             ) AS s1_plugin_uuid
+        FROM ledger l
+       WHERE l.ea_id IN (${sql.join(eaIds.map((id) => sql`${id}`), sql`, `)})
+         AND l.reference_type = 'hour'
+         AND l.reference_id IS NOT NULL
+         AND (
+           l.charge_plugin = ${S1_IMPORT_PLUGIN}
+           OR (
+             l.charge_plugin = ${S2_HOURLY_CHARGE_PLUGIN_ID}
+             AND l.data->>'source' = 's1-migration'
+           )
+         )
+       GROUP BY l.reference_id, l.ea_id
+    `),
+  );
+
+  for (const r of ledgerRows) {
+    const accountId = accountByEa.get(r.ea_id);
+    if (!accountId) continue;
+    out.set(`${r.hours_id}|${accountId}`, {
+      netCents: toCents(r.net_amount) ?? 0,
+      s1PolicyFamily: r.s1_plugin_uuid ?? "unattributed",
+    });
+  }
+  return out;
+}
+
+async function streamEmployers(params: {
+  meta: Awaited<ReturnType<typeof loadSmallMetadata>>;
+  runs: CandidateRunState[];
+  fromYm: { year: number; month: number } | null;
+  toYm: { year: number; month: number } | null;
 }) {
-  const agg = new HourlyImpactAggregator();
-  const employersWithoutHwpInstanceMap = new Map<
-    string,
-    {
-      employerId: string;
-      employerSiriusId: string | null;
-      employerName: string;
-      policySiriusId: string | null;
-      policyName: string | null;
-      hasHwpRate: boolean;
-      hwpStatusMonths: number;
-      totalHours: number;
-    }
-  >();
+  const { meta, runs, fromYm, toYm } = params;
+  const activeRuns = runs.filter((r) => !r.skippedReason);
+  if (activeRuns.length === 0) return;
 
-  for (const acctKey of params.accounts) {
-    const cfg = acctKey === "er" ? params.ctx.hourlyConfigs.er : params.ctx.hourlyConfigs.hwp;
-    const policy = params.policyByAccount[acctKey];
-    if (!cfg || !policy) continue;
+  const fromFilter = fromYm
+    ? sql`AND (wh.year * 100 + wh.month) >= ${fromYm.year * 100 + fromYm.month}`
+    : sql``;
+  const toFilter = toYm
+    ? sql`AND (wh.year * 100 + wh.month) <= ${toYm.year * 100 + toYm.month}`
+    : sql``;
 
-    for (const h of params.ctx.hoursRows) {
-      const s1Row = params.ctx.s1NetByHoursAccount.get(`${h.hoursId}|${cfg.accountId}`);
-      const s1NetCents = s1Row?.netCents ?? 0;
-      const s1PolicyFamily = s1Row?.s1PolicyFamily ?? "unattributed";
-      const candidateBills = isStatusBilledByCandidate(
-        policy,
-        h.statusCode,
-        h.employerPolicySiriusId,
+  const employerIdRows = rowsOf<{ employer_id: string }>(
+    await db.execute(sql`
+      SELECT DISTINCT wh.employer_id
+        FROM worker_hours wh
+       WHERE 1=1
+         ${fromFilter}
+         ${toFilter}
+       ORDER BY wh.employer_id
+    `),
+  );
+
+  let employersProcessed = 0;
+  let hoursProcessed = 0;
+
+  for (const { employer_id: employerId } of employerIdRows) {
+    const empInfo = meta.employerPolicyById.get(employerId);
+    const employerPolicySiriusId = empInfo?.policySiriusId ?? null;
+    const isDc = meta.dcFundEmployerId != null && employerId === meta.dcFundEmployerId;
+    const empEas = meta.easByEmployer.get(employerId) ?? [];
+    const s1NetMap = await loadEmployerS1HourNets(empEas);
+
+    let lastId = "";
+    while (true) {
+      const batch = rowsOf<{
+        id: string;
+        year: number;
+        month: number;
+        day: number | null;
+        hours: string | number | null;
+        employment_status_id: string;
+      }>(
+        await db.execute(sql`
+          SELECT wh.id,
+                 wh.year,
+                 wh.month,
+                 wh.day,
+                 wh.hours,
+                 wh.employment_status_id
+            FROM worker_hours wh
+           WHERE wh.employer_id = ${employerId}
+             AND wh.id > ${lastId}
+             ${fromFilter}
+             ${toFilter}
+           ORDER BY wh.id
+           LIMIT ${HOURS_BATCH_SIZE}
+        `),
       );
-      const rates = params.ctx.ratesByEmployerAccount.get(`${h.employerId}|${cfg.accountId}`);
-      const effectiveRate = lookupEffectiveRate(rates, ymdString(h.year, h.month, h.day));
-      const isDc = params.ctx.dcFundEmployerId != null && h.employerId === params.ctx.dcFundEmployerId;
+      if (batch.length === 0) break;
+      lastId = batch[batch.length - 1].id;
 
-      const result = classifyHourlyImpactMonth({
-        s1NetCents,
-        candidateBills,
-        hours: h.hours,
-        effectiveRate,
-        isDcFundEmployer: isDc,
-      });
+      for (const row of batch) {
+        hoursProcessed++;
+        const year = Number(row.year);
+        const month = Number(row.month);
+        const day = Number(row.day ?? 1);
+        const hours = Number(row.hours ?? 0);
+        const st = meta.statusById.get(row.employment_status_id);
+        const statusCode = st?.code ?? "";
+        const statusName = st?.name ?? (statusCode || "Unknown");
+        const asOfYmd = ymdString(year, month, day);
+        const ym = ymString(year, month);
 
-      agg.add({
-        account: acctKey,
-        statusCode: h.statusCode,
-        statusName: h.statusName,
-        s1PolicyFamily,
-        yearMonth: ymString(h.year, h.month),
-        hoursId: h.hoursId,
-        hours: h.hours,
-        s1NetCents,
-        result,
-      });
+        for (const run of activeRuns) {
+          for (const acctKey of run.accounts) {
+            const cfg = acctKey === "er" ? meta.hourlyConfigs.er : meta.hourlyConfigs.hwp;
+            const policy = run.policyByAccount[acctKey];
+            if (!cfg || !policy) continue;
 
-      if (acctKey === "hwp" && candidateBills && !isDc) {
-        const polCode = (h.employerPolicySiriusId ?? "").trim().toUpperCase();
-        if (!HWP_INSTANCE_POLICY_CODES.has(polCode)) {
-          const info = params.ctx.employerPolicyById.get(h.employerId);
-          const cur = employersWithoutHwpInstanceMap.get(h.employerId);
-          if (cur) {
-            cur.hwpStatusMonths++;
-            cur.totalHours = Number((cur.totalHours + h.hours).toFixed(4));
-          } else {
-            employersWithoutHwpInstanceMap.set(h.employerId, {
-              employerId: h.employerId,
-              employerSiriusId: info?.employerSiriusId ?? null,
-              employerName: info?.employerName ?? h.employerId,
-              policySiriusId: info?.policySiriusId ?? null,
-              policyName: info?.policyName ?? null,
-              hasHwpRate: params.ctx.employersWithHwpRate.has(h.employerId),
-              hwpStatusMonths: 1,
-              totalHours: h.hours,
+            const s1Row = s1NetMap.get(`${row.id}|${cfg.accountId}`);
+            const s1NetCents = s1Row?.netCents ?? 0;
+            const s1PolicyFamily = s1Row?.s1PolicyFamily ?? "unattributed";
+            const candidateBills = isStatusBilledByCandidate(
+              policy,
+              statusCode,
+              employerPolicySiriusId,
+            );
+            const rates = meta.ratesByEmployerAccount.get(`${employerId}|${cfg.accountId}`);
+            const effectiveRate = lookupEffectiveRate(rates, asOfYmd);
+
+            const result = classifyHourlyImpactMonth({
+              s1NetCents,
+              candidateBills,
+              hours,
+              effectiveRate,
+              isDcFundEmployer: isDc,
             });
+
+            run.agg.add({
+              account: acctKey,
+              statusCode,
+              statusName,
+              s1PolicyFamily,
+              yearMonth: ym,
+              hoursId: row.id,
+              hours,
+              s1NetCents,
+              result,
+            });
+
+            if (acctKey === "hwp" && candidateBills && !isDc) {
+              const polCode = (employerPolicySiriusId ?? "").trim().toUpperCase();
+              if (!HWP_INSTANCE_POLICY_CODES.has(polCode)) {
+                const cur = run.employersWithoutHwpInstance.get(employerId);
+                if (cur) {
+                  cur.hwpStatusMonths++;
+                  cur.totalHours = Number((cur.totalHours + hours).toFixed(4));
+                } else {
+                  run.employersWithoutHwpInstance.set(employerId, {
+                    employerId,
+                    employerSiriusId: empInfo?.employerSiriusId ?? null,
+                    employerName: empInfo?.employerName ?? employerId,
+                    policySiriusId: empInfo?.policySiriusId ?? null,
+                    policyName: empInfo?.policyName ?? null,
+                    hasHwpRate: meta.employersWithHwpRate.has(employerId),
+                    hwpStatusMonths: 1,
+                    totalHours: hours,
+                  });
+                }
+              }
+            }
           }
         }
       }
+
+      if (batch.length < HOURS_BATCH_SIZE) break;
+    }
+
+    employersProcessed++;
+    if (employersProcessed % 25 === 0 || employersProcessed === employerIdRows.length) {
+      console.error(
+        `[impact-report] streamed ${employersProcessed}/${employerIdRows.length} employers (${hoursProcessed} hours rows)`,
+      );
     }
   }
-
-  const buckets = agg.getBuckets();
-  return {
-    label: params.label,
-    totals: agg.getTotals(),
-    bucketCount: buckets.length,
-    buckets: buckets.map((b) => ({
-      account: b.account,
-      statusCode: b.statusCode,
-      statusName: b.statusName,
-      s1PolicyFamily: b.s1PolicyFamily,
-      yearMonth: b.yearMonth,
-      months: b.months,
-      reversalRiskCount: b.reversalRiskCount,
-      newChargeRiskCount: b.newChargeRiskCount,
-      agreeCount: b.agreeCount,
-      bothZeroCount: b.bothZeroCount,
-      totalHours: b.totalHours,
-      s1NetDollars: centsToDollars(b.s1NetCents),
-      reversalRiskDollars: centsToDollars(b.reversalRiskCents),
-      newChargeRiskDollars: centsToDollars(b.newChargeRiskCents),
-      sampleHoursIds: b.sampleHoursIds,
-    })),
-    rawBuckets: buckets,
-    employersWithoutHwpInstance: [...employersWithoutHwpInstanceMap.values()].sort(
-      (a, b) => b.hwpStatusMonths - a.hwpStatusMonths || a.employerName.localeCompare(b.employerName),
-    ),
-  };
 }
 
-async function main() {
-  const accountArg = (readArg("--account") ?? "all").toLowerCase();
-  if (!["er", "hwp", "all"].includes(accountArg)) {
-    throw new Error(`Invalid --account "${accountArg}": expected er, hwp, or all`);
-  }
-  const billedArg = readArg("--billed");
-  const nonBilledArg = readArg("--non-billed");
-  const fromYm = parseYearMonth(readArg("--from"), "--from");
-  const toYm = parseYearMonth(readArg("--to"), "--to");
-  const presetArg = readArg("--preset");
-  const outDir = readArg("--out-dir") ?? "scratch/reports/hourly-status-impact";
+function buildRunStates(params: {
+  meta: Awaited<ReturnType<typeof loadSmallMetadata>>;
+  presetArg: string | undefined;
+  accountArg: string;
+  billedArg: string | undefined;
+  nonBilledArg: string | undefined;
+}): CandidateRunState[] {
+  const { meta, presetArg, accountArg, billedArg, nonBilledArg } = params;
 
-  const ctx = await loadReadOnlyContext({ fromYm, toYm });
+  if (presetArg) {
+    const presets: readonly ImpactPresetName[] =
+      presetArg === "all-presets"
+        ? ALL_IMPACT_PRESETS
+        : ALL_IMPACT_PRESETS.includes(presetArg as ImpactPresetName)
+          ? [presetArg as ImpactPresetName]
+          : (() => {
+              throw new Error(`Invalid --preset "${presetArg}"`);
+            })();
 
-  mkdirSync(outDir, { recursive: true });
-  const targetDesc = describeDatabaseTarget(resolveDatabaseUrl());
-
-  const runPresets = (presets: readonly ImpactPresetName[]) => {
-    const summaries: Array<Record<string, unknown>> = [];
-    for (const preset of presets) {
-      if (preset === "er-s1-policy" && ctx.employersWithPolicy === 0) {
-        summaries.push({
+    return presets.map((preset) => {
+      if (preset === "er-s1-policy" && meta.employersWithPolicy === 0) {
+        return {
+          label: preset,
           preset,
-          skipped: true,
-          reason: "No employer -> policy links exist in S2 (employers.denorm_policy_id is empty).",
-        });
-        continue;
+          skippedReason: "No employer -> policy links exist in S2 (employers.denorm_policy_id is empty).",
+          accounts: ["er"],
+          policyByAccount: {},
+          agg: new HourlyImpactAggregator(),
+          employersWithoutHwpInstance: new Map(),
+        };
       }
 
       let accounts: HourlyAccountKey[];
-      let policyByAccount: Partial<Record<HourlyAccountKey, CandidateStatusPolicy>> = {};
+      const policyByAccount: Partial<Record<HourlyAccountKey, CandidateStatusPolicy>> = {};
 
       if (preset === "er-configured") {
         accounts = ["er"];
-        if (ctx.hourlyConfigs.er) {
-          policyByAccount.er = policyFromConfigSettings(ctx.hourlyConfigs.er, ctx.statusCodeById);
+        if (meta.hourlyConfigs.er) {
+          policyByAccount.er = policyFromConfigSettings(meta.hourlyConfigs.er, meta.statusCodeById);
         }
       } else if (preset === "er-s1-policy") {
         accounts = ["er"];
@@ -515,61 +533,15 @@ async function main() {
         policyByAccount.hwp = buildHwpPresetPolicy("FMLA");
       }
 
-      const evaluated = evaluateCandidateSet({ label: preset, accounts, policyByAccount, ctx });
-      const jsonPath = join(outDir, `${preset}.json`);
-      const csvPath = join(outDir, `${preset}.csv`);
-      writeFileSync(
-        jsonPath,
-        JSON.stringify(
-          {
-            target: targetDesc,
-            preset,
-            from: fromYm ? ymString(fromYm.year, fromYm.month) : null,
-            to: toYm ? ymString(toYm.year, toYm.month) : null,
-            totals: evaluated.totals,
-            employersByPolicy: ctx.employersByPolicy,
-            employersWithoutHwpInstance: evaluated.employersWithoutHwpInstance,
-            buckets: evaluated.buckets,
-          },
-          null,
-          2,
-        ) + "\n",
-      );
-      writeFileSync(csvPath, formatImpactBucketsCsv(evaluated.rawBuckets));
-      summaries.push({
+      return {
+        label: preset,
         preset,
-        totals: evaluated.totals,
-        employersWithoutHwpInstanceCount: evaluated.employersWithoutHwpInstance.length,
-        jsonPath,
-        csvPath,
-      });
-    }
-    return summaries;
-  };
-
-  if (presetArg) {
-    const presets: readonly ImpactPresetName[] =
-      presetArg === "all-presets"
-        ? ALL_IMPACT_PRESETS
-        : ALL_IMPACT_PRESETS.includes(presetArg as ImpactPresetName)
-          ? [presetArg as ImpactPresetName]
-          : (() => {
-              throw new Error(`Invalid --preset "${presetArg}"`);
-            })();
-    const summaries = runPresets(presets);
-    console.log(
-      JSON.stringify(
-        {
-          target: targetDesc,
-          mode: "preset",
-          employersByPolicy: ctx.employersByPolicy,
-          summaries,
-        },
-        null,
-        2,
-      ),
-    );
-    return;
+        accounts,
+        policyByAccount,
+        agg: new HourlyImpactAggregator(),
+        employersWithoutHwpInstance: new Map(),
+      };
+    });
   }
 
   const accounts: HourlyAccountKey[] =
@@ -585,50 +557,132 @@ async function main() {
 
   const policyByAccount: Partial<Record<HourlyAccountKey, CandidateStatusPolicy>> = {};
   for (const acctKey of accounts) {
-    const cfg = acctKey === "er" ? ctx.hourlyConfigs.er : ctx.hourlyConfigs.hwp;
+    const cfg = acctKey === "er" ? meta.hourlyConfigs.er : meta.hourlyConfigs.hwp;
     if (!cfg) continue;
-    policyByAccount[acctKey] = cliPolicy ?? policyFromConfigSettings(cfg, ctx.statusCodeById);
+    policyByAccount[acctKey] = cliPolicy ?? policyFromConfigSettings(cfg, meta.statusCodeById);
   }
 
-  const label = `impact-${accountArg}`;
-  const evaluated = evaluateCandidateSet({ label, accounts, policyByAccount, ctx });
-  const jsonPath = join(outDir, `${label}.json`);
-  const csvPath = join(outDir, `${label}.csv`);
+  return [
+    {
+      label: `impact-${accountArg}`,
+      accounts,
+      policyByAccount,
+      agg: new HourlyImpactAggregator(),
+      employersWithoutHwpInstance: new Map(),
+    },
+  ];
+}
 
-  writeFileSync(
-    jsonPath,
-    JSON.stringify(
-      {
-        target: targetDesc,
-        account: accountArg,
-        from: fromYm ? ymString(fromYm.year, fromYm.month) : null,
-        to: toYm ? ymString(toYm.year, toYm.month) : null,
-        totals: evaluated.totals,
-        employersByPolicy: ctx.employersByPolicy,
-        employersWithoutHwpInstance: evaluated.employersWithoutHwpInstance,
-        buckets: evaluated.buckets,
-      },
-      null,
-      2,
-    ) + "\n",
-  );
-  writeFileSync(csvPath, formatImpactBucketsCsv(evaluated.rawBuckets));
+async function main() {
+  const accountArg = (readArg("--account") ?? "all").toLowerCase();
+  if (!["er", "hwp", "all"].includes(accountArg)) {
+    throw new Error(`Invalid --account "${accountArg}": expected er, hwp, or all`);
+  }
+  const billedArg = readArg("--billed");
+  const nonBilledArg = readArg("--non-billed");
+  const fromYm = parseYearMonth(readArg("--from"), "--from");
+  const toYm = parseYearMonth(readArg("--to"), "--to");
+  const presetArg = readArg("--preset");
+  const outDir = readArg("--out-dir") ?? "scratch/reports/hourly-status-impact";
 
-  console.log(
-    JSON.stringify(
-      {
-        target: targetDesc,
-        account: accountArg,
-        totals: evaluated.totals,
-        employersByPolicy: ctx.employersByPolicy,
-        employersWithoutHwpInstanceCount: evaluated.employersWithoutHwpInstance.length,
-        jsonPath,
-        csvPath,
-      },
-      null,
-      2,
-    ),
-  );
+  const meta = await loadSmallMetadata();
+  const runs = buildRunStates({ meta, presetArg, accountArg, billedArg, nonBilledArg });
+
+  await streamEmployers({ meta, runs, fromYm, toYm });
+
+  mkdirSync(outDir, { recursive: true });
+  const targetDesc = describeDatabaseTarget(resolveDatabaseUrl());
+  const summaries: Array<Record<string, unknown>> = [];
+
+  for (const run of runs) {
+    if (run.skippedReason) {
+      summaries.push({
+        preset: run.preset ?? run.label,
+        skipped: true,
+        reason: run.skippedReason,
+      });
+      continue;
+    }
+
+    const rawBuckets = run.agg.getBuckets();
+    const totals = run.agg.getTotals();
+    const employersWithoutHwpInstance = [...run.employersWithoutHwpInstance.values()].sort(
+      (a, b) => b.hwpStatusMonths - a.hwpStatusMonths || a.employerName.localeCompare(b.employerName),
+    );
+    const jsonPath = join(outDir, `${run.label}.json`);
+    const csvPath = join(outDir, `${run.label}.csv`);
+
+    writeFileSync(
+      jsonPath,
+      JSON.stringify(
+        {
+          target: targetDesc,
+          ...(run.preset ? { preset: run.preset } : { account: accountArg }),
+          from: fromYm ? ymString(fromYm.year, fromYm.month) : null,
+          to: toYm ? ymString(toYm.year, toYm.month) : null,
+          totals,
+          employersByPolicy: meta.employersByPolicy,
+          employersWithoutHwpInstance,
+          buckets: rawBuckets.map((b) => ({
+            account: b.account,
+            statusCode: b.statusCode,
+            statusName: b.statusName,
+            s1PolicyFamily: b.s1PolicyFamily,
+            yearMonth: b.yearMonth,
+            months: b.months,
+            reversalRiskCount: b.reversalRiskCount,
+            newChargeRiskCount: b.newChargeRiskCount,
+            agreeCount: b.agreeCount,
+            bothZeroCount: b.bothZeroCount,
+            totalHours: b.totalHours,
+            s1NetDollars: centsToDollars(b.s1NetCents),
+            reversalRiskDollars: centsToDollars(b.reversalRiskCents),
+            newChargeRiskDollars: centsToDollars(b.newChargeRiskCents),
+            sampleHoursIds: b.sampleHoursIds,
+          })),
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+    writeFileSync(csvPath, formatImpactBucketsCsv(rawBuckets));
+
+    summaries.push({
+      ...(run.preset ? { preset: run.preset } : { label: run.label }),
+      totals,
+      employersWithoutHwpInstanceCount: employersWithoutHwpInstance.length,
+      jsonPath,
+      csvPath,
+    });
+  }
+
+  if (presetArg) {
+    console.log(
+      JSON.stringify(
+        {
+          target: targetDesc,
+          mode: "preset",
+          employersByPolicy: meta.employersByPolicy,
+          summaries,
+        },
+        null,
+        2,
+      ),
+    );
+  } else {
+    console.log(
+      JSON.stringify(
+        {
+          target: targetDesc,
+          account: accountArg,
+          employersByPolicy: meta.employersByPolicy,
+          ...summaries[0],
+        },
+        null,
+        2,
+      ),
+    );
+  }
 }
 
 main()

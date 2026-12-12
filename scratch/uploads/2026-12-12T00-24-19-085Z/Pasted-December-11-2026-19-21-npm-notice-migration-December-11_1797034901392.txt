@@ -1,0 +1,251 @@
+December 11, 2026, 19:21
+npm notice
+migration
+December 11, 2026, 19:21
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+migration
+December 11, 2026, 19:21
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+migration
+December 11, 2026, 19:21
+npm notice To update run: npm install -g npm@12.2.3
+migration
+December 11, 2026, 19:21
+npm notice
+migration
+December 11, 2026, 19:21
+DONE
+migration
+December 11, 2026, 19:21
+{
+migration
+December 11, 2026, 19:21
+"loader": "seed-bao-production-baseline",
+migration
+December 11, 2026, 19:21
+"accounts": {
+migration
+December 11, 2026, 19:21
+"created": 1,
+migration
+December 11, 2026, 19:21
+"adopted": 2
+migration
+December 11, 2026, 19:21
+},
+migration
+December 11, 2026, 19:21
+"baoHourlyConfig": "adopted_with_drift",
+migration
+December 11, 2026, 19:21
+"baoHourlyConfigs": {
+migration
+December 11, 2026, 19:21
+"er": {
+migration
+December 11, 2026, 19:21
+"status": "adopted_with_drift",
+migration
+December 11, 2026, 19:21
+"siriusId": "s1-migration.bao-hourly",
+migration
+December 11, 2026, 19:21
+"accountName": "Health Fund - Employer Contributions",
+migration
+December 11, 2026, 19:21
+"drift": [
+migration
+December 11, 2026, 19:21
+"billedEmploymentStatusIds differs from baseline",
+migration
+December 11, 2026, 19:21
+"nonBilledEmploymentStatusIds differs from baseline"
+migration
+December 11, 2026, 19:21
+],
+migration
+December 11, 2026, 19:21
+"billedEmploymentStatuses": [
+migration
+December 11, 2026, 19:21
+"Active",
+migration
+December 11, 2026, 19:21
+"FMLA",
+migration
+December 11, 2026, 19:21
+"LOA",
+migration
+December 11, 2026, 19:21
+"Military Leave",
+migration
+December 11, 2026, 19:21
+"Terminated",
+migration
+December 11, 2026, 19:21
+"Deceased"
+migration
+December 11, 2026, 19:21
+],
+migration
+December 11, 2026, 19:21
+"nonBilledEmploymentStatuses": [
+migration
+December 11, 2026, 19:21
+"Initial Eligibility",
+migration
+December 11, 2026, 19:21
+"No Charge",
+migration
+December 11, 2026, 19:21
+"Event Center Hours Purchasing",
+migration
+December 11, 2026, 19:21
+"COBRA"
+migration
+December 11, 2026, 19:21
+]
+migration
+December 11, 2026, 19:21
+},
+migration
+December 11, 2026, 19:21
+"hwp": {
+migration
+December 11, 2026, 19:21
+"status": "adopted_with_drift",
+migration
+December 11, 2026, 19:21
+"siriusId": "s1-migration.bao-hourly-hwp",
+migration
+December 11, 2026, 19:21
+"accountName": "Hospitality Workforce Partnership",
+migration
+December 11, 2026, 19:21
+"drift": [
+migration
+December 11, 2026, 19:21
+"billedEmploymentStatusIds differs from baseline"
+migration
+December 11, 2026, 19:21
+],
+migration
+December 11, 2026, 19:21
+"billedEmploymentStatuses": [
+migration
+December 11, 2026, 19:21
+"Active",
+migration
+December 11, 2026, 19:21
+"LOA",
+migration
+December 11, 2026, 19:21
+"Military Leave",
+migration
+December 11, 2026, 19:21
+"Terminated",
+migration
+December 11, 2026, 19:21
+"Deceased"
+migration
+December 11, 2026, 19:21
+],
+migration
+December 11, 2026, 19:21
+"nonBilledEmploymentStatuses": [
+migration
+December 11, 2026, 19:21
+"FMLA",
+migration
+December 11, 2026, 19:21
+"COBRA",
+migration
+December 11, 2026, 19:21
+"Disability",
+migration
+December 11, 2026, 19:21
+"No Charge",
+migration
+December 11, 2026, 19:21
+"Initial Eligibility",
+migration
+December 11, 2026, 19:21
+"Event Center Hours Purchasing"
+migration
+December 11, 2026, 19:21
+]
+migration
+December 11, 2026, 19:21
+}
+migration
+December 11, 2026, 19:21
+},
+migration
+December 11, 2026, 19:21
+"billedEmploymentStatuses": [
+migration
+December 11, 2026, 19:21
+"Active",
+migration
+December 11, 2026, 19:21
+"FMLA",
+migration
+December 11, 2026, 19:21
+"LOA",
+migration
+December 11, 2026, 19:21
+"Military Leave",
+migration
+December 11, 2026, 19:21
+"Terminated",
+migration
+December 11, 2026, 19:21
+"Deceased"
+migration
+December 11, 2026, 19:21
+],
+migration
+December 11, 2026, 19:21
+"explicitlyNonBilledEmploymentStatuses": [
+migration
+December 11, 2026, 19:21
+"Initial Eligibility",
+migration
+December 11, 2026, 19:21
+"No Charge",
+migration
+December 11, 2026, 19:21
+"Event Center Hours Purchasing",
+migration
+December 11, 2026, 19:21
+"COBRA"
+migration
+December 11, 2026, 19:21
+],
+migration
+December 11, 2026, 19:21
+"outsideBilledAllowlist": [
+migration
+December 11, 2026, 19:21
+"Disability"
+migration
+December 11, 2026, 19:21
+]
+migration
+December 11, 2026, 19:21
+}
+migration
+December 11, 2026, 19:21
+04:21:10 PM [storage] INFO: Storage operation: ledger.accounts.create {"service":"sirius","module":"ledger.accounts","operation":"create","entity_id":"e86d3d16-2009-4df4-9e05-838dea52b884","description":"Created account \"Employee Contributions\"","meta":{"args":[{"name":"Employee Contributions","description":"Employee contribution ledger account","currencyCode":"USD","isActive":true}],"after":{"id":"e86d3d16-2009-4df4-9e05-838dea52b884","name":"Employee Contributions","description":"Employee contribution ledger account","currencyCode":"USD","isActive":true,"data":null,"siriusId":null,"gatewayConfigId":null}}}
+migration
+December 11, 2026, 19:21
+04:21:10 PM [app] INFO: Registered charge plugin: payment-simple-allocation {"service":"charge-plugin-registry","triggers":["payment_saved"]}
+migration
+December 11, 2026, 19:21
+[db] connected target: host=ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech:5432 database=neondb user=neondb_owner driver=neon (serverless/WebSocket) tls=TLS terminated by the Neon WebSocket proxy url=explicit
+migration
+December 11, 2026, 19:21
+[db] driver=neon (serverless/WebSocket)
+migration
+December 11, 2026, 19:21
+[db] Target database: ep-cool-breeze-afzlu0pt.c-2.us-west-2.aws.neon.tech/neondb (from EXTERNAL_DATABASE_URL)

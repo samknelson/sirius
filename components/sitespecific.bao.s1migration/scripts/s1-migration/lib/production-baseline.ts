@@ -31,14 +31,17 @@ export const FORBIDDEN_PRODUCTION_COMPONENT_IDS = [
 export const CONTRIBUTION_ACCOUNT_SPECS = [
   {
     name: "Employee Contributions",
+    aliases: ["Health Fund - Employee Contributions"],
     description: "Employee contribution ledger account",
   },
   {
     name: "Employer Contributions",
+    aliases: ["Health Fund - Employer Contributions"],
     description: "Employer contribution ledger account",
   },
   {
     name: "Hospitality Workforce Partnership",
+    aliases: [],
     description: "Hospitality Workforce Partnership ledger account",
   },
 ] as const;

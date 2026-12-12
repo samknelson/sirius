@@ -101,8 +101,14 @@ async function main() {
     }
 
     const aliasesByAccountName = new Map<string, readonly string[]>();
+    for (const acctSpec of CONTRIBUTION_ACCOUNT_SPECS) {
+      aliasesByAccountName.set(acctSpec.name, acctSpec.aliases);
+    }
     for (const cfgSpec of BAO_HOURLY_BASELINE_CONFIGS) {
-      aliasesByAccountName.set(cfgSpec.accountName, cfgSpec.accountNameAliases);
+      const existingAliases = aliasesByAccountName.get(cfgSpec.accountName) ?? [];
+      aliasesByAccountName.set(cfgSpec.accountName, [
+        ...new Set([...existingAliases, ...cfgSpec.accountNameAliases]),
+      ]);
     }
 
     const resolvedAccounts = new Map<string, { id: string; name: string }>();

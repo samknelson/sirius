@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BAO_HOURLY_CONFIG,
   BAO_HOURLY_HWP_CONFIG,
+  CONTRIBUTION_ACCOUNT_SPECS,
   detectBaoHourlyBaselineDrift,
 } from "../../scripts/s1-migration/lib/production-baseline";
 import {
@@ -35,6 +36,15 @@ const ER_RES_UUID = "0f5c5277-1f9c-4d40-8e92-d36c558143a1";
 const ER_UH_UUID = "54a9b912-1658-4d97-934a-d31b277f33b5";
 
 describe("HWP production baseline & drift reporting", () => {
+  it("declares S1 Health Fund account aliases on contribution account specs so existing accounts are adopted", () => {
+    const ee = CONTRIBUTION_ACCOUNT_SPECS.find((s) => s.name === "Employee Contributions");
+    const er = CONTRIBUTION_ACCOUNT_SPECS.find((s) => s.name === "Employer Contributions");
+    const hwp = CONTRIBUTION_ACCOUNT_SPECS.find((s) => s.name === "Hospitality Workforce Partnership");
+    expect(ee?.aliases).toContain("Health Fund - Employee Contributions");
+    expect(er?.aliases).toContain("Health Fund - Employer Contributions");
+    expect(hwp).toBeDefined();
+  });
+
   it("defines independent status lists per config with HWP excluding FMLA and reconcileFromYmd off", () => {
     expect(BAO_HOURLY_CONFIG.billedStatusCodes).toContain("FMLA");
     expect(BAO_HOURLY_HWP_CONFIG.billedStatusCodes).toEqual([
